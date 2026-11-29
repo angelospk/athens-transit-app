@@ -1,0 +1,117 @@
+// The backend planner (/v2/plan, CONTRACT §9 in athens-transit-map): the request URL, the parse, and an
+// itinerary as the route screen's steps.
+import 'package:athens_transit/core/models.dart';
+import 'package:athens_transit/core/plan.dart';
+import 'package:athens_transit/core/route_steps.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+const ix = TripIndex(v: '', s: [
+  ('ΑΡΧΗ', 38.000, 23.700), // 0
+  ('ΜΕΣΗ', 38.010, 23.700), // 1
+  ('ΑΛΛΑΓΗ', 38.020, 23.700), // 2
+  ('ΤΕΛΟΣ', 38.030, 23.700), // 3
+], l: {
+  '040': {'v9': [3, 2], 'v1': [0, 1, 2, 3]},
+}, ids: ['100', '101', '102', '103']);
+
+Map<String, dynamic> leg(String kind, String? a, String? b, int dep, int arr, {String? line, String? mode, String? head, int? hops, int? dist}) => {
+  'kind': kind,
+  'from': {'stop': a, 'lat': 38.0, 'lon': 23.7},
+  'to': {'stop': b, 'lat': 38.02, 'lon': 23.7},
+  'depart_at': dep,
+  'arrive_at': arr,
+  'shape': [
+    [38.0, 23.7],
+    [38.02, 23.7],
+  ],
+  'line': ?line,
+  'mode': ?mode,
+  'headsign': ?head,
+  'hops': ?hops,
+  'distance_m': ?dist,
+};
+
+Map<String, dynamic> body() => {
+  'service_day': '2026-11-29',
+  'after': 1000,
+  'last': false,
+  'walk_only': null,
+  'sources': [],
+  'lines': {
+    'oasa:040': {'id': 'oasa:040', 'label': '040', 'mode': 'bus', 'color': '#123456'},
+    'stasy:M2': {'id': 'stasy:M2', 'label': 'M2', 'mode': 'metro'},
+  },
+  'stops': {
+    'oasa:100': {'id': 'oasa:100', 'name': 'ΑΡΧΗ'},
+    'oasa:102': {'id': 'oasa:102', 'name': 'ΑΛΛΑΓΗ'},
+    'stasy:a': {'id': 'stasy:a', 'name': 'Σύνταγμα'},
+    'stasy:b': {'id': 'stasy:b', 'name': 'Ελληνικό'},
+  },
+  'itineraries': [
+    {
+      'depart_at': 1000, 'arrive_at': 4000, 'duration_s': 3000, 'transfers': 1, 'walk_m': 300, 'modes': ['bus', 'metro'],
+      'legs': [
+        leg('walk', null, 'oasa:100', 1000, 1200, dist: 250),
+        leg('ride', 'oasa:100', 'oasa:102', 1500, 2100, line: 'oasa:040', mode: 'bus', head: 'ΤΕΛΟΣ', hops: 2),
+        leg('walk', 'oasa:102', 'stasy:a', 2100, 2160, dist: 20), // too short to be a step
+        leg('ride', 'stasy:a', 'stasy:b', 2400, 3600, line: 'stasy:M2', mode: 'metro', head: 'Ελληνικό', hops: 10),
+        leg('walk', 'stasy:b', null, 3600, 4000, dist: 0),
+      ],
+    },
+    {'depart_at': 5000, 'arrive_at': 6000, 'legs': []}, // no legs: dropped
+    {'legs': [leg('walk', null, null, 1, 2)]}, // no times: dropped
+  ],
+};
+
+void main() {
+  test('URL: points to 4 decimals, three options, after floored to the minute', () {
+    expect(planUrl('https://x', (37.983812, 23.727549), (38.0, 23.75)), 'https://x/v2/plan?from=37.9838,23.7275&to=38.0,23.75&n=3');
+    expect(planUrl('https://x', (38.0, 23.7), (38.1, 23.8), afterS: 1795966999), 'https://x/v2/plan?from=38.0,23.7&to=38.1,23.8&n=3&after=1795966980');
+  });
+
+  test('parse keeps whole itineraries and drops broken ones; anything else is null', () {
+    final p = parsePlan(body())!;
+    expect(p.itineraries, hasLength(1));
+    final it = p.itineraries.single;
+    expect((it.departAt, it.arriveAt, it.transfers, it.walkM), (1000, 4000, 1, 300));
+    expect(it.legs, hasLength(5));
+    expect(it.legs[1].line, 'oasa:040');
+    expect(p.lineLabel('oasa:040'), '040');
+    expect(p.lineLabel('oasa:999'), '999'); // unknown line: the id after the source
+    expect(p.lineColor('oasa:040'), '#123456');
+    expect(p.lineColor('stasy:M2'), isNull);
+    expect(p.stopName('stasy:a'), 'Σύνταγμα');
+    expect(p.stopName('oasa:999'), 'oasa:999');
+    expect(parsePlan({'itineraries': 'x'}), isNull);
+    expect(parsePlan(null), isNull);
+    expect(parsePlan([1]), isNull);
+  });
+
+  test('rides in order, with labels: what a result row shows', () {
+    final p = parsePlan(body())!;
+    expect(p.itineraries.single.rides.map((l) => p.lineLabel(l.line!)), ['040', 'M2']);
+  });
+
+  test('steps: walk, bus on its variant, metro after a wait, no walks under 40 m', () {
+    final p = parsePlan(body())!;
+    final steps = planSteps(p.itineraries.single, p, ix);
+    expect(steps.map((s) => s.kind), [StepKind.walk, StepKind.bus, StepKind.metro]);
+    final w = steps[0];
+    expect((w.from, w.to, w.min, w.fromAt), ('', 'ΑΡΧΗ', 4, null)); // 200 s rounded up to minutes
+    final bus = steps[1];
+    expect((bus.line, bus.variant, bus.i, bus.j), ('040', 'v1', 0, 2)); // the variant that runs 100 then 102
+    expect((bus.from, bus.to, bus.toward, bus.stops, bus.min, bus.wait), ('ΑΡΧΗ', 'ΑΛΛΑΓΗ', 'ΤΕΛΟΣ', 2, 10, 5));
+    expect(bus.fromAt, (38.0, 23.7));
+    final m = steps[2];
+    expect((m.line, m.variant, m.from, m.to, m.min, m.wait), ('M2', null, 'Σύνταγμα', 'Ελληνικό', 20, 5));
+    // The minutes add up to the trip, the waits included (the 1 min walk under 40 m is folded into the wait).
+    expect(totalMinutes(steps), 4 + 5 + 10 + 5 + 20);
+  });
+
+  test('a bus the index does not know keeps no variant (no live «next bus» for it)', () {
+    final p = parsePlan(body())!;
+    final steps = planSteps(p.itineraries.single, p, null);
+    expect(steps[1].variant, isNull);
+    expect(steps[1].line, '040');
+  });
+}
