@@ -60,6 +60,7 @@ Map<String, dynamic> body() => {
     },
     {'depart_at': 5000, 'arrive_at': 6000, 'legs': []}, // no legs: dropped
     {'legs': [leg('walk', null, null, 1, 2)]}, // no times: dropped
+    {'depart_at': 1, 'arrive_at': 9, 'legs': [leg('walk', null, null, 1, 2), {'kind': 'ride'}]}, // a broken leg: dropped whole
   ],
 };
 

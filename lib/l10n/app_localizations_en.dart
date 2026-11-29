@@ -2578,4 +2578,100 @@ class AppLocalizationsEn extends AppLocalizations {
   String coreDistanceKm(String km) {
     return '$km km';
   }
+
+  @override
+  String get mapNorthUp => 'North up';
+
+  @override
+  String get mapCompassOn => 'Turn the map with the compass';
+
+  @override
+  String get mapCompassOff => 'Stop the compass';
+
+  @override
+  String lineStopsCount(int n) {
+    return 'Stops · $n';
+  }
+
+  @override
+  String get lineStopsAll => 'Show all';
+
+  @override
+  String get lineStopsFewer => 'Fewer';
+
+  @override
+  String lineStopsFolded(int n) {
+    return '$n stops';
+  }
+
+  @override
+  String lineBusesOn(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n buses',
+      one: '1 bus',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get lineStats => 'Statistics';
+
+  @override
+  String get qualityYesterday => 'Yesterday';
+
+  @override
+  String get qualityDayBefore => 'Day before';
+
+  @override
+  String get qualityWait => 'wait';
+
+  @override
+  String qualityUsual(String min) {
+    return '(usually $min)';
+  }
+
+  @override
+  String qualityOnTime(String n) {
+    return '$n in 10 runs on time';
+  }
+
+  @override
+  String get plannerTimed => 'Timed trips';
+
+  @override
+  String get plannerTimedLoading => 'Finding timed trips…';
+
+  @override
+  String get plannerLeaveNow => 'Leave now';
+
+  @override
+  String plannerLeaveIn(int min) {
+    return 'Leave in $min′';
+  }
+
+  @override
+  String plannerChanges(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n changes',
+      one: '1 change',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String plannerWalkM(int m) {
+    return '$m m on foot';
+  }
+
+  @override
+  String get routeTimedNote => 'Times from the timetable, not live.';
+
+  @override
+  String routeStopWait(int wait) {
+    return 'Wait at the stop ~$wait′';
+  }
 }

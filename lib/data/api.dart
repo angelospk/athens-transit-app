@@ -7,10 +7,12 @@ import 'dart:convert';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
 
+import '../core/athens_time.dart';
 import '../core/city.dart';
 import '../core/geo.dart';
 import '../core/models.dart';
 import '../core/muni.dart';
+import '../core/plan.dart';
 import '../core/rail.dart';
 import '../core/stats.dart';
 import 'cache.dart';
@@ -155,6 +157,50 @@ class Api {
     if (j is! Map<String, dynamic> || !validDay(j, date)) return null;
     final d = DayStats.fromJson(j);
     return complete(d) ? d : null;
+  }
+
+  // The line card's quality pill (core/quality.dart): yesterday's day file, or the day before's while
+  // yesterday's is not written yet (mornings, until about 13:00). Raw: the pill reads `headways` and
+  // `origin_otp`, which DayStats leaves out. Only the cities with stats; null when neither day exists.
+  Future<({Map<String, dynamic> day, bool yesterday})?> qualityDay() async {
+    if (!city.stats) return null;
+    final w = athensWall(DateTime.now().toUtc());
+    String ago(int n) => DateTime.utc(w.year, w.month, w.day - n).toIso8601String().substring(0, 10);
+    for (final n in const [1, 2]) {
+      final day = await _qualityDay(ago(n));
+      if (day != null) return (day: day, yesterday: n == 1);
+    }
+    return null;
+  }
+
+  // A written day file never changes: kept for the session. A missing one (yesterday's, in the morning) is
+  // not kept, so a card opened later finds it once it is written.
+  Future<Map<String, dynamic>?> _qualityDay(String date) async {
+    final key = 'quality_$date';
+    final day = await _once(key, () async {
+        try {
+          final j = await _get('$statsBase/days/$date.json');
+          return j is Map<String, dynamic> && j['version'] == 1 && j['date'] == date ? j : null;
+        } on ApiError catch (e) {
+          if (e.status == 404) return null;
+          rethrow;
+        } on FormatException {
+          return null;
+        }
+      });
+    if (day == null) _memo.remove(key);
+    return day;
+  }
+
+  // Timed trips from the backend's planner (/v2/plan, CONTRACT §9): up to three, with changes; null when
+  // the city has no planner, the request fails or the answer does not parse.
+  Future<PlanResponse?> plan(Pt from, Pt to, {int? afterS}) async {
+    if (!city.plan) return null;
+    try {
+      return parsePlan(await _get(planUrl(city.api, from, to, afterS: afterS)));
+    } on ApiError {
+      return null;
+    }
   }
 
   Future<TripIndex> trips() => _once('trips', () => _static('trips', city.trips).then((j) => TripIndex.fromJson(j)));

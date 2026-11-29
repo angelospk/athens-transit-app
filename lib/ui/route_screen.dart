@@ -8,6 +8,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../core/athens_time.dart';
 import '../core/eta.dart' show Arrival;
 import '../core/leave.dart';
 import '../core/models.dart';
@@ -30,10 +31,11 @@ void openRoute(BuildContext context,
         required PlanEnd from,
         required PlanEnd to,
         required bool live,
-        List<MetroStation> stations = const []}) =>
+        List<MetroStation> stations = const [],
+        ({DateTime depart, DateTime arrive})? timed}) =>
     Navigator.of(context).push(MaterialPageRoute<void>(
       settings: RouteSettings(name: context.l10n.plannerTitle),
-      builder: (_) => RouteScreen(ix: ix, steps: steps, from: from, to: to, live: live, stations: stations),
+      builder: (_) => RouteScreen(ix: ix, steps: steps, from: from, to: to, live: live, stations: stations, timed: timed),
     ));
 
 class RouteScreen extends StatelessWidget {
@@ -45,12 +47,15 @@ class RouteScreen extends StatelessWidget {
     required this.to,
     required this.live,
     this.stations = const [],
+    this.timed,
   });
   final TripIndex ix;
   final List<RouteStep> steps;
   final PlanEnd from, to;
   final bool live; // leaving now: the buses are live
   final List<MetroStation> stations;
+  // A timed trip (the backend's planner): its own times from the timetable, not now plus the estimates.
+  final ({DateTime depart, DateTime arrive})? timed;
 
   // The map with the step's stop or station open; back from there reopens the planner and this trip.
   void _show(BuildContext context, RouteStep s) {
@@ -68,8 +73,10 @@ class RouteScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tones;
-    final total = totalMinutes(steps);
+    final tm = timed;
+    final total = tm == null ? totalMinutes(steps) : (tm.arrive.difference(tm.depart).inSeconds / 60).round();
     final firstBus = steps.indexWhere((s) => s.kind == StepKind.bus);
+    final firstRide = steps.indexWhere((s) => s.kind != StepKind.walk);
     var before = 0; // minutes from now to the start of each step
     final tiles = <Widget>[];
     for (var k = 0; k < steps.length; k++) {
@@ -79,6 +86,8 @@ class RouteScreen extends StatelessWidget {
         step: s,
         last: k == steps.length - 1,
         live: live,
+        timed: tm != null,
+        change: k > firstRide,
         reachMin: before, // at the stop: the wait for this bus starts there
         first: k == firstBus,
         toStation: k + 1 < steps.length && steps[k + 1].kind == StepKind.metro,
@@ -86,7 +95,7 @@ class RouteScreen extends StatelessWidget {
       ));
       before += s.min + s.wait;
     }
-    final arrive = DateTime.now().add(Duration(minutes: total));
+    final arrive = athensWall((tm?.arrive ?? DateTime.now().add(Duration(minutes: total))).toUtc()); // as the planner's cards
     final bus = firstBus < 0 ? null : steps[firstBus];
     return Scaffold(
       appBar: AppBar(title: Text('${titleCase(from.label)} → ${titleCase(to.label)}', maxLines: 2, style: const TextStyle(fontSize: 17))),
@@ -96,11 +105,13 @@ class RouteScreen extends StatelessWidget {
           Row(children: [
             Text('~$total′', style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w700)),
             const SizedBox(width: 12),
-            if (live)
+            if (live || tm != null)
               Text(context.l10n.routeArrive('${arrive.hour}:${arrive.minute.toString().padLeft(2, '0')}'), style: TextStyle(fontSize: 15, color: t.muted)),
           ]),
           Text(
-            bus == null
+            tm != null
+                ? context.l10n.routeTimedNote
+                : bus == null
                 ? context.l10n.routeEstimateMetro(metroWaitMin)
                 : live
                     ? context.l10n.routeEstimateLive
@@ -109,7 +120,8 @@ class RouteScreen extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           ...tiles,
-          if (live && bus != null) ...[
+          // A bus the planner found but the stop index does not know (no variant): no live follow.
+          if (live && bus != null && bus.variant != null) ...[
             const SizedBox(height: 16),
             FollowButton(steps: steps, bus: bus),
           ],
@@ -125,6 +137,8 @@ class _StepTile extends StatelessWidget {
     required this.step,
     required this.last,
     required this.live,
+    this.timed = false,
+    this.change = true,
     required this.reachMin,
     required this.first,
     required this.toStation,
@@ -133,6 +147,8 @@ class _StepTile extends StatelessWidget {
   final TripIndex ix;
   final RouteStep step;
   final bool last, live, first;
+  final bool change; // a ride after another: its wait is a change; the first ride's is a wait at the stop
+  final bool timed; // the backend's times: a change waits a known time, not «a train every few minutes»
   final bool toStation; // the walk ends at a metro or tram station
   final int reachMin;
   final VoidCallback onMap;
@@ -157,11 +173,15 @@ class _StepTile extends StatelessWidget {
         lines = [
           context.l10n.routeStop(titleCase(s.from)),
           '${context.l10n.routeGetOff(titleCase(s.to))} · ${context.l10n.stopsCount(s.stops)}',
-          if (s.wait > 0) context.l10n.routeChangeWait(s.wait),
+          if (s.wait > 0) change ? context.l10n.routeChangeWait(s.wait) : context.l10n.routeStopWait(s.wait),
         ];
       case StepKind.metro:
         title = '${s.line!.startsWith('T') ? context.l10n.commonTram : context.l10n.commonMetro} ${s.line}: ${titleCase(s.from)} → ${titleCase(s.to)}';
-        lines = [context.l10n.routeTrainEvery(s.wait)];
+        lines = [
+          if (!timed) context.l10n.routeTrainEvery(s.wait),
+          if (timed && s.stops > 0) context.l10n.stopsCount(s.stops),
+          if (timed && s.wait > 0) change ? context.l10n.routeChangeWait(s.wait) : context.l10n.routeStopWait(s.wait),
+        ];
     }
     return IntrinsicHeight(
       child: Row(
@@ -191,8 +211,8 @@ class _StepTile extends StatelessWidget {
                     ]),
                     for (final l in lines) Text(l, style: TextStyle(fontSize: 14, color: t.muted)),
                     // A later bus waits on the first one's live wait: no claim which one you catch.
-                    if (s.kind == StepKind.bus && live && first) _NextBus(ix: ix, step: s, reachMin: reachMin, first: first),
-                    if (s.kind == StepKind.bus && live && !first)
+                    if (s.kind == StepKind.bus && live && first && s.variant != null) _NextBus(ix: ix, step: s, reachMin: reachMin, first: first),
+                    if (s.kind == StepKind.bus && live && !first && s.variant != null)
                       Align(
                         alignment: Alignment.centerLeft,
                         child: TextButton.icon(

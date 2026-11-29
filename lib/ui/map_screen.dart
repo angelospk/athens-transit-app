@@ -75,6 +75,10 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   final _busTrack = <String, List<Fix>>{};
   String? _offered;
   Pt? _me;
+  // «Πού είμαι» as in Google Maps: a first tap centres on the user, a second turns the map with the phone's
+  // compass (MapLibre's own heading), a third puts north back up. A drag leaves the compass mode.
+  bool _centred = false, _compass = false;
+  final _bearing = ValueNotifier<double>(0); // the map's rotation, degrees; a needle shows when it is not north-up
   bool _located = false; // the first position request has answered (with a place or without)
   List<Station> _metroSt = const [], _railSt = const []; // for the nearest stops
   TripIndex? _ix;
@@ -128,6 +132,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     _refresh?.cancel();
     _glide?.cancel();
     _boardTimer?.cancel();
+    _bearing.dispose();
     _sheet.dispose();
     super.dispose();
   }
@@ -838,11 +843,24 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           return Stack(children: [
             // A drag or pinch on the map stops following the bus, as in every map app.
             Listener(
-              onPointerMove: (_) => followBus.value = false,
+              onPointerMove: (_) {
+                followBus.value = false;
+                _centred = false;
+              },
               child: MapLibreMap(
               styleString: style,
               initialCameraPosition: CameraPosition(target: LatLng(start.$1, start.$2), zoom: 14),
               myLocationEnabled: _me != null,
+              myLocationTrackingMode: _compass && _me != null ? MyLocationTrackingMode.trackingCompass : MyLocationTrackingMode.none,
+              myLocationRenderMode: _me != null ? MyLocationRenderMode.compass : MyLocationRenderMode.normal,
+              onCameraTrackingDismissed: () {
+                if (mounted && _compass) setState(() => _compass = false);
+              },
+              onCameraMove: (c) {
+                // Not a setState: a rebuild redraws every layer, and the compass turns the map all the time.
+                final b = c.bearing % 360;
+                if (((b - _bearing.value + 540) % 360 - 180).abs() > 2 || (b == 0) != (_bearing.value == 0)) _bearing.value = b;
+              },
               trackCameraPosition: true,
               compassEnabled: false,
               // OSM credit: in the layers sheet; the button sits under the map's sheet
@@ -877,10 +895,38 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                     _fab(t, 'layers', d.store.onlyMine ? context.l10n.mapLayersMine : context.l10n.mapLayers, Icons.layers_outlined,
                         on: d.store.onlyMine, () => _mapSheet(context, d.store)),
                     const SizedBox(height: 12),
-                    _fab(t, 'locate', context.l10n.mapWhereAmI, Icons.my_location, () async {
+                    // North back up: only while the map is turned and not following the compass.
+                    ValueListenableBuilder(
+                      valueListenable: _bearing,
+                      builder: (context, b, _) => _compass || b <= 2 || b >= 358
+                          ? const SizedBox.shrink()
+                          : Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: _fab(t, 'north', context.l10n.mapNorthUp, Icons.navigation, () {
+                                _map?.animateCamera(CameraUpdate.bearingTo(0));
+                              }, turn: -b),
+                            ),
+                    ),
+                    _fab(t, 'locate', _compass ? context.l10n.mapCompassOff : _centred ? context.l10n.mapCompassOn : context.l10n.mapWhereAmI,
+                        _compass ? Icons.explore : Icons.my_location, on: _compass, () async {
+                      if (_compass) {
+                        setState(() => _compass = _centred = false);
+                        await _map?.updateMyLocationTrackingMode(MyLocationTrackingMode.none);
+                        _map?.animateCamera(CameraUpdate.bearingTo(0));
+                        return;
+                      }
+                      if (_centred && _me != null) {
+                        followBus.value = false; // a followed bus would move the camera and end the compass mode
+                        setState(() => _compass = true);
+                        return;
+                      }
                       final p = await myPosition();
-                      if (p == null) return;
-                      setState(() => _me = p);
+                      if (!mounted || p == null) return;
+                      followBus.value = false;
+                      setState(() {
+                        _me = p;
+                        _centred = true;
+                      });
                       _map?.animateCamera(CameraUpdate.newLatLngZoom(LatLng(p.$1, p.$2), 15));
                     }),
                   ]),
@@ -1095,15 +1141,15 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       );
 
   // A round map button over the map; [on]: the map shows only my lines.
-  Widget _fab(Tones t, String tag, String tip, IconData icon, VoidCallback onTap, {bool on = false}) => FloatingActionButton(
+  Widget _fab(Tones t, String tag, String tip, IconData icon, VoidCallback onTap, {bool on = false, double turn = 0}) => FloatingActionButton(
         heroTag: tag,
         tooltip: tip,
         mini: true,
         shape: const CircleBorder(),
         backgroundColor: on ? t.indicator : t.ground,
-        foregroundColor: tag == 'locate' ? const Color(0xFF1A73E8) : t.ink,
+        foregroundColor: tag == 'locate' ? const Color(0xFF1A73E8) : tag == 'north' ? const Color(0xFFD93025) : t.ink,
         onPressed: onTap,
-        child: Icon(icon),
+        child: Transform.rotate(angle: turn * pi / 180, child: Icon(icon)),
       );
 }
 

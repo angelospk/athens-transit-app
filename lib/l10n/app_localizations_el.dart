@@ -2569,4 +2569,100 @@ class AppLocalizationsEl extends AppLocalizations {
   String coreDistanceKm(String km) {
     return '$km χλμ.';
   }
+
+  @override
+  String get mapNorthUp => 'Βόρειος πάνω';
+
+  @override
+  String get mapCompassOn => 'Γύρνα τον χάρτη με την πυξίδα';
+
+  @override
+  String get mapCompassOff => 'Σταμάτα την πυξίδα';
+
+  @override
+  String lineStopsCount(int n) {
+    return 'Στάσεις · $n';
+  }
+
+  @override
+  String get lineStopsAll => 'Όλες';
+
+  @override
+  String get lineStopsFewer => 'Λιγότερες';
+
+  @override
+  String lineStopsFolded(int n) {
+    return '$n στάσεις';
+  }
+
+  @override
+  String lineBusesOn(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n λεωφορεία',
+      one: '1 λεωφορείο',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get lineStats => 'Στατιστικά';
+
+  @override
+  String get qualityYesterday => 'Χθες';
+
+  @override
+  String get qualityDayBefore => 'Προχθές';
+
+  @override
+  String get qualityWait => 'αναμονή';
+
+  @override
+  String qualityUsual(String min) {
+    return '(κανονικά $min)';
+  }
+
+  @override
+  String qualityOnTime(String n) {
+    return '$n στα 10 δρομολόγια στην ώρα';
+  }
+
+  @override
+  String get plannerTimed => 'Με ώρες';
+
+  @override
+  String get plannerTimedLoading => 'Ψάχνω διαδρομές με ώρες…';
+
+  @override
+  String get plannerLeaveNow => 'Φύγε τώρα';
+
+  @override
+  String plannerLeaveIn(int min) {
+    return 'Φύγε σε $min′';
+  }
+
+  @override
+  String plannerChanges(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n αλλαγές',
+      one: '1 αλλαγή',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String plannerWalkM(int m) {
+    return '$m μ. με τα πόδια';
+  }
+
+  @override
+  String get routeTimedNote => 'Ώρες από το πρόγραμμα, όχι ζωντανά.';
+
+  @override
+  String routeStopWait(int wait) {
+    return 'Αναμονή στη στάση ~$wait′';
+  }
 }
