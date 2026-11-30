@@ -677,5 +677,15 @@
   "plannerChanges": "{n, plural, =1{1 change} other{{n} changes}}",
   "plannerWalkM": "{m} m on foot",
   "routeTimedNote": "Times from the timetable, not live.",
-  "routeStopWait": "Wait at the stop ~{wait}′"
+  "routeStopWait": "Wait at the stop ~{wait}′",
+  "levelGap": "{min}′ after",
+  "levelBunched": "bunched",
+  "levelOnTime": "on time",
+  "levelLate": "+{min}′",
+  "levelEarly": "{min}′ early",
+  "levelSlower": "slower",
+  "levelMuchSlower": "much slower",
+  "levelSegmentSpeed": "{how}: {speed} km/h, usually {usual}",
+  "levelSegmentSpeedNoUsual": "{how}: {speed} km/h",
+  "levelHeldNote": "Updating · last position {age} ago"
 }

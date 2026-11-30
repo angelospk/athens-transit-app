@@ -2662,4 +2662,46 @@ class AppLocalizationsEn extends AppLocalizations {
   String routeStopWait(int wait) {
     return 'Wait at the stop ~$wait′';
   }
+
+  @override
+  String levelGap(int min) {
+    return '$min′ after';
+  }
+
+  @override
+  String get levelBunched => 'bunched';
+
+  @override
+  String get levelOnTime => 'on time';
+
+  @override
+  String levelLate(int min) {
+    return '+$min′';
+  }
+
+  @override
+  String levelEarly(int min) {
+    return '$min′ early';
+  }
+
+  @override
+  String get levelSlower => 'slower';
+
+  @override
+  String get levelMuchSlower => 'much slower';
+
+  @override
+  String levelSegmentSpeed(String how, int speed, int usual) {
+    return '$how: $speed km/h, usually $usual';
+  }
+
+  @override
+  String levelSegmentSpeedNoUsual(String how, int speed) {
+    return '$how: $speed km/h';
+  }
+
+  @override
+  String levelHeldNote(String age) {
+    return 'Updating · last position $age ago';
+  }
 }

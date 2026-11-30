@@ -2653,4 +2653,46 @@ class AppLocalizationsEl extends AppLocalizations {
   String routeStopWait(int wait) {
     return 'Αναμονή στη στάση ~$wait′';
   }
+
+  @override
+  String levelGap(int min) {
+    return '$min′ μετά';
+  }
+
+  @override
+  String get levelBunched => 'κολλητά';
+
+  @override
+  String get levelOnTime => 'στην ώρα';
+
+  @override
+  String levelLate(int min) {
+    return '+$min′';
+  }
+
+  @override
+  String levelEarly(int min) {
+    return 'νωρίτερα $min′';
+  }
+
+  @override
+  String get levelSlower => 'πιο αργό';
+
+  @override
+  String get levelMuchSlower => 'πολύ πιο αργό';
+
+  @override
+  String levelSegmentSpeed(String how, int speed, int usual) {
+    return '$how: $speed km/h, συνήθως $usual';
+  }
+
+  @override
+  String levelSegmentSpeedNoUsual(String how, int speed) {
+    return '$how: $speed km/h';
+  }
+
+  @override
+  String levelHeldNote(String age) {
+    return 'Ενημέρωση σε εξέλιξη · τελευταία θέση πριν από $age';
+  }
 }

@@ -4176,6 +4176,66 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Αναμονή στη στάση ~{wait}′'**
   String routeStopWait(int wait);
+
+  /// One live level phrase on a line card's vehicle row: the gap to the bus ahead, in whole minutes.
+  ///
+  /// In el, this message translates to:
+  /// **'{min}′ μετά'**
+  String levelGap(int min);
+
+  /// Live level phrase: two buses are right behind each other.
+  ///
+  /// In el, this message translates to:
+  /// **'κολλητά'**
+  String get levelBunched;
+
+  /// Live level phrase: the bus is within a minute of its schedule.
+  ///
+  /// In el, this message translates to:
+  /// **'στην ώρα'**
+  String get levelOnTime;
+
+  /// Live level phrase: minutes behind the schedule. Keep the plus sign.
+  ///
+  /// In el, this message translates to:
+  /// **'+{min}′'**
+  String levelLate(int min);
+
+  /// Live level phrase: minutes ahead of the schedule.
+  ///
+  /// In el, this message translates to:
+  /// **'νωρίτερα {min}′'**
+  String levelEarly(int min);
+
+  /// Segment words: slower than usual.
+  ///
+  /// In el, this message translates to:
+  /// **'πιο αργό'**
+  String get levelSlower;
+
+  /// Segment words: much slower than usual.
+  ///
+  /// In el, this message translates to:
+  /// **'πολύ πιο αργό'**
+  String get levelMuchSlower;
+
+  /// How much slower than usual, the speed now and the usual speed, both in km/h. {how} is levelSlower or levelMuchSlower.
+  ///
+  /// In el, this message translates to:
+  /// **'{how}: {speed} km/h, συνήθως {usual}'**
+  String levelSegmentSpeed(String how, int speed, int usual);
+
+  /// As levelSegmentSpeed, when the usual speed is not known.
+  ///
+  /// In el, this message translates to:
+  /// **'{how}: {speed} km/h'**
+  String levelSegmentSpeedNoUsual(String how, int speed);
+
+  /// Note above the vehicle rows while the live levels are the last good answer. {age} is «3′» (minutes) or «40″» (seconds).
+  ///
+  /// In el, this message translates to:
+  /// **'Ενημέρωση σε εξέλιξη · τελευταία θέση πριν από {age}'**
+  String levelHeldNote(String age);
 }
 
 class _AppLocalizationsDelegate

@@ -2710,5 +2710,84 @@
         "type": "int"
       }
     }
+  },
+  "levelGap": "{min}′ μετά",
+  "@levelGap": {
+    "description": "One live level phrase on a line card's vehicle row: the gap to the bus ahead, in whole minutes.",
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "levelBunched": "κολλητά",
+  "@levelBunched": {
+    "description": "Live level phrase: two buses are right behind each other."
+  },
+  "levelOnTime": "στην ώρα",
+  "@levelOnTime": {
+    "description": "Live level phrase: the bus is within a minute of its schedule."
+  },
+  "levelLate": "+{min}′",
+  "@levelLate": {
+    "description": "Live level phrase: minutes behind the schedule. Keep the plus sign.",
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "levelEarly": "νωρίτερα {min}′",
+  "@levelEarly": {
+    "description": "Live level phrase: minutes ahead of the schedule.",
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "levelSlower": "πιο αργό",
+  "@levelSlower": {
+    "description": "Segment words: slower than usual."
+  },
+  "levelMuchSlower": "πολύ πιο αργό",
+  "@levelMuchSlower": {
+    "description": "Segment words: much slower than usual."
+  },
+  "levelSegmentSpeed": "{how}: {speed} km/h, συνήθως {usual}",
+  "@levelSegmentSpeed": {
+    "description": "How much slower than usual, the speed now and the usual speed, both in km/h. {how} is levelSlower or levelMuchSlower.",
+    "placeholders": {
+      "how": {
+        "type": "String"
+      },
+      "speed": {
+        "type": "int"
+      },
+      "usual": {
+        "type": "int"
+      }
+    }
+  },
+  "levelSegmentSpeedNoUsual": "{how}: {speed} km/h",
+  "@levelSegmentSpeedNoUsual": {
+    "description": "As levelSegmentSpeed, when the usual speed is not known.",
+    "placeholders": {
+      "how": {
+        "type": "String"
+      },
+      "speed": {
+        "type": "int"
+      }
+    }
+  },
+  "levelHeldNote": "Ενημέρωση σε εξέλιξη · τελευταία θέση πριν από {age}",
+  "@levelHeldNote": {
+    "description": "Note above the vehicle rows while the live levels are the last good answer. {age} is «3′» (minutes) or «40″» (seconds).",
+    "placeholders": {
+      "age": {
+        "type": "String"
+      }
+    }
   }
 }
