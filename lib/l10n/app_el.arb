@@ -132,7 +132,7 @@
     }
   },
   "mapWalkDirections": "Οδηγίες με τα πόδια",
-  "mapWalkDirectionsMin": "Οδηγίες με τα πόδια, {m} λεπτά",
+  "mapWalkDirectionsMin": "{m, plural, =1{Οδηγίες με τα πόδια, 1 λεπτό} other{Οδηγίες με τα πόδια, {m} λεπτά}}",
   "@mapWalkDirectionsMin": {
     "placeholders": {
       "m": {

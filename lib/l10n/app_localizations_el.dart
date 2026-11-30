@@ -221,7 +221,13 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String mapWalkDirectionsMin(int m) {
-    return 'Οδηγίες με τα πόδια, $m λεπτά';
+    String _temp0 = intl.Intl.pluralLogic(
+      m,
+      locale: localeName,
+      other: 'Οδηγίες με τα πόδια, $m λεπτά',
+      one: 'Οδηγίες με τα πόδια, 1 λεπτό',
+    );
+    return '$_temp0';
   }
 
   @override

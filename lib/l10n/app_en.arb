@@ -377,7 +377,7 @@
   "stopSave": "Save stop",
   "stopSaved": "Saved stop",
   "stopHowToGet": "Get there",
-  "stopTripFrom": "Directions from here",
+  "stopTripFrom": "From here",
   "stopEstimate": "Times are estimated from the latest data and the line’s usual speed. They update as soon as there’s signal.",
   "stopNoBus": "No bus with GPS is coming right now.",
   "stopYourLines": "Your lines",
