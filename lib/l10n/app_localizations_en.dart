@@ -2215,9 +2215,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get widgetsLiveNote => 'Live';
-
-  @override
   String widgetsUpdatedAt(String time) {
     return 'Last updated $time';
   }
@@ -2710,5 +2707,108 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String levelHeldNote(String age) {
     return 'Updating · levels from $age ago';
+  }
+
+  @override
+  String get helpDelayUpTo2 => 'up to 2′ or early';
+
+  @override
+  String get helpDelayOver10 => 'over 10′';
+
+  @override
+  String get helpDelayNoTrip => 'no scheduled trip';
+
+  @override
+  String get helpDelayTitle => 'Delay against the timetable';
+
+  @override
+  String get helpMyBus =>
+      'A bus on one of your lines: it has the line’s colour, and the ring around it shows the delay.';
+
+  @override
+  String widgetsLastUpdate(String time) {
+    return 'last update: $time';
+  }
+
+  @override
+  String get qualityDetailLabel => 'Quality details';
+
+  @override
+  String get qualityLevelNormal => 'normal';
+
+  @override
+  String get qualityLevelWorse => 'a little worse than usual';
+
+  @override
+  String get qualityLevelMuchWorse => 'much worse than usual';
+
+  @override
+  String get qualityLoading => 'Loading…';
+
+  @override
+  String get qualityNoData => 'no data';
+
+  @override
+  String get qualityWeekdays => 'Su|Mo|Tu|We|Th|Fr|Sa';
+
+  @override
+  String get qualityWaitTitle => 'Average wait at the stop, last 7 days';
+
+  @override
+  String get qualityWaitNote =>
+      'Dashed: the wait if the buses came evenly spaced (half the headway).';
+
+  @override
+  String qualityWaitPasses(
+    String word,
+    String n,
+    String window,
+    String mean,
+    String off,
+  ) {
+    return '$word: $n passes$window, every ~$mean′ on average$off.';
+  }
+
+  @override
+  String qualityOffHeadway(String k) {
+    return '· $k in 10 came with another or after a long gap';
+  }
+
+  @override
+  String qualityOtpHead(String word, String measured) {
+    return '$word, departure from the start ($measured runs)';
+  }
+
+  @override
+  String qualityKeyEarly(String n) {
+    return 'early $n';
+  }
+
+  @override
+  String qualityKeyOnTime(String n) {
+    return 'on time $n';
+  }
+
+  @override
+  String qualityKeyLate(String n) {
+    return 'later $n';
+  }
+
+  @override
+  String get qualityOtpTitle => 'On time, last 7 days';
+
+  @override
+  String qualityOtpNote(String window) {
+    return '“On time”: $window against the timetable. A run that leaves earlier counts as off, because a rider who comes on time misses it. Dashed: 80%.';
+  }
+
+  @override
+  String qualityWindowEarly(String early, String late) {
+    return 'from $early′ early to $late′ late';
+  }
+
+  @override
+  String qualityWindowOnTime(String late) {
+    return 'from on time to $late′ late';
   }
 }

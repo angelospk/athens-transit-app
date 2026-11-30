@@ -3493,12 +3493,6 @@ abstract class AppLocalizations {
   /// **'τελευταία δεδομένα πριν {ago}'**
   String widgetsLastData(String ago);
 
-  /// Live data, before the first update time is known.
-  ///
-  /// In el, this message translates to:
-  /// **'Live'**
-  String get widgetsLiveNote;
-
   /// No description provided for @widgetsUpdatedAt.
   ///
   /// In el, this message translates to:
@@ -4248,6 +4242,162 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Ενημέρωση σε εξέλιξη · επίπεδα πριν από {age}'**
   String levelHeldNote(String age);
+
+  /// No description provided for @helpDelayUpTo2.
+  ///
+  /// In el, this message translates to:
+  /// **'έως 2′ ή νωρίτερα'**
+  String get helpDelayUpTo2;
+
+  /// No description provided for @helpDelayOver10.
+  ///
+  /// In el, this message translates to:
+  /// **'πάνω από 10′'**
+  String get helpDelayOver10;
+
+  /// No description provided for @helpDelayNoTrip.
+  ///
+  /// In el, this message translates to:
+  /// **'χωρίς δρομολόγιο'**
+  String get helpDelayNoTrip;
+
+  /// No description provided for @helpDelayTitle.
+  ///
+  /// In el, this message translates to:
+  /// **'Καθυστέρηση από το πρόγραμμα'**
+  String get helpDelayTitle;
+
+  /// No description provided for @helpMyBus.
+  ///
+  /// In el, this message translates to:
+  /// **'Λεωφορείο μιας από τις γραμμές σου: έχει το χρώμα της γραμμής, και το δαχτυλίδι γύρω του δείχνει την καθυστέρηση.'**
+  String get helpMyBus;
+
+  /// Live note under a list: the time of the last fetch that worked.
+  ///
+  /// In el, this message translates to:
+  /// **'τελ. ενημέρωση: {time}'**
+  String widgetsLastUpdate(String time);
+
+  /// Quality pill: screen-reader name of the opened detail.
+  ///
+  /// In el, this message translates to:
+  /// **'Λεπτομέρειες ποιότητας'**
+  String get qualityDetailLabel;
+
+  /// Quality pill, screen reader: level 3.
+  ///
+  /// In el, this message translates to:
+  /// **'κανονικά'**
+  String get qualityLevelNormal;
+
+  /// Quality pill, screen reader: level 2.
+  ///
+  /// In el, this message translates to:
+  /// **'λίγο χειρότερα από το συνηθισμένο'**
+  String get qualityLevelWorse;
+
+  /// Quality pill, screen reader: level 1.
+  ///
+  /// In el, this message translates to:
+  /// **'πολύ χειρότερα από το συνηθισμένο'**
+  String get qualityLevelMuchWorse;
+
+  /// Quality pill detail: the 7 days are loading.
+  ///
+  /// In el, this message translates to:
+  /// **'Φόρτωση…'**
+  String get qualityLoading;
+
+  /// Quality pill chart, screen reader: a day with no data.
+  ///
+  /// In el, this message translates to:
+  /// **'χωρίς στοιχεία'**
+  String get qualityNoData;
+
+  /// Quality chart: short day names Sunday to Saturday, separated by |.
+  ///
+  /// In el, this message translates to:
+  /// **'Κυ|Δε|Τρ|Τε|Πε|Πα|Σα'**
+  String get qualityWeekdays;
+
+  /// Quality detail of a frequent line: chart title.
+  ///
+  /// In el, this message translates to:
+  /// **'Μέση αναμονή στη στάση, τελευταίες 7 μέρες'**
+  String get qualityWaitTitle;
+
+  /// Quality detail of a frequent line: what the dashed line is.
+  ///
+  /// In el, this message translates to:
+  /// **'Διακεκομμένη: η αναμονή αν τα λεωφορεία έρχονταν ομοιόμορφα (μισό headway).'**
+  String get qualityWaitNote;
+
+  /// Quality detail: passes of the day. window is « 07–21» or empty; off is qualityOffHeadway or empty.
+  ///
+  /// In el, this message translates to:
+  /// **'{word}: {n} διελεύσεις{window}, κάθε ~{mean}′ κατά μέσο όρο{off}.'**
+  String qualityWaitPasses(
+    String word,
+    String n,
+    String window,
+    String mean,
+    String off,
+  );
+
+  /// Quality detail: share of passes that were bunched or after a long gap, out of 10.
+  ///
+  /// In el, this message translates to:
+  /// **'· {k} στις 10 ήρθαν μαζί με άλλο ή μετά από μεγάλο κενό'**
+  String qualityOffHeadway(String k);
+
+  /// Quality detail of a sparse line: heading over the early / on time / late bar.
+  ///
+  /// In el, this message translates to:
+  /// **'{word}, αναχώρηση από την αφετηρία ({measured} δρομολόγια)'**
+  String qualityOtpHead(String word, String measured);
+
+  /// Quality detail key: runs that left early.
+  ///
+  /// In el, this message translates to:
+  /// **'νωρίτερα {n}'**
+  String qualityKeyEarly(String n);
+
+  /// Quality detail key: runs on time.
+  ///
+  /// In el, this message translates to:
+  /// **'στην ώρα {n}'**
+  String qualityKeyOnTime(String n);
+
+  /// Quality detail key: runs that left late.
+  ///
+  /// In el, this message translates to:
+  /// **'πιο αργά {n}'**
+  String qualityKeyLate(String n);
+
+  /// Quality detail of a sparse line: chart title.
+  ///
+  /// In el, this message translates to:
+  /// **'Στην ώρα, τελευταίες 7 μέρες'**
+  String get qualityOtpTitle;
+
+  /// Quality detail of a sparse line: what on time means.
+  ///
+  /// In el, this message translates to:
+  /// **'«Στην ώρα»: {window} από το πρόγραμμα. Όποιο φεύγει νωρίτερα από αυτό μετράει εκτός, γιατί όποιος έρχεται στην ώρα το χάνει. Διακεκομμένη: 80%.'**
+  String qualityOtpNote(String window);
+
+  /// The on-time window with an early limit.
+  ///
+  /// In el, this message translates to:
+  /// **'από {early}′ νωρίτερα έως {late}′ αργότερα'**
+  String qualityWindowEarly(String early, String late);
+
+  /// The on-time window without an early limit.
+  ///
+  /// In el, this message translates to:
+  /// **'από την ώρα του έως {late}′ αργότερα'**
+  String qualityWindowOnTime(String late);
 }
 
 class _AppLocalizationsDelegate

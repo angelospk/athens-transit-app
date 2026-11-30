@@ -2206,9 +2206,6 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
-  String get widgetsLiveNote => 'Live';
-
-  @override
   String widgetsUpdatedAt(String time) {
     return 'Τελευταία ενημέρωση $time';
   }
@@ -2701,5 +2698,108 @@ class AppLocalizationsEl extends AppLocalizations {
   @override
   String levelHeldNote(String age) {
     return 'Ενημέρωση σε εξέλιξη · επίπεδα πριν από $age';
+  }
+
+  @override
+  String get helpDelayUpTo2 => 'έως 2′ ή νωρίτερα';
+
+  @override
+  String get helpDelayOver10 => 'πάνω από 10′';
+
+  @override
+  String get helpDelayNoTrip => 'χωρίς δρομολόγιο';
+
+  @override
+  String get helpDelayTitle => 'Καθυστέρηση από το πρόγραμμα';
+
+  @override
+  String get helpMyBus =>
+      'Λεωφορείο μιας από τις γραμμές σου: έχει το χρώμα της γραμμής, και το δαχτυλίδι γύρω του δείχνει την καθυστέρηση.';
+
+  @override
+  String widgetsLastUpdate(String time) {
+    return 'τελ. ενημέρωση: $time';
+  }
+
+  @override
+  String get qualityDetailLabel => 'Λεπτομέρειες ποιότητας';
+
+  @override
+  String get qualityLevelNormal => 'κανονικά';
+
+  @override
+  String get qualityLevelWorse => 'λίγο χειρότερα από το συνηθισμένο';
+
+  @override
+  String get qualityLevelMuchWorse => 'πολύ χειρότερα από το συνηθισμένο';
+
+  @override
+  String get qualityLoading => 'Φόρτωση…';
+
+  @override
+  String get qualityNoData => 'χωρίς στοιχεία';
+
+  @override
+  String get qualityWeekdays => 'Κυ|Δε|Τρ|Τε|Πε|Πα|Σα';
+
+  @override
+  String get qualityWaitTitle => 'Μέση αναμονή στη στάση, τελευταίες 7 μέρες';
+
+  @override
+  String get qualityWaitNote =>
+      'Διακεκομμένη: η αναμονή αν τα λεωφορεία έρχονταν ομοιόμορφα (μισό headway).';
+
+  @override
+  String qualityWaitPasses(
+    String word,
+    String n,
+    String window,
+    String mean,
+    String off,
+  ) {
+    return '$word: $n διελεύσεις$window, κάθε ~$mean′ κατά μέσο όρο$off.';
+  }
+
+  @override
+  String qualityOffHeadway(String k) {
+    return '· $k στις 10 ήρθαν μαζί με άλλο ή μετά από μεγάλο κενό';
+  }
+
+  @override
+  String qualityOtpHead(String word, String measured) {
+    return '$word, αναχώρηση από την αφετηρία ($measured δρομολόγια)';
+  }
+
+  @override
+  String qualityKeyEarly(String n) {
+    return 'νωρίτερα $n';
+  }
+
+  @override
+  String qualityKeyOnTime(String n) {
+    return 'στην ώρα $n';
+  }
+
+  @override
+  String qualityKeyLate(String n) {
+    return 'πιο αργά $n';
+  }
+
+  @override
+  String get qualityOtpTitle => 'Στην ώρα, τελευταίες 7 μέρες';
+
+  @override
+  String qualityOtpNote(String window) {
+    return '«Στην ώρα»: $window από το πρόγραμμα. Όποιο φεύγει νωρίτερα από αυτό μετράει εκτός, γιατί όποιος έρχεται στην ώρα το χάνει. Διακεκομμένη: 80%.';
+  }
+
+  @override
+  String qualityWindowEarly(String early, String late) {
+    return 'από $early′ νωρίτερα έως $late′ αργότερα';
+  }
+
+  @override
+  String qualityWindowOnTime(String late) {
+    return 'από την ώρα του έως $late′ αργότερα';
   }
 }

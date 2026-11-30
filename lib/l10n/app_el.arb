@@ -2093,10 +2093,6 @@
       }
     }
   },
-  "widgetsLiveNote": "Live",
-  "@widgetsLiveNote": {
-    "description": "Live data, before the first update time is known."
-  },
   "widgetsUpdatedAt": "Τελευταία ενημέρωση {time}",
   "@widgetsUpdatedAt": {
     "placeholders": {
@@ -2788,6 +2784,159 @@
     "description": "Note above the vehicle rows while the live levels are the last good answer. {age} is «3′» (minutes) or «40″» (seconds).",
     "placeholders": {
       "age": {
+        "type": "String"
+      }
+    }
+  },
+  "helpDelayUpTo2": "έως 2′ ή νωρίτερα",
+  "helpDelayOver10": "πάνω από 10′",
+  "helpDelayNoTrip": "χωρίς δρομολόγιο",
+  "helpDelayTitle": "Καθυστέρηση από το πρόγραμμα",
+  "helpMyBus": "Λεωφορείο μιας από τις γραμμές σου: έχει το χρώμα της γραμμής, και το δαχτυλίδι γύρω του δείχνει την καθυστέρηση.",
+  "widgetsLastUpdate": "τελ. ενημέρωση: {time}",
+  "@widgetsLastUpdate": {
+    "description": "Live note under a list: the time of the last fetch that worked.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "qualityDetailLabel": "Λεπτομέρειες ποιότητας",
+  "@qualityDetailLabel": {
+    "description": "Quality pill: screen-reader name of the opened detail."
+  },
+  "qualityLevelNormal": "κανονικά",
+  "@qualityLevelNormal": {
+    "description": "Quality pill, screen reader: level 3."
+  },
+  "qualityLevelWorse": "λίγο χειρότερα από το συνηθισμένο",
+  "@qualityLevelWorse": {
+    "description": "Quality pill, screen reader: level 2."
+  },
+  "qualityLevelMuchWorse": "πολύ χειρότερα από το συνηθισμένο",
+  "@qualityLevelMuchWorse": {
+    "description": "Quality pill, screen reader: level 1."
+  },
+  "qualityLoading": "Φόρτωση…",
+  "@qualityLoading": {
+    "description": "Quality pill detail: the 7 days are loading."
+  },
+  "qualityNoData": "χωρίς στοιχεία",
+  "@qualityNoData": {
+    "description": "Quality pill chart, screen reader: a day with no data."
+  },
+  "qualityWeekdays": "Κυ|Δε|Τρ|Τε|Πε|Πα|Σα",
+  "@qualityWeekdays": {
+    "description": "Quality chart: short day names Sunday to Saturday, separated by |."
+  },
+  "qualityWaitTitle": "Μέση αναμονή στη στάση, τελευταίες 7 μέρες",
+  "@qualityWaitTitle": {
+    "description": "Quality detail of a frequent line: chart title."
+  },
+  "qualityWaitNote": "Διακεκομμένη: η αναμονή αν τα λεωφορεία έρχονταν ομοιόμορφα (μισό headway).",
+  "@qualityWaitNote": {
+    "description": "Quality detail of a frequent line: what the dashed line is."
+  },
+  "qualityWaitPasses": "{word}: {n} διελεύσεις{window}, κάθε ~{mean}′ κατά μέσο όρο{off}.",
+  "@qualityWaitPasses": {
+    "description": "Quality detail: passes of the day. window is « 07–21» or empty; off is qualityOffHeadway or empty.",
+    "placeholders": {
+      "word": {
+        "type": "String"
+      },
+      "n": {
+        "type": "String"
+      },
+      "window": {
+        "type": "String"
+      },
+      "mean": {
+        "type": "String"
+      },
+      "off": {
+        "type": "String"
+      }
+    }
+  },
+  "qualityOffHeadway": "· {k} στις 10 ήρθαν μαζί με άλλο ή μετά από μεγάλο κενό",
+  "@qualityOffHeadway": {
+    "description": "Quality detail: share of passes that were bunched or after a long gap, out of 10.",
+    "placeholders": {
+      "k": {
+        "type": "String"
+      }
+    }
+  },
+  "qualityOtpHead": "{word}, αναχώρηση από την αφετηρία ({measured} δρομολόγια)",
+  "@qualityOtpHead": {
+    "description": "Quality detail of a sparse line: heading over the early / on time / late bar.",
+    "placeholders": {
+      "word": {
+        "type": "String"
+      },
+      "measured": {
+        "type": "String"
+      }
+    }
+  },
+  "qualityKeyEarly": "νωρίτερα {n}",
+  "@qualityKeyEarly": {
+    "description": "Quality detail key: runs that left early.",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "qualityKeyOnTime": "στην ώρα {n}",
+  "@qualityKeyOnTime": {
+    "description": "Quality detail key: runs on time.",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "qualityKeyLate": "πιο αργά {n}",
+  "@qualityKeyLate": {
+    "description": "Quality detail key: runs that left late.",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "qualityOtpTitle": "Στην ώρα, τελευταίες 7 μέρες",
+  "@qualityOtpTitle": {
+    "description": "Quality detail of a sparse line: chart title."
+  },
+  "qualityOtpNote": "«Στην ώρα»: {window} από το πρόγραμμα. Όποιο φεύγει νωρίτερα από αυτό μετράει εκτός, γιατί όποιος έρχεται στην ώρα το χάνει. Διακεκομμένη: 80%.",
+  "@qualityOtpNote": {
+    "description": "Quality detail of a sparse line: what on time means.",
+    "placeholders": {
+      "window": {
+        "type": "String"
+      }
+    }
+  },
+  "qualityWindowEarly": "από {early}′ νωρίτερα έως {late}′ αργότερα",
+  "@qualityWindowEarly": {
+    "description": "The on-time window with an early limit.",
+    "placeholders": {
+      "early": {
+        "type": "String"
+      },
+      "late": {
+        "type": "String"
+      }
+    }
+  },
+  "qualityWindowOnTime": "από την ώρα του έως {late}′ αργότερα",
+  "@qualityWindowOnTime": {
+    "description": "The on-time window without an early limit.",
+    "placeholders": {
+      "late": {
         "type": "String"
       }
     }
