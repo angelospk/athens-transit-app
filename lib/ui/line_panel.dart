@@ -2,8 +2,8 @@
 // makes it one of "my lines". The map draws every direction with its arrows; a direction chip keeps
 // one direction on the map, with its buses and its stops (a stop opens in the sheet), as on the web.
 // «Δρομολόγια»: today's timetable by direction, the runs already gone marked as seen or missed.
-// A line with two named directions (as the web): «προς X» / «από Y» and one ⇅ that turns it round, one
-// direction always picked; under it the rider's own stop (core/line_stop.dart) with this line's next buses.
+// A line with two directions (by terminus, core/directions.dart, as the web): «→ X | → Y» side by side, one
+// always picked; under it the rider's own stop (core/line_stop.dart) with this line's next buses.
 // The header and «Τώρα / Δρομολόγια» stay pinned while the rest scrolls; yesterday's quality pill
 // (core/quality.dart) sits first; the stops fold around the stop that matters (core/stop_window.dart).
 
@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/athens_time.dart';
+import '../core/directions.dart';
 import '../core/eta.dart';
 import '../core/geo.dart';
 import '../core/leave.dart' show walkMinutes;
@@ -181,15 +182,13 @@ class _LinePanelState extends State<LinePanel> {
     );
   }
 
-  // Directions by headsign (a line may run several variants to the same end). All of them: each with
-  // its buses. One picked: its buses and every stop on its way.
+  // Directions by terminus, as the web (core/directions.dart): a line may run several variants, and
+  // OASA's alternative routes their own headsigns, to one end. All of them: each with its buses. One
+  // picked: its buses and every stop on its way.
   List<Widget> _directions(Tones t, LineStatic s, List<Vehicle> vs, LineLive? lineLive) {
-    final groups = <String, Set<String>>{};
-    for (final e in s.variants.entries) {
-      (groups[e.value.headsign] ??= {}).add(e.key);
-    }
+    final groups = directionGroups(s);
     final picked = widget.variants;
-    var on = picked == null ? null : groups.entries.where((g) => g.value.any(picked.contains)).firstOrNull;
+    var on = picked == null ? null : groups.where((g) => g.variants.any(picked.contains)).firstOrNull;
     void pick(Set<String>? v) => mapSel.value = LineSel(widget.line, variants: v, stop: widget.from);
     final two = groups.length == 2;
     if (two && on == null) {
@@ -197,8 +196,8 @@ class _LinePanelState extends State<LinePanel> {
       // the map follows after this frame (another direction of one line replaces the step back).
       final from = widget.from;
       final at = from == null ? const <String>{} : stopIdsNear(s, from.name, from.lat, from.lon).toSet();
-      on = groups.entries.where((g) => g.value.any((v) => s.variants[v]!.stops.any(at.contains))).firstOrNull ?? groups.entries.first;
-      final v = on.value;
+      on = groups.where((g) => g.variants.any((v) => s.variants[v]!.stops.any(at.contains))).firstOrNull ?? groups.first;
+      final v = on.variants;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && widget.variants == null && mapSel.value is LineSel) pick(v);
       });
@@ -206,55 +205,52 @@ class _LinePanelState extends State<LinePanel> {
     final shown = on;
     final Widget chips;
     if (two) {
-      final cur = shown!, other = groups.entries.firstWhere((g) => g.key != cur.key);
-      // As the web: a direction by its terminus (the last stop of its longest variant), not the route's name.
-      String end(MapEntry<String, Set<String>> g) {
-        final v = g.value.map((id) => s.variants[id]!).reduce((a, b) => a.stops.length >= b.stops.length ? a : b);
-        return s.stops[v.stops.lastOrNull]?.name ?? g.key;
-      }
-
-      chips = Row(children: [
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(context.l10n.lineTo(titleCase(end(cur))), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-            Text(context.l10n.lineFrom(titleCase(end(other))), style: TextStyle(fontSize: 13, color: t.muted)),
-          ]),
+      // As the web's card: the two termini side by side, the picked one filled.
+      chips = SizedBox(
+        width: double.infinity,
+        child: SegmentedButton<int>(
+          showSelectedIcon: false,
+          segments: [
+            for (var k = 0; k < 2; k++)
+              ButtonSegment(
+                value: k,
+                tooltip: '→ ${titleCase(groups[k].to)}',
+                label: Text('→ ${titleCase(groups[k].to)}', maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
+          ],
+          selected: {groups.indexOf(shown!)},
+          onSelectionChanged: (k) => pick(groups[k.first].variants),
         ),
-        IconButton.filledTonal(
-          tooltip: context.l10n.lineOtherDirection(titleCase(end(other))),
-          icon: const Icon(Icons.swap_vert),
-          onPressed: () => pick(other.value),
-        ),
-      ]);
+      );
     } else {
       chips = Wrap(spacing: 8, runSpacing: 4, children: [
         ChoiceChip(label: Text(context.l10n.lineAll), selected: shown == null, onSelected: (_) => pick(null)),
-        for (final g in groups.entries)
-          ChoiceChip(label: Text('→ ${titleCase(g.key)}'), selected: shown?.key == g.key, onSelected: (_) => pick(g.value)),
+        for (final g in groups)
+          ChoiceChip(label: Text('→ ${titleCase(g.to)}'), selected: shown == g, onSelected: (_) => pick(g.variants)),
       ]);
     }
-    final pill = _QualityPill(line: widget.line, headsign: shown?.key);
+    final pill = _QualityPill(line: widget.line, headsign: shown?.headsign);
     if (shown == null) {
       return [
         pill,
         chips,
-        for (final g in groups.entries) ...[
+        for (final g in groups) ...[
           InkWell(
-            onTap: () => pick(g.value),
+            onTap: () => pick(g.variants),
             child: Padding(
               padding: const EdgeInsets.only(top: 14, bottom: 4),
               child: Row(children: [
-                Expanded(child: Text('→ ${titleCase(g.key)}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700))),
+                Expanded(child: Text('→ ${titleCase(g.to)}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700))),
                 Text(context.l10n.lineStopsLink, style: TextStyle(fontSize: 13, color: t.muted)),
                 Icon(Icons.chevron_right, size: 18, color: t.muted),
               ]),
             ),
           ),
-          ..._buses(t, s, vs.where((v) => g.value.contains(v.variant)).toList()),
+          ..._buses(t, s, vs.where((v) => g.variants.contains(v.variant)).toList()),
         ],
       ];
     }
-    final dir = shown.value;
+    final dir = shown.variants;
     // The longest variant of the direction lists its stops; a bus shows at the stop it goes to next.
     final main = dir.reduce((a, b) => s.variants[a]!.stops.length >= s.variants[b]!.stops.length ? a : b);
     final mine = vs.where((v) => dir.contains(v.variant)).toList();

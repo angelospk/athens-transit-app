@@ -2122,30 +2122,6 @@
   "@lineTimetable": {
     "description": "A tab of a line: today's runs."
   },
-  "lineTo": "προς {stop}",
-  "@lineTo": {
-    "placeholders": {
-      "stop": {
-        "type": "String"
-      }
-    }
-  },
-  "lineFrom": "από {stop}",
-  "@lineFrom": {
-    "placeholders": {
-      "stop": {
-        "type": "String"
-      }
-    }
-  },
-  "lineOtherDirection": "Η άλλη κατεύθυνση: προς {stop}",
-  "@lineOtherDirection": {
-    "placeholders": {
-      "stop": {
-        "type": "String"
-      }
-    }
-  },
   "lineAll": "Όλες",
   "@lineAll": {
     "description": "A chip: every direction of the line."
@@ -2679,7 +2655,11 @@
       }
     }
   },
-  "plannerTimed": "Με ώρες",
+  "plannerTimed": "Επόμενες διαδρομές",
+  "plannerNoTimes": "Γραμμές κοντά, χωρίς ώρες",
+  "@plannerNoTimes": {
+    "description": "Planner section under the timed trips: the bus lines found on the phone, as estimates (the web's heading)."
+  },
   "@plannerTimed": {
     "description": "Planner section: the backend's trips with times and changes."
   },

@@ -2236,21 +2236,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lineTimetable => 'Timetable';
 
   @override
-  String lineTo(String stop) {
-    return 'to $stop';
-  }
-
-  @override
-  String lineFrom(String stop) {
-    return 'from $stop';
-  }
-
-  @override
-  String lineOtherDirection(String stop) {
-    return 'Other direction: to $stop';
-  }
-
-  @override
   String get lineAll => 'All';
 
   @override
@@ -2638,7 +2623,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get plannerTimed => 'Timed trips';
+  String get plannerTimed => 'Next trips';
+
+  @override
+  String get plannerNoTimes => 'Lines nearby, no times';
 
   @override
   String get plannerTimedLoading => 'Finding timed trips…';

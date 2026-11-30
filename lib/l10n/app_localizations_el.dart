@@ -2228,21 +2228,6 @@ class AppLocalizationsEl extends AppLocalizations {
   String get lineTimetable => 'Δρομολόγια';
 
   @override
-  String lineTo(String stop) {
-    return 'προς $stop';
-  }
-
-  @override
-  String lineFrom(String stop) {
-    return 'από $stop';
-  }
-
-  @override
-  String lineOtherDirection(String stop) {
-    return 'Η άλλη κατεύθυνση: προς $stop';
-  }
-
-  @override
   String get lineAll => 'Όλες';
 
   @override
@@ -2629,7 +2614,10 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
-  String get plannerTimed => 'Με ώρες';
+  String get plannerTimed => 'Επόμενες διαδρομές';
+
+  @override
+  String get plannerNoTimes => 'Γραμμές κοντά, χωρίς ώρες';
 
   @override
   String get plannerTimedLoading => 'Ψάχνω διαδρομές με ώρες…';

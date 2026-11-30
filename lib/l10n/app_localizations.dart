@@ -3529,24 +3529,6 @@ abstract class AppLocalizations {
   /// **'Δρομολόγια'**
   String get lineTimetable;
 
-  /// No description provided for @lineTo.
-  ///
-  /// In el, this message translates to:
-  /// **'προς {stop}'**
-  String lineTo(String stop);
-
-  /// No description provided for @lineFrom.
-  ///
-  /// In el, this message translates to:
-  /// **'από {stop}'**
-  String lineFrom(String stop);
-
-  /// No description provided for @lineOtherDirection.
-  ///
-  /// In el, this message translates to:
-  /// **'Η άλλη κατεύθυνση: προς {stop}'**
-  String lineOtherDirection(String stop);
-
   /// A chip: every direction of the line.
   ///
   /// In el, this message translates to:
@@ -4144,8 +4126,14 @@ abstract class AppLocalizations {
   /// Planner section: the backend's trips with times and changes.
   ///
   /// In el, this message translates to:
-  /// **'Με ώρες'**
+  /// **'Επόμενες διαδρομές'**
   String get plannerTimed;
+
+  /// Planner section under the timed trips: the bus lines found on the phone, as estimates (the web's heading).
+  ///
+  /// In el, this message translates to:
+  /// **'Γραμμές κοντά, χωρίς ώρες'**
+  String get plannerNoTimes;
 
   /// Planner: while the timed trips load.
   ///
