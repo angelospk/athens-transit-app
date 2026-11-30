@@ -33,6 +33,7 @@ import gr.staseis.app.wear.core.City
 import gr.staseis.app.wear.core.Format
 import gr.staseis.app.wear.core.NearStop
 import gr.staseis.app.wear.core.Nearest
+import gr.staseis.app.wear.data.CityStore
 import gr.staseis.app.wear.data.Locator
 import gr.staseis.app.wear.data.StopIndex
 import kotlinx.coroutines.Dispatchers
@@ -79,6 +80,8 @@ fun NearbyScreen(open: (StopRef) -> Unit) {
             state = NearState.NoneNearby
             return@LaunchedEffect
         }
+        // Only the city is kept (for search and favourites without a phone), never the position.
+        CityStore.setLastFix(ctx, city)
         state = NearState.LoadingStops
         val stops = StopIndex.stops(ctx, city)
         if (stops.isEmpty()) {

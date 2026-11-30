@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,12 +56,15 @@ const val LIST_BOTTOM = 0.23f
 @Composable
 fun screenFraction(f: Float): Dp = (LocalConfiguration.current.screenWidthDp * f).dp
 
+/** [anchor]: an item to bring to the middle once it exists (e.g. the current stop on a line). */
 @Composable
 fun ListScreen(
     edgeButton: (@Composable BoxScope.() -> Unit)? = null,
+    anchor: Int? = null,
     content: TransformingLazyColumnScope.(TransformationSpec) -> Unit,
 ) {
     val state = rememberTransformingLazyColumnState()
+    LaunchedEffect(anchor) { if (anchor != null && anchor > 0) state.scrollToItem(anchor) }
     val spec = rememberTransformationSpec()
     val chrome = LocalChrome.current
     val indicator: @Composable BoxScope.() -> Unit = {

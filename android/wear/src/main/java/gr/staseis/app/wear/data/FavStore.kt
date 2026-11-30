@@ -32,6 +32,8 @@ object FavStore {
     /** Validates [json]; on failure keeps the previous favourites and returns false. */
     fun accept(ctx: Context, json: String?): Boolean {
         val p = Payload.parse(json) ?: return false
+        // Stops added on the watch that the phone now sends: the phone's entries take over.
+        WatchFavStore.prune(ctx, p)
         val canonical = Payload.encode(p)
         val prefs = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (prefs.getString(KEY, null) == canonical) {
