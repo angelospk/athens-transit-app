@@ -111,7 +111,7 @@ void main() {
         );
     Segment seg({String pattern = 'oasa:5512', String from = 'oasa:A', String to = 'oasa:B', QualityLevel level = QualityLevel.worse}) =>
         Segment(pattern: pattern, from: from, to: to, level: level, ratio: .7, speed: 3.9, usualSpeed: 5.3, n: 3);
-    ({List<Object> features, Map<String, String> tips}) halos(LineStatic st, List<Segment> segs, {Set<String>? only}) =>
+    ({List<Object> features, Map<String, ({String text, QualityLevel level})> tips}) halos(LineStatic st, List<Segment> segs, {Set<String>? only}) =>
         haloFeatures(statics: {'040': st}, only: {'040': only}, segs: {'040': segs}, name: (s) => s);
 
     test('only worse and much_worse segments get a halo, cut from stop to stop', () {

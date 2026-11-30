@@ -1118,41 +1118,47 @@ abstract class AppLocalizations {
   /// **'Οι ώρες είναι από την αφετηρία που γράφει ο δήμος, όχι από αυτή τη στάση.'**
   String get muniTimesFromStart;
 
-  /// No description provided for @helpDelayUpTo2.
-  ///
-  /// In el, this message translates to:
-  /// **'έως 2′ ή νωρίτερα'**
-  String get helpDelayUpTo2;
-
-  /// No description provided for @helpDelayOver10.
-  ///
-  /// In el, this message translates to:
-  /// **'πάνω από 10′'**
-  String get helpDelayOver10;
-
-  /// No description provided for @helpDelayNoTrip.
-  ///
-  /// In el, this message translates to:
-  /// **'χωρίς δρομολόγιο'**
-  String get helpDelayNoTrip;
-
-  /// No description provided for @helpDelayTitle.
-  ///
-  /// In el, this message translates to:
-  /// **'Καθυστέρηση από το πρόγραμμα'**
-  String get helpDelayTitle;
-
   /// No description provided for @helpBus.
   ///
   /// In el, this message translates to:
-  /// **'Λεωφορείο. Το χρώμα του δείχνει πόσο αργεί σε σχέση με το πρόγραμμα.'**
+  /// **'Λεωφορείο. Πάτημα: ολόκληρη η γραμμή του, με το περίγραμμα σε κάθε όχημα.'**
   String get helpBus;
 
-  /// No description provided for @helpMyBus.
+  /// No description provided for @helpLevelBus.
   ///
   /// In el, this message translates to:
-  /// **'Λεωφορείο μιας από τις γραμμές σου: έχει το χρώμα της γραμμής, και το δαχτυλίδι γύρω του δείχνει την καθυστέρηση.'**
-  String get helpMyBus;
+  /// **'Όχημα της γραμμής που άνοιξες ή μιας από τις γραμμές σου: έχει το χρώμα της γραμμής. Το περίγραμμα το συγκρίνει με το συνηθισμένο αυτής της ώρας: πράσινο κανονικά, κίτρινο λίγο χειρότερα, κόκκινο πολύ χειρότερα, γκρι άγνωστο. Συχνή γραμμή: η απόσταση από το προηγούμενο όχημα· αραιή: η καθυστέρηση.'**
+  String get helpLevelBus;
+
+  /// No description provided for @levelLegendTitle.
+  ///
+  /// In el, this message translates to:
+  /// **'Σε σύγκριση με το συνηθισμένο'**
+  String get levelLegendTitle;
+
+  /// No description provided for @levelLegendNormal.
+  ///
+  /// In el, this message translates to:
+  /// **'κανονικά'**
+  String get levelLegendNormal;
+
+  /// No description provided for @levelLegendWorse.
+  ///
+  /// In el, this message translates to:
+  /// **'λίγο χειρότερα'**
+  String get levelLegendWorse;
+
+  /// No description provided for @levelLegendMuchWorse.
+  ///
+  /// In el, this message translates to:
+  /// **'πολύ χειρότερα'**
+  String get levelLegendMuchWorse;
+
+  /// No description provided for @levelLegendUnknown.
+  ///
+  /// In el, this message translates to:
+  /// **'άγνωστο'**
+  String get levelLegendUnknown;
 
   /// No description provided for @helpDirection.
   ///
@@ -1177,6 +1183,12 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Η διαδρομή, με βέλη προς τα πού πηγαίνει. Κάθε κατεύθυνση έχει τη δική της λωρίδα.'**
   String get helpRoute;
+
+  /// No description provided for @helpSlowRoute.
+  ///
+  /// In el, this message translates to:
+  /// **'Κίτρινο περίγραμμα στη διαδρομή: κίνηση πιο αργή από συνήθως· κόκκινο: πολύ πιο αργή. Πάτημα: η ταχύτητα.'**
+  String get helpSlowRoute;
 
   /// No description provided for @helpStop.
   ///
