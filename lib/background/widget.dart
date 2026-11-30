@@ -94,7 +94,7 @@ Future<void> pushHomeWidget(AppStore store, List<HomeLast> last, {required Strin
             'line': x.line,
             'bg': hex(lineColor(store, x.line).bg),
             'fg': hex(lineColor(store, x.line).fg),
-            't': serviceMoment(x.atS, now).millisecondsSinceEpoch ~/ 1000,
+            't': x.at.millisecondsSinceEpoch ~/ 1000,
           }
       ]),
     );
