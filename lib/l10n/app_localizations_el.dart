@@ -98,6 +98,10 @@ class AppLocalizationsEl extends AppLocalizations {
   String get mapOnBusSnackAction => 'Άνοιξέ το';
 
   @override
+  String get mapOutsideCities =>
+      'Είσαι εκτός των πόλεων μας: δεν έχουμε δρομολόγια εδώ.';
+
+  @override
   String get mapLayersMine => 'Χάρτης: οι γραμμές μου';
 
   @override

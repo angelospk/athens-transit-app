@@ -25,6 +25,7 @@
   "minutesShort": "{n}′",
   "mapOnBusSnack": "On the {line}? Pick where you get off.",
   "mapOnBusSnackAction": "Open it",
+  "mapOutsideCities": "You're outside our cities: no timetables here.",
   "mapLayersMine": "Map: my lines",
   "mapLayers": "What the map shows",
   "mapWhereAmI": "Where am I",

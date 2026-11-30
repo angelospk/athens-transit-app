@@ -98,6 +98,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mapOnBusSnackAction => 'Open it';
 
   @override
+  String get mapOutsideCities =>
+      'You\'re outside our cities: no timetables here.';
+
+  @override
   String get mapLayersMine => 'Map: my lines';
 
   @override

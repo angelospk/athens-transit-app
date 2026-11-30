@@ -248,6 +248,12 @@ abstract class AppLocalizations {
   /// **'Άνοιξέ το'**
   String get mapOnBusSnackAction;
 
+  /// Snack bar: the user's position is outside every city the app covers
+  ///
+  /// In el, this message translates to:
+  /// **'Είσαι εκτός των πόλεων μας: δεν έχουμε δρομολόγια εδώ.'**
+  String get mapOutsideCities;
+
   /// No description provided for @mapLayersMine.
   ///
   /// In el, this message translates to:
