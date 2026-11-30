@@ -4228,7 +4228,7 @@ abstract class AppLocalizations {
   /// Quality detail of a frequent line: what the dashed line is.
   ///
   /// In el, this message translates to:
-  /// **'Διακεκομμένη: η αναμονή αν τα λεωφορεία έρχονταν ομοιόμορφα (μισό headway).'**
+  /// **'Διακεκομμένη: η αναμονή αν τα λεωφορεία έρχονταν ομοιόμορφα (το μισό του μεσοδιαστήματος).'**
   String get qualityWaitNote;
 
   /// Quality detail: passes of the day. window is « 07–21» or empty; off is qualityOffHeadway or empty.

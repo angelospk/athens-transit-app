@@ -63,7 +63,15 @@ class _QualityPillState extends State<QualityPill> {
       final j = await api.cachedSchedule(line);
       if (!mounted || line != widget.line) return;
       setState(() => _dirs = [for (final x in j?['directions'] as List? ?? const []) if (x is Map<String, dynamic>) x]);
-    } catch (_) {/* no pill */}
+    } catch (_) {
+      // No pill for now. A failed first load (offline, a server error; a missing day file is null,
+      // not an error) is tried again in 30 s and at the next change of the card's dependencies.
+      if (!mounted || line != widget.line) return;
+      _asked = false;
+      Future.delayed(const Duration(seconds: 30), () {
+        if (mounted && !_asked && line == widget.line) _load();
+      });
+    }
   }
 
   // Every open asks the 7 day files again: the api keeps the found ones and retries a failed one (an empty slot now).
@@ -263,7 +271,8 @@ class _Chart extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     canvas.scale(size.width / _w);
     canvas.translate(0, 14); // the viewBox starts at y = -14
-    final top = wait ? max(ref, bars.fold<double>(0, (m, b) => max(m, b?.value ?? 0))) * 1.15 : 1.0;
+    final peak = wait ? max(ref, bars.fold<double>(0, (m, b) => max(m, b?.value ?? 0))) * 1.15 : 1.0;
+    final top = peak > 0 ? peak : 1.0; // all zero: no division by zero
     double y(double v) => _h - v / top * _h;
     void text(String s, double cx, double cy, {Color? c, bool bold = false}) {
       final tp = TextPainter(
