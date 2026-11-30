@@ -135,10 +135,10 @@ class _SearchFieldState extends State<SearchField> {
         } catch (_) {/* offline: lines and stops still work */}
       });
     }
-    final lines = _lines.where((l) => fold(l.id).startsWith(f) || (f.length > 2 && nameMatches(l.name, q))).take(5).toList();
+    final lines = lineHits(_lines, q).take(5).toList();
     final muni = f.length > 1 ? findMuniCards(_muni, q).take(4).toList() : <MuniCard>[];
     final stations = f.length > 1 ? _stations.where((st) => nameMatches(st.name, q)).toList() : <_Station>[];
-    final stops = ix != null && f.length > 2 ? stopHits(ix, q) : <int>[];
+    final stops = ix != null && f.length > 1 ? stopHits(ix, q) : <int>[];
     final shownStations = [for (final st in stations) if (_on(st.mode)) st];
     setState(() {
       _lineHits = _buses ? lines : [];

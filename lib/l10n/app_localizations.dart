@@ -3529,24 +3529,6 @@ abstract class AppLocalizations {
   /// **'Δρομολόγια'**
   String get lineTimetable;
 
-  /// No description provided for @lineTo.
-  ///
-  /// In el, this message translates to:
-  /// **'προς {stop}'**
-  String lineTo(String stop);
-
-  /// No description provided for @lineFrom.
-  ///
-  /// In el, this message translates to:
-  /// **'από {stop}'**
-  String lineFrom(String stop);
-
-  /// No description provided for @lineOtherDirection.
-  ///
-  /// In el, this message translates to:
-  /// **'Η άλλη κατεύθυνση: προς {stop}'**
-  String lineOtherDirection(String stop);
-
   /// A chip: every direction of the line.
   ///
   /// In el, this message translates to:
@@ -4056,6 +4038,144 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'{km} χλμ.'**
   String coreDistanceKm(String km);
+
+  /// Map button: rotate the map back so north is up.
+  ///
+  /// In el, this message translates to:
+  /// **'Βόρειος πάνω'**
+  String get mapNorthUp;
+
+  /// Map button tooltip after centring: the next tap rotates the map with the phone's compass.
+  ///
+  /// In el, this message translates to:
+  /// **'Γύρνα τον χάρτη με την πυξίδα'**
+  String get mapCompassOn;
+
+  /// Map button tooltip while the map follows the compass.
+  ///
+  /// In el, this message translates to:
+  /// **'Σταμάτα την πυξίδα'**
+  String get mapCompassOff;
+
+  /// Heading of a line's stop list with their number.
+  ///
+  /// In el, this message translates to:
+  /// **'Στάσεις · {n}'**
+  String lineStopsCount(int n);
+
+  /// Button: open every stop of the line.
+  ///
+  /// In el, this message translates to:
+  /// **'Όλες'**
+  String get lineStopsAll;
+
+  /// Button: fold the line's stop list again.
+  ///
+  /// In el, this message translates to:
+  /// **'Λιγότερες'**
+  String get lineStopsFewer;
+
+  /// A folded run of stops in a line's list; tap opens them.
+  ///
+  /// In el, this message translates to:
+  /// **'{n} στάσεις'**
+  String lineStopsFolded(int n);
+
+  /// Buses within a folded run of stops.
+  ///
+  /// In el, this message translates to:
+  /// **'{n, plural, =1{1 λεωφορείο} other{{n} λεωφορεία}}'**
+  String lineBusesOn(int n);
+
+  /// Button on the line card: the line's statistics.
+  ///
+  /// In el, this message translates to:
+  /// **'Στατιστικά'**
+  String get lineStats;
+
+  /// Quality pill: the day of the stats.
+  ///
+  /// In el, this message translates to:
+  /// **'Χθες'**
+  String get qualityYesterday;
+
+  /// Quality pill: the day of the stats, while yesterday's is not written.
+  ///
+  /// In el, this message translates to:
+  /// **'Προχθές'**
+  String get qualityDayBefore;
+
+  /// Quality pill: the mean wait at a stop, followed by the minutes.
+  ///
+  /// In el, this message translates to:
+  /// **'αναμονή'**
+  String get qualityWait;
+
+  /// Quality pill: the wait with even service.
+  ///
+  /// In el, this message translates to:
+  /// **'(κανονικά {min})'**
+  String qualityUsual(String min);
+
+  /// Quality pill of a sparse line: runs that left on time out of 10.
+  ///
+  /// In el, this message translates to:
+  /// **'{n} στα 10 δρομολόγια στην ώρα'**
+  String qualityOnTime(String n);
+
+  /// Planner section: the backend's trips with times and changes.
+  ///
+  /// In el, this message translates to:
+  /// **'Επόμενες διαδρομές'**
+  String get plannerTimed;
+
+  /// Planner section under the timed trips: the bus lines found on the phone, as estimates (the web's heading).
+  ///
+  /// In el, this message translates to:
+  /// **'Γραμμές κοντά, χωρίς ώρες'**
+  String get plannerNoTimes;
+
+  /// Planner: while the timed trips load.
+  ///
+  /// In el, this message translates to:
+  /// **'Ψάχνω διαδρομές με ώρες…'**
+  String get plannerTimedLoading;
+
+  /// A timed trip that starts now.
+  ///
+  /// In el, this message translates to:
+  /// **'Φύγε τώρα'**
+  String get plannerLeaveNow;
+
+  /// A timed trip: minutes until the user should set off.
+  ///
+  /// In el, this message translates to:
+  /// **'Φύγε σε {min}′'**
+  String plannerLeaveIn(int min);
+
+  /// Number of changes of a timed trip.
+  ///
+  /// In el, this message translates to:
+  /// **'{n, plural, =1{1 αλλαγή} other{{n} αλλαγές}}'**
+  String plannerChanges(int n);
+
+  /// Metres walked on a timed trip.
+  ///
+  /// In el, this message translates to:
+  /// **'{m} μ. με τα πόδια'**
+  String plannerWalkM(int m);
+
+  /// Route screen of a timed trip: its times are the timetable's.
+  ///
+  /// In el, this message translates to:
+  /// **'Ώρες από το πρόγραμμα, όχι ζωντανά.'**
+  String get routeTimedNote;
+
+  /// Route step: minutes waiting at the first stop or station of a timed trip.
+  ///
+  /// In el, this message translates to:
+  /// **'Αναμονή στη στάση ~{wait}′'**
+  String routeStopWait(int wait);
 }
 
 class _AppLocalizationsDelegate

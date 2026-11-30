@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -7,6 +8,7 @@ import '../core/eta.dart';
 import '../core/names.dart';
 import '../core/nearby.dart';
 import '../data/api.dart';
+import '../data/heading.dart';
 import '../data/live.dart';
 import '../data/store.dart';
 import '../l10n/l10n.dart';
@@ -473,22 +475,67 @@ String clockIn(int s) {
   return '${w.hour.toString().padLeft(2, '0')}:${w.minute.toString().padLeft(2, '0')}';
 }
 
-/// «↗ προς ΜΟΥΣΕΙΟ · ΠΟΛΥΓΩΝΟ»: which way the buses leave a stop. The arrow points to the bearing (north up);
-/// no bearing, no arrow.
-class TowardRow extends StatelessWidget {
+/// «↗ προς ΜΟΥΣΕΙΟ · ΠΟΛΥΓΩΝΟ»: which way the buses leave a stop. With the phone's compass the arrow turns
+/// with the phone (accent colour), so «↑» is straight ahead of the user; without it, north up. No bearing,
+/// no arrow.
+class TowardRow extends StatefulWidget {
   const TowardRow(this.toward, {super.key, this.size = 13});
   final Toward toward;
   final double size;
 
   @override
+  State<TowardRow> createState() => _TowardRowState();
+}
+
+class _TowardRowState extends State<TowardRow> {
+  StreamSubscription<double>? _sub;
+  double? _heading;
+
+  @override
+  void initState() {
+    super.initState();
+    _listen();
+  }
+
+  @override
+  void didUpdateWidget(TowardRow old) {
+    super.didUpdateWidget(old);
+    if ((old.toward.bearing == null) != (widget.toward.bearing == null)) _listen();
+  }
+
+  // The compass only while there is an arrow to turn.
+  void _listen() {
+    _sub?.cancel();
+    _sub = null;
+    _heading = null; // north up until the sensor speaks again
+    if (widget.toward.bearing == null) return;
+    _sub = phoneHeading().listen((h) {
+      // A few degrees of sensor noise would rebuild the row many times a second.
+      final old = _heading;
+      if (mounted && (old == null || ((h - old + 540) % 360 - 180).abs() >= 3)) setState(() => _heading = h);
+    }, onError: (_) {/* no compass: north up */});
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final style = TextStyle(fontSize: size, color: context.tones.muted);
+    final size = widget.size, t = context.tones;
+    final style = TextStyle(fontSize: size, color: t.muted);
+    final h = _heading;
     return Row(mainAxisSize: MainAxisSize.min, children: [
-      if (toward.bearing case final b?) ...[
-        Transform.rotate(angle: b * pi / 180, child: Icon(Icons.north, size: size + 1, color: context.tones.muted)),
+      if (widget.toward.bearing case final b?) ...[
+        Transform.rotate(
+          angle: (b - (h ?? 0)) * pi / 180,
+          child: Icon(Icons.north, size: size + 1, color: h == null ? t.muted : t.accent),
+        ),
         const SizedBox(width: 3),
       ],
-      Flexible(child: Text(towardText(toward), style: style, maxLines: 1, overflow: TextOverflow.ellipsis)),
+      Flexible(child: Text(towardText(widget.toward), style: style, maxLines: 1, overflow: TextOverflow.ellipsis)),
     ]);
   }
 }

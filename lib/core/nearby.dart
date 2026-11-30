@@ -112,31 +112,85 @@ const _plain = {'ά': 'α', 'έ': 'ε', 'ή': 'η', 'ί': 'ι', 'ϊ': 'ι', 'ΐ'
 /// For search: lower case, no Greek accents, final sigma as σ.
 String fold(String s) => s.toLowerCase().split('').map((c) => _plain[c] ?? c).join();
 
-// Greek to the Latin letters people type for it, loosely: the i sounds, o and ω, ch/h are one each; ου is ou.
-const _latin = {
+// Greeklish, as on the web (athens-transit-map src/lib/search.ts): a Greek name and a Latin query fold to
+// one rough Latin key, so «syntagma», «sintagma» and «Σύνταγμα» are one. Sounds written in more than one
+// way fold to one letter (η ι υ ει οι → i, ω → o, αι → e, θ th → q (not 8: «8η» is a number), χ ch h x ξ ks → x,
+// β b μπ mp → v, ντ nt δ → d, γγ γκ ng → g); double letters are one. Rough on purpose: a few more names
+// match, never fewer.
+const _greek = {
   'α': 'a', 'β': 'v', 'γ': 'g', 'δ': 'd', 'ε': 'e', 'ζ': 'z', 'η': 'i', 'θ': 'th', 'ι': 'i', 'κ': 'k', 'λ': 'l', 'μ': 'm',
-  'ν': 'n', 'ξ': 'x', 'ο': 'o', 'π': 'p', 'ρ': 'r', 'σ': 's', 'τ': 't', 'υ': 'i', 'φ': 'f', 'χ': 'h', 'ψ': 'ps', 'ω': 'o',
+  'ν': 'n', 'ξ': 'ks', 'ο': 'o', 'π': 'p', 'ρ': 'r', 'σ': 's', 'τ': 't', 'υ': 'y', 'φ': 'f', 'χ': 'ch', 'ψ': 'ps', 'ω': 'o',
 };
-final _latinLetter = RegExp('[a-z]');
+const _latin = {
+  'th': 'q', 'ch': 'x', 'kh': 'x', 'ks': 'x', 'ph': 'f', 'gh': 'g', 'dh': 'd', 'ou': 'u', 'au': 'av', 'eu': 'ev',
+  'ai': 'e', 'ei': 'i', 'oi': 'i', 'mp': 'v', 'mb': 'v', 'nt': 'd', 'gg': 'g', 'gk': 'g', 'ng': 'g', 'b': 'v',
+  'c': 'k', 'h': 'x', 'w': 'o', 'y': 'i',
+};
+final _latinRe = RegExp((_latin.keys.toList()..sort((a, b) => b.length - a.length)).join('|'));
+final _greekDiphthong = RegExp('[αε]υ|ου');
+final _greekLetter = RegExp('[α-ω]');
+final _afBeforeConsonant = RegExp(r'([ae])f(?=[^aeiouy\s])');
+final _doubled = RegExp(r'(\p{L})\1+', unicode: true);
+final _keys = <String, String>{};
 
-String _loose(String s) => fold(s)
-    .replaceAll('ου', 'ou') // «Μαρούσι» is «marousi»
-    .split('')
-    .map((c) => _latin[c] ?? c)
-    .join()
-    .replaceAll('ch', 'h')
-    .replaceAll('y', 'i')
-    .replaceAll('w', 'o');
+/// The Greeklish key of [s] (see above); cached, the cache is cleared above 50 000 entries.
+String greeklish(String s) {
+  final cached = _keys[s];
+  if (cached != null) return cached;
+  final k = fold(s)
+      .replaceAllMapped(_greekDiphthong, (m) => '${_greek[m[0]![0]]}u') // the υ of αυ ευ ου is not an i
+      .replaceAllMapped(_greekLetter, (m) => _greek[m[0]!] ?? m[0]!)
+      .replaceAll('ph', 'f')
+      .replaceAllMapped(_afBeforeConsonant, (m) => '${m[1]}v') // «efkarpia» = «eukarpia»
+      .replaceAllMapped(_latinRe, (m) => _latin[m[0]!]!)
+      .replaceAllMapped(_doubled, (m) => m[1]!);
+  if (_keys.length > 50000) _keys.clear();
+  _keys[s] = k;
+  return k;
+}
+
+/// A query with a Latin letter is matched by its Greeklish key.
+bool _hasLatin(String q) => _latinLetter.hasMatch(q);
+
+final _latinLetter = RegExp('[a-z]', caseSensitive: false);
+
+// What a last typed letter may still become with the next one («syn» may be «synt», ΣΥΝΤ = sid).
+const _pairStart = {
+  'n': ['d', 'g'], 'm': ['v'], 'o': ['u', 'i'], 'a': ['e'], 'e': ['i'], 't': ['q'], 'c': ['x'], 'k': ['x'], 'p': ['f', 'v'], 'f': ['v'],
+};
+final _aeF = RegExp(r'[ae]f$');
+
+/// The keys of a query being typed: its own, and those its last letter may still turn into.
+List<String> greeklishKeys(String query) {
+  final q = fold(query.trim());
+  final full = greeklish(q);
+  final next = q.isEmpty ? null : _pairStart[q.substring(q.length - 1)];
+  // «aph» may go on as «aphr» (ΑΦΡ = avr) or «aphi» (ΑΦΙ = afi).
+  final out = _aeF.hasMatch(full) ? [full, '${full.substring(0, full.length - 1)}v'] : [full];
+  if (next == null) return out;
+  final head = greeklish(q.substring(0, q.length - 1));
+  return {...out, head + greeklish(q.substring(q.length - 1)), for (final c in next) head + c}.toList();
+}
 
 /// For search: [query] is in [name] without accents and case; a query in Latin letters («syntagma»)
 /// also matches the Greek name.
 bool nameMatches(String name, String query) => fold(name).contains(fold(query.trim())) || latinMatches(name, query);
 
-/// A query in Latin letters («syntagma») in a Greek name; false for a Greek query.
+/// A query in Latin letters («syntagma», also half typed) in a Greek name; false for a Greek query.
 bool latinMatches(String name, String query) {
-  final q = fold(query.trim());
-  return _latinLetter.hasMatch(q) && _loose(name).contains(_loose(q));
+  if (!_hasLatin(fold(query.trim()))) return false;
+  final g = greeklish(name);
+  return greeklishKeys(query).any(g.contains);
 }
+
+const _lookalike = {
+  'A': 'Α', 'B': 'Β', 'E': 'Ε', 'Z': 'Ζ', 'H': 'Η', 'I': 'Ι', 'K': 'Κ', 'M': 'Μ', 'N': 'Ν', 'O': 'Ο', 'P': 'Ρ', 'T': 'Τ', 'Y': 'Υ', 'X': 'Χ',
+};
+
+// A line id as typed: capitals, Latin look-alike letters as Greek.
+String _normalizeLineId(String id) => id.trim().toUpperCase().split('').map((c) => _lookalike[c] ?? c).join();
+
+String _noZeros(String s) => s.replaceFirst(RegExp(r'^0+(?=.)'), '');
 
 /// Every line that stops at a stop named [name] within 200 m of the point (both sides of the street,
 /// and same-name stops the 150 m merge keeps apart).
@@ -300,14 +354,78 @@ String towardText(Toward t) => t.names.isEmpty ? '' : l10n.coreToward(t.names.jo
 /// The lines of stop [k] alone (not its twin across the road).
 List<String> linesOfStop(TripIndex ix, int k) => k < 0 || k >= ix.s.length ? const [] : sortLines(_linesPerStop(ix)[k]);
 
-/// Search: the stops whose name matches [q], each side of the road its own hit: for each new name, the
-/// same-name stops within 150 m of its first stop. At most [max].
+// True when a word of [name] starts with [q] (a word begins after any non-letter, non-digit).
+bool _wordStarts(String name, String q) {
+  for (var i = name.indexOf(q); i >= 0; i = name.indexOf(q, i + 1)) {
+    if (i == 0 || !_letterOrDigit.hasMatch(name[i - 1])) return true;
+  }
+  return false;
+}
+
+final _letterOrDigit = RegExp(r'[\p{L}\p{N}]', unicode: true);
+
+/// Items ranked by [rank], best first; equal ranks keep their order; rank -1 is dropped.
+List<T> _rankSort<T>(List<T> items, int Function(T) rank) {
+  final r = <(int, int, T)>[];
+  for (var i = 0; i < items.length; i++) {
+    final x = rank(items[i]);
+    if (x >= 0) r.add((x, i, items[i]));
+  }
+  r.sort((a, b) => a.$1 != b.$1 ? a.$1.compareTo(b.$1) : a.$2.compareTo(b.$2));
+  return [for (final e in r) e.$3];
+}
+
+/// Lines for a search query, as on the web (finder.ts findLines): the line number exactly (with or without
+/// leading zeros) first, then a number that starts with it, then a name that has it (Greek, English or
+/// Greeklish; only from 2 letters).
+List<LineInfo> lineHits(List<LineInfo> lines, String q) {
+  final fq = fold(q.trim());
+  if (fq.isEmpty) return [];
+  final qid = fold(_normalizeLineId(q));
+  final qz = _noZeros(qid);
+  final gq = _hasLatin(fq) ? greeklishKeys(fq) : const <String>[];
+  int rank(LineInfo l) {
+    final id = fold(_normalizeLineId(l.id));
+    final iz = _noZeros(id);
+    if (id == qid || iz == qz) return 0;
+    if (id.startsWith(qid) || iz.startsWith(qz)) return 1;
+    if (fq.length < 2) return -1;
+    if (fold(l.name).contains(fq) || (l.nameEn.isNotEmpty && fold(l.nameEn).contains(fq))) return 2;
+    if (gq.isNotEmpty) {
+      final g = greeklish(l.name);
+      if (gq.any(g.contains)) return 2;
+    }
+    return -1;
+  }
+
+  return _rankSort(lines, rank);
+}
+
+/// Search: the stops whose name matches [q], best first: the name starts with it, a word starts with it, then
+/// the name has it (a Latin query is matched as Greeklish). Each side of the road its own hit: each hit pulls
+/// in the same-name stops within 150 m of it. At most [max], cut after the ranking.
 List<int> stopHits(TripIndex ix, String q, {int max = 6}) {
+  final raw = fold(q.trim());
+  if (raw.length < 2) return [];
+  final latin = _hasLatin(raw);
+  final qs = latin ? greeklishKeys(raw) : [raw];
+  int rank(int i) {
+    final name = latin ? greeklish(ix.s[i].$1) : fold(ix.s[i].$1);
+    var best = -1;
+    for (final k in qs) {
+      final r = name.startsWith(k) ? 0 : (_wordStarts(name, k) ? 2 : (name.contains(k) ? 4 : -1));
+      if (r >= 0 && (best < 0 || r < best)) best = r;
+    }
+    return best;
+  }
+
+  final ranked = _rankSort([for (var i = 0; i < ix.s.length; i++) i], rank);
   final out = <int>[];
   final taken = <int>{};
-  for (var i = 0; i < ix.s.length && out.length < max; i++) {
+  for (final i in ranked) {
+    if (out.length >= max) break;
     final s = ix.s[i];
-    if (taken.contains(i) || !nameMatches(s.$1, q)) continue;
+    if (taken.contains(i)) continue;
     for (var k = i; k < ix.s.length && out.length < max; k++) {
       final o = ix.s[k];
       if (o.$1 == s.$1 && !taken.contains(k) && distM((o.$2, o.$3), (s.$2, s.$3)) <= 150) {

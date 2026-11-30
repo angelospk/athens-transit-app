@@ -2122,30 +2122,6 @@
   "@lineTimetable": {
     "description": "A tab of a line: today's runs."
   },
-  "lineTo": "προς {stop}",
-  "@lineTo": {
-    "placeholders": {
-      "stop": {
-        "type": "String"
-      }
-    }
-  },
-  "lineFrom": "από {stop}",
-  "@lineFrom": {
-    "placeholders": {
-      "stop": {
-        "type": "String"
-      }
-    }
-  },
-  "lineOtherDirection": "Η άλλη κατεύθυνση: προς {stop}",
-  "@lineOtherDirection": {
-    "placeholders": {
-      "stop": {
-        "type": "String"
-      }
-    }
-  },
   "lineAll": "Όλες",
   "@lineAll": {
     "description": "A chip: every direction of the line."
@@ -2595,6 +2571,143 @@
     "placeholders": {
       "km": {
         "type": "String"
+      }
+    }
+  },
+  "mapNorthUp": "Βόρειος πάνω",
+  "@mapNorthUp": {
+    "description": "Map button: rotate the map back so north is up."
+  },
+  "mapCompassOn": "Γύρνα τον χάρτη με την πυξίδα",
+  "@mapCompassOn": {
+    "description": "Map button tooltip after centring: the next tap rotates the map with the phone's compass."
+  },
+  "mapCompassOff": "Σταμάτα την πυξίδα",
+  "@mapCompassOff": {
+    "description": "Map button tooltip while the map follows the compass."
+  },
+  "lineStopsCount": "Στάσεις · {n}",
+  "@lineStopsCount": {
+    "description": "Heading of a line's stop list with their number.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "lineStopsAll": "Όλες",
+  "@lineStopsAll": {
+    "description": "Button: open every stop of the line."
+  },
+  "lineStopsFewer": "Λιγότερες",
+  "@lineStopsFewer": {
+    "description": "Button: fold the line's stop list again."
+  },
+  "lineStopsFolded": "{n} στάσεις",
+  "@lineStopsFolded": {
+    "description": "A folded run of stops in a line's list; tap opens them.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "lineBusesOn": "{n, plural, =1{1 λεωφορείο} other{{n} λεωφορεία}}",
+  "@lineBusesOn": {
+    "description": "Buses within a folded run of stops.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "lineStats": "Στατιστικά",
+  "@lineStats": {
+    "description": "Button on the line card: the line's statistics."
+  },
+  "qualityYesterday": "Χθες",
+  "@qualityYesterday": {
+    "description": "Quality pill: the day of the stats."
+  },
+  "qualityDayBefore": "Προχθές",
+  "@qualityDayBefore": {
+    "description": "Quality pill: the day of the stats, while yesterday's is not written."
+  },
+  "qualityWait": "αναμονή",
+  "@qualityWait": {
+    "description": "Quality pill: the mean wait at a stop, followed by the minutes."
+  },
+  "qualityUsual": "(κανονικά {min})",
+  "@qualityUsual": {
+    "description": "Quality pill: the wait with even service.",
+    "placeholders": {
+      "min": {
+        "type": "String"
+      }
+    }
+  },
+  "qualityOnTime": "{n} στα 10 δρομολόγια στην ώρα",
+  "@qualityOnTime": {
+    "description": "Quality pill of a sparse line: runs that left on time out of 10.",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "plannerTimed": "Επόμενες διαδρομές",
+  "plannerNoTimes": "Γραμμές κοντά, χωρίς ώρες",
+  "@plannerNoTimes": {
+    "description": "Planner section under the timed trips: the bus lines found on the phone, as estimates (the web's heading)."
+  },
+  "@plannerTimed": {
+    "description": "Planner section: the backend's trips with times and changes."
+  },
+  "plannerTimedLoading": "Ψάχνω διαδρομές με ώρες…",
+  "@plannerTimedLoading": {
+    "description": "Planner: while the timed trips load."
+  },
+  "plannerLeaveNow": "Φύγε τώρα",
+  "@plannerLeaveNow": {
+    "description": "A timed trip that starts now."
+  },
+  "plannerLeaveIn": "Φύγε σε {min}′",
+  "@plannerLeaveIn": {
+    "description": "A timed trip: minutes until the user should set off.",
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "plannerChanges": "{n, plural, =1{1 αλλαγή} other{{n} αλλαγές}}",
+  "@plannerChanges": {
+    "description": "Number of changes of a timed trip.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "plannerWalkM": "{m} μ. με τα πόδια",
+  "@plannerWalkM": {
+    "description": "Metres walked on a timed trip.",
+    "placeholders": {
+      "m": {
+        "type": "int"
+      }
+    }
+  },
+  "routeTimedNote": "Ώρες από το πρόγραμμα, όχι ζωντανά.",
+  "@routeTimedNote": {
+    "description": "Route screen of a timed trip: its times are the timetable's."
+  },
+  "routeStopWait": "Αναμονή στη στάση ~{wait}′",
+  "@routeStopWait": {
+    "description": "Route step: minutes waiting at the first stop or station of a timed trip.",
+    "placeholders": {
+      "wait": {
+        "type": "int"
       }
     }
   }

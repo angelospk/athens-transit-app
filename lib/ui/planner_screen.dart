@@ -1,7 +1,10 @@
 // The middle tab · Διαδρομή: from here (or a picked place) to a stop, area, shop or address. The
 // planner (core/tp.dart, the web's planner) finds the bus lines with no change or one; each result
 // shows walking, riding and, when leaving now, the next bus live at the stop to board, so "leave in N′"
-// is real. With "Με μετρό" a metro or tram line between the two ends comes first. A result opens the
+// is real. With "Με μετρό" a metro or tram line between the two ends comes first. Above them all,
+// «Επόμενες διαδρομές»: the backend's planner (core/plan.dart, /v2/plan, as the web) with up to three
+// timed trips of any mode and up to three changes; a result opens as the others do. When they come, the
+// metro estimates go and the bus lines follow as «Γραμμές κοντά, χωρίς ώρες» (as the web). A result opens the
 // trip step by step (route_screen.dart), with «Φύγε εγκαίρως», «Πού κατεβαίνω;» and «Πες μου πότε να κατέβω».
 
 import 'dart:async';
@@ -14,8 +17,10 @@ import '../core/geo.dart';
 import '../core/leave.dart';
 import '../core/models.dart';
 import '../core/nearby.dart';
+import '../core/plan.dart';
 import '../core/route_steps.dart';
 import '../core/trip.dart' as tp;
+import '../core/athens_time.dart';
 import '../data/live.dart' show nextArrivalsAt;
 import '../data/locate.dart';
 import '../data/store.dart';
@@ -49,14 +54,20 @@ class _PlannerScreenState extends State<PlannerScreen> {
   Set<String>? _known;
   List<tp.MetroStation> _stations = [];
 
+  Timer? _tick; // «Now»: the timed trips leave; a rebuild each minute drops the gone ones and re-asks
+
   @override
   void initState() {
     super.initState();
     planRequest.addListener(_request);
+    _tick = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (mounted && _at == null && _timed != null) setState(() {});
+    });
   }
 
   @override
   void dispose() {
+    _tick?.cancel();
     planRequest.removeListener(_request);
     super.dispose();
   }
@@ -267,6 +278,141 @@ class _PlannerScreenState extends State<PlannerScreen> {
     ),
   );
 
+  // The backend's timed trips: asked once per pair of ends and time, not on every rebuild.
+  Object? _timedKey;
+  Future<PlanResponse?>? _timed;
+
+  static Pt _centre(List<Pt> pts) =>
+      (pts.map((p) => p.$1).reduce((a, b) => a + b) / pts.length, pts.map((p) => p.$2).reduce((a, b) => a + b) / pts.length);
+
+  Future<PlanResponse?>? _timedFor(_End from, _End to) {
+    // «Now» asks again every 5 minutes (the trips leave, a failed request gets another go); a set time once.
+    final nowS = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final key = (from, to, _at, _at == null ? nowS ~/ 300 : 0);
+    if (key == _timedKey) return _timed;
+    _timedKey = key;
+    int? after;
+    if (_at case final at?) {
+      // A later time of this service day (03:00 to 03:00 Athens time, as the backend plans): 01:00 asked
+      // at 23:00 is tonight's. One already gone asks nothing.
+      final w = athensWall(DateTime.now().toUtc());
+      var ahead = at.hour * 60 + at.minute - (w.hour * 60 + w.minute);
+      if (ahead < 0 && at.hour < 3 && w.hour >= 3) ahead += 24 * 60;
+      if (ahead < 0) return _timed = null;
+      after = DateTime.now().millisecondsSinceEpoch ~/ 1000 + ahead * 60;
+    }
+    // Privacy (staseis.gr/privacy: the exact position never leaves the phone): both ends go as the middle of
+    // their ~250 m grid cell (approxPoint, as a saved place), so «my location» is never sent exactly.
+    return _timed = Deps.of(context).api.plan(approxPoint(_centre(from.pts)), approxPoint(_centre(to.pts)), afterS: after);
+  }
+
+  // «Επόμενες διαδρομές»: each trip as «14:05 → 14:42 · 37′», its lines in order, the changes and the walk.
+  // Under them the estimates (`rest`), told whether timed trips came: then, as the web, the metro estimate
+  // goes (the trips hold the metro already) and the bus lines follow as «Γραμμές κοντά, χωρίς ώρες».
+  Widget _timedTrips(Tones t, TripIndex ix, _End from, _End to, List<Widget> Function(bool timed) rest) {
+    final f = _timedFor(from, to);
+    if (f == null) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rest(false));
+    return FutureBuilder<PlanResponse?>(
+      future: f,
+      builder: (context, snap) {
+        final r = snap.data;
+        final nowS = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+        final its = [for (final it in r?.itineraries ?? const <Itinerary>[]) if (it.departAt > nowS - 60) it];
+        if (snap.connectionState != ConnectionState.done) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Row(children: [
+                const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                const SizedBox(width: 10),
+                Text(context.l10n.plannerTimedLoading, style: TextStyle(fontSize: 13, color: t.muted)),
+              ]),
+            ),
+            ...rest(false),
+          ]);
+        }
+        final timed = r != null && its.isNotEmpty;
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (timed) ...[
+            _head(t, context.l10n.plannerTimed),
+            for (final it in its) _timedCard(t, ix, r, it, nowS),
+          ],
+          ...rest(timed),
+        ]);
+      },
+    );
+  }
+
+  Widget _timedCard(Tones t, TripIndex ix, PlanResponse r, Itinerary it, int nowS) {
+    String clock(int s) {
+      final w = athensWall(DateTime.fromMillisecondsSinceEpoch(s * 1000, isUtc: true));
+      return '${w.hour.toString().padLeft(2, '0')}:${w.minute.toString().padLeft(2, '0')}';
+    }
+
+    final rides = it.rides;
+    final leave = ((it.departAt - nowS) / 60).floor();
+    final notes = [
+      if (_at == null) leave <= 0 ? context.l10n.plannerLeaveNow : context.l10n.plannerLeaveIn(leave),
+      it.transfers == 0 ? context.l10n.plannerDirect : context.l10n.plannerChanges(it.transfers),
+      if (it.walkM > 0) context.l10n.plannerWalkM(it.walkM),
+    ];
+    return Card(
+      elevation: 0,
+      color: t.surface,
+      margin: const EdgeInsets.only(bottom: 8),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () {
+          final from = _from, to = _to;
+          if (from == null || to == null) return;
+          final steps = planSteps(it, r, ix);
+          if (steps.isEmpty) return;
+          openRoute(context, ix: ix, steps: steps, from: from, to: to, live: _at == null, stations: _stations,
+              timed: (depart: DateTime.fromMillisecondsSinceEpoch(it.departAt * 1000), arrive: DateTime.fromMillisecondsSinceEpoch(it.arriveAt * 1000)));
+        },
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Text('${clock(it.departAt)} → ${clock(it.arriveAt)}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, fontFeatures: Ds.tabular)),
+              const Spacer(),
+              Text('${(it.durationS / 60).round()}′', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+            ]),
+            const SizedBox(height: 8),
+            Wrap(spacing: 4, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              for (var k = 0; k < rides.length; k++) ...[
+                if (k > 0) Icon(Icons.chevron_right, size: 16, color: t.muted),
+                _rideChip(t, r, rides[k]),
+              ],
+            ]),
+            const SizedBox(height: 6),
+            Text(notes.join(' · '), style: TextStyle(fontSize: 13, color: t.muted)),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  // A bus as its badge; a metro, tram or train with its icon, in the line's colour when the backend has one.
+  Widget _rideChip(Tones t, PlanResponse r, PlanLeg l) {
+    final label = r.lineLabel(l.line ?? '');
+    final mode = l.mode ?? r.lineMode(l.line ?? '') ?? 'bus';
+    if (mode == 'bus' || mode == 'trolley') return LineBadge(label);
+    Color? hex(String? s) => s == null || !RegExp(r'^#?[0-9a-fA-F]{6}$').hasMatch(s) ? null : Color(0xFF000000 | int.parse(s.replaceFirst('#', ''), radix: 16));
+    final bg = hex(r.lineColor(l.line ?? '')) ?? t.card, fg = hex(r.lineTextColor(l.line ?? '')) ?? t.ink;
+    return Container(
+      constraints: const BoxConstraints(minHeight: 30),
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(Ds.rSm)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(mode == 'tram' ? Icons.tram_outlined : mode == 'metro' ? Icons.subway_outlined : Icons.train_outlined, size: 16, color: fg),
+        const SizedBox(width: 4),
+        Text(label, style: Ds.badge.copyWith(color: fg)),
+      ]),
+    );
+  }
+
   // The planning runs once per question, not on every rebuild (the live cards rebuild often).
   Object? _planKey;
   late _Plan _plan;
@@ -285,41 +431,41 @@ class _PlannerScreenState extends State<PlannerScreen> {
   List<Widget> _results(Tones t, TripIndex ix, _End from, _End to) {
     final (:direct, :changes, :metro, :combo) = _planFor(ix, from, to);
     final now = _at == null;
-    if (direct.isEmpty && changes.isEmpty && metro == null && combo == null) {
-      return [
-        Padding(
-          padding: const EdgeInsets.all(16),
-          child: Text(
-            context.l10n.plannerNoBus,
-            style: TextStyle(color: t.muted),
-          ),
-        ),
-      ];
-    }
     return [
-      if (metro != null) _metroCard(t, metro),
-      if (combo != null) _comboCard(t, ix, combo),
-      if (direct.isNotEmpty) _head(t, context.l10n.plannerDirect),
-      for (final r in direct)
-        _DirectCard(
-          key: ValueKey('${r.line}|${from.label}|${to.label}'),
-          ix: ix,
-          trip: r,
-          from: from.pts,
-          live: now,
-          onOpen: () => _open(directSteps(ix, r, from: from.pts, to: to.pts)),
-        ),
-      if (changes.isNotEmpty) _head(t, context.l10n.plannerOneChange),
-      for (final c in changes) _changeCard(t, ix, c),
-      Padding(
-        padding: const EdgeInsets.only(top: 12),
-        child: Text(
-          now
-              ? context.l10n.plannerTimesLive
-              : context.l10n.plannerTimesLater,
-          style: TextStyle(fontSize: 12, color: t.muted),
-        ),
-      ),
+      _timedTrips(t, ix, from, to, (timed) {
+        if (direct.isEmpty && changes.isEmpty && (timed || (metro == null && combo == null))) {
+          return [
+            if (!timed)
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(context.l10n.plannerNoBus, style: TextStyle(color: t.muted)),
+              ),
+          ];
+        }
+        return [
+          if (!timed && metro != null) _metroCard(t, metro),
+          if (!timed && combo != null) _comboCard(t, ix, combo),
+          if (direct.isNotEmpty || timed) _head(t, timed ? context.l10n.plannerNoTimes : context.l10n.plannerDirect),
+          for (final r in direct)
+            _DirectCard(
+              key: ValueKey('${r.line}|${from.label}|${to.label}'),
+              ix: ix,
+              trip: r,
+              from: from.pts,
+              live: now,
+              onOpen: () => _open(directSteps(ix, r, from: from.pts, to: to.pts)),
+            ),
+          if (changes.isNotEmpty) _head(t, context.l10n.plannerOneChange),
+          for (final c in changes) _changeCard(t, ix, c),
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(
+              now ? context.l10n.plannerTimesLive : context.l10n.plannerTimesLater,
+              style: TextStyle(fontSize: 12, color: t.muted),
+            ),
+          ),
+        ];
+      }),
     ];
   }
 
