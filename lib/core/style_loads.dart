@@ -8,6 +8,12 @@
 // (offline at the start) is tried again at the next call, until it is done on this style.
 
 class StyleLoads {
+  StyleLoads({this.wait = const Duration(seconds: 5)});
+
+  /// The longest a setup waits for the one before it. iOS (maplibre_gl 0.27) can leave a style query
+  /// unanswered while the style is replaced; that older setup is stale and stops at its next step.
+  final Duration wait;
+
   int _gen = 0;
   Future<void> _last = Future.value();
   final _done = <String>{};
@@ -19,7 +25,10 @@ class StyleLoads {
     final gen = ++_gen;
     _done.clear();
     bool current() => gen == _gen;
-    final run = _last.catchError((Object _) {}).then((_) => current() ? setup(current) : null);
+    final run = _last
+        .catchError((Object _) {})
+        .timeout(wait, onTimeout: () {})
+        .then((_) => current() ? setup(current) : null);
     _last = run;
     return run;
   }
