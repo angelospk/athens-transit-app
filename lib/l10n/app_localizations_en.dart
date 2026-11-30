@@ -1860,7 +1860,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get welcomeHomeBody =>
-      'Every bus in the city on the map, live. Its colour shows whether it’s running late against the timetable.';
+      'Every bus in the city on the map, live. Open a line or save it: a ring round its buses compares them with the usual service.';
 
   @override
   String get welcomeStopTitle => 'Stops and favourites';
