@@ -4,6 +4,7 @@
 // line: its share of runs that left the start on time (`origin_otp`). Yesterday's day file, or the day
 // before while yesterday's is not written yet. No data, no pill.
 
+import '../l10n/l10n.dart';
 import 'nearby.dart' show fold;
 
 /// Lit bars: 3 normal (green), 2 a little worse (yellow), 1 much worse (red).
@@ -18,7 +19,12 @@ class LineQuality {
   final Level level;
   final String value; // «~4½′» (the wait) or «7» (runs on time out of 10)
   final String? usual; // the even-service wait «~3′» when the level is below 3; wait only
-  const LineQuality(this.kind, this.level, this.value, {this.usual});
+  final double raw; // the number the 7-day chart draws: wait_min (wait) or the on-time share 0..1 (otp)
+  // What the day's detail reads: the direction's `headways` row and the day's from_h/to_h (wait), the line's
+  // `origin_otp` row and the day's early_s/late_s (otp).
+  final Map<String, dynamic>? row, limits;
+  final int? fromH, toH;
+  const LineQuality(this.kind, this.level, this.value, {this.usual, this.raw = 0, this.row, this.limits, this.fromH, this.toH});
 }
 
 /// Minutes to the nearest half: «4½», «7», «½».
@@ -36,6 +42,8 @@ Level otpLevel(double share) {
 
 double? _num(Object? v) => v is num && v.isFinite && v >= 0 ? v.toDouble() : null;
 
+int? _hour(Object? v) => v is num && v.isFinite && v >= 0 && v <= 24 ? v.toInt() : null;
+
 List<Map<String, dynamic>> _byLine(Object? section) => section is Map && section['by_line'] is List
     ? [for (final x in section['by_line'] as List) if (x is Map<String, dynamic>) x]
     : const [];
@@ -49,15 +57,49 @@ LineQuality? lineQuality(Map<String, dynamic>? day, String line, int? dir) {
     final cv = _num(h?['cv_h']), wait = _num(h?['wait_min']), mean = _num(h?['mean_headway_s']);
     if (cv != null && wait != null && mean != null) {
       final level = waitLevel(cv);
-      return LineQuality(QualityKind.wait, level, '~${halfMin(wait)}′', usual: level == 3 ? null : '~${halfMin(mean / 2 / 60)}′');
+      final hw = day['headways'] as Map;
+      return LineQuality(QualityKind.wait, level, '~${halfMin(wait)}′',
+          usual: level == 3 ? null : '~${halfMin(mean / 2 / 60)}′', raw: wait, row: h, fromH: _hour(hw['from_h']), toH: _hour(hw['to_h']));
     }
   }
   final o = _byLine(day['origin_otp']).where((x) => x['line'] == line).firstOrNull;
   final measured = _num(o?['measured']), share = _num(o?['share']);
   if (measured != null && measured >= minOtpRuns && share != null && share <= 1) {
-    return LineQuality(QualityKind.otp, otpLevel(share), '${(share * 10).round()}');
+    final og = day['origin_otp'] as Map;
+    return LineQuality(QualityKind.otp, otpLevel(share), '${(share * 10).round()}', raw: share, row: o, limits: {'early_s': og['early_s'], 'late_s': og['late_s']});
   }
   return null;
+}
+
+/// [n] dates ending at [end] («2026-11-03»), oldest first.
+List<String> lastDates(String end, int n) {
+  final t = DateTime.parse('${end}T12:00:00Z');
+  return [for (var i = 0; i < n; i++) t.subtract(Duration(days: n - 1 - i)).toIso8601String().substring(0, 10)];
+}
+
+/// One day of the 7-day chart: the wait in minutes or the on-time share 0..1, and its level.
+typedef DayBar = ({String date, double value, int level});
+
+/// A bar per day for [line] in [dir]; a day with no file, nothing for the line, or the other [kind] is null.
+List<DayBar?> dayBars(List<(String, Map<String, dynamic>?)> days, QualityKind kind, String line, int? dir) => [
+      for (final (date, day) in days)
+        if (lineQuality(day, line, dir) case final q? when q.kind == kind) (date: date, value: q.raw, level: q.level) else null,
+    ];
+
+// Minutes of [s] seconds with one decimal when not whole: «5», «1,5» (Greek) / «1.5».
+String _minutes(double s, AppLocalizations t) {
+  final m = (s / 6).round() / 10;
+  final x = m == m.truncate() ? '${m.truncate()}' : '$m';
+  return t.localeName == 'el' ? x.replaceAll('.', ',') : x;
+}
+
+/// The on-time window of `origin_otp` as a phrase: «από 1′ νωρίτερα έως 5′ αργότερα». An old day file has
+/// neither limit: from the scheduled time to 5 minutes after.
+String onTimeWindow(Map<String, dynamic>? limits, [AppLocalizations? t]) {
+  final l = t ?? l10n;
+  final late = _num(limits?['late_s']), early = _num(limits?['early_s']);
+  final lateS = late ?? 300.0, earlyS = early ?? 0;
+  return earlyS > 0 ? l.qualityWindowEarly(_minutes(earlyS, l), _minutes(lateS, l)) : l.qualityWindowOnTime(_minutes(lateS, l));
 }
 
 final _day = RegExp(r'\s*-\s*(δευτερα|τριτη|τεταρτη|πεμπτη|παρασκευη|σαββατο|κυριακη)\s*$');
