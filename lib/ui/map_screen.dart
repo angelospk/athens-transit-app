@@ -876,13 +876,15 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   }
 
   // The id of a slow segment's halo near a tap (the plugin's own 10 px box round the point), else null.
+  // Null too when the halos were redrawn meanwhile: their ids start again at hs|0 on every draw.
   Future<String?> _haloAt(Point<double> p) async {
-    final m = _map;
-    if (m == null || _haloTips.isEmpty) return null;
+    final m = _map, tips = _haloTips;
+    if (m == null || tips.isEmpty) return null;
     try {
       final hits = await m.queryRenderedFeaturesInRect(Rect.fromLTRB(p.x - 10, p.y - 10, p.x + 10, p.y + 10), const ['route-halo'], null);
+      if (!identical(tips, _haloTips)) return null;
       for (final f in hits) {
-        if (f is Map && f['id'] is String && _haloTips.containsKey(f['id'])) return f['id'] as String;
+        if (f is Map && f['id'] is String && tips.containsKey(f['id'])) return f['id'] as String;
       }
     } catch (_) {/* no halo */}
     return null;
@@ -921,12 +923,12 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     } else if (layer == 'route') {
       // The halo lies under the route, and the map gives a tap to the topmost layer: the route takes every tap on a
       // slow segment. As the web, the segment's speeds come first.
+      final sel = mapSel.value; // the selection the tap was on: another one meanwhile wins
       _haloAt(point).then((halo) {
-        if (!mounted) return;
+        if (!mounted || !identical(sel, mapSel.value)) return;
         if (halo != null) return _showSegment(halo);
         // A route opens its line, in the tapped direction (route features have no id: the line comes from
         // the open selection, the direction from the bus).
-        final sel = mapSel.value;
         if (sel is BusSel) {
           final v = _vehicles(Deps.of(context).store).where((x) => x.id == sel.vehicleId && x.line == sel.line).firstOrNull;
           final vv = v?.variant ?? sel.variant;
