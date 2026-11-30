@@ -2702,6 +2702,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String levelHeldNote(String age) {
-    return 'Updating · last position $age ago';
+    return 'Updating · levels from $age ago';
   }
 }

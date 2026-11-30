@@ -4234,7 +4234,7 @@ abstract class AppLocalizations {
   /// Note above the vehicle rows while the live levels are the last good answer. {age} is «3′» (minutes) or «40″» (seconds).
   ///
   /// In el, this message translates to:
-  /// **'Ενημέρωση σε εξέλιξη · τελευταία θέση πριν από {age}'**
+  /// **'Ενημέρωση σε εξέλιξη · επίπεδα πριν από {age}'**
   String levelHeldNote(String age);
 }
 

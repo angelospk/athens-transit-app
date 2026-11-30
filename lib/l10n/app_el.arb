@@ -2781,7 +2781,7 @@
       }
     }
   },
-  "levelHeldNote": "Ενημέρωση σε εξέλιξη · τελευταία θέση πριν από {age}",
+  "levelHeldNote": "Ενημέρωση σε εξέλιξη · επίπεδα πριν από {age}",
   "@levelHeldNote": {
     "description": "Note above the vehicle rows while the live levels are the last good answer. {age} is «3′» (minutes) or «40″» (seconds).",
     "placeholders": {

@@ -2693,6 +2693,6 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String levelHeldNote(String age) {
-    return 'Ενημέρωση σε εξέλιξη · τελευταία θέση πριν από $age';
+    return 'Ενημέρωση σε εξέλιξη · επίπεδα πριν από $age';
   }
 }

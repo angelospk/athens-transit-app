@@ -218,9 +218,9 @@ void main() {
     test('heldNote: none while the last refresh was good; else the age of the last position', () {
       expect(heldNote(const Held<int>(1, t0), t0 + 400000), isNull);
       expect(heldNote(null, t0), isNull);
-      expect(heldNote(const Held<int>(1, t0, failed: true), t0 + 180000), 'Ενημέρωση σε εξέλιξη · τελευταία θέση πριν από 3′');
-      expect(heldNote(const Held<int>(1, t0, failed: true), t0 + 40000), 'Ενημέρωση σε εξέλιξη · τελευταία θέση πριν από 40″');
-      expect(heldNote(const Held<int>(1, t0, failed: true), t0 - 5000), 'Ενημέρωση σε εξέλιξη · τελευταία θέση πριν από 0″');
+      expect(heldNote(const Held<int>(1, t0, failed: true), t0 + 180000), 'Ενημέρωση σε εξέλιξη · επίπεδα πριν από 3′');
+      expect(heldNote(const Held<int>(1, t0, failed: true), t0 + 40000), 'Ενημέρωση σε εξέλιξη · επίπεδα πριν από 40″');
+      expect(heldNote(const Held<int>(1, t0, failed: true), t0 - 5000), 'Ενημέρωση σε εξέλιξη · επίπεδα πριν από 0″');
     });
   });
 
@@ -239,8 +239,8 @@ void main() {
       expect(segmentText('A', 'B', QualityLevel.muchWorse, 1.9, null), 'A → B · much slower: 7 km/h');
     });
     test('the held note', () {
-      expect(heldNote(const Held<int>(1, t0, failed: true), t0 + 180000), 'Updating · last position 3′ ago');
-      expect(heldNote(const Held<int>(1, t0, failed: true), t0 + 40000), 'Updating · last position 40″ ago');
+      expect(heldNote(const Held<int>(1, t0, failed: true), t0 + 180000), 'Updating · levels from 3′ ago');
+      expect(heldNote(const Held<int>(1, t0, failed: true), t0 + 40000), 'Updating · levels from 40″ ago');
     });
   });
 }

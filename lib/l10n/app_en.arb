@@ -687,5 +687,5 @@
   "levelMuchSlower": "much slower",
   "levelSegmentSpeed": "{how}: {speed} km/h, usually {usual}",
   "levelSegmentSpeedNoUsual": "{how}: {speed} km/h",
-  "levelHeldNote": "Updating · last position {age} ago"
+  "levelHeldNote": "Updating · levels from {age} ago"
 }
