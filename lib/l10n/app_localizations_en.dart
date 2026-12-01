@@ -2433,6 +2433,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get serviceOffline => 'no signal';
 
   @override
+  String get serviceLiveStale => 'Not updating · open Staseis';
+
+  @override
   String get serviceStop => 'Stop alert';
 
   @override

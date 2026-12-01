@@ -19,6 +19,7 @@
 		4879AE78930A39B32C0323D1 /* NearbyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC6202BD8B238C53DF4C0C60 /* NearbyView.swift */; };
 		4A359CB75501E446A4A72F88 /* StaseisWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = B7FD6D0D88A83219A46B4190 /* StaseisWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		4FF9A272E24EBDAB9AF61974 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = D29C83BFAD277DCEE1CBEF94 /* PrivacyInfo.xcprivacy */; };
+		50E256C94BF0B7E80852215D /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = ED85343947C095D18A67DB64 /* PrivacyInfo.xcprivacy */; };
 		52B60CB2AB6E3D17EF258E04 /* PhoneLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D649A768DC284CA05ED70C0 /* PhoneLink.swift */; };
 		552A32E3AF8DF9DFDCC3E4AB /* StopClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CFE625130A0A8665C80B2F1 /* StopClient.swift */; };
 		578004F8D64ACFCDCF4361A7 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B43E6CD5156753F566CB7F5E /* PrivacyInfo.xcprivacy */; };
@@ -43,15 +44,18 @@
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
 		9A72E0F7D13F6E7F40A2F63F /* FavsPayload.swift in Sources */ = {isa = PBXBuildFile; fileRef = D87557B160DEF6FD571DD1F7 /* FavsPayload.swift */; };
 		9EF00BFA1AA1C17E388CCC16 /* FavsPayload.swift in Sources */ = {isa = PBXBuildFile; fileRef = D87557B160DEF6FD571DD1F7 /* FavsPayload.swift */; };
+		9F62E79B42957D9F6DD9F0F8 /* StaseisLive.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 23F4D96AAB3C040EB4E8EEC5 /* StaseisLive.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		A1B2C3D4E5F6A7B8C9D0E1F2 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6A7B8C9D0E1F3 /* PrivacyInfo.xcprivacy */; };
 		A3ED0542CA6DED435C378D14 /* DeepLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 244F9577D72ADBED7BB50209 /* DeepLink.swift */; };
 		A5271E08E9AB83D4FDC42C32 /* StopIndex.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0EA2E299B3200FC10828E19 /* StopIndex.swift */; };
 		AE7D25EB15CD4EF7A460F162 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 03ACF9FB4DBC7CACFE2860B3 /* InfoPlist.strings */; };
 		B53ECC30BAC1845BAC567947 /* StaseisWatchWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 1B3807A82CBDF667751E45EE /* StaseisWatchWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		BAAABF381BDBD19BFE4860E3 /* StaseisLive.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B6A0E4A788E8A84BCB09361 /* StaseisLive.swift */; };
 		BB2155E5A5B3421FC49794DB /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 163DF6E09D3C3D8BBA0E6C50 /* InfoPlist.strings */; };
 		D6CD2CA0B0441D12EBDDDD45 /* Arrivals.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E14B4E6A79A2F283F54C4B3 /* Arrivals.swift */; };
 		ECAB6CF817D875CE84FB5C40 /* LocationProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39F5B43736D3FCFDF985521B /* LocationProvider.swift */; };
 		ED638474B769BEA9627F3EE7 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 65095394CCF9A9C0997EBD06 /* InfoPlist.strings */; };
+		F855B2CF7B004226E2FAD739 /* LiveCardAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE4A927132FA6AE77C5C33 /* LiveCardAttributes.swift */; };
 		FE04E07097D1AD0442C26547 /* ComplicationTimeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B6DE6110A48BB0CFEC2EAD3 /* ComplicationTimeline.swift */; };
 /* End PBXBuildFile section */
 
@@ -62,6 +66,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = 97C146ED1CF9000F007C117D;
 			remoteInfo = Runner;
+		};
+		854BB637F17505E792FD1D41 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 97C146E61CF9000F007C117D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = DE18F80AB3CC3257DC1E1F0F;
+			remoteInfo = StaseisLive;
 		};
 		E0553F366452E496335242EB /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -88,6 +99,17 @@
 			files = (
 			);
 			name = "Embed Frameworks";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AACFDA9572D931E82A382CFE /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				9F62E79B42957D9F6DD9F0F8 /* StaseisLive.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		BD059F30FF332746ACB01249 /* Embed Watch Content */ = {
@@ -119,8 +141,12 @@
 		12A78C544AC3D5A1E6AFEDE4 /* el */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = el; path = el.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		1498D2321E8E86230040F4C2 /* GeneratedPluginRegistrant.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GeneratedPluginRegistrant.h; sourceTree = "<group>"; };
 		1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = GeneratedPluginRegistrant.m; sourceTree = "<group>"; };
+		1A9A397A25B2E14DFDF99B88 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		1B3807A82CBDF667751E45EE /* StaseisWatchWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = StaseisWatchWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		1B6A0E4A788E8A84BCB09361 /* StaseisLive.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StaseisLive.swift; sourceTree = "<group>"; };
 		1DDD8AD22882F851E071513E /* StaseisWatchWidgets.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = StaseisWatchWidgets.entitlements; sourceTree = "<group>"; };
+		204D67924063464CC496B25E /* StaseisLive.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = StaseisLive.xcconfig; sourceTree = "<group>"; };
+		23F4D96AAB3C040EB4E8EEC5 /* StaseisLive.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = StaseisLive.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		244F9577D72ADBED7BB50209 /* DeepLink.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DeepLink.swift; sourceTree = "<group>"; };
 		2A713B5DA910DDD116780A91 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		3312BFCF56D5BEEDE19F45B2 /* run_tests.sh */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.script.sh; path = run_tests.sh; sourceTree = "<group>"; };
@@ -162,6 +188,7 @@
 		B43E6CD5156753F566CB7F5E /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		B7FD6D0D88A83219A46B4190 /* StaseisWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = StaseisWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		C0D2D3D8B9FC78BB04DF317C /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		C0DE4A927132FA6AE77C5C33 /* LiveCardAttributes.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LiveCardAttributes.swift; sourceTree = "<group>"; };
 		CC6202BD8B238C53DF4C0C60 /* NearbyView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NearbyView.swift; sourceTree = "<group>"; };
 		CC9C5CD0BC71B6876662B345 /* HomeView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		D29C83BFAD277DCEE1CBEF94 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
@@ -171,11 +198,19 @@
 		DE22CF7F20D913FABBC59279 /* StaseisWidgets.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StaseisWidgets.swift; sourceTree = "<group>"; };
 		E0EA2E299B3200FC10828E19 /* StopIndex.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StopIndex.swift; sourceTree = "<group>"; };
 		EB0BD0E523C335FDF7548175 /* el */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = el; path = el.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		ED85343947C095D18A67DB64 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		F356C8D017514D47069453B9 /* Watch.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = Watch.xcconfig; sourceTree = "<group>"; };
 		FD8815D005B5E42329C96B35 /* en */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		3D79532D5F32226D15672A35 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		5D92337BDDE6338E5E1AC8ED /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -297,6 +332,7 @@
 				EEB9367F0E908D74723FD922 /* StaseisWatch */,
 				B9E2D30D4B381A5BD3D1E205 /* StaseisWatchWidgets */,
 				346A17D49EBCAB758F4E0B98 /* StaseisWatchTests */,
+				DC13752B7B69EE2B0DD4A899 /* StaseisLive */,
 			);
 			sourceTree = "<group>";
 		};
@@ -307,6 +343,7 @@
 				331C8081294A63A400263BE5 /* RunnerTests.xctest */,
 				B7FD6D0D88A83219A46B4190 /* StaseisWatch.app */,
 				1B3807A82CBDF667751E45EE /* StaseisWatchWidgets.appex */,
+				23F4D96AAB3C040EB4E8EEC5 /* StaseisLive.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -341,6 +378,19 @@
 			);
 			name = StaseisWatchWidgets;
 			path = StaseisWatchWidgets;
+			sourceTree = "<group>";
+		};
+		DC13752B7B69EE2B0DD4A899 /* StaseisLive */ = {
+			isa = PBXGroup;
+			children = (
+				1B6A0E4A788E8A84BCB09361 /* StaseisLive.swift */,
+				C0DE4A927132FA6AE77C5C33 /* LiveCardAttributes.swift */,
+				1A9A397A25B2E14DFDF99B88 /* Info.plist */,
+				ED85343947C095D18A67DB64 /* PrivacyInfo.xcprivacy */,
+				204D67924063464CC496B25E /* StaseisLive.xcconfig */,
+			);
+			name = StaseisLive;
+			path = StaseisLive;
 			sourceTree = "<group>";
 		};
 		EEB9367F0E908D74723FD922 /* StaseisWatch */ = {
@@ -421,12 +471,14 @@
 				97C146EC1CF9000F007C117D /* Resources */,
 				9705A1C41CF9048500538489 /* Embed Frameworks */,
 				BD059F30FF332746ACB01249 /* Embed Watch Content */,
+				AACFDA9572D931E82A382CFE /* Embed Foundation Extensions */,
 				3B06AD1E1E4923F5004D2608 /* Thin Binary */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				E21FA7F97C36B610B9A6E20D /* PBXTargetDependency */,
+				63C8523BE46A46138960676A /* PBXTargetDependency */,
 			);
 			name = Runner;
 			packageProductDependencies = (
@@ -435,6 +487,23 @@
 			productName = Runner;
 			productReference = 97C146EE1CF9000F007C117D /* Runner.app */;
 			productType = "com.apple.product-type.application";
+		};
+		DE18F80AB3CC3257DC1E1F0F /* StaseisLive */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 8AEE9CC22C42C16A50EE8EF6 /* Build configuration list for PBXNativeTarget "StaseisLive" */;
+			buildPhases = (
+				716783A8B74E76DBF2E54D8C /* Sources */,
+				3D79532D5F32226D15672A35 /* Frameworks */,
+				78B2A3E838BF432ACEC7274E /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = StaseisLive;
+			productName = StaseisLive;
+			productReference = 23F4D96AAB3C040EB4E8EEC5 /* StaseisLive.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -477,6 +546,7 @@
 				331C8080294A63A400263BE5 /* RunnerTests */,
 				08F7880EFCDEB97607EFC6AC /* StaseisWatch */,
 				5B3A78E99592B03DD546F2B3 /* StaseisWatchWidgets */,
+				DE18F80AB3CC3257DC1E1F0F /* StaseisLive */,
 			);
 		};
 /* End PBXProject section */
@@ -507,6 +577,14 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		78B2A3E838BF432ACEC7274E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				50E256C94BF0B7E80852215D /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -565,6 +643,15 @@
 			buildActionMask = 2147483647;
 			files = (
 				331C808B294A63AB00263BE5 /* RunnerTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		716783A8B74E76DBF2E54D8C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BAAABF381BDBD19BFE4860E3 /* StaseisLive.swift in Sources */,
+				F855B2CF7B004226E2FAD739 /* LiveCardAttributes.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -631,6 +718,12 @@
 			isa = PBXTargetDependency;
 			target = 97C146ED1CF9000F007C117D /* Runner */;
 			targetProxy = 331C8085294A63A400263BE5 /* PBXContainerItemProxy */;
+		};
+		63C8523BE46A46138960676A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = StaseisLive;
+			target = DE18F80AB3CC3257DC1E1F0F /* StaseisLive */;
+			targetProxy = 854BB637F17505E792FD1D41 /* PBXContainerItemProxy */;
 		};
 		E21FA7F97C36B610B9A6E20D /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -858,6 +951,33 @@
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Runner.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Runner";
 			};
 			name = Profile;
+		};
+		473594A3C031CB7DCCAAF298 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 204D67924063464CC496B25E /* StaseisLive.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = StaseisLive/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = gr.staseis.app.live;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
 		};
 		688E54A85F5E019A594C35A1 /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -1116,6 +1236,62 @@
 			};
 			name = Profile;
 		};
+		C782BCFCBF9A1B2ADF5D4BFD /* Profile */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 204D67924063464CC496B25E /* StaseisLive.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = StaseisLive/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = gr.staseis.app.live;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Profile;
+		};
+		D34D6372058C28C3CB2E0E4B /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 204D67924063464CC496B25E /* StaseisLive.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = StaseisLive/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = gr.staseis.app.live;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
 		D5811BDF5137B02462F735BA /* Debug */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = F356C8D017514D47069453B9 /* Watch.xcconfig */;
@@ -1200,6 +1376,16 @@
 				BDA8ABD2DCDB0EF2C7DF4DD7 /* Release */,
 				688E54A85F5E019A594C35A1 /* Debug */,
 				C62D9684DB80D94546D2172B /* Profile */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		8AEE9CC22C42C16A50EE8EF6 /* Build configuration list for PBXNativeTarget "StaseisLive" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D34D6372058C28C3CB2E0E4B /* Release */,
+				473594A3C031CB7DCCAAF298 /* Debug */,
+				C782BCFCBF9A1B2ADF5D4BFD /* Profile */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

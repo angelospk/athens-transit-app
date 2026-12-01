@@ -1,11 +1,11 @@
 name: live_card
-description: The bus's live card on Android, as a Live Update (Android 16) where the system allows it.
+description: The bus's live card. Android, a Live Update (Android 16) where the system allows it; iOS, a Live Activity.
 version: 0.1.0
 publish_to: 'none'
 
 environment:
   sdk: ^3.5.0
-  flutter: '>=3.24.0'
+  flutter: '>=3.41.0' # the FlutterFramework Swift package (ios/live_card/Package.swift)
 
 dependencies:
   flutter:
@@ -16,4 +16,6 @@ flutter:
     platforms:
       android:
         package: dev.haroldpoi.live_card
+        pluginClass: LiveCardPlugin
+      ios:
         pluginClass: LiveCardPlugin

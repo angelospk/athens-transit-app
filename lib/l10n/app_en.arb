@@ -622,6 +622,7 @@
   "serviceNextStop": "next stop",
   "serviceOfflineEstimate": "no signal, estimate",
   "serviceOffline": "no signal",
+  "serviceLiveStale": "Not updating · open Staseis",
   "serviceStop": "Stop alert",
   "homeWidgetMyStop": "My stop",
   "homeWidgetNoBus": "{place} · no buses with GPS",

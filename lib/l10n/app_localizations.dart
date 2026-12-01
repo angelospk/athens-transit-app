@@ -3835,6 +3835,12 @@ abstract class AppLocalizations {
   /// **'χωρίς σήμα'**
   String get serviceOffline;
 
+  /// iPhone Live Activity when the app stopped updating it: the minutes are hidden
+  ///
+  /// In el, this message translates to:
+  /// **'Δεν ενημερώνεται · άνοιξε τις Στάσεις'**
+  String get serviceLiveStale;
+
   /// Live card button: stop this alert for today
   ///
   /// In el, this message translates to:
