@@ -10,8 +10,15 @@ struct HomeView: View {
                 NavigationLink(value: Screen.favourites) {
                     Label(L.t("home.favourites"), systemImage: "star.fill")
                 }
+                NavigationLink(value: Screen.search) {
+                    Label(L.t("home.search"), systemImage: "magnifyingglass")
+                }
                 NavigationLink(value: Screen.nearby) {
                     Label(L.t("home.nearby"), systemImage: "location.fill")
+                }
+                NavigationLink(value: Screen.city) {
+                    Text("\(L.t("home.city")) · \(L.cityName(model.city))")
+                        .foregroundStyle(.secondary)
                 }
             }
             // At accessibility sizes the icons would squeeze «Αγαπημένα» into a hyphenated break.
@@ -20,11 +27,36 @@ struct HomeView: View {
             .navigationDestination(for: Screen.self) { screen in
                 switch screen {
                 case .favourites: FavouritesView()
+                case .search: SearchView()
                 case .nearby: NearbyView()
+                case .city: CityView()
                 case .stop(let route): StopView(route: route)
+                case .line(let route): LineView(route: route)
                 }
             }
         }
+    }
+}
+
+/// Athens / Thessaloniki; the current one is checked. Picking one goes back.
+struct CityView: View {
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        List(City.allCases, id: \.self) { c in
+            Button {
+                model.setCity(c)
+                dismiss()
+            } label: {
+                HStack {
+                    Text(L.cityName(c))
+                    Spacer()
+                    if c == model.city { Image(systemName: "checkmark").foregroundStyle(.tint) }
+                }
+            }
+        }
+        .navigationTitle(L.t("home.city"))
     }
 }
 

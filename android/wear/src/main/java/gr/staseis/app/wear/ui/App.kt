@@ -34,6 +34,7 @@ fun StaseisApp(deepLink: MutableStateFlow<Target?>) {
             null -> null
             Target.Favourites -> "favs"
             Target.Nearby -> "nearby"
+            Target.Search -> "search"
             is Target.Stop -> stopRoute(t.ref)
         }
         if (route != null) {

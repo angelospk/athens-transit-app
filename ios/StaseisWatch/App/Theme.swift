@@ -4,6 +4,8 @@ enum L {
     static func t(_ key: String) -> String { NSLocalizedString(key, comment: "") }
     static func f(_ key: String, _ arg: String) -> String { String(format: t(key), arg) }
 
+    static func cityName(_ c: City) -> String { t(c == .thessaloniki ? "city.thessaloniki" : "city.athens") }
+
     static func time(_ unix: Int) -> String {
         let f = DateFormatter()
         f.locale = Locale.current

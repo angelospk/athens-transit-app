@@ -63,9 +63,13 @@ struct FavouritesView: View {
     @EnvironmentObject private var model: AppModel
     @StateObject private var vm = FavouritesModel()
 
+    /// The merged list as one payload (the phone's entries keep their line filter).
+    private var payload: FavsPayload { FavsPayload(v: 1, city: model.city, favs: model.merged.map(\.fav)) }
+
     var body: some View {
+        let p = payload
         Group {
-            if let p = model.favs, !p.favs.isEmpty {
+            if !p.favs.isEmpty {
                 List(p.favs, id: \.id) { fav in
                     NavigationLink(value: Screen.stop(StopRoute(city: p.city, id: fav.id, name: fav.name, lines: fav.lines))) {
                         row(fav, p)
@@ -76,14 +80,21 @@ struct FavouritesView: View {
                 .onAppear { vm.load(p) }
                 .onChange(of: p) { _, new in vm.load(new) }
                 // Paused while a stop screen is pushed on top (it refreshes its own stop).
-                .liveRefresh(every: 60, paused: model.isStopOpen) { await vm.refresh(p) }
+                .liveRefresh(every: 60, paused: model.isStopOpen) { await vm.refresh(payload) }
             } else {
-                ScrollView {
+                // No favourites (no phone, or none added yet): how to add one, and the two ways to find a stop.
+                List {
                     Text(L.t("favs.empty"))
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity)
-                        .padding(.top, 8)
+                        .listRowBackground(Color.clear)
+                    NavigationLink(value: Screen.search) {
+                        Label(L.t("home.search"), systemImage: "magnifyingglass")
+                    }
+                    NavigationLink(value: Screen.nearby) {
+                        Label(L.t("home.nearby"), systemImage: "location.fill")
+                    }
                 }
             }
         }

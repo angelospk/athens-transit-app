@@ -21,6 +21,7 @@ data class StopRef(val city: City, val id: String, val name: String)
 sealed interface Target {
     data object Favourites : Target
     data object Nearby : Target
+    data object Search : Target
     data class Stop(val ref: StopRef) : Target
 }
 
@@ -43,10 +44,11 @@ class MainActivity : ComponentActivity() {
             return StopRef(city, id, name)
         }
 
-        /** `favourites`, `nearby` or `stop:<city>:<id>`. */
+        /** `favourites`, `nearby`, `search` or `stop:<city>:<id>`. */
         fun demoScreen(value: String?): Target? = when {
             value == "favourites" -> Target.Favourites
             value == "nearby" -> Target.Nearby
+            value == "search" -> Target.Search
             value != null && value.startsWith("stop:") -> {
                 val p = value.split(':')
                 val city = City.fromKey(p.getOrNull(1))

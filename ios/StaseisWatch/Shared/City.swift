@@ -46,6 +46,12 @@ enum City: String, CaseIterable, Codable, Sendable {
         return apiBase.appendingPathComponent("v1").appendingPathComponent("stops").appendingPathComponent(id)
     }
 
+    /// `GET {api}/v1/lines/{line}` (the line id percent-encoded); nil for an id that is not a valid line.
+    func lineURL(_ line: String) -> URL? {
+        guard Validation.isLine(line) else { return nil }
+        return apiBase.appendingPathComponent("v1").appendingPathComponent("lines").appendingPathComponent(line)
+    }
+
     /// The city whose box holds the point; nil outside both ("No stops nearby").
     static func containing(lat: Double, lon: Double) -> City? {
         allCases.first { $0.box.contains(lat: lat, lon: lon) }
