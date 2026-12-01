@@ -167,14 +167,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Map: © OpenStreetMap contributors · OpenFreeMap';
 
   @override
-  String mapLastData(String time, String ago) {
-    return 'Last data $time · $ago ago';
-  }
-
-  @override
-  String get mapOffline => 'Offline';
-
-  @override
   String get mapSeeNearby => 'See what passes near you';
 
   @override
@@ -1471,10 +1463,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stopTripFrom => 'From here';
 
   @override
-  String get stopEstimate =>
-      'Times are estimated from the latest data and the line’s usual speed. They update as soon as there’s signal.';
-
-  @override
   String get stopNoBus => 'No bus with GPS is coming right now.';
 
   @override
@@ -2706,4 +2694,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String routeStopWait(int wait) {
     return 'Wait at the stop ~$wait′';
   }
+
+  @override
+  String get netDown => 'No network · updates when it is back';
+
+  @override
+  String get settingsOfflineMap => 'Map without a network';
+
+  @override
+  String settingsOfflineMapSize(int mb) {
+    return '$mb MB on the phone · updated on Wi-Fi only';
+  }
+
+  @override
+  String get settingsOfflineMapWait =>
+      'Downloads the next time you are on Wi-Fi (about 40 MB)';
 }

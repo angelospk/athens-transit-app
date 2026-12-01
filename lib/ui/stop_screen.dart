@@ -106,6 +106,7 @@ class _StopPanelState extends State<StopPanel> {
     final w = athensWall(DateTime.now().toUtc());
     final nowWall = w.hour * 3600 + w.minute * 60 + w.second;
     final out = <(String, String, int)>[];
+    final offline = d.live.isOffline || !d.api.net.value;
     for (final l in lines) {
       final j = _schedules[l], st = d.live.statics[l];
       if (j == null || st == null) continue;
@@ -133,12 +134,28 @@ class _StopPanelState extends State<StopPanel> {
         // After the turn of a loop, the run shown goes back: name the place it heads back to.
         final back = st.returnsTo(vid, i);
         final shown = back == null ? headsignTo(h).to : context.l10n.stopReturn(titleCase(back));
-        for (final eta in plannedEtas(deps, st, vid, i, nowWall, afterS: after).take(2)) {
+        // Offline: as late as the line's buses were last. The clock is set back by the delay, so a run due
+        // a minute ago that runs late still shows, and its time includes the delay.
+        final late = offline ? _lastDelay(l, h) : 0;
+        for (final eta in plannedEtas(deps, st, vid, i, nowWall - late, afterS: after).take(2)) {
           out.add((l, shown, eta));
         }
       }
     }
     return out..sort((a, b) => a.$3.compareTo(b.$3));
+  }
+
+  // Offline: the timetable runs as late as the line's buses did last (median delay of that direction,
+  // from a live copy under 2 hours old); 0 without one.
+  int _lastDelay(String line, String headsign) {
+    final d = Deps.of(context);
+    final live = d.live.lives[line], st = d.live.statics[line];
+    if (live == null || st == null || d.live.nowS - live.updatedAt > 7200) return 0;
+    final ds = [
+      for (final v in live.vehicles)
+        if (v.delayS != null && st.variants[v.variant]?.headsign == headsign) v.delayS!,
+    ]..sort();
+    return ds.isEmpty ? 0 : ds[ds.length ~/ 2].clamp(0, 3600);
   }
 
   Future<void> _loadOthers() async {
@@ -201,7 +218,7 @@ class _StopPanelState extends State<StopPanel> {
     final t = context.tones;
     final tx = context.l10n;
     return ListenableBuilder(
-      listenable: Listenable.merge([d.store, d.live]),
+      listenable: Listenable.merge([d.store, d.live, d.api.net]),
       builder: (context, _) {
         final fav = d.store.favNear(s.name, s.lat, s.lon);
         final toward = _ix == null ? null : towardAt(_ix!, s.name, s.lat, s.lon);
@@ -298,14 +315,6 @@ class _StopPanelState extends State<StopPanel> {
                 ]),
               ),
             const SizedBox(height: 4),
-            if (estimate && groups.isNotEmpty)
-              Container(
-                margin: const EdgeInsets.only(top: 8),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                decoration: BoxDecoration(color: const Color(0xFFFFF0D1), borderRadius: BorderRadius.circular(14)),
-                child: Text(tx.stopEstimate,
-                    style: const TextStyle(fontSize: 13, height: 1.4, color: Color(0xFF3D2800))),
-              ),
             if (groups.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 24),

@@ -14,7 +14,6 @@ import 'package:maplibre_gl/maplibre_gl.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../core/athens_time.dart';
 import '../core/board.dart';
 import '../core/city.dart' show inAnyCity;
 import '../core/eta.dart';
@@ -43,7 +42,6 @@ import 'line_panel.dart';
 import 'map_sel.dart';
 import 'motion_fx.dart';
 import 'muni_panel.dart';
-import 'rules_screen.dart' show hm;
 import 'search.dart';
 import 'station_panel.dart';
 import 'stop_screen.dart';
@@ -1097,7 +1095,6 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                       leading: IconButton(tooltip: context.l10n.mapMenu, icon: const Icon(Icons.menu), onPressed: () => Scaffold.of(context).openDrawer()),
                     ),
                   ),
-                  if (d.live.isOffline) ...[const SizedBox(height: 4), _OfflineBanner(at: d.live.lastOkAt, now: d.live.nowS)],
                 ]),
               ),
             ),
@@ -1236,32 +1233,6 @@ bool mapShown(BuildContext context) =>
     (ModalRoute.of(context)?.isCurrent ?? true) && WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
 
 // Screen 15: no network. The times below are estimates from the last data.
-class _OfflineBanner extends StatelessWidget {
-  const _OfflineBanner({required this.at, required this.now});
-  final int? at;
-  final int now;
-
-  @override
-  Widget build(BuildContext context) {
-    final wall = at == null ? null : athensWall(DateTime.fromMillisecondsSinceEpoch(at! * 1000, isUtc: true));
-    final when = wall == null ? '' : context.l10n.mapLastData(hm(wall.hour * 60 + wall.minute), mins(now - at!));
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(color: const Color(0xFF2F3033), borderRadius: BorderRadius.circular(16), boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 8, offset: Offset(0, 3))]),
-      child: Row(children: [
-        const Icon(Icons.wifi_off, color: Color(0xFFFFD27A)),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(context.l10n.mapOffline, style: const TextStyle(color: Color(0xFFF2F3F0), fontSize: 14, fontWeight: FontWeight.w600)),
-            if (when.isNotEmpty) Text(when, style: const TextStyle(color: Color(0xFFC9CCD1), fontSize: 12)),
-          ]),
-        ),
-      ]),
-    );
-  }
-}
-
 // Nothing open: two tabs, «Κοντά σου» and «Αγαπημένα», then the smart card. «Κοντά σου»: the nearest
 // bus stop with my lines, the nearest rail station, then the rest, each grouped by stop (or, with "only
 // my lines", where those lines are now). Without the user's position (no permission, location off,

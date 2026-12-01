@@ -169,14 +169,6 @@ class AppLocalizationsEl extends AppLocalizations {
       'Χάρτης: © OpenStreetMap contributors · OpenFreeMap';
 
   @override
-  String mapLastData(String time, String ago) {
-    return 'Τελευταία δεδομένα $time · πριν $ago';
-  }
-
-  @override
-  String get mapOffline => 'Χωρίς σύνδεση';
-
-  @override
   String get mapSeeNearby => 'Δες τι περνάει κοντά σου';
 
   @override
@@ -1488,10 +1480,6 @@ class AppLocalizationsEl extends AppLocalizations {
   String get stopTripFrom => 'Ταξίδι από εδώ';
 
   @override
-  String get stopEstimate =>
-      'Οι χρόνοι είναι εκτίμηση από τα τελευταία δεδομένα και την ταχύτητα που έχει συνήθως η γραμμή. Διορθώνονται μόλις βρεθεί σήμα.';
-
-  @override
   String get stopNoBus => 'Κανένα λεωφορείο με GPS δεν έρχεται τώρα.';
 
   @override
@@ -2703,4 +2691,19 @@ class AppLocalizationsEl extends AppLocalizations {
   String routeStopWait(int wait) {
     return 'Αναμονή στη στάση ~$wait′';
   }
+
+  @override
+  String get netDown => 'Χωρίς δίκτυο · ενημέρωση μόλις επανέλθει';
+
+  @override
+  String get settingsOfflineMap => 'Χάρτης χωρίς δίκτυο';
+
+  @override
+  String settingsOfflineMapSize(int mb) {
+    return '$mb MB στο κινητό · ενημερώνεται μόνο σε Wi-Fi';
+  }
+
+  @override
+  String get settingsOfflineMapWait =>
+      'Κατεβαίνει την επόμενη φορά που θα έχεις Wi-Fi (περίπου 40 MB)';
 }

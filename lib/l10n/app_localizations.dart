@@ -380,18 +380,6 @@ abstract class AppLocalizations {
   /// **'Χάρτης: © OpenStreetMap contributors · OpenFreeMap'**
   String get mapAttribution;
 
-  /// Offline banner. ago is a short duration such as 5′
-  ///
-  /// In el, this message translates to:
-  /// **'Τελευταία δεδομένα {time} · πριν {ago}'**
-  String mapLastData(String time, String ago);
-
-  /// No description provided for @mapOffline.
-  ///
-  /// In el, this message translates to:
-  /// **'Χωρίς σύνδεση'**
-  String get mapOffline;
-
   /// No description provided for @mapSeeNearby.
   ///
   /// In el, this message translates to:
@@ -2395,12 +2383,6 @@ abstract class AppLocalizations {
   /// **'Ταξίδι από εδώ'**
   String get stopTripFrom;
 
-  /// No description provided for @stopEstimate.
-  ///
-  /// In el, this message translates to:
-  /// **'Οι χρόνοι είναι εκτίμηση από τα τελευταία δεδομένα και την ταχύτητα που έχει συνήθως η γραμμή. Διορθώνονται μόλις βρεθεί σήμα.'**
-  String get stopEstimate;
-
   /// No description provided for @stopNoBus.
   ///
   /// In el, this message translates to:
@@ -4236,6 +4218,30 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Αναμονή στη στάση ~{wait}′'**
   String routeStopWait(int wait);
+
+  /// The one line at the bottom of the screen while there is no network (#59).
+  ///
+  /// In el, this message translates to:
+  /// **'Χωρίς δίκτυο · ενημέρωση μόλις επανέλθει'**
+  String get netDown;
+
+  /// Settings switch: keep the city's map on the phone (#59).
+  ///
+  /// In el, this message translates to:
+  /// **'Χάρτης χωρίς δίκτυο'**
+  String get settingsOfflineMap;
+
+  /// No description provided for @settingsOfflineMapSize.
+  ///
+  /// In el, this message translates to:
+  /// **'{mb} MB στο κινητό · ενημερώνεται μόνο σε Wi-Fi'**
+  String settingsOfflineMapSize(int mb);
+
+  /// No description provided for @settingsOfflineMapWait.
+  ///
+  /// In el, this message translates to:
+  /// **'Κατεβαίνει την επόμενη φορά που θα έχεις Wi-Fi (περίπου 40 MB)'**
+  String get settingsOfflineMapWait;
 }
 
 class _AppLocalizationsDelegate

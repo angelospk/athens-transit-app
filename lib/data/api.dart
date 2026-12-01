@@ -2,7 +2,11 @@
 // Live data comes from transit.haroldpoi.dev, static data from the backend's GitHub Pages, and the
 // trip index (every stop with the lines that stop there) from the web app's trips.json.
 
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show SocketException;
+
+import 'package:flutter/foundation.dart' show ValueNotifier;
 
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
@@ -81,10 +85,35 @@ class Api {
     }
   }
 
+  /// false while the network is down: the last request could not connect. Any answer sets it back.
+  final net = ValueNotifier<bool>(true);
+
   Future<dynamic> _get(String url) async {
-    final r = await _client.get(Uri.parse(url), headers: _ua).timeout(const Duration(seconds: 15));
+    final http.Response r;
+    try {
+      r = await _client.get(Uri.parse(url), headers: _ua).timeout(const Duration(seconds: 15));
+    } on SocketException {
+      net.value = false;
+      rethrow;
+    } on TimeoutException {
+      net.value = false;
+      rethrow;
+    } on http.ClientException {
+      net.value = false;
+      rethrow;
+    }
+    net.value = true;
     if (r.statusCode != 200) throw ApiError(r.statusCode, url);
     return jsonDecode(utf8.decode(r.bodyBytes));
+  }
+
+  // The disk copies, for the offline pack (offline_pack.dart). Keys are this city's own.
+  Future<dynamic> readSaved(String key) => _cache.read(_key(key));
+  Future<void> writeSaved(String key, Object? json) => _cache.write(_key(key), json);
+  Future<void> removeSaved(String key) => _cache.remove(_key(key));
+  Future<List<String>> savedKeys(String prefix) async {
+    final p = _key(prefix), cut = _key('').length;
+    return [for (final k in await _cache.keys(p)) k.substring(cut)];
   }
 
   // Static files change only with a new GTFS: serve the disk copy at once and refresh it behind.
@@ -205,6 +234,13 @@ class Api {
 
   Future<TripIndex> trips() => _once('trips', () => _static('trips', city.trips).then((j) => TripIndex.fromJson(j)));
 
+  /// The offline pack: the line's static file fetched now (not the disk copy), saved and remembered.
+  Future<void> saveLineStatic(String line) async {
+    final j = await _get('${city.static}/lines/${Uri.encodeComponent(line)}.json');
+    await _cache.write(_key('line_$line'), j);
+    _memo['line_$line'] = Future.value(LineStatic.fromJson(j));
+  }
+
   Future<LineStatic> lineStatic(String line) => _once('line_$line',
       () => _static('line_$line', '${city.static}/lines/${Uri.encodeComponent(line)}.json').then((j) => LineStatic.fromJson(j)));
 
@@ -287,12 +323,24 @@ class Api {
     return f;
   }
 
-  Future<Map<String, dynamic>?> lineSchedule(String line) async {
+  /// A line's timetable for [date] (YYYY-MM-DD, today..+7; today by default). Saved on disk: without a
+  /// network, today's saved copy (the offline pack keeps 8 days of the user's lines).
+  Future<Map<String, dynamic>?> lineSchedule(String line, {String? date}) async {
+    final day = date ?? athensDay(DateTime.now().toUtc());
     try {
-      return (await _get('${city.api}/v1/lines/${Uri.encodeComponent(line)}/schedule')) as Map<String, dynamic>;
+      final q = date == null ? '' : '?date=$date';
+      final j = (await _get('${city.api}/v1/lines/${Uri.encodeComponent(line)}/schedule$q')) as Map<String, dynamic>;
+      await writeSaved('sched_${line}_${j['date'] ?? day}', j).catchError((_) {});
+      return j;
     } on ApiError catch (e) {
-      if (e.status == 404 || e.status == 503) return null;
+      // Warming up (503) on a dated call is retried by the offline pack: it must not count as saved.
+      if (e.status == 404 || (e.status == 503 && date == null)) return null;
       rethrow;
+    } catch (_) {
+      final saved = await readSaved('sched_${line}_$day');
+      if (saved is Map<String, dynamic>) return saved;
+      if (date != null) rethrow;
+      return null;
     }
   }
 

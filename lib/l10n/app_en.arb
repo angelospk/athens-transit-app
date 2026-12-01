@@ -47,8 +47,6 @@
   "mapShowAge": "How old the position is",
   "mapShowAgeHint": "Next to each bus. Old ones always show it.",
   "mapAttribution": "Map: © OpenStreetMap contributors · OpenFreeMap",
-  "mapLastData": "Last data {time} · {ago} ago",
-  "mapOffline": "Offline",
   "mapSeeNearby": "See what passes near you",
   "mapLocationPitch": "With your location you see the nearest stops and when the bus is coming. Your location stays on your phone.",
   "mapUseMyLocation": "Use my location",
@@ -382,7 +380,6 @@
   "stopSaved": "Saved stop",
   "stopHowToGet": "Get there",
   "stopTripFrom": "From here",
-  "stopEstimate": "Times are estimated from the latest data and the line’s usual speed. They update as soon as there’s signal.",
   "stopNoBus": "No bus with GPS is coming right now.",
   "stopYourLines": "Your lines",
   "stopAlsoHere": "Also stopping here",
@@ -687,5 +684,9 @@
   "plannerChanges": "{n, plural, =1{1 change} other{{n} changes}}",
   "plannerWalkM": "{m} m on foot",
   "routeTimedNote": "Times from the timetable, not live.",
-  "routeStopWait": "Wait at the stop ~{wait}′"
+  "routeStopWait": "Wait at the stop ~{wait}′",
+  "netDown": "No network · updates when it is back",
+  "settingsOfflineMap": "Map without a network",
+  "settingsOfflineMapSize": "{mb} MB on the phone · updated on Wi-Fi only",
+  "settingsOfflineMapWait": "Downloads the next time you are on Wi-Fi (about 40 MB)"
 }

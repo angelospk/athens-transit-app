@@ -109,6 +109,7 @@ class AppStore extends ChangeNotifier {
   Others others = Others.hide; // the other buses while one is open, as on the web
   bool onlyFresh = false, onlyOnTime = false, showAges = false; // the map's filters and age labels
   bool liveDefault = true; // a new alert starts with its live card on
+  bool offlineMap = true; // the city's map kept on the phone, downloaded on Wi-Fi (#59)
   bool lastBusNudge = true; // Friday and Saturday evening: «το τελευταίο προς το σπίτι»
 
   void _load(Map<String, dynamic> j) {
@@ -147,6 +148,7 @@ class AppStore extends ChangeNotifier {
     onlyOnTime = j['onlyOnTime'] == true;
     showAges = j['showAges'] == true;
     liveDefault = j['liveDefault'] != false;
+    offlineMap = j['offlineMap'] != false;
     lastBusNudge = j['lastBusNudge'] != false;
   }
 
@@ -196,6 +198,7 @@ class AppStore extends ChangeNotifier {
       'onlyOnTime': onlyOnTime,
       'showAges': showAges,
       'liveDefault': liveDefault,
+      'offlineMap': offlineMap,
     };
   }
 
@@ -319,6 +322,11 @@ class AppStore extends ChangeNotifier {
     onlyFresh = fresh ?? onlyFresh;
     onlyOnTime = onTime ?? onlyOnTime;
     showAges = ages ?? showAges;
+    _save();
+  }
+
+  void setOfflineMap(bool v) {
+    offlineMap = v;
     _save();
   }
 

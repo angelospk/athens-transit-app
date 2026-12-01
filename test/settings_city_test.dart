@@ -30,9 +30,10 @@ void main() {
   // Athens-only, so Thessaloniki does not offer switches that do nothing there.
   testWidgets('the alert switches show only in a city with stop alerts', (tester) async {
     await _settings(tester, City.athens);
-    expect(find.byType(SwitchListTile), findsNWidgets(2));
+    expect(find.byType(SwitchListTile), findsNWidgets(3)); // the 2 alert switches and the offline map (#59)
     await _settings(tester, City.thessaloniki);
-    expect(find.byType(SwitchListTile), findsNothing);
+    expect(find.byType(SwitchListTile), findsOneWidget); // the offline map only
+    expect(find.text('Χάρτης χωρίς δίκτυο'), findsOneWidget);
     expect(find.text('Θέμα'), findsOneWidget);
   });
 }

@@ -22,6 +22,7 @@ enum City {
     trips: tripsUrl,
     placesBox: '23.3,37.6,24.2,38.35',
     box: (s: 37.5, w: 22.9, n: 38.5, e: 24.5),
+    mapBox: (s: 37.85, w: 23.55, n: 38.15, e: 24.05), // Piraeus to Kifisia and the airport: ~38 MB (z0-14, 2026-12)
     rail: true,
     muni: true,
     plan: true,
@@ -39,6 +40,7 @@ enum City {
     trips: 'https://staseis.gr/trips-thessaloniki.json',
     placesBox: '22.70,40.45,23.20,40.80',
     box: (s: 40.3, w: 22.6, n: 41.0, e: 23.4),
+    mapBox: (s: 40.53, w: 22.83, n: 40.71, e: 23.05), // Kalamaria to Evosmos and the airport
     rail: false,
     muni: false,
     plan: true,
@@ -57,6 +59,7 @@ enum City {
     required this.trips,
     required this.placesBox,
     required this.box,
+    required this.mapBox,
     required this.rail,
     required this.muni,
     required this.plan,
@@ -69,6 +72,7 @@ enum City {
   final String api, static, trips; // backend, static files (GitHub Pages), stop index (trips.json)
   final String placesBox; // the search's bbox 'west,south,east,north' (Photon)
   final ({double s, double w, double n, double e}) box; // where its backend has vehicle tiles (web cities.ts)
+  final ({double s, double w, double n, double e}) mapBox; // the street map kept offline (#59): the urban area
   final bool rail, muni, plan, alerts, stats; // what only Athens has
 
   /// The city's name, its transit agency and "in the city", in the device's language (the const fields

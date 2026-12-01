@@ -93,19 +93,6 @@
   "mapShowAge": "Πόσο παλιά είναι η θέση",
   "mapShowAgeHint": "Δίπλα σε κάθε λεωφορείο. Οι παλιές φαίνονται πάντα.",
   "mapAttribution": "Χάρτης: © OpenStreetMap contributors · OpenFreeMap",
-  "mapLastData": "Τελευταία δεδομένα {time} · πριν {ago}",
-  "@mapLastData": {
-    "description": "Offline banner. ago is a short duration such as 5′",
-    "placeholders": {
-      "time": {
-        "type": "String"
-      },
-      "ago": {
-        "type": "String"
-      }
-    }
-  },
-  "mapOffline": "Χωρίς σύνδεση",
   "mapSeeNearby": "Δες τι περνάει κοντά σου",
   "mapLocationPitch": "Με την τοποθεσία σου βλέπεις τις πιο κοντινές στάσεις και πότε έρχεται το λεωφορείο. Η θέση μένει στο κινητό.",
   "mapUseMyLocation": "Χρήση της θέσης μου",
@@ -1386,7 +1373,6 @@
   "@stopTripFrom": {
     "description": "A button: plan a trip from this stop."
   },
-  "stopEstimate": "Οι χρόνοι είναι εκτίμηση από τα τελευταία δεδομένα και την ταχύτητα που έχει συνήθως η γραμμή. Διορθώνονται μόλις βρεθεί σήμα.",
   "stopNoBus": "Κανένα λεωφορείο με GPS δεν έρχεται τώρα.",
   "stopYourLines": "Οι γραμμές σου",
   "@stopYourLines": {
@@ -2756,5 +2742,22 @@
         "type": "int"
       }
     }
-  }
+  },
+  "netDown": "Χωρίς δίκτυο · ενημέρωση μόλις επανέλθει",
+  "@netDown": {
+    "description": "The one line at the bottom of the screen while there is no network (#59)."
+  },
+  "settingsOfflineMap": "Χάρτης χωρίς δίκτυο",
+  "@settingsOfflineMap": {
+    "description": "Settings switch: keep the city's map on the phone (#59)."
+  },
+  "settingsOfflineMapSize": "{mb} MB στο κινητό · ενημερώνεται μόνο σε Wi-Fi",
+  "@settingsOfflineMapSize": {
+    "placeholders": {
+      "mb": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsOfflineMapWait": "Κατεβαίνει την επόμενη φορά που θα έχεις Wi-Fi (περίπου 40 MB)"
 }
