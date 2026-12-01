@@ -99,7 +99,7 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get mapOutsideCities =>
-      'Είσαι εκτός των πόλεων μας: δεν έχουμε δρομολόγια εδώ.';
+      'Είσαι εκτός των πόλεών μας: δεν έχουμε δρομολόγια εδώ.';
 
   @override
   String get mapLayersMine => 'Χάρτης: οι γραμμές μου';

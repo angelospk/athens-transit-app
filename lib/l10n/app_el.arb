@@ -53,7 +53,7 @@
   "@mapOnBusSnackAction": {
     "description": "Snack bar button: opens the bus on the map"
   },
-  "mapOutsideCities": "Είσαι εκτός των πόλεων μας: δεν έχουμε δρομολόγια εδώ.",
+  "mapOutsideCities": "Είσαι εκτός των πόλεών μας: δεν έχουμε δρομολόγια εδώ.",
   "@mapOutsideCities": {
     "description": "Snack bar: the user's position is outside every city the app covers"
   },
