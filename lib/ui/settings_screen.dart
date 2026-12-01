@@ -46,26 +46,29 @@ class SettingsScreen extends StatelessWidget {
           ]),
           Text(l.settingsWalkNote, style: TextStyle(fontSize: 13, color: t.muted)),
           const SizedBox(height: 12),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            secondary: const Icon(Icons.lock_clock_outlined),
-            title: Text(l.settingsLiveCard),
-            subtitle: Text(l.settingsLiveCardBody),
-            value: store.liveDefault,
-            onChanged: store.setLiveDefault,
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            secondary: const Icon(Icons.nightlight_outlined),
-            title: Text(l.settingsLastBus),
-            subtitle: Text(l.settingsLastBusBody),
-            value: store.lastBusNudge,
-            // The store listener moves the alarm (AlertService.init). On: ask for notifications first.
-            onChanged: (on) async {
-              if (on && !await AlertService.ensurePermissions(context)) return;
-              store.setLastBusNudge(on);
-            },
-          ),
+          // Live cards come with stop alerts, and the nudge reads the Athens «Σπίτι»: Athens only.
+          if (store.city.alerts) ...[
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              secondary: const Icon(Icons.lock_clock_outlined),
+              title: Text(l.settingsLiveCard),
+              subtitle: Text(l.settingsLiveCardBody),
+              value: store.liveDefault,
+              onChanged: store.setLiveDefault,
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              secondary: const Icon(Icons.nightlight_outlined),
+              title: Text(l.settingsLastBus),
+              subtitle: Text(l.settingsLastBusBody),
+              value: store.lastBusNudge,
+              // The store listener moves the alarm (AlertService.init). On: ask for notifications first.
+              onChanged: (on) async {
+                if (on && !await AlertService.ensurePermissions(context)) return;
+                store.setLastBusNudge(on);
+              },
+            ),
+          ],
           Divider(color: t.rule),
           ListTile(
             contentPadding: EdgeInsets.zero,
