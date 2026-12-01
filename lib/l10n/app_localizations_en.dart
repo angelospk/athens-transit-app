@@ -329,6 +329,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'No bus within 500 m of your start and destination, not even with one change. Try a nearby stop or the metro.';
 
   @override
+  String get plannerPickToBus =>
+      'Pick where you’re going. You’ll see buses with no change or one.';
+
+  @override
+  String get plannerNoBusOnly =>
+      'No bus within 500 m of your start and destination, not even with one change. Try a nearby stop.';
+
+  @override
   String get plannerDirect => 'No change';
 
   @override

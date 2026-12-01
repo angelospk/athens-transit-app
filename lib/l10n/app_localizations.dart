@@ -638,6 +638,18 @@ abstract class AppLocalizations {
   /// **'Δεν βρέθηκε λεωφορείο σε 500 μ. από την αφετηρία και τον προορισμό σου, ούτε με μία αλλαγή. Δοκίμασε μια κοντινή στάση ή το μετρό.'**
   String get plannerNoBus;
 
+  /// No description provided for @plannerPickToBus.
+  ///
+  /// In el, this message translates to:
+  /// **'Διάλεξε πού πας. Θα δεις λεωφορεία χωρίς αλλαγή ή με μία.'**
+  String get plannerPickToBus;
+
+  /// No description provided for @plannerNoBusOnly.
+  ///
+  /// In el, this message translates to:
+  /// **'Δεν βρέθηκε λεωφορείο σε 500 μ. από την αφετηρία και τον προορισμό σου, ούτε με μία αλλαγή. Δοκίμασε μια κοντινή στάση.'**
+  String get plannerNoBusOnly;
+
   /// No description provided for @plannerDirect.
   ///
   /// In el, this message translates to:

@@ -117,23 +117,26 @@ class _PlannerScreenState extends State<PlannerScreen> {
     } catch (_) {
       /* every line of the index counts */
     }
-    try {
-      final m = await api.metro();
-      if (mounted) {
-        setState(
-          () => _stations = [
-            for (final s in m['stations'] as List)
-              (
-                name: s['name'] as String,
-                lat: (s['lat'] as num).toDouble(),
-                lon: (s['lon'] as num).toDouble(),
-                lines: [for (final l in s['lines'] as List) l as String],
-              ),
-          ],
-        );
+    // metro.json holds Athens' metro, ISAP and tram only: another city plans with its buses.
+    if (api.city.rail) {
+      try {
+        final m = await api.metro();
+        if (mounted) {
+          setState(
+            () => _stations = [
+              for (final s in m['stations'] as List)
+                (
+                  name: s['name'] as String,
+                  lat: (s['lat'] as num).toDouble(),
+                  lon: (s['lon'] as num).toDouble(),
+                  lines: [for (final l in s['lines'] as List) l as String],
+                ),
+            ],
+          );
+        }
+      } catch (_) {
+        /* no metro suggestion */
       }
-    } catch (_) {
-      /* no metro suggestion */
     }
     if (mounted && _from == null) _here();
   }
@@ -164,6 +167,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
   Widget build(BuildContext context) {
     final t = context.tones;
     final from = _from, to = _to, ix = _ix;
+    final rail = Deps.of(context).api.city.rail; // a city with metro data (Athens)
     keepPageState(context, (from: from, to: to, at: _at, metro: _metro));
     return SafeArea(
       child: ListView(
@@ -209,13 +213,14 @@ class _PlannerScreenState extends State<PlannerScreen> {
                   if (got != null && mounted) setState(() => _at = got);
                 },
               ),
-              FilterChip(
-                avatar: const Icon(Icons.subway_outlined, size: 18),
-                label: Text(context.l10n.plannerWithMetro),
-                selected: _metro,
-                showCheckmark: false,
-                onSelected: (v) => setState(() => _metro = v),
-              ),
+              if (rail)
+                FilterChip(
+                  avatar: const Icon(Icons.subway_outlined, size: 18),
+                  label: Text(context.l10n.plannerWithMetro),
+                  selected: _metro,
+                  showCheckmark: false,
+                  onSelected: (v) => setState(() => _metro = v),
+                ),
             ],
           ),
           const SizedBox(height: 8),
@@ -241,7 +246,9 @@ class _PlannerScreenState extends State<PlannerScreen> {
               child: Text(
                 from == null
                     ? context.l10n.plannerPickFrom
-                    : context.l10n.plannerPickTo,
+                    : rail
+                    ? context.l10n.plannerPickTo
+                    : context.l10n.plannerPickToBus,
                 style: TextStyle(color: t.muted),
               ),
             ),
@@ -438,7 +445,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
             if (!timed)
               Padding(
                 padding: const EdgeInsets.all(16),
-                child: Text(context.l10n.plannerNoBus, style: TextStyle(color: t.muted)),
+                child: Text(Deps.of(context).api.city.rail ? context.l10n.plannerNoBus : context.l10n.plannerNoBusOnly, style: TextStyle(color: t.muted)),
               ),
           ];
         }
