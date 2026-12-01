@@ -43,10 +43,11 @@ void main() {
     expect(City.athens.box, (s: 37.5, w: 22.9, n: 38.5, e: 24.5));
     expect(City.thessaloniki.box, (s: 40.3, w: 22.6, n: 41.0, e: 23.4));
 
-    // What only Athens has: metro/tram/rail, «Δημοτικά», the planner, stop alerts, the statistics.
+    // What only Athens has: metro/tram/rail, «Δημοτικά», stop alerts, the statistics. The planner is in both
+    // (the backend plans Thessaloniki since staseis-rt#197).
     for (final c in City.values) {
       final a = c == City.athens;
-      expect([c.rail, c.muni, c.plan, c.alerts, c.stats], [a, a, a, a, a], reason: c.name);
+      expect([c.rail, c.muni, c.plan, c.alerts, c.stats], [a, a, true, a, a], reason: c.name);
     }
   });
 

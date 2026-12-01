@@ -98,6 +98,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mapOnBusSnackAction => 'Open it';
 
   @override
+  String get mapOutsideCities =>
+      'You\'re outside our cities: no timetables here.';
+
+  @override
   String get mapLayersMine => 'Map: my lines';
 
   @override
@@ -323,6 +327,14 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get plannerNoBus =>
       'No bus within 500 m of your start and destination, not even with one change. Try a nearby stop or the metro.';
+
+  @override
+  String get plannerPickToBus =>
+      'Pick where you’re going. You’ll see buses with no change or one.';
+
+  @override
+  String get plannerNoBusOnly =>
+      'No bus within 500 m of your start and destination, not even with one change. Try a nearby stop.';
 
   @override
   String get plannerDirect => 'No change';
@@ -1449,7 +1461,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stopHowToGet => 'Get there';
 
   @override
-  String get stopTripFrom => 'Directions from here';
+  String get stopTripFrom => 'From here';
 
   @override
   String get stopEstimate =>

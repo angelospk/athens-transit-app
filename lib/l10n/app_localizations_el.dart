@@ -98,6 +98,10 @@ class AppLocalizationsEl extends AppLocalizations {
   String get mapOnBusSnackAction => 'Άνοιξέ το';
 
   @override
+  String get mapOutsideCities =>
+      'Είσαι εκτός των πόλεών μας: δεν έχουμε δρομολόγια εδώ.';
+
+  @override
   String get mapLayersMine => 'Χάρτης: οι γραμμές μου';
 
   @override
@@ -217,7 +221,13 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String mapWalkDirectionsMin(int m) {
-    return 'Οδηγίες με τα πόδια, $m λεπτά';
+    String _temp0 = intl.Intl.pluralLogic(
+      m,
+      locale: localeName,
+      other: 'Οδηγίες με τα πόδια, $m λεπτά',
+      one: 'Οδηγίες με τα πόδια, 1 λεπτό',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -326,6 +336,14 @@ class AppLocalizationsEl extends AppLocalizations {
   @override
   String get plannerNoBus =>
       'Δεν βρέθηκε λεωφορείο σε 500 μ. από την αφετηρία και τον προορισμό σου, ούτε με μία αλλαγή. Δοκίμασε μια κοντινή στάση ή το μετρό.';
+
+  @override
+  String get plannerPickToBus =>
+      'Διάλεξε πού πας. Θα δεις λεωφορεία χωρίς αλλαγή ή με μία.';
+
+  @override
+  String get plannerNoBusOnly =>
+      'Δεν βρέθηκε λεωφορείο σε 500 μ. από την αφετηρία και τον προορισμό σου, ούτε με μία αλλαγή. Δοκίμασε μια κοντινή στάση.';
 
   @override
   String get plannerDirect => 'Χωρίς αλλαγή';

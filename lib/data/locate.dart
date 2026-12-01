@@ -7,8 +7,13 @@ import '../core/city.dart';
 import '../core/geo.dart';
 
 
+// A fix is kept inside a city, or anywhere when [anywhere] is set (the map shows the user's dot, with a
+// message, even in Lefkada). The planner, the nearby stops and the on-bus check keep the city filter.
+bool fixAllowed(double lat, double lon, {bool anywhere = false}) => anywhere || inAnyCity(lat, lon);
+
 // fresh: a new fix, never the last known one (an old one may be far from here).
-Future<Pt?> myPosition({bool fresh = false}) async {
+// anywhere: also a fix outside the cities (only the map's dot and locate button).
+Future<Pt?> myPosition({bool fresh = false, bool anywhere = false}) async {
   try {
     if (!await Geolocator.isLocationServiceEnabled()) return null;
     var p = await Geolocator.checkPermission();
@@ -16,11 +21,13 @@ Future<Pt?> myPosition({bool fresh = false}) async {
     if (p == LocationPermission.denied || p == LocationPermission.deniedForever) return null;
     final last = fresh ? null : await Geolocator.getLastKnownPosition();
     // An old last fix (yesterday, elsewhere) is not where the user is: then ask for a new one.
-    final pos = last != null && DateTime.now().difference(last.timestamp) < lastFixMaxAge && _inCity(last)
+    final pos = last != null && DateTime.now().difference(last.timestamp) < lastFixMaxAge &&
+            fixAllowed(last.latitude, last.longitude, anywhere: anywhere)
         ? last
         : await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(timeLimit: Duration(seconds: 10)));
-    // Outside the cities (an emulator's default, abroad) says nothing useful for this map.
-    if (!_inCity(pos)) return null;
+    // Outside the cities (an emulator's default, abroad) says nothing useful for the planner and the
+    // nearby stops; only the map asks for it with [anywhere].
+    if (!fixAllowed(pos.latitude, pos.longitude, anywhere: anywhere)) return null;
     return (pos.latitude, pos.longitude);
   } catch (_) {
     return null;
@@ -29,14 +36,14 @@ Future<Pt?> myPosition({bool fresh = false}) async {
 
 // The position only when the user already allowed location: never shows the system question. The map
 // asks with askPosition() after it says why.
-Future<Pt?> knownPosition() async {
+Future<Pt?> knownPosition({bool anywhere = false}) async {
   try {
     final p = await Geolocator.checkPermission();
     if (p != LocationPermission.always && p != LocationPermission.whileInUse) return null;
   } catch (_) {
     return null;
   }
-  return myPosition();
+  return myPosition(anywhere: anywhere);
 }
 
 // One permission request at a time: the Android plugin keeps only the newest caller's callback, so the
@@ -46,12 +53,10 @@ Future<LocationPermission> _request() => _asking ??= Geolocator.requestPermissio
 
 const lastFixMaxAge = Duration(minutes: 2);
 
-bool _inCity(Position p) => inAnyCity(p.latitude, p.longitude);
-
 // The user pressed "allow location": it asks again, and when Android no longer shows the question
 // (refused for good: checkPermission still says "denied" then) or location is off, it opens the phone's
 // settings instead.
-Future<Pt?> askPosition() async {
+Future<Pt?> askPosition({bool anywhere = false}) async {
   try {
     if (!await Geolocator.isLocationServiceEnabled()) {
       await Geolocator.openLocationSettings();
@@ -67,7 +72,7 @@ Future<Pt?> askPosition() async {
   } catch (_) {
     return null;
   }
-  return myPosition(fresh: true);
+  return myPosition(fresh: true, anywhere: anywhere);
 }
 
 // The welcome's «Επίτρεψε»: the system question only, no fix. When Android no longer asks (refused for
@@ -91,7 +96,7 @@ Future<Pt?> quietPosition() async {
     if (p != LocationPermission.always && p != LocationPermission.whileInUse) return null;
     if (!await Geolocator.isLocationServiceEnabled()) return null;
     final pos = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(timeLimit: Duration(seconds: 8)));
-    if (!_inCity(pos)) return null;
+    if (!fixAllowed(pos.latitude, pos.longitude)) return null;
     return (pos.latitude, pos.longitude);
   } catch (_) {
     return null;

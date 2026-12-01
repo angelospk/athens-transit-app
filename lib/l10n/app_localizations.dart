@@ -248,6 +248,12 @@ abstract class AppLocalizations {
   /// **'Άνοιξέ το'**
   String get mapOnBusSnackAction;
 
+  /// Snack bar: the user's position is outside every city the app covers
+  ///
+  /// In el, this message translates to:
+  /// **'Είσαι εκτός των πόλεών μας: δεν έχουμε δρομολόγια εδώ.'**
+  String get mapOutsideCities;
+
   /// No description provided for @mapLayersMine.
   ///
   /// In el, this message translates to:
@@ -467,7 +473,7 @@ abstract class AppLocalizations {
   /// No description provided for @mapWalkDirectionsMin.
   ///
   /// In el, this message translates to:
-  /// **'Οδηγίες με τα πόδια, {m} λεπτά'**
+  /// **'{m, plural, =1{Οδηγίες με τα πόδια, 1 λεπτό} other{Οδηγίες με τα πόδια, {m} λεπτά}}'**
   String mapWalkDirectionsMin(int m);
 
   /// A departure that was cancelled
@@ -631,6 +637,18 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Δεν βρέθηκε λεωφορείο σε 500 μ. από την αφετηρία και τον προορισμό σου, ούτε με μία αλλαγή. Δοκίμασε μια κοντινή στάση ή το μετρό.'**
   String get plannerNoBus;
+
+  /// No description provided for @plannerPickToBus.
+  ///
+  /// In el, this message translates to:
+  /// **'Διάλεξε πού πας. Θα δεις λεωφορεία χωρίς αλλαγή ή με μία.'**
+  String get plannerPickToBus;
+
+  /// No description provided for @plannerNoBusOnly.
+  ///
+  /// In el, this message translates to:
+  /// **'Δεν βρέθηκε λεωφορείο σε 500 μ. από την αφετηρία και τον προορισμό σου, ούτε με μία αλλαγή. Δοκίμασε μια κοντινή στάση.'**
+  String get plannerNoBusOnly;
 
   /// No description provided for @plannerDirect.
   ///

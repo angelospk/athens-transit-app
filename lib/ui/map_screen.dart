@@ -16,6 +16,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/athens_time.dart';
 import '../core/board.dart';
+import '../core/city.dart' show inAnyCity;
 import '../core/eta.dart';
 import '../core/geo.dart';
 import '../core/home_sheet.dart';
@@ -75,6 +76,9 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   final _busTrack = <String, List<Fix>>{};
   String? _offered;
   Pt? _me;
+  // The user's fix outside every city (Lefkada): only the blue dot and a message; the nearby stops, the
+  // planner and the camera ignore it.
+  Pt? _away;
   // «Πού είμαι» as in Google Maps: a first tap centres on the user, a second turns the map with the phone's
   // compass (MapLibre's own heading), a third puts north back up. A drag leaves the compass mode.
   bool _centred = false, _compass = false;
@@ -109,15 +113,28 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     mapSel.addListener(_onSel);
     stopFix.addListener(_onFix);
     WidgetsBinding.instance.addObserver(this);
-    knownPosition().then((p) {
+    knownPosition(anywhere: true).then((p) {
       if (!mounted) return;
+      final away = p != null && !inAnyCity(p.$1, p.$2);
       setState(() {
         _located = true;
-        _me = p ?? _me;
+        if (away) {
+          _away = p;
+        } else {
+          _me = p ?? _me;
+        }
       });
-      if (p == null) return;
+      if (p == null || away) return;
       if (mapSel.value == null && _inCity(p)) _map?.animateCamera(CameraUpdate.newLatLngZoom(LatLng(p.$1, p.$2), 15));
     });
+  }
+
+  // A fix outside every city: the dot and a message, the camera stays. true: it was outside.
+  bool _outside(Pt p) {
+    if (inAnyCity(p.$1, p.$2)) return false;
+    setState(() => _away = p);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.mapOutsideCities)));
+    return true;
   }
 
   // The location counts for the map's start only in the open city: from Athens, Thessaloniki starts at its centre.
@@ -850,9 +867,9 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
               child: MapLibreMap(
               styleString: style,
               initialCameraPosition: CameraPosition(target: LatLng(start.$1, start.$2), zoom: 14),
-              myLocationEnabled: _me != null,
+              myLocationEnabled: _me != null || _away != null,
               myLocationTrackingMode: _compass && _me != null ? MyLocationTrackingMode.trackingCompass : MyLocationTrackingMode.none,
-              myLocationRenderMode: _me != null ? MyLocationRenderMode.compass : MyLocationRenderMode.normal,
+              myLocationRenderMode: _me != null || _away != null ?MyLocationRenderMode.compass : MyLocationRenderMode.normal,
               onCameraTrackingDismissed: () {
                 if (mounted && _compass) setState(() => _compass = false);
               },
@@ -920,11 +937,13 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                         setState(() => _compass = true);
                         return;
                       }
-                      final p = await myPosition();
+                      final p = await myPosition(anywhere: true);
                       if (!mounted || p == null) return;
+                      if (_outside(p)) return;
                       followBus.value = false;
                       setState(() {
                         _me = p;
+                        _away = null;
                         _centred = true;
                       });
                       _map?.animateCamera(CameraUpdate.newLatLngZoom(LatLng(p.$1, p.$2), 15));
@@ -996,9 +1015,13 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                         stations: [..._metroSt, ..._railSt],
                         scroll: scroll,
                         onLocate: () async {
-                          final p = await askPosition();
+                          final p = await askPosition(anywhere: true);
                           if (!mounted || p == null) return;
-                          setState(() => _me = p);
+                          if (_outside(p)) return;
+                          setState(() {
+                            _me = p;
+                            _away = null;
+                          });
                           _map?.animateCamera(CameraUpdate.newLatLngZoom(LatLng(p.$1, p.$2), 15));
                         },
                       ),

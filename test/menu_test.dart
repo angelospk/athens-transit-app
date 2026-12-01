@@ -37,7 +37,7 @@ void main() {
     });
   }
 
-  // Thessaloniki (app#18): buses only, so no planner, OASA notices, stop alerts, statistics or home widgets.
+  // Thessaloniki (app#18): buses only, so no OASA notices, stop alerts, statistics or home widgets.
   testWidgets('the menu names the city; Thessaloniki has only what it can show', (tester) async {
     await _menu(tester);
     expect(find.text('Αθήνα'), findsOneWidget);
@@ -47,7 +47,8 @@ void main() {
     await _menu(tester, city: City.thessaloniki);
     expect(find.text('Θεσσαλονίκη'), findsOneWidget);
     expect(find.text('Γραμμές'), findsOneWidget);
-    for (final x in ['Διαδρομή', 'Ενημερώσεις', 'Ειδοποιήσεις', 'Στατιστικά', 'Widgets']) {
+    expect(find.text('Διαδρομή'), findsOneWidget); // the planner: the backend plans Thessaloniki (staseis-rt#197)
+    for (final x in ['Ενημερώσεις', 'Ειδοποιήσεις', 'Στατιστικά', 'Widgets']) {
       expect(find.text(x), findsNothing, reason: x);
     }
   });

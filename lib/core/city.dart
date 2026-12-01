@@ -41,7 +41,7 @@ enum City {
     box: (s: 40.3, w: 22.6, n: 41.0, e: 23.4),
     rail: false,
     muni: false,
-    plan: false,
+    plan: true,
     alerts: false,
     stats: false,
   );
