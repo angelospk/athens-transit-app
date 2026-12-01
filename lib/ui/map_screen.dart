@@ -82,6 +82,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   final _myTrack = <Fix>[];
   final _busTrack = <String, List<Fix>>{};
   String? _offered;
+  int _onBusT = 0; // when the GPS check last put the phone on a bus (s)
   Pt? _me;
   // The user's fix outside every city (Lefkada): only the blue dot and a message; the nearby stops, the
   // planner and the camera ignore it.
@@ -600,6 +601,8 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   // With the map open and location already allowed: a bus that moved with the phone for a minute
   // is offered once ("Είσαι στο 040;"), and its sheet has «Πού κατεβαίνω;».
   Future<void> _sampleBoard() async {
+    // No sign of the bus for ten minutes (no GPS, the map hidden): off it.
+    if (onBus.value != null && DateTime.now().millisecondsSinceEpoch ~/ 1000 - _onBusT > 600) onBus.value = null;
     bool shown() => mounted && mapShown(context);
     if (!shown()) {
       _myTrack.clear(); // a gap: the minute together starts again
@@ -636,6 +639,15 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     }
     _busTrack.removeWhere((_, l) => l.isEmpty);
     final id = boardedOn(_myTrack, _busTrack);
+    // Off the bus: two minutes with no bus beside a phone that moves (one missed bus fix does not count;
+    // standing still in traffic says nothing), or ten minutes with no sign at all.
+    if (id != null) {
+      onBus.value = id;
+      _onBusT = t;
+    } else if (onBus.value != null &&
+        (t - _onBusT > 600 || (t - _onBusT > 120 && _myTrack.length > 1 && distM(_myTrack.first.at, _myTrack.last.at) >= 150))) {
+      onBus.value = null;
+    }
     if (id == null || id == _offered) return;
     _offered = id;
     final cut = id.indexOf('|');

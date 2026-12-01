@@ -96,6 +96,10 @@ Future<void> showRide(BuildContext context, {required String line, required Line
   if (!context.mounted) return;
   final nowUtc = DateTime.now().toUtc();
   final name = st.stops[stops[k]]?.name ?? '';
+  // «Άλλαξε στάση»: one stop to get off at per bus, the new one replaces the old.
+  for (final r in d.store.rules.where((r) => r.kind == RuleKind.ride && r.vehicle == vehicle.id).toList()) {
+    d.store.removeRule(r.id);
+  }
   d.store.putRule(Rule(
     id: 'ride${nowUtc.microsecondsSinceEpoch}',
     line: line,

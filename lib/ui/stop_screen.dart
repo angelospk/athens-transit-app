@@ -1,4 +1,4 @@
-// Screen 2 · Στάση: arrivals at one stop, the user's lines first ("Οι γραμμές μου | Όλες"). It is the
+// Screen 2 · Στάση: arrivals at one stop, the user's starred lines first, one number (the minutes) a row. It is the
 // content of the map's sheet: a bus opens in the same sheet.
 
 import 'dart:async';
@@ -15,7 +15,6 @@ import '../data/live.dart';
 import '../data/stopfix_store.dart';
 import '../data/store.dart';
 import '../l10n/l10n.dart';
-import 'alert_sheet.dart';
 import 'lines_picker.dart';
 import 'theme.dart';
 import 'map_sel.dart';
@@ -133,7 +132,7 @@ class _StopPanelState extends State<StopPanel> {
         final after = live.where((a) => a.line == l && a.headsign == h).fold<int?>(null, (m, a) => m == null || a.etaS > m ? a.etaS : m);
         // After the turn of a loop, the run shown goes back: name the place it heads back to.
         final back = st.returnsTo(vid, i);
-        final shown = back == null ? h : context.l10n.stopReturn(titleCase(back));
+        final shown = back == null ? headsignTo(h).to : context.l10n.stopReturn(titleCase(back));
         for (final eta in plannedEtas(deps, st, vid, i, nowWall, afterS: after).take(2)) {
           out.add((l, shown, eta));
         }
@@ -189,17 +188,11 @@ class _StopPanelState extends State<StopPanel> {
     return out;
   }
 
-  // The bell of a line: filled while an alert for it at this stop is set.
-  Widget _bell(BuildContext context, StopRef s, Arrival a) {
-    final t = context.tones;
+  // A row's mark while an alert for its line at this stop is set. The alert itself is set on the bus card.
+  Widget? _bell(BuildContext context, StopRef s, Arrival a) {
     final d = Deps.of(context);
-    final set = hasAlert(d.store.rules, a.line, s.name, d.live.nowS);
-    return IconButton.filled(
-      tooltip: set ? context.l10n.stopBellOn(a.line) : context.l10n.stopBellOff(a.line),
-      style: IconButton.styleFrom(backgroundColor: set ? t.ink : t.surface, foregroundColor: set ? t.ground : t.ink),
-      icon: Icon(set ? Icons.notifications_active : Icons.notifications_outlined),
-      onPressed: () => showAlertSheet(context, stop: s, arrival: a),
-    );
+    if (!hasAlert(d.store.rules, a.line, s.name, d.live.nowS)) return null;
+    return Icon(Icons.notifications_active, size: 18, color: context.tones.ink, semanticLabel: context.l10n.stopBellOn(a.line));
   }
 
   @override
@@ -232,6 +225,7 @@ class _StopPanelState extends State<StopPanel> {
                 first: g.$1,
                 then: g.$2,
                 estimate: estimate,
+                minutesOnly: true, // one number per row; delay, stops away and the next buses are on the bus card
                 onTap: () => mapSel.value = BusSel(g.$1.line, g.$1.vehicleId, stop: s),
                 trailing: d.store.city.alerts ? _bell(context, s, g.$1) : null, // stop alerts: Athens only
               ),
@@ -338,7 +332,7 @@ class _StopPanelState extends State<StopPanel> {
                   LineBadge(m.line),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Text(tx.stopMissedRun(titleCase(m.headsign), m.t), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: t.muted)),
+                    child: Text(tx.stopMissedRun(titleCase(headsignTo(m.headsign).to), m.t), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: t.muted)),
                   ),
                   if (d.store.city.plan)
                     TextButton(
@@ -361,7 +355,7 @@ class _StopPanelState extends State<StopPanel> {
                       LineBadge(line),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: Text('→ ${titleCase(h)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: t.muted)),
+                        child: Text('→ ${titleCase(h)}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: t.muted)),
                       ),
                       const SizedBox(width: 8),
                       Text('~${mins(eta)} · ${clockIn(eta)}', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: t.muted)),

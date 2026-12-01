@@ -66,6 +66,10 @@ class MuniStopSel extends MapSel {
 
 final mapSel = ValueNotifier<MapSel?>(null)..addListener(_track);
 
+/// The bus the phone rides, as `'line|vehicle id'`, from the map's GPS check (`boardedOn`); null: none.
+/// The bus card reads it: on that bus, its button turns from «Πες μου πότε να φύγω» to «Πού κατεβαίνεις;».
+final onBus = ValueNotifier<String?>(null);
+
 // What was open before, for back (the sheet's arrow and the phone's back button). Another direction of
 // the same line, or the same bus again, replaces the step instead of adding one; closing forgets all.
 final _history = <MapSel>[];

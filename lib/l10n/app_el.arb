@@ -1468,15 +1468,47 @@
       }
     }
   },
-  "vehicleNotify": "Ειδοποίησέ με",
-  "@vehicleNotify": {
-    "description": "A button."
+  "vehicleLeaveWhen": "Πες μου πότε να φύγω",
+  "@vehicleLeaveWhen": {
+    "description": "The bus card's one button while you wait: an alert for when to leave for your stop."
   },
-  "vehicleWhereGetOff": "Πού κατεβαίνω;",
-  "@vehicleWhereGetOff": {
-    "description": "A button."
+  "vehiclePickAlight": "Πού κατεβαίνεις;",
+  "@vehiclePickAlight": {
+    "description": "The bus card's one button once GPS says you are on this bus and no stop to get off at is set."
   },
-  "vehicleDetails": "Λεπτομέρειες",
+  "vehicleChangeAlight": "Άλλαξε στάση",
+  "@vehicleChangeAlight": {
+    "description": "The bus card's one button on board, once a stop to get off at is set."
+  },
+  "vehicleOnBoard": "Είσαι μέσα",
+  "@vehicleOnBoard": {
+    "description": "Above the big number on the bus card, when GPS says you are on this bus."
+  },
+  "vehicleGetOff": "Κατεβαίνεις",
+  "@vehicleGetOff": {
+    "description": "Above the stop name on the bus card: where you get off."
+  },
+  "vehicleStopsAt": "{n, plural, =1{1 στάση} other{{n} στάσεις}} · {clock}",
+  "@vehicleStopsAt": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "clock": {
+        "type": "String"
+      }
+    }
+  },
+  "vehicleMore": "Περισσότερα",
+  "vehicleLineLink": "Η γραμμή {line}",
+  "@vehicleLineLink": {
+    "description": "A link on the bus card to the line card.",
+    "placeholders": {
+      "line": {
+        "type": "String"
+      }
+    }
+  },
   "vehicleNoSpeed": "— χλμ/ώ",
   "vehicleSpeed": "{speed} χλμ/ώ",
   "@vehicleSpeed": {
@@ -2318,7 +2350,7 @@
   },
   "serviceIdleText": "Θα σε ειδοποιήσουμε όταν πλησιάσει το λεωφορείο.",
   "serviceNoBusYet": "Δεν φαίνεται ακόμη λεωφορείο με GPS.",
-  "serviceArrivingNow": "{line} · φτάνει τώρα στο {stop}",
+  "serviceArrivingNow": "{line} τώρα · {stop}",
   "@serviceArrivingNow": {
     "description": "Live card title",
     "placeholders": {
@@ -2330,7 +2362,7 @@
       }
     }
   },
-  "serviceArrivingIn": "{line} · {stop} σε {eta}",
+  "serviceArrivingIn": "{line} σε {eta} · {stop}",
   "@serviceArrivingIn": {
     "description": "Live card title; eta like 3′ or ~3′",
     "placeholders": {

@@ -1561,13 +1561,38 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
-  String get vehicleNotify => 'Ειδοποίησέ με';
+  String get vehicleLeaveWhen => 'Πες μου πότε να φύγω';
 
   @override
-  String get vehicleWhereGetOff => 'Πού κατεβαίνω;';
+  String get vehiclePickAlight => 'Πού κατεβαίνεις;';
 
   @override
-  String get vehicleDetails => 'Λεπτομέρειες';
+  String get vehicleChangeAlight => 'Άλλαξε στάση';
+
+  @override
+  String get vehicleOnBoard => 'Είσαι μέσα';
+
+  @override
+  String get vehicleGetOff => 'Κατεβαίνεις';
+
+  @override
+  String vehicleStopsAt(int n, String clock) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n στάσεις',
+      one: '1 στάση',
+    );
+    return '$_temp0 · $clock';
+  }
+
+  @override
+  String get vehicleMore => 'Περισσότερα';
+
+  @override
+  String vehicleLineLink(String line) {
+    return 'Η γραμμή $line';
+  }
 
   @override
   String get vehicleNoSpeed => '— χλμ/ώ';
@@ -2414,12 +2439,12 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String serviceArrivingNow(String line, String stop) {
-    return '$line · φτάνει τώρα στο $stop';
+    return '$line τώρα · $stop';
   }
 
   @override
   String serviceArrivingIn(String line, String stop, String eta) {
-    return '$line · $stop σε $eta';
+    return '$line σε $eta · $stop';
   }
 
   @override

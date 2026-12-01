@@ -2503,23 +2503,53 @@ abstract class AppLocalizations {
   /// **'στην επόμενη στάση · {stop}'**
   String vehicleAtNextStop(String stop);
 
-  /// A button.
+  /// The bus card's one button while you wait: an alert for when to leave for your stop.
   ///
   /// In el, this message translates to:
-  /// **'Ειδοποίησέ με'**
-  String get vehicleNotify;
+  /// **'Πες μου πότε να φύγω'**
+  String get vehicleLeaveWhen;
 
-  /// A button.
+  /// The bus card's one button once GPS says you are on this bus and no stop to get off at is set.
   ///
   /// In el, this message translates to:
-  /// **'Πού κατεβαίνω;'**
-  String get vehicleWhereGetOff;
+  /// **'Πού κατεβαίνεις;'**
+  String get vehiclePickAlight;
 
-  /// No description provided for @vehicleDetails.
+  /// The bus card's one button on board, once a stop to get off at is set.
   ///
   /// In el, this message translates to:
-  /// **'Λεπτομέρειες'**
-  String get vehicleDetails;
+  /// **'Άλλαξε στάση'**
+  String get vehicleChangeAlight;
+
+  /// Above the big number on the bus card, when GPS says you are on this bus.
+  ///
+  /// In el, this message translates to:
+  /// **'Είσαι μέσα'**
+  String get vehicleOnBoard;
+
+  /// Above the stop name on the bus card: where you get off.
+  ///
+  /// In el, this message translates to:
+  /// **'Κατεβαίνεις'**
+  String get vehicleGetOff;
+
+  /// No description provided for @vehicleStopsAt.
+  ///
+  /// In el, this message translates to:
+  /// **'{n, plural, =1{1 στάση} other{{n} στάσεις}} · {clock}'**
+  String vehicleStopsAt(int n, String clock);
+
+  /// No description provided for @vehicleMore.
+  ///
+  /// In el, this message translates to:
+  /// **'Περισσότερα'**
+  String get vehicleMore;
+
+  /// A link on the bus card to the line card.
+  ///
+  /// In el, this message translates to:
+  /// **'Η γραμμή {line}'**
+  String vehicleLineLink(String line);
 
   /// No description provided for @vehicleNoSpeed.
   ///
@@ -3814,13 +3844,13 @@ abstract class AppLocalizations {
   /// Live card title
   ///
   /// In el, this message translates to:
-  /// **'{line} · φτάνει τώρα στο {stop}'**
+  /// **'{line} τώρα · {stop}'**
   String serviceArrivingNow(String line, String stop);
 
   /// Live card title; eta like 3′ or ~3′
   ///
   /// In el, this message translates to:
-  /// **'{line} · {stop} σε {eta}'**
+  /// **'{line} σε {eta} · {stop}'**
   String serviceArrivingIn(String line, String stop, String eta);
 
   /// time: 24 h H:mm, maybe with a leading ~
