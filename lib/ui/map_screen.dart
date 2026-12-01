@@ -69,6 +69,7 @@ class _Superseded implements Exception {
 class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   MapLibreMapController? _map;
   bool _styled = false;
+  bool _retrySetup = false; // the current style's setup failed: _loadTiles runs it again
   final _loads = StyleLoads(); // one setup per style load, then its metro, rail and stops
   final _tiles = <String, List<Vehicle>>{}; // "z/x/y" → vehicles
   Set<String> _want = {};
@@ -284,7 +285,13 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
 
   // Each style load gets its own setup (core/style_loads.dart): in dark mode the lightened style
   // replaces the first one while its setup can still run, and the new style starts empty.
-  Future<void> _onStyle() => _loads.load((current) => _addLayers(current).catchError((_) {}, test: (e) => e is _Superseded));
+  // A setup that failed on the current style (a native error while the style settles) is tried again
+  // at the next tile refresh; before, that style stayed without lines.
+  Future<void> _onStyle() => _loads.load((current) => _addLayers(current).catchError((Object e) {
+        if (e is _Superseded || !current() || !mounted) return;
+        debugPrint('map setup failed, tried again at the next refresh: $e');
+        _retrySetup = true;
+      }));
 
   Future<void> _addLayers(bool Function() current) async {
     final m = _map!;
@@ -305,6 +312,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     }
 
     _styled = false;
+    _retrySetup = false;
     _routesKey = '';
     _routesPending = null;
     _routesGen++;
@@ -494,6 +502,10 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   // Tile set of the view, padded by ~300 m and clamped to the box (contract rule 1).
   Future<void> _loadTiles({bool force = false}) async {
     final m = _map;
+    if (m != null && !_styled && _retrySetup && mounted) {
+      _retrySetup = false;
+      _onStyle().ignore();
+    }
     if (m != null && _styled && mounted) _fillStatics(m).ignore();
     if (m == null || !_styled || Deps.of(context).store.onlyMine) {
       _draw();

@@ -53,6 +53,18 @@ void main() {
     });
   });
 
+  // iOS (maplibre_gl 0.27) can leave a style query unanswered while the style is replaced. That stale
+  // setup never ends; the next style's setup must not wait for it forever.
+  test('a setup that never ends holds the next one only for [wait]', () async {
+    final s = StyleLoads(wait: const Duration(milliseconds: 20));
+    final hung = Completer<void>();
+    s.load((_) => hung.future).ignore();
+    await pumpEventQueue();
+    var ran = false;
+    await s.load((current) async => ran = current()).timeout(const Duration(seconds: 2));
+    expect(ran, isTrue);
+  });
+
   test('a load superseded before its setup started skips it', () async {
     final s = StyleLoads();
     final runs = <String>[];
