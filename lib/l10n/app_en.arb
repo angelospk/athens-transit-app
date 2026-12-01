@@ -266,6 +266,8 @@
   "alertModeLeave": "Leave on time",
   "alertLiveLockScreen": "Live on the lock screen",
   "alertLiveLockScreenSub": "Shows the bus’s progress to your stop",
+  "alertEveryBus": "For every bus",
+  "alertEveryBusSub": "Otherwise one alert, for the first bus that comes",
   "alertLateToo": "Also tell me if it’s late",
   "alertLateTooSub": "One alert when a bus to your stop is {n} min late or more",
   "alertWeekdays": "Every weekday at this time?",

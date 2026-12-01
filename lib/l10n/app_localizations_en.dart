@@ -1030,6 +1030,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get alertLiveLockScreenSub => 'Shows the bus’s progress to your stop';
 
   @override
+  String get alertEveryBus => 'For every bus';
+
+  @override
+  String get alertEveryBusSub =>
+      'Otherwise one alert, for the first bus that comes';
+
+  @override
   String get alertLateToo => 'Also tell me if it’s late';
 
   @override

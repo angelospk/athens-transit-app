@@ -3,6 +3,8 @@
 // minutes at the stop before the bus. Creates a one-off rule (or a weekly one) that the background
 // service watches.
 
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../background/service.dart';
@@ -108,6 +110,7 @@ class _AlertSheetState extends State<AlertSheet> {
   int? walk; // minutes on foot from the user's position; null until asked
   bool locating = false;
   bool late = false; // "Πες μου και αν αργεί"
+  bool everyBus = false; // «Για κάθε λεωφορείο»
 
   // The user's position, asked only when "when to leave" is picked; the sheet says why first.
   Future<void> _locate() async {
@@ -164,6 +167,7 @@ class _AlertSheetState extends State<AlertSheet> {
       untilS: weekly ? null : now.millisecondsSinceEpoch ~/ 1000 + oneOffS,
       live: live,
       lateMin: late ? lateAlertMin : null,
+      everyBus: everyBus,
     );
   }
 
@@ -382,11 +386,20 @@ class _AlertSheetState extends State<AlertSheet> {
         ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: Text(s.alertLiveLockScreen),
-          subtitle: Text(s.alertLiveLockScreenSub),
-          value: live,
-          onChanged: (x) => setState(() => live = x),
+          title: Text(s.alertEveryBus),
+          subtitle: Text(s.alertEveryBusSub),
+          value: everyBus,
+          onChanged: (x) => setState(() => everyBus = x),
         ),
+        // iPhone: a stop alert has no live card (only a ride does; it would freeze after the lock).
+        if (!Platform.isIOS)
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(s.alertLiveLockScreen),
+            subtitle: Text(s.alertLiveLockScreenSub),
+            value: live,
+            onChanged: (x) => setState(() => live = x),
+          ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: Text(s.alertLateToo),

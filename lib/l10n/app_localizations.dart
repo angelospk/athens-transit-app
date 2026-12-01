@@ -1694,6 +1694,18 @@ abstract class AppLocalizations {
   /// **'Δείχνει την πορεία ως τη στάση σου'**
   String get alertLiveLockScreenSub;
 
+  /// Alert sheet switch: alert for every bus that comes while the alert is on, not only the first
+  ///
+  /// In el, this message translates to:
+  /// **'Για κάθε λεωφορείο'**
+  String get alertEveryBus;
+
+  /// Under the every-bus switch: what happens when it is off
+  ///
+  /// In el, this message translates to:
+  /// **'Αλλιώς μία ειδοποίηση, για το πρώτο που έρχεται'**
+  String get alertEveryBusSub;
+
   /// A switch.
   ///
   /// In el, this message translates to:

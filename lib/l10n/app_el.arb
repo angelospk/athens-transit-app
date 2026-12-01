@@ -918,6 +918,14 @@
   },
   "alertLiveLockScreen": "Live στην οθόνη κλειδώματος",
   "alertLiveLockScreenSub": "Δείχνει την πορεία ως τη στάση σου",
+  "alertEveryBus": "Για κάθε λεωφορείο",
+  "@alertEveryBus": {
+    "description": "Alert sheet switch: alert for every bus that comes while the alert is on, not only the first"
+  },
+  "alertEveryBusSub": "Αλλιώς μία ειδοποίηση, για το πρώτο που έρχεται",
+  "@alertEveryBusSub": {
+    "description": "Under the every-bus switch: what happens when it is off"
+  },
   "alertLateToo": "Πες μου και αν αργεί",
   "@alertLateToo": {
     "description": "A switch."

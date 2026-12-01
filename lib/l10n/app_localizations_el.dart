@@ -1040,6 +1040,13 @@ class AppLocalizationsEl extends AppLocalizations {
   String get alertLiveLockScreenSub => 'Δείχνει την πορεία ως τη στάση σου';
 
   @override
+  String get alertEveryBus => 'Για κάθε λεωφορείο';
+
+  @override
+  String get alertEveryBusSub =>
+      'Αλλιώς μία ειδοποίηση, για το πρώτο που έρχεται';
+
+  @override
   String get alertLateToo => 'Πες μου και αν αργεί';
 
   @override
