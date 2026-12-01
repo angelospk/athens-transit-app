@@ -520,7 +520,12 @@ class RuleTask extends TaskHandler {
       final lives = {for (final l in lines) l: ?_lives[l]};
       final offline = lines.any(_offline.contains);
       await _look(p, looking, lives, nowS);
-      for (final h in _watcher.check(active, _statics, lives, nowS)) {
+      final found = _watcher.check(active, _statics, lives, nowS);
+      final hits = firstHits(found, active);
+      for (final h in found) {
+        if (!hits.contains(h)) _watcher.unfire(h);
+      }
+      for (final h in hits) {
         final r = active.firstWhere((x) => x.id == h.ruleId);
         // "Είμαι μέσα" is one ride: done once it fired, or the bus's next run would fire it again.
         if (r.kind == RuleKind.ride) await p.setInt('$_stoppedPrefix${r.id}', r.untilS ?? nowS + 3 * 3600);
@@ -532,6 +537,9 @@ class RuleTask extends TaskHandler {
           notificationDetails: NotificationDetails(android: _hitChannel),
           payload: _openPayload(r, h.vehicleId, _statics[r.line]?.stops[r.stopId], lives[r.line]),
         );
+        // A stop alert without «Για κάθε λεωφορείο»: the first bus only, then it stops as «Σταμάτα» does
+        // (after the notification is out, so a failed one is not lost with the rule).
+        if (endsRule(r, h)) await p.setInt('$_stoppedPrefix${r.id}', stopUntilS(r, now));
       }
       await p.setString(_watcherKey, jsonEncode(_watcher.toJson()));
       await _updateLive(active.where((r) => r.live).toList(), lives, nowS, offline, looking: looking);
