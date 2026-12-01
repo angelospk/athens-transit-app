@@ -2,6 +2,7 @@ import Flutter
 import UIKit
 import WatchConnectivity
 import flutter_foreground_task
+import live_card
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -19,6 +20,13 @@ import flutter_foreground_task
     UNUserNotificationCenter.current().delegate = self
     watch.activate()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  // Swiped away from the app switcher: the bus's Live Activity goes too (live_card), before the plugins'
+  // own handlers run.
+  override func applicationWillTerminate(_ application: UIApplication) {
+    LiveCardPlugin.endBeforeExit()
+    super.applicationWillTerminate(application)
   }
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {

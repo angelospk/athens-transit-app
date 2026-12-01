@@ -18,6 +18,25 @@ public class LiveCardPlugin: NSObject, FlutterPlugin {
         registrar.addMethodCallDelegate(LiveCardPlugin(), channel: channel)
     }
 
+    /// The app is quitting (swiped away from the app switcher while a ride kept it running): end the Live
+    /// Activity now, or it stays on the lock screen and in the Dynamic Island for hours with nobody to
+    /// update it. The AppDelegate calls this before its plugins' own handlers, since one of them
+    /// (flutter_foreground_task) blocks the main thread for 5 s there. Waits up to 2 s.
+    public static func endBeforeExit() {
+        #if canImport(ActivityKit)
+        if #available(iOS 16.2, *) {
+            let acts = Activity<LiveCardAttributes>.activities
+            if acts.isEmpty { return }
+            let done = DispatchSemaphore(value: 0)
+            Task.detached {
+                for act in acts { await act.end(nil, dismissalPolicy: .immediate) }
+                done.signal()
+            }
+            _ = done.wait(timeout: .now() + 2)
+        }
+        #endif
+    }
+
     public func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
         #if canImport(ActivityKit)
         if #available(iOS 16.2, *) {
