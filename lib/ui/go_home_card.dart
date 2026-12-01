@@ -16,6 +16,7 @@ import '../core/go_home.dart';
 import '../core/home_sheet.dart';
 import '../core/leave.dart';
 import '../core/models.dart';
+import '../core/nearby.dart' show greekCaps;
 import '../data/live.dart' show nextArrivalsAt;
 import '../l10n/l10n.dart';
 import 'alert_sheet.dart' show dayClock;
@@ -96,7 +97,7 @@ class _NextFav extends StatelessWidget {
     final a = d.live.arrivalsNear(fav.name, fav.lat, fav.lon, only: fav.lines).firstOrNull;
     return SmartShell(
       onTap: () => mapSel.value = StopSel(StopRef(name: fav.name, lat: fav.lat, lon: fav.lon, lines: fav.lines)),
-      kicker: tx.goHomeKickerFrom(titleCase(fav.name).toUpperCase()),
+      kicker: tx.goHomeKickerFrom(greekCaps(fav.name)),
       title: a == null ? tx.goHomeNoneComing(fav.lines.join(', ')) : tx.goHomeNext(a.line, towards(a)),
       minutes: a == null ? null : '${d.live.isOffline ? '~' : ''}${mins(a.etaS)}',
     );

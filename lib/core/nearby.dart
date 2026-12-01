@@ -312,14 +312,14 @@ typedef Toward = ({int? bearing, List<String> names});
 
 const _bare = {'Ά': 'Α', 'Έ': 'Ε', 'Ή': 'Η', 'Ί': 'Ι', 'Ϊ': 'Ι', 'Ό': 'Ο', 'Ύ': 'Υ', 'Ϋ': 'Υ', 'Ώ': 'Ω'};
 
-// Capitals without accents, as OASA writes names (the web does the same: accentless capitals are correct Greek).
-String _caps(String s) => s.toUpperCase().split('').map((c) => _bare[c] ?? c).join();
+/// Capitals without accents, as OASA writes names (the web does the same: accentless capitals are correct Greek).
+String greekCaps(String s) => s.toUpperCase().split('').map((c) => _bare[c] ?? c).join();
 
 /// Stop [k]'s direction from the index (trips.json `d`), or null with no data.
 Toward? towardOf(TripIndex ix, int k) {
   if (k < 0 || k >= ix.ds.length || ix.ds[k].isEmpty) return null;
   final e = ix.ds[k];
-  final names = [for (final x in e.skip(1)) if (x != null && x >= 0 && x < ix.dn.length) _caps(ix.dn[x])];
+  final names = [for (final x in e.skip(1)) if (x != null && x >= 0 && x < ix.dn.length) greekCaps(ix.dn[x])];
   if (e.first == null && names.isEmpty) return null;
   return (bearing: e.first, names: names);
 }
