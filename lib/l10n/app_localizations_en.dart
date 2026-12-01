@@ -1461,7 +1461,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stopHowToGet => 'Get there';
 
   @override
-  String get stopTripFrom => 'Directions from here';
+  String get stopTripFrom => 'From here';
 
   @override
   String get stopEstimate =>

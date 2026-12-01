@@ -473,7 +473,7 @@ abstract class AppLocalizations {
   /// No description provided for @mapWalkDirectionsMin.
   ///
   /// In el, this message translates to:
-  /// **'Οδηγίες με τα πόδια, {m} λεπτά'**
+  /// **'{m, plural, =1{Οδηγίες με τα πόδια, 1 λεπτό} other{Οδηγίες με τα πόδια, {m} λεπτά}}'**
   String mapWalkDirectionsMin(int m);
 
   /// A departure that was cancelled
