@@ -840,6 +840,8 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           _draw();
           return LayoutBuilder(builder: (context, box) {
           final h = _h = box.maxHeight;
+          // Down, the sheet's smart card shows above the navigation bar (3 buttons, gestures) or home indicator too.
+          final peek = (_peek + MediaQuery.viewPaddingOf(context).bottom / h).clamp(_peek, _half - .05);
           return Stack(children: [
             // A drag or pinch on the map stops following the bus, as in every map app.
             Listener(
@@ -887,9 +889,9 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
               right: 16,
               bottom: h * _extent + 12,
               child: IgnorePointer(
-                ignoring: _extent > _peek + .03,
+                ignoring: _extent > peek + .03,
                 child: AnimatedOpacity(
-                  opacity: _extent > _peek + .03 ? 0 : 1,
+                  opacity: _extent > peek + .03 ? 0 : 1,
                   duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 150),
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
                     _fab(t, 'layers', d.store.onlyMine ? context.l10n.mapLayersMine : context.l10n.mapLayers, Icons.layers_outlined,
@@ -969,7 +971,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
               child: DraggableScrollableSheet(
                 controller: _sheet,
                 initialChildSize: _half,
-                minChildSize: _peek,
+                minChildSize: peek,
                 maxChildSize: _full,
                 snap: true,
                 snapSizes: const [_half],
@@ -979,7 +981,8 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                   shadowColor: const Color(0x33000000),
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(Ds.rXl)),
                   clipBehavior: Clip.antiAlias,
-                  child: switch (sel) {
+                  // The sheet reaches the screen's foot; its list ends above the navigation bar or home indicator.
+                  child: SafeArea(top: false, child: switch (sel) {
                     StopSel(:final stop) => StopPanel(key: ObjectKey(stop), stop: stop, scroll: scroll),
                     BusSel(:final line, :final vehicleId, :final stop) =>
                       VehiclePanel(key: ValueKey('$line|$vehicleId'), line: line, vehicleId: vehicleId, stop: stop, scroll: scroll),
@@ -1002,7 +1005,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                           _map?.animateCamera(CameraUpdate.newLatLngZoom(LatLng(p.$1, p.$2), 15));
                         },
                       ),
-                  },
+                  }),
                 ),
               ),
             ),

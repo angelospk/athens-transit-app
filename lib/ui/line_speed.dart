@@ -50,7 +50,7 @@ class _LineSpeedState extends State<_LineSpeed> {
   Widget build(BuildContext context) {
     final t = context.tones;
     final v = widget.vehicle;
-    return ListView(controller: widget.scroll, padding: const EdgeInsets.fromLTRB(20, 0, 20, 24), children: [
+    return ListView(controller: widget.scroll, padding: EdgeInsets.fromLTRB(20, 0, 20, 24 + MediaQuery.paddingOf(context).bottom), children: [
       Row(children: [
         LineBadge(widget.line, big: true),
         const SizedBox(width: 12),

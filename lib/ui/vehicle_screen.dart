@@ -266,7 +266,7 @@ class _VehiclePanelState extends State<VehiclePanel> {
         expand: false,
         initialChildSize: .6,
         maxChildSize: .9,
-        builder: (c, scroll) => ListView(controller: scroll, padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), children: [
+        builder: (c, scroll) => ListView(controller: scroll, padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.paddingOf(c).bottom), children: [
           Text(c.l10n.vehicleWhichStop, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
           Text(c.l10n.vehicleWhichStopSub, style: TextStyle(fontSize: 13, color: t.muted)),
           const SizedBox(height: 8),

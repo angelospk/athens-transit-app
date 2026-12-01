@@ -100,7 +100,7 @@ class RouteScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text('${titleCase(from.label)} → ${titleCase(to.label)}', maxLines: 2, style: const TextStyle(fontSize: 17))),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+        padding: EdgeInsets.fromLTRB(16, 4, 16, 32 + MediaQuery.paddingOf(context).bottom), // above the navigation bar
         children: [
           Row(children: [
             Text('~$total′', style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w700)),

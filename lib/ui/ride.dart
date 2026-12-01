@@ -70,7 +70,7 @@ Future<void> showRide(BuildContext context, {required String line, required Line
       expand: false,
       initialChildSize: .7,
       maxChildSize: .92,
-      builder: (c, scroll) => ListView(controller: scroll, padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), children: [
+      builder: (c, scroll) => ListView(controller: scroll, padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.paddingOf(c).bottom), children: [
         Row(children: [
           LineBadge(line),
           const SizedBox(width: 12),
