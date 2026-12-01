@@ -153,6 +153,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
     final got = await showModalBottomSheet<_End>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true, // with the keyboard up the sheet reached under the status bar and the island
       showDragHandle: true,
       builder: (_) => _PlacePicker(ix: _ix, stations: _stations, from: from),
     );
@@ -753,6 +754,7 @@ Future<SavedPlace?> askPlace(BuildContext context, String name) async {
   final got = await showModalBottomSheet<_End>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true, // with the keyboard up the sheet reached under the status bar and the island
     showDragHandle: true,
     builder: (_) => _PlacePicker(ix: ix, stations: const [], from: false, home: true, name: name),
   );
@@ -850,6 +852,7 @@ class _PlacePickerState extends State<_PlacePicker> {
             ),
             Expanded(
               child: ListView(
+                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag, // a scroll shows the rest of the list
                 children: [
                   if (widget.home)
                     Padding(
