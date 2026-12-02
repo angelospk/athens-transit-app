@@ -26,13 +26,14 @@ Future<void> _settings(WidgetTester tester, City city) async {
 }
 
 void main() {
-  // Live cards follow stop alerts and the Friday/Saturday nudge reads the Athens home stop: both are
-  // Athens-only, so Thessaloniki does not offer switches that do nothing there.
-  testWidgets('the alert switches show only in a city with stop alerts', (tester) async {
+  // Live cards follow stop alerts, in every city with them. The Friday/Saturday nudge reads the Athens home
+  // stop, so Thessaloniki does not offer a switch that does nothing there.
+  testWidgets('the live card switch shows in every city with stop alerts; the last-bus nudge only in Athens', (tester) async {
     await _settings(tester, City.athens);
     expect(find.byType(SwitchListTile), findsNWidgets(3)); // the 2 alert switches and the offline map (#59)
     await _settings(tester, City.thessaloniki);
-    expect(find.byType(SwitchListTile), findsOneWidget); // the offline map only
+    expect(find.byType(SwitchListTile), findsNWidgets(2)); // the live card and the offline map
+    expect(find.text('Live κάρτα στις νέες ειδοποιήσεις'), findsOneWidget);
     expect(find.text('Χάρτης χωρίς δίκτυο'), findsOneWidget);
     expect(find.text('Θέμα'), findsOneWidget);
   });

@@ -27,7 +27,9 @@ export '../core/city.dart' show apiBase, staticBase, tripsUrl;
 
 const metroUrl = 'https://bus.haroldpoi.dev/metro.json'; // metro, ISAP, tram: STASY GTFS + OSM tracks
 const statsBase = 'https://raw.githubusercontent.com/angelospk/staseis-rt/stats/v1';
-const statsUrl = '$statsBase/latest.json'; // newest day, once a day
+// A folder per city on the stats branch (the web's STATS_DIRS): Athens in v1 itself.
+const _statsDirs = {'athens': '', 'thessaloniki': '/thessaloniki'};
+String statsBaseOf(City c) => '$statsBase${_statsDirs[c.id] ?? ''}';
 const railUrl = 'https://railway.gov.gr/api/public'; // suburban rail boards (docs/research/rail-data.md)
 // The web's feedback endpoint (athens-transit-map docs/feedback/Code.gs: a Google Apps Script that writes a
 // Sheet row). Public: the web's bundle carries it too. App reports come without the web's bot check.
@@ -146,7 +148,7 @@ class Api {
   Future<DayStats> stats() async {
     Object? raw;
     try {
-      raw = await _get(statsUrl);
+      raw = await _get('${statsBaseOf(city)}/latest.json');
       await _cache.write(_key('stats'), raw);
     } catch (_) {
       raw = await _cache.read(_key('stats'));
@@ -160,7 +162,7 @@ class Api {
   // The newest complete stored days, oldest first. A day file never changes, so a saved copy is not
   // fetched again; a missing, broken or partial file is left out.
   Future<List<DayStats>> storedDays({int max = longDays}) async {
-    final index = await _get('$statsBase/index.json');
+    final index = await _get('${statsBaseOf(city)}/index.json');
     final listed = index is Map<String, dynamic> ? index['days'] : null;
     if (listed is! List) throw const FormatException('stats: unknown index format');
     final dates = [for (final d in listed) if (d is String && _dateRe.hasMatch(d)) d]..sort();
@@ -175,7 +177,7 @@ class Api {
     Object? j = await _cache.read(key);
     if (j == null) {
       try {
-        j = await _get('$statsBase/days/$date.json');
+        j = await _get('${statsBaseOf(city)}/days/$date.json');
         await _cache.write(key, j).catchError((_) {}); // a failed save must not fail the fetch
       } on ApiError catch (e) {
         if (e.status == 404) return null;
@@ -209,7 +211,7 @@ class Api {
     final key = 'quality_$date';
     final day = await _once(key, () async {
         try {
-          final j = await _get('$statsBase/days/$date.json');
+          final j = await _get('${statsBaseOf(city)}/days/$date.json');
           return j is Map<String, dynamic> && j['version'] == 1 && j['date'] == date ? j : null;
         } on ApiError catch (e) {
           if (e.status == 404) return null;

@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 
 import '../background/service.dart';
+import '../core/city.dart';
 import '../data/offline_map.dart';
 import '../data/offline_pack.dart';
 import '../l10n/l10n.dart';
@@ -68,8 +69,8 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
           ),
-          // Live cards come with stop alerts, and the nudge reads the Athens «Σπίτι»: Athens only.
-          if (store.city.alerts) ...[
+          // Live cards come with stop alerts; the nudge reads the Athens «Σπίτι»: Athens only.
+          if (store.city.alerts)
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               secondary: const Icon(Icons.lock_clock_outlined),
@@ -78,6 +79,7 @@ class SettingsScreen extends StatelessWidget {
               value: store.liveDefault,
               onChanged: store.setLiveDefault,
             ),
+          if (store.city == City.athens)
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               secondary: const Icon(Icons.nightlight_outlined),
@@ -90,7 +92,6 @@ class SettingsScreen extends StatelessWidget {
                 store.setLastBusNudge(on);
               },
             ),
-          ],
           Divider(color: t.rule),
           ListTile(
             contentPadding: EdgeInsets.zero,

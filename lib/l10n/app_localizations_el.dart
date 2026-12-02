@@ -2082,7 +2082,7 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get statsLongSource =>
-      'Μόνο πλήρεις μέρες (χωρίς κενά στις καταγραφές). Πηγή: καταγραφές θέσεων του ΟΑΣΑ από τον server μας.';
+      'Μόνο πλήρεις μέρες (χωρίς κενά στις καταγραφές). Πηγή: καταγραφές θέσεων των λεωφορείων από τον server μας.';
 
   @override
   String get statsWorst => 'Χειρότερες γραμμές';
@@ -2156,7 +2156,7 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get statsDaySource =>
-      'Πηγή: καταγραφές θέσεων του ΟΑΣΑ από τον server μας. Ανανεώνεται μία φορά τη μέρα.';
+      'Πηγή: καταγραφές θέσεων των λεωφορείων από τον server μας. Ανανεώνεται μία φορά τη μέρα.';
 
   @override
   String get statsTrips => 'Δρομολόγια';
@@ -2173,7 +2173,7 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String statsExpired(String date) {
-    return 'Η σύγκριση γίνεται με το πρόγραμμα του ΟΑΣΑ της $date, γιατί νεότερο δεν έχει δημοσιευτεί. Μερικά δρομολόγια που λείπουν μπορεί να μην υπάρχουν πια.';
+    return 'Η σύγκριση γίνεται με το πρόγραμμα της $date, γιατί νεότερο δεν έχει δημοσιευτεί. Μερικά δρομολόγια που λείπουν μπορεί να μην υπάρχουν πια.';
   }
 
   @override

@@ -1,7 +1,7 @@
 // The cities the app knows (as the web's cities.ts / cityBases.ts). Each city has its own backend, its
 // own static files and its own stop index. Athens keeps the URLs it had; the others point elsewhere.
-// The Athens-only features (metro/tram/rail, «Δημοτικά», the planner, stop alerts, the statistics) are
-// hidden in the other cities, so their URLs stay in api.dart.
+// The Athens-only features (metro/tram/rail, «Δημοτικά») are hidden in the other cities, so their URLs stay
+// in api.dart.
 
 import '../l10n/l10n.dart';
 
@@ -44,8 +44,8 @@ enum City {
     rail: false,
     muni: false,
     plan: true,
-    alerts: false,
-    stats: false,
+    alerts: true,
+    stats: true,
   );
 
   const City({
@@ -73,7 +73,7 @@ enum City {
   final String placesBox; // the search's bbox 'west,south,east,north' (Photon)
   final ({double s, double w, double n, double e}) box; // where its backend has vehicle tiles (web cities.ts)
   final ({double s, double w, double n, double e}) mapBox; // the street map kept offline (#59): the urban area
-  final bool rail, muni, plan, alerts, stats; // what only Athens has
+  final bool rail, muni, plan, alerts, stats; // rail and muni: only Athens; the rest: where the backend has the data
 
   /// The city's name, its transit agency and "in the city", in the device's language (the const fields
   /// [name], [agency], [inName] stay the Greek ones).

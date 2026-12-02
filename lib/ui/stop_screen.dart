@@ -208,7 +208,7 @@ class _StopPanelState extends State<StopPanel> {
   // A row's mark while an alert for its line at this stop is set. The alert itself is set on the bus card.
   Widget? _bell(BuildContext context, StopRef s, Arrival a) {
     final d = Deps.of(context);
-    if (!hasAlert(d.store.rules, a.line, s.name, d.live.nowS)) return null;
+    if (!hasAlert(d.store.rules, a.line, s.name, d.live.nowS, city: d.store.city.id)) return null;
     return Icon(Icons.notifications_active, size: 18, color: context.tones.ink, semanticLabel: context.l10n.stopBellOn(a.line));
   }
 

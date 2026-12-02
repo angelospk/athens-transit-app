@@ -3316,7 +3316,7 @@ abstract class AppLocalizations {
   /// No description provided for @statsLongSource.
   ///
   /// In el, this message translates to:
-  /// **'Μόνο πλήρεις μέρες (χωρίς κενά στις καταγραφές). Πηγή: καταγραφές θέσεων του ΟΑΣΑ από τον server μας.'**
+  /// **'Μόνο πλήρεις μέρες (χωρίς κενά στις καταγραφές). Πηγή: καταγραφές θέσεων των λεωφορείων από τον server μας.'**
   String get statsLongSource;
 
   /// No description provided for @statsWorst.
@@ -3424,7 +3424,7 @@ abstract class AppLocalizations {
   /// No description provided for @statsDaySource.
   ///
   /// In el, this message translates to:
-  /// **'Πηγή: καταγραφές θέσεων του ΟΑΣΑ από τον server μας. Ανανεώνεται μία φορά τη μέρα.'**
+  /// **'Πηγή: καταγραφές θέσεων των λεωφορείων από τον server μας. Ανανεώνεται μία φορά τη μέρα.'**
   String get statsDaySource;
 
   /// No description provided for @statsTrips.
@@ -3448,7 +3448,7 @@ abstract class AppLocalizations {
   /// date: d/m/yyyy.
   ///
   /// In el, this message translates to:
-  /// **'Η σύγκριση γίνεται με το πρόγραμμα του ΟΑΣΑ της {date}, γιατί νεότερο δεν έχει δημοσιευτεί. Μερικά δρομολόγια που λείπουν μπορεί να μην υπάρχουν πια.'**
+  /// **'Η σύγκριση γίνεται με το πρόγραμμα της {date}, γιατί νεότερο δεν έχει δημοσιευτεί. Μερικά δρομολόγια που λείπουν μπορεί να μην υπάρχουν πια.'**
   String statsExpired(String date);
 
   /// No description provided for @statsUnseen.

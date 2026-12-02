@@ -158,7 +158,7 @@ class _VehiclePanelState extends State<VehiclePanel> {
     final nowUtc = DateTime.now().toUtc();
     final ride = d.store.rules
         .where((r) =>
-            r.kind == RuleKind.ride && r.activeAt(nowUtc) && !_stopped.contains(r.id) && r.vehicle == v.id && r.line == widget.line && r.variant == v.variant &&
+            r.city == d.store.city.id && r.kind == RuleKind.ride && r.activeAt(nowUtc) && !_stopped.contains(r.id) && r.vehicle == v.id && r.line == widget.line && r.variant == v.variant &&
             (r.untilS ?? 0) >= now && nextK >= 0 && alightK(r) >= nextK)
         .lastOrNull;
     final aboard = ride != null || onBus.value == '${widget.line}|${v.id}';

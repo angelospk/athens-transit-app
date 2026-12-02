@@ -97,7 +97,7 @@ Future<void> showRide(BuildContext context, {required String line, required Line
   final nowUtc = DateTime.now().toUtc();
   final name = st.stops[stops[k]]?.name ?? '';
   // «Άλλαξε στάση»: one stop to get off at per bus, the new one replaces the old.
-  for (final r in d.store.rules.where((r) => r.kind == RuleKind.ride && r.vehicle == vehicle.id).toList()) {
+  for (final r in d.store.rules.where((r) => r.city == d.store.city.id && r.kind == RuleKind.ride && r.vehicle == vehicle.id).toList()) {
     d.store.removeRule(r.id);
   }
   d.store.putRule(Rule(
@@ -116,6 +116,7 @@ Future<void> showRide(BuildContext context, {required String line, required Line
     live: true,
     kind: RuleKind.ride,
     vehicle: vehicle.id,
+    city: d.store.city.id,
   ));
   await AlertService.sync(d.store);
   if (!context.mounted) return;

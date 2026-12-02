@@ -168,6 +168,7 @@ class _AlertSheetState extends State<AlertSheet> {
       live: live,
       lateMin: late ? lateAlertMin : null,
       everyBus: everyBus,
+      city: Deps.of(context).store.city.id,
     );
   }
 

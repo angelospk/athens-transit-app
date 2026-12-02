@@ -13,7 +13,8 @@ enum RuleKind { arrive, leave, ride, board }
 
 /// The bell of a line at a stop is filled while an alert for it is set: a weekly rule that is on, or a
 /// one-off that has not run out. A ride («Πού κατεβαίνω;») or a followed trip is not a bell.
-bool hasAlert(Iterable<Rule> rules, String line, String stopName, int nowS) => rules.any((r) =>
+bool hasAlert(Iterable<Rule> rules, String line, String stopName, int nowS, {String city = 'athens'}) => rules.any((r) =>
+    r.city == city &&
     r.line == line &&
     r.stopName == stopName &&
     r.enabled &&
@@ -42,6 +43,9 @@ class Rule {
   /// only, then the rule stops as «Σταμάτα» does (a one-off for good, a weekly one until tomorrow).
   final bool everyBus;
 
+  /// The city of the line and stop (a City id): its backend serves the line. Rules from before the other cities are Athens's.
+  final String city;
+
   const Rule({
     required this.id,
     required this.line,
@@ -62,6 +66,7 @@ class Rule {
     this.vehicle,
     this.lateMin,
     this.everyBus = false,
+    this.city = 'athens',
   });
 
   Rule copyWith({
@@ -84,6 +89,7 @@ class Rule {
     String? vehicle,
     int? lateMin,
     bool? everyBus,
+    String? city,
   }) =>
       Rule(
         id: id ?? this.id,
@@ -105,7 +111,11 @@ class Rule {
         vehicle: vehicle ?? this.vehicle,
         lateMin: lateMin ?? this.lateMin,
         everyBus: everyBus ?? this.everyBus,
+        city: city ?? this.city,
       );
+
+  /// The key of this rule's line in the maps of statics and live data: two cities may share a line id.
+  String get lineKey => city == 'athens' ? line : '$city:$line';
 
   bool activeAt(DateTime utc) {
     final nowS = utc.millisecondsSinceEpoch ~/ 1000;
@@ -138,6 +148,7 @@ class Rule {
         'vehicle': ?vehicle,
         'lateMin': ?lateMin,
         if (everyBus) 'everyBus': true,
+        if (city != 'athens') 'city': city,
       };
 
   factory Rule.fromJson(Map<String, dynamic> j) => Rule(
@@ -160,6 +171,7 @@ class Rule {
         vehicle: j['vehicle'] as String?,
         lateMin: (j['lateMin'] as num?)?.toInt(),
         everyBus: j['everyBus'] as bool? ?? false,
+        city: j['city'] as String? ?? 'athens',
       );
 
   @override
@@ -183,11 +195,12 @@ class Rule {
       other.kind == kind &&
       other.vehicle == vehicle &&
       other.lateMin == lateMin &&
-      other.everyBus == everyBus;
+      other.everyBus == everyBus &&
+      other.city == city;
 
   @override
   int get hashCode => Object.hashAll([
-        id, line, variant, stopIndex, stopId, stopName, mode, n, days, startMin, endMin, untilS, live, enabled, pausedUntilS, kind, vehicle, lateMin, everyBus,
+        id, line, variant, stopIndex, stopId, stopName, mode, n, days, startMin, endMin, untilS, live, enabled, pausedUntilS, kind, vehicle, lateMin, everyBus, city,
       ]);
 }
 
@@ -243,10 +256,10 @@ class RuleWatcher {
     _fired.removeWhere((_, at) => nowS - at > _keepS);
     final hits = <RuleHit>[];
     for (final r in rules) {
-      final st = statics[r.line];
+      final st = statics[r.lineKey];
       final stops = st?.variants[r.variant]?.stops;
       if (st == null || stops == null) continue;
-      for (final v in lives[r.line]?.vehicles ?? const <Vehicle>[]) {
+      for (final v in lives[r.lineKey]?.vehicles ?? const <Vehicle>[]) {
         if (nowS - v.positionAt > maxFixAgeS) continue;
         if (r.vehicle != null && v.id != r.vehicle) continue;
         final key = '${r.id}|${v.id}';

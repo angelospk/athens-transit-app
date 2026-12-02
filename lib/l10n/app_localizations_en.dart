@@ -2067,7 +2067,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get statsLongSource =>
-      'Full days only (no gaps in the records). Source: OASA vehicle positions recorded by our server.';
+      'Full days only (no gaps in the records). Source: bus positions recorded by our server.';
 
   @override
   String get statsWorst => 'Worst lines';
@@ -2147,7 +2147,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get statsDaySource =>
-      'Source: OASA vehicle positions recorded by our server. Updated once a day.';
+      'Source: bus positions recorded by our server. Updated once a day.';
 
   @override
   String get statsTrips => 'Trips';
@@ -2164,7 +2164,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String statsExpired(String date) {
-    return 'Compared with OASA’s timetable of $date, because no newer one has been published. Some missing trips may no longer exist.';
+    return 'Compared with the timetable of $date, because no newer one has been published. Some missing trips may no longer exist.';
   }
 
   @override

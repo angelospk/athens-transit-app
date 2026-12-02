@@ -10,7 +10,7 @@ import 'store.dart';
 const packDays = 8;
 
 /// The lines to keep: starred, on saved stops, in alerts.
-Set<String> offlineLines(AppStore s) => {...s.myLines, for (final f in s.favs) ...f.lines, for (final r in s.rules) r.line};
+Set<String> offlineLines(AppStore s) => {...s.myLines, for (final f in s.favs) ...f.lines, for (final r in s.rules) if (r.city == s.city.id) r.line};
 
 bool _busy = false;
 int _epoch = 0; // «Διαγραφή όλων» moves it on: a run in progress stops before its next line

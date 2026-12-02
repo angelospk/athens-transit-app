@@ -43,11 +43,11 @@ void main() {
     expect(City.athens.box, (s: 37.5, w: 22.9, n: 38.5, e: 24.5));
     expect(City.thessaloniki.box, (s: 40.3, w: 22.6, n: 41.0, e: 23.4));
 
-    // What only Athens has: metro/tram/rail, «Δημοτικά», stop alerts, the statistics. The planner is in both
-    // (the backend plans Thessaloniki since staseis-rt#197).
+    // What only Athens has: metro/tram/rail and «Δημοτικά». The planner, the stop alerts and the statistics are
+    // in both (the backend plans Thessaloniki since staseis-rt#197; it records its own days: stats/v1/thessaloniki).
     for (final c in City.values) {
       final a = c == City.athens;
-      expect([c.rail, c.muni, c.plan, c.alerts, c.stats], [a, a, true, a, a], reason: c.name);
+      expect([c.rail, c.muni, c.plan, c.alerts, c.stats], [a, a, true, true, true], reason: c.name);
     }
   });
 
@@ -72,6 +72,30 @@ void main() {
       'https://staseis.gr/trips-thessaloniki.json',
     ]);
     expect(Api(client: MockClient((_) async => http.Response('', 500))).city, City.athens);
+  });
+
+  test('the statistics are each city\'s own folder of the stats branch (the web\'s STATS_DIRS)', () async {
+    const base = 'https://raw.githubusercontent.com/angelospk/staseis-rt/stats/v1';
+    expect(statsBaseOf(City.athens), base);
+    expect(statsBaseOf(City.thessaloniki), '$base/thessaloniki');
+
+    final asked = <String>[];
+    Api api(City c) => Api(
+          city: c,
+          client: MockClient((r) async {
+            asked.add(r.url.toString());
+            return http.Response('{}', 404, headers: {'content-type': 'application/json'});
+          }),
+          cache: DiskCache(dir: Directory.systemTemp.createTempSync()),
+        );
+    await api(City.thessaloniki).stats().then((_) {}, onError: (_) {});
+    await api(City.thessaloniki).storedDays().then((_) {}, onError: (_) {});
+    await api(City.thessaloniki).qualityDay();
+    await api(City.athens).stats().then((_) {}, onError: (_) {});
+    expect(asked.take(2), ['$base/thessaloniki/latest.json', '$base/thessaloniki/index.json']);
+    expect(asked.where((u) => u.contains('/thessaloniki/days/')), isNotEmpty);
+    expect(asked.where((u) => u.startsWith('$base/thessaloniki/') || u == '$base/latest.json').length, asked.length);
+    expect(asked.last, '$base/latest.json');
   });
 
   test('one disk cache, two cities: a city never reads the other\'s saved files', () async {

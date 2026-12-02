@@ -31,8 +31,9 @@ Future<void> main() async {
   runApp(CityRoot(store: store, prefs: prefs));
 }
 
-// Alerts and their notifications are of Athens (City.alerts), whatever city is open.
-final athensApi = Api();
+// One Api per city, kept: a tapped notification may come from a city that is not open.
+final _apis = <City, Api>{};
+Api apiOf(City c) => _apis[c] ??= Api(city: c);
 
 // One Api and LiveHub per city. A switch builds new ones, closes the pages and the sheet, and the map
 // starts again in the new city (TransitApp keys its home by the city).
@@ -47,10 +48,9 @@ class CityRoot extends StatefulWidget {
 
 class _CityRootState extends State<CityRoot> {
   late City _city = widget.store.city;
-  late Api _api = _apiFor(_city);
+  late Api _api = apiOf(_city);
   late LiveHub _live = _hub(_api);
 
-  Api _apiFor(City c) => c == City.athens ? athensApi : Api(city: c);
 
   LiveHub _hub(Api api) {
     final store = widget.store;
@@ -79,7 +79,7 @@ class _CityRootState extends State<CityRoot> {
     if (store.city != _city) {
       final old = _live;
       _city = store.city;
-      _api = _apiFor(_city);
+      _api = apiOf(_city);
       _live = _hub(_api);
       mapSel.value = null;
       homeTab.value = 0;
@@ -96,13 +96,14 @@ class _CityRootState extends State<CityRoot> {
 }
 
 // A tapped notification: its bus on the map, on the way to the alert's stop (back opens the stop).
-// From another city it opens Athens first.
+// From another city it opens the alert's city first.
 Future<void> openBus(AppStore store, OpenBus o) async {
-  if (store.city != City.athens) {
-    store.setCity(City.athens);
+  final city = City.byId(o.city);
+  if (store.city != city) {
+    store.setCity(city);
     await WidgetsBinding.instance.endOfFrame;
   }
-  final api = athensApi;
+  final api = apiOf(city);
   var lines = [o.line];
   try {
     final all = linesAt(await api.trips(), o.stop, o.lat, o.lon);
