@@ -1407,6 +1407,10 @@
     "description": "A button: plan another way."
   },
   "stopPlanned": "Δεν ξεκίνησαν ακόμη · από το πρόγραμμα",
+  "stopPlannedTimetable": "Από το πρόγραμμα",
+  "@stopPlannedTimetable": {
+    "description": "Stop card heading in a city whose buses send no position: the timetable's runs, started or not"
+  },
   "stopPlannedNote": "Ώρα αναχώρησης από την αφετηρία + η διαδρομή ως εδώ με μέση ταχύτητα. Όχι live.",
   "stopQuiet": "Χωρίς λεωφορείο κοντά τώρα: {lines}",
   "@stopQuiet": {
@@ -2544,6 +2548,83 @@
     "description": "The transit agency of Thessaloniki"
   },
   "cityThessalonikiIn": "στη Θεσσαλονίκη",
+  "cityCitybusAgency": "ΚΤΕΛ",
+  "@cityCitybusAgency": {
+    "description": "The transit agency of a citybus.gr city"
+  },
+  "cityCitybusIn": "{name}",
+  "@cityCitybusIn": {
+    "description": "«in the city» of a citybus.gr city. Greek uses the stored Greek form, so this is only used in other languages: «in Patras»",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "serviceTagPartial": "λίγα live",
+  "@serviceTagPartial": {
+    "description": "A tag on a city whose buses mostly send no position"
+  },
+  "serviceTagTimetable": "μόνο πρόγραμμα",
+  "@serviceTagTimetable": {
+    "description": "A tag on a city whose buses send no position: the timetable only"
+  },
+  "serviceTagGaps": "ελλιπές πρόγραμμα",
+  "@serviceTagGaps": {
+    "description": "A tag on a city whose timetable has gaps"
+  },
+  "serviceNoteTimetable": "{inName} τα λεωφορεία δεν στέλνουν θέση. Βλέπεις μόνο τις ώρες του προγράμματος.",
+  "@serviceNoteTimetable": {
+    "description": "Note on a city with no live positions. {inName} starts the sentence: «Στη Δράμα»",
+    "placeholders": {
+      "inName": {
+        "type": "String"
+      }
+    }
+  },
+  "serviceNotePartial": "{inName} μόνο μερικά λεωφορεία στέλνουν θέση. Οι υπόλοιπες ώρες είναι από το πρόγραμμα.",
+  "@serviceNotePartial": {
+    "description": "Note on a city where only some buses send a position. {inName} starts the sentence: «Στη Βέροια»",
+    "placeholders": {
+      "inName": {
+        "type": "String"
+      }
+    }
+  },
+  "serviceNoteGaps": "{inName} το πρόγραμμα του citybus.gr είναι ελλιπές. Μπορεί να λείπουν δρομολόγια.",
+  "@serviceNoteGaps": {
+    "description": "Note on a city whose citybus.gr timetable is incomplete. {inName} starts the sentence: «Στην Άρτα»",
+    "placeholders": {
+      "inName": {
+        "type": "String"
+      }
+    }
+  },
+  "menuCityFind": "Βρες πόλη…",
+  "@menuCityFind": {
+    "description": "The city picker's search field hint"
+  },
+  "menuCityNone": "Καμία πόλη.",
+  "@menuCityNone": {
+    "description": "The city picker when the search finds nothing"
+  },
+  "menuCityOthers": "Άλλες πόλεις (αστικά ΚΤΕΛ)",
+  "@menuCityOthers": {
+    "description": "The city picker's section of the citybus.gr cities"
+  },
+  "mapInCityGo": "Η θέση σου είναι {name}.",
+  "@mapInCityGo": {
+    "description": "On the map: the phone is in another city the app knows; {name} is «στην Πάτρα» / \"in Patras\"",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mapInCityOpen": "Άνοιξε",
+  "@mapInCityOpen": {
+    "description": "The button that switches the app to the city the phone is in"
+  },
   "coreKindBusStop": "στάση λεωφορείων",
   "coreKindMetro": "σταθμός μετρό",
   "coreKindTram": "στάση τραμ",

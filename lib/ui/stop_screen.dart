@@ -137,7 +137,7 @@ class _StopPanelState extends State<StopPanel> {
         // Offline: as late as the line's buses were last. The clock is set back by the delay, so a run due
         // a minute ago that runs late still shows, and its time includes the delay.
         final late = offline ? _lastDelay(l, h) : 0;
-        for (final eta in plannedEtas(deps, st, vid, i, nowWall - late, afterS: after).take(2)) {
+        for (final eta in plannedEtas(deps, st, vid, i, nowWall - late, afterS: after, byStop: d.store.city.service == Service.timetable).take(2)) {
           out.add((l, shown, eta));
         }
       }
@@ -314,6 +314,17 @@ class _StopPanelState extends State<StopPanel> {
                   ),
                 ]),
               ),
+            // A citybus.gr city whose buses send few or no positions (app#61): said before the times, so a
+            // timetable row is never read as a live bus.
+            if (serviceNote(d.store.city, tx) case final note?)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Icon(Icons.info_outline, size: 16, color: t.muted),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text(note, style: TextStyle(fontSize: 12.5, color: t.muted))),
+                ]),
+              ),
             const SizedBox(height: 4),
             if (groups.isEmpty)
               Padding(
@@ -353,7 +364,7 @@ class _StopPanelState extends State<StopPanel> {
             if (planned.isNotEmpty) ...[
               Padding(
                 padding: const EdgeInsets.only(top: 16, bottom: 4),
-                child: Text(tx.stopPlanned, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.muted)),
+                child: Text(d.store.city.service == Service.timetable ? tx.stopPlannedTimetable : tx.stopPlanned, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.muted)),
               ),
               for (final (line, h, eta) in planned)
                 InkWell(

@@ -15,7 +15,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/board.dart';
-import '../core/city.dart' show inAnyCity;
+import '../core/city.dart' show cityInName, inAnyCity, nearestCity;
 import '../core/eta.dart';
 import '../core/geo.dart';
 import '../core/home_sheet.dart';
@@ -134,6 +134,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       });
       if (p == null || away) return;
       if (mapSel.value == null && _inCity(p)) _map?.animateCamera(CameraUpdate.newLatLngZoom(LatLng(p.$1, p.$2), 15));
+      _offerCity(p);
     });
   }
 
@@ -146,7 +147,24 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   }
 
   // The location counts for the map's start only in the open city: from Athens, Thessaloniki starts at its centre.
-  bool _inCity(Pt p) => distM(p, Deps.of(context).api.city.centre) < 60000;
+  // The city of a fix is the nearest centre within its radius, as the web (app#61: 30 cities).
+  bool _inCity(Pt p) => nearestCity(p.$1, p.$2) == Deps.of(context).api.city;
+
+  // A fix in another city the app knows (Patras with Athens open): one message that opens it, never a switch
+  // by itself (the user picked the open city).
+  void _offerCity(Pt p) {
+    final d = Deps.of(context);
+    final c = nearestCity(p.$1, p.$2);
+    if (c == null || c == d.api.city) return;
+    final l = context.l10n;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar() // the newest fix's offer only
+      ..showSnackBar(SnackBar(
+      content: Text(l.mapInCityGo(cityInName(c, l))),
+      duration: const Duration(seconds: 8),
+      action: SnackBarAction(label: l.mapInCityOpen, onPressed: () => d.store.setCity(c)),
+    ));
+  }
 
   @override
   void dispose() {
@@ -1022,6 +1040,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                       final p = await myPosition(anywhere: true);
                       if (!mounted || p == null) return;
                       if (_outside(p)) return;
+                      _offerCity(p);
                       followBus.value = false;
                       setState(() {
                         _me = p;
@@ -1104,6 +1123,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                             _me = p;
                             _away = null;
                           });
+                          _offerCity(p);
                           _map?.animateCamera(CameraUpdate.newLatLngZoom(LatLng(p.$1, p.$2), 15));
                         },
                       ),

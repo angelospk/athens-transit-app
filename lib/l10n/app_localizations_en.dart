@@ -1492,6 +1492,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stopPlanned => 'Not started yet · from the timetable';
 
   @override
+  String get stopPlannedTimetable => 'From the timetable';
+
+  @override
   String get stopPlannedNote =>
       'Departure time from the first stop + the ride to here at average speed. Not live.';
 
@@ -2544,6 +2547,55 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cityThessalonikiIn => 'in Thessaloniki';
+
+  @override
+  String get cityCitybusAgency => 'KTEL';
+
+  @override
+  String cityCitybusIn(String name) {
+    return 'in $name';
+  }
+
+  @override
+  String get serviceTagPartial => 'few live';
+
+  @override
+  String get serviceTagTimetable => 'timetable only';
+
+  @override
+  String get serviceTagGaps => 'incomplete timetable';
+
+  @override
+  String serviceNoteTimetable(String inName) {
+    return '$inName the buses send no position. You see only the timetable\'s times.';
+  }
+
+  @override
+  String serviceNotePartial(String inName) {
+    return '$inName only some buses send their position. The other times are from the timetable.';
+  }
+
+  @override
+  String serviceNoteGaps(String inName) {
+    return '$inName citybus.gr\'s timetable is incomplete. Some trips may be missing.';
+  }
+
+  @override
+  String get menuCityFind => 'Find a city…';
+
+  @override
+  String get menuCityNone => 'No city.';
+
+  @override
+  String get menuCityOthers => 'Other cities (city buses)';
+
+  @override
+  String mapInCityGo(String name) {
+    return 'Your location is $name.';
+  }
+
+  @override
+  String get mapInCityOpen => 'Open';
 
   @override
   String get coreKindBusStop => 'bus stop';

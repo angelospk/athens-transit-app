@@ -2431,6 +2431,12 @@ abstract class AppLocalizations {
   /// **'Δεν ξεκίνησαν ακόμη · από το πρόγραμμα'**
   String get stopPlanned;
 
+  /// Stop card heading in a city whose buses send no position: the timetable's runs, started or not
+  ///
+  /// In el, this message translates to:
+  /// **'Από το πρόγραμμα'**
+  String get stopPlannedTimetable;
+
   /// No description provided for @stopPlannedNote.
   ///
   /// In el, this message translates to:
@@ -3990,6 +3996,84 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'στη Θεσσαλονίκη'**
   String get cityThessalonikiIn;
+
+  /// The transit agency of a citybus.gr city
+  ///
+  /// In el, this message translates to:
+  /// **'ΚΤΕΛ'**
+  String get cityCitybusAgency;
+
+  /// «in the city» of a citybus.gr city. Greek uses the stored Greek form, so this is only used in other languages: «in Patras»
+  ///
+  /// In el, this message translates to:
+  /// **'{name}'**
+  String cityCitybusIn(String name);
+
+  /// A tag on a city whose buses mostly send no position
+  ///
+  /// In el, this message translates to:
+  /// **'λίγα live'**
+  String get serviceTagPartial;
+
+  /// A tag on a city whose buses send no position: the timetable only
+  ///
+  /// In el, this message translates to:
+  /// **'μόνο πρόγραμμα'**
+  String get serviceTagTimetable;
+
+  /// A tag on a city whose timetable has gaps
+  ///
+  /// In el, this message translates to:
+  /// **'ελλιπές πρόγραμμα'**
+  String get serviceTagGaps;
+
+  /// Note on a city with no live positions. {inName} starts the sentence: «Στη Δράμα»
+  ///
+  /// In el, this message translates to:
+  /// **'{inName} τα λεωφορεία δεν στέλνουν θέση. Βλέπεις μόνο τις ώρες του προγράμματος.'**
+  String serviceNoteTimetable(String inName);
+
+  /// Note on a city where only some buses send a position. {inName} starts the sentence: «Στη Βέροια»
+  ///
+  /// In el, this message translates to:
+  /// **'{inName} μόνο μερικά λεωφορεία στέλνουν θέση. Οι υπόλοιπες ώρες είναι από το πρόγραμμα.'**
+  String serviceNotePartial(String inName);
+
+  /// Note on a city whose citybus.gr timetable is incomplete. {inName} starts the sentence: «Στην Άρτα»
+  ///
+  /// In el, this message translates to:
+  /// **'{inName} το πρόγραμμα του citybus.gr είναι ελλιπές. Μπορεί να λείπουν δρομολόγια.'**
+  String serviceNoteGaps(String inName);
+
+  /// The city picker's search field hint
+  ///
+  /// In el, this message translates to:
+  /// **'Βρες πόλη…'**
+  String get menuCityFind;
+
+  /// The city picker when the search finds nothing
+  ///
+  /// In el, this message translates to:
+  /// **'Καμία πόλη.'**
+  String get menuCityNone;
+
+  /// The city picker's section of the citybus.gr cities
+  ///
+  /// In el, this message translates to:
+  /// **'Άλλες πόλεις (αστικά ΚΤΕΛ)'**
+  String get menuCityOthers;
+
+  /// On the map: the phone is in another city the app knows; {name} is «στην Πάτρα» / "in Patras"
+  ///
+  /// In el, this message translates to:
+  /// **'Η θέση σου είναι {name}.'**
+  String mapInCityGo(String name);
+
+  /// The button that switches the app to the city the phone is in
+  ///
+  /// In el, this message translates to:
+  /// **'Άνοιξε'**
+  String get mapInCityOpen;
 
   /// No description provided for @coreKindBusStop.
   ///

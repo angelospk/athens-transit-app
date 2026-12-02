@@ -18,7 +18,7 @@ const _thessStop = FavStop(name: 'ΚΑΜΑΡΑ', lat: 40.632, lon: 22.951, lines
 
 void main() {
   test('the cities: Athens as before; Thessaloniki on its own backend, buses only', () {
-    expect(City.values, [City.athens, City.thessaloniki]);
+    expect(City.values.take(2), [City.athens, City.thessaloniki]); // then the citybus.gr cities (citybus_test.dart)
     expect(City.byId('thessaloniki'), City.thessaloniki);
     expect(City.byId('patra'), City.athens); // a city this version does not know
     expect(City.byId(null), City.athens);
@@ -45,7 +45,7 @@ void main() {
 
     // What only Athens has: metro/tram/rail and «Δημοτικά». The planner, the stop alerts and the statistics are
     // in both (the backend plans Thessaloniki since staseis-rt#197; it records its own days: stats/v1/thessaloniki).
-    for (final c in City.values) {
+    for (final c in [City.athens, City.thessaloniki]) {
       final a = c == City.athens;
       expect([c.rail, c.muni, c.plan, c.alerts, c.stats], [a, a, true, true, true], reason: c.name);
     }
@@ -172,7 +172,8 @@ void main() {
   test('a location is kept in any city the app knows, not only in Attica (app#21)', () {
     expect(inAnyCity(37.9755, 23.7348), isTrue); // Syntagma
     expect(inAnyCity(40.6401, 22.9444), isTrue); // Thessaloniki, Aristotelous
-    expect(inAnyCity(39.6650, 20.8537), isFalse); // Ioannina: no city here
+    expect(inAnyCity(39.6650, 20.8537), isTrue); // Ioannina: a citybus.gr city since app#61
+    expect(inAnyCity(38.83, 20.70), isFalse); // Lefkada: no city here
     expect(inAnyCity(37.4219, -122.084), isFalse); // the emulator's default
   });
 }

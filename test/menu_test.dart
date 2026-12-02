@@ -6,6 +6,7 @@ import 'package:athens_transit/data/cache.dart';
 import 'package:athens_transit/data/live.dart';
 import 'package:athens_transit/data/store.dart';
 import 'package:athens_transit/ui/menu.dart';
+import 'package:athens_transit/ui/theme.dart';
 import 'package:athens_transit/ui/widgets.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -20,7 +21,7 @@ Future<AppStore> _menu(WidgetTester tester, {City city = City.athens}) async {
     store: store,
     live: LiveHub(api),
     api: api,
-    child: const MaterialApp(home: Scaffold(body: AppMenu())),
+    child: MaterialApp(theme: buildTheme(Brightness.light), home: const Scaffold(body: AppMenu())),
   ));
   return store;
 }
@@ -63,5 +64,30 @@ void main() {
     await tester.tap(find.text('Θεσσαλονίκη'));
     await tester.pumpAndSettle();
     expect(store.city, City.thessaloniki);
+  });
+
+  // The 28 citybus.gr cities (app#61): a list under the two big buttons, with a search and the service tag.
+  testWidgets('«Πόλη»: a search finds Πάτρα; a timetable-only city says so; a citybus city has no planner', (tester) async {
+    final store = await _menu(tester);
+    await tester.tap(find.text('Πόλη'));
+    await tester.pumpAndSettle();
+    expect(find.text('Αθήνα'), findsNWidgets(2)); // the drawer's subtitle and the big button
+    await tester.enterText(find.byType(TextField), 'δραμ');
+    await tester.pumpAndSettle();
+    expect(find.text('Δράμα'), findsOneWidget);
+    expect(find.text('μόνο πρόγραμμα'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'πατ');
+    await tester.pumpAndSettle();
+    expect(find.text('Δράμα'), findsNothing);
+    await tester.tap(find.text('Πάτρα'));
+    await tester.pumpAndSettle();
+    expect(store.city.id, 'patras');
+
+    await _menu(tester, city: City.byId('patras'));
+    expect(find.text('Πάτρα'), findsOneWidget);
+    expect(find.text('Γραμμές'), findsOneWidget);
+    for (final x in ['Διαδρομή', 'Ενημερώσεις', 'Ειδοποιήσεις', 'Στατιστικά', 'Widgets']) {
+      expect(find.text(x), findsNothing, reason: x);
+    }
   });
 }

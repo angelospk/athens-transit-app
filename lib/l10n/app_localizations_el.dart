@@ -1509,6 +1509,9 @@ class AppLocalizationsEl extends AppLocalizations {
   String get stopPlanned => 'Δεν ξεκίνησαν ακόμη · από το πρόγραμμα';
 
   @override
+  String get stopPlannedTimetable => 'Από το πρόγραμμα';
+
+  @override
   String get stopPlannedNote =>
       'Ώρα αναχώρησης από την αφετηρία + η διαδρομή ως εδώ με μέση ταχύτητα. Όχι live.';
 
@@ -2541,6 +2544,55 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get cityThessalonikiIn => 'στη Θεσσαλονίκη';
+
+  @override
+  String get cityCitybusAgency => 'ΚΤΕΛ';
+
+  @override
+  String cityCitybusIn(String name) {
+    return '$name';
+  }
+
+  @override
+  String get serviceTagPartial => 'λίγα live';
+
+  @override
+  String get serviceTagTimetable => 'μόνο πρόγραμμα';
+
+  @override
+  String get serviceTagGaps => 'ελλιπές πρόγραμμα';
+
+  @override
+  String serviceNoteTimetable(String inName) {
+    return '$inName τα λεωφορεία δεν στέλνουν θέση. Βλέπεις μόνο τις ώρες του προγράμματος.';
+  }
+
+  @override
+  String serviceNotePartial(String inName) {
+    return '$inName μόνο μερικά λεωφορεία στέλνουν θέση. Οι υπόλοιπες ώρες είναι από το πρόγραμμα.';
+  }
+
+  @override
+  String serviceNoteGaps(String inName) {
+    return '$inName το πρόγραμμα του citybus.gr είναι ελλιπές. Μπορεί να λείπουν δρομολόγια.';
+  }
+
+  @override
+  String get menuCityFind => 'Βρες πόλη…';
+
+  @override
+  String get menuCityNone => 'Καμία πόλη.';
+
+  @override
+  String get menuCityOthers => 'Άλλες πόλεις (αστικά ΚΤΕΛ)';
+
+  @override
+  String mapInCityGo(String name) {
+    return 'Η θέση σου είναι $name.';
+  }
+
+  @override
+  String get mapInCityOpen => 'Άνοιξε';
 
   @override
   String get coreKindBusStop => 'στάση λεωφορείων';

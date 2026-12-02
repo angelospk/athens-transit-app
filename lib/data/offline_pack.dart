@@ -54,7 +54,8 @@ Future<bool> _prefetch(Api api, Set<String> lines, String cityId) async {
   final todo = lines.difference(done);
   if (todo.isEmpty) return false;
   // Calendar days from the Athens date (not 24-hour steps, which skip a day across a clock change).
-  final days = [for (var i = 0; i < packDays; i++) athensDay(DateTime.utc(w.year, w.month, w.day + i, 12))];
+  // A citybus.gr city's backend answers today's timetable whatever `?date=` asks (app#61): today only.
+  final days = [for (var i = 0; i < (api.city.citybus ? 1 : packDays); i++) athensDay(DateTime.utc(w.year, w.month, w.day + i, 12))];
   try {
     await api.trips(); // the stop index: every stop and its lines
   } catch (_) {
