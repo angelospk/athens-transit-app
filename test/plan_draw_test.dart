@@ -98,4 +98,13 @@ void main() {
     final pins = feats(d).where((f) => f['geometry']['type'] == 'Point').toList();
     expect(pins, hasLength(3));
   });
+
+  test('a pin outside its leg shape is still in the frame', () {
+    final d = planDraw(
+      trip([leg('ride', line: 'x:1', a: 'x:A', b: 'x:B', shape: [(38.5, 23.5), (38.6, 23.6)])]),
+      resp({}),
+    );
+    expect(d.points, contains((38.0, 23.7))); // the leg's fromAt
+    expect(d.points, contains((38.02, 23.71)));
+  });
 }

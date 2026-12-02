@@ -205,8 +205,8 @@ Future<void> openPage(String title, Widget body) =>
 
 var _toMapping = false;
 
-void _toMap() {
-  _toMapping = true;
+void _toMap({bool keepTrip = false}) {
+  _toMapping = keepTrip;
   try {
     navKey.currentState?.popUntil((r) => r.isFirst);
   } finally {
@@ -233,7 +233,7 @@ void showPlanner({PlanEnd? from, PlanEnd? to}) {
 /// Opens s on the map's sheet. From a page: back from s reopens the pages it closed.
 void showOnMap(MapSel s) {
   final pages = pageLog.pages;
-  _toMap();
+  _toMap(keepTrip: true); // a trip on the map stays: back reopens its route screen
   followBus.value = false;
   mapSel.value = s;
   if (pages.isNotEmpty) {

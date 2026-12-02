@@ -289,6 +289,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
   // The backend's timed trips: asked once per pair of ends and time, not on every rebuild.
   Object? _timedKey;
   Future<PlanResponse?>? _timed;
+  int _planSeq = 0; // the request being waited for: an older one (same ends asked again) stops
   bool _planBusy = false; // the planner did not answer: asking again in 30 s (core/plan_retry.dart)
 
   static Pt _centre(List<Pt> pts) =>
@@ -300,6 +301,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
     final key = (from, to, _at, _at == null ? nowS ~/ 300 : 0);
     if (key == _timedKey) return _timed;
     _timedKey = key;
+    final seq = ++_planSeq; // a request still waiting for another key stops (also when this one asks nothing)
     int? after;
     if (_at case final at?) {
       // A later time of this service day (03:00 to 03:00 Athens time, as the backend plans): 01:00 asked
@@ -319,9 +321,9 @@ class _PlannerScreenState extends State<PlannerScreen> {
     return _timed = planRetrying(
       () => api.planTry(a, b, afterS: after),
       onBusy: (busy) {
-        if (mounted && key == _timedKey && busy != _planBusy) setState(() => _planBusy = busy);
+        if (mounted && seq == _planSeq && busy != _planBusy) setState(() => _planBusy = busy);
       },
-      cancelled: () => !mounted || key != _timedKey,
+      cancelled: () => !mounted || seq != _planSeq,
     );
   }
 

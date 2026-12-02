@@ -268,6 +268,7 @@ TripDraw planDraw(Itinerary it, PlanResponse r) {
     if (l.kind != 'ride') continue;
     for (final (id, at) in [(l.fromStop, l.fromAt), (l.toStop, l.toAt)]) {
       if (id == null || id == prev) continue;
+      points.add(at);
       features.add({
         'type': 'Feature',
         'properties': {'kind': 'pin', 'color': _rideColor(r.lineColor(l.line ?? ''))},
