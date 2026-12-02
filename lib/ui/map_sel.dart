@@ -206,6 +206,7 @@ Future<void> openPage(String title, Widget body) =>
 var _toMapping = false;
 
 void _toMap({bool keepTrip = false}) {
+  if (!keepTrip) tripDraw.value = null; // the planner or favorites replace the trip on the map
   _toMapping = keepTrip;
   try {
     navKey.currentState?.popUntil((r) => r.isFirst);
