@@ -2699,6 +2699,10 @@
   "@plannerTimedLoading": {
     "description": "Planner: while the timed trips load."
   },
+  "plannerTimedBusy": "Ο planner είναι απασχολημένος, ξαναδοκιμάζω…",
+  "@plannerTimedBusy": {
+    "description": "Planner: the backend planner did not answer (busy or offline); the app asks again after 30 s, up to three times, then shows the estimates."
+  },
   "plannerLeaveNow": "Φύγε τώρα",
   "@plannerLeaveNow": {
     "description": "A timed trip that starts now."
@@ -2733,6 +2737,10 @@
   "routeTimedNote": "Ώρες από το πρόγραμμα, όχι ζωντανά.",
   "@routeTimedNote": {
     "description": "Route screen of a timed trip: its times are the timetable's."
+  },
+  "routeShowOnMap": "Δες τη διαδρομή στον χάρτη",
+  "@routeShowOnMap": {
+    "description": "Route screen of a timed trip: shows the whole trip on the map, walks dotted and rides in the line colour."
   },
   "routeStopWait": "Αναμονή στη στάση ~{wait}′",
   "@routeStopWait": {

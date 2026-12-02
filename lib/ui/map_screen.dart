@@ -26,6 +26,7 @@ import '../core/motion.dart';
 import '../core/muni.dart';
 import '../core/near_home.dart';
 import '../core/nearby.dart';
+import '../core/plan.dart' show planWalkColor;
 import '../core/rail.dart';
 import '../core/stopfix.dart';
 import '../core/style_loads.dart';
@@ -117,6 +118,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       if (mounted && j != null) setState(() => _dark = j);
     });
     mapSel.addListener(_onSel);
+    tripDraw.addListener(_drawTrip);
     stopFix.addListener(_onFix);
     WidgetsBinding.instance.addObserver(this);
     knownPosition(anywhere: true).then((p) {
@@ -149,6 +151,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     mapSel.removeListener(_onSel);
+    tripDraw.removeListener(_drawTrip);
     stopFix.removeListener(_onFix);
     stopFix.value = null;
     WidgetsBinding.instance.removeObserver(this);
@@ -193,6 +196,11 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       ],
     });
     if (mounted) setState(() {});
+  }
+
+  void _drawTrip() {
+    if (!_styled) return; // the style's setup draws it once it is ready
+    _map?.setGeoJsonSource('trip-plan', tripDraw.value?.geo ?? _empty);
   }
 
   // A tap on the map while fixing a stop moves the pin there, and does nothing else.
@@ -240,7 +248,12 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           _focus(p.$1, p.$2, max(_map?.cameraPosition?.zoom ?? 15, 15));
         }
       case PlaceSel(:final at):
-        _focus(at.$1, at.$2, 16);
+        // The end of a trip shown whole (the route screen's map button): the trip is framed, not the place.
+        if (tripDraw.value case final d?) {
+          _fitPts(d.points);
+        } else {
+          _focus(at.$1, at.$2, 16);
+        }
       case StationSel(:final at):
         _reveal(at.$1, at.$2);
       case LineSel(:final line):
@@ -390,6 +403,21 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         enableInteraction: false));
     await add('route-stop-hit', () => m.addCircleLayer('route-stops', 'route-stop-hit',
         const CircleLayerProperties(circleRadius: ['interpolate', ['linear'], ['zoom'], 11, 8, 16, 14], circleColor: '#000000', circleOpacity: 0)));
+    // The planner's timed trip (tripDraw): rides in their line's colour on a white casing, walks dotted
+    // grey (as the web), a ringed pin where to get on, change and get off.
+    await add('trip-plan', () => m.addGeoJsonSource('trip-plan', _empty));
+    await add('trip-plan-casing', () => m.addLineLayer('trip-plan', 'trip-plan-casing',
+        const LineLayerProperties(lineColor: '#FFFFFF', lineWidth: 9, lineJoin: 'round', lineCap: 'round'),
+        filter: ['==', ['get', 'kind'], 'ride'], enableInteraction: false));
+    await add('trip-plan-ride', () => m.addLineLayer('trip-plan', 'trip-plan-ride',
+        const LineLayerProperties(lineColor: ['get', 'color'], lineWidth: 5, lineJoin: 'round', lineCap: 'round'),
+        filter: ['==', ['get', 'kind'], 'ride'], enableInteraction: false));
+    await add('trip-plan-walk', () => m.addLineLayer('trip-plan', 'trip-plan-walk',
+        const LineLayerProperties(lineColor: planWalkColor, lineWidth: 4, lineDasharray: [0, 2], lineJoin: 'round', lineCap: 'round'),
+        filter: ['==', ['get', 'kind'], 'walk'], enableInteraction: false));
+    await add('trip-plan-pin', () => m.addCircleLayer('trip-plan', 'trip-plan-pin',
+        const CircleLayerProperties(circleRadius: ['interpolate', ['linear'], ['zoom'], 11, 4, 16, 7], circleColor: '#FFFFFF', circleStrokeColor: ['get', 'color'], circleStrokeWidth: 3),
+        filter: ['==', ['get', 'kind'], 'pin'], enableInteraction: false));
     await add('picked', () => m.addGeoJsonSource('picked', _empty));
     await add('picked-stop', () => m.addCircleLayer('picked', 'picked-stop',
         const CircleLayerProperties(circleRadius: 7, circleColor: '#FFFFFF', circleStrokeColor: '#1A1C1E', circleStrokeWidth: 3),
@@ -474,6 +502,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         enableInteraction: false));
     check();
     _styled = true;
+    _drawTrip();
     _loadTiles(force: true).ignore(); // fills the metro, rail and stops too; not awaited, so slow tiles never hold up the next style's setup
     if (mapSel.value != null && mounted) _onSel(); // opened before the map was ready (a tapped notification)
   }

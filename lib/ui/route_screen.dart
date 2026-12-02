@@ -13,6 +13,7 @@ import '../core/eta.dart' show Arrival;
 import '../core/leave.dart';
 import '../core/models.dart';
 import '../core/nearby.dart';
+import '../core/plan.dart' show TripDraw;
 import '../core/route_steps.dart';
 import '../core/trip.dart' show MetroStation;
 import '../data/live.dart' show nextArrivalsAt;
@@ -32,11 +33,14 @@ void openRoute(BuildContext context,
         required PlanEnd to,
         required bool live,
         List<MetroStation> stations = const [],
-        ({DateTime depart, DateTime arrive})? timed}) =>
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      settings: RouteSettings(name: context.l10n.plannerTitle),
-      builder: (_) => RouteScreen(ix: ix, steps: steps, from: from, to: to, live: live, stations: stations, timed: timed),
-    ));
+        TripDraw? draw,
+        ({DateTime depart, DateTime arrive})? timed}) {
+  tripDraw.value = draw; // on the map under the page: a step that opens its stop there shows the trip too
+  Navigator.of(context).push(MaterialPageRoute<void>(
+    settings: RouteSettings(name: context.l10n.plannerTitle),
+    builder: (_) => RouteScreen(ix: ix, steps: steps, from: from, to: to, live: live, stations: stations, timed: timed, draw: draw),
+  ));
+}
 
 class RouteScreen extends StatelessWidget {
   const RouteScreen({
@@ -48,7 +52,9 @@ class RouteScreen extends StatelessWidget {
     required this.live,
     this.stations = const [],
     this.timed,
+    this.draw,
   });
+  final TripDraw? draw; // the trip's legs for the map; null: not drawn
   final TripIndex ix;
   final List<RouteStep> steps;
   final PlanEnd from, to;
@@ -97,7 +103,12 @@ class RouteScreen extends StatelessWidget {
     }
     final arrive = athensWall((tm?.arrive ?? DateTime.now().add(Duration(minutes: total))).toUtc()); // as the planner's cards
     final bus = firstBus < 0 ? null : steps[firstBus];
-    return Scaffold(
+    // Back from the page takes the trip off the map; a jump to the map (a step) keeps it.
+    return PopScope(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) leftTripPage();
+      },
+      child: Scaffold(
       appBar: AppBar(title: Text('${titleCase(from.label)} → ${titleCase(to.label)}', maxLines: 2, style: const TextStyle(fontSize: 17))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
@@ -118,6 +129,14 @@ class RouteScreen extends StatelessWidget {
                     : context.l10n.routeEstimateLater,
             style: TextStyle(fontSize: 12, color: t.muted),
           ),
+          if (draw != null && to.pts.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () => showTripOnMap(draw!, PlaceSel(titleCase(to.label), to.pts.first)),
+              icon: const Icon(Icons.map_outlined, size: 18),
+              label: Text(context.l10n.routeShowOnMap),
+            ),
+          ],
           const SizedBox(height: 12),
           ...tiles,
           // A bus the planner found but the stop index does not know (no variant): no live follow.
@@ -127,7 +146,7 @@ class RouteScreen extends StatelessWidget {
           ],
         ],
       ),
-    );
+    ));
   }
 }
 

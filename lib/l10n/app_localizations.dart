@@ -4183,6 +4183,12 @@ abstract class AppLocalizations {
   /// **'Ψάχνω διαδρομές με ώρες…'**
   String get plannerTimedLoading;
 
+  /// Planner: the backend planner did not answer (busy or offline); the app asks again after 30 s, up to three times, then shows the estimates.
+  ///
+  /// In el, this message translates to:
+  /// **'Ο planner είναι απασχολημένος, ξαναδοκιμάζω…'**
+  String get plannerTimedBusy;
+
   /// A timed trip that starts now.
   ///
   /// In el, this message translates to:
@@ -4212,6 +4218,12 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Ώρες από το πρόγραμμα, όχι ζωντανά.'**
   String get routeTimedNote;
+
+  /// Route screen of a timed trip: shows the whole trip on the map, walks dotted and rides in the line colour.
+  ///
+  /// In el, this message translates to:
+  /// **'Δες τη διαδρομή στον χάρτη'**
+  String get routeShowOnMap;
 
   /// Route step: minutes waiting at the first stop or station of a timed trip.
   ///

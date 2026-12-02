@@ -17,6 +17,7 @@ import '../core/geo.dart';
 import '../core/models.dart';
 import '../core/muni.dart';
 import '../core/plan.dart';
+import '../core/plan_retry.dart' show PlanTry;
 import '../core/rail.dart';
 import '../core/stats.dart';
 import 'cache.dart';
@@ -221,14 +222,20 @@ class Api {
     return day;
   }
 
-  // Timed trips from the backend's planner (/v2/plan, CONTRACT §9): up to three, with changes; null when
-  // the city has no planner, the request fails or the answer does not parse.
-  Future<PlanResponse?> plan(Pt from, Pt to, {int? afterS}) async {
-    if (!city.plan) return null;
+  // One request for timed trips from the backend's planner (/v2/plan, CONTRACT §9): up to three, with
+  // changes. No plan: its HTTP status (0: no answer) says whether asking again is worth it (planRetrying).
+  Future<PlanTry> planTry(Pt from, Pt to, {int? afterS}) async {
+    if (!city.plan) return (plan: null, status: 404);
     try {
-      return parsePlan(await _get(planUrl(city.api, from, to, afterS: afterS)));
-    } on ApiError {
-      return null;
+      return (plan: parsePlan(await _get(planUrl(city.api, from, to, afterS: afterS))), status: 200);
+    } on ApiError catch (e) {
+      return (plan: null, status: e.status);
+    } on SocketException {
+      return (plan: null, status: 0);
+    } on TimeoutException {
+      return (plan: null, status: 0);
+    } on http.ClientException {
+      return (plan: null, status: 0);
     }
   }
 

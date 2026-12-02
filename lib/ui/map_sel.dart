@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../core/geo.dart';
 import '../core/muni.dart';
+import '../core/plan.dart' show TripDraw;
 import '../l10n/l10n.dart';
 import 'favs_screen.dart';
 import 'planner_screen.dart';
@@ -66,6 +67,10 @@ class MuniStopSel extends MapSel {
 
 final mapSel = ValueNotifier<MapSel?>(null)..addListener(_track);
 
+/// The planner's timed trip drawn on the map (walks dotted, rides in the line colour). Set when its route
+/// screen opens; cleared when that screen is left by back, or when the map's sheet is closed.
+final tripDraw = ValueNotifier<TripDraw?>(null);
+
 /// The bus the phone rides, as `'line|vehicle id'`, from the map's GPS check (`boardedOn`); null: none.
 /// The bus card reads it: on that bus, its button turns from «Πες μου πότε να φύγω» to «Πού κατεβαίνεις;».
 final onBus = ValueNotifier<String?>(null);
@@ -85,6 +90,7 @@ void _track() {
   if (v == null) {
     _history.clear();
     _return = null;
+    if (!_goingBack) tripDraw.value = null; // closed: the trip goes; back to its pages keeps it
   } else if (!_goingBack && was != null && !identical(was, v) && !_same(was, v)) {
     _history.add(was);
     if (_history.length > 30) _history.removeAt(0);
@@ -197,7 +203,21 @@ Future<void> openPage(String title, Widget body) =>
     )) ??
     Future.value();
 
-void _toMap() => navKey.currentState?.popUntil((r) => r.isFirst);
+var _toMapping = false;
+
+void _toMap() {
+  _toMapping = true;
+  try {
+    navKey.currentState?.popUntil((r) => r.isFirst);
+  } finally {
+    _toMapping = false;
+  }
+}
+
+/// A route screen was left (its pop callback also fires for the jump to the map, which keeps the trip).
+void leftTripPage() {
+  if (!_toMapping) tripDraw.value = null;
+}
 
 /// A trip for the planner to plan: its ends (label and points). A null start keeps the planner's; a null
 /// end («Ταξίδι από εδώ») leaves the end for the user to pick.
@@ -220,6 +240,13 @@ void showOnMap(MapSel s) {
     _history.clear(); // what was open on the map before the pages is not on the way back to them
     _return = pages;
   }
+}
+
+/// The whole trip on the map with [at] (its end) open: the map frames the trip (map_screen `_onSel`). Back
+/// from there reopens the route screen.
+void showTripOnMap(TripDraw d, MapSel at) {
+  tripDraw.value = d;
+  showOnMap(at);
 }
 
 /// The saved stops, full page (the evening notification: its last-bus card is there).

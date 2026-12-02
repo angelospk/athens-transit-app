@@ -18,6 +18,7 @@ import '../core/leave.dart';
 import '../core/models.dart';
 import '../core/nearby.dart';
 import '../core/plan.dart';
+import '../core/plan_retry.dart';
 import '../core/route_steps.dart';
 import '../core/trip.dart' as tp;
 import '../core/athens_time.dart';
@@ -288,6 +289,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
   // The backend's timed trips: asked once per pair of ends and time, not on every rebuild.
   Object? _timedKey;
   Future<PlanResponse?>? _timed;
+  bool _planBusy = false; // the planner did not answer: asking again in 30 s (core/plan_retry.dart)
 
   static Pt _centre(List<Pt> pts) =>
       (pts.map((p) => p.$1).reduce((a, b) => a + b) / pts.length, pts.map((p) => p.$2).reduce((a, b) => a + b) / pts.length);
@@ -310,7 +312,17 @@ class _PlannerScreenState extends State<PlannerScreen> {
     }
     // Privacy (staseis.gr/privacy: the exact position never leaves the phone): both ends go as the middle of
     // their ~250 m grid cell (approxPoint, as a saved place), so «my location» is never sent exactly.
-    return _timed = Deps.of(context).api.plan(approxPoint(_centre(from.pts)), approxPoint(_centre(to.pts)), afterS: after);
+    final api = Deps.of(context).api, a = approxPoint(_centre(from.pts)), b = approxPoint(_centre(to.pts));
+    _planBusy = false;
+    // A busy planner or no network: asked again (the web does), the screen says so meanwhile. A newer key
+    // (other ends, the 5-minute refresh) or a closed screen drops the old request.
+    return _timed = planRetrying(
+      () => api.planTry(a, b, afterS: after),
+      onBusy: (busy) {
+        if (mounted && key == _timedKey && busy != _planBusy) setState(() => _planBusy = busy);
+      },
+      cancelled: () => !mounted || key != _timedKey,
+    );
   }
 
   // «Επόμενες διαδρομές»: each trip as «14:05 → 14:42 · 37′», its lines in order, the changes and the walk.
@@ -332,7 +344,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
               child: Row(children: [
                 const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
                 const SizedBox(width: 10),
-                Text(context.l10n.plannerTimedLoading, style: TextStyle(fontSize: 13, color: t.muted)),
+                Text(_planBusy ? context.l10n.plannerTimedBusy : context.l10n.plannerTimedLoading, style: TextStyle(fontSize: 13, color: t.muted)),
               ]),
             ),
             ...rest(false),
@@ -376,6 +388,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
           final steps = planSteps(it, r, ix);
           if (steps.isEmpty) return;
           openRoute(context, ix: ix, steps: steps, from: from, to: to, live: _at == null, stations: _stations,
+              draw: planDraw(it, r),
               timed: (depart: DateTime.fromMillisecondsSinceEpoch(it.departAt * 1000), arrive: DateTime.fromMillisecondsSinceEpoch(it.arriveAt * 1000)));
         },
         child: Padding(

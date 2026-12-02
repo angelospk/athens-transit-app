@@ -233,3 +233,48 @@ List<RouteStep> planSteps(Itinerary it, PlanResponse r, TripIndex? ix) {
   }
   return steps;
 }
+
+const planWalkColor = '#5F6368';
+const planRideFallback = '#1A73E8';
+
+/// A planned trip ready for the map: GeoJSON (lon, lat) of its legs and pins, and every point to frame.
+class TripDraw {
+  final Map<String, Object> geo;
+  final List<Pt> points;
+  const TripDraw(this.geo, this.points);
+}
+
+String _rideColor(String? s) => s != null && RegExp(r'^#?[0-9a-fA-F]{6}$').hasMatch(s) ? '#${s.replaceFirst('#', '').toUpperCase()}' : planRideFallback;
+
+/// An itinerary as map features: each leg a LineString (`kind` walk or ride, `color`), drawn through all its
+/// shape points (straight from end to end when it has none); a walk of 0 m is left out. Then a Point (`kind`
+/// pin) at each stop to get on, change at or get off (a change at one stop is one pin).
+TripDraw planDraw(Itinerary it, PlanResponse r) {
+  final features = <Map<String, Object>>[];
+  final points = <Pt>[];
+  List<double> lonLat(Pt p) => [p.$2, p.$1];
+  for (final l in it.legs) {
+    if (l.kind == 'walk' && l.distanceM == 0) continue;
+    final shape = l.shape.length >= 2 ? l.shape : [l.fromAt, l.toAt];
+    points.addAll(shape);
+    features.add({
+      'type': 'Feature',
+      'properties': {'kind': l.kind, 'color': l.kind == 'ride' ? _rideColor(r.lineColor(l.line ?? '')) : planWalkColor},
+      'geometry': {'type': 'LineString', 'coordinates': [for (final p in shape) lonLat(p)]},
+    });
+  }
+  String? prev;
+  for (final l in it.legs) {
+    if (l.kind != 'ride') continue;
+    for (final (id, at) in [(l.fromStop, l.fromAt), (l.toStop, l.toAt)]) {
+      if (id == null || id == prev) continue;
+      features.add({
+        'type': 'Feature',
+        'properties': {'kind': 'pin', 'color': _rideColor(r.lineColor(l.line ?? ''))},
+        'geometry': {'type': 'Point', 'coordinates': lonLat(at)},
+      });
+      prev = id;
+    }
+  }
+  return TripDraw({'type': 'FeatureCollection', 'features': features}, points);
+}

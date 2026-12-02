@@ -2664,6 +2664,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get plannerTimedLoading => 'Finding timed trips…';
 
   @override
+  String get plannerTimedBusy => 'The planner is busy, trying again…';
+
+  @override
   String get plannerLeaveNow => 'Leave now';
 
   @override
@@ -2689,6 +2692,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get routeTimedNote => 'Times from the timetable, not live.';
+
+  @override
+  String get routeShowOnMap => 'Show the trip on the map';
 
   @override
   String routeStopWait(int wait) {

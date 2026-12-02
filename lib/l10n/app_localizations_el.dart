@@ -2661,6 +2661,9 @@ class AppLocalizationsEl extends AppLocalizations {
   String get plannerTimedLoading => 'Ψάχνω διαδρομές με ώρες…';
 
   @override
+  String get plannerTimedBusy => 'Ο planner είναι απασχολημένος, ξαναδοκιμάζω…';
+
+  @override
   String get plannerLeaveNow => 'Φύγε τώρα';
 
   @override
@@ -2686,6 +2689,9 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get routeTimedNote => 'Ώρες από το πρόγραμμα, όχι ζωντανά.';
+
+  @override
+  String get routeShowOnMap => 'Δες τη διαδρομή στον χάρτη';
 
   @override
   String routeStopWait(int wait) {
