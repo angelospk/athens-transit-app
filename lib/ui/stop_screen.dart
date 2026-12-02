@@ -326,7 +326,8 @@ class _StopPanelState extends State<StopPanel> {
                 ]),
               ),
             const SizedBox(height: 4),
-            if (groups.isEmpty)
+            // A city whose buses send no position (app#61): no «no GPS bus» lines, the service note says it.
+            if (groups.isEmpty && d.store.city.service != Service.timetable)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 24),
                 child: Text(tx.stopNoBus, style: TextStyle(color: t.muted)),
@@ -384,7 +385,7 @@ class _StopPanelState extends State<StopPanel> {
                 ),
               Text(tx.stopPlannedNote, style: TextStyle(fontSize: 12, color: t.muted)),
             ],
-            if (quiet.isNotEmpty) ...[
+            if (quiet.isNotEmpty && d.store.city.service != Service.timetable) ...[
               const SizedBox(height: 12),
               Text(tx.stopQuiet(quiet.join(', ')), style: TextStyle(fontSize: 13, color: t.muted)),
             ],

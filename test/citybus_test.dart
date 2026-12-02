@@ -183,4 +183,16 @@ void main() {
     expect([for (final f in blob['favs'] as List) f['name']], ['ΣΥΝΤΑΓΜΑ']);
     expect([for (final f in blob['cities']['patras']['favs'] as List) f['name']], ['ΜΑΤΘΑΙΟΥ']);
   });
+
+  // QA on a phone (app#61): after the offline pack saved a line, the map asked for it and got a type error.
+  test('a line the offline pack saved opens from memory as a LineStatic', () async {
+    final api = Api(
+      city: _by('patras'),
+      client: MockClient((_) async =>
+          http.Response(jsonEncode({'id': '101', 'variants': {}, 'stops': {}}), 200, headers: {'content-type': 'application/json'})),
+      cache: DiskCache(dir: Directory.systemTemp.createTempSync()),
+    );
+    await api.saveLineStatic('101');
+    expect((await api.lineStatic('101')).id, '101');
+  });
 }

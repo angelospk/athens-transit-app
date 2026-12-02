@@ -247,7 +247,7 @@ class Api {
   Future<void> saveLineStatic(String line) async {
     final j = await _get('${city.static}/lines/${Uri.encodeComponent(line)}.json');
     await _cache.write(_key('line_$line'), j);
-    _memo['line_$line'] = Future.value(LineStatic.fromJson(j));
+    _memo['line_$line'] = Future<LineStatic>.value(LineStatic.fromJson(j)); // typed: lineStatic() casts it back
   }
 
   Future<LineStatic> lineStatic(String line) => _once('line_$line',
