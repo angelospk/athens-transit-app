@@ -549,7 +549,7 @@
   "helpDelayOver10": "πάνω από 10′",
   "helpDelayNoTrip": "χωρίς δρομολόγιο",
   "helpDelayTitle": "Καθυστέρηση από το πρόγραμμα",
-  "helpBus": "Λεωφορείο. Το χρώμα του δείχνει πόσο αργεί σε σχέση με το πρόγραμμα.",
+  "helpBus": "Λεωφορείο. Πάτημα: ολόκληρη η γραμμή του, με το περίγραμμα σε κάθε όχημα.",
   "helpMyBus": "Λεωφορείο μιας από τις γραμμές σου: έχει το χρώμα της γραμμής, και το δαχτυλίδι γύρω του δείχνει την καθυστέρηση.",
   "helpDirection": "Η κατεύθυνση που πηγαίνει. Λείπει όταν δεν είναι γνωστή.",
   "helpFaded": "Αχνό: η θέση του είναι παλιά, πάνω από 1½ λεπτό. Δίπλα γράφει πόσο παλιά (π.χ. 2′).",
@@ -1785,7 +1785,7 @@
   "settingsDeleteAllTitle": "Διαγραφή όλων των δεδομένων;",
   "settingsDeleteAllWarning": "Θα διαγραφούν από αυτό το κινητό τα αγαπημένα, τα μέρη, οι ειδοποιήσεις και οι ρυθμίσεις. Δεν αναιρείται.",
   "welcomeHomeTitle": "Καλώς ήρθες στις Στάσεις",
-  "welcomeHomeBody": "Κάθε λεωφορείο της πόλης στον χάρτη, ζωντανά. Το χρώμα του δείχνει αν αργεί σε σχέση με το πρόγραμμα.",
+  "welcomeHomeBody": "Κάθε λεωφορείο της πόλης στον χάρτη, ζωντανά. Άνοιξε ή κράτα μια γραμμή: το περίγραμμα στα οχήματά της τα συγκρίνει με το συνηθισμένο.",
   "welcomeStopTitle": "Στάσεις και αγαπημένα",
   "welcomeStopBody": "Πάτα μια στάση για να δεις τι έρχεται και σε πόσα λεπτά. Με το αστέρι την κρατάς στα αγαπημένα.",
   "welcomeAlertTitle": "Πες μου πότε να φύγω",
@@ -2993,6 +2993,92 @@
     "description": "The on-time window without an early limit.",
     "placeholders": {
       "late": {
+        "type": "String"
+      }
+    }
+  },
+  "helpLevelBus": "Όχημα της γραμμής που άνοιξες ή μιας από τις γραμμές σου: έχει το χρώμα της γραμμής. Το περίγραμμα το συγκρίνει με το συνηθισμένο αυτής της ώρας: πράσινο κανονικά, κίτρινο λίγο χειρότερα, κόκκινο πολύ χειρότερα, γκρι άγνωστο. Συχνή γραμμή: η απόσταση από το προηγούμενο όχημα· αραιή: η καθυστέρηση.",
+  "levelLegendTitle": "Σε σύγκριση με το συνηθισμένο",
+  "levelLegendNormal": "κανονικά",
+  "levelLegendWorse": "λίγο χειρότερα",
+  "levelLegendMuchWorse": "πολύ χειρότερα",
+  "levelLegendUnknown": "άγνωστο",
+  "helpSlowRoute": "Κίτρινο περίγραμμα στη διαδρομή: κίνηση πιο αργή από συνήθως· κόκκινο: πολύ πιο αργή. Πάτημα: η ταχύτητα.",
+  "levelGap": "{min}′ μετά",
+  "@levelGap": {
+    "description": "One live level phrase on a line card's vehicle row: the gap to the bus ahead, in whole minutes.",
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "levelBunched": "κολλητά",
+  "@levelBunched": {
+    "description": "Live level phrase: two buses are right behind each other."
+  },
+  "levelOnTime": "στην ώρα",
+  "@levelOnTime": {
+    "description": "Live level phrase: the bus is within a minute of its schedule."
+  },
+  "levelLate": "+{min}′",
+  "@levelLate": {
+    "description": "Live level phrase: minutes behind the schedule. Keep the plus sign.",
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "levelEarly": "νωρίτερα {min}′",
+  "@levelEarly": {
+    "description": "Live level phrase: minutes ahead of the schedule.",
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "levelSlower": "πιο αργό",
+  "@levelSlower": {
+    "description": "Segment words: slower than usual."
+  },
+  "levelMuchSlower": "πολύ πιο αργό",
+  "@levelMuchSlower": {
+    "description": "Segment words: much slower than usual."
+  },
+  "levelSegmentSpeed": "{how}: {speed} km/h, συνήθως {usual}",
+  "@levelSegmentSpeed": {
+    "description": "How much slower than usual, the speed now and the usual speed, both in km/h. {how} is levelSlower or levelMuchSlower.",
+    "placeholders": {
+      "how": {
+        "type": "String"
+      },
+      "speed": {
+        "type": "int"
+      },
+      "usual": {
+        "type": "int"
+      }
+    }
+  },
+  "levelSegmentSpeedNoUsual": "{how}: {speed} km/h",
+  "@levelSegmentSpeedNoUsual": {
+    "description": "As levelSegmentSpeed, when the usual speed is not known.",
+    "placeholders": {
+      "how": {
+        "type": "String"
+      },
+      "speed": {
+        "type": "int"
+      }
+    }
+  },
+  "levelHeldNote": "Ενημέρωση σε εξέλιξη · επίπεδα πριν από {age}",
+  "@levelHeldNote": {
+    "description": "Note above the vehicle rows while the live levels are the last good answer. {age} is «3′» (minutes) or «40″» (seconds).",
+    "placeholders": {
+      "age": {
         "type": "String"
       }
     }

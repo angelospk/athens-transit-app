@@ -1,35 +1,34 @@
 // "Τι σημαίνει κάθε σύμβολο" (the web's HelpPop) and where the data comes from: from the ? of the map's
-// layers sheet and from Περισσότερα. The delay legend is shared with the layers sheet.
+// layers sheet and from Περισσότερα. The level legend is shared with the layers sheet.
 
 import 'package:flutter/material.dart';
 
-import '../core/marker.dart';
+import '../core/live_quality.dart';
 import '../l10n/l10n.dart';
+import 'levels.dart';
 import 'theme.dart';
 
-Color _hex(String h) => Color(int.parse('FF${h.substring(1)}', radix: 16));
-
-List<(int?, String)> _classes(AppLocalizations l) => [
-      (60, l.helpDelayUpTo2),
-      (200, '2–5′'),
-      (400, '5–10′'),
-      (700, l.helpDelayOver10),
-      (null, l.helpDelayNoTrip),
-    ];
-
-class DelayLegend extends StatelessWidget {
-  const DelayLegend({super.key});
+/// The level colours of the ring round a vehicle and of a slow part of the route (web v0.2.38): always against the
+/// usual service of the same hour and day type.
+class LevelLegend extends StatelessWidget {
+  const LevelLegend({super.key});
 
   @override
   Widget build(BuildContext context) {
     final t = context.tones;
+    final l = context.l10n;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(context.l10n.helpDelayTitle, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.muted)),
+      Text(l.levelLegendTitle, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.muted)),
       const SizedBox(height: 6),
       Wrap(spacing: 14, runSpacing: 6, children: [
-        for (final (d, label) in _classes(context.l10n))
+        for (final (level, label) in [
+          (QualityLevel.normal, l.levelLegendNormal),
+          (QualityLevel.worse, l.levelLegendWorse),
+          (QualityLevel.muchWorse, l.levelLegendMuchWorse),
+          (QualityLevel.unknown, l.levelLegendUnknown),
+        ])
           Row(mainAxisSize: MainAxisSize.min, children: [
-            Container(width: 12, height: 12, decoration: BoxDecoration(color: _hex(delayHex(d)), shape: BoxShape.circle)),
+            Container(width: 12, height: 12, decoration: BoxDecoration(color: levelFill(level), shape: BoxShape.circle)),
             const SizedBox(width: 6),
             Text(label, style: const TextStyle(fontSize: 13)),
           ]),
@@ -51,13 +50,14 @@ Future<void> showMapHelp(BuildContext context) => showModalBottomSheet<void>(
           return ListView(controller: scroll, padding: EdgeInsets.fromLTRB(24, 0, 24, 24 + MediaQuery.paddingOf(c).bottom), children: [
             Text(l.mapLegend, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
             const SizedBox(height: 12),
-            _Item(const _Bus(fill: Color(0xFF1A7F37)), l.helpBus),
-            const Padding(padding: EdgeInsets.only(left: 44, bottom: 10), child: DelayLegend()),
-            _Item(const _Bus(fill: Color(0xFF0072B2), ring: Color(0xFFA87C00)), l.helpMyBus),
+            _Item(const _Bus(fill: Color(0xFF0072B2)), l.helpBus),
+            _Item(const _Bus(fill: Color(0xFF0072B2), level: Color(0xFFA87C00)), l.helpLevelBus),
+            const Padding(padding: EdgeInsets.only(left: 44, bottom: 10), child: LevelLegend()),
             _Item(const _Glyph('▲'), l.helpDirection),
-            _Item(const _Bus(fill: Color(0xFF1A7F37), faded: true), l.helpFaded),
-            _Item(const _Bus(fill: Color(0xFF1A7F37), ring: Color(0xFF1A73E8)), l.helpBlueRing),
+            _Item(const _Bus(fill: Color(0xFF0072B2), faded: true), l.helpFaded),
+            _Item(const _Bus(fill: Color(0xFF0072B2), ring: Color(0xFF1A73E8)), l.helpBlueRing),
             _Item(const _Glyph('›', box: true), l.helpRoute),
+            _Item(const _Slow(), l.helpSlowRoute),
             _Item(const _Bus(fill: Colors.white, ring: Color(0xFF5B5F66), small: true), l.helpStop),
             _Item(const Icon(Icons.touch_app_outlined), l.helpTapEmpty),
             const SizedBox(height: 16),
@@ -103,23 +103,41 @@ class _Para extends StatelessWidget {
 }
 
 class _Bus extends StatelessWidget {
-  const _Bus({required this.fill, this.ring = Colors.white, this.faded = false, this.small = false});
+  const _Bus({required this.fill, this.ring = Colors.white, this.level, this.faded = false, this.small = false});
   final Color fill, ring;
+  final Color? level; // the live level: a ring outside the edge
   final bool faded, small;
 
   @override
-  Widget build(BuildContext context) => Opacity(
-        opacity: faded ? .35 : 1,
-        child: Container(
-          width: small ? 12 : 22,
-          height: small ? 12 : 22,
-          decoration: BoxDecoration(
-            color: fill,
-            shape: BoxShape.circle,
-            border: Border.all(color: ring, width: ring == Colors.white ? 1.5 : 3),
-            boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 2)],
-          ),
-        ),
+  Widget build(BuildContext context) {
+    final dot = Container(
+      width: small ? 12 : 22,
+      height: small ? 12 : 22,
+      decoration: BoxDecoration(
+        color: fill,
+        shape: BoxShape.circle,
+        border: Border.all(color: ring, width: ring == Colors.white ? 1.5 : 3),
+        boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 2)],
+      ),
+    );
+    return Opacity(
+      opacity: faded ? .35 : 1,
+      child: level == null ? dot : Container(padding: const EdgeInsets.all(2.5), decoration: BoxDecoration(color: level, shape: BoxShape.circle), child: dot),
+    );
+  }
+}
+
+// A slow part of a route: the route's colour with a yellow halo round it.
+class _Slow extends StatelessWidget {
+  const _Slow();
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 36,
+        height: 13,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: levelFill(QualityLevel.worse).withValues(alpha: .85), borderRadius: BorderRadius.circular(7)),
+        child: Container(height: 5, decoration: BoxDecoration(color: const Color(0xFF0072B2), borderRadius: BorderRadius.circular(3))),
       );
 }
 

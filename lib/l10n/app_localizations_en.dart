@@ -669,7 +669,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get helpBus =>
-      'A bus. Its colour shows how late it is against the timetable.';
+      'A bus. Tap it to open its whole line, with a ring round every vehicle.';
 
   @override
   String get helpMyBus =>
@@ -1888,7 +1888,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get welcomeHomeBody =>
-      'Every bus in the city on the map, live. Its colour shows whether it’s running late against the timetable.';
+      'Every bus in the city on the map, live. Open a line or save it: a ring round its buses compares them with the usual service.';
 
   @override
   String get welcomeStopTitle => 'Stops and favourites';
@@ -2853,5 +2853,70 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String qualityWindowOnTime(String late) {
     return 'from on time to $late′ late';
+  }
+
+  @override
+  String get helpLevelBus =>
+      'A vehicle of the line you opened or of one of your lines: it has the line’s colour. The ring round it compares it with the usual service at this hour: green is normal, yellow a little worse, red much worse, grey unknown. On a frequent line it shows the gap to the vehicle ahead; on a sparse one, the delay.';
+
+  @override
+  String get levelLegendTitle => 'Compared with the usual';
+
+  @override
+  String get levelLegendNormal => 'normal';
+
+  @override
+  String get levelLegendWorse => 'a little worse';
+
+  @override
+  String get levelLegendMuchWorse => 'much worse';
+
+  @override
+  String get levelLegendUnknown => 'unknown';
+
+  @override
+  String get helpSlowRoute =>
+      'Yellow glow on the route: traffic slower than usual; red: much slower. Tap it to see the speeds.';
+
+  @override
+  String levelGap(int min) {
+    return '$min′ after';
+  }
+
+  @override
+  String get levelBunched => 'bunched';
+
+  @override
+  String get levelOnTime => 'on time';
+
+  @override
+  String levelLate(int min) {
+    return '+$min′';
+  }
+
+  @override
+  String levelEarly(int min) {
+    return '$min′ early';
+  }
+
+  @override
+  String get levelSlower => 'slower';
+
+  @override
+  String get levelMuchSlower => 'much slower';
+
+  @override
+  String levelSegmentSpeed(String how, int speed, int usual) {
+    return '$how: $speed km/h, usually $usual';
+  }
+
+  @override
+  String levelSegmentSpeedNoUsual(String how, int speed) {
+    return '$how: $speed km/h';
+  }
+
+  @override
+  String levelHeldNote(String age) {
+    return 'Updating · levels from $age ago';
   }
 }

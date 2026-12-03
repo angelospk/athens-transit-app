@@ -1151,7 +1151,7 @@ abstract class AppLocalizations {
   /// No description provided for @helpBus.
   ///
   /// In el, this message translates to:
-  /// **'Λεωφορείο. Το χρώμα του δείχνει πόσο αργεί σε σχέση με το πρόγραμμα.'**
+  /// **'Λεωφορείο. Πάτημα: ολόκληρη η γραμμή του, με το περίγραμμα σε κάθε όχημα.'**
   String get helpBus;
 
   /// No description provided for @helpMyBus.
@@ -3082,7 +3082,7 @@ abstract class AppLocalizations {
   /// No description provided for @welcomeHomeBody.
   ///
   /// In el, this message translates to:
-  /// **'Κάθε λεωφορείο της πόλης στον χάρτη, ζωντανά. Το χρώμα του δείχνει αν αργεί σε σχέση με το πρόγραμμα.'**
+  /// **'Κάθε λεωφορείο της πόλης στον χάρτη, ζωντανά. Άνοιξε ή κράτα μια γραμμή: το περίγραμμα στα οχήματά της τα συγκρίνει με το συνηθισμένο.'**
   String get welcomeHomeBody;
 
   /// No description provided for @welcomeStopTitle.
@@ -4464,6 +4464,108 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'από την ώρα του έως {late}′ αργότερα'**
   String qualityWindowOnTime(String late);
+
+  /// No description provided for @helpLevelBus.
+  ///
+  /// In el, this message translates to:
+  /// **'Όχημα της γραμμής που άνοιξες ή μιας από τις γραμμές σου: έχει το χρώμα της γραμμής. Το περίγραμμα το συγκρίνει με το συνηθισμένο αυτής της ώρας: πράσινο κανονικά, κίτρινο λίγο χειρότερα, κόκκινο πολύ χειρότερα, γκρι άγνωστο. Συχνή γραμμή: η απόσταση από το προηγούμενο όχημα· αραιή: η καθυστέρηση.'**
+  String get helpLevelBus;
+
+  /// No description provided for @levelLegendTitle.
+  ///
+  /// In el, this message translates to:
+  /// **'Σε σύγκριση με το συνηθισμένο'**
+  String get levelLegendTitle;
+
+  /// No description provided for @levelLegendNormal.
+  ///
+  /// In el, this message translates to:
+  /// **'κανονικά'**
+  String get levelLegendNormal;
+
+  /// No description provided for @levelLegendWorse.
+  ///
+  /// In el, this message translates to:
+  /// **'λίγο χειρότερα'**
+  String get levelLegendWorse;
+
+  /// No description provided for @levelLegendMuchWorse.
+  ///
+  /// In el, this message translates to:
+  /// **'πολύ χειρότερα'**
+  String get levelLegendMuchWorse;
+
+  /// No description provided for @levelLegendUnknown.
+  ///
+  /// In el, this message translates to:
+  /// **'άγνωστο'**
+  String get levelLegendUnknown;
+
+  /// No description provided for @helpSlowRoute.
+  ///
+  /// In el, this message translates to:
+  /// **'Κίτρινο περίγραμμα στη διαδρομή: κίνηση πιο αργή από συνήθως· κόκκινο: πολύ πιο αργή. Πάτημα: η ταχύτητα.'**
+  String get helpSlowRoute;
+
+  /// One live level phrase on a line card's vehicle row: the gap to the bus ahead, in whole minutes.
+  ///
+  /// In el, this message translates to:
+  /// **'{min}′ μετά'**
+  String levelGap(int min);
+
+  /// Live level phrase: two buses are right behind each other.
+  ///
+  /// In el, this message translates to:
+  /// **'κολλητά'**
+  String get levelBunched;
+
+  /// Live level phrase: the bus is within a minute of its schedule.
+  ///
+  /// In el, this message translates to:
+  /// **'στην ώρα'**
+  String get levelOnTime;
+
+  /// Live level phrase: minutes behind the schedule. Keep the plus sign.
+  ///
+  /// In el, this message translates to:
+  /// **'+{min}′'**
+  String levelLate(int min);
+
+  /// Live level phrase: minutes ahead of the schedule.
+  ///
+  /// In el, this message translates to:
+  /// **'νωρίτερα {min}′'**
+  String levelEarly(int min);
+
+  /// Segment words: slower than usual.
+  ///
+  /// In el, this message translates to:
+  /// **'πιο αργό'**
+  String get levelSlower;
+
+  /// Segment words: much slower than usual.
+  ///
+  /// In el, this message translates to:
+  /// **'πολύ πιο αργό'**
+  String get levelMuchSlower;
+
+  /// How much slower than usual, the speed now and the usual speed, both in km/h. {how} is levelSlower or levelMuchSlower.
+  ///
+  /// In el, this message translates to:
+  /// **'{how}: {speed} km/h, συνήθως {usual}'**
+  String levelSegmentSpeed(String how, int speed, int usual);
+
+  /// As levelSegmentSpeed, when the usual speed is not known.
+  ///
+  /// In el, this message translates to:
+  /// **'{how}: {speed} km/h'**
+  String levelSegmentSpeedNoUsual(String how, int speed);
+
+  /// Note above the vehicle rows while the live levels are the last good answer. {age} is «3′» (minutes) or «40″» (seconds).
+  ///
+  /// In el, this message translates to:
+  /// **'Ενημέρωση σε εξέλιξη · επίπεδα πριν από {age}'**
+  String levelHeldNote(String age);
 }
 
 class _AppLocalizationsDelegate
