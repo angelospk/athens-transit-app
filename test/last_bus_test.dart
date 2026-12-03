@@ -83,4 +83,57 @@ void main() {
     expect(at2, DateTime.utc(2026, 11, 11, 22, 20));
     expect(lastRunDayLabel(late, at2), isNull);
   });
+
+  // The backend (staseis-rt) names the schedule by the Athens calendar day and turns it at 00:00
+  // (docs/research/24-after-midnight-2026-12-01.md): the run's seconds count from that day's midnight.
+  group('the last run counts from the schedule\'s own day (issue #24)', () {
+    Map<String, dynamic> day(String date) => {'date': date};
+
+    test('00:30: the schedule of the new day, the run at 25:10 is the next night\'s', () {
+      final now = DateTime.utc(2026, 11, 30, 22, 30); // Tue 2026-12-01 00:30 Athens (EET)
+      expect(scheduleMomentUtc(day('2026-12-01'), 25 * 3600 + 10 * 60, now), DateTime.utc(2026, 12, 1, 23, 10)); // Wed 01:10
+    });
+
+    test('00:10 with a schedule still of the day before (a cached copy): 24:40 is 00:40 tonight, not tomorrow', () {
+      final now = DateTime.utc(2026, 11, 30, 22, 10); // 00:10 Athens on the 1st
+      final at = scheduleMomentUtc(day('2026-11-30'), 24 * 3600 + 40 * 60, now);
+      expect(at, DateTime.utc(2026, 11, 30, 22, 40));
+      expect(at.isAfter(now), isTrue);
+      expect(lastRunDayLabel(now, at), isNull);
+    });
+
+    test('02:30 with the day before: a 26:10 run has gone, it is not set for tomorrow', () {
+      final now = DateTime.utc(2026, 12, 1, 0, 30); // 02:30 Athens on the 1st
+      final at = scheduleMomentUtc(day('2026-11-30'), 26 * 3600 + 10 * 60, now);
+      expect(at, DateTime.utc(2026, 12, 1, 0, 10)); // 02:10 Athens
+      expect(at.isBefore(now), isTrue);
+    });
+
+    test('02:30 with the new day (what the backend serves): a 26:10 run is tomorrow\'s 02:10', () {
+      final now = DateTime.utc(2026, 12, 1, 0, 30);
+      expect(scheduleMomentUtc(day('2026-12-01'), 26 * 3600 + 10 * 60, now), DateTime.utc(2026, 12, 2, 0, 10));
+    });
+
+    test('a normal evening: the run at 23:10 is tonight, 3 hours ahead', () {
+      final now = DateTime.utc(2026, 11, 30, 18); // 20:00 Athens
+      expect(scheduleMomentUtc(day('2026-11-30'), 23 * 3600 + 10 * 60, now), DateTime.utc(2026, 11, 30, 21, 10));
+    });
+
+    test('no date, or a garbled one: today\'s, as before', () {
+      final now = DateTime.utc(2026, 11, 30, 18);
+      final want = DateTime.utc(2026, 11, 30, 21, 10);
+      expect(scheduleMomentUtc(const {}, 23 * 3600 + 10 * 60, now), want);
+      expect(scheduleMomentUtc(day('soon'), 23 * 3600 + 10 * 60, now), want);
+      expect(scheduleMomentUtc(day('2026-13-45'), 23 * 3600 + 10 * 60, now), want);
+      expect(scheduleMomentUtc(day('2026-02-30'), 23 * 3600 + 10 * 60, now), want);
+    });
+
+    test('the night the clocks go back (Sun 2026-10-25, 04:00 EEST to 03:00 EET)', () {
+      final now = DateTime.utc(2026, 10, 24, 21, 40); // 00:40 Athens (EEST) on the 25th
+      // Saturday\'s schedule, run at 24:30: 00:30 EEST, 10 minutes ago.
+      expect(scheduleMomentUtc(day('2026-10-24'), 24 * 3600 + 30 * 60, now), DateTime.utc(2026, 10, 24, 21, 30));
+      // Sunday\'s schedule, run at 26:00: 02:00 on the 26th, after the change: EET.
+      expect(scheduleMomentUtc(day('2026-10-25'), 26 * 3600, now), DateTime.utc(2026, 10, 26, 0));
+    });
+  });
 }

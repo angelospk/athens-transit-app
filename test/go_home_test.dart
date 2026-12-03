@@ -43,36 +43,31 @@ void main() {
 
   test('the last runs home, the one that goes first on top; a line without a timetable is left out', () {
     final b = homeBoards(ix, from, home);
-    final last = lastHome(b, {'040': sched(['22:00', '24:40']), '209': sched(['21:00', '23:10'])}, {'040': line('040'), '209': line('209')});
+    final now = DateTime.utc(2026, 10, 29, 19); // 21:00 Athens
+    final last = lastHome(b, {'040': sched(['22:00', '24:40']), '209': sched(['21:00', '23:10'])}, {'040': line('040'), '209': line('209')}, now: now);
     expect(last.map((x) => (x.line, x.atS)), [('209', 23 * 3600 + 10 * 60), ('040', 24 * 3600 + 40 * 60)]);
-    expect(lastHome(b, {'040': sched(['22:00'])}, {'040': line('040'), '209': line('209')}).map((x) => x.line), ['040']);
+    expect(lastHome(b, {'040': sched(['22:00'])}, {'040': line('040'), '209': line('209')}, now: now).map((x) => x.line), ['040']);
   });
 
   test('already home: no ways', () {
     expect(homeBoards(ix, home, home), isEmpty);
   });
 
-  test('after midnight the night\'s last runs are still today\'s: now runs past 24 h until 04:00', () {
-    // 2026-10-29 22:50 UTC = 00:50 Athens (EET, +2) on the 30th.
-    expect(serviceNowS(DateTime.utc(2026, 10, 29, 22, 50)), 24 * 3600 + 50 * 60);
-    // 12:00 UTC = 14:00 Athens.
-    expect(serviceNowS(DateTime.utc(2026, 10, 30, 12)), 14 * 3600);
-  });
-
-  test('the timetable day turns at 04:00 Athens, not at midnight', () {
-    // 00:50 Athens on the 30th is still the 29th's day; 04:10 is the 30th's.
-    expect(serviceDay(DateTime.utc(2026, 10, 29, 22, 50)), DateTime.utc(2026, 10, 29));
-    expect(serviceDay(DateTime.utc(2026, 10, 30, 2, 10)), DateTime.utc(2026, 10, 30));
-    // The night the clocks go forward: 01:10 UTC is 04:10 Athens (EEST), already the 29th's day.
-    expect(serviceDay(DateTime.utc(2026, 3, 29, 1, 10)), DateTime.utc(2026, 3, 29));
-    // The night they go back, 03:10 Athens comes twice (00:10 and 01:10 UTC): both the 24th's day.
-    expect(serviceDay(DateTime.utc(2026, 10, 25, 0, 10)), DateTime.utc(2026, 10, 24));
-    expect(serviceDay(DateTime.utc(2026, 10, 25, 1, 10)), DateTime.utc(2026, 10, 24));
-  });
-
-  test('a last run as a moment for the widget: «24:40» is 00:40 the next morning, asked before or after midnight', () {
-    final want = DateTime.utc(2026, 10, 29, 22, 40); // 00:40 Athens on the 30th (EET)
-    expect(serviceMoment(24 * 3600 + 40 * 60, DateTime.utc(2026, 10, 29, 19)), want); // asked at 21:00
-    expect(serviceMoment(24 * 3600 + 40 * 60, DateTime.utc(2026, 10, 29, 22, 10)), want); // at 00:10
+  test('the last run as a moment, from the schedule\'s own day: at 00:10 the new day\'s «24:40» is tomorrow\'s 00:40', () {
+    final b = homeBoards(ix, from, home);
+    final now = DateTime.utc(2026, 11, 30, 22, 10); // 00:10 Athens on 2026-12-01
+    Map<String, dynamic> dated(String date) => {'date': date, ...sched(['22:00', '24:40'])};
+    final st = {'040': line('040'), '209': line('209')};
+    // What the backend serves after midnight: the new day.
+    final fresh = lastHome(b, {'040': dated('2026-12-01')}, st, now: now);
+    expect(fresh.single.at, DateTime.utc(2026, 12, 1, 22, 40)); // Wed 00:40 Athens
+    // A copy cached before midnight: still yesterday's, its 24:40 is 00:40 tonight.
+    final stale = lastHome(b, {'040': dated('2026-11-30')}, st, now: now);
+    expect(stale.single.at, DateTime.utc(2026, 11, 30, 22, 40));
+    expect(stale.single.atS, 24 * 3600 + 40 * 60);
+    // Two lines, one cached copy of yesterday (24:40 = 00:40 tonight) and one new (23:10 = tomorrow evening):
+    // the earliest moment first, though its seconds are the larger.
+    final mixed = lastHome(b, {'040': dated('2026-11-30'), '209': {'date': '2026-12-01', ...sched(['21:00', '23:10'])}}, st, now: now);
+    expect(mixed.map((x) => x.line), ['040', '209']);
   });
 }

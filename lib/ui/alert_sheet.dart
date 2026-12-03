@@ -56,7 +56,7 @@ Future<({bool ok, String msg})> remindLast(BuildContext context,
     final sched = await d.api.lineSchedule(line);
     final r = sched == null ? null : lastRun(sched, st, variantId, i);
     if (r == null) return no(s.alertNoSchedule(line));
-    final at = athensDayUtc(now, r.atStopS);
+    final at = scheduleMomentUtc(sched!, r.atStopS, now);
     if (at.isBefore(now)) return no(s.alertLastGone(line, dayClock(r.atStopS)));
     if (!context.mounted || !await AlertService.ensurePermissions(context)) {
       return no(s.commonNoNotificationPermission);
