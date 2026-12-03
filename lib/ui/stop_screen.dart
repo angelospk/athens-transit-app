@@ -15,6 +15,7 @@ import '../data/live.dart';
 import '../data/stopfix_store.dart';
 import '../data/store.dart';
 import '../l10n/l10n.dart';
+import 'alert_sheet.dart';
 import 'lines_picker.dart';
 import 'theme.dart';
 import 'map_sel.dart';
@@ -205,11 +206,19 @@ class _StopPanelState extends State<StopPanel> {
     return out;
   }
 
-  // A row's mark while an alert for its line at this stop is set. The alert itself is set on the bus card.
-  Widget? _bell(BuildContext context, StopRef s, Arrival a) {
+  // The row's bell: outlined with no alert for its line at this stop, filled with one. It opens the alert sheet
+  // of this arrival (as the line card's stop box does).
+  Widget _bell(BuildContext context, StopRef s, Arrival a) {
     final d = Deps.of(context);
-    if (!hasAlert(d.store.rules, a.line, s.name, d.live.nowS, city: d.store.city.id)) return null;
-    return Icon(Icons.notifications_active, size: 18, color: context.tones.ink, semanticLabel: context.l10n.stopBellOn(a.line));
+    final on = hasAlert(d.store.rules, a.line, s.name, d.live.nowS, city: d.store.city.id);
+    return IconButton(
+      tooltip: on ? context.l10n.stopBellOn(a.line) : context.l10n.stopBellOff(a.line),
+      visualDensity: VisualDensity.compact,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+      icon: Icon(on ? Icons.notifications_active : Icons.notifications_outlined, size: 22, color: on ? context.tones.ink : context.tones.muted),
+      onPressed: () => showAlertSheet(context, stop: s, arrival: a),
+    );
   }
 
   @override
