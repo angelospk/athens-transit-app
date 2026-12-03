@@ -199,7 +199,8 @@ Object? reopenedState(BuildContext context) =>
 Future<void> openPage(String title, Widget body) =>
     navKey.currentState?.push(MaterialPageRoute<void>(
       settings: RouteSettings(name: title),
-      builder: (_) => Scaffold(appBar: AppBar(title: Text(title)), body: body),
+      // The Android navigation bar (3 buttons or gestures) and the iPhone home indicator lie over the page's foot.
+      builder: (_) => Scaffold(appBar: AppBar(title: Text(title)), body: SafeArea(top: false, child: body)),
     )) ??
     Future.value();
 
