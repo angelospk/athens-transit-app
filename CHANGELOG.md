@@ -5,8 +5,47 @@ Backend and API changes: [staseis-rt CHANGELOG](https://github.com/angelospk/sta
 Detail per task and what was checked: [docs/PLAN-2026-10-28.md](docs/PLAN-2026-10-28.md),
 [docs/QA-2026-10-28.md](docs/QA-2026-10-28.md). Manual test list: [docs/TEST-CHECKLIST.md](docs/TEST-CHECKLIST.md).
 
-## Unreleased
+## Unreleased (v0.4.0, waiting on the phone test #64)
 
+The app is now called «Στάσεις» (`gr.staseis.app`). It installs as a new app next to v0.3.0.
+
+### Cities
+- 30 cities. Athens; Thessaloniki (stops, live buses, cards, search, planner, stop alerts and
+  statistics); and the 28 citybus.gr cities (Πάτρα, Ηράκλειο, Λάρισα, Βόλος, …). «Πόλη» in the
+  menu has a search, a service tag and a note for cities that send timetables only.
+- Location works in any of these cities. Outside all of them, the map shows your dot and a message.
+- «Δημοτικά»: municipal lines in search, on the map and with their timetables.
+
+### Stop and bus
+- From a stop to its bus in 2 taps. The bus card has one main button. Stop rows show only the
+  minutes. A starred line comes first on every stop card.
+- Stops say which way they go («↗ προς …»). The stop card names the stop across the road.
+- Live levels: a coloured ring round each bus and a yellow or red halo on slow parts of the open
+  line. The quality pill on the line card opens the last 7 days.
+- Stop and line names have their Greek accents back.
+
+### Trips and alerts
+- Planner: timed trips from the backend, with the trip drawn on the map («Δες τη διαδρομή στον
+  χάρτη»). Line directions are named by their terminus.
+- One notification for the first bus, unless you turn on «Για κάθε λεωφορείο».
+- The last-bus reminder after midnight counts from the timetable's own day (#24).
+- iPhone: ride alerts keep working with the phone locked and show a Live Activity. Swiping the app
+  away ends it.
+
+### Offline
+- On Wi-Fi the app stores the timetables of your lines and the map of your city. Without a network
+  you see times with «~» and one line at the bottom of the screen.
+
+### Watches
+- Wear OS and Apple Watch apps. They also work without the phone: search, favourites, lines, city.
+
+### Other
+- English, following the phone's language.
+- A welcome with four cards, and «Πώς δουλεύει» in the menu.
+- «Λάθος θέση στάσης;»: mark on the map where the stop's pole really stands.
+- About page (version, terms, privacy policy, licenses). «Διαγραφή όλων των δεδομένων» in Settings.
+- New app icon, live times on a dark plate with amber digits, design tokens shared with the web.
+- Fixed: the keyboard now closes on a tap outside the search. Pages end above the navigation bar.
 - The backend repo is now `staseis-rt`. The static map data moved with it to
   `angelospk.github.io/staseis-rt/static/v1` (GitHub Pages does not redirect), so v0.3.0 and older
   lose their static data: install this version.
