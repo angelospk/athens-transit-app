@@ -2748,7 +2748,7 @@
   "@qualityWaitTitle": {
     "description": "Quality detail of a frequent line: chart title."
   },
-  "qualityWaitNote": "Διακεκομμένη: η αναμονή αν τα λεωφορεία έρχονταν ομοιόμορφα (μισό headway).",
+  "qualityWaitNote": "Διακεκομμένη: η αναμονή αν τα λεωφορεία έρχονταν ομοιόμορφα (το μισό του μεσοδιαστήματος).",
   "@qualityWaitNote": {
     "description": "Quality detail of a frequent line: what the dashed line is."
   },

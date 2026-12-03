@@ -692,7 +692,7 @@
   "qualityOtpHead": "{word}, departure from the start ({measured} runs)",
   "qualityKeyEarly": "early {n}",
   "qualityKeyOnTime": "on time {n}",
-  "qualityKeyLate": "later {n}",
+  "qualityKeyLate": "late {n}",
   "qualityOtpTitle": "On time, last 7 days",
   "qualityOtpNote": "“On time”: {window} against the timetable. A run that leaves earlier counts as off, because a rider who comes on time misses it. Dashed: 80%.",
   "qualityWindowEarly": "from {early}′ early to {late}′ late",
