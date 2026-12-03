@@ -2866,7 +2866,7 @@ abstract class AppLocalizations {
   /// No description provided for @menuUpdatesSoon.
   ///
   /// In el, this message translates to:
-  /// **'Εδώ θα βλέπεις τις ανακοινώσεις του ΟΑΣΑ: απεργίες, αλλαγές γραμμών. Έρχεται σύντομα.'**
+  /// **'Εδώ θα βλέπεις τις ανακοινώσεις του φορέα της πόλης: απεργίες, αλλαγές γραμμών. Έρχεται σύντομα.'**
   String get menuUpdatesSoon;
 
   /// No description provided for @menuPlaceAdd.

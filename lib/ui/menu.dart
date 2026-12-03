@@ -63,7 +63,7 @@ class AppMenu extends StatelessWidget {
           // statistics (not in the timetable-only cities).
           if (city.plan) item(Icons.directions, l.menuPlanner, () => go(l.menuPlanner, const PlannerScreen())),
           item(Icons.format_list_bulleted, l.menuLines, () => go(l.menuLines, const LinesScreen())),
-          if (city == City.athens) item(Icons.campaign_outlined, l.menuUpdates, () => go(l.menuUpdates, const _Updates())),
+          item(Icons.campaign_outlined, l.menuUpdates, () => go(l.menuUpdates, const _Updates())),
           if (city.alerts) item(Icons.notifications_outlined, l.menuAlerts, () => go(l.menuAlerts, const RulesScreen())),
           item(Icons.place_outlined, l.menuPlaces, () => go(l.menuPlaces, const PlacesScreen())),
           // Home-screen widgets exist only on Android.

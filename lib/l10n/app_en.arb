@@ -460,7 +460,7 @@
   "menuCityBuses": "buses",
   "menuLinesError": "Couldn’t load. Try again",
   "menuLinesHint": "Line number or name",
-  "menuUpdatesSoon": "OASA’s announcements will show here: strikes, route changes. Coming soon.",
+  "menuUpdatesSoon": "The city’s transit operator’s announcements will show here: strikes, route changes. Coming soon.",
   "menuPlaceAdd": "Add an address or area",
   "menuPlaceApprox": "approximate",
   "menuOtherPlace": "Another place",

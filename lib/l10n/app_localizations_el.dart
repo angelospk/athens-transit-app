@@ -1795,7 +1795,7 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get menuUpdatesSoon =>
-      'Εδώ θα βλέπεις τις ανακοινώσεις του ΟΑΣΑ: απεργίες, αλλαγές γραμμών. Έρχεται σύντομα.';
+      'Εδώ θα βλέπεις τις ανακοινώσεις του φορέα της πόλης: απεργίες, αλλαγές γραμμών. Έρχεται σύντομα.';
 
   @override
   String get menuPlaceAdd => 'Πρόσθεσε διεύθυνση ή περιοχή';

@@ -38,8 +38,8 @@ void main() {
     });
   }
 
-  // Thessaloniki (app#18): buses only, so no OASA notices or home widgets; stop alerts and statistics are in.
-  testWidgets('the menu names the city; Thessaloniki has only what it can show', (tester) async {
+  // Every city has the same menu; the planner is the backend's (plan), and «Γυρνάς σπίτι» is Athens's.
+  testWidgets('the menu names the city; every city has the same items', (tester) async {
     await _menu(tester);
     expect(find.text('Αθήνα'), findsOneWidget);
     for (final x in ['Διαδρομή', 'Ενημερώσεις', 'Ειδοποιήσεις', 'Στατιστικά']) {
@@ -49,11 +49,8 @@ void main() {
     expect(find.text('Θεσσαλονίκη'), findsOneWidget);
     expect(find.text('Γραμμές'), findsOneWidget);
     expect(find.text('Διαδρομή'), findsOneWidget); // the planner: the backend plans Thessaloniki (staseis-rt#197)
-    for (final x in ['Ειδοποιήσεις', 'Στατιστικά']) {
+    for (final x in ['Ειδοποιήσεις', 'Στατιστικά', 'Ενημερώσεις', 'Widgets']) {
       expect(find.text(x), findsOneWidget, reason: x);
-    }
-    for (final x in ['Ενημερώσεις', 'Widgets']) {
-      expect(find.text(x), findsNothing, reason: x);
     }
   });
 
@@ -86,10 +83,8 @@ void main() {
     await _menu(tester, city: City.byId('patras'));
     expect(find.text('Πάτρα'), findsOneWidget);
     expect(find.text('Γραμμές'), findsOneWidget);
-    for (final x in ['Διαδρομή', 'Ενημερώσεις', 'Widgets']) {
-      expect(find.text(x), findsNothing, reason: x);
-    }
-    for (final x in ['Ειδοποιήσεις', 'Στατιστικά']) {
+    expect(find.text('Διαδρομή'), findsNothing); // the planner of a citybus city comes with its backend
+    for (final x in ['Ειδοποιήσεις', 'Στατιστικά', 'Ενημερώσεις', 'Widgets']) {
       expect(find.text(x), findsOneWidget, reason: x);
     }
   });

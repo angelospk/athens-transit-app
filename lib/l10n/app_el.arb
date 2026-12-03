@@ -1721,7 +1721,7 @@
     "description": "A button: the list of lines failed to load."
   },
   "menuLinesHint": "Αριθμός ή όνομα γραμμής",
-  "menuUpdatesSoon": "Εδώ θα βλέπεις τις ανακοινώσεις του ΟΑΣΑ: απεργίες, αλλαγές γραμμών. Έρχεται σύντομα.",
+  "menuUpdatesSoon": "Εδώ θα βλέπεις τις ανακοινώσεις του φορέα της πόλης: απεργίες, αλλαγές γραμμών. Έρχεται σύντομα.",
   "menuPlaceAdd": "Πρόσθεσε διεύθυνση ή περιοχή",
   "menuPlaceApprox": "περίπου",
   "@menuPlaceApprox": {

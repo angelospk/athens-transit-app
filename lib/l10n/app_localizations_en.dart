@@ -1770,7 +1770,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get menuUpdatesSoon =>
-      'OASA’s announcements will show here: strikes, route changes. Coming soon.';
+      'The city’s transit operator’s announcements will show here: strikes, route changes. Coming soon.';
 
   @override
   String get menuPlaceAdd => 'Add an address or area';
