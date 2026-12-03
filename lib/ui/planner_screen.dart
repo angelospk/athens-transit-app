@@ -215,14 +215,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
                   if (got != null && mounted) setState(() => _at = got);
                 },
               ),
-              if (rail)
-                FilterChip(
-                  avatar: const Icon(Icons.subway_outlined, size: 18),
-                  label: Text(context.l10n.plannerWithMetro),
-                  selected: _metro,
-                  showCheckmark: false,
-                  onSelected: (v) => setState(() => _metro = v),
-                ),
+              if (rail) _metroChip(ix, from, to),
             ],
           ),
           const SizedBox(height: 8),
@@ -257,6 +250,30 @@ class _PlannerScreenState extends State<PlannerScreen> {
         ],
       ),
     );
+  }
+
+  // While the backend's timed trips show, «Με μετρό» changes nothing (they hold the metro already): no chip.
+  // It stays with no timed trips (offline, another city, a failed request).
+  Widget _metroChip(TripIndex? ix, _End? from, _End? to) {
+    final chip = FilterChip(
+      avatar: const Icon(Icons.subway_outlined, size: 18),
+      label: Text(context.l10n.plannerWithMetro),
+      selected: _metro,
+      showCheckmark: false,
+      onSelected: (v) => setState(() => _metro = v),
+    );
+    final f = ix != null && from != null && to != null ? _timedFor(from, to) : null;
+    if (f == null) return chip;
+    return FutureBuilder<PlanResponse?>(
+      future: f,
+      builder: (context, snap) => snap.connectionState == ConnectionState.done && _upcoming(snap.data).isNotEmpty ? const SizedBox.shrink() : chip,
+    );
+  }
+
+  // The timed trips still to leave (one gone a minute ago still shows).
+  List<Itinerary> _upcoming(PlanResponse? r) {
+    final nowS = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    return [for (final it in r?.itineraries ?? const <Itinerary>[]) if (it.departAt > nowS - 60) it];
   }
 
   Widget _endTile(Tones t, IconData icon, String label, String value, VoidCallback onTap) => InkWell(
@@ -339,7 +356,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
       builder: (context, snap) {
         final r = snap.data;
         final nowS = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-        final its = [for (final it in r?.itineraries ?? const <Itinerary>[]) if (it.departAt > nowS - 60) it];
+        final its = _upcoming(r);
         if (snap.connectionState != ConnectionState.done) {
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Padding(
