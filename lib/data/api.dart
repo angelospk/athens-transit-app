@@ -27,9 +27,9 @@ export '../core/city.dart' show apiBase, staticBase, tripsUrl;
 
 const metroUrl = 'https://bus.haroldpoi.dev/metro.json'; // metro, ISAP, tram: STASY GTFS + OSM tracks
 const statsBase = 'https://raw.githubusercontent.com/angelospk/staseis-rt/stats/v1';
-// A folder per city on the stats branch (the web's STATS_DIRS): Athens in v1 itself.
-const _statsDirs = {'athens': '', 'thessaloniki': '/thessaloniki'};
-String statsBaseOf(City c) => '$statsBase${_statsDirs[c.id] ?? ''}';
+// A folder per city on the stats branch (the web's STATS_DIRS): Athens in v1 itself, every other city in
+// v1/<city id> (Thessaloniki, and the citybus.gr cities by slug: v1/patras).
+String statsBaseOf(City c) => c == City.athens ? statsBase : '$statsBase/${c.id}';
 const railUrl = 'https://railway.gov.gr/api/public'; // suburban rail boards (docs/research/rail-data.md)
 // The web's feedback endpoint (athens-transit-map docs/feedback/Code.gs: a Google Apps Script that writes a
 // Sheet row). Public: the web's bundle carries it too. App reports come without the web's bot check.
@@ -71,6 +71,10 @@ class Api {
   String _key(String key) => city == City.athens ? key : '${city.id}_$key';
 
   Future<void> clearCache() => _cache.clear();
+
+  // A citybus.gr day file names its lines with the city code in front («pat:101»); the app's line ids are
+  // «101» (as Athens's «040»), so the prefix is cut once, where the file comes in.
+  Object? _own(Object? j) => city.code == null ? j : stripLinePrefix(j, '${city.code}:');
 
   /// Feedback to the web's Apps Script. It answers a POST with a redirect to its reply (Dart does not follow
   /// it for a POST): the reply must say {ok: true}. false on any failure.
@@ -154,7 +158,7 @@ class Api {
       raw = await _cache.read(_key('stats'));
       if (raw == null) rethrow;
     }
-    final j = raw as Map<String, dynamic>;
+    final j = _own(raw) as Map<String, dynamic>;
     if (j['version'] != 1 || (j['hours'] as List?)?.length != 24) throw const FormatException('stats: unknown format');
     return DayStats.fromJson(j);
   }
@@ -187,7 +191,7 @@ class Api {
       }
     }
     if (j is! Map<String, dynamic> || !validDay(j, date)) return null;
-    final d = DayStats.fromJson(j);
+    final d = DayStats.fromJson(_own(j) as Map<String, dynamic>);
     return complete(d) ? d : null;
   }
 
@@ -216,7 +220,7 @@ class Api {
     final day = await _once(key, () async {
         try {
           final j = await _get('${statsBaseOf(city)}/days/$date.json');
-          return j is Map<String, dynamic> && j['version'] == 1 && j['date'] == date ? j : null;
+          return j is Map<String, dynamic> && j['version'] == 1 && j['date'] == date ? _own(j) as Map<String, dynamic> : null;
         } on ApiError catch (e) {
           if (e.status == 404) return null;
           rethrow;
