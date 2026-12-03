@@ -98,4 +98,25 @@ void main() {
       expect(lineQuality(day, '101', 1)!.kind, QualityKind.otp);
     });
   });
+
+  test('the live levels of a line are asked under the city\'s own id prefix', () async {
+    final asked = <String>[];
+    Api api(City c) => Api(
+          city: c,
+          client: MockClient((r) async {
+            asked.add(r.url.toString());
+            return http.Response('{"vehicles":[]}', 200, headers: {'content-type': 'application/json'});
+          }),
+          cache: DiskCache(dir: Directory.systemTemp.createTempSync()),
+        );
+    expect([City.athens.ns, City.thessaloniki.ns, City.patras.ns], ['oasa', 'oasa', 'pat']);
+    await api(City.patras).lineQualityRaw('101');
+    await api(City.athens).lineQualityRaw('040');
+    await api(City.thessaloniki).lineQualityRaw('10');
+    expect(asked, [
+      'https://staseis-rt.haroldpoi.dev/pat/v2/lines/pat%3A101/vehicles',
+      'https://transit.haroldpoi.dev/v2/lines/oasa%3A040/vehicles',
+      'https://transit-thess.haroldpoi.dev/v2/lines/oasa%3A10/vehicles',
+    ]);
+  });
 }
