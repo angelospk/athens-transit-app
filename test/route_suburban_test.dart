@@ -2,7 +2,6 @@
 import 'package:athens_transit/core/models.dart';
 import 'package:athens_transit/core/plan.dart';
 import 'package:athens_transit/core/route_steps.dart';
-import 'package:athens_transit/data/api.dart';
 import 'package:athens_transit/ui/route_screen.dart';
 import 'package:athens_transit/ui/theme.dart';
 import 'package:athens_transit/l10n/l10n.dart';
