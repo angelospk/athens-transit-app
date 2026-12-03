@@ -655,24 +655,27 @@ class AppLocalizationsEl extends AppLocalizations {
       'Οι ώρες είναι από την αφετηρία που γράφει ο δήμος, όχι από αυτή τη στάση.';
 
   @override
-  String get helpDelayUpTo2 => 'έως 2′ ή νωρίτερα';
-
-  @override
-  String get helpDelayOver10 => 'πάνω από 10′';
-
-  @override
-  String get helpDelayNoTrip => 'χωρίς δρομολόγιο';
-
-  @override
-  String get helpDelayTitle => 'Καθυστέρηση από το πρόγραμμα';
-
-  @override
   String get helpBus =>
-      'Λεωφορείο. Το χρώμα του δείχνει πόσο αργεί σε σχέση με το πρόγραμμα.';
+      'Λεωφορείο. Πάτημα: ολόκληρη η γραμμή του, με το περίγραμμα σε κάθε όχημα.';
 
   @override
-  String get helpMyBus =>
-      'Λεωφορείο μιας από τις γραμμές σου: έχει το χρώμα της γραμμής, και το δαχτυλίδι γύρω του δείχνει την καθυστέρηση.';
+  String get helpLevelBus =>
+      'Όχημα της γραμμής που άνοιξες ή μιας από τις γραμμές σου: έχει το χρώμα της γραμμής. Το περίγραμμα το συγκρίνει με το συνηθισμένο αυτής της ώρας: πράσινο κανονικά, κίτρινο λίγο χειρότερα, κόκκινο πολύ χειρότερα, γκρι άγνωστο. Συχνή γραμμή: η απόσταση από το προηγούμενο όχημα· αραιή: η καθυστέρηση.';
+
+  @override
+  String get levelLegendTitle => 'Σε σύγκριση με το συνηθισμένο';
+
+  @override
+  String get levelLegendNormal => 'κανονικά';
+
+  @override
+  String get levelLegendWorse => 'λίγο χειρότερα';
+
+  @override
+  String get levelLegendMuchWorse => 'πολύ χειρότερα';
+
+  @override
+  String get levelLegendUnknown => 'άγνωστο';
 
   @override
   String get helpDirection =>
@@ -689,6 +692,10 @@ class AppLocalizationsEl extends AppLocalizations {
   @override
   String get helpRoute =>
       'Η διαδρομή, με βέλη προς τα πού πηγαίνει. Κάθε κατεύθυνση έχει τη δική της λωρίδα.';
+
+  @override
+  String get helpSlowRoute =>
+      'Κίτρινο περίγραμμα στη διαδρομή: κίνηση πιο αργή από συνήθως· κόκκινο: πολύ πιο αργή. Πάτημα: η ταχύτητα.';
 
   @override
   String get helpStop => 'Στάση. Πάτα τη για να δεις τι έρχεται.';
@@ -1874,7 +1881,7 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get welcomeHomeBody =>
-      'Κάθε λεωφορείο της πόλης στον χάρτη, ζωντανά. Το χρώμα του δείχνει αν αργεί σε σχέση με το πρόγραμμα.';
+      'Κάθε λεωφορείο της πόλης στον χάρτη, ζωντανά. Άνοιξε ή κράτα μια γραμμή: το περίγραμμα στα οχήματά της τα συγκρίνει με το συνηθισμένο.';
 
   @override
   String get welcomeStopTitle => 'Στάσεις και αγαπημένα';

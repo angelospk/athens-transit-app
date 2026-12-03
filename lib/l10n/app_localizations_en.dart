@@ -652,24 +652,27 @@ class AppLocalizationsEn extends AppLocalizations {
       'The times are from the first stop the municipality gives, not from this stop.';
 
   @override
-  String get helpDelayUpTo2 => 'up to 2′ or early';
-
-  @override
-  String get helpDelayOver10 => 'over 10′';
-
-  @override
-  String get helpDelayNoTrip => 'no scheduled trip';
-
-  @override
-  String get helpDelayTitle => 'Delay against the timetable';
-
-  @override
   String get helpBus =>
-      'A bus. Its colour shows how late it is against the timetable.';
+      'A bus. Tap it to open its whole line, with a ring round every vehicle.';
 
   @override
-  String get helpMyBus =>
-      'A bus on one of your lines: it has the line’s colour, and the ring around it shows the delay.';
+  String get helpLevelBus =>
+      'A vehicle of the line you opened or of one of your lines: it has the line’s colour. The ring round it compares it with the usual service at this hour: green is normal, yellow a little worse, red much worse, grey unknown. On a frequent line it shows the gap to the vehicle ahead; on a sparse one, the delay.';
+
+  @override
+  String get levelLegendTitle => 'Compared with the usual';
+
+  @override
+  String get levelLegendNormal => 'normal';
+
+  @override
+  String get levelLegendWorse => 'a little worse';
+
+  @override
+  String get levelLegendMuchWorse => 'much worse';
+
+  @override
+  String get levelLegendUnknown => 'unknown';
 
   @override
   String get helpDirection =>
@@ -685,6 +688,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get helpRoute =>
       'The route, with arrows showing the way it goes. Each direction has its own lane.';
+
+  @override
+  String get helpSlowRoute =>
+      'Yellow glow on the route: traffic slower than usual; red: much slower. Tap it to see the speeds.';
 
   @override
   String get helpStop => 'A stop. Tap it to see what’s coming.';
@@ -1853,7 +1860,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get welcomeHomeBody =>
-      'Every bus in the city on the map, live. Its colour shows whether it’s running late against the timetable.';
+      'Every bus in the city on the map, live. Open a line or save it: a ring round its buses compares them with the usual service.';
 
   @override
   String get welcomeStopTitle => 'Stops and favourites';
