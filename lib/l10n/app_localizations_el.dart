@@ -2453,6 +2453,9 @@ class AppLocalizationsEl extends AppLocalizations {
   String get serviceOffline => 'χωρίς σήμα';
 
   @override
+  String get serviceLiveStale => 'Δεν ενημερώνεται · άνοιξε τις Στάσεις';
+
+  @override
   String get serviceStop => 'Σταμάτα';
 
   @override

@@ -1,7 +1,8 @@
 // The bus's live card: an ongoing notification with the bus's progress to the stop. On Android 16 it
 // asks to be a Live Update (the chip in the status bar and the top of the lock screen); elsewhere it is
 // a normal ongoing notification with a progress bar. It replaces the notification with the same id, so
-// it can stand in for a foreground service's notification.
+// it can stand in for a foreground service's notification. On iOS 16.2+ it is a Live Activity (lock
+// screen and Dynamic Island, ios/StaseisLive); there the end button and taps are not wired yet.
 
 import 'package:flutter/services.dart';
 
@@ -19,16 +20,27 @@ class LiveCard {
     int progress = -1,
     String? chip,
     String? endLabel, // null: the plugin's own «Σταμάτα» / "Stop" in the device's language
+    String? stale, // iOS: the line shown when the app stopped updating the card (the minutes are hidden then)
     String ruleId = '',
     String? open,
   }) async {
     try {
       await _ch.invokeMethod('show', {
         'id': id, 'title': title, 'text': text, 'sub': sub, 'progress': progress, 'chip': chip, 'endLabel': endLabel,
-        'ruleId': ruleId, 'open': open,
+        'stale': stale, 'ruleId': ruleId, 'open': open,
       });
     } on MissingPluginException {
       // No native side (iOS): no card.
+    }
+  }
+
+  /// iOS: end the Live Activity (the rules stopped, or the app cannot keep it current). Android drops
+  /// the card with the service's notification, so it has no native side for this.
+  static Future<void> end() async {
+    try {
+      await _ch.invokeMethod('end');
+    } on MissingPluginException {
+      // No Live Activity on this platform.
     }
   }
 

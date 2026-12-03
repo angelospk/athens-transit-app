@@ -1,0 +1,145 @@
+// The bus's Live Activity: lock screen and Dynamic Island. It draws the strings the rule service makes
+// for the Android live card (lib/background/service.dart, _updateLive): the title ("040 · Πανεπιστήμιο σε
+// 3′"), the line under it ("φτάνει 8:56 · 2 στάσεις · στην ώρα του"), the bar to the stop and the minutes.
+// It has no network and no text of its own: the app sends everything, in the user's language.
+
+import ActivityKit
+import SwiftUI
+import WidgetKit
+
+@main
+struct StaseisLiveBundle: WidgetBundle {
+    var body: some Widget {
+        LiveCardWidget()
+    }
+}
+
+/// The app's accent (lib/ui/theme.dart): deep blue in light mode, light blue in dark mode.
+private let accent = Color(UIColor { $0.userInterfaceStyle == .dark
+    ? UIColor(red: 0x8A / 255, green: 0xB4 / 255, blue: 0xF8 / 255, alpha: 1)
+    : UIColor(red: 0x1A / 255, green: 0x56 / 255, blue: 0xC4 / 255, alpha: 1) })
+
+private let warn = Color(red: 1.0, green: 0.698, blue: 0.361) // the app's late colour
+
+struct LiveCardWidget: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: LiveCardAttributes.self) { context in
+            LockScreenCard(state: context.state.shown(stale: context.isStale), stale: context.isStale)
+                .padding(16)
+                .activitySystemActionForegroundColor(accent)
+        } dynamicIsland: { context in
+            let s = context.state.shown(stale: context.isStale)
+            return DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    BusMark(size: 36).padding(.leading, 4)
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    if let chip = s.chip { Minutes(chip: chip, font: .title2) }
+                }
+                DynamicIslandExpandedRegion(.center) {
+                    Text(s.title).font(.headline).lineLimit(1)
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(s.text).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                        if let note = s.note { Text(note).font(.caption).foregroundStyle(warn).lineLimit(1) }
+                        if s.progress >= 0 { Bar(progress: s.progress) }
+                    }
+                }
+            } compactLeading: {
+                Image(systemName: "bus.fill").foregroundStyle(accent)
+            } compactTrailing: {
+                if let chip = s.chip {
+                    Minutes(chip: chip, font: .body)
+                } else if context.isStale {
+                    Image(systemName: "exclamationmark.arrow.circlepath").foregroundStyle(warn)
+                }
+            } minimal: {
+                if let chip = s.chip {
+                    Minutes(chip: chip, font: .caption)
+                } else if context.isStale {
+                    Image(systemName: "exclamationmark.arrow.circlepath").foregroundStyle(warn)
+                } else {
+                    Image(systemName: "bus.fill").foregroundStyle(accent)
+                }
+            }
+        }
+    }
+}
+
+extension LiveCardAttributes.ContentState {
+    /// The service sends "live" when the data is current and a sentence when it is not (offline).
+    var note: String? {
+        guard let sub, !sub.isEmpty, sub != "live" else { return nil }
+        return sub
+    }
+
+    /// What to draw. Old data (the app stopped updating: killed, or suspended without the trip stream)
+    /// keeps the line and stop but drops every estimate: the minutes, the bar, and the time line, which
+    /// gives way to the service's "not updating, open the app".
+    func shown(stale: Bool) -> Self {
+        guard stale else { return self }
+        var s = self
+        s.title = title.components(separatedBy: " · ").first ?? title // "040 · Πανεπιστήμιο σε 3′" → "040"
+        s.text = self.stale ?? text
+        s.sub = nil
+        s.progress = -1
+        s.chip = nil
+        return s
+    }
+}
+
+private struct LockScreenCard: View {
+    let state: LiveCardAttributes.ContentState
+    let stale: Bool
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 12) {
+            BusMark(size: 40)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(state.title).font(.headline).lineLimit(1)
+                Text(state.text).font(.subheadline).foregroundStyle(stale ? warn : .secondary).lineLimit(2)
+                if let note = state.note { Text(note).font(.caption).foregroundStyle(warn).lineLimit(1) }
+                if state.progress >= 0 { Bar(progress: state.progress).padding(.top, 4) }
+            }
+            Spacer(minLength: 0)
+            if let chip = state.chip { Minutes(chip: chip, font: .title) }
+        }
+    }
+}
+
+private struct BusMark: View {
+    let size: CGFloat
+
+    var body: some View {
+        Image(systemName: "bus.fill")
+            .font(.system(size: size * 0.48, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .background(RoundedRectangle(cornerRadius: size * 0.28, style: .continuous).fill(accent))
+            .accessibilityHidden(true)
+    }
+}
+
+/// The minutes to the stop (never drawn from old data: see `shown`).
+private struct Minutes: View {
+    let chip: String
+    let font: Font
+
+    var body: some View {
+        Text(chip)
+            .font(font.weight(.bold).monospacedDigit())
+            .foregroundStyle(accent)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+    }
+}
+
+private struct Bar: View {
+    let progress: Int
+
+    var body: some View {
+        ProgressView(value: Double(min(max(progress, 0), 100)), total: 100)
+            .tint(accent)
+    }
+}

@@ -2385,6 +2385,10 @@
   "@serviceOffline": {
     "description": "Live card subtitle when the phone has no network"
   },
+  "serviceLiveStale": "Δεν ενημερώνεται · άνοιξε τις Στάσεις",
+  "@serviceLiveStale": {
+    "description": "iPhone Live Activity when the app stopped updating it: the minutes are hidden"
+  },
   "serviceStop": "Σταμάτα",
   "@serviceStop": {
     "description": "Live card button: stop this alert for today"

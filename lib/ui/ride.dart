@@ -2,7 +2,10 @@
 // ("Κατέβα στην επόμενη"). A one-off rule for this bus only, watched by the background service as any
 // alert, so it works with the screen off and without a network for a while (offline estimate).
 
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 
 import '../background/service.dart';
 import '../core/eta.dart';
@@ -92,6 +95,12 @@ Future<void> showRide(BuildContext context, {required String line, required Line
     ),
   );
   if (k == null || !context.mounted) return;
+  // iPhone: the ride keeps running with the phone locked only with the location allowed (trip_location.dart).
+  // Refused: the alert still runs while the app is open, as before.
+  if (Platform.isIOS && await Geolocator.checkPermission() == LocationPermission.denied) {
+    await Geolocator.requestPermission();
+  }
+  if (!context.mounted) return;
   final ok = await AlertService.ensurePermissions(context, weekly: false);
   if (!context.mounted) return;
   final nowUtc = DateTime.now().toUtc();

@@ -1,0 +1,14 @@
+import ActivityKit
+
+/// Must match packages/live_card/ios/live_card/Sources/live_card/LiveCardPlugin.swift field for field:
+/// ActivityKit pairs the two by the type's name and decodes the state as JSON.
+struct LiveCardAttributes: ActivityAttributes {
+    public struct ContentState: Codable, Hashable {
+        var title: String
+        var text: String
+        var sub: String?
+        var progress: Int // 0...100, or negative for no bar
+        var chip: String? // the minutes, "3′"
+        var stale: String? // shown in place of the minutes when the app stopped updating the card
+    }
+}

@@ -38,10 +38,13 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Για να βλέπεις τις στάσεις κοντά σου και πόσο περπατάς ως τη στάση σου. Η θέση σου μένει στο κινητό.</string>
+	<string>Για να βλέπεις τις στάσεις κοντά σου και πόσο περπατάς ως τη στάση σου, και για να σου πει πότε να κατέβεις όταν ακολουθείς μια διαδρομή, και με κλειδωμένη οθόνη. Η θέση σου μένει στο κινητό.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>
+		<string>location</string>
 	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>

@@ -1,0 +1,2 @@
+// The Live Activity extension: only the app's version numbers from Flutter, none of the app's pods.
+#include "../Flutter/Generated.xcconfig"
