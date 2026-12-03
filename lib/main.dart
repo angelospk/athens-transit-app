@@ -250,7 +250,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       builder: (context, _) {
         live.watch(store.myLines);
         // Back walks back through the sheet (MapScreen); from the home sheet it leaves the app.
-        return const Scaffold(drawer: AppMenu(), body: MapScreen());
+        // No resize for the keyboard: the map keeps its size when the search opens (a resize made it flash).
+        return const Scaffold(drawer: AppMenu(), resizeToAvoidBottomInset: false, body: MapScreen());
       },
     );
   }

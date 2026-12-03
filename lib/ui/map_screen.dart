@@ -1071,13 +1071,15 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     _styleFor = style;
     final start = _me != null && _inCity(_me!) ? _me! : d.api.city.centre;
     final sel = mapSel.value;
-    // Back pops one sheet level, then «Αγαπημένα» goes to «Κοντά σου»; only from there it leaves the app.
-    return ValueListenableBuilder(
-      valueListenable: homeTab,
-      builder: (context, _, child) => PopScope(
-        canPop: atHome(),
+    // Back closes the search, pops one sheet level, then «Αγαπημένα» goes to «Κοντά σου»; only from there it
+    // leaves the app.
+    return ListenableBuilder(
+      listenable: Listenable.merge([homeTab, searchOpen]),
+      builder: (context, child) => PopScope(
+        canPop: atHome() && !searchOpen.value,
         onPopInvokedWithResult: (popped, _) {
           if (popped) return;
+          if (closeSearchIfOpen()) return; // an open search first: back to the map as it was
           if (stopFix.value != null) return stopFix.value = null; // back leaves the fix first
           final menu = Scaffold.maybeOf(context);
           if (menu != null && menu.isDrawerOpen) return menu.closeDrawer(); // back closes the menu first
@@ -1273,7 +1275,9 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
             if (_extent < .8 && stopFix.value == null)
               SafeArea(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                // The Scaffold does not shrink the map for the keyboard (that made the map flash): the results
+                // keep above it here.
+                padding: EdgeInsets.fromLTRB(16, 8, 16, MediaQuery.viewInsetsOf(context).bottom),
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Flexible(
                     child: SearchField(

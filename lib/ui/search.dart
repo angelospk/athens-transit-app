@@ -19,6 +19,17 @@ import 'stop_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
+/// The search has the keyboard or results open: the phone's back closes it before it does anything else.
+final searchOpen = ValueNotifier<bool>(false);
+VoidCallback? _closeSearch;
+
+/// Closes the open search (text, results, keyboard). False when none is open: back goes on to its other jobs.
+bool closeSearchIfOpen() {
+  if (!searchOpen.value) return false;
+  _closeSearch?.call();
+  return true;
+}
+
 class SearchField extends StatefulWidget {
   const SearchField({super.key, required this.ix, this.leading});
   final TripIndex? ix;
@@ -70,9 +81,15 @@ class _SearchFieldState extends State<SearchField> {
   void initState() {
     super.initState();
     _focus.addListener(_onFocus);
+    _closeSearch = _clear;
   }
 
-  void _onFocus() => setState(() {});
+  void _onFocus() {
+    setState(() {});
+    _sync();
+  }
+
+  void _sync() => searchOpen.value = _focus.hasFocus || _c.text.isNotEmpty;
 
   bool _on(_Mode m) {
     final store = Deps.of(context).store;
@@ -103,6 +120,8 @@ class _SearchFieldState extends State<SearchField> {
 
   @override
   void dispose() {
+    if (_closeSearch == _clear) _closeSearch = null;
+    if (searchOpen.value) Future.microtask(() => searchOpen.value = false); // not while the tree is being torn down
     _wait?.cancel();
     _c.dispose();
     _focus.removeListener(_onFocus);
@@ -113,6 +132,7 @@ class _SearchFieldState extends State<SearchField> {
   void _search(String q) {
     final f = fold(q.trim());
     final ix = widget.ix;
+    _sync();
     _wait?.cancel();
     final n = ++_asked;
     _placeHits = []; // never offer the places of an earlier query
@@ -153,6 +173,7 @@ class _SearchFieldState extends State<SearchField> {
     _c.clear();
     _focus.unfocus();
     _search('');
+    _sync();
   }
 
   @override
@@ -173,7 +194,10 @@ class _SearchFieldState extends State<SearchField> {
           onTapOutside: (_) => _focus.unfocus(),
           style: const TextStyle(fontSize: 16),
           decoration: InputDecoration(
-            prefixIcon: widget.leading ?? const Icon(Icons.search),
+            // Searching: the way back (to the map as it was); else the menu button the map gives.
+            prefixIcon: searchOpen.value
+                ? IconButton(tooltip: context.l10n.mapSelBack, icon: const Icon(Icons.arrow_back), onPressed: _clear)
+                : widget.leading ?? const Icon(Icons.search),
             suffixIcon: _c.text.isEmpty ? null : IconButton(tooltip: context.l10n.searchClear, icon: const Icon(Icons.close), onPressed: _clear),
             hintText: context.l10n.searchHint,
             border: InputBorder.none,
