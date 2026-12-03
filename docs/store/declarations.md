@@ -83,8 +83,9 @@ and programs → App content → Location Permissions, μετά Publishing overv
 > position for the whole ride, to detect that the user boarded the bus and to alert one stop before
 > the stop they chose. The screen is usually off during the ride, so a one-session location button
 > does not cover it.
-> Search nearby: the main screen lists the nearest stops with walking metres and minutes, and updates
-> while the user walks. This is the app's default view, not a one-time request.
+> Search nearby: the main screen lists the nearest stops with walking metres and minutes, and the map
+> shows the user's dot as they walk to the stop (with an optional compass mode). This is the app's
+> default view, not a one-time request.
 > The exact position never leaves the device. The journey planner sends only the centre of a
 > ~250 m grid cell for the trip ends, which the server does not store or log. No ads, no analytics,
 > location data is never sold.
