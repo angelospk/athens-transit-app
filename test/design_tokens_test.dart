@@ -185,6 +185,8 @@ void main() {
       loader.addFont(Future.value(ByteData.sublistView(File('$fonts/Roboto-$w.ttf').readAsBytesSync())));
     }
     await loader.load();
+    // The fonts-changed system message schedules a frame; run it now, not at teardown (issue #54).
+    await t.pump();
     await t.binding.setSurfaceSize(const Size(390, 520));
     for (final b in Brightness.values) {
       final key = GlobalKey();
@@ -228,5 +230,6 @@ void main() {
           ..writeAsBytesSync(png!.buffer.asUint8List());
       });
     }
+    await t.pumpAndSettle(); // no frame left pending at teardown
   });
 }
