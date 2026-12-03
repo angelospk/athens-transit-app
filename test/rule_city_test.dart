@@ -1,14 +1,19 @@
 // Stop alerts in every city (app#18): a rule knows its city, so the background service asks that city's
 // backend, and a line id that two cities share ("10") is never mixed up.
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:athens_transit/background/service.dart';
 import 'package:athens_transit/core/city.dart';
 import 'package:athens_transit/core/models.dart';
 import 'package:athens_transit/core/rules.dart';
+import 'package:athens_transit/data/api.dart';
+import 'package:athens_transit/data/cache.dart';
 import 'package:athens_transit/data/offline_pack.dart';
 import 'package:athens_transit/data/store.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _r = Rule(
@@ -115,6 +120,24 @@ void main() {
       expect(old.city, 'athens');
     },
   );
+
+  test('a citybus rule polls its own city\'s backend: /<code>/v1/lines/<id>', () async {
+    final asked = <String>[];
+    final client = MockClient((r) async {
+      asked.add(r.url.toString());
+      return http.Response(
+        jsonEncode({'line': '101', 'updated_at': 1000, 'next_update_at': 1030, 'vehicles': []}),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    final rule = _r.copyWith(id: 'p', line: '101', city: 'patras');
+    expect(rule.lineKey, 'patras:101');
+    expect(City.byId(rule.city).alerts, isTrue);
+    final live = await Api(city: City.byId(rule.city), client: client, cache: DiskCache(dir: Directory.systemTemp.createTempSync())).live(rule.line);
+    expect(asked, ['https://staseis-rt.haroldpoi.dev/pat/v1/lines/101']);
+    expect(live.line, '101');
+  });
 
   test('the offline pack keeps the open city\'s rule lines only', () async {
     SharedPreferences.setMockInitialValues({});

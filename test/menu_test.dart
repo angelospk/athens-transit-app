@@ -86,8 +86,11 @@ void main() {
     await _menu(tester, city: City.byId('patras'));
     expect(find.text('Πάτρα'), findsOneWidget);
     expect(find.text('Γραμμές'), findsOneWidget);
-    for (final x in ['Διαδρομή', 'Ενημερώσεις', 'Ειδοποιήσεις', 'Στατιστικά', 'Widgets']) {
+    for (final x in ['Διαδρομή', 'Ενημερώσεις', 'Widgets']) {
       expect(find.text(x), findsNothing, reason: x);
+    }
+    for (final x in ['Ειδοποιήσεις', 'Στατιστικά']) {
+      expect(find.text(x), findsOneWidget, reason: x);
     }
   });
 }

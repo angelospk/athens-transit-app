@@ -244,7 +244,7 @@ class _StopPanelState extends State<StopPanel> {
                 estimate: estimate,
                 minutesOnly: true, // one number per row; delay, stops away and the next buses are on the bus card
                 onTap: () => mapSel.value = BusSel(g.$1.line, g.$1.vehicleId, stop: s),
-                trailing: d.store.city.alerts ? _bell(context, s, g.$1) : null, // stop alerts: Athens only
+                trailing: d.store.city.alerts ? _bell(context, s, g.$1) : null, // stop alerts: every city with live buses
               ),
             );
         Widget head(String x) => Padding(

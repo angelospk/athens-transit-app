@@ -2,7 +2,7 @@
 // citybus.gr cities (web src/lib/citybus.ts). Each city has its own backend path, its own static files and
 // its own stop index. Athens keeps the URLs it had; the others point elsewhere.
 // The Athens-only features (metro/tram/rail, «Δημοτικά») are hidden in the other cities, so their URLs stay
-// in api.dart. The citybus.gr cities have no planner, stop alerts or statistics in the app yet.
+// in api.dart. The citybus.gr cities have no planner in the app yet.
 
 import '../l10n/l10n.dart';
 import 'geo.dart';
@@ -76,8 +76,9 @@ class City {
         rail = false,
         muni = false,
         plan = false,
-        alerts = false,
-        stats = false;
+        // A timetable-only city has no vehicles: nothing to alert on, no GPS to measure (the web's STATS_DIRS).
+        alerts = service != Service.timetable,
+        stats = service != Service.timetable;
 
   static const athens = City(
     id: 'athens',
