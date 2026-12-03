@@ -98,6 +98,10 @@ class AppLocalizationsEl extends AppLocalizations {
   String get mapOnBusSnackAction => 'Άνοιξέ το';
 
   @override
+  String get mapOutsideCities =>
+      'Είσαι εκτός των πόλεών μας: δεν έχουμε δρομολόγια εδώ.';
+
+  @override
   String get mapLayersMine => 'Χάρτης: οι γραμμές μου';
 
   @override
@@ -165,14 +169,6 @@ class AppLocalizationsEl extends AppLocalizations {
       'Χάρτης: © OpenStreetMap contributors · OpenFreeMap';
 
   @override
-  String mapLastData(String time, String ago) {
-    return 'Τελευταία δεδομένα $time · πριν $ago';
-  }
-
-  @override
-  String get mapOffline => 'Χωρίς σύνδεση';
-
-  @override
   String get mapSeeNearby => 'Δες τι περνάει κοντά σου';
 
   @override
@@ -217,7 +213,13 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String mapWalkDirectionsMin(int m) {
-    return 'Οδηγίες με τα πόδια, $m λεπτά';
+    String _temp0 = intl.Intl.pluralLogic(
+      m,
+      locale: localeName,
+      other: 'Οδηγίες με τα πόδια, $m λεπτά',
+      one: 'Οδηγίες με τα πόδια, 1 λεπτό',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -326,6 +328,14 @@ class AppLocalizationsEl extends AppLocalizations {
   @override
   String get plannerNoBus =>
       'Δεν βρέθηκε λεωφορείο σε 500 μ. από την αφετηρία και τον προορισμό σου, ούτε με μία αλλαγή. Δοκίμασε μια κοντινή στάση ή το μετρό.';
+
+  @override
+  String get plannerPickToBus =>
+      'Διάλεξε πού πας. Θα δεις λεωφορεία χωρίς αλλαγή ή με μία.';
+
+  @override
+  String get plannerNoBusOnly =>
+      'Δεν βρέθηκε λεωφορείο σε 500 μ. από την αφετηρία και τον προορισμό σου, ούτε με μία αλλαγή. Δοκίμασε μια κοντινή στάση.';
 
   @override
   String get plannerDirect => 'Χωρίς αλλαγή';
@@ -1022,6 +1032,13 @@ class AppLocalizationsEl extends AppLocalizations {
   String get alertLiveLockScreenSub => 'Δείχνει την πορεία ως τη στάση σου';
 
   @override
+  String get alertEveryBus => 'Για κάθε λεωφορείο';
+
+  @override
+  String get alertEveryBusSub =>
+      'Αλλιώς μία ειδοποίηση, για το πρώτο που έρχεται';
+
+  @override
   String get alertLateToo => 'Πες μου και αν αργεί';
 
   @override
@@ -1463,10 +1480,6 @@ class AppLocalizationsEl extends AppLocalizations {
   String get stopTripFrom => 'Ταξίδι από εδώ';
 
   @override
-  String get stopEstimate =>
-      'Οι χρόνοι είναι εκτίμηση από τα τελευταία δεδομένα και την ταχύτητα που έχει συνήθως η γραμμή. Διορθώνονται μόλις βρεθεί σήμα.';
-
-  @override
   String get stopNoBus => 'Κανένα λεωφορείο με GPS δεν έρχεται τώρα.';
 
   @override
@@ -1494,6 +1507,9 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get stopPlanned => 'Δεν ξεκίνησαν ακόμη · από το πρόγραμμα';
+
+  @override
+  String get stopPlannedTimetable => 'Από το πρόγραμμα';
 
   @override
   String get stopPlannedNote =>
@@ -1536,13 +1552,38 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
-  String get vehicleNotify => 'Ειδοποίησέ με';
+  String get vehicleLeaveWhen => 'Πες μου πότε να φύγω';
 
   @override
-  String get vehicleWhereGetOff => 'Πού κατεβαίνω;';
+  String get vehiclePickAlight => 'Πού κατεβαίνεις;';
 
   @override
-  String get vehicleDetails => 'Λεπτομέρειες';
+  String get vehicleChangeAlight => 'Άλλαξε στάση';
+
+  @override
+  String get vehicleOnBoard => 'Είσαι μέσα';
+
+  @override
+  String get vehicleGetOff => 'Κατεβαίνεις';
+
+  @override
+  String vehicleStopsAt(int n, String clock) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n στάσεις',
+      one: '1 στάση',
+    );
+    return '$_temp0 · $clock';
+  }
+
+  @override
+  String get vehicleMore => 'Περισσότερα';
+
+  @override
+  String vehicleLineLink(String line) {
+    return 'Η γραμμή $line';
+  }
 
   @override
   String get vehicleNoSpeed => '— χλμ/ώ';
@@ -2044,7 +2085,7 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get statsLongSource =>
-      'Μόνο πλήρεις μέρες (χωρίς κενά στις καταγραφές). Πηγή: καταγραφές θέσεων του ΟΑΣΑ από τον server μας.';
+      'Μόνο πλήρεις μέρες (χωρίς κενά στις καταγραφές). Πηγή: καταγραφές θέσεων των λεωφορείων από τον server μας.';
 
   @override
   String get statsWorst => 'Χειρότερες γραμμές';
@@ -2118,7 +2159,7 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get statsDaySource =>
-      'Πηγή: καταγραφές θέσεων του ΟΑΣΑ από τον server μας. Ανανεώνεται μία φορά τη μέρα.';
+      'Πηγή: καταγραφές θέσεων των λεωφορείων από τον server μας. Ανανεώνεται μία φορά τη μέρα.';
 
   @override
   String get statsTrips => 'Δρομολόγια';
@@ -2135,7 +2176,7 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String statsExpired(String date) {
-    return 'Η σύγκριση γίνεται με το πρόγραμμα του ΟΑΣΑ της $date, γιατί νεότερο δεν έχει δημοσιευτεί. Μερικά δρομολόγια που λείπουν μπορεί να μην υπάρχουν πια.';
+    return 'Η σύγκριση γίνεται με το πρόγραμμα της $date, γιατί νεότερο δεν έχει δημοσιευτεί. Μερικά δρομολόγια που λείπουν μπορεί να μην υπάρχουν πια.';
   }
 
   @override
@@ -2197,6 +2238,9 @@ class AppLocalizationsEl extends AppLocalizations {
   String widgetsLastData(String ago) {
     return 'τελευταία δεδομένα πριν $ago';
   }
+
+  @override
+  String get widgetsLiveNote => 'Live';
 
   @override
   String widgetsUpdatedAt(String time) {
@@ -2386,12 +2430,12 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String serviceArrivingNow(String line, String stop) {
-    return '$line · φτάνει τώρα στο $stop';
+    return '$line τώρα · $stop';
   }
 
   @override
   String serviceArrivingIn(String line, String stop, String eta) {
-    return '$line · $stop σε $eta';
+    return '$line σε $eta · $stop';
   }
 
   @override
@@ -2500,6 +2544,55 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get cityThessalonikiIn => 'στη Θεσσαλονίκη';
+
+  @override
+  String get cityCitybusAgency => 'ΚΤΕΛ';
+
+  @override
+  String cityCitybusIn(String name) {
+    return '$name';
+  }
+
+  @override
+  String get serviceTagPartial => 'λίγα live';
+
+  @override
+  String get serviceTagTimetable => 'μόνο πρόγραμμα';
+
+  @override
+  String get serviceTagGaps => 'ελλιπές πρόγραμμα';
+
+  @override
+  String serviceNoteTimetable(String inName) {
+    return '$inName τα λεωφορεία δεν στέλνουν θέση. Βλέπεις μόνο τις ώρες του προγράμματος.';
+  }
+
+  @override
+  String serviceNotePartial(String inName) {
+    return '$inName μόνο μερικά λεωφορεία στέλνουν θέση. Οι υπόλοιπες ώρες είναι από το πρόγραμμα.';
+  }
+
+  @override
+  String serviceNoteGaps(String inName) {
+    return '$inName το πρόγραμμα του citybus.gr είναι ελλιπές. Μπορεί να λείπουν δρομολόγια.';
+  }
+
+  @override
+  String get menuCityFind => 'Βρες πόλη…';
+
+  @override
+  String get menuCityNone => 'Καμία πόλη.';
+
+  @override
+  String get menuCityOthers => 'Άλλες πόλεις (αστικά ΚΤΕΛ)';
+
+  @override
+  String mapInCityGo(String name) {
+    return 'Η θέση σου είναι $name.';
+  }
+
+  @override
+  String get mapInCityOpen => 'Άνοιξε';
 
   @override
   String get coreKindBusStop => 'στάση λεωφορείων';
@@ -2620,6 +2713,9 @@ class AppLocalizationsEl extends AppLocalizations {
   String get plannerTimedLoading => 'Ψάχνω διαδρομές με ώρες…';
 
   @override
+  String get plannerTimedBusy => 'Ο planner είναι απασχολημένος, ξαναδοκιμάζω…';
+
+  @override
   String get plannerLeaveNow => 'Φύγε τώρα';
 
   @override
@@ -2647,9 +2743,27 @@ class AppLocalizationsEl extends AppLocalizations {
   String get routeTimedNote => 'Ώρες από το πρόγραμμα, όχι ζωντανά.';
 
   @override
+  String get routeShowOnMap => 'Δες τη διαδρομή στον χάρτη';
+
+  @override
   String routeStopWait(int wait) {
     return 'Αναμονή στη στάση ~$wait′';
   }
+
+  @override
+  String get netDown => 'Χωρίς δίκτυο · ενημέρωση μόλις επανέλθει';
+
+  @override
+  String get settingsOfflineMap => 'Χάρτης χωρίς δίκτυο';
+
+  @override
+  String settingsOfflineMapSize(int mb) {
+    return '$mb MB στο κινητό · ενημερώνεται μόνο σε Wi-Fi';
+  }
+
+  @override
+  String get settingsOfflineMapWait =>
+      'Κατεβαίνει την επόμενη φορά που θα έχεις Wi-Fi (περίπου 40 MB)';
 
   @override
   String widgetsLastUpdate(String time) {

@@ -168,6 +168,9 @@ class _SearchFieldState extends State<SearchField> {
           controller: _c,
           focusNode: _focus,
           onChanged: _search,
+          // iOS keeps the keyboard up after a tap elsewhere (the map, the home sheet): drop it. The chips and
+          // the results are in the field's tap region below, so a tap on them keeps it.
+          onTapOutside: (_) => _focus.unfocus(),
           style: const TextStyle(fontSize: 16),
           decoration: InputDecoration(
             prefixIcon: widget.leading ?? const Icon(Icons.search),
@@ -178,7 +181,8 @@ class _SearchFieldState extends State<SearchField> {
           ),
         ),
       );
-    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    return TextFieldTapRegion(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       field,
       const SizedBox(height: 6),
       if (_focus.hasFocus || _c.text.isNotEmpty)
@@ -278,7 +282,7 @@ class _SearchFieldState extends State<SearchField> {
                 ),
             ]),
         )),
-    ]);
+    ]));
   }
 }
 

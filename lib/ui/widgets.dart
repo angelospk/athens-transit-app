@@ -17,7 +17,7 @@ import 'motion_fx.dart' show motionOff;
 import 'stop_screen.dart' show StopRef;
 import 'theme.dart';
 
-export '../core/names.dart' show titleCase;
+export '../core/names.dart' show titleCase, headsignTo;
 
 // The app's services, reachable from any screen.
 class Deps extends InheritedWidget {
@@ -244,7 +244,7 @@ String delayWords(int delayS) => delayS >= 90
 
 // One line at a stop: badge, headsign, note, the next arrival big and the one after.
 class ArrivalRow extends StatelessWidget {
-  const ArrivalRow({super.key, required this.first, this.then = const [], this.estimate = false, this.timetable = false, this.trailing, this.onTap, this.big = false});
+  const ArrivalRow({super.key, required this.first, this.then = const [], this.estimate = false, this.timetable = false, this.trailing, this.onTap, this.big = false, this.minutesOnly = false});
 
   final Arrival first;
   final List<Arrival> then;
@@ -253,6 +253,7 @@ class ArrivalRow extends StatelessWidget {
   final Widget? trailing;
   final VoidCallback? onTap;
   final bool big;
+  final bool minutesOnly; // the stop card: the line, where it goes, and the minutes; the rest is on the bus card
 
   @override
   Widget build(BuildContext context) {
@@ -283,21 +284,23 @@ class ArrivalRow extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('→ ${towards(first)}', style: Ds.bodyStrong, overflow: TextOverflow.ellipsis),
-              const SizedBox(height: 3),
-              Row(children: [
-                if (far) ...[StopsDots(left, color: lineColor(Deps.of(context).store, first.line).bg), const SizedBox(width: 6)],
-                Flexible(
-                  child: Text(fact,
-                      overflow: TextOverflow.ellipsis,
-                      style: Ds.note.copyWith(color: late ? t.late : live && !far && note != null ? t.onTime : t.muted)),
-                ),
-              ]),
+              Text('→ ${towards(first)}', style: Ds.bodyStrong, maxLines: 2, overflow: TextOverflow.ellipsis),
+              if (!minutesOnly) ...[
+                const SizedBox(height: 3),
+                Row(children: [
+                  if (far) ...[StopsDots(left, color: lineColor(Deps.of(context).store, first.line).bg), const SizedBox(width: 6)],
+                  Flexible(
+                    child: Text(fact,
+                        overflow: TextOverflow.ellipsis,
+                        style: Ds.note.copyWith(color: late ? t.late : live && !far && note != null ? t.onTime : t.muted)),
+                  ),
+                ]),
+              ],
             ]),
           ),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
             EtaText('$tilde${mins(first.etaS)}', live: live, big: big),
-            if (then.isNotEmpty)
+            if (then.isNotEmpty && !minutesOnly)
               Padding(
                 padding: const EdgeInsets.only(top: 2),
                 child: Text(l.widgetsThen(then.take(2).map((a) => mins(a.etaS)).join(', ')), style: TextStyle(fontSize: 12, color: t.muted)),
@@ -333,8 +336,8 @@ List<(Arrival, List<Arrival>)> groupArrivals(List<Arrival> all) {
   return out;
 }
 
-// Where the bus goes: the headsign, or on a loop after the turn, the way back.
-String towards(Arrival a) => a.back == null ? titleCase(a.headsign) : l10n.widgetsReturn(titleCase(a.back!));
+// Where the bus goes: the headsign's last place (no brackets), or on a loop after the turn, the way back.
+String towards(Arrival a) => a.back == null ? titleCase(headsignTo(a.headsign).to) : l10n.widgetsReturn(titleCase(a.back!));
 
 // The bus (a dot in its line's colour), the stops in between, and your stop as a ring: "●··◯".
 class StopsDots extends StatelessWidget {

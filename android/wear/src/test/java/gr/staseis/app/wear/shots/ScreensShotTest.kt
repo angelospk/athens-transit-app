@@ -25,7 +25,13 @@ import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
 import gr.staseis.app.wear.core.Arrival
 import gr.staseis.app.wear.core.StopView
+import gr.staseis.app.wear.ui.CityScreen
+import gr.staseis.app.wear.ui.FavState
 import gr.staseis.app.wear.ui.FavouritesContent
+import gr.staseis.app.wear.ui.LineContent
+import gr.staseis.app.wear.ui.SearchContent
+import gr.staseis.app.wear.ui.SearchState
+import gr.staseis.app.wear.ui.StopExtras
 import gr.staseis.app.wear.ui.HomeScreen
 import gr.staseis.app.wear.ui.LocalChrome
 import gr.staseis.app.wear.ui.NearState
@@ -68,7 +74,12 @@ class ScreensShotTest(private val device: String, private val font: Float, priva
         )
         const val DIR = "src/test/screenshots"
         /** Real lists; every other case is a static state that must fit at rest at font scale 1.0. */
-        private val LISTS = setOf("favourites", "nearby_found", "stop_arrivals", "stop_offline")
+        private val LISTS = setOf(
+            "home", "city", "search_short", "favourites", "favourites_empty", "nearby_found", "stop_arrivals", "stop_offline",
+            "stop_extras", "stop_extras_loading", "stop_extras_no_bus", "search_results", "search_none", "line", "line_from_search",
+        )
+        /** Lists that open scrolled to an item (the line at the current stop): content continues above at the start. */
+        private val ANCHORED = setOf("line")
         private const val BG = 0xFF0F1113.toInt()
 
         @JvmStatic
@@ -101,9 +112,16 @@ class ScreensShotTest(private val device: String, private val font: Float, priva
     private val stopRows = StopView.Rows(Demo.arrivals, Demo.NOW - 20, offline = false)
 
     private val cases: List<Pair<String, @Composable () -> Unit>> = listOf(
-        "home" to { HomeScreen({}, {}) },
+        "home" to { HomeScreen(Demo.city, {}, {}, {}, {}) },
+        "city" to { CityScreen(Demo.city) {} },
         "favourites" to { FavouritesContent(Demo.favRows, {}) },
-        "favourites_empty" to { NoFavouritesContent() },
+        "favourites_empty" to { NoFavouritesContent({}, {}) },
+        "search_empty" to { SearchContent("", SearchState.Empty, {}, {}, {}, {}) },
+        "search_results" to { SearchContent("syntagma", SearchState.Results(listOf("040"), Demo.searchStops), {}, {}, {}, {}) },
+        "search_none" to { SearchContent("xyzw", SearchState.Results(emptyList(), emptyList()), {}, {}, {}, {}) },
+        "search_short" to { SearchContent("σ", SearchState.TooShort, {}, {}, {}, {}) },
+        "line" to { LineContent("Γραμμή 040", "ΣΥΝΤΑΓΜΑ", Demo.lineRows, onOther = {}, onStop = {}) },
+        "line_from_search" to { LineContent("Γραμμή Χ95", "ΚΤΙΡΙΟ ΑΝΑΧΩΡΗΣΕΩΝ", Demo.lineRows.map { it.copy(here = false) }, onOther = null, onStop = {}) },
         "nearby_permission" to { Nearby(NearState.NeedPermission) },
         "nearby_denied" to { Nearby(NearState.Denied) },
         "nearby_locating" to { Nearby(NearState.Locating) },
@@ -117,6 +135,11 @@ class ScreensShotTest(private val device: String, private val font: Float, priva
         "stop_arrivals" to { StopContent(Demo.LONG_STOP, stopRows, Demo.NOW) },
         "stop_offline" to { StopContent("ΠΑΠΑΣΠΥΡΟΥ", stopRows.copy(offline = true, updatedAtS = Demo.NOW - 600), Demo.NOW) },
         "stop_no_bus" to { StopContent("ΠΑΠΑΣΠΥΡΟΥ", StopView.Rows(emptyList<Arrival>(), Demo.NOW, false), Demo.NOW) },
+        "stop_extras" to { StopContent(Demo.LONG_STOP, stopRows, Demo.NOW, StopExtras(FavState.NONE, Demo.stopLines)) },
+        "stop_extras_loading" to { StopContent("ΠΑΠΑΣΠΥΡΟΥ", StopView.Loading, Demo.NOW, StopExtras(FavState.PHONE, Demo.stopLines.take(2))) },
+        "stop_extras_no_bus" to {
+            StopContent("ΠΑΠΑΣΠΥΡΟΥ", StopView.Rows(emptyList<Arrival>(), Demo.NOW, false), Demo.NOW, StopExtras(FavState.WATCH, Demo.stopLines.take(1)))
+        },
     )
 
     @Composable
@@ -156,7 +179,7 @@ class ScreensShotTest(private val device: String, private val font: Float, priva
             // must sit inside the circle.
             val scrolls = !end.sameAs(top)
             if (scrolls && font == 1.0f && name !in LISTS) problems += "$tag $name: scrolls at the default font size (must fit at rest)"
-            problems += edges(top, skipBottom = scrolls).map { "$tag $name (start): $it" }
+            problems += edges(top, skipTop = name in ANCHORED, skipBottom = scrolls).map { "$tag $name (start): $it" }
             if (scrolls) {
                 problems += edges(end, skipTop = true).map { "$tag $name (end): $it" }
                 save(end, "$tag/${name}_end.png")

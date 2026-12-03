@@ -53,6 +53,10 @@
   "@mapOnBusSnackAction": {
     "description": "Snack bar button: opens the bus on the map"
   },
+  "mapOutsideCities": "Είσαι εκτός των πόλεών μας: δεν έχουμε δρομολόγια εδώ.",
+  "@mapOutsideCities": {
+    "description": "Snack bar: the user's position is outside every city the app covers"
+  },
   "mapLayersMine": "Χάρτης: οι γραμμές μου",
   "mapLayers": "Τι δείχνει ο χάρτης",
   "@mapLayers": {
@@ -89,19 +93,6 @@
   "mapShowAge": "Πόσο παλιά είναι η θέση",
   "mapShowAgeHint": "Δίπλα σε κάθε λεωφορείο. Οι παλιές φαίνονται πάντα.",
   "mapAttribution": "Χάρτης: © OpenStreetMap contributors · OpenFreeMap",
-  "mapLastData": "Τελευταία δεδομένα {time} · πριν {ago}",
-  "@mapLastData": {
-    "description": "Offline banner. ago is a short duration such as 5′",
-    "placeholders": {
-      "time": {
-        "type": "String"
-      },
-      "ago": {
-        "type": "String"
-      }
-    }
-  },
-  "mapOffline": "Χωρίς σύνδεση",
   "mapSeeNearby": "Δες τι περνάει κοντά σου",
   "mapLocationPitch": "Με την τοποθεσία σου βλέπεις τις πιο κοντινές στάσεις και πότε έρχεται το λεωφορείο. Η θέση μένει στο κινητό.",
   "mapUseMyLocation": "Χρήση της θέσης μου",
@@ -128,7 +119,7 @@
     }
   },
   "mapWalkDirections": "Οδηγίες με τα πόδια",
-  "mapWalkDirectionsMin": "Οδηγίες με τα πόδια, {m} λεπτά",
+  "mapWalkDirectionsMin": "{m, plural, =1{Οδηγίες με τα πόδια, 1 λεπτό} other{Οδηγίες με τα πόδια, {m} λεπτά}}",
   "@mapWalkDirectionsMin": {
     "placeholders": {
       "m": {
@@ -210,6 +201,8 @@
   "plannerPickFrom": "Διάλεξε από πού φεύγεις ή δώσε άδεια τοποθεσίας: έτσι υπολογίζεται πόσο περπατάς ως τη στάση.",
   "plannerPickTo": "Διάλεξε πού πας. Θα δεις λεωφορεία χωρίς αλλαγή ή με μία, και το μετρό όταν σε βολεύει.",
   "plannerNoBus": "Δεν βρέθηκε λεωφορείο σε 500 μ. από την αφετηρία και τον προορισμό σου, ούτε με μία αλλαγή. Δοκίμασε μια κοντινή στάση ή το μετρό.",
+  "plannerPickToBus": "Διάλεξε πού πας. Θα δεις λεωφορεία χωρίς αλλαγή ή με μία.",
+  "plannerNoBusOnly": "Δεν βρέθηκε λεωφορείο σε 500 μ. από την αφετηρία και τον προορισμό σου, ούτε με μία αλλαγή. Δοκίμασε μια κοντινή στάση.",
   "plannerDirect": "Χωρίς αλλαγή",
   "plannerOneChange": "Με μία αλλαγή",
   "plannerTimesLive": "Χρόνοι: περπάτημα 4,5 χλμ/ώ, λεωφορείο 15 χλμ/ώ με τις στάσεις· η αναμονή είναι live από το GPS των λεωφορείων.",
@@ -912,6 +905,14 @@
   },
   "alertLiveLockScreen": "Live στην οθόνη κλειδώματος",
   "alertLiveLockScreenSub": "Δείχνει την πορεία ως τη στάση σου",
+  "alertEveryBus": "Για κάθε λεωφορείο",
+  "@alertEveryBus": {
+    "description": "Alert sheet switch: alert for every bus that comes while the alert is on, not only the first"
+  },
+  "alertEveryBusSub": "Αλλιώς μία ειδοποίηση, για το πρώτο που έρχεται",
+  "@alertEveryBusSub": {
+    "description": "Under the every-bus switch: what happens when it is off"
+  },
   "alertLateToo": "Πες μου και αν αργεί",
   "@alertLateToo": {
     "description": "A switch."
@@ -1372,7 +1373,6 @@
   "@stopTripFrom": {
     "description": "A button: plan a trip from this stop."
   },
-  "stopEstimate": "Οι χρόνοι είναι εκτίμηση από τα τελευταία δεδομένα και την ταχύτητα που έχει συνήθως η γραμμή. Διορθώνονται μόλις βρεθεί σήμα.",
   "stopNoBus": "Κανένα λεωφορείο με GPS δεν έρχεται τώρα.",
   "stopYourLines": "Οι γραμμές σου",
   "@stopYourLines": {
@@ -1407,6 +1407,10 @@
     "description": "A button: plan another way."
   },
   "stopPlanned": "Δεν ξεκίνησαν ακόμη · από το πρόγραμμα",
+  "stopPlannedTimetable": "Από το πρόγραμμα",
+  "@stopPlannedTimetable": {
+    "description": "Stop card heading in a city whose buses send no position: the timetable's runs, started or not"
+  },
   "stopPlannedNote": "Ώρα αναχώρησης από την αφετηρία + η διαδρομή ως εδώ με μέση ταχύτητα. Όχι live.",
   "stopQuiet": "Χωρίς λεωφορείο κοντά τώρα: {lines}",
   "@stopQuiet": {
@@ -1454,15 +1458,47 @@
       }
     }
   },
-  "vehicleNotify": "Ειδοποίησέ με",
-  "@vehicleNotify": {
-    "description": "A button."
+  "vehicleLeaveWhen": "Πες μου πότε να φύγω",
+  "@vehicleLeaveWhen": {
+    "description": "The bus card's one button while you wait: an alert for when to leave for your stop."
   },
-  "vehicleWhereGetOff": "Πού κατεβαίνω;",
-  "@vehicleWhereGetOff": {
-    "description": "A button."
+  "vehiclePickAlight": "Πού κατεβαίνεις;",
+  "@vehiclePickAlight": {
+    "description": "The bus card's one button once GPS says you are on this bus and no stop to get off at is set."
   },
-  "vehicleDetails": "Λεπτομέρειες",
+  "vehicleChangeAlight": "Άλλαξε στάση",
+  "@vehicleChangeAlight": {
+    "description": "The bus card's one button on board, once a stop to get off at is set."
+  },
+  "vehicleOnBoard": "Είσαι μέσα",
+  "@vehicleOnBoard": {
+    "description": "Above the big number on the bus card, when GPS says you are on this bus."
+  },
+  "vehicleGetOff": "Κατεβαίνεις",
+  "@vehicleGetOff": {
+    "description": "Above the stop name on the bus card: where you get off."
+  },
+  "vehicleStopsAt": "{n, plural, =1{1 στάση} other{{n} στάσεις}} · {clock}",
+  "@vehicleStopsAt": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "clock": {
+        "type": "String"
+      }
+    }
+  },
+  "vehicleMore": "Περισσότερα",
+  "vehicleLineLink": "Η γραμμή {line}",
+  "@vehicleLineLink": {
+    "description": "A link on the bus card to the line card.",
+    "placeholders": {
+      "line": {
+        "type": "String"
+      }
+    }
+  },
   "vehicleNoSpeed": "— χλμ/ώ",
   "vehicleSpeed": "{speed} χλμ/ώ",
   "@vehicleSpeed": {
@@ -1893,7 +1929,7 @@
       }
     }
   },
-  "statsLongSource": "Μόνο πλήρεις μέρες (χωρίς κενά στις καταγραφές). Πηγή: καταγραφές θέσεων του ΟΑΣΑ από τον server μας.",
+  "statsLongSource": "Μόνο πλήρεις μέρες (χωρίς κενά στις καταγραφές). Πηγή: καταγραφές θέσεων των λεωφορείων από τον server μας.",
   "statsWorst": "Χειρότερες γραμμές",
   "statsDaysCount": "{count, plural, =1{1 μέρα} other{{count} μέρες}}",
   "@statsDaysCount": {
@@ -1973,7 +2009,7 @@
   },
   "statsSlowLines": "Πιο αργές γραμμές",
   "statsFastLines": "Πιο γρήγορες γραμμές",
-  "statsDaySource": "Πηγή: καταγραφές θέσεων του ΟΑΣΑ από τον server μας. Ανανεώνεται μία φορά τη μέρα.",
+  "statsDaySource": "Πηγή: καταγραφές θέσεων των λεωφορείων από τον server μας. Ανανεώνεται μία φορά τη μέρα.",
   "statsTrips": "Δρομολόγια",
   "statsTripsShare": "Έγινε το {percent}% των δρομολογίων",
   "@statsTripsShare": {
@@ -1994,7 +2030,7 @@
       }
     }
   },
-  "statsExpired": "Η σύγκριση γίνεται με το πρόγραμμα του ΟΑΣΑ της {date}, γιατί νεότερο δεν έχει δημοσιευτεί. Μερικά δρομολόγια που λείπουν μπορεί να μην υπάρχουν πια.",
+  "statsExpired": "Η σύγκριση γίνεται με το πρόγραμμα της {date}, γιατί νεότερο δεν έχει δημοσιευτεί. Μερικά δρομολόγια που λείπουν μπορεί να μην υπάρχουν πια.",
   "@statsExpired": {
     "description": "date: d/m/yyyy.",
     "placeholders": {
@@ -2090,6 +2126,10 @@
         "type": "String"
       }
     }
+  },
+  "widgetsLiveNote": "Live",
+  "@widgetsLiveNote": {
+    "description": "Live data, before the first update time is known."
   },
   "widgetsUpdatedAt": "Τελευταία ενημέρωση {time}",
   "@widgetsUpdatedAt": {
@@ -2300,7 +2340,7 @@
   },
   "serviceIdleText": "Θα σε ειδοποιήσουμε όταν πλησιάσει το λεωφορείο.",
   "serviceNoBusYet": "Δεν φαίνεται ακόμη λεωφορείο με GPS.",
-  "serviceArrivingNow": "{line} · φτάνει τώρα στο {stop}",
+  "serviceArrivingNow": "{line} τώρα · {stop}",
   "@serviceArrivingNow": {
     "description": "Live card title",
     "placeholders": {
@@ -2312,7 +2352,7 @@
       }
     }
   },
-  "serviceArrivingIn": "{line} · {stop} σε {eta}",
+  "serviceArrivingIn": "{line} σε {eta} · {stop}",
   "@serviceArrivingIn": {
     "description": "Live card title; eta like 3′ or ~3′",
     "placeholders": {
@@ -2508,6 +2548,83 @@
     "description": "The transit agency of Thessaloniki"
   },
   "cityThessalonikiIn": "στη Θεσσαλονίκη",
+  "cityCitybusAgency": "ΚΤΕΛ",
+  "@cityCitybusAgency": {
+    "description": "The transit agency of a citybus.gr city"
+  },
+  "cityCitybusIn": "{name}",
+  "@cityCitybusIn": {
+    "description": "«in the city» of a citybus.gr city. Greek uses the stored Greek form, so this is only used in other languages: «in Patras»",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "serviceTagPartial": "λίγα live",
+  "@serviceTagPartial": {
+    "description": "A tag on a city whose buses mostly send no position"
+  },
+  "serviceTagTimetable": "μόνο πρόγραμμα",
+  "@serviceTagTimetable": {
+    "description": "A tag on a city whose buses send no position: the timetable only"
+  },
+  "serviceTagGaps": "ελλιπές πρόγραμμα",
+  "@serviceTagGaps": {
+    "description": "A tag on a city whose timetable has gaps"
+  },
+  "serviceNoteTimetable": "{inName} τα λεωφορεία δεν στέλνουν θέση. Βλέπεις μόνο τις ώρες του προγράμματος.",
+  "@serviceNoteTimetable": {
+    "description": "Note on a city with no live positions. {inName} starts the sentence: «Στη Δράμα»",
+    "placeholders": {
+      "inName": {
+        "type": "String"
+      }
+    }
+  },
+  "serviceNotePartial": "{inName} μόνο μερικά λεωφορεία στέλνουν θέση. Οι υπόλοιπες ώρες είναι από το πρόγραμμα.",
+  "@serviceNotePartial": {
+    "description": "Note on a city where only some buses send a position. {inName} starts the sentence: «Στη Βέροια»",
+    "placeholders": {
+      "inName": {
+        "type": "String"
+      }
+    }
+  },
+  "serviceNoteGaps": "{inName} το πρόγραμμα του citybus.gr είναι ελλιπές. Μπορεί να λείπουν δρομολόγια.",
+  "@serviceNoteGaps": {
+    "description": "Note on a city whose citybus.gr timetable is incomplete. {inName} starts the sentence: «Στην Άρτα»",
+    "placeholders": {
+      "inName": {
+        "type": "String"
+      }
+    }
+  },
+  "menuCityFind": "Βρες πόλη…",
+  "@menuCityFind": {
+    "description": "The city picker's search field hint"
+  },
+  "menuCityNone": "Καμία πόλη.",
+  "@menuCityNone": {
+    "description": "The city picker when the search finds nothing"
+  },
+  "menuCityOthers": "Άλλες πόλεις (αστικά ΚΤΕΛ)",
+  "@menuCityOthers": {
+    "description": "The city picker's section of the citybus.gr cities"
+  },
+  "mapInCityGo": "Η θέση σου είναι {name}.",
+  "@mapInCityGo": {
+    "description": "On the map: the phone is in another city the app knows; {name} is «στην Πάτρα» / \"in Patras\"",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mapInCityOpen": "Άνοιξε",
+  "@mapInCityOpen": {
+    "description": "The button that switches the app to the city the phone is in"
+  },
   "coreKindBusStop": "στάση λεωφορείων",
   "coreKindMetro": "σταθμός μετρό",
   "coreKindTram": "στάση τραμ",
@@ -2663,6 +2780,10 @@
   "@plannerTimedLoading": {
     "description": "Planner: while the timed trips load."
   },
+  "plannerTimedBusy": "Ο planner είναι απασχολημένος, ξαναδοκιμάζω…",
+  "@plannerTimedBusy": {
+    "description": "Planner: the backend planner did not answer (busy or offline); the app asks again after 30 s, up to three times, then shows the estimates."
+  },
   "plannerLeaveNow": "Φύγε τώρα",
   "@plannerLeaveNow": {
     "description": "A timed trip that starts now."
@@ -2698,6 +2819,10 @@
   "@routeTimedNote": {
     "description": "Route screen of a timed trip: its times are the timetable's."
   },
+  "routeShowOnMap": "Δες τη διαδρομή στον χάρτη",
+  "@routeShowOnMap": {
+    "description": "Route screen of a timed trip: shows the whole trip on the map, walks dotted and rides in the line colour."
+  },
   "routeStopWait": "Αναμονή στη στάση ~{wait}′",
   "@routeStopWait": {
     "description": "Route step: minutes waiting at the first stop or station of a timed trip.",
@@ -2707,6 +2832,23 @@
       }
     }
   },
+  "netDown": "Χωρίς δίκτυο · ενημέρωση μόλις επανέλθει",
+  "@netDown": {
+    "description": "The one line at the bottom of the screen while there is no network (#59)."
+  },
+  "settingsOfflineMap": "Χάρτης χωρίς δίκτυο",
+  "@settingsOfflineMap": {
+    "description": "Settings switch: keep the city's map on the phone (#59)."
+  },
+  "settingsOfflineMapSize": "{mb} MB στο κινητό · ενημερώνεται μόνο σε Wi-Fi",
+  "@settingsOfflineMapSize": {
+    "placeholders": {
+      "mb": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsOfflineMapWait": "Κατεβαίνει την επόμενη φορά που θα έχεις Wi-Fi (περίπου 40 MB)",
   "widgetsLastUpdate": "τελ. ενημέρωση: {time}",
   "@widgetsLastUpdate": {
     "description": "Live note under a list: the time of the last fetch that worked.",

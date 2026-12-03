@@ -70,7 +70,7 @@ Future<void> showRide(BuildContext context, {required String line, required Line
       expand: false,
       initialChildSize: .7,
       maxChildSize: .92,
-      builder: (c, scroll) => ListView(controller: scroll, padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), children: [
+      builder: (c, scroll) => ListView(controller: scroll, padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.paddingOf(c).bottom), children: [
         Row(children: [
           LineBadge(line),
           const SizedBox(width: 12),
@@ -96,6 +96,10 @@ Future<void> showRide(BuildContext context, {required String line, required Line
   if (!context.mounted) return;
   final nowUtc = DateTime.now().toUtc();
   final name = st.stops[stops[k]]?.name ?? '';
+  // «Άλλαξε στάση»: one stop to get off at per bus, the new one replaces the old.
+  for (final r in d.store.rules.where((r) => r.city == d.store.city.id && r.kind == RuleKind.ride && r.vehicle == vehicle.id).toList()) {
+    d.store.removeRule(r.id);
+  }
   d.store.putRule(Rule(
     id: 'ride${nowUtc.microsecondsSinceEpoch}',
     line: line,
@@ -112,6 +116,7 @@ Future<void> showRide(BuildContext context, {required String line, required Line
     live: true,
     kind: RuleKind.ride,
     vehicle: vehicle.id,
+    city: d.store.city.id,
   ));
   await AlertService.sync(d.store);
   if (!context.mounted) return;

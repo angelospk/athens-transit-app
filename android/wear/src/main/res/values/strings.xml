@@ -4,8 +4,8 @@
     <string name="app_name">Στάσεις</string>
     <string name="favourites">Αγαπημένα</string>
     <string name="nearby">Κοντά μου</string>
-    <string name="no_favs">Άνοιξε τις Στάσεις στο κινητό για να δεις εδώ τις αγαπημένες σου στάσεις.</string>
-    <string name="no_favs_short">Άνοιξε τις Στάσεις στο κινητό</string>
+    <string name="no_favs">Βρες μια στάση και πάτα ☆ για να τη δεις εδώ.</string>
+    <string name="no_favs_short">Πάτα ☆ σε μια στάση</string>
     <string name="no_bus">Κανένα λεωφορείο με GPS δεν έρχεται τώρα.</string>
     <string name="now">τώρα</string>
     <string name="updated">Ενημέρωση %1$s</string>
@@ -21,4 +21,24 @@
     <string name="no_location">Η θέση σου δεν βρέθηκε.</string>
     <string name="no_stops_nearby">Καμία στάση κοντά σου</string>
     <string name="next_bus">Επόμενο λεωφορείο</string>
+    <string name="search">Αναζήτηση</string>
+    <string name="search_hint">Στάση ή γραμμή</string>
+    <string name="search_again">Νέα αναζήτηση</string>
+    <string name="search_short">Γράψε τουλάχιστον 2 γράμματα.</string>
+    <string name="no_results">Δεν βρέθηκε στάση ή γραμμή.</string>
+    <string name="fav_add">Στα αγαπημένα</string>
+    <string name="fav_remove">Βγάλε από τα αγαπημένα</string>
+    <string name="fav_phone">Αγαπημένη στο κινητό</string>
+    <string name="fav_full">Έως 20 αγαπημένα στο ρολόι</string>
+    <string name="lines">Γραμμές</string>
+    <string name="toward">προς %1$s</string>
+    <string name="line_n">Γραμμή %1$s</string>
+    <string name="other_direction">Αντίθετη κατεύθυνση</string>
+    <string name="bus_coming">Λεωφορείο πλησιάζει</string>
+    <string name="buses_coming">%1$d λεωφορεία πλησιάζουν</string>
+    <string name="here">Αυτή η στάση</string>
+    <string name="no_line">Η γραμμή δεν βρέθηκε.</string>
+    <string name="city">Πόλη</string>
+    <string name="athens">Αθήνα</string>
+    <string name="thessaloniki">Θεσσαλονίκη</string>
 </resources>

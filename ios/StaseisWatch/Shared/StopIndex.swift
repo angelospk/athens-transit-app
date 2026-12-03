@@ -7,6 +7,16 @@ struct StopEntry: Equatable, Sendable {
     let lon: Double
     /// The line ids that serve the stop, sorted (from `l`); empty when unknown.
     var lines: [String] = []
+    /// The way the buses leave it (from `d`): up to two termini, «ΑΒΕΡΩΦ · ΖΩΓΡΑΦΟΥ»; empty when unknown.
+    var toward: String = ""
+}
+
+/// A city's index: the stops (index order) and each line's routes as ordered stop ids.
+struct StopIndexData: Equatable, Sendable {
+    let stops: [StopEntry]
+    let variants: [LineVariant]
+
+    var byLine: [String: [LineVariant]] { Dictionary(grouping: variants, by: \.line) }
 }
 
 struct NearbyStop: Equatable, Sendable {
@@ -14,21 +24,83 @@ struct NearbyStop: Equatable, Sendable {
     let meters: Double
 }
 
-/// `trips.json` is `{"v":..., "s":[[name,lat,lon,id],...], "l":{line:{variant:[index into s,...]}}, "d":...}`.
-/// The watch keeps `s` plus, per stop, the sorted ids of the lines from `l`.
+/// `trips.json` is `{"v":..., "s":[[name,lat,lon,id],...], "l":{line:{variant:[index into s,...]}},
+/// "d":{"n":[terminus names],"s":[[bearing, name index...] per stop],"h":{line:{variant:name index}}}}`.
+/// The watch keeps `s` with, per stop, the sorted lines and the direction, and each variant as stop ids.
 enum StopIndexParser {
     static let maxDownloadBytes = 4 * 1024 * 1024
     static let maxStops = 30_000
     /// The compact cache format; a file in another format is ignored and rebuilt.
-    static let compactFormat = 2
+    static let compactFormat = 3
+    static let maxVariantStops = 400
 
     /// Reads `s` and `l` from the full `trips.json`. A malformed `l` only means no lines.
-    static func parseTrips(_ data: Data) -> [StopEntry]? {
+    static func parseTrips(_ data: Data) -> [StopEntry]? { parseIndex(data)?.stops }
+
+    /// Reads `s`, `l` and `d`. A malformed `l` or `d` only means no lines, routes or directions.
+    static func parseIndex(_ data: Data) -> StopIndexData? {
         guard data.count <= maxDownloadBytes,
               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let s = obj["s"] as? [Any] else { return nil }
-        let lines = linesByStop(obj["l"], stopCount: min(s.count, maxStops))
-        return entries(from: s, lines: lines)
+        let count = min(s.count, maxStops)
+        let lines = linesByStop(obj["l"], stopCount: count)
+        let d = obj["d"] as? [String: Any]
+        let names = (d?["n"] as? [Any])?.map { ($0 as? String) ?? "" } ?? []
+        var toward: [Int: String] = [:]
+        if let per = d?["s"] as? [Any] {
+            for (i, e) in per.prefix(count).enumerated() {
+                guard let arr = e as? [Any], arr.count > 1 else { continue }
+                var t: [String] = []
+                for x in arr.dropFirst() {
+                    guard let k = int(x), k < names.count else { continue }
+                    let n = caps(clean(names[k], max: 40))
+                    if !n.isEmpty && !t.contains(n) && t.count < 2 { t.append(n) }
+                }
+                if !t.isEmpty { toward[i] = t.joined(separator: " · ") }
+            }
+        }
+        guard let stops = entries(from: s, lines: lines, toward: toward) else { return nil }
+        // Index → id for the rows that are valid stops.
+        var ids: [Int: String] = [:]
+        for (i, row) in s.prefix(count).enumerated() { if let id = validId(row) { ids[i] = id } }
+        let heads = d?["h"] as? [String: Any]
+        var variants: [LineVariant] = []
+        for (line, vs) in (obj["l"] as? [String: Any]) ?? [:] {
+            guard Validation.isLine(line), let vs = vs as? [String: Any] else { continue }
+            for (v, idx) in vs {
+                guard Validation.isStopId(v), let idx = idx as? [Any] else { continue }
+                let stopIds = Array(idx.compactMap { int($0).flatMap { ids[$0] } }.prefix(maxVariantStops))
+                guard stopIds.count >= 2 else { continue }
+                let h = ((heads?[line] as? [String: Any])?[v]).flatMap(int).flatMap { $0 < names.count ? names[$0] : nil } ?? ""
+                variants.append(LineVariant(line: line, id: v, headsign: caps(clean(h, max: 80)), stops: stopIds))
+            }
+        }
+        variants.sort { ($0.line, $0.id) < ($1.line, $1.id) }
+        return StopIndexData(stops: stops, variants: variants)
+    }
+
+    /// A non-negative whole JSON number (not a boolean).
+    private static func int(_ x: Any) -> Int? {
+        guard let n = x as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID() else { return nil }
+        let k = n.intValue
+        return k >= 0 && Double(k) == n.doubleValue ? k : nil
+    }
+
+    private static func clean(_ s: String, max: Int) -> String {
+        String(s.replacingOccurrences(of: "\t", with: " ").replacingOccurrences(of: "\n", with: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines).prefix(max))
+    }
+
+    private static let bare: [Character: Character] = ["Ά": "Α", "Έ": "Ε", "Ή": "Η", "Ί": "Ι", "Ϊ": "Ι", "Ό": "Ο", "Ύ": "Υ", "Ϋ": "Υ", "Ώ": "Ω"]
+
+    /// Capitals without accents, as OASA writes names (as the phone's `towardOf`).
+    static func caps(_ s: String) -> String { String(s.uppercased().map { bare[$0] ?? $0 }) }
+
+    private static func validId(_ row: Any) -> String? {
+        guard let r = row as? [Any], r.count >= 4 else { return nil }
+        let id: String
+        if let sid = r[3] as? String { id = sid } else if let nid = r[3] as? NSNumber { id = nid.stringValue } else { return nil }
+        return Validation.isStopId(id) ? id : nil
     }
 
     /// stop index → sorted line ids.
@@ -54,28 +126,40 @@ enum StopIndexParser {
         lines.sorted { $0.compare($1, options: [.numeric, .caseInsensitive]) == .orderedAscending }
     }
 
-    /// The compact local file: `{"f":2,"s":[[name,lat,lon,id,[lines]],...]}`.
-    static func encodeCompact(_ stops: [StopEntry]) -> Data? {
-        let rows: [[Any]] = stops.map { [$0.name, $0.lat, $0.lon, $0.id, $0.lines] }
-        return try? JSONSerialization.data(withJSONObject: ["f": compactFormat, "s": rows] as [String: Any])
+    /// The compact local file: `{"f":3,"s":[[name,lat,lon,id,[lines],toward],...],"v":[[line,variant,headsign,[ids]],...]}`.
+    static func encodeCompact(_ index: StopIndexData) -> Data? {
+        let rows: [[Any]] = index.stops.map { [$0.name, $0.lat, $0.lon, $0.id, $0.lines, $0.toward] }
+        let vs: [[Any]] = index.variants.map { [$0.line, $0.id, $0.headsign, $0.stops] }
+        return try? JSONSerialization.data(withJSONObject: ["f": compactFormat, "s": rows, "v": vs] as [String: Any])
     }
 
     /// nil for a file in an older format (it is then downloaded again).
-    static func decodeCompact(_ data: Data) -> [StopEntry]? {
+    static func decodeCompact(_ data: Data) -> StopIndexData? {
         guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               (obj["f"] as? Int) == compactFormat,
               let s = obj["s"] as? [Any] else { return nil }
         var lines: [Int: [String]] = [:]
+        var toward: [Int: String] = [:]
         for (i, row) in s.prefix(maxStops).enumerated() {
             if let r = row as? [Any], r.count >= 5, let ls = r[4] as? [String] {
                 let ok = ls.filter(Validation.isLine)
                 if !ok.isEmpty { lines[i] = ok }
             }
+            if let r = row as? [Any], r.count >= 6, let t = r[5] as? String, !t.isEmpty { toward[i] = String(t.prefix(90)) }
         }
-        return entries(from: s, lines: lines)
+        guard let stops = entries(from: s, lines: lines, toward: toward) else { return nil }
+        var variants: [LineVariant] = []
+        for row in (obj["v"] as? [Any]) ?? [] {
+            guard let r = row as? [Any], r.count >= 4, let line = r[0] as? String, let id = r[1] as? String,
+                  Validation.isLine(line), Validation.isStopId(id), let ids = r[3] as? [String] else { continue }
+            let ok = Array(ids.filter(Validation.isStopId).prefix(maxVariantStops))
+            guard ok.count >= 2 else { continue }
+            variants.append(LineVariant(line: line, id: id, headsign: String(((r[2] as? String) ?? "").prefix(80)), stops: ok))
+        }
+        return StopIndexData(stops: stops, variants: variants)
     }
 
-    private static func entries(from s: [Any], lines: [Int: [String]]) -> [StopEntry]? {
+    private static func entries(from s: [Any], lines: [Int: [String]], toward: [Int: String] = [:]) -> [StopEntry]? {
         var out: [StopEntry] = []
         out.reserveCapacity(min(s.count, maxStops))
         for (i, row) in s.prefix(maxStops).enumerated() {
@@ -88,7 +172,7 @@ enum StopIndexParser {
             let id: String
             if let sid = r[3] as? String { id = sid } else if let nid = r[3] as? NSNumber { id = nid.stringValue } else { continue }
             guard Validation.isStopId(id) else { continue }
-            out.append(StopEntry(id: id, name: String(name.prefix(80)), lat: lat, lon: lon, lines: lines[i] ?? []))
+            out.append(StopEntry(id: id, name: String(name.prefix(80)), lat: lat, lon: lon, lines: lines[i] ?? [], toward: toward[i] ?? ""))
         }
         return out.isEmpty ? nil : out
     }

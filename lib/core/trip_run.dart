@@ -1,0 +1,185 @@
+// #60, trip mode: one card follows a whole planned trip (an Itinerary) stage by stage: walk, wait, ride,
+// the walk of a transfer, and the end. Pure: the caller (the app, the background service) feeds it a
+// tick now and then, with what it knows (the phone's fix, whether GPS puts the phone on a bus of the
+// stage's line, the next bus, the stops left), and shows the card and the moments it returns.
+//
+// The stage moves on by GPS; where GPS cannot help it moves on by the timetable: the metro and the tram
+// (no live position, no fix underground), and any stage without a fix. The user can move it on by hand.
+// Moments (the phone vibrates): leave now, the bus is coming, get off at the next stop, a transfer, the
+// end; and a missed bus, which keeps the wait open for the next one.
+
+import 'geo.dart';
+import 'plan.dart';
+
+enum TripPhase { walk, wait, ride, arrived }
+
+enum TripMoment { leaveNow, busComing, getOffNext, transfer, arrived, missed }
+
+const _atStopM = 50.0; // at the end of a walk
+const _offM = 60.0; // at the stop to get off at
+const _nearStopM = 150.0; // still at the stop the bus left from
+const _missGraceS = 240; // a bus this late past its time, with you still at the stop, is gone
+const _railModes = {'metro', 'tram', 'suburban', 'rail'};
+
+/// Where the trip is. JSON for the background service.
+class TripRun {
+  const TripRun({required this.leg, required this.phase, this.fired = const {}, this.missed = false});
+
+  /// The first stage: the first leg's walk, or its wait when the trip starts at a stop.
+  factory TripRun.start(Itinerary it) =>
+      TripRun(leg: 0, phase: it.legs.isEmpty ? TripPhase.arrived : (it.legs.first.kind == 'ride' ? TripPhase.wait : TripPhase.walk));
+
+  factory TripRun.fromJson(Map<String, dynamic> j) => TripRun(
+        leg: (j['leg'] as num).toInt(),
+        phase: TripPhase.values.byName(j['phase'] as String),
+        fired: {...(j['fired'] as List? ?? const []).cast<String>()},
+        missed: j['missed'] == true,
+      );
+
+  final int leg;
+  final TripPhase phase;
+  final Set<String> fired; // '<leg>:<moment>': each moment once per leg
+  final bool missed; // waiting, and the planned bus has gone
+
+  Map<String, dynamic> toJson() => {'leg': leg, 'phase': phase.name, 'fired': [...fired], 'missed': missed};
+
+  TripRun copyWith({int? leg, TripPhase? phase, Set<String>? fired, bool? missed}) =>
+      TripRun(leg: leg ?? this.leg, phase: phase ?? this.phase, fired: fired ?? this.fired, missed: missed ?? this.missed);
+}
+
+/// What the caller knows now. [onLine]: GPS puts the phone on a bus of this stage's line (board.dart).
+/// [busEtaS]: the next bus of this stage at its boarding stop (live, or the timetable offline).
+/// [stopsLeft]: on the ride, the stops to the one to get off at.
+class TripTick {
+  const TripTick({required this.now, this.me, this.onLine = false, this.busEtaS, this.stopsLeft});
+  final int now;
+  final Pt? me;
+  final bool onLine;
+  final int? busEtaS, stopsLeft;
+}
+
+bool _rail(PlanLeg l) => _railModes.contains(l.mode);
+
+/// One tick: the new place in the trip and the moments that happened (each once).
+({TripRun run, List<TripMoment> moments}) tripStep(Itinerary it, TripRun r, TripTick t) {
+  final out = <TripMoment>[];
+  var run = r;
+  void fire(TripMoment m) {
+    final k = '${run.leg}:${m.name}';
+    if (run.fired.contains(k)) return;
+    run = run.copyWith(fired: {...run.fired, k});
+    out.add(m);
+  }
+
+  // Up to a few stages in one tick (a late tick after a long gap); never loops.
+  for (var guard = 0; guard < it.legs.length * 3 && run.phase != TripPhase.arrived; guard++) {
+    final leg = it.legs[run.leg];
+    final before = (run.leg, run.phase);
+    switch (run.phase) {
+      case TripPhase.walk:
+        if (run.leg == 0 && t.now >= leg.departAt - 30) fire(TripMoment.leaveNow);
+        final there = t.me != null ? distM(t.me!, leg.toAt) <= _atStopM : t.now >= leg.arriveAt;
+        if (there) run = _next(it, run, fire);
+      case TripPhase.wait:
+        final soon = t.busEtaS ?? leg.departAt - t.now;
+        if (soon >= 0 && soon <= 120) fire(TripMoment.busComing);
+        final boarded = t.onLine || (_rail(leg) && t.now >= leg.departAt) || (t.me == null && t.now >= leg.departAt + 60);
+        if (boarded) {
+          run = run.copyWith(phase: TripPhase.ride, missed: false);
+        } else if (!_rail(leg) && t.me != null && t.now > leg.departAt + _missGraceS && distM(t.me!, leg.fromAt) <= _nearStopM) {
+          if (!run.missed) run = run.copyWith(missed: true);
+          fire(TripMoment.missed);
+        }
+      case TripPhase.ride:
+        if (t.stopsLeft == 1 || (t.stopsLeft == null && leg.arriveAt - t.now <= 90)) fire(TripMoment.getOffNext);
+        final off = (t.me != null && !t.onLine && distM(t.me!, leg.toAt) <= _offM) ||
+            ((_rail(leg) || t.me == null) && t.now >= leg.arriveAt + (_rail(leg) ? 0 : 60));
+        if (off) run = _next(it, run, fire);
+      case TripPhase.arrived:
+        break;
+    }
+    if ((run.leg, run.phase) == before) break;
+  }
+  return (run: run, moments: out);
+}
+
+/// «Επόμενο»: the user moves the stage on by hand (GPS missed it).
+TripRun tripAdvance(Itinerary it, TripRun r) => switch (r.phase) {
+      TripPhase.wait => r.copyWith(phase: TripPhase.ride, missed: false),
+      TripPhase.arrived => r,
+      _ => _next(it, r, (_) {}),
+    };
+
+// The stage after this leg. Leaving a ride with another ride still ahead is a transfer.
+TripRun _next(Itinerary it, TripRun r, void Function(TripMoment) fire) {
+  final wasRide = it.legs[r.leg].kind == 'ride';
+  final k = r.leg + 1;
+  if (k >= it.legs.length) {
+    final end = r.copyWith(phase: TripPhase.arrived, missed: false);
+    fire(TripMoment.arrived);
+    return end;
+  }
+  if (wasRide && it.legs.skip(k).any((l) => l.kind == 'ride')) fire(TripMoment.transfer);
+  return r.copyWith(leg: k, phase: it.legs[k].kind == 'ride' ? TripPhase.wait : TripPhase.walk, missed: false);
+}
+
+/// What the card shows: the current stage only.
+sealed class TripCard {
+  const TripCard();
+}
+
+/// «Περπάτα στη Σύνταγμα · 4′ · το 040 σε 7′»; on a transfer «Αλλαγή: περπάτα 2′ στο Μ2».
+class TripWalk extends TripCard {
+  const TripWalk({required this.to, required this.walkS, this.line, this.busS, this.transfer = false});
+  final String? to, line; // the stop walked to, the line taken there
+  final int walkS;
+  final int? busS;
+  final bool transfer;
+}
+
+/// «Περιμένεις το 040 · 3′»
+class TripWait extends TripCard {
+  const TripWait({required this.line, required this.etaS});
+  final String line;
+  final int etaS;
+}
+
+/// «Στο 040 · κατεβαίνεις Ομόνοια σε 6′»
+class TripRide extends TripCard {
+  const TripRide({required this.line, required this.alight, required this.etaS});
+  final String line;
+  final String? alight;
+  final int etaS;
+}
+
+/// «Το έχασες · επόμενο 040 σε 12′»
+class TripMissed extends TripCard {
+  const TripMissed({required this.line, this.nextS});
+  final String line;
+  final int? nextS;
+}
+
+/// «Έφτασες»
+class TripArrived extends TripCard {
+  const TripArrived();
+}
+
+TripCard tripCard(Itinerary it, TripRun r, TripTick t) {
+  if (r.phase == TripPhase.arrived) return const TripArrived();
+  final leg = it.legs[r.leg];
+  final line = leg.line ?? '';
+  int left(int at) => at - t.now < 0 ? 0 : at - t.now;
+  switch (r.phase) {
+    case TripPhase.walk:
+      final ride = it.legs.skip(r.leg + 1).where((l) => l.kind == 'ride').firstOrNull;
+      final transfer = it.legs.take(r.leg).any((l) => l.kind == 'ride') && ride != null;
+      return TripWalk(to: leg.toStop, walkS: left(leg.arriveAt), line: ride?.line, busS: ride == null ? null : left(ride.departAt), transfer: transfer);
+    case TripPhase.wait:
+      if (r.missed) return TripMissed(line: line, nextS: t.busEtaS);
+      return TripWait(line: line, etaS: t.busEtaS ?? left(leg.departAt));
+    case TripPhase.ride:
+      return TripRide(line: line, alight: leg.toStop, etaS: left(leg.arriveAt));
+    case TripPhase.arrived:
+      return const TripArrived();
+  }
+}

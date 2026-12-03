@@ -18,6 +18,12 @@ DateTime athensWall(DateTime utc) {
   return u.add(Duration(hours: athensOffsetHours(u)));
 }
 
+/// The Athens date of [utc], "YYYY-MM-DD" (the backend's timetable days).
+String athensDay(DateTime utc) {
+  final w = athensWall(utc);
+  return '${w.year}-${w.month.toString().padLeft(2, '0')}-${w.day.toString().padLeft(2, '0')}';
+}
+
 /// A GTFS "HH:MM[:SS]" as the clock reads it: "24:30" (past midnight of its service day) is "00:30".
 String gtfsClock(String hm) {
   final p = hm.split(':');

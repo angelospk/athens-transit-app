@@ -72,6 +72,32 @@ void main() {
     expect(find.text('Μοναστηράκι'), findsNothing);
   });
 
+  testWidgets('a tap outside the field drops the keyboard; a tap on a mode chip keeps it', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final api = Api(client: MockClient((r) async => http.Response('{"lines": []}', 200)), cache: DiskCache(dir: Directory.systemTemp.createTempSync()));
+    await t.pumpWidget(Deps(
+      store: AppStore(prefs),
+      live: LiveHub(api),
+      api: api,
+      child: MaterialApp(
+          theme: buildTheme(Brightness.light),
+          home: const Scaffold(body: SafeArea(child: Column(children: [SearchField(ix: null), Expanded(child: SizedBox.expand(key: Key('map')))])))),
+    ));
+    bool focused() => FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<TextField>() != null;
+    await t.tap(find.byType(TextField));
+    await t.pump();
+    expect(focused(), isTrue);
+    expect(find.byType(FilterChip), findsWidgets); // the chips show while the field has focus
+    await t.tap(find.byType(FilterChip).first);
+    await t.pump();
+    expect(focused(), isTrue, reason: 'the chips are part of the search, not outside it');
+    await t.tapAt(t.getCenter(find.byKey(const Key('map'))));
+    await t.pump();
+    expect(focused(), isFalse);
+    expect(find.byType(FilterChip), findsNothing);
+  });
+
   test('places are asked with an app User-Agent (Photon refuses the Dart default), once per name', () async {
     String? ua;
     final client = MockClient((r) async {

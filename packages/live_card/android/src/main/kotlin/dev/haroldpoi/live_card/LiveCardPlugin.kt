@@ -155,6 +155,8 @@ class LiveCardPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityA
                 nm.notify(id, pb.build())
                 return
             }
+            // Expanded, the card shows the whole text: a long stop name is not cut.
+            b.setStyle(NotificationCompat.BigTextStyle().bigText(text))
             if (progress >= 0) b.setProgress(100, progress.coerceIn(0, 100), false)
             nm.notify(id, b.build())
         }

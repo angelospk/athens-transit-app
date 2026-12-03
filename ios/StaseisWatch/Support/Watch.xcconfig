@@ -1,0 +1,2 @@
+// The watch targets: only Flutter's version numbers, none of the phone app's pods (they are iOS-only).
+#include "../../Flutter/Generated.xcconfig"

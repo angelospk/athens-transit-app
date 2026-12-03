@@ -586,7 +586,7 @@ class _LineStopBox extends StatelessWidget {
               if (d.store.city.alerts && first != null)
                 IconButton(
                   tooltip: context.l10n.lineAlertTooltip(line, titleCase(stop.name)),
-                  icon: Icon(hasAlert(d.store.rules, line, ref.name, d.live.nowS) ? Icons.notifications_active : Icons.notifications_outlined),
+                  icon: Icon(hasAlert(d.store.rules, line, ref.name, d.live.nowS, city: d.store.city.id) ? Icons.notifications_active : Icons.notifications_outlined),
                   onPressed: () => showAlertSheet(context, stop: ref, arrival: first),
                 ),
               IconButton(

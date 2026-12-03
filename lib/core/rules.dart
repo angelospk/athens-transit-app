@@ -13,7 +13,8 @@ enum RuleKind { arrive, leave, ride, board }
 
 /// The bell of a line at a stop is filled while an alert for it is set: a weekly rule that is on, or a
 /// one-off that has not run out. A ride («Πού κατεβαίνω;») or a followed trip is not a bell.
-bool hasAlert(Iterable<Rule> rules, String line, String stopName, int nowS) => rules.any((r) =>
+bool hasAlert(Iterable<Rule> rules, String line, String stopName, int nowS, {String city = 'athens'}) => rules.any((r) =>
+    r.city == city &&
     r.line == line &&
     r.stopName == stopName &&
     r.enabled &&
@@ -38,6 +39,13 @@ class Rule {
   /// "Πες μου και αν αργεί": also alert once per bus whose delay reaches these minutes. null: no.
   final int? lateMin;
 
+  /// «Για κάθε λεωφορείο»: alert for each bus that comes while the rule is active. false: the first bus
+  /// only, then the rule stops as «Σταμάτα» does (a one-off for good, a weekly one until tomorrow).
+  final bool everyBus;
+
+  /// The city of the line and stop (a City id): its backend serves the line. Rules from before the other cities are Athens's.
+  final String city;
+
   const Rule({
     required this.id,
     required this.line,
@@ -57,6 +65,8 @@ class Rule {
     this.kind = RuleKind.arrive,
     this.vehicle,
     this.lateMin,
+    this.everyBus = false,
+    this.city = 'athens',
   });
 
   Rule copyWith({
@@ -78,6 +88,8 @@ class Rule {
     RuleKind? kind,
     String? vehicle,
     int? lateMin,
+    bool? everyBus,
+    String? city,
   }) =>
       Rule(
         id: id ?? this.id,
@@ -98,7 +110,12 @@ class Rule {
         kind: kind ?? this.kind,
         vehicle: vehicle ?? this.vehicle,
         lateMin: lateMin ?? this.lateMin,
+        everyBus: everyBus ?? this.everyBus,
+        city: city ?? this.city,
       );
+
+  /// The key of this rule's line in the maps of statics and live data: two cities may share a line id.
+  String get lineKey => city == 'athens' ? line : '$city:$line';
 
   bool activeAt(DateTime utc) {
     final nowS = utc.millisecondsSinceEpoch ~/ 1000;
@@ -130,6 +147,8 @@ class Rule {
         if (kind != RuleKind.arrive) 'kind': kind.name,
         'vehicle': ?vehicle,
         'lateMin': ?lateMin,
+        if (everyBus) 'everyBus': true,
+        if (city != 'athens') 'city': city,
       };
 
   factory Rule.fromJson(Map<String, dynamic> j) => Rule(
@@ -151,6 +170,8 @@ class Rule {
         kind: RuleKind.values.firstWhere((k) => k.name == j['kind'], orElse: () => RuleKind.arrive),
         vehicle: j['vehicle'] as String?,
         lateMin: (j['lateMin'] as num?)?.toInt(),
+        everyBus: j['everyBus'] as bool? ?? false,
+        city: j['city'] as String? ?? 'athens',
       );
 
   @override
@@ -173,11 +194,13 @@ class Rule {
       other.pausedUntilS == pausedUntilS &&
       other.kind == kind &&
       other.vehicle == vehicle &&
-      other.lateMin == lateMin;
+      other.lateMin == lateMin &&
+      other.everyBus == everyBus &&
+      other.city == city;
 
   @override
   int get hashCode => Object.hashAll([
-        id, line, variant, stopIndex, stopId, stopName, mode, n, days, startMin, endMin, untilS, live, enabled, pausedUntilS, kind, vehicle, lateMin,
+        id, line, variant, stopIndex, stopId, stopName, mode, n, days, startMin, endMin, untilS, live, enabled, pausedUntilS, kind, vehicle, lateMin, everyBus, city,
       ]);
 }
 
@@ -225,15 +248,18 @@ class RuleWatcher {
 
   Map<String, dynamic> toJson() => {'fired': Map<String, int>.of(_fired)};
 
+  /// A hit that was not sent (firstHits left it out): its bus may still alert later.
+  void unfire(RuleHit h) => _fired.remove('${h.late ? 'late|' : ''}${h.ruleId}|${h.vehicleId}');
+
   /// [rules] are the ones active now (the caller filters).
   List<RuleHit> check(List<Rule> rules, Map<String, LineStatic> statics, Map<String, LineLive> lives, int nowS) {
     _fired.removeWhere((_, at) => nowS - at > _keepS);
     final hits = <RuleHit>[];
     for (final r in rules) {
-      final st = statics[r.line];
+      final st = statics[r.lineKey];
       final stops = st?.variants[r.variant]?.stops;
       if (st == null || stops == null) continue;
-      for (final v in lives[r.line]?.vehicles ?? const <Vehicle>[]) {
+      for (final v in lives[r.lineKey]?.vehicles ?? const <Vehicle>[]) {
         if (nowS - v.positionAt > maxFixAgeS) continue;
         if (r.vehicle != null && v.id != r.vehicle) continue;
         final key = '${r.id}|${v.id}';
@@ -278,7 +304,7 @@ bool _pastStop(LineStatic st, List<String> stops, int i, Vehicle v) {
 String hitText(RuleHit h, String stop) {
   final d = h.delayS;
   final late = d != null && d >= 60 ? ' (${l10n.ruleHitDelay((d / 60).round())})' : '';
-  final e = h.etaS;
+  final e = _etaShown(h);
   final left = h.stopsLeft;
   if (left == 1) return l10n.ruleHitNextStop(h.line, stop, late);
   if (left == null) return l10n.ruleHitArrives(h.line, stop, late, e == null ? '' : ' ${l10n.ruleHitIn((e / 60).round())}');
@@ -287,20 +313,55 @@ String hitText(RuleHit h, String stop) {
 
 /// The notification's title and text for a hit of [r]: the arrival wording, or "leave now", or "get
 /// off at the next stop".
-(String, String) ruleHitText(Rule r, RuleHit h, String stop) => h.late
+(String, String) ruleHitText(Rule r, RuleHit h, String stop) {
+  final e = _etaShown(h);
+  return h.late
     ? (
         l10n.ruleHitLateTitle(h.line, ((h.delayS ?? 0) / 60).round()),
-        l10n.ruleHitLateBody(stop, h.etaS == null ? '' : ': ${l10n.ruleHitLateEta((h.etaS! / 60).round())}',
+        l10n.ruleHitLateBody(stop, e == null ? '' : ': ${l10n.ruleHitLateEta((e / 60).round())}',
             h.stopsLeft == null ? '' : ' (${l10n.stopsCount(h.stopsLeft!)})')
       )
     : switch (r.kind) {
       RuleKind.arrive => ('${h.line} → $stop', hitText(h, stop)),
       RuleKind.leave => (
           l10n.ruleHitLeaveTitle(h.line),
-          l10n.ruleHitLeaveBody(stop, h.etaS == null ? '' : ' (${l10n.ruleHitIn((h.etaS! / 60).round())})')
+          l10n.ruleHitLeaveBody(stop, e == null ? '' : ' (${l10n.ruleHitIn((e / 60).round())})')
         ),
       RuleKind.ride || RuleKind.board => (l10n.ruleHitRideTitle, l10n.ruleHitRideBody(stop)),
     };
+}
+
+// The minutes a notification may show: none under half a minute ("~0 min" next to "2 stops away" reads
+// as a contradiction; the stops are the surer number).
+int? _etaShown(RuleHit h) => h.etaS != null && (h.etaS! / 60).round() > 0 ? h.etaS : null;
+
+/// True when [h] ends its rule: the first arrival (or "leave now") of a rule without «Για κάθε
+/// λεωφορείο». A delay alert is a warning on the way, and a ride follows one bus anyway.
+bool endsRule(Rule r, RuleHit h) => !h.late && !r.everyBus && (r.kind == RuleKind.arrive || r.kind == RuleKind.leave);
+
+/// The hits to send: a rule that alerts once keeps only its nearest arrival of this poll (two buses may
+/// be in range at once); delay alerts and every-bus rules keep all theirs. Order kept.
+List<RuleHit> firstHits(List<RuleHit> hits, List<Rule> rules) {
+  final byId = {for (final r in rules) r.id: r};
+  final best = <String, RuleHit>{};
+  // By the rule's own measure first (stops, or minutes), then the other; a missing number counts as far.
+  bool nearer(Rule r, RuleHit a, RuleHit b) {
+    final s = (a.stopsLeft ?? 1 << 20).compareTo(b.stopsLeft ?? 1 << 20);
+    final e = (a.etaS ?? 1 << 30).compareTo(b.etaS ?? 1 << 30);
+    final first = r.mode == AlertMode.stops ? s : e, then = r.mode == AlertMode.stops ? e : s;
+    return first != 0 ? first < 0 : then < 0;
+  }
+  for (final h in hits) {
+    final r = byId[h.ruleId];
+    if (r == null || !endsRule(r, h)) continue;
+    final b = best[h.ruleId];
+    if (b == null || nearer(r, h, b)) best[h.ruleId] = h;
+  }
+  return [
+    for (final h in hits)
+      if (byId[h.ruleId] case final r? when endsRule(r, h)) ...[if (identical(best[h.ruleId], h)) h] else h,
+  ];
+}
 
 /// When a weekly rule next starts (strictly after [nowUtc]), or null for one-off and disabled rules.
 DateTime? nextStartUtc(Rule r, DateTime nowUtc) {

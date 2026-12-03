@@ -14,8 +14,8 @@ import 'package:maplibre_gl/maplibre_gl.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../core/athens_time.dart';
 import '../core/board.dart';
+import '../core/city.dart' show cityInName, inAnyCity, nearestCity;
 import '../core/eta.dart';
 import '../core/geo.dart';
 import '../core/home_sheet.dart';
@@ -26,8 +26,10 @@ import '../core/motion.dart';
 import '../core/muni.dart';
 import '../core/near_home.dart';
 import '../core/nearby.dart';
+import '../core/plan.dart' show planWalkColor;
 import '../core/rail.dart';
 import '../core/stopfix.dart';
+import '../core/style_loads.dart';
 import '../data/api.dart' show MuniData;
 import '../data/basemap.dart';
 import '../data/locate.dart';
@@ -41,7 +43,6 @@ import 'line_panel.dart';
 import 'map_sel.dart';
 import 'motion_fx.dart';
 import 'muni_panel.dart';
-import 'rules_screen.dart' show hm;
 import 'search.dart';
 import 'station_panel.dart';
 import 'stop_screen.dart';
@@ -60,10 +61,16 @@ class MapScreen extends StatefulWidget {
   State<MapScreen> createState() => _MapScreenState();
 }
 
+// A newer style load took over: this setup stops.
+class _Superseded implements Exception {
+  const _Superseded();
+}
+
 class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   MapLibreMapController? _map;
   bool _styled = false;
-  Future<void>? _styling;
+  bool _retrySetup = false; // the current style's setup failed: _loadTiles runs it again
+  final _loads = StyleLoads(); // one setup per style load, then its metro, rail and stops
   final _tiles = <String, List<Vehicle>>{}; // "z/x/y" → vehicles
   Set<String> _want = {};
   int _z = 13;
@@ -74,7 +81,11 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   final _myTrack = <Fix>[];
   final _busTrack = <String, List<Fix>>{};
   String? _offered;
+  int _onBusT = 0; // when the GPS check last put the phone on a bus (s)
   Pt? _me;
+  // The user's fix outside every city (Lefkada): only the blue dot and a message; the nearby stops, the
+  // planner and the camera ignore it.
+  Pt? _away;
   // «Πού είμαι» as in Google Maps: a first tap centres on the user, a second turns the map with the phone's
   // compass (MapLibre's own heading), a third puts north back up. A drag leaves the compass mode.
   bool _centred = false, _compass = false;
@@ -107,25 +118,58 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       if (mounted && j != null) setState(() => _dark = j);
     });
     mapSel.addListener(_onSel);
+    tripDraw.addListener(_drawTrip);
     stopFix.addListener(_onFix);
     WidgetsBinding.instance.addObserver(this);
-    knownPosition().then((p) {
+    knownPosition(anywhere: true).then((p) {
       if (!mounted) return;
+      final away = p != null && !inAnyCity(p.$1, p.$2);
       setState(() {
         _located = true;
-        _me = p ?? _me;
+        if (away) {
+          _away = p;
+        } else {
+          _me = p ?? _me;
+        }
       });
-      if (p == null) return;
+      if (p == null || away) return;
       if (mapSel.value == null && _inCity(p)) _map?.animateCamera(CameraUpdate.newLatLngZoom(LatLng(p.$1, p.$2), 15));
+      _offerCity(p);
     });
   }
 
+  // A fix outside every city: the dot and a message, the camera stays. true: it was outside.
+  bool _outside(Pt p) {
+    if (inAnyCity(p.$1, p.$2)) return false;
+    setState(() => _away = p);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.mapOutsideCities)));
+    return true;
+  }
+
   // The location counts for the map's start only in the open city: from Athens, Thessaloniki starts at its centre.
-  bool _inCity(Pt p) => distM(p, Deps.of(context).api.city.centre) < 60000;
+  // The city of a fix is the nearest centre within its radius, as the web (app#61: 30 cities).
+  bool _inCity(Pt p) => nearestCity(p.$1, p.$2) == Deps.of(context).api.city;
+
+  // A fix in another city the app knows (Patras with Athens open): one message that opens it, never a switch
+  // by itself (the user picked the open city).
+  void _offerCity(Pt p) {
+    final d = Deps.of(context);
+    final c = nearestCity(p.$1, p.$2);
+    if (c == null || c == d.api.city) return;
+    final l = context.l10n;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar() // the newest fix's offer only
+      ..showSnackBar(SnackBar(
+      content: Text(l.mapInCityGo(cityInName(c, l))),
+      duration: const Duration(seconds: 8),
+      action: SnackBarAction(label: l.mapInCityOpen, onPressed: () => d.store.setCity(c)),
+    ));
+  }
 
   @override
   void dispose() {
     mapSel.removeListener(_onSel);
+    tripDraw.removeListener(_drawTrip);
     stopFix.removeListener(_onFix);
     stopFix.value = null;
     WidgetsBinding.instance.removeObserver(this);
@@ -170,6 +214,11 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       ],
     });
     if (mounted) setState(() {});
+  }
+
+  void _drawTrip() {
+    if (!_styled) return; // the style's setup draws it once it is ready
+    _map?.setGeoJsonSource('trip-plan', tripDraw.value?.geo ?? _empty);
   }
 
   // A tap on the map while fixing a stop moves the pin there, and does nothing else.
@@ -217,7 +266,12 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           _focus(p.$1, p.$2, max(_map?.cameraPosition?.zoom ?? 15, 15));
         }
       case PlaceSel(:final at):
-        _focus(at.$1, at.$2, 16);
+        // The end of a trip shown whole (the route screen's map button): the trip is framed, not the place.
+        if (tripDraw.value case final d?) {
+          _fitPts(d.points);
+        } else {
+          _focus(at.$1, at.$2, 16);
+        }
       case StationSel(:final at):
         _reveal(at.$1, at.$2);
       case LineSel(:final line):
@@ -276,36 +330,54 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         left: 32, right: 32, top: 140, bottom: _h * _half + 24));
   }
 
-  // iOS (maplibre_gl 0.27) can report one style load twice: the second call joins the first, or
-  // finds its sources there and stops. Adding them again throws sourceAlreadyExists.
-  Future<void> _onStyle() => _styling ??= _addLayers().whenComplete(() => _styling = null);
+  // Each style load gets its own setup (core/style_loads.dart): in dark mode the lightened style
+  // replaces the first one while its setup can still run, and the new style starts empty.
+  // A setup that failed on the current style (a native error while the style settles) is tried again
+  // at the next tile refresh; before, that style stayed without lines.
+  Future<void> _onStyle() => _loads.load((current) => _addLayers(current).catchError((Object e) {
+        if (e is _Superseded || !current() || !mounted) return;
+        debugPrint('map setup failed, tried again at the next refresh: $e');
+        _retrySetup = true;
+      }));
 
-  Future<void> _addLayers() async {
+  Future<void> _addLayers(bool Function() current) async {
     final m = _map!;
-    if ((await m.getSourceIds()).contains('metro')) return;
     if (!mounted) return;
-    final api = Deps.of(context).api;
+    final style = _styleFor;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final halo = dark ? '#1B1D21' : '#FFFFFF';
+    // A newer style load or style stops this setup; iOS can report one load twice, so what the style
+    // already has is skipped (adding it again throws sourceAlreadyExists).
+    void check() {
+      if (!current() || !mounted || _styleFor != style) throw const _Superseded();
+    }
+
+    final have = {...await m.getSourceIds(), for (final id in await m.getLayerIds()) '$id'};
+    Future<void> add(String id, Future<void> Function() step) async {
+      check();
+      if (!have.contains(id)) await step();
+    }
+
     _styled = false;
+    _retrySetup = false;
     _routesKey = '';
     _routesPending = null;
     _routesGen++;
     _rail = null;
-    await m.addGeoJsonSource('metro', _empty);
+    await add('metro', () => m.addGeoJsonSource('metro', _empty));
     for (final tram in [false, true]) {
       final k = tram ? 'tram' : 'metro';
-      await m.addLineLayer('metro', '$k-track',
+      await add('$k-track', () => m.addLineLayer('metro', '$k-track',
           const LineLayerProperties(lineColor: ['get', 'color'], lineWidth: ['interpolate', ['linear'], ['zoom'], 10, 2, 14, 4, 17, 6], lineOpacity: .85, lineJoin: 'round', lineCap: 'round'),
-          filter: ['all', ['==', ['geometry-type'], 'LineString'], ['==', ['get', 'tram'], tram]], enableInteraction: false);
+          filter: ['all', ['==', ['geometry-type'], 'LineString'], ['==', ['get', 'tram'], tram]], enableInteraction: false));
     }
     // Suburban rail (Προαστιακός): its lines dashed, under the buses; stations tappable.
-    await m.addGeoJsonSource('rail', _empty);
-    await m.addLineLayer('rail', 'rail-track',
+    await add('rail', () => m.addGeoJsonSource('rail', _empty));
+    await add('rail-track', () => m.addLineLayer('rail', 'rail-track',
         const LineLayerProperties(lineColor: ['get', 'color'], lineWidth: ['interpolate', ['linear'], ['zoom'], 9, 1.5, 14, 3.5], lineDasharray: [2, 1.2], lineOpacity: .9),
-        filter: ['==', ['geometry-type'], 'LineString'], enableInteraction: false);
-    await m.addGeoJsonSource('stops', _empty);
-    await m.addCircleLayer('stops', 'stop-dot',
+        filter: ['==', ['geometry-type'], 'LineString'], enableInteraction: false));
+    await add('stops', () => m.addGeoJsonSource('stops', _empty));
+    await add('stop-dot', () => m.addCircleLayer('stops', 'stop-dot',
         CircleLayerProperties(
           circleRadius: ['interpolate', ['linear'], ['zoom'], 14, 2.5, 16, 5, 18, 7],
           circleColor: dark ? '#2A2D33' : '#FFFFFF',
@@ -313,20 +385,20 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           circleStrokeWidth: ['interpolate', ['linear'], ['zoom'], 14, 1, 16, 2],
         ),
         minzoom: 14,
-        enableInteraction: false);
+        enableInteraction: false));
     // A stop is a few pixels wide: a clear circle around it takes the taps.
-    await m.addCircleLayer('stops', 'stop-hit',
+    await add('stop-hit', () => m.addCircleLayer('stops', 'stop-hit',
         const CircleLayerProperties(circleRadius: ['interpolate', ['linear'], ['zoom'], 14, 9, 16, 14], circleColor: '#000000', circleOpacity: 0),
-        minzoom: 14);
+        minzoom: 14));
     // The open line's route: a white casing, the colour offset into its lane, and arrows.
-    await m.addGeoJsonSource('routes', _empty);
-    await m.addLineLayer('routes', 'route-casing',
+    await add('routes', () => m.addGeoJsonSource('routes', _empty));
+    await add('route-casing', () => m.addLineLayer('routes', 'route-casing',
         const LineLayerProperties(lineColor: '#FFFFFF', lineWidth: 8, lineOpacity: .9, lineOffset: _lanePx, lineJoin: 'round', lineCap: 'round'),
-        enableInteraction: false);
-    await m.addLineLayer('routes', 'route',
-        const LineLayerProperties(lineColor: ['get', 'color'], lineWidth: 5, lineOffset: _lanePx, lineJoin: 'round', lineCap: 'round'));
+        enableInteraction: false));
+    await add('route', () => m.addLineLayer('routes', 'route',
+        const LineLayerProperties(lineColor: ['get', 'color'], lineWidth: 5, lineOffset: _lanePx, lineJoin: 'round', lineCap: 'round')));
     // Arrows as a glyph: an image added with addImage is not drawn on Android (maplibre-native #4326).
-    await m.addSymbolLayer('routes', 'route-arrows',
+    await add('route-arrows', () => m.addSymbolLayer('routes', 'route-arrows',
         const SymbolLayerProperties(
           symbolPlacement: 'line',
           symbolSpacing: 70,
@@ -342,41 +414,56 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           textAllowOverlap: true,
           textIgnorePlacement: true,
         ),
-        enableInteraction: false);
-    await m.addGeoJsonSource('route-stops', _empty);
-    await m.addCircleLayer('route-stops', 'route-stop',
+        enableInteraction: false));
+    await add('route-stops', () => m.addGeoJsonSource('route-stops', _empty));
+    await add('route-stop', () => m.addCircleLayer('route-stops', 'route-stop',
         const CircleLayerProperties(circleRadius: ['interpolate', ['linear'], ['zoom'], 11, 3, 16, 6], circleColor: '#FFFFFF', circleStrokeColor: ['get', 'color'], circleStrokeWidth: 2.5),
-        enableInteraction: false);
-    await m.addCircleLayer('route-stops', 'route-stop-hit',
-        const CircleLayerProperties(circleRadius: ['interpolate', ['linear'], ['zoom'], 11, 8, 16, 14], circleColor: '#000000', circleOpacity: 0));
-    await m.addGeoJsonSource('picked', _empty);
-    await m.addCircleLayer('picked', 'picked-stop',
+        enableInteraction: false));
+    await add('route-stop-hit', () => m.addCircleLayer('route-stops', 'route-stop-hit',
+        const CircleLayerProperties(circleRadius: ['interpolate', ['linear'], ['zoom'], 11, 8, 16, 14], circleColor: '#000000', circleOpacity: 0)));
+    // The planner's timed trip (tripDraw): rides in their line's colour on a white casing, walks dotted
+    // grey (as the web), a ringed pin where to get on, change and get off.
+    await add('trip-plan', () => m.addGeoJsonSource('trip-plan', _empty));
+    await add('trip-plan-casing', () => m.addLineLayer('trip-plan', 'trip-plan-casing',
+        const LineLayerProperties(lineColor: '#FFFFFF', lineWidth: 9, lineJoin: 'round', lineCap: 'round'),
+        filter: ['==', ['get', 'kind'], 'ride'], enableInteraction: false));
+    await add('trip-plan-ride', () => m.addLineLayer('trip-plan', 'trip-plan-ride',
+        const LineLayerProperties(lineColor: ['get', 'color'], lineWidth: 5, lineJoin: 'round', lineCap: 'round'),
+        filter: ['==', ['get', 'kind'], 'ride'], enableInteraction: false));
+    await add('trip-plan-walk', () => m.addLineLayer('trip-plan', 'trip-plan-walk',
+        const LineLayerProperties(lineColor: planWalkColor, lineWidth: 4, lineDasharray: [0, 2], lineJoin: 'round', lineCap: 'round'),
+        filter: ['==', ['get', 'kind'], 'walk'], enableInteraction: false));
+    await add('trip-plan-pin', () => m.addCircleLayer('trip-plan', 'trip-plan-pin',
+        const CircleLayerProperties(circleRadius: ['interpolate', ['linear'], ['zoom'], 11, 4, 16, 7], circleColor: '#FFFFFF', circleStrokeColor: ['get', 'color'], circleStrokeWidth: 3),
+        filter: ['==', ['get', 'kind'], 'pin'], enableInteraction: false));
+    await add('picked', () => m.addGeoJsonSource('picked', _empty));
+    await add('picked-stop', () => m.addCircleLayer('picked', 'picked-stop',
         const CircleLayerProperties(circleRadius: 7, circleColor: '#FFFFFF', circleStrokeColor: '#1A1C1E', circleStrokeWidth: 3),
-        enableInteraction: false);
-    await m.addGeoJsonSource('fixpin', _empty); // «Λάθος θέση στάσης;»: where the user says the pole stands
-    await m.addCircleLayer('fixpin', 'fixpin-dot',
+        enableInteraction: false));
+    await add('fixpin', () => m.addGeoJsonSource('fixpin', _empty)); // «Λάθος θέση στάσης;»: where the user says the pole stands
+    await add('fixpin-dot', () => m.addCircleLayer('fixpin', 'fixpin-dot',
         const CircleLayerProperties(circleRadius: 9, circleColor: '#1A73E8', circleStrokeColor: '#FFFFFF', circleStrokeWidth: 3),
-        enableInteraction: false);
-    await m.addCircleLayer('rail', 'rail-station',
+        enableInteraction: false));
+    await add('rail-station', () => m.addCircleLayer('rail', 'rail-station',
         const CircleLayerProperties(circleRadius: ['interpolate', ['linear'], ['zoom'], 9, 2.5, 15, 7], circleColor: '#FFFFFF', circleStrokeColor: ['get', 'color'], circleStrokeWidth: 3),
-        filter: ['==', ['geometry-type'], 'Point']);
-    await m.addSymbolLayer('rail', 'rail-name',
+        filter: ['==', ['geometry-type'], 'Point']));
+    await add('rail-name', () => m.addSymbolLayer('rail', 'rail-name',
         SymbolLayerProperties(textField: ['get', 'name'], textFont: ['Noto Sans Regular'], textSize: 11, textOffset: [0, 1.2], textColor: dark ? '#C9CCD1' : '#43474E', textHaloColor: halo, textHaloWidth: 1.5),
-        filter: ['==', ['geometry-type'], 'Point'], minzoom: 12, enableInteraction: false);
+        filter: ['==', ['geometry-type'], 'Point'], minzoom: 12, enableInteraction: false));
     for (final tram in [false, true]) {
       final k = tram ? 'tram' : 'metro';
       final pt = ['all', ['==', ['geometry-type'], 'Point'], ['==', ['get', 'tram'], tram]];
-      await m.addCircleLayer('metro', '$k-station',
+      await add('$k-station', () => m.addCircleLayer('metro', '$k-station',
           const CircleLayerProperties(circleRadius: ['interpolate', ['linear'], ['zoom'], 10, 3, 15, 7], circleColor: '#FFFFFF', circleStrokeColor: ['get', 'color'], circleStrokeWidth: 3),
-          filter: pt);
-      await m.addSymbolLayer('metro', '$k-name',
+          filter: pt));
+      await add('$k-name', () => m.addSymbolLayer('metro', '$k-name',
           SymbolLayerProperties(textField: ['get', 'name'], textFont: ['Noto Sans Regular'], textSize: 11, textOffset: [0, 1.2], textColor: dark ? '#C9CCD1' : '#43474E', textHaloColor: halo, textHaloWidth: 1.5),
-          filter: pt, minzoom: 13, enableInteraction: false);
+          filter: pt, minzoom: 13, enableInteraction: false));
     }
     // Buses as on the web: filled by delay (my lines by their colour, with the delay as the ring), a
     // dark triangle ahead in travel direction, faded when the position is old, and its age beside.
-    await m.addGeoJsonSource('vehicles', _empty);
-    await m.addSymbolLayer('vehicles', 'veh-arrow',
+    await add('vehicles', () => m.addGeoJsonSource('vehicles', _empty));
+    await add('veh-arrow', () => m.addSymbolLayer('vehicles', 'veh-arrow',
         const SymbolLayerProperties(
           textField: '▲',
           textFont: ['Noto Sans Bold'],
@@ -393,8 +480,8 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         ),
         filter: ['has', 'hd'],
         minzoom: 13,
-        enableInteraction: false);
-    await m.addCircleLayer('vehicles', 'veh-dot',
+        enableInteraction: false));
+    await add('veh-dot', () => m.addCircleLayer('vehicles', 'veh-dot',
         const CircleLayerProperties(
           circleRadius: ['interpolate', ['linear'], ['zoom'], 10, 3, 13, 7, 16, 11],
           circleColor: ['get', 'bg'],
@@ -402,8 +489,8 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           circleStrokeWidth: ['get', 'rw'],
           circleOpacity: ['get', 'op'],
           circleStrokeOpacity: ['get', 'op'],
-        ));
-    await m.addSymbolLayer('vehicles', 'veh-label',
+        )));
+    await add('veh-label', () => m.addSymbolLayer('vehicles', 'veh-label',
         const SymbolLayerProperties(
           textField: ['get', 'line'],
           textFont: ['Noto Sans Bold'],
@@ -414,8 +501,8 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           textIgnorePlacement: true,
         ),
         minzoom: 13,
-        enableInteraction: false);
-    await m.addSymbolLayer('vehicles', 'veh-age',
+        enableInteraction: false));
+    await add('veh-age', () => m.addSymbolLayer('vehicles', 'veh-age',
         SymbolLayerProperties(
           textField: ['get', 'age'],
           textFont: ['Noto Sans Bold'],
@@ -430,33 +517,47 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         ),
         filter: ['has', 'age'],
         minzoom: 13,
-        enableInteraction: false);
+        enableInteraction: false));
+    check();
     _styled = true;
-    api.metro().then((j) {
-      _metroJson = j;
-      if (mounted) setState(() => _metroSt = metroStations(j));
-      return m.setGeoJsonSource('metro', metroGeo(j, name: titleCase));
-    }).catchError((_) {});
-    api.suburban().then((sub) {
-      if (mounted) setState(() => _railSt = suburbanStations(sub));
-      return m.setGeoJsonSource('rail', railGeo(sub, name: titleCase));
-    }).catchError((_) {});
-    _ix ??= await api.trips();
-    if (mounted) setState(() {}); // the search can look up stops now
-    await m.setGeoJsonSource('stops', {
-      'type': 'FeatureCollection',
-      'features': [
-        for (final (i, s) in _ix!.s.indexed)
-          {
-            'type': 'Feature',
-            'id': 's$i',
-            'properties': {'i': i},
-            'geometry': {'type': 'Point', 'coordinates': [s.$3, s.$2]},
-          }
-      ],
-    });
-    await _loadTiles(force: true);
+    _drawTrip();
+    _loadTiles(force: true).ignore(); // fills the metro, rail and stops too; not awaited, so slow tiles never hold up the next style's setup
     if (mapSel.value != null && mounted) _onSel(); // opened before the map was ready (a tapped notification)
+  }
+
+  // The style's metro and rail lines and its stops. One that failed (offline, slow start) is tried
+  // again at the next camera idle or tile refresh, until it is on this style.
+  Future<void> _fillStatics(MapLibreMapController m) {
+    final api = Deps.of(context).api;
+    return _loads.fill({
+      'metro': () async {
+        final j = await api.metro();
+        _metroJson = j;
+        if (mounted) setState(() => _metroSt = metroStations(j));
+        await m.setGeoJsonSource('metro', metroGeo(j, name: titleCase));
+      },
+      'rail': () async {
+        final sub = await api.suburban();
+        if (mounted) setState(() => _railSt = suburbanStations(sub));
+        await m.setGeoJsonSource('rail', railGeo(sub, name: titleCase));
+      },
+      'stops': () async {
+        final ix = _ix ??= await api.trips();
+        if (mounted) setState(() {}); // the search can look up stops now
+        await m.setGeoJsonSource('stops', {
+          'type': 'FeatureCollection',
+          'features': [
+            for (final (i, s) in ix.s.indexed)
+              {
+                'type': 'Feature',
+                'id': 's$i',
+                'properties': {'i': i},
+                'geometry': {'type': 'Point', 'coordinates': [s.$3, s.$2]},
+              }
+          ],
+        });
+      },
+    });
   }
 
   static const _empty = {'type': 'FeatureCollection', 'features': <Object>[]};
@@ -464,6 +565,11 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   // Tile set of the view, padded by ~300 m and clamped to the box (contract rule 1).
   Future<void> _loadTiles({bool force = false}) async {
     final m = _map;
+    if (m != null && !_styled && _retrySetup && mounted) {
+      _retrySetup = false;
+      _onStyle().ignore();
+    }
+    if (m != null && _styled && mounted) _fillStatics(m).ignore();
     if (m == null || !_styled || Deps.of(context).store.onlyMine) {
       _draw();
       return;
@@ -540,6 +646,8 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   // With the map open and location already allowed: a bus that moved with the phone for a minute
   // is offered once ("Είσαι στο 040;"), and its sheet has «Πού κατεβαίνω;».
   Future<void> _sampleBoard() async {
+    // No sign of the bus for ten minutes (no GPS, the map hidden): off it.
+    if (onBus.value != null && DateTime.now().millisecondsSinceEpoch ~/ 1000 - _onBusT > 600) onBus.value = null;
     bool shown() => mounted && mapShown(context);
     if (!shown()) {
       _myTrack.clear(); // a gap: the minute together starts again
@@ -576,6 +684,15 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     }
     _busTrack.removeWhere((_, l) => l.isEmpty);
     final id = boardedOn(_myTrack, _busTrack);
+    // Off the bus: two minutes with no bus beside a phone that moves (one missed bus fix does not count;
+    // standing still in traffic says nothing), or ten minutes with no sign at all.
+    if (id != null) {
+      onBus.value = id;
+      _onBusT = t;
+    } else if (onBus.value != null &&
+        (t - _onBusT > 600 || (t - _onBusT > 120 && _myTrack.length > 1 && distM(_myTrack.first.at, _myTrack.last.at) >= 150))) {
+      onBus.value = null;
+    }
     if (id == null || id == _offered) return;
     _offered = id;
     final cut = id.indexOf('|');
@@ -840,6 +957,8 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           _draw();
           return LayoutBuilder(builder: (context, box) {
           final h = _h = box.maxHeight;
+          // Down, the sheet's smart card shows above the navigation bar (3 buttons, gestures) or home indicator too.
+          final peek = (_peek + MediaQuery.viewPaddingOf(context).bottom / h).clamp(_peek, _half - .05);
           return Stack(children: [
             // A drag or pinch on the map stops following the bus, as in every map app.
             Listener(
@@ -850,9 +969,9 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
               child: MapLibreMap(
               styleString: style,
               initialCameraPosition: CameraPosition(target: LatLng(start.$1, start.$2), zoom: 14),
-              myLocationEnabled: _me != null,
+              myLocationEnabled: _me != null || _away != null,
               myLocationTrackingMode: _compass && _me != null ? MyLocationTrackingMode.trackingCompass : MyLocationTrackingMode.none,
-              myLocationRenderMode: _me != null ? MyLocationRenderMode.compass : MyLocationRenderMode.normal,
+              myLocationRenderMode: _me != null || _away != null ?MyLocationRenderMode.compass : MyLocationRenderMode.normal,
               onCameraTrackingDismissed: () {
                 if (mounted && _compass) setState(() => _compass = false);
               },
@@ -887,9 +1006,9 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
               right: 16,
               bottom: h * _extent + 12,
               child: IgnorePointer(
-                ignoring: _extent > _peek + .03,
+                ignoring: _extent > peek + .03,
                 child: AnimatedOpacity(
-                  opacity: _extent > _peek + .03 ? 0 : 1,
+                  opacity: _extent > peek + .03 ? 0 : 1,
                   duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 150),
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
                     _fab(t, 'layers', d.store.onlyMine ? context.l10n.mapLayersMine : context.l10n.mapLayers, Icons.layers_outlined,
@@ -920,11 +1039,14 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                         setState(() => _compass = true);
                         return;
                       }
-                      final p = await myPosition();
+                      final p = await myPosition(anywhere: true);
                       if (!mounted || p == null) return;
+                      if (_outside(p)) return;
+                      _offerCity(p);
                       followBus.value = false;
                       setState(() {
                         _me = p;
+                        _away = null;
                         _centred = true;
                       });
                       _map?.animateCamera(CameraUpdate.newLatLngZoom(LatLng(p.$1, p.$2), 15));
@@ -969,7 +1091,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
               child: DraggableScrollableSheet(
                 controller: _sheet,
                 initialChildSize: _half,
-                minChildSize: _peek,
+                minChildSize: peek,
                 maxChildSize: _full,
                 snap: true,
                 snapSizes: const [_half],
@@ -979,7 +1101,8 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                   shadowColor: const Color(0x33000000),
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(Ds.rXl)),
                   clipBehavior: Clip.antiAlias,
-                  child: switch (sel) {
+                  // The sheet reaches the screen's foot; its list ends above the navigation bar or home indicator.
+                  child: SafeArea(top: false, child: switch (sel) {
                     StopSel(:final stop) => StopPanel(key: ObjectKey(stop), stop: stop, scroll: scroll),
                     BusSel(:final line, :final vehicleId, :final stop) =>
                       VehiclePanel(key: ValueKey('$line|$vehicleId'), line: line, vehicleId: vehicleId, stop: stop, scroll: scroll),
@@ -996,13 +1119,18 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                         stations: [..._metroSt, ..._railSt],
                         scroll: scroll,
                         onLocate: () async {
-                          final p = await askPosition();
+                          final p = await askPosition(anywhere: true);
                           if (!mounted || p == null) return;
-                          setState(() => _me = p);
+                          if (_outside(p)) return;
+                          setState(() {
+                            _me = p;
+                            _away = null;
+                          });
+                          _offerCity(p);
                           _map?.animateCamera(CameraUpdate.newLatLngZoom(LatLng(p.$1, p.$2), 15));
                         },
                       ),
-                  },
+                  }),
                 ),
               ),
             ),
@@ -1019,7 +1147,6 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                       leading: IconButton(tooltip: context.l10n.mapMenu, icon: const Icon(Icons.menu), onPressed: () => Scaffold.of(context).openDrawer()),
                     ),
                   ),
-                  if (d.live.isOffline) ...[const SizedBox(height: 4), _OfflineBanner(at: d.live.lastOkAt, now: d.live.nowS)],
                 ]),
               ),
             ),
@@ -1158,32 +1285,6 @@ bool mapShown(BuildContext context) =>
     (ModalRoute.of(context)?.isCurrent ?? true) && WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
 
 // Screen 15: no network. The times below are estimates from the last data.
-class _OfflineBanner extends StatelessWidget {
-  const _OfflineBanner({required this.at, required this.now});
-  final int? at;
-  final int now;
-
-  @override
-  Widget build(BuildContext context) {
-    final wall = at == null ? null : athensWall(DateTime.fromMillisecondsSinceEpoch(at! * 1000, isUtc: true));
-    final when = wall == null ? '' : context.l10n.mapLastData(hm(wall.hour * 60 + wall.minute), mins(now - at!));
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(color: const Color(0xFF2F3033), borderRadius: BorderRadius.circular(16), boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 8, offset: Offset(0, 3))]),
-      child: Row(children: [
-        const Icon(Icons.wifi_off, color: Color(0xFFFFD27A)),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(context.l10n.mapOffline, style: const TextStyle(color: Color(0xFFF2F3F0), fontSize: 14, fontWeight: FontWeight.w600)),
-            if (when.isNotEmpty) Text(when, style: const TextStyle(color: Color(0xFFC9CCD1), fontSize: 12)),
-          ]),
-        ),
-      ]),
-    );
-  }
-}
-
 // Nothing open: two tabs, «Κοντά σου» and «Αγαπημένα», then the smart card. «Κοντά σου»: the nearest
 // bus stop with my lines, the nearest rail station, then the rest, each grouped by stop (or, with "only
 // my lines", where those lines are now). Without the user's position (no permission, location off,
