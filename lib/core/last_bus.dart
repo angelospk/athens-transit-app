@@ -50,6 +50,20 @@ DateTime athensDayUtc(DateTime utc, int s) {
   return at;
 }
 
+/// [s] seconds after the midnight of the day [schedule] is for (its `date`, "2026-12-01"), in UTC. The
+/// backend names a schedule by the Athens calendar day and turns it at 00:00, but a copy cached over
+/// midnight (CDN 60 s, app 10 min) is still yesterday's: the seconds count from the schedule's own
+/// day, not from today's. No usable `date`: today's, with [nowUtc].
+DateTime scheduleMomentUtc(Map<String, dynamic> schedule, int s, DateTime nowUtc) {
+  final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch('${schedule['date'] ?? ''}');
+  if (m != null) {
+    final y = int.parse(m[1]!), mo = int.parse(m[2]!), d = int.parse(m[3]!);
+    final noon = DateTime.utc(y, mo, d, 12);
+    if (noon.month == mo && noon.day == d) return athensDayUtc(noon, s); // "2026-02-30" rolls over: not a date
+  }
+  return athensDayUtc(nowUtc, s);
+}
+
 /// The Athens weekday ("την Πέμπτη") when [atUtc], a last run, is more than a day after [nowUtc]; else
 /// null. After Athens midnight the timetable is the new day's: its last run is the next night's, not
 /// one of the previous day's runs still on the road (past 24:00), which the app does not see.

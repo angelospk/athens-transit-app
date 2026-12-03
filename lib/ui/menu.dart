@@ -93,30 +93,122 @@ class AppMenu extends StatelessWidget {
 }
 
 /// «Πόλη»: the cities the app knows. A pick opens the map of that city (main.dart CityRoot).
+/// Athens and Thessaloniki are two big buttons; the 28 citybus.gr cities are a list under them, with a
+/// search and a tag when we cannot show their buses live (as the web's picker, NearbyPanel.svelte).
 Future<void> pickCity(BuildContext context) async {
   final store = Deps.of(context).store;
   final c = await showModalBottomSheet<City>(
     context: context,
-    builder: (c) => SafeArea(
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-          child: Align(alignment: Alignment.centerLeft, child: Text(c.l10n.menuCity, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
-        ),
-        for (final city in City.values)
-          ListTile(
-            leading: Icon(city == store.city ? Icons.radio_button_checked : Icons.radio_button_unchecked),
-            title: Text(city.localName),
-            subtitle: Text(city.rail
-                ? '${city.localAgency} · ${c.l10n.commonMetro} · ${c.l10n.commonTram} · ${c.l10n.commonSuburban}'
-                : '${city.localAgency} · ${c.l10n.menuCityBuses}'),
-            onTap: () => Navigator.pop(c, city),
-          ),
-        const SizedBox(height: 8),
-      ]),
-    ),
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (_) => _CityPicker(current: store.city),
   );
   if (c != null && c != store.city) store.setCity(c);
+}
+
+class _CityPicker extends StatefulWidget {
+  const _CityPicker({required this.current});
+  final City current;
+  @override
+  State<_CityPicker> createState() => _CityPickerState();
+}
+
+class _CityPickerState extends State<_CityPicker> {
+  String _q = '';
+
+  Widget _main(City city) {
+    final t = context.tones;
+    final l = context.l10n;
+    final on = city == widget.current;
+    final hint = city.rail
+        ? '${cityAgency(city, l)} · ${l.commonMetro} · ${l.commonTram} · ${l.commonSuburban}'
+        : '${cityAgency(city, l)} · ${l.menuCityBuses}';
+    return Expanded(
+      child: Semantics(
+        button: true,
+        selected: on,
+        child: Material(
+        color: on ? t.accentSoft : t.card,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: on ? t.accent : t.rule, width: on ? 2 : 1)),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => Navigator.pop(context, city),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(cityName(city, l), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 2),
+              Text(hint, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: t.muted)),
+            ]),
+          ),
+        ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tones;
+    final l = context.l10n;
+    final found = findCities(_q);
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom), // the search stays above the keyboard
+      child: DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: .75,
+      minChildSize: .4,
+      maxChildSize: .95,
+      builder: (context, scroll) => ListView(controller: scroll, padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
+        const SheetHandle(),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 4, 4, 12),
+          child: Text(l.menuCity, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+        ),
+        IntrinsicHeight(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            _main(City.athens),
+            const SizedBox(width: 10),
+            _main(City.thessaloniki),
+          ]),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
+          child: Text(l.menuCityOthers, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.muted)),
+        ),
+        TextField(
+          decoration: InputDecoration(
+            hintText: l.menuCityFind,
+            prefixIcon: const Icon(Icons.search),
+            isDense: true,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+          textInputAction: TextInputAction.search,
+          onChanged: (v) => setState(() => _q = v),
+        ),
+        const SizedBox(height: 4),
+        if (found.isEmpty)
+          Padding(padding: const EdgeInsets.all(16), child: Text(l.menuCityNone, style: TextStyle(color: t.muted))),
+        for (final city in found)
+          DecoratedBox(
+            decoration: BoxDecoration(border: Border(bottom: BorderSide(color: t.rule))),
+            child: ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+              minTileHeight: 48,
+              selected: city == widget.current,
+              title: Text(cityName(city, l), style: const TextStyle(fontSize: 16)),
+              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                if (serviceTag(city.service, l) case final tag?)
+                  Text(tag, style: TextStyle(fontSize: 12.5, color: t.muted)),
+                if (city == widget.current) ...[const SizedBox(width: 8), Icon(Icons.check, size: 20, color: t.accent)],
+              ]),
+              onTap: () => Navigator.pop(context, city),
+            ),
+          ),
+      ]),
+      ),
+    );
+  }
 }
 
 // Every line, with a filter; a tap opens the line on the map.

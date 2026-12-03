@@ -380,18 +380,6 @@ abstract class AppLocalizations {
   /// **'Χάρτης: © OpenStreetMap contributors · OpenFreeMap'**
   String get mapAttribution;
 
-  /// Offline banner. ago is a short duration such as 5′
-  ///
-  /// In el, this message translates to:
-  /// **'Τελευταία δεδομένα {time} · πριν {ago}'**
-  String mapLastData(String time, String ago);
-
-  /// No description provided for @mapOffline.
-  ///
-  /// In el, this message translates to:
-  /// **'Χωρίς σύνδεση'**
-  String get mapOffline;
-
   /// No description provided for @mapSeeNearby.
   ///
   /// In el, this message translates to:
@@ -1163,7 +1151,7 @@ abstract class AppLocalizations {
   /// No description provided for @helpBus.
   ///
   /// In el, this message translates to:
-  /// **'Λεωφορείο. Το χρώμα του δείχνει πόσο αργεί σε σχέση με το πρόγραμμα.'**
+  /// **'Λεωφορείο. Πάτημα: ολόκληρη η γραμμή του, με το περίγραμμα σε κάθε όχημα.'**
   String get helpBus;
 
   /// No description provided for @helpMyBus.
@@ -2395,12 +2383,6 @@ abstract class AppLocalizations {
   /// **'Ταξίδι από εδώ'**
   String get stopTripFrom;
 
-  /// No description provided for @stopEstimate.
-  ///
-  /// In el, this message translates to:
-  /// **'Οι χρόνοι είναι εκτίμηση από τα τελευταία δεδομένα και την ταχύτητα που έχει συνήθως η γραμμή. Διορθώνονται μόλις βρεθεί σήμα.'**
-  String get stopEstimate;
-
   /// No description provided for @stopNoBus.
   ///
   /// In el, this message translates to:
@@ -2448,6 +2430,12 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Δεν ξεκίνησαν ακόμη · από το πρόγραμμα'**
   String get stopPlanned;
+
+  /// Stop card heading in a city whose buses send no position: the timetable's runs, started or not
+  ///
+  /// In el, this message translates to:
+  /// **'Από το πρόγραμμα'**
+  String get stopPlannedTimetable;
 
   /// No description provided for @stopPlannedNote.
   ///
@@ -2503,23 +2491,53 @@ abstract class AppLocalizations {
   /// **'στην επόμενη στάση · {stop}'**
   String vehicleAtNextStop(String stop);
 
-  /// A button.
+  /// The bus card's one button while you wait: an alert for when to leave for your stop.
   ///
   /// In el, this message translates to:
-  /// **'Ειδοποίησέ με'**
-  String get vehicleNotify;
+  /// **'Πες μου πότε να φύγω'**
+  String get vehicleLeaveWhen;
 
-  /// A button.
+  /// The bus card's one button once GPS says you are on this bus and no stop to get off at is set.
   ///
   /// In el, this message translates to:
-  /// **'Πού κατεβαίνω;'**
-  String get vehicleWhereGetOff;
+  /// **'Πού κατεβαίνεις;'**
+  String get vehiclePickAlight;
 
-  /// No description provided for @vehicleDetails.
+  /// The bus card's one button on board, once a stop to get off at is set.
   ///
   /// In el, this message translates to:
-  /// **'Λεπτομέρειες'**
-  String get vehicleDetails;
+  /// **'Άλλαξε στάση'**
+  String get vehicleChangeAlight;
+
+  /// Above the big number on the bus card, when GPS says you are on this bus.
+  ///
+  /// In el, this message translates to:
+  /// **'Είσαι μέσα'**
+  String get vehicleOnBoard;
+
+  /// Above the stop name on the bus card: where you get off.
+  ///
+  /// In el, this message translates to:
+  /// **'Κατεβαίνεις'**
+  String get vehicleGetOff;
+
+  /// No description provided for @vehicleStopsAt.
+  ///
+  /// In el, this message translates to:
+  /// **'{n, plural, =1{1 στάση} other{{n} στάσεις}} · {clock}'**
+  String vehicleStopsAt(int n, String clock);
+
+  /// No description provided for @vehicleMore.
+  ///
+  /// In el, this message translates to:
+  /// **'Περισσότερα'**
+  String get vehicleMore;
+
+  /// A link on the bus card to the line card.
+  ///
+  /// In el, this message translates to:
+  /// **'Η γραμμή {line}'**
+  String vehicleLineLink(String line);
 
   /// No description provided for @vehicleNoSpeed.
   ///
@@ -3064,7 +3082,7 @@ abstract class AppLocalizations {
   /// No description provided for @welcomeHomeBody.
   ///
   /// In el, this message translates to:
-  /// **'Κάθε λεωφορείο της πόλης στον χάρτη, ζωντανά. Το χρώμα του δείχνει αν αργεί σε σχέση με το πρόγραμμα.'**
+  /// **'Κάθε λεωφορείο της πόλης στον χάρτη, ζωντανά. Άνοιξε ή κράτα μια γραμμή: το περίγραμμα στα οχήματά της τα συγκρίνει με το συνηθισμένο.'**
   String get welcomeHomeBody;
 
   /// No description provided for @welcomeStopTitle.
@@ -3304,7 +3322,7 @@ abstract class AppLocalizations {
   /// No description provided for @statsLongSource.
   ///
   /// In el, this message translates to:
-  /// **'Μόνο πλήρεις μέρες (χωρίς κενά στις καταγραφές). Πηγή: καταγραφές θέσεων του ΟΑΣΑ από τον server μας.'**
+  /// **'Μόνο πλήρεις μέρες (χωρίς κενά στις καταγραφές). Πηγή: καταγραφές θέσεων των λεωφορείων από τον server μας.'**
   String get statsLongSource;
 
   /// No description provided for @statsWorst.
@@ -3412,7 +3430,7 @@ abstract class AppLocalizations {
   /// No description provided for @statsDaySource.
   ///
   /// In el, this message translates to:
-  /// **'Πηγή: καταγραφές θέσεων του ΟΑΣΑ από τον server μας. Ανανεώνεται μία φορά τη μέρα.'**
+  /// **'Πηγή: καταγραφές θέσεων των λεωφορείων από τον server μας. Ανανεώνεται μία φορά τη μέρα.'**
   String get statsDaySource;
 
   /// No description provided for @statsTrips.
@@ -3436,7 +3454,7 @@ abstract class AppLocalizations {
   /// date: d/m/yyyy.
   ///
   /// In el, this message translates to:
-  /// **'Η σύγκριση γίνεται με το πρόγραμμα του ΟΑΣΑ της {date}, γιατί νεότερο δεν έχει δημοσιευτεί. Μερικά δρομολόγια που λείπουν μπορεί να μην υπάρχουν πια.'**
+  /// **'Η σύγκριση γίνεται με το πρόγραμμα της {date}, γιατί νεότερο δεν έχει δημοσιευτεί. Μερικά δρομολόγια που λείπουν μπορεί να μην υπάρχουν πια.'**
   String statsExpired(String date);
 
   /// No description provided for @statsUnseen.
@@ -3814,13 +3832,13 @@ abstract class AppLocalizations {
   /// Live card title
   ///
   /// In el, this message translates to:
-  /// **'{line} · φτάνει τώρα στο {stop}'**
+  /// **'{line} τώρα · {stop}'**
   String serviceArrivingNow(String line, String stop);
 
   /// Live card title; eta like 3′ or ~3′
   ///
   /// In el, this message translates to:
-  /// **'{line} · {stop} σε {eta}'**
+  /// **'{line} σε {eta} · {stop}'**
   String serviceArrivingIn(String line, String stop, String eta);
 
   /// time: 24 h H:mm, maybe with a leading ~
@@ -3984,6 +4002,84 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'στη Θεσσαλονίκη'**
   String get cityThessalonikiIn;
+
+  /// The transit agency of a citybus.gr city
+  ///
+  /// In el, this message translates to:
+  /// **'ΚΤΕΛ'**
+  String get cityCitybusAgency;
+
+  /// «in the city» of a citybus.gr city. Greek uses the stored Greek form, so this is only used in other languages: «in Patras»
+  ///
+  /// In el, this message translates to:
+  /// **'{name}'**
+  String cityCitybusIn(String name);
+
+  /// A tag on a city whose buses mostly send no position
+  ///
+  /// In el, this message translates to:
+  /// **'λίγα live'**
+  String get serviceTagPartial;
+
+  /// A tag on a city whose buses send no position: the timetable only
+  ///
+  /// In el, this message translates to:
+  /// **'μόνο πρόγραμμα'**
+  String get serviceTagTimetable;
+
+  /// A tag on a city whose timetable has gaps
+  ///
+  /// In el, this message translates to:
+  /// **'ελλιπές πρόγραμμα'**
+  String get serviceTagGaps;
+
+  /// Note on a city with no live positions. {inName} starts the sentence: «Στη Δράμα»
+  ///
+  /// In el, this message translates to:
+  /// **'{inName} τα λεωφορεία δεν στέλνουν θέση. Βλέπεις μόνο τις ώρες του προγράμματος.'**
+  String serviceNoteTimetable(String inName);
+
+  /// Note on a city where only some buses send a position. {inName} starts the sentence: «Στη Βέροια»
+  ///
+  /// In el, this message translates to:
+  /// **'{inName} μόνο μερικά λεωφορεία στέλνουν θέση. Οι υπόλοιπες ώρες είναι από το πρόγραμμα.'**
+  String serviceNotePartial(String inName);
+
+  /// Note on a city whose citybus.gr timetable is incomplete. {inName} starts the sentence: «Στην Άρτα»
+  ///
+  /// In el, this message translates to:
+  /// **'{inName} το πρόγραμμα του citybus.gr είναι ελλιπές. Μπορεί να λείπουν δρομολόγια.'**
+  String serviceNoteGaps(String inName);
+
+  /// The city picker's search field hint
+  ///
+  /// In el, this message translates to:
+  /// **'Βρες πόλη…'**
+  String get menuCityFind;
+
+  /// The city picker when the search finds nothing
+  ///
+  /// In el, this message translates to:
+  /// **'Καμία πόλη.'**
+  String get menuCityNone;
+
+  /// The city picker's section of the citybus.gr cities
+  ///
+  /// In el, this message translates to:
+  /// **'Άλλες πόλεις (αστικά ΚΤΕΛ)'**
+  String get menuCityOthers;
+
+  /// On the map: the phone is in another city the app knows; {name} is «στην Πάτρα» / "in Patras"
+  ///
+  /// In el, this message translates to:
+  /// **'Η θέση σου είναι {name}.'**
+  String mapInCityGo(String name);
+
+  /// The button that switches the app to the city the phone is in
+  ///
+  /// In el, this message translates to:
+  /// **'Άνοιξε'**
+  String get mapInCityOpen;
 
   /// No description provided for @coreKindBusStop.
   ///
@@ -4177,6 +4273,12 @@ abstract class AppLocalizations {
   /// **'Ψάχνω διαδρομές με ώρες…'**
   String get plannerTimedLoading;
 
+  /// Planner: the backend planner did not answer (busy or offline); the app asks again after 30 s, up to three times, then shows the estimates.
+  ///
+  /// In el, this message translates to:
+  /// **'Ο planner είναι απασχολημένος, ξαναδοκιμάζω…'**
+  String get plannerTimedBusy;
+
   /// A timed trip that starts now.
   ///
   /// In el, this message translates to:
@@ -4207,11 +4309,269 @@ abstract class AppLocalizations {
   /// **'Ώρες από το πρόγραμμα, όχι ζωντανά.'**
   String get routeTimedNote;
 
+  /// Route screen of a timed trip: shows the whole trip on the map, walks dotted and rides in the line colour.
+  ///
+  /// In el, this message translates to:
+  /// **'Δες τη διαδρομή στον χάρτη'**
+  String get routeShowOnMap;
+
   /// Route step: minutes waiting at the first stop or station of a timed trip.
   ///
   /// In el, this message translates to:
   /// **'Αναμονή στη στάση ~{wait}′'**
   String routeStopWait(int wait);
+
+  /// The one line at the bottom of the screen while there is no network (#59).
+  ///
+  /// In el, this message translates to:
+  /// **'Χωρίς δίκτυο · ενημέρωση μόλις επανέλθει'**
+  String get netDown;
+
+  /// Settings switch: keep the city's map on the phone (#59).
+  ///
+  /// In el, this message translates to:
+  /// **'Χάρτης χωρίς δίκτυο'**
+  String get settingsOfflineMap;
+
+  /// No description provided for @settingsOfflineMapSize.
+  ///
+  /// In el, this message translates to:
+  /// **'{mb} MB στο κινητό · ενημερώνεται μόνο σε Wi-Fi'**
+  String settingsOfflineMapSize(int mb);
+
+  /// No description provided for @settingsOfflineMapWait.
+  ///
+  /// In el, this message translates to:
+  /// **'Κατεβαίνει την επόμενη φορά που θα έχεις Wi-Fi (περίπου 40 MB)'**
+  String get settingsOfflineMapWait;
+
+  /// Live note under a list: the time of the last fetch that worked.
+  ///
+  /// In el, this message translates to:
+  /// **'τελ. ενημέρωση: {time}'**
+  String widgetsLastUpdate(String time);
+
+  /// Quality pill: screen-reader name of the opened detail.
+  ///
+  /// In el, this message translates to:
+  /// **'Λεπτομέρειες ποιότητας'**
+  String get qualityDetailLabel;
+
+  /// Quality pill, screen reader: level 3.
+  ///
+  /// In el, this message translates to:
+  /// **'κανονικά'**
+  String get qualityLevelNormal;
+
+  /// Quality pill, screen reader: level 2.
+  ///
+  /// In el, this message translates to:
+  /// **'λίγο χειρότερα από το συνηθισμένο'**
+  String get qualityLevelWorse;
+
+  /// Quality pill, screen reader: level 1.
+  ///
+  /// In el, this message translates to:
+  /// **'πολύ χειρότερα από το συνηθισμένο'**
+  String get qualityLevelMuchWorse;
+
+  /// Quality pill detail: the 7 days are loading.
+  ///
+  /// In el, this message translates to:
+  /// **'Φόρτωση…'**
+  String get qualityLoading;
+
+  /// Quality pill chart, screen reader: a day with no data.
+  ///
+  /// In el, this message translates to:
+  /// **'χωρίς στοιχεία'**
+  String get qualityNoData;
+
+  /// Quality chart: short day names Sunday to Saturday, separated by |.
+  ///
+  /// In el, this message translates to:
+  /// **'Κυ|Δε|Τρ|Τε|Πε|Πα|Σα'**
+  String get qualityWeekdays;
+
+  /// Quality detail of a frequent line: chart title.
+  ///
+  /// In el, this message translates to:
+  /// **'Μέση αναμονή στη στάση, τελευταίες 7 μέρες'**
+  String get qualityWaitTitle;
+
+  /// Quality detail of a frequent line: what the dashed line is.
+  ///
+  /// In el, this message translates to:
+  /// **'Διακεκομμένη: η αναμονή αν τα λεωφορεία έρχονταν ομοιόμορφα (το μισό του μεσοδιαστήματος).'**
+  String get qualityWaitNote;
+
+  /// Quality detail: passes of the day. window is « 07–21» or empty; off is qualityOffHeadway or empty.
+  ///
+  /// In el, this message translates to:
+  /// **'{word}: {n} διελεύσεις{window}, κάθε ~{mean}′ κατά μέσο όρο{off}.'**
+  String qualityWaitPasses(
+    String word,
+    String n,
+    String window,
+    String mean,
+    String off,
+  );
+
+  /// Quality detail: share of passes that were bunched or after a long gap, out of 10.
+  ///
+  /// In el, this message translates to:
+  /// **'· {k} στις 10 ήρθαν μαζί με άλλο ή μετά από μεγάλο κενό'**
+  String qualityOffHeadway(String k);
+
+  /// Quality detail of a sparse line: heading over the early / on time / late bar.
+  ///
+  /// In el, this message translates to:
+  /// **'{word}, αναχώρηση από την αφετηρία ({measured} δρομολόγια)'**
+  String qualityOtpHead(String word, String measured);
+
+  /// Quality detail key: runs that left early.
+  ///
+  /// In el, this message translates to:
+  /// **'νωρίτερα {n}'**
+  String qualityKeyEarly(String n);
+
+  /// Quality detail key: runs on time.
+  ///
+  /// In el, this message translates to:
+  /// **'στην ώρα {n}'**
+  String qualityKeyOnTime(String n);
+
+  /// Quality detail key: runs that left late.
+  ///
+  /// In el, this message translates to:
+  /// **'πιο αργά {n}'**
+  String qualityKeyLate(String n);
+
+  /// Quality detail of a sparse line: chart title.
+  ///
+  /// In el, this message translates to:
+  /// **'Στην ώρα, τελευταίες 7 μέρες'**
+  String get qualityOtpTitle;
+
+  /// Quality detail of a sparse line: what on time means.
+  ///
+  /// In el, this message translates to:
+  /// **'«Στην ώρα»: {window} από το πρόγραμμα. Όποιο φεύγει νωρίτερα από αυτό μετράει εκτός, γιατί όποιος έρχεται στην ώρα το χάνει. Διακεκομμένη: 80%.'**
+  String qualityOtpNote(String window);
+
+  /// The on-time window with an early limit.
+  ///
+  /// In el, this message translates to:
+  /// **'από {early}′ νωρίτερα έως {late}′ αργότερα'**
+  String qualityWindowEarly(String early, String late);
+
+  /// The on-time window without an early limit.
+  ///
+  /// In el, this message translates to:
+  /// **'από την ώρα του έως {late}′ αργότερα'**
+  String qualityWindowOnTime(String late);
+
+  /// No description provided for @helpLevelBus.
+  ///
+  /// In el, this message translates to:
+  /// **'Όχημα της γραμμής που άνοιξες ή μιας από τις γραμμές σου: έχει το χρώμα της γραμμής. Το περίγραμμα το συγκρίνει με το συνηθισμένο αυτής της ώρας: πράσινο κανονικά, κίτρινο λίγο χειρότερα, κόκκινο πολύ χειρότερα, γκρι άγνωστο. Συχνή γραμμή: η απόσταση από το προηγούμενο όχημα· αραιή: η καθυστέρηση.'**
+  String get helpLevelBus;
+
+  /// No description provided for @levelLegendTitle.
+  ///
+  /// In el, this message translates to:
+  /// **'Σε σύγκριση με το συνηθισμένο'**
+  String get levelLegendTitle;
+
+  /// No description provided for @levelLegendNormal.
+  ///
+  /// In el, this message translates to:
+  /// **'κανονικά'**
+  String get levelLegendNormal;
+
+  /// No description provided for @levelLegendWorse.
+  ///
+  /// In el, this message translates to:
+  /// **'λίγο χειρότερα'**
+  String get levelLegendWorse;
+
+  /// No description provided for @levelLegendMuchWorse.
+  ///
+  /// In el, this message translates to:
+  /// **'πολύ χειρότερα'**
+  String get levelLegendMuchWorse;
+
+  /// No description provided for @levelLegendUnknown.
+  ///
+  /// In el, this message translates to:
+  /// **'άγνωστο'**
+  String get levelLegendUnknown;
+
+  /// No description provided for @helpSlowRoute.
+  ///
+  /// In el, this message translates to:
+  /// **'Κίτρινο περίγραμμα στη διαδρομή: κίνηση πιο αργή από συνήθως· κόκκινο: πολύ πιο αργή. Πάτημα: η ταχύτητα.'**
+  String get helpSlowRoute;
+
+  /// One live level phrase on a line card's vehicle row: the gap to the bus ahead, in whole minutes.
+  ///
+  /// In el, this message translates to:
+  /// **'{min}′ μετά'**
+  String levelGap(int min);
+
+  /// Live level phrase: two buses are right behind each other.
+  ///
+  /// In el, this message translates to:
+  /// **'κολλητά'**
+  String get levelBunched;
+
+  /// Live level phrase: the bus is within a minute of its schedule.
+  ///
+  /// In el, this message translates to:
+  /// **'στην ώρα'**
+  String get levelOnTime;
+
+  /// Live level phrase: minutes behind the schedule. Keep the plus sign.
+  ///
+  /// In el, this message translates to:
+  /// **'+{min}′'**
+  String levelLate(int min);
+
+  /// Live level phrase: minutes ahead of the schedule.
+  ///
+  /// In el, this message translates to:
+  /// **'νωρίτερα {min}′'**
+  String levelEarly(int min);
+
+  /// Segment words: slower than usual.
+  ///
+  /// In el, this message translates to:
+  /// **'πιο αργό'**
+  String get levelSlower;
+
+  /// Segment words: much slower than usual.
+  ///
+  /// In el, this message translates to:
+  /// **'πολύ πιο αργό'**
+  String get levelMuchSlower;
+
+  /// How much slower than usual, the speed now and the usual speed, both in km/h. {how} is levelSlower or levelMuchSlower.
+  ///
+  /// In el, this message translates to:
+  /// **'{how}: {speed} km/h, συνήθως {usual}'**
+  String levelSegmentSpeed(String how, int speed, int usual);
+
+  /// As levelSegmentSpeed, when the usual speed is not known.
+  ///
+  /// In el, this message translates to:
+  /// **'{how}: {speed} km/h'**
+  String levelSegmentSpeedNoUsual(String how, int speed);
+
+  /// Note above the vehicle rows while the live levels are the last good answer. {age} is «3′» (minutes) or «40″» (seconds).
+  ///
+  /// In el, this message translates to:
+  /// **'Ενημέρωση σε εξέλιξη · επίπεδα πριν από {age}'**
+  String levelHeldNote(String age);
 }
 
 class _AppLocalizationsDelegate

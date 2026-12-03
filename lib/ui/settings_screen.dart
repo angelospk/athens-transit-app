@@ -4,6 +4,9 @@
 import 'package:flutter/material.dart';
 
 import '../background/service.dart';
+import '../core/city.dart';
+import '../data/offline_map.dart';
+import '../data/offline_pack.dart';
 import '../l10n/l10n.dart';
 import 'help.dart';
 import 'map_sel.dart';
@@ -46,8 +49,28 @@ class SettingsScreen extends StatelessWidget {
           ]),
           Text(l.settingsWalkNote, style: TextStyle(fontSize: 13, color: t.muted)),
           const SizedBox(height: 12),
-          // Live cards come with stop alerts, and the nudge reads the Athens «Σπίτι»: Athens only.
-          if (store.city.alerts) ...[
+          // #59: the city's map on the phone; its size, or when it comes.
+          ValueListenableBuilder<int>(
+            valueListenable: offlineMapChanged,
+            builder: (context, _, _) => FutureBuilder<int?>(
+              future: offlineMapBytes(store.city),
+              builder: (context, size) => SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                secondary: const Icon(Icons.map_outlined),
+                title: Text(l.settingsOfflineMap),
+                subtitle: store.offlineMap
+                    ? Text(size.data == null ? l.settingsOfflineMapWait : l.settingsOfflineMapSize((size.data! / 1e6).round()))
+                    : null,
+                value: store.offlineMap,
+                onChanged: (v) {
+                  store.setOfflineMap(v);
+                  syncOfflineMap(store.city, enabled: v); // off: deleted now; on: downloads if on Wi-Fi
+                },
+              ),
+            ),
+          ),
+          // Live cards come with stop alerts; the nudge reads the Athens «Σπίτι»: Athens only.
+          if (store.city.alerts)
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               secondary: const Icon(Icons.lock_clock_outlined),
@@ -56,6 +79,7 @@ class SettingsScreen extends StatelessWidget {
               value: store.liveDefault,
               onChanged: store.setLiveDefault,
             ),
+          if (store.city == City.athens)
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               secondary: const Icon(Icons.nightlight_outlined),
@@ -68,7 +92,6 @@ class SettingsScreen extends StatelessWidget {
                 store.setLastBusNudge(on);
               },
             ),
-          ],
           Divider(color: t.rule),
           ListTile(
             contentPadding: EdgeInsets.zero,
@@ -117,7 +140,9 @@ Future<void> _deleteAll(BuildContext context) async {
   try {
     await AlertService.forgetAll(d.store);
   } catch (_) {/* no notification plugins (tests): nothing runs */}
+  cancelOfflinePack(); // a run in progress would write the timetables back
   await d.api.clearCache();
+  await deleteOfflineMaps(); // the city maps too (#59)
   navKey.currentState?.popUntil((r) => r.isFirst);
   showWelcome.value = true;
 }

@@ -138,6 +138,7 @@ class _RuleEditScreenState extends State<RuleEditScreen> {
       kind: when == When.leave ? RuleKind.leave : RuleKind.arrive,
       lateMin: lateToo ? (widget.rule?.lateMin ?? lateAlertMin) : null,
       everyBus: everyBus,
+      city: widget.rule?.city ?? d.store.city.id,
     );
     d.store.putRule(r);
     await AlertService.sync(d.store);

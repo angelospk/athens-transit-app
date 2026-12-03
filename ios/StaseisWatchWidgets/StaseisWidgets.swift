@@ -1,7 +1,8 @@
 import SwiftUI
 import WidgetKit
 
-// The next bus at the FIRST favourite stop, for the watch face (complications / Smart Stack).
+// The next bus at the FIRST favourite stop (of the merged list: the phone's first, else the first added on
+// the watch), for the watch face (complications / Smart Stack).
 
 struct NextBusEntry: TimelineEntry {
     let date: Date
@@ -33,10 +34,11 @@ struct NextBusProvider: TimelineProvider {
         Task {
             let store = SharedStore.shared
             let now = Int(Date().timeIntervalSince1970)
-            if let p = store.favs, let first = p.favs.first {
-                let cached = store.arrivals(city: p.city, stopId: first.id)
+            let m = store.mergedFavs()
+            if let first = m.entries.first?.fav {
+                let cached = store.arrivals(city: m.city, stopId: first.id)
                 if cached.map({ now - $0.fetchedAt > Self.fetchAfter }) ?? true {
-                    _ = await StopClient.shared.fetch(city: p.city, stopId: first.id, store: store)
+                    _ = await StopClient.shared.fetch(city: m.city, stopId: first.id, store: store)
                 }
             }
             let entries = Self.entries(now: Int(Date().timeIntervalSince1970))
@@ -46,11 +48,12 @@ struct NextBusProvider: TimelineProvider {
 
     static func entries(now: Int) -> [NextBusEntry] {
         let store = SharedStore.shared
-        guard let p = store.favs, let fav = p.favs.first else {
+        let m = store.mergedFavs()
+        guard let fav = m.entries.first?.fav else {
             return [NextBusEntry(date: Date(timeIntervalSince1970: TimeInterval(now)), stopName: nil, line: nil, minutes: nil, hasFavs: false, url: nil)]
         }
-        let data = store.arrivals(city: p.city, stopId: fav.id)
-        let url = DeepLink.stop(city: p.city, id: fav.id)
+        let data = store.arrivals(city: m.city, stopId: fav.id)
+        let url = DeepLink.stop(city: m.city, id: fav.id)
         let nowWord = NSLocalizedString("time.now", comment: "")
         return ComplicationTimeline.slots(data, lines: fav.lines, now: now, nowWord: nowWord).map {
             NextBusEntry(date: Date(timeIntervalSince1970: TimeInterval($0.date)), stopName: fav.name,

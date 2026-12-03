@@ -1,6 +1,8 @@
 package gr.staseis.app.wear.core
 
+import gr.staseis.app.wear.core.StopIndexFormat.RawDirs
 import gr.staseis.app.wear.core.StopIndexFormat.RawStop
+import gr.staseis.app.wear.core.StopIndexFormat.RawVariant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -17,10 +19,12 @@ class StopIndexFormatTest {
     private val l = listOf(
         "11" to listOf(0, 1), "2" to listOf(0), "1" to listOf(0, 3), "4" to listOf(0),
         "040" to listOf(0, 3), "Α2" to listOf(0), "137" to listOf(0), "550" to listOf(2), "2" to listOf(0, 2),
-    )
+    ).mapIndexed { i, (line, idx) -> RawVariant(line, "${100 + i}", idx) }
+
+    private fun v(line: String, idx: List<Int>) = listOf(RawVariant(line, "1", idx))
 
     @Test fun nearestStopsCarryTheirLines() {
-        val stops = StopIndexFormat.build(rows, l)
+        val stops = StopIndexFormat.build(rows, l).stops
         val near = Nearest.nearest(stops, 37.9755, 23.7348)
         assertEquals(listOf("1001", "1002", "1003"), near.map { it.stop.id }) // ~0, 57, 88 m
         assertEquals(listOf("1", "2", "4", "11", "040", "137", "Α2"), near[0].stop.lines)
@@ -32,14 +36,17 @@ class StopIndexFormatTest {
 
     @Test fun malformedLinesGiveNoLines() {
         val bad = listOf(
-            "1" to listOf(-1, 99, Int.MAX_VALUE),
-            "bad line!" to listOf(0, 1),
-            "" to listOf(0),
-            "123456789" to listOf(0),
+            RawVariant("1", "1", listOf(-1, 99, Int.MAX_VALUE)),
+            RawVariant("bad line!", "2", listOf(0, 1)),
+            RawVariant("", "3", listOf(0)),
+            RawVariant("123456789", "4", listOf(0)),
+            RawVariant("7", "bad variant!", listOf(0, 1)),
         )
-        StopIndexFormat.build(rows, bad).forEach { assertTrue(it.id, it.lines.isEmpty()) }
-        StopIndexFormat.build(rows, emptyList()).forEach { assertTrue(it.lines.isEmpty()) }
-        val near = Nearest.nearest(StopIndexFormat.build(rows, bad), 37.9755, 23.7348)
+        val built = StopIndexFormat.build(rows, bad)
+        built.stops.forEach { assertTrue(it.id, it.lines.isEmpty()) }
+        assertTrue(built.variants.isEmpty())
+        StopIndexFormat.build(rows, emptyList()).stops.forEach { assertTrue(it.lines.isEmpty()) }
+        val near = Nearest.nearest(built.stops, 37.9755, 23.7348)
         assertEquals("0 m", Format.nearbyLabel(near[0]))
     }
 
@@ -50,16 +57,41 @@ class StopIndexFormatTest {
             RawStop("B", "37.9", "23.7", "bad id"),
             RawStop("C\tD\nE", "37.9", "23.7", "3"),
         )
-        val out = StopIndexFormat.build(r, listOf("7" to listOf(3)))
+        val out = StopIndexFormat.build(r, v("7", listOf(3))).stops
         assertEquals(1, out.size)
         assertEquals(IndexStop("3", "C D E", 37.9, 23.7, listOf("7")), out[0])
     }
 
     @Test fun tsvRoundTrip() {
-        StopIndexFormat.build(rows, l).forEach { assertEquals(it, StopIndexFormat.decode(StopIndexFormat.encode(it))) }
+        StopIndexFormat.build(rows, l).stops.forEach { assertEquals(it, StopIndexFormat.decode(StopIndexFormat.encode(it))) }
         assertNull(StopIndexFormat.decode("1001\t37.9\t23.7\tΣΥΝΤΑΓΜΑ")) // format 1 line
+        assertNull(StopIndexFormat.decode("1001\t37.9\t23.7\t1,2\tΣΥΝΤΑΓΜΑ")) // format 2 line
         assertNull(StopIndexFormat.decode("garbage"))
-        assertEquals(listOf("1"), StopIndexFormat.decode("9\t1.0\t2.0\t1,bad line,\tX")!!.lines)
+        assertEquals(listOf("1"), StopIndexFormat.decode("9\t1.0\t2.0\t1,bad line,\t\tX")!!.lines)
+        StopIndexFormat.build(rows, l).variants.forEach {
+            assertEquals(it, StopIndexFormat.decodeVariant(StopIndexFormat.encodeVariant(it)))
+        }
+        assertNull(StopIndexFormat.decodeVariant("040\t5512\t\t1001")) // one stop is not a route
+        assertNull(StopIndexFormat.decodeVariant("bad line!\t1\t\t1,2"))
+    }
+
+    @Test fun variantsKeepTheStopOrderAsIds() {
+        // A bad row in the middle: its index is skipped, the order of the rest is kept.
+        val r = rows.take(2) + RawStop(null, null, null, null) + rows.drop(2)
+        val built = StopIndexFormat.build(r, listOf(RawVariant("040", "5512", listOf(4, 2, 1, 0))))
+        assertEquals(listOf(LineVariant("040", "5512", "", listOf("2001", "1002", "1001"))), built.variants)
+    }
+
+    @Test fun directionAndHeadsignFromD() {
+        val dirs = RawDirs(
+            names = listOf("Πειραιάς", "ΑΓ. ΒΑΡΒΑΡΑ", "ΣΥΝΤΑΓΜΑ"),
+            perStop = listOf(listOf(90, 0, 1), listOf(null, 2), emptyList(), listOf(12, 99)),
+            headsigns = mapOf("040" to mapOf("5512" to 2)),
+        )
+        val built = StopIndexFormat.build(rows, listOf(RawVariant("040", "5512", listOf(3, 0))), dirs)
+        assertEquals(listOf("ΠΕΙΡΑΙΑΣ · ΑΓ. ΒΑΡΒΑΡΑ", "ΣΥΝΤΑΓΜΑ", "", ""), built.stops.map { it.toward })
+        assertEquals("ΣΥΝΤΑΓΜΑ", built.variants.single().headsign)
+        built.stops.forEach { assertEquals(it, StopIndexFormat.decode(StopIndexFormat.encode(it))) }
     }
 
     @Test fun linesLabel() {

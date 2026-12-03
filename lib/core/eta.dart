@@ -256,7 +256,7 @@ List<({String t, int etaS})> missedRuns(Map<String, dynamic> schedule, LineStati
 /// midnight), plus the distance to the stop at [speedMps]. Within [horizonS]; with [afterS], only runs
 /// more than 2′ after it (the last live bus of the direction covers its own run).
 List<int> plannedEtas(List<String> deps, LineStatic st, String variantId, int i, int nowWallS,
-    {int? afterS, double speedMps = 4.2, int horizonS = 3600}) {
+    {int? afterS, double speedMps = 4.2, int horizonS = 3600, bool byStop = false}) {
   final offs = st.offsetsFor(variantId);
   if (i < 0 || i >= offs.length) return const [];
   final run = (offs[i] - offs.first) / speedMps;
@@ -266,7 +266,9 @@ List<int> plannedEtas(List<String> deps, LineStatic st, String variantId, int i,
     final h = p.length >= 2 ? int.tryParse(p[0]) : null, m = p.length >= 2 ? int.tryParse(p[1]) : null;
     if (h == null || m == null) continue;
     final dep = h * 3600 + m * 60;
-    if (dep < nowWallS - 60) continue; // gone: a live bus or a run that did not start
+    // Gone: a live bus or a run that did not start. [byStop] (a city whose buses send no position, app#61):
+    // no live bus stands for a started run, so it shows until it is past the stop.
+    if ((byStop ? dep + run : dep) < nowWallS - 60) continue;
     final eta = (dep + run - nowWallS).round();
     if (eta > horizonS || (afterS != null && eta <= afterS + 120)) continue;
     out.add(eta);

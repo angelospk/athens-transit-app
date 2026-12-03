@@ -20,7 +20,7 @@ import gr.staseis.app.wear.core.NextBusEntry
 import gr.staseis.app.wear.core.NextBusTimeline
 import gr.staseis.app.wear.core.RefreshPolicy
 import gr.staseis.app.wear.data.ArrivalsRepo
-import gr.staseis.app.wear.data.FavStore
+import gr.staseis.app.wear.data.Favourites
 import gr.staseis.app.wear.ui.MainActivity
 import gr.staseis.app.wear.R
 import java.util.concurrent.TimeUnit
@@ -37,10 +37,11 @@ object Glance {
 
     data class Target(val city: City, val fav: Fav)
 
+    /** The first favourite of the merged list (phone's first, else the first added on the watch). */
     fun target(ctx: Context): Target? {
-        val p = FavStore.get(ctx) ?: return null
-        val f = p.favs.firstOrNull() ?: return null
-        return Target(p.city, f)
+        val c = Favourites.current(ctx)
+        val f = c.entries.firstOrNull()?.fav ?: return null
+        return Target(c.city, f)
     }
 
     /** Entries for the tile / complication, from the cache only (never the network). */

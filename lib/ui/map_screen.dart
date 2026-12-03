@@ -14,12 +14,12 @@ import 'package:maplibre_gl/maplibre_gl.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../core/athens_time.dart';
 import '../core/board.dart';
-import '../core/city.dart' show inAnyCity;
+import '../core/city.dart' show cityInName, inAnyCity, nearestCity;
 import '../core/eta.dart';
 import '../core/geo.dart';
 import '../core/home_sheet.dart';
+import '../core/live_quality.dart';
 import '../core/map_geo.dart';
 import '../core/marker.dart';
 import '../core/models.dart';
@@ -27,11 +27,13 @@ import '../core/motion.dart';
 import '../core/muni.dart';
 import '../core/near_home.dart';
 import '../core/nearby.dart';
+import '../core/plan.dart' show planWalkColor;
 import '../core/rail.dart';
 import '../core/stopfix.dart';
 import '../core/style_loads.dart';
 import '../data/api.dart' show MuniData;
 import '../data/basemap.dart';
+import '../data/live.dart' show LiveHub;
 import '../data/locate.dart';
 import '../data/stopfix_store.dart';
 import '../data/store.dart';
@@ -39,11 +41,11 @@ import '../l10n/l10n.dart';
 import 'go_home_card.dart';
 import 'help.dart';
 import 'favs_screen.dart';
+import 'levels.dart';
 import 'line_panel.dart';
 import 'map_sel.dart';
 import 'motion_fx.dart';
 import 'muni_panel.dart';
-import 'rules_screen.dart' show hm;
 import 'search.dart';
 import 'station_panel.dart';
 import 'stop_screen.dart';
@@ -82,6 +84,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   final _myTrack = <Fix>[];
   final _busTrack = <String, List<Fix>>{};
   String? _offered;
+  int _onBusT = 0; // when the GPS check last put the phone on a bus (s)
   Pt? _me;
   // The user's fix outside every city (Lefkada): only the blue dot and a message; the nearby stops, the
   // planner and the camera ignore it.
@@ -99,6 +102,14 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   String _routesKey = ''; // what the route layers show now: redrawn only when it changes
   int _routesGen = 0; // the newest route draw; an older one stops before writing
   String? _routesPending; // the key being drawn: the same draw is not started twice
+  // Live quality (web v0.2.38): the lines whose levels are asked for (the open line, my lines), the slow segments drawn
+  // as a halo under the open route (redrawn when the levels or the route change), and the words of each for a tap.
+  String _qKey = '';
+  int _qAt = 0;
+  String _haloKey = '';
+  Map<String, LineStatic> _drawnStatics = {};
+  Map<String, Set<String>?> _drawnOnly = {};
+  Map<String, ({String text, QualityLevel level})> _haloTips = {};
   Pt? _followedAt; // where "follow" last centred the bus
   (bool, bool, bool)? _rail; // metro, tram and suburban rail visibility applied to the map
   Map<String, dynamic>? _metroJson; // metro.json: a tapped station is found by its index
@@ -118,6 +129,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       if (mounted && j != null) setState(() => _dark = j);
     });
     mapSel.addListener(_onSel);
+    tripDraw.addListener(_drawTrip);
     stopFix.addListener(_onFix);
     WidgetsBinding.instance.addObserver(this);
     knownPosition(anywhere: true).then((p) {
@@ -133,6 +145,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       });
       if (p == null || away) return;
       if (mapSel.value == null && _inCity(p)) _map?.animateCamera(CameraUpdate.newLatLngZoom(LatLng(p.$1, p.$2), 15));
+      _offerCity(p);
     });
   }
 
@@ -145,11 +158,29 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   }
 
   // The location counts for the map's start only in the open city: from Athens, Thessaloniki starts at its centre.
-  bool _inCity(Pt p) => distM(p, Deps.of(context).api.city.centre) < 60000;
+  // The city of a fix is the nearest centre within its radius, as the web (app#61: 30 cities).
+  bool _inCity(Pt p) => nearestCity(p.$1, p.$2) == Deps.of(context).api.city;
+
+  // A fix in another city the app knows (Patras with Athens open): one message that opens it, never a switch
+  // by itself (the user picked the open city).
+  void _offerCity(Pt p) {
+    final d = Deps.of(context);
+    final c = nearestCity(p.$1, p.$2);
+    if (c == null || c == d.api.city) return;
+    final l = context.l10n;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar() // the newest fix's offer only
+      ..showSnackBar(SnackBar(
+      content: Text(l.mapInCityGo(cityInName(c, l))),
+      duration: const Duration(seconds: 8),
+      action: SnackBarAction(label: l.mapInCityOpen, onPressed: () => d.store.setCity(c)),
+    ));
+  }
 
   @override
   void dispose() {
     mapSel.removeListener(_onSel);
+    tripDraw.removeListener(_drawTrip);
     stopFix.removeListener(_onFix);
     stopFix.value = null;
     WidgetsBinding.instance.removeObserver(this);
@@ -196,6 +227,11 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     if (mounted) setState(() {});
   }
 
+  void _drawTrip() {
+    if (!_styled) return; // the style's setup draws it once it is ready
+    _map?.setGeoJsonSource('trip-plan', tripDraw.value?.geo ?? _empty);
+  }
+
   // A tap on the map while fixing a stop moves the pin there, and does nothing else.
   bool _fixTap(LatLng at) {
     final f = stopFix.value;
@@ -227,6 +263,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       if (_sheet.isAttached) _sheet.animateTo(_half, duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
     });
     _routesKey = '';
+    _haloKey = '';
     _routesPending = null;
     _routesGen++;
     _draw();
@@ -241,7 +278,12 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           _focus(p.$1, p.$2, max(_map?.cameraPosition?.zoom ?? 15, 15));
         }
       case PlaceSel(:final at):
-        _focus(at.$1, at.$2, 16);
+        // The end of a trip shown whole (the route screen's map button): the trip is framed, not the place.
+        if (tripDraw.value case final d?) {
+          _fitPts(d.points);
+        } else {
+          _focus(at.$1, at.$2, 16);
+        }
       case StationSel(:final at):
         _reveal(at.$1, at.$2);
       case LineSel(:final line):
@@ -331,6 +373,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     _styled = false;
     _retrySetup = false;
     _routesKey = '';
+    _haloKey = '';
     _routesPending = null;
     _routesGen++;
     _rail = null;
@@ -360,6 +403,18 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     await add('stop-hit', () => m.addCircleLayer('stops', 'stop-hit',
         const CircleLayerProperties(circleRadius: ['interpolate', ['linear'], ['zoom'], 14, 9, 16, 14], circleColor: '#000000', circleOpacity: 0),
         minzoom: 14));
+    // Slow segments of the open route (live quality, web v0.2.38): a wide halo under it, yellow, or red when much
+    // slower than usual; a tap on one says the speeds. The route keeps its colour.
+    await add('halos', () => m.addGeoJsonSource('halos', _empty));
+    await add('route-halo', () => m.addLineLayer('halos', 'route-halo',
+        LineLayerProperties(
+          lineColor: ['match', ['get', 'level'], 'much_worse', hex(levelFill(QualityLevel.muchWorse)), hex(levelFill(QualityLevel.worse))],
+          lineWidth: 13,
+          lineOpacity: .85,
+          lineOffset: _lanePx,
+          lineJoin: 'round',
+          lineCap: 'round',
+        )));
     // The open line's route: a white casing, the colour offset into its lane, and arrows.
     await add('routes', () => m.addGeoJsonSource('routes', _empty));
     await add('route-casing', () => m.addLineLayer('routes', 'route-casing',
@@ -391,6 +446,21 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         enableInteraction: false));
     await add('route-stop-hit', () => m.addCircleLayer('route-stops', 'route-stop-hit',
         const CircleLayerProperties(circleRadius: ['interpolate', ['linear'], ['zoom'], 11, 8, 16, 14], circleColor: '#000000', circleOpacity: 0)));
+    // The planner's timed trip (tripDraw): rides in their line's colour on a white casing, walks dotted
+    // grey (as the web), a ringed pin where to get on, change and get off.
+    await add('trip-plan', () => m.addGeoJsonSource('trip-plan', _empty));
+    await add('trip-plan-casing', () => m.addLineLayer('trip-plan', 'trip-plan-casing',
+        const LineLayerProperties(lineColor: '#FFFFFF', lineWidth: 9, lineJoin: 'round', lineCap: 'round'),
+        filter: ['==', ['get', 'kind'], 'ride'], enableInteraction: false));
+    await add('trip-plan-ride', () => m.addLineLayer('trip-plan', 'trip-plan-ride',
+        const LineLayerProperties(lineColor: ['get', 'color'], lineWidth: 5, lineJoin: 'round', lineCap: 'round'),
+        filter: ['==', ['get', 'kind'], 'ride'], enableInteraction: false));
+    await add('trip-plan-walk', () => m.addLineLayer('trip-plan', 'trip-plan-walk',
+        const LineLayerProperties(lineColor: planWalkColor, lineWidth: 4, lineDasharray: [0, 2], lineJoin: 'round', lineCap: 'round'),
+        filter: ['==', ['get', 'kind'], 'walk'], enableInteraction: false));
+    await add('trip-plan-pin', () => m.addCircleLayer('trip-plan', 'trip-plan-pin',
+        const CircleLayerProperties(circleRadius: ['interpolate', ['linear'], ['zoom'], 11, 4, 16, 7], circleColor: '#FFFFFF', circleStrokeColor: ['get', 'color'], circleStrokeWidth: 3),
+        filter: ['==', ['get', 'kind'], 'pin'], enableInteraction: false));
     await add('picked', () => m.addGeoJsonSource('picked', _empty));
     await add('picked-stop', () => m.addCircleLayer('picked', 'picked-stop',
         const CircleLayerProperties(circleRadius: 7, circleColor: '#FFFFFF', circleStrokeColor: '#1A1C1E', circleStrokeWidth: 3),
@@ -415,9 +485,26 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           SymbolLayerProperties(textField: ['get', 'name'], textFont: ['Noto Sans Regular'], textSize: 11, textOffset: [0, 1.2], textColor: dark ? '#C9CCD1' : '#43474E', textHaloColor: halo, textHaloWidth: 1.5),
           filter: pt, minzoom: 13, enableInteraction: false));
     }
-    // Buses as on the web: filled by delay (my lines by their colour, with the delay as the ring), a
+    // Buses as on the web: filled with their line's colour (my lines) or blue, a ring outside for the live level, a
     // dark triangle ahead in travel direction, faded when the position is old, and its age beside.
     await add('vehicles', () => m.addGeoJsonSource('vehicles', _empty));
+    // The live level (web v0.2.38): a ring outside the dot's edge, green / yellow / red / grey, on the vehicles of
+    // the open line and of my lines. The arrow stays above it.
+    await add('veh-ring', () => m.addCircleLayer('vehicles', 'veh-ring',
+        const CircleLayerProperties(
+          // MapLibre draws the dot's stroke wholly outside its radius, so the ring is the dot's radius + its stroke
+          // ('rw', 1.5-3.5) + 2.5: always 2.5 dp of ring, as the web's 2.5 px, also round the open line's buses.
+          circleRadius: [
+            'interpolate', ['linear'], ['zoom'],
+            10, ['+', 5.5, ['get', 'rw']],
+            13, ['+', 9.5, ['get', 'rw']],
+            16, ['+', 13.5, ['get', 'rw']],
+          ],
+          circleColor: ['get', 'lv'],
+          circleOpacity: ['get', 'op'],
+        ),
+        filter: ['has', 'lv'],
+        enableInteraction: false));
     await add('veh-arrow', () => m.addSymbolLayer('vehicles', 'veh-arrow',
         const SymbolLayerProperties(
           textField: '▲',
@@ -475,6 +562,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         enableInteraction: false));
     check();
     _styled = true;
+    _drawTrip();
     _loadTiles(force: true).ignore(); // fills the metro, rail and stops too; not awaited, so slow tiles never hold up the next style's setup
     if (mapSel.value != null && mounted) _onSel(); // opened before the map was ready (a tapped notification)
   }
@@ -600,6 +688,8 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   // With the map open and location already allowed: a bus that moved with the phone for a minute
   // is offered once ("Είσαι στο 040;"), and its sheet has «Πού κατεβαίνω;».
   Future<void> _sampleBoard() async {
+    // No sign of the bus for ten minutes (no GPS, the map hidden): off it.
+    if (onBus.value != null && DateTime.now().millisecondsSinceEpoch ~/ 1000 - _onBusT > 600) onBus.value = null;
     bool shown() => mounted && mapShown(context);
     if (!shown()) {
       _myTrack.clear(); // a gap: the minute together starts again
@@ -636,6 +726,15 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     }
     _busTrack.removeWhere((_, l) => l.isEmpty);
     final id = boardedOn(_myTrack, _busTrack);
+    // Off the bus: two minutes with no bus beside a phone that moves (one missed bus fix does not count;
+    // standing still in traffic says nothing), or ten minutes with no sign at all.
+    if (id != null) {
+      onBus.value = id;
+      _onBusT = t;
+    } else if (onBus.value != null &&
+        (t - _onBusT > 600 || (t - _onBusT > 120 && _myTrack.length > 1 && distM(_myTrack.first.at, _myTrack.last.at) >= 150))) {
+      onBus.value = null;
+    }
     if (id == null || id == _offered) return;
     _offered = id;
     final cut = id.indexOf('|');
@@ -677,6 +776,37 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   // A line shown on the map in its own colour: one of mine keeps its slot, any other line is blue.
   String _hexOf(AppStore store, String line) => store.myLines.contains(line) ? hex(lineColor(store, line).bg) : hex(palette[0].bg);
 
+  // The lines drawn in detail: the open line or bus, and my lines.
+  Set<String> _detailLines(AppStore store, MapSel? sel) => {
+        ...store.myLines,
+        if (sel case LineSel(:final line) || BusSel(:final line)) line,
+      };
+
+  // Asks for the levels of those lines when they change and every 20 s after (the hub asks a line at most every 10 s).
+  void _askLevels(LiveHub live, Set<String> lines) {
+    final key = (lines.toList()..sort()).join(',');
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (lines.isEmpty || (key == _qKey && now - _qAt < 20000)) return;
+    _qKey = key;
+    _qAt = now;
+    live.loadQuality(lines);
+  }
+
+  // The slow segments of the routes drawn now, as a halo under them. Only when the levels or the routes change.
+  Future<void> _drawHalos(MapLibreMapController m, LiveHub live) async {
+    // The lines whose levels are still "now" are in the key: held levels older than 10 min drop their halos too.
+    final key = '${live.qualityVersion}|$_routesKey|${[for (final l in _drawnOnly.keys) if (live.qualityOf(l) != null) l]}';
+    if (key == _haloKey) return;
+    _haloKey = key;
+    final segs = {
+      for (final l in _drawnOnly.keys)
+        if (live.qualityOf(l) case final h?) l: h.value.segments,
+    };
+    final r = haloFeatures(statics: _drawnStatics, only: _drawnOnly, segs: segs, name: titleCase);
+    _haloTips = r.tips;
+    await m.setGeoJsonSource('halos', {'type': 'FeatureCollection', 'features': r.features});
+  }
+
   Future<void> _draw() async {
     final m = _map;
     if (m == null || !_styled || !mounted) return;
@@ -687,6 +817,10 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     final features = <Object>[];
     final shown = <String>{};
     final focus = sel is BusSel || sel is LineSel || sel is MuniSel; // «the others» setting dims the rest
+    // Live levels (contract rev 23) of the lines in detail: the open line and my lines.
+    final live = Deps.of(context).live;
+    final detail = _detailLines(store, sel);
+    _askLevels(live, detail);
     for (final v in _vehicles(store)) {
       final line = v.line ?? '';
       final on = switch (sel) {
@@ -701,7 +835,9 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       final age = now - v.positionAt;
       final stale = age > staleS;
       final op = focus && !on && store.others == Others.dim ? .22 : (stale ? (mine ? .7 : .55) : 1.0); // old fixes fade, but late buses stay readable
-      final delay = delayHex(v.delayS);
+      // Colour on a vehicle means its live level (web v0.2.38): the ring round it, on the lines in detail. The delay
+      // colours are gone (docs/QUALITY.md, step 4): every vehicle is its line's colour, or blue.
+      final lv = detail.contains(line) ? live.qualityOf(line)?.value.levelOf(v.id) : null;
       final c = lineColor(store, line);
       final p = _glidePos(v, nowS);
       shown.add('$line|${v.id}');
@@ -711,10 +847,11 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         'id': 'v|$line|${v.id}',
         'properties': {
           'line': line,
-          'bg': mine ? hex(c.bg) : delay,
+          'bg': mine ? hex(c.bg) : hex(palette[0].bg),
           'fg': mine ? hex(c.fg) : '#FFFFFF',
-          'ring': on ? '#1A73E8' : (mine ? delay : '#FFFFFF'),
+          'ring': on ? '#1A73E8' : '#FFFFFF',
           'rw': on ? 3.5 : (mine ? 3.0 : 1.5),
+          'lv': ?(lv == null ? null : hex(levelFill(lv))),
           'op': op,
           'hd': ?hd,
           if (store.showAges || stale) 'age': ago(age),
@@ -739,6 +876,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       _followedAt = null;
     }
     await _drawRoutes(m, store, sel);
+    await _drawHalos(m, live);
     final c = store.city.rail; // metro, tram and rail: Athens only
     final rail = (store.showMetro && c, store.showTram && c, store.showRail && c);
     if (rail != _rail) {
@@ -808,6 +946,9 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     final drawn = [for (final e in want.entries) if (statics[e.key] case final st?) (line: e.key, color: _hexOf(store, e.key), st: st, only: e.value)];
     await m.setGeoJsonSource('routes', mc != null ? muniRoutesGeo(mc, muniHex) : routesGeo(drawn));
     if (stale()) return;
+    _drawnStatics = statics;
+    _drawnOnly = mc != null ? {} : {for (final e in drawn) e.line: e.only};
+    _haloKey = ''; // the routes changed: the halos are cut again
     final one = sel is BusSel || sel is LineSel ? drawn.firstOrNull : null;
     _routeSt = one?.st;
     _muniStops = muniStops;
@@ -830,9 +971,53 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     if (statics.length == want.length && (mc == null || muniStops != null)) _routesKey = key; // a failed load is tried again on the next draw
   }
 
+  // A tap on a slow segment says its stops and speeds (web v0.2.38: «Καλλιθέα → Φιξ · πιο αργό: 14 km/h, συνήθως 19»).
+  // The text is split at ' · ' and ':', which Greek and English segment texts share.
+  void _showSegment(String id) {
+    final tip = _haloTips[id];
+    if (tip == null) return;
+    final t = context.tones;
+    final text = tip.text, cut = text.indexOf(' · '), colon = cut < 0 ? -1 : text.indexOf(':', cut);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        backgroundColor: t.ground,
+        showCloseIcon: true,
+        closeIconColor: t.muted,
+        duration: const Duration(seconds: 10),
+        content: Text.rich(TextSpan(style: TextStyle(color: t.ink, fontSize: 14), children: [
+          if (colon < 0)
+            TextSpan(text: text)
+          else ...[
+            TextSpan(text: text.substring(0, cut), style: const TextStyle(fontWeight: FontWeight.w700)),
+            const TextSpan(text: ' · '),
+            TextSpan(text: text.substring(cut + 3, colon), style: TextStyle(color: levelText(context, tip.level), fontWeight: FontWeight.w600)),
+            TextSpan(text: text.substring(colon)),
+          ],
+        ])),
+      ));
+  }
+
+  // The id of a slow segment's halo near a tap (the plugin's own 10 px box round the point), else null.
+  // Null too when the halos were redrawn meanwhile: their ids start again at hs|0 on every draw.
+  Future<String?> _haloAt(Point<double> p) async {
+    final m = _map, tips = _haloTips;
+    if (m == null || tips.isEmpty) return null;
+    try {
+      final hits = await m.queryRenderedFeaturesInRect(Rect.fromLTRB(p.x - 10, p.y - 10, p.x + 10, p.y + 10), const ['route-halo'], null);
+      if (!identical(tips, _haloTips)) return null;
+      for (final f in hits) {
+        if (f is Map && f['id'] is String && tips.containsKey(f['id'])) return f['id'] as String;
+      }
+    } catch (_) {/* no halo */}
+    return null;
+  }
+
   void _tap(Point<double> point, LatLng at, String id, String layer, Annotation? annotation) {
     if (_fixTap(at)) return;
-    if (id.startsWith('r|')) {
+    if (id.startsWith('hs|')) {
+      _showSegment(id);
+    } else if (id.startsWith('r|')) {
       Deps.of(context).api.suburban().then((sub) {
         final st = sub.stations[id.substring(2)];
         if (st != null) mapSel.value = StationSel(st.name, (st.lat, st.lon), lines: st.corridors, railId: st.id);
@@ -859,14 +1044,20 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       final s = _routeSt!.stops[id.substring(3)]!;
       mapSel.value = StopSel(StopRef(name: s.name, lat: s.lat, lon: s.lon, lines: _ix == null ? [_routeSt!.id] : linesAt(_ix!, s.name, s.lat, s.lon)));
     } else if (layer == 'route') {
-      // A route opens its line, in the tapped direction (route features have no id: the line comes from
-      // the open selection, the direction from the bus).
-      final sel = mapSel.value;
-      if (sel is BusSel) {
-        final v = _vehicles(Deps.of(context).store).where((x) => x.id == sel.vehicleId && x.line == sel.line).firstOrNull;
-        final vv = v?.variant ?? sel.variant;
-        mapSel.value = LineSel(sel.line, variants: vv == null ? null : {vv}, stop: sel.stop);
-      }
+      // The halo lies under the route, and the map gives a tap to the topmost layer: the route takes every tap on a
+      // slow segment. As the web, the segment's speeds come first.
+      final sel = mapSel.value; // the selection the tap was on: another one meanwhile wins
+      _haloAt(point).then((halo) {
+        if (!mounted || !identical(sel, mapSel.value)) return;
+        if (halo != null) return _showSegment(halo);
+        // A route opens its line, in the tapped direction (route features have no id: the line comes from
+        // the open selection, the direction from the bus).
+        if (sel is BusSel) {
+          final v = _vehicles(Deps.of(context).store).where((x) => x.id == sel.vehicleId && x.line == sel.line).firstOrNull;
+          final vv = v?.variant ?? sel.variant;
+          mapSel.value = LineSel(sel.line, variants: vv == null ? null : {vv}, stop: sel.stop);
+        }
+      });
     }
   }
 
@@ -900,6 +1091,8 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           _draw();
           return LayoutBuilder(builder: (context, box) {
           final h = _h = box.maxHeight;
+          // Down, the sheet's smart card shows above the navigation bar (3 buttons, gestures) or home indicator too.
+          final peek = (_peek + MediaQuery.viewPaddingOf(context).bottom / h).clamp(_peek, _half - .05);
           return Stack(children: [
             // A drag or pinch on the map stops following the bus, as in every map app.
             Listener(
@@ -947,9 +1140,9 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
               right: 16,
               bottom: h * _extent + 12,
               child: IgnorePointer(
-                ignoring: _extent > _peek + .03,
+                ignoring: _extent > peek + .03,
                 child: AnimatedOpacity(
-                  opacity: _extent > _peek + .03 ? 0 : 1,
+                  opacity: _extent > peek + .03 ? 0 : 1,
                   duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 150),
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
                     _fab(t, 'layers', d.store.onlyMine ? context.l10n.mapLayersMine : context.l10n.mapLayers, Icons.layers_outlined,
@@ -983,6 +1176,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                       final p = await myPosition(anywhere: true);
                       if (!mounted || p == null) return;
                       if (_outside(p)) return;
+                      _offerCity(p);
                       followBus.value = false;
                       setState(() {
                         _me = p;
@@ -1031,7 +1225,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
               child: DraggableScrollableSheet(
                 controller: _sheet,
                 initialChildSize: _half,
-                minChildSize: _peek,
+                minChildSize: peek,
                 maxChildSize: _full,
                 snap: true,
                 snapSizes: const [_half],
@@ -1041,7 +1235,8 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                   shadowColor: const Color(0x33000000),
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(Ds.rXl)),
                   clipBehavior: Clip.antiAlias,
-                  child: switch (sel) {
+                  // The sheet reaches the screen's foot; its list ends above the navigation bar or home indicator.
+                  child: SafeArea(top: false, child: switch (sel) {
                     StopSel(:final stop) => StopPanel(key: ObjectKey(stop), stop: stop, scroll: scroll),
                     BusSel(:final line, :final vehicleId, :final stop) =>
                       VehiclePanel(key: ValueKey('$line|$vehicleId'), line: line, vehicleId: vehicleId, stop: stop, scroll: scroll),
@@ -1065,10 +1260,11 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                             _me = p;
                             _away = null;
                           });
+                          _offerCity(p);
                           _map?.animateCamera(CameraUpdate.newLatLngZoom(LatLng(p.$1, p.$2), 15));
                         },
                       ),
-                  },
+                  }),
                 ),
               ),
             ),
@@ -1085,7 +1281,6 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                       leading: IconButton(tooltip: context.l10n.mapMenu, icon: const Icon(Icons.menu), onPressed: () => Scaffold.of(context).openDrawer()),
                     ),
                   ),
-                  if (d.live.isOffline) ...[const SizedBox(height: 4), _OfflineBanner(at: d.live.lastOkAt, now: d.live.nowS)],
                 ]),
               ),
             ),
@@ -1153,7 +1348,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                     FilterChip(avatar: const Icon(Icons.train_outlined, size: 18), label: Text(context.l10n.commonSuburban), selected: store.showRail, onSelected: (v) => store.setRail(rail: v)),
                   ]),
                   const SizedBox(height: 12),
-                  const DelayLegend(),
+                  const LevelLegend(),
                   Theme(
                     data: Theme.of(c).copyWith(dividerColor: Colors.transparent),
                     child: ExpansionTile(
@@ -1224,32 +1419,6 @@ bool mapShown(BuildContext context) =>
     (ModalRoute.of(context)?.isCurrent ?? true) && WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
 
 // Screen 15: no network. The times below are estimates from the last data.
-class _OfflineBanner extends StatelessWidget {
-  const _OfflineBanner({required this.at, required this.now});
-  final int? at;
-  final int now;
-
-  @override
-  Widget build(BuildContext context) {
-    final wall = at == null ? null : athensWall(DateTime.fromMillisecondsSinceEpoch(at! * 1000, isUtc: true));
-    final when = wall == null ? '' : context.l10n.mapLastData(hm(wall.hour * 60 + wall.minute), mins(now - at!));
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(color: const Color(0xFF2F3033), borderRadius: BorderRadius.circular(16), boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 8, offset: Offset(0, 3))]),
-      child: Row(children: [
-        const Icon(Icons.wifi_off, color: Color(0xFFFFD27A)),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(context.l10n.mapOffline, style: const TextStyle(color: Color(0xFFF2F3F0), fontSize: 14, fontWeight: FontWeight.w600)),
-            if (when.isNotEmpty) Text(when, style: const TextStyle(color: Color(0xFFC9CCD1), fontSize: 12)),
-          ]),
-        ),
-      ]),
-    );
-  }
-}
-
 // Nothing open: two tabs, «Κοντά σου» and «Αγαπημένα», then the smart card. «Κοντά σου»: the nearest
 // bus stop with my lines, the nearest rail station, then the rest, each grouped by stop (or, with "only
 // my lines", where those lines are now). Without the user's position (no permission, location off,

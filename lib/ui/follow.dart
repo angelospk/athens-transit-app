@@ -68,6 +68,7 @@ class _FollowButtonState extends State<FollowButton> {
         untilS: now + (totalMinutes(widget.steps) + 60) * 60, // the trip and an hour to spare
         live: true,
         kind: RuleKind.board,
+        city: d.store.city.id,
       ));
       await AlertService.sync(d.store);
       // Android starts a location service only from the app in front: gone to the background

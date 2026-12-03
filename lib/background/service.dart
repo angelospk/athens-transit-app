@@ -25,6 +25,7 @@ import '../core/board.dart';
 import '../core/geo.dart';
 import '../core/last_bus.dart';
 import '../core/eta.dart';
+import '../core/city.dart';
 import '../core/models.dart';
 import '../core/rules.dart';
 import '../data/api.dart' hide Place;
@@ -71,13 +72,13 @@ Future<void> _initNotes({void Function(String payload)? onOpen}) => _notes.initi
 
 // What a tapped notification opens: the bus on its way to the rule's stop.
 // The bus's place and variant then: the map centres on it even outside the tiles it has loaded.
-typedef OpenBus = ({String line, String vehicleId, String stop, double lat, double lon, double? busLat, double? busLon, String? variant});
+typedef OpenBus = ({String line, String vehicleId, String stop, double lat, double lon, double? busLat, double? busLon, String? variant, String city});
 
 String _openPayload(Rule r, String vehicleId, StopInfo? at, LineLive? live) {
   final v = live?.vehicles.where((x) => x.id == vehicleId).firstOrNull;
   return jsonEncode({
     'line': r.line, 'vehicle': vehicleId, 'stop': r.stopName, 'lat': at?.lat ?? 0, 'lon': at?.lon ?? 0,
-    'busLat': v?.lat, 'busLon': v?.lon, 'variant': v?.variant ?? r.variant,
+    'busLat': v?.lat, 'busLon': v?.lon, 'variant': v?.variant ?? r.variant, 'city': r.city,
   });
 }
 
@@ -94,6 +95,7 @@ OpenBus? parseOpen(String? payload) {
       busLat: (j['busLat'] as num?)?.toDouble(),
       busLon: (j['busLon'] as num?)?.toDouble(),
       variant: j['variant'] as String?,
+      city: j['city'] as String? ?? 'athens',
     );
   } catch (_) {
     return null;
@@ -443,7 +445,8 @@ Future<void> _iosAt(int id, DateTime utc, String title, String body, {String? pa
 void startCallback() => FlutterForegroundTask.setTaskHandler(RuleTask());
 
 class RuleTask extends TaskHandler {
-  final _api = Api();
+  final _apis = <City, Api>{}; // one per city with a rule; a line is kept under Rule.lineKey
+  Api _apiOf(String city) => _apis[City.byId(city)] ??= Api(city: City.byId(city));
   final _statics = <String, LineStatic>{};
   final _lives = <String, LineLive>{};
   final _due = <String, int>{}; // Unix s: when a line's next data is out (next_update_at + 2 s)
@@ -566,13 +569,15 @@ class RuleTask extends TaskHandler {
       _boarding.removeWhere((id, _) => !looking.any((r) => r.id == id));
       final active = watchedRules(all, boarded);
       if (Platform.isIOS) await _ensureTrip(all);
-      final lines = {for (final r in all) r.line}.take(maxLines).toSet();
+      final byKey = {for (final r in all) r.lineKey: r};
+      final lines = byKey.keys.take(maxLines).toSet();
       _lives.removeWhere((l, _) => !lines.contains(l));
       for (final line in lines) {
+        final api = _apiOf(byKey[line]!.city), id = byKey[line]!.line;
         if (nowS < (_due[line] ?? 0)) continue; // the backend has nothing newer yet
         try {
-          _statics[line] ??= await _api.lineStatic(line);
-          final l = _lives[line] = await _api.live(line);
+          _statics[line] ??= await api.lineStatic(id);
+          final l = _lives[line] = await api.live(id);
           _offline.remove(line);
           final done = DateTime.now().millisecondsSinceEpoch ~/ 1000; // a slow answer must not shorten the gap
           _due[line] = max(l.nextUpdateAt + 2, done + 5);
@@ -580,7 +585,7 @@ class RuleTask extends TaskHandler {
           _offline.add(line);
           _due[line] = DateTime.now().millisecondsSinceEpoch ~/ 1000 + 20;
           if (!_lives.containsKey(line)) {
-            final saved = await _api.savedLive(line);
+            final saved = await api.savedLive(id);
             if (saved != null) _lives[line] = saved;
           }
         }
@@ -599,11 +604,11 @@ class RuleTask extends TaskHandler {
         if (r.kind == RuleKind.ride) await p.setInt('$_stoppedPrefix${r.id}', r.untilS ?? nowS + 3 * 3600);
         final (title, body) = ruleHitText(r, h, r.stopName);
         await _notes.show(
-          id: (h.late ? 'late|${h.vehicleId}' : h.vehicleId).hashCode & 0x7fffffff, // the delay alert must not replace the arrival
+          id: '${r.city}|${h.late ? 'late|${h.vehicleId}' : h.vehicleId}'.hashCode & 0x7fffffff, // the delay alert must not replace the arrival; two cities may share a bus id
           title: title,
           body: body,
           notificationDetails: NotificationDetails(android: _hitChannel),
-          payload: _openPayload(r, h.vehicleId, _statics[r.line]?.stops[r.stopId], lives[r.line]),
+          payload: _openPayload(r, h.vehicleId, _statics[r.lineKey]?.stops[r.stopId], lives[r.lineKey]),
         );
         // A stop alert without «Για κάθε λεωφορείο»: the first bus only, then it stops as «Σταμάτα» does
         // (after the notification is out, so a failed one is not lost with the rule).
@@ -638,7 +643,7 @@ class RuleTask extends TaskHandler {
     }
     for (final r in looking) {
       final buses = [
-        for (final v in lives[r.line]?.vehicles ?? const <Vehicle>[])
+        for (final v in lives[r.lineKey]?.vehicles ?? const <Vehicle>[])
           if (v.variant == r.variant && nowS - v.positionAt <= 180) v,
       ];
       final id = (_boarding[r.id] ??= BoardWatch()).add(nowS, me, buses);
@@ -683,7 +688,7 @@ class RuleTask extends TaskHandler {
     String? chip, open;
     var ruleId = rules.first.id;
     for (final r in rules) {
-      final st = _statics[r.line], live = lives[r.line];
+      final st = _statics[r.lineKey], live = lives[r.lineKey];
       if (st == null || live == null) continue;
       final arr = arrivalsAt(r.stopId, {r.line: st}, {r.line: live}, nowS)
           .where((a) => a.variant == r.variant && (r.vehicle == null || a.vehicleId == r.vehicle))

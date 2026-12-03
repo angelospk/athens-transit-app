@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetKit
 
 @main
 struct StaseisWatchApp: App {
@@ -22,16 +23,35 @@ struct StopRoute: Hashable {
     let lines: [String]
 }
 
+/// A line screen: the line, and the stop it was opened from (marked, brought to the middle).
+struct LineRoute: Hashable {
+    let city: City
+    let line: String
+    let from: String?
+}
+
 enum Screen: Hashable {
     case favourites
+    case search
     case nearby
+    case city
     case stop(StopRoute)
+    case line(LineRoute)
 }
+
+/// The favourite button on a stop: not a favourite, added on the watch, from the phone (fixed), or full.
+enum FavState { case none, watch, phone, full }
 
 @MainActor
 final class AppModel: ObservableObject {
+    /// The phone's favourites (synced), the watch's own, and the watch's city (see `CityChoice`).
     @Published private(set) var favs: FavsPayload?
+    @Published private(set) var ownFavs: [City: [Fav]] = [:]
+    @Published private(set) var city: City = .athens
     @Published var path: [Screen] = []
+
+    /// The favourites shown: the phone's for the city first, then the watch's own.
+    var merged: [FavEntry] { FavMerge.merge(phone: favs, watch: ownFavs[city] ?? [], city: city) }
 
     /// A stop screen is on top: list refreshes underneath pause.
     var isStopOpen: Bool {
@@ -46,7 +66,45 @@ final class AppModel: ObservableObject {
     private var started = false
 
     init() {
+        reload()
+    }
+
+    private func reload() {
         favs = store.favs
+        ownFavs = store.ownFavs
+        city = store.city
+    }
+
+    func favState(city c: City, id: String) -> FavState {
+        let entries = FavMerge.merge(phone: favs, watch: ownFavs[c] ?? [], city: c)
+        if let e = entries.first(where: { $0.fav.id == id }) { return e.fromPhone ? .phone : .watch }
+        return (ownFavs[c]?.count ?? 0) >= FavMerge.maxWatch ? .full : .none
+    }
+
+    func toggleFav(_ r: StopRoute) {
+        switch favState(city: r.city, id: r.id) {
+        case .none: store.addOwnFav(Fav(id: r.id, name: r.name.isEmpty ? r.id : r.name, lines: []), city: r.city)
+        case .watch: store.removeOwnFav(r.id, city: r.city)
+        case .phone, .full: return
+        }
+        reload()
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    func setCity(_ c: City) {
+        guard c != city else { return }
+        store.manualCity = c
+        reload()
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    /// Only the city of a Nearby fix is kept, never the position.
+    func noteFix(_ c: City) {
+        guard store.lastFixCity != c else { return }
+        store.lastFixCity = c
+        let before = city
+        reload()
+        if city != before { WidgetCenter.shared.reloadAllTimelines() }
     }
 
     func start() {
@@ -71,11 +129,12 @@ final class AppModel: ObservableObject {
         }
         if let json = arg("demoFavs"), let p = FavsPayloadValidator.validate(json) {
             store.saveFavs(p)
-            favs = p
+            reload()
         }
         switch arg("demoScreen")?.split(separator: ":").map(String.init) {
         case ["favourites"]?: path = [.favourites]
         case ["nearby"]?: path = [.nearby]
+        case ["search"]?: path = [.search]
         case let parts? where parts.count == 3 && parts[0] == "stop":
             if let url = DeepLink.stop(city: City(rawValue: parts[1]) ?? .athens, id: parts[2]) { open(url) }
         default: break
@@ -84,7 +143,7 @@ final class AppModel: ObservableObject {
     #endif
 
     private func apply(_ payload: FavsPayload) {
-        favs = payload
+        reload()
     }
 
     /// `staseiswatch://stop?city=athens&id=340098` from the complication.
@@ -93,7 +152,7 @@ final class AppModel: ObservableObject {
               let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
               let city = items.first(where: { $0.name == "city" })?.value.flatMap(City.init(rawValue:)),
               let id = items.first(where: { $0.name == "id" })?.value, Validation.isStopId(id) else { return }
-        let fav = favs?.city == city ? favs?.favs.first(where: { $0.id == id }) : nil
+        let fav = FavMerge.merge(phone: favs, watch: ownFavs[city] ?? [], city: city).first { $0.fav.id == id }?.fav
         path = [.favourites, .stop(StopRoute(city: city, id: id, name: fav?.name ?? "", lines: fav?.lines ?? []))]
     }
 }

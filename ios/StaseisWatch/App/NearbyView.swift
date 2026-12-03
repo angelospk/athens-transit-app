@@ -2,6 +2,8 @@ import SwiftUI
 
 @MainActor
 final class NearbyModel: ObservableObject {
+    /// Told the city of each fix (kept for search and favourites without a phone; never the position).
+    var onCity: (City) -> Void = { _ in }
     enum State: Equatable {
         case locating
         case loadingStops
@@ -35,6 +37,7 @@ final class NearbyModel: ObservableObject {
             state = .empty
             return
         }
+        onCity(city)
         state = .loadingStops
         guard let stops = await StopIndexStore.shared.stops(for: city) else {
             state = .indexFailed
@@ -48,6 +51,7 @@ final class NearbyModel: ObservableObject {
 }
 
 struct NearbyView: View {
+    @EnvironmentObject private var model: AppModel
     @StateObject private var vm = NearbyModel()
 
     var body: some View {
@@ -85,7 +89,11 @@ struct NearbyView: View {
             }
         }
         .navigationTitle(L.t("home.nearby"))
-        .task { await vm.run() }
+        .task {
+            let m = model
+            vm.onCity = { m.noteFix($0) }
+            await vm.run()
+        }
     }
 
     private func progress(_ text: String) -> some View {
