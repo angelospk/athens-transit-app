@@ -197,6 +197,8 @@
   "lineSpeedNext2km": "The next 2 km",
   "lineSpeedAheadHint": "The usual speed per 200 m on this day and time; the line is the bus now ({kmh} km/h).",
   "lineSpeedNoData": "No measurements for this line in the last few days.",
+  "lineSpeedNoAhead": "No usual speeds for the road ahead of this bus yet.",
+  "lineSpeedNoStats": "Speeds are not measured in this city: its buses send no position.",
   "lineSpeedLastDays": "The last {n} days",
   "lineSpeedKmhWeekdays": "km/h weekdays",
   "lineSpeedKmhWeekends": "km/h weekends",

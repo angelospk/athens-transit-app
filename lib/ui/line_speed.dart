@@ -43,7 +43,8 @@ class _LineSpeedState extends State<_LineSpeed> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _days$ ??= Deps.of(context).api.storedDays();
+    final api = Deps.of(context).api;
+    _days$ ??= api.city.stats ? api.storedDays() : Future.value(const <DayStats>[]); // no GPS history: nothing to ask
   }
 
   @override
@@ -72,7 +73,7 @@ class _LineSpeedState extends State<_LineSpeed> {
   // The typical speed of the next 2 km, 200 m a bar, with the bus's speed now as a line across.
   List<Widget> _ahead(Tones t, Vehicle v) {
     final steps = (v.pathSpeeds ?? const <double?>[]).take(10).toList();
-    if (steps.isEmpty) return const [];
+    if (steps.isEmpty) return [const SizedBox(height: 16), Text(context.l10n.lineSpeedNoAhead, style: TextStyle(color: t.muted))];
     final now = (v.speed ?? 0) * 3.6;
     final top = [now, for (final s in steps) (s ?? 0) * 3.6].fold(10.0, (m, x) => x > m ? x : m);
     const h = 90.0;
@@ -112,7 +113,8 @@ class _LineSpeedState extends State<_LineSpeed> {
         if (d.byLine.where((l) => l.line == line && l.timeS > 600).firstOrNull case final l?) (date: d.date, kmh: l.distM / l.timeS * 3.6, l: l),
     ];
     if (per.isEmpty) {
-      return Padding(padding: const EdgeInsets.only(top: 20), child: Text(context.l10n.lineSpeedNoData, style: TextStyle(color: t.muted)));
+      final text = Deps.of(context).api.city.stats ? context.l10n.lineSpeedNoData : context.l10n.lineSpeedNoStats;
+      return Padding(padding: const EdgeInsets.only(top: 20), child: Text(text, style: TextStyle(color: t.muted)));
     }
     double? pooled(bool weekend) {
       var dist = 0.0, time = 0.0;

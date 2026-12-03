@@ -747,6 +747,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'No measurements for this line in the last few days.';
 
   @override
+  String get lineSpeedNoAhead =>
+      'No usual speeds for the road ahead of this bus yet.';
+
+  @override
+  String get lineSpeedNoStats =>
+      'Speeds are not measured in this city: its buses send no position.';
+
+  @override
   String lineSpeedLastDays(int n) {
     return 'The last $n days';
   }
