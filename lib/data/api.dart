@@ -2,7 +2,11 @@
 // Live data comes from transit.haroldpoi.dev, static data from the backend's GitHub Pages, and the
 // trip index (every stop with the lines that stop there) from the web app's trips.json.
 
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show SocketException;
+
+import 'package:flutter/foundation.dart' show ValueNotifier;
 
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
@@ -13,6 +17,7 @@ import '../core/geo.dart';
 import '../core/models.dart';
 import '../core/muni.dart';
 import '../core/plan.dart';
+import '../core/plan_retry.dart' show PlanTry;
 import '../core/rail.dart';
 import '../core/stats.dart';
 import 'cache.dart';
@@ -22,7 +27,9 @@ export '../core/city.dart' show apiBase, staticBase, tripsUrl;
 
 const metroUrl = 'https://bus.haroldpoi.dev/metro.json'; // metro, ISAP, tram: STASY GTFS + OSM tracks
 const statsBase = 'https://raw.githubusercontent.com/angelospk/staseis-rt/stats/v1';
-const statsUrl = '$statsBase/latest.json'; // newest day, once a day
+// A folder per city on the stats branch (the web's STATS_DIRS): Athens in v1 itself.
+const _statsDirs = {'athens': '', 'thessaloniki': '/thessaloniki'};
+String statsBaseOf(City c) => '$statsBase${_statsDirs[c.id] ?? ''}';
 const railUrl = 'https://railway.gov.gr/api/public'; // suburban rail boards (docs/research/rail-data.md)
 // The web's feedback endpoint (athens-transit-map docs/feedback/Code.gs: a Google Apps Script that writes a
 // Sheet row). Public: the web's bundle carries it too. App reports come without the web's bot check.
@@ -81,10 +88,35 @@ class Api {
     }
   }
 
+  /// false while the network is down: the last request could not connect. Any answer sets it back.
+  final net = ValueNotifier<bool>(true);
+
   Future<dynamic> _get(String url) async {
-    final r = await _client.get(Uri.parse(url), headers: _ua).timeout(const Duration(seconds: 15));
+    final http.Response r;
+    try {
+      r = await _client.get(Uri.parse(url), headers: _ua).timeout(const Duration(seconds: 15));
+    } on SocketException {
+      net.value = false;
+      rethrow;
+    } on TimeoutException {
+      net.value = false;
+      rethrow;
+    } on http.ClientException {
+      net.value = false;
+      rethrow;
+    }
+    net.value = true;
     if (r.statusCode != 200) throw ApiError(r.statusCode, url);
     return jsonDecode(utf8.decode(r.bodyBytes));
+  }
+
+  // The disk copies, for the offline pack (offline_pack.dart). Keys are this city's own.
+  Future<dynamic> readSaved(String key) => _cache.read(_key(key));
+  Future<void> writeSaved(String key, Object? json) => _cache.write(_key(key), json);
+  Future<void> removeSaved(String key) => _cache.remove(_key(key));
+  Future<List<String>> savedKeys(String prefix) async {
+    final p = _key(prefix), cut = _key('').length;
+    return [for (final k in await _cache.keys(p)) k.substring(cut)];
   }
 
   // Static files change only with a new GTFS: serve the disk copy at once and refresh it behind.
@@ -116,7 +148,7 @@ class Api {
   Future<DayStats> stats() async {
     Object? raw;
     try {
-      raw = await _get(statsUrl);
+      raw = await _get('${statsBaseOf(city)}/latest.json');
       await _cache.write(_key('stats'), raw);
     } catch (_) {
       raw = await _cache.read(_key('stats'));
@@ -130,7 +162,7 @@ class Api {
   // The newest complete stored days, oldest first. A day file never changes, so a saved copy is not
   // fetched again; a missing, broken or partial file is left out.
   Future<List<DayStats>> storedDays({int max = longDays}) async {
-    final index = await _get('$statsBase/index.json');
+    final index = await _get('${statsBaseOf(city)}/index.json');
     final listed = index is Map<String, dynamic> ? index['days'] : null;
     if (listed is! List) throw const FormatException('stats: unknown index format');
     final dates = [for (final d in listed) if (d is String && _dateRe.hasMatch(d)) d]..sort();
@@ -145,7 +177,7 @@ class Api {
     Object? j = await _cache.read(key);
     if (j == null) {
       try {
-        j = await _get('$statsBase/days/$date.json');
+        j = await _get('${statsBaseOf(city)}/days/$date.json');
         await _cache.write(key, j).catchError((_) {}); // a failed save must not fail the fetch
       } on ApiError catch (e) {
         if (e.status == 404) return null;
@@ -173,13 +205,17 @@ class Api {
     return null;
   }
 
+  /// The day file of [date] (the 7-day detail of the quality pill); null when it is not written. Shares
+  /// the session cache of [qualityDay]; a failed fetch throws and is asked again next time.
+  Future<Map<String, dynamic>?> qualityDayOn(String date) => city.stats ? _qualityDay(date) : Future.value(null);
+
   // A written day file never changes: kept for the session. A missing one (yesterday's, in the morning) is
   // not kept, so a card opened later finds it once it is written.
   Future<Map<String, dynamic>?> _qualityDay(String date) async {
     final key = 'quality_$date';
     final day = await _once(key, () async {
         try {
-          final j = await _get('$statsBase/days/$date.json');
+          final j = await _get('${statsBaseOf(city)}/days/$date.json');
           return j is Map<String, dynamic> && j['version'] == 1 && j['date'] == date ? j : null;
         } on ApiError catch (e) {
           if (e.status == 404) return null;
@@ -192,18 +228,31 @@ class Api {
     return day;
   }
 
-  // Timed trips from the backend's planner (/v2/plan, CONTRACT §9): up to three, with changes; null when
-  // the city has no planner, the request fails or the answer does not parse.
-  Future<PlanResponse?> plan(Pt from, Pt to, {int? afterS}) async {
-    if (!city.plan) return null;
+  // One request for timed trips from the backend's planner (/v2/plan, CONTRACT §9): up to three, with
+  // changes. No plan: its HTTP status (0: no answer) says whether asking again is worth it (planRetrying).
+  Future<PlanTry> planTry(Pt from, Pt to, {int? afterS}) async {
+    if (!city.plan) return (plan: null, status: 404);
     try {
-      return parsePlan(await _get(planUrl(city.api, from, to, afterS: afterS)));
-    } on ApiError {
-      return null;
+      return (plan: parsePlan(await _get(planUrl(city.api, from, to, afterS: afterS))), status: 200);
+    } on ApiError catch (e) {
+      return (plan: null, status: e.status);
+    } on SocketException {
+      return (plan: null, status: 0);
+    } on TimeoutException {
+      return (plan: null, status: 0);
+    } on http.ClientException {
+      return (plan: null, status: 0);
     }
   }
 
   Future<TripIndex> trips() => _once('trips', () => _static('trips', city.trips).then((j) => TripIndex.fromJson(j)));
+
+  /// The offline pack: the line's static file fetched now (not the disk copy), saved and remembered.
+  Future<void> saveLineStatic(String line) async {
+    final j = await _get('${city.static}/lines/${Uri.encodeComponent(line)}.json');
+    await _cache.write(_key('line_$line'), j);
+    _memo['line_$line'] = Future<LineStatic>.value(LineStatic.fromJson(j)); // typed: lineStatic() casts it back
+  }
 
   Future<LineStatic> lineStatic(String line) => _once('line_$line',
       () => _static('line_$line', '${city.static}/lines/${Uri.encodeComponent(line)}.json').then((j) => LineStatic.fromJson(j)));
@@ -304,12 +353,24 @@ class Api {
     return f;
   }
 
-  Future<Map<String, dynamic>?> lineSchedule(String line) async {
+  /// A line's timetable for [date] (YYYY-MM-DD, today..+7; today by default). Saved on disk: without a
+  /// network, today's saved copy (the offline pack keeps 8 days of the user's lines).
+  Future<Map<String, dynamic>?> lineSchedule(String line, {String? date}) async {
+    final day = date ?? athensDay(DateTime.now().toUtc());
     try {
-      return (await _get('${city.api}/v1/lines/${Uri.encodeComponent(line)}/schedule')) as Map<String, dynamic>;
+      final q = date == null ? '' : '?date=$date';
+      final j = (await _get('${city.api}/v1/lines/${Uri.encodeComponent(line)}/schedule$q')) as Map<String, dynamic>;
+      await writeSaved('sched_${line}_${j['date'] ?? day}', j).catchError((_) {});
+      return j;
     } on ApiError catch (e) {
-      if (e.status == 404 || e.status == 503) return null;
+      // Warming up (503) on a dated call is retried by the offline pack: it must not count as saved.
+      if (e.status == 404 || (e.status == 503 && date == null)) return null;
       rethrow;
+    } catch (_) {
+      final saved = await readSaved('sched_${line}_$day');
+      if (saved is Map<String, dynamic>) return saved;
+      if (date != null) rethrow;
+      return null;
     }
   }
 

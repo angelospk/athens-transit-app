@@ -72,6 +72,6 @@ void main() {
     expect(towards(after.single), 'Στ. Κορωπι (επιστροφή)');
     final out = Arrival(line: 'L', variant: 'v', headsign: 'ΣΤ. ΚΟΡΩΠΙ - ΑΥΛΑΚΙ', vehicleId: 'b2', etaS: 60, stopsLeft: 1, delayS: 0, positionAt: 0);
     expect(out.back, isNull);
-    expect(towards(out), 'Στ. Κορωπι - Αυλακι');
+    expect(towards(out), 'Αυλακι'); // before the turn: where it goes, short (#58)
   });
 }

@@ -66,7 +66,7 @@ class _StatsScreenState extends State<StatsScreen> {
           title: Text(l.statsTitle),
           bottom: TabBar(tabs: [Tab(text: l.statsTabYesterday), Tab(text: l.statsTabTrends)]),
         ),
-        body: TabBarView(children: [_dayTab(t), _longTab(t)]),
+        body: SafeArea(top: false, child: TabBarView(children: [_dayTab(t), _longTab(t)])), // above the navigation bar
       ),
     );
   }

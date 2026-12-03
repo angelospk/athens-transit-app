@@ -98,6 +98,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mapOnBusSnackAction => 'Open it';
 
   @override
+  String get mapOutsideCities =>
+      'You\'re outside our cities: no timetables here.';
+
+  @override
   String get mapLayersMine => 'Map: my lines';
 
   @override
@@ -161,14 +165,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get mapAttribution =>
       'Map: © OpenStreetMap contributors · OpenFreeMap';
-
-  @override
-  String mapLastData(String time, String ago) {
-    return 'Last data $time · $ago ago';
-  }
-
-  @override
-  String get mapOffline => 'Offline';
 
   @override
   String get mapSeeNearby => 'See what passes near you';
@@ -323,6 +319,14 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get plannerNoBus =>
       'No bus within 500 m of your start and destination, not even with one change. Try a nearby stop or the metro.';
+
+  @override
+  String get plannerPickToBus =>
+      'Pick where you’re going. You’ll see buses with no change or one.';
+
+  @override
+  String get plannerNoBusOnly =>
+      'No bus within 500 m of your start and destination, not even with one change. Try a nearby stop.';
 
   @override
   String get plannerDirect => 'No change';
@@ -652,27 +656,24 @@ class AppLocalizationsEn extends AppLocalizations {
       'The times are from the first stop the municipality gives, not from this stop.';
 
   @override
+  String get helpDelayUpTo2 => 'up to 2′ or early';
+
+  @override
+  String get helpDelayOver10 => 'over 10′';
+
+  @override
+  String get helpDelayNoTrip => 'no scheduled trip';
+
+  @override
+  String get helpDelayTitle => 'Delay against the timetable';
+
+  @override
   String get helpBus =>
       'A bus. Tap it to open its whole line, with a ring round every vehicle.';
 
   @override
-  String get helpLevelBus =>
-      'A vehicle of the line you opened or of one of your lines: it has the line’s colour. The ring round it compares it with the usual service at this hour: green is normal, yellow a little worse, red much worse, grey unknown. On a frequent line it shows the gap to the vehicle ahead; on a sparse one, the delay.';
-
-  @override
-  String get levelLegendTitle => 'Compared with the usual';
-
-  @override
-  String get levelLegendNormal => 'normal';
-
-  @override
-  String get levelLegendWorse => 'a little worse';
-
-  @override
-  String get levelLegendMuchWorse => 'much worse';
-
-  @override
-  String get levelLegendUnknown => 'unknown';
+  String get helpMyBus =>
+      'A bus on one of your lines: it has the line’s colour, and the ring around it shows the delay.';
 
   @override
   String get helpDirection =>
@@ -688,10 +689,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get helpRoute =>
       'The route, with arrows showing the way it goes. Each direction has its own lane.';
-
-  @override
-  String get helpSlowRoute =>
-      'Yellow glow on the route: traffic slower than usual; red: much slower. Tap it to see the speeds.';
 
   @override
   String get helpStop => 'A stop. Tap it to see what’s coming.';
@@ -1023,6 +1020,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get alertLiveLockScreenSub => 'Shows the bus’s progress to your stop';
+
+  @override
+  String get alertEveryBus => 'For every bus';
+
+  @override
+  String get alertEveryBusSub =>
+      'Otherwise one alert, for the first bus that comes';
 
   @override
   String get alertLateToo => 'Also tell me if it’s late';
@@ -1456,11 +1460,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stopHowToGet => 'Get there';
 
   @override
-  String get stopTripFrom => 'Directions from here';
-
-  @override
-  String get stopEstimate =>
-      'Times are estimated from the latest data and the line’s usual speed. They update as soon as there’s signal.';
+  String get stopTripFrom => 'From here';
 
   @override
   String get stopNoBus => 'No bus with GPS is coming right now.';
@@ -1490,6 +1490,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get stopPlanned => 'Not started yet · from the timetable';
+
+  @override
+  String get stopPlannedTimetable => 'From the timetable';
 
   @override
   String get stopPlannedNote =>
@@ -1531,13 +1534,38 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get vehicleNotify => 'Notify me';
+  String get vehicleLeaveWhen => 'Tell me when to leave';
 
   @override
-  String get vehicleWhereGetOff => 'Where do I get off?';
+  String get vehiclePickAlight => 'Where do you get off?';
 
   @override
-  String get vehicleDetails => 'Details';
+  String get vehicleChangeAlight => 'Change stop';
+
+  @override
+  String get vehicleOnBoard => 'You are on board';
+
+  @override
+  String get vehicleGetOff => 'You get off at';
+
+  @override
+  String vehicleStopsAt(int n, String clock) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n stops',
+      one: '1 stop',
+    );
+    return '$_temp0 · $clock';
+  }
+
+  @override
+  String get vehicleMore => 'More';
+
+  @override
+  String vehicleLineLink(String line) {
+    return 'Line $line';
+  }
 
   @override
   String get vehicleNoSpeed => '— km/h';
@@ -2042,7 +2070,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get statsLongSource =>
-      'Full days only (no gaps in the records). Source: OASA vehicle positions recorded by our server.';
+      'Full days only (no gaps in the records). Source: bus positions recorded by our server.';
 
   @override
   String get statsWorst => 'Worst lines';
@@ -2122,7 +2150,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get statsDaySource =>
-      'Source: OASA vehicle positions recorded by our server. Updated once a day.';
+      'Source: bus positions recorded by our server. Updated once a day.';
 
   @override
   String get statsTrips => 'Trips';
@@ -2139,7 +2167,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String statsExpired(String date) {
-    return 'Compared with OASA’s timetable of $date, because no newer one has been published. Some missing trips may no longer exist.';
+    return 'Compared with the timetable of $date, because no newer one has been published. Some missing trips may no longer exist.';
   }
 
   @override
@@ -2405,12 +2433,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String serviceArrivingNow(String line, String stop) {
-    return '$line · arriving now at $stop';
+    return '$line now · $stop';
   }
 
   @override
   String serviceArrivingIn(String line, String stop, String eta) {
-    return '$line · $stop in $eta';
+    return '$line in $eta · $stop';
   }
 
   @override
@@ -2519,6 +2547,55 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cityThessalonikiIn => 'in Thessaloniki';
+
+  @override
+  String get cityCitybusAgency => 'KTEL';
+
+  @override
+  String cityCitybusIn(String name) {
+    return 'in $name';
+  }
+
+  @override
+  String get serviceTagPartial => 'few live';
+
+  @override
+  String get serviceTagTimetable => 'timetable only';
+
+  @override
+  String get serviceTagGaps => 'incomplete timetable';
+
+  @override
+  String serviceNoteTimetable(String inName) {
+    return '$inName the buses send no position. You see only the timetable\'s times.';
+  }
+
+  @override
+  String serviceNotePartial(String inName) {
+    return '$inName only some buses send their position. The other times are from the timetable.';
+  }
+
+  @override
+  String serviceNoteGaps(String inName) {
+    return '$inName citybus.gr\'s timetable is incomplete. Some trips may be missing.';
+  }
+
+  @override
+  String get menuCityFind => 'Find a city…';
+
+  @override
+  String get menuCityNone => 'No city.';
+
+  @override
+  String get menuCityOthers => 'Other cities (city buses)';
+
+  @override
+  String mapInCityGo(String name) {
+    return 'Your location is $name.';
+  }
+
+  @override
+  String get mapInCityOpen => 'Open';
 
   @override
   String get coreKindBusStop => 'bus stop';
@@ -2639,6 +2716,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get plannerTimedLoading => 'Finding timed trips…';
 
   @override
+  String get plannerTimedBusy => 'The planner is busy, trying again…';
+
+  @override
   String get plannerLeaveNow => 'Leave now';
 
   @override
@@ -2666,9 +2746,137 @@ class AppLocalizationsEn extends AppLocalizations {
   String get routeTimedNote => 'Times from the timetable, not live.';
 
   @override
+  String get routeShowOnMap => 'Show the trip on the map';
+
+  @override
   String routeStopWait(int wait) {
     return 'Wait at the stop ~$wait′';
   }
+
+  @override
+  String get netDown => 'No network · updates when it is back';
+
+  @override
+  String get settingsOfflineMap => 'Map without a network';
+
+  @override
+  String settingsOfflineMapSize(int mb) {
+    return '$mb MB on the phone · updated on Wi-Fi only';
+  }
+
+  @override
+  String get settingsOfflineMapWait =>
+      'Downloads the next time you are on Wi-Fi (about 40 MB)';
+
+  @override
+  String widgetsLastUpdate(String time) {
+    return 'last update: $time';
+  }
+
+  @override
+  String get qualityDetailLabel => 'Quality details';
+
+  @override
+  String get qualityLevelNormal => 'normal';
+
+  @override
+  String get qualityLevelWorse => 'a little worse than usual';
+
+  @override
+  String get qualityLevelMuchWorse => 'much worse than usual';
+
+  @override
+  String get qualityLoading => 'Loading…';
+
+  @override
+  String get qualityNoData => 'no data';
+
+  @override
+  String get qualityWeekdays => 'Su|Mo|Tu|We|Th|Fr|Sa';
+
+  @override
+  String get qualityWaitTitle => 'Average wait at the stop, last 7 days';
+
+  @override
+  String get qualityWaitNote =>
+      'Dashed: the wait if the buses came evenly spaced (half the headway).';
+
+  @override
+  String qualityWaitPasses(
+    String word,
+    String n,
+    String window,
+    String mean,
+    String off,
+  ) {
+    return '$word: $n passes$window, every ~$mean′ on average$off.';
+  }
+
+  @override
+  String qualityOffHeadway(String k) {
+    return '· $k in 10 came with another or after a long gap';
+  }
+
+  @override
+  String qualityOtpHead(String word, String measured) {
+    return '$word, departure from the start ($measured runs)';
+  }
+
+  @override
+  String qualityKeyEarly(String n) {
+    return 'early $n';
+  }
+
+  @override
+  String qualityKeyOnTime(String n) {
+    return 'on time $n';
+  }
+
+  @override
+  String qualityKeyLate(String n) {
+    return 'late $n';
+  }
+
+  @override
+  String get qualityOtpTitle => 'On time, last 7 days';
+
+  @override
+  String qualityOtpNote(String window) {
+    return '“On time”: $window against the timetable. A run that leaves earlier counts as off, because a rider who comes on time misses it. Dashed: 80%.';
+  }
+
+  @override
+  String qualityWindowEarly(String early, String late) {
+    return 'from $early′ early to $late′ late';
+  }
+
+  @override
+  String qualityWindowOnTime(String late) {
+    return 'from on time to $late′ late';
+  }
+
+  @override
+  String get helpLevelBus =>
+      'A vehicle of the line you opened or of one of your lines: it has the line’s colour. The ring round it compares it with the usual service at this hour: green is normal, yellow a little worse, red much worse, grey unknown. On a frequent line it shows the gap to the vehicle ahead; on a sparse one, the delay.';
+
+  @override
+  String get levelLegendTitle => 'Compared with the usual';
+
+  @override
+  String get levelLegendNormal => 'normal';
+
+  @override
+  String get levelLegendWorse => 'a little worse';
+
+  @override
+  String get levelLegendMuchWorse => 'much worse';
+
+  @override
+  String get levelLegendUnknown => 'unknown';
+
+  @override
+  String get helpSlowRoute =>
+      'Yellow glow on the route: traffic slower than usual; red: much slower. Tap it to see the speeds.';
 
   @override
   String levelGap(int min) {

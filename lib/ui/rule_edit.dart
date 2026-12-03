@@ -2,6 +2,8 @@
 // 5η Καλογρέζας." Each changeable word has a chevron beside it, as in Apple's Shortcuts: a tap turns
 // the chevron and opens the word's choices under the sentence.
 
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../background/service.dart';
@@ -39,6 +41,7 @@ class _RuleEditScreenState extends State<RuleEditScreen> {
   late int n = widget.rule?.n ?? 5;
   late bool live = widget.rule?.live ?? true;
   late bool lateToo = widget.rule?.lateMin != null; // "Πες μου και αν αργεί"
+  late bool everyBus = widget.rule?.everyBus ?? false; // «Για κάθε λεωφορείο»
   FavStop? fav;
   String? line;
   // variant id → (stop index, headsign) for the chosen line at the chosen stop
@@ -134,6 +137,8 @@ class _RuleEditScreenState extends State<RuleEditScreen> {
       pausedUntilS: widget.rule?.pausedUntilS,
       kind: when == When.leave ? RuleKind.leave : RuleKind.arrive,
       lateMin: lateToo ? (widget.rule?.lateMin ?? lateAlertMin) : null,
+      everyBus: everyBus,
+      city: widget.rule?.city ?? d.store.city.id,
     );
     d.store.putRule(r);
     await AlertService.sync(d.store);
@@ -239,7 +244,16 @@ class _RuleEditScreenState extends State<RuleEditScreen> {
           ),
         if (end <= start) Text(s.ruleEditEndAfterStart, style: TextStyle(color: t.late)),
         const SizedBox(height: 16),
-        SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(s.alertLiveLockScreen), value: live, onChanged: (x) => setState(() => live = x)),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(s.alertEveryBus),
+          subtitle: Text(s.alertEveryBusSub),
+          value: everyBus,
+          onChanged: (x) => setState(() => everyBus = x),
+        ),
+        // iPhone: a stop alert has no live card (only a ride does; it would freeze after the lock).
+        if (!Platform.isIOS)
+          SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(s.alertLiveLockScreen), value: live, onChanged: (x) => setState(() => live = x)),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: Text(s.alertLateToo),

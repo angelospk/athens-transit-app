@@ -3,7 +3,7 @@
 Two native watch apps live next to the phone app: `android/wear` (Kotlin, Compose for Wear OS) and
 `ios/StaseisWatch` + `ios/StaseisWatchWidgets` (SwiftUI, WidgetKit). They share no code with Flutter.
 
-## Decision: standalone for data, the phone only syncs favourites
+## Decision: standalone, the phone only syncs favourites
 
 - **The watch fetches the arrivals itself** from `GET {api}/v1/stops/{id}` (server-computed live
   arrivals, both cities; Cloudflare caches it for 15 s, so watch traffic does not reach OASA). It works
@@ -14,6 +14,8 @@ Two native watch apps live next to the phone app: `android/wear` (Kotlin, Compos
 - **Nearest stops** are computed on the watch from the stop index (`staseis.gr/trips.json`: the stops
   `s` and, from `l`, the lines of each stop; refreshed weekly with ETag, in the background). The position never leaves the watch; only the stop id
   being looked at goes to the server, as with the phone.
+- **Without the phone app** (#36) the watch does everything on its own: search, favourites, lines, the
+  tile and the complication. See [Standalone use](#standalone-use-36).
 - **Alerts** ("the bus is coming") reach the watch through the system: Android bridges phone
   notifications that are not local-only to Wear OS; iOS mirrors iPhone notifications to the Watch when
   the iPhone is locked. The ongoing live card stays on the phone (Android does not bridge ongoing
@@ -23,6 +25,43 @@ Why not companion-only (the phone fetches and relays)? It breaks when the phone 
 battery cost (two radios), and needs much more sync code on both platforms. Why not the phone's own ETA
 engine (`lib/core/eta.dart`)? It needs per-line shapes and live vehicles; the backend already computes
 the same arrivals per stop.
+
+## Standalone use (#36)
+
+For users who never pair a phone that runs Στάσεις. Both watches have the same screens and rules.
+
+- **Home**: Αγαπημένα, Αναζήτηση, Κοντά μου, and «Πόλη · Αθήνα».
+- **Search** (local, no request): a stop by name, in Greek or Greeklish («syntagma», «kifisia»), ranked as on
+  the phone (`lib/core/nearby.dart` `stopHits`: the name starts with it, a word starts with it, then the
+  name has it; each side of the road is its own hit, with «προς …» from `trips.json` `d` to tell them
+  apart); a line by number («40» finds 040 first; Latin look-alikes: «a1» = Α1). Wear: system keyboard /
+  voice (RemoteInput); watchOS: a text field (dictation, Scribble, keyboard). Not by the code on the stop
+  sign: the stop index has only GTFS ids, the code comes only with `/v1/stops/{id}`.
+- **Favourites on the watch**: a star on the stop screen. **Merge rule**: the list is the phone's favourites
+  for the city first (phone order, with the phone's line filter), then the stops added on the watch that the
+  phone does not have. A phone favourite cannot be removed on the watch («Αγαπημένη στο κινητό»): the phone
+  owns it. When the phone sends a stop that was added on the watch, the phone's entry takes over and the
+  watch's copy is dropped (so removing it on the phone later removes it everywhere). Watch favourites stay
+  on the watch (no watch → phone sync), per city, at most 20. The tile / complication show the first of
+  the merged list.
+- **Lines**: from a stop (its arrivals or its «Γραμμές» list) or from search. The stops in order for one
+  direction («προς ΣΥΝΤΑΓΜΑ»; directions by last stop as `lib/core/directions.dart`), with «Αντίθετη
+  κατεύθυνση»; opened from a stop, it shows the route through that stop and brings the stop to the
+  middle. A stop opens its arrivals. The order comes from the stop index (`l`); live, the stop each bus heads
+  to (`next_stop_id`) from `GET {api}/v1/lines/{line}` (~1 KB): one request per open line screen, only while
+  it is visible and the screen is on, at the server's `next_update_at` (at least 30 s, at most 120 s),
+  back-off 30 → 60 → 120 s. Never one request per stop of the line. Like opening a line on the phone or the
+  web, it raises that line's OASA polling for ~10 min.
+- **City**: the city picked on the watch, else the city of the phone's favourites, else the city of the last
+  Nearby fix (only the city is kept, never the position), else Athens. Favourites, search and lines follow it.
+- **Empty favourites**: «Βρες μια στάση και πάτα ☆ …» with Search and Nearby, not «open the phone».
+- **Stop index cache**, format 3 (old files are removed): per stop its lines and «προς …» (`d.s`, `d.n`),
+  and per line variant its stops in order as stop ids, with its headsign (`d.h`). Wear: two TSV files in
+  app storage; watchOS: one compact JSON in Caches.
+
+Deferred: search by stop-sign code (needs the code in `trips.json`), watch → phone favourites sync (a new
+bridge contract), alerts on the watch on its own (background polling and a notification permission; the
+phone's alerts still reach the watch), the planner, metro and rail.
 
 ## Payload (phone → watch), version 1
 
@@ -41,6 +80,8 @@ and sends it again when the watch app gets installed.
 - Stop screen: on appear, then every 30 s while visible; stops in ambient/background. Back-off 30 → 60 →
   120 s after failures.
 - Favourites list: every 60 s, at most 4 visible stops, 2 requests at a time.
+- Line screen: `/v1/lines/{line}` at `next_update_at` (30–120 s) while visible; stops in ambient/background.
+  Search and the stop / line lists from the index make no request.
 - Tile / complication: ~15 min, from cache, with entries from the next arrivals' times so the minutes roll
   without a fetch; `—` after the last known arrival or when the data is older than 20 min.
 
@@ -48,7 +89,7 @@ and sends it again when the watch app gets installed.
 
 HTTPS only (Wear: cleartext off + network security config; watchOS: no ATS exceptions, ephemeral
 URLSession). Hosts are hardcoded; the synced city is an enum, never a URL. Wear permissions: INTERNET and
-location (asked only on the Nearby screen); no background location, no boot, no notifications
+location (asked only on the Nearby screen; only the city of a fix is stored); no background location, no boot, no notifications
 permission. watchOS: location "when in use"; each watch target has its own `PrivacyInfo.xcprivacy`. No
 accounts, analytics, crash SDKs or device ids. Delay badges follow the levels in the backend's
 `docs/QUALITY.md` (sparse vehicle level: > 300 s worse, > 600 s much worse).

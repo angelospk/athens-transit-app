@@ -8,7 +8,8 @@ enum ComplicationReloader {
     private static var last = Date.distantPast
 
     static func fetched(city: City, stopId: String) {
-        guard let p = SharedStore.shared.favs, p.city == city, p.favs.first?.id == stopId,
+        let m = SharedStore.shared.mergedFavs()
+        guard m.city == city, m.entries.first?.fav.id == stopId,
               -last.timeIntervalSinceNow > 300 else { return }
         last = Date()
         WidgetCenter.shared.reloadAllTimelines()
@@ -23,6 +24,25 @@ final class StopModel: ObservableObject {
     @Published private(set) var loading = true
     /// Changes on every refresh, so the minutes re-render even when the data did not change.
     @Published private(set) var tick = 0
+    /// The stop's lines from the local index, each with where it goes from here («ΣΥΝΤΑΓΜΑ»).
+    @Published private(set) var lines: [(line: String, toward: String)] = []
+    @Published private(set) var indexName = ""
+
+    /// Reads the stop's lines and directions from the local stop index (downloads it on first use).
+    func loadLines() async {
+        guard lines.isEmpty, let index = await StopIndexStore.shared.index(for: route.city),
+              let stop = index.stops.first(where: { $0.id == route.id }) else { return }
+        indexName = stop.name
+        let id = route.id
+        lines = await Task.detached(priority: .userInitiated) {
+            let byId = Dictionary(index.stops.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+            let byLine = index.byLine
+            return stop.lines.map { l in
+                let dirs = LineDirections.forScreen(byLine[l] ?? [], stop: { byId[$0] }, from: id).filter { $0.stops.contains(id) }
+                return (line: l, toward: dirs.map(\.to).joined(separator: " · "))
+            }
+        }.value
+    }
 
     init(route: StopRoute) {
         self.route = route
@@ -50,6 +70,7 @@ final class StopModel: ObservableObject {
 }
 
 struct StopView: View {
+    @EnvironmentObject private var model: AppModel
     @StateObject private var vm: StopModel
 
     init(route: StopRoute) {
@@ -60,7 +81,11 @@ struct StopView: View {
         let now = Int(Date().timeIntervalSince1970)
         let fresh = FreshnessRule.freshness(fetchedAt: vm.data?.fetchedAt, lastRequestFailed: vm.lastFailed, now: now)
         let rows = fresh == .none ? [] : ArrivalFormat.next(vm.data?.arrivals ?? [], lines: [], now: now, count: 8)
-        let name = vm.route.name.isEmpty ? (vm.data?.name ?? vm.route.id) : vm.route.name
+        let name = !vm.route.name.isEmpty ? vm.route.name : (vm.data?.name ?? (vm.indexName.isEmpty ? vm.route.id : vm.indexName))
+        let fav = model.favState(city: vm.route.city, id: vm.route.id)
+        // Without the index (yet): the lines of the arrivals.
+        let lines = !vm.lines.isEmpty ? vm.lines
+            : StopIndexParser.sortLines(Set((vm.data?.arrivals ?? []).map(\.line))).map { (line: $0, toward: "") }
 
         List {
             Section {
@@ -72,8 +97,10 @@ struct StopView: View {
                         .foregroundStyle(.secondary)
                 } else {
                     ForEach(Array(rows.enumerated()), id: \.offset) { _, a in
-                        ArrivalRow(arrival: a, now: now)
-                            .opacity(fresh == .offline ? 0.5 : 1)
+                        NavigationLink(value: Screen.line(LineRoute(city: vm.route.city, line: a.line, from: vm.route.id))) {
+                            ArrivalRow(arrival: a, now: now)
+                                .opacity(fresh == .offline ? 0.5 : 1)
+                        }
                     }
                 }
             } footer: {
@@ -82,9 +109,45 @@ struct StopView: View {
                         .font(.footnote)
                 }
             }
+            Section {
+                Button {
+                    model.toggleFav(StopRoute(city: vm.route.city, id: vm.route.id, name: name == vm.route.id ? "" : name, lines: []))
+                } label: {
+                    Label(L.t(Self.favKey(fav)), systemImage: fav == .watch || fav == .phone ? "star.fill" : "star")
+                }
+                .disabled(fav == .phone || fav == .full)
+            }
+            if !lines.isEmpty {
+                Section(L.t("stop.lines")) {
+                    ForEach(lines, id: \.line) { l in
+                        NavigationLink(value: Screen.line(LineRoute(city: vm.route.city, line: l.line, from: vm.route.id))) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                LineBadge(line: l.line).fixedSize()
+                                if !l.toward.isEmpty {
+                                    Text(L.f("toward", l.toward))
+                                        .font(.footnote)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(2)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
         .navigationTitle(name)
         .liveRefresh(every: 30) { await vm.refresh() }
+        .task { await vm.loadLines() }
+    }
+
+    private static func favKey(_ f: FavState) -> String {
+        switch f {
+        case .none: return "fav.add"
+        case .watch: return "fav.remove"
+        case .phone: return "fav.phone"
+        case .full: return "fav.full"
+        }
     }
 }
 

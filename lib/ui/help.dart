@@ -47,7 +47,7 @@ Future<void> showMapHelp(BuildContext context) => showModalBottomSheet<void>(
         maxChildSize: .95,
         builder: (c, scroll) {
           final l = c.l10n;
-          return ListView(controller: scroll, padding: const EdgeInsets.fromLTRB(24, 0, 24, 24), children: [
+          return ListView(controller: scroll, padding: EdgeInsets.fromLTRB(24, 0, 24, 24 + MediaQuery.paddingOf(c).bottom), children: [
             Text(l.mapLegend, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
             const SizedBox(height: 12),
             _Item(const _Bus(fill: Color(0xFF0072B2)), l.helpBus),

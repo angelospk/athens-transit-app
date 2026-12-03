@@ -10,6 +10,8 @@ import 'core/names.dart';
 import 'core/nearby.dart';
 import 'data/api.dart';
 import 'data/live.dart';
+import 'data/offline_map.dart';
+import 'data/offline_pack.dart';
 import 'data/store.dart';
 import 'ui/map_screen.dart';
 import 'ui/map_sel.dart';
@@ -29,8 +31,9 @@ Future<void> main() async {
   runApp(CityRoot(store: store, prefs: prefs));
 }
 
-// Alerts and their notifications are of Athens (City.alerts), whatever city is open.
-final athensApi = Api();
+// One Api per city, kept: a tapped notification may come from a city that is not open.
+final _apis = <City, Api>{};
+Api apiOf(City c) => _apis[c] ??= Api(city: c);
 
 // One Api and LiveHub per city. A switch builds new ones, closes the pages and the sheet, and the map
 // starts again in the new city (TransitApp keys its home by the city).
@@ -45,10 +48,9 @@ class CityRoot extends StatefulWidget {
 
 class _CityRootState extends State<CityRoot> {
   late City _city = widget.store.city;
-  late Api _api = _apiFor(_city);
+  late Api _api = apiOf(_city);
   late LiveHub _live = _hub(_api);
 
-  Api _apiFor(City c) => c == City.athens ? athensApi : Api(city: c);
 
   LiveHub _hub(Api api) {
     final store = widget.store;
@@ -77,7 +79,7 @@ class _CityRootState extends State<CityRoot> {
     if (store.city != _city) {
       final old = _live;
       _city = store.city;
-      _api = _apiFor(_city);
+      _api = apiOf(_city);
       _live = _hub(_api);
       mapSel.value = null;
       homeTab.value = 0;
@@ -94,13 +96,14 @@ class _CityRootState extends State<CityRoot> {
 }
 
 // A tapped notification: its bus on the map, on the way to the alert's stop (back opens the stop).
-// From another city it opens Athens first.
+// From another city it opens the alert's city first.
 Future<void> openBus(AppStore store, OpenBus o) async {
-  if (store.city != City.athens) {
-    store.setCity(City.athens);
+  final city = City.byId(o.city);
+  if (store.city != city) {
+    store.setCity(city);
     await WidgetsBinding.instance.endOfFrame;
   }
-  final api = athensApi;
+  final api = apiOf(city);
   var lines = [o.line];
   try {
     final all = linesAt(await api.trips(), o.stop, o.lat, o.lon);
@@ -130,6 +133,7 @@ class TransitApp extends StatelessWidget {
         supportedLocales: AppLocalizations.supportedLocales,
         localeListResolutionCallback: (locales, _) => debugLocale ?? resolveLocale(locales), // the device; else Greek
         localizationsDelegates: AppLocalizations.localizationsDelegates,
+        builder: (context, child) => NetBar(child: child!),
         home: _Start(prefs, key: ValueKey(store.city)), // a new city: a new map
       ),
     );
@@ -163,6 +167,10 @@ class Shell extends StatefulWidget {
 }
 
 class _ShellState extends State<Shell> with WidgetsBindingObserver {
+  Api? _api;
+  AppStore? _store;
+  bool _down = false;
+
   @override
   void initState() {
     super.initState();
@@ -170,8 +178,52 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final d = Deps.of(context);
+    if (!identical(_api, d.api)) {
+      _api?.net.removeListener(_onNet);
+      _api = d.api..net.addListener(_onNet);
+      _store ??= d.store..addListener(_pack); // a new starred line or saved stop: saved the same day
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _pack();
+        _map();
+      });
+    }
+  }
+
+  // The network is back: refresh what is kept for offline (the live data polls again by itself).
+  // At most once in 5 minutes: the pack's own requests can flip the network sign (a timeout, then an answer).
+  int _lastNetPack = 0;
+  void _onNet() {
+    final up = _api!.net.value;
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    if (up && _down && now - _lastNetPack > 300) {
+      _lastNetPack = now;
+      _pack();
+    }
+    _down = !up;
+  }
+
+  void _pack() {
+    if (!mounted) return;
+    final d = Deps.of(context);
+    if (d.store.city != d.api.city) return; // a city switch: the new Shell does it with the new Api
+    prefetchOffline(d.api, offlineLines(d.store), cityId: d.api.city.id).ignore();
+  }
+
+  // The city's map: at start and on resume (a store change does not touch it; the setting calls it itself).
+  void _map() {
+    if (!mounted) return;
+    final s = Deps.of(context).store;
+    syncOfflineMap(s.city, enabled: s.offlineMap);
+  }
+
+  @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _api?.net.removeListener(_onNet);
+    _store?.removeListener(_pack);
     super.dispose();
   }
 
@@ -180,6 +232,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     final d = Deps.of(context);
     d.live.pause(s != AppLifecycleState.resumed);
     if (s == AppLifecycleState.resumed) {
+      _pack(); // a new day: the next 8 days of timetables
+      _map(); // on Wi-Fi now, or a new tile set
       AlertService.sync(d.store);
       AlertService.syncNudge(d.store); // iOS sets the evening alarms ahead: renew them
       AlertService.takeOpen((o) => openBus(d.store, o));
@@ -197,6 +251,45 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         live.watch(store.myLines);
         // Back walks back through the sheet (MapScreen); from the home sheet it leaves the app.
         return const Scaffold(drawer: AppMenu(), body: MapScreen());
+      },
+    );
+  }
+}
+
+/// #59: without a network, one line at the very bottom of every screen; nothing else says so. It goes
+/// by itself with the next answer from the server (the live data polls again on its own).
+class NetBar extends StatelessWidget {
+  const NetBar({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = Deps.of(context);
+    return ListenableBuilder(
+      listenable: Listenable.merge([d.api.net, d.live]),
+      child: child,
+      builder: (context, child) {
+        final down = !d.api.net.value || d.live.isOffline;
+        final t = context.tones;
+        // One shape with or without the line, so the app under it keeps its state.
+        return Column(children: [
+          Expanded(child: MediaQuery.removePadding(context: context, removeBottom: down, child: child!)),
+          if (down)
+            ColoredBox(
+              color: t.ink,
+              child: SafeArea(
+                top: false,
+                child: SizedBox(
+                  width: double.infinity,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                    child: Text(context.l10n.netDown,
+                        textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: t.ground, decoration: TextDecoration.none)),
+                  ),
+                ),
+              ),
+            ),
+        ]);
       },
     );
   }

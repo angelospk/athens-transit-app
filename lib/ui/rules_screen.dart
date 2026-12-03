@@ -73,8 +73,10 @@ class _RulesScreenState extends State<RulesScreen> with WidgetsBindingObserver {
         _check();
         final now = DateTime.now().toUtc();
         final nowS = now.millisecondsSinceEpoch ~/ 1000;
-        final oneOff = d.store.rules.where((r) => r.untilS != null && r.untilS! > nowS).toList();
-        final weekly = d.store.rules.where((r) => r.untilS == null).toList();
+        // The open city's rules; another city's keep running and show when that city is open.
+        final mine = d.store.rules.where((r) => r.city == d.store.city.id);
+        final oneOff = mine.where((r) => r.untilS != null && r.untilS! > nowS).toList();
+        final weekly = mine.where((r) => r.untilS == null).toList();
         Widget head(String s) => Padding(
               padding: const EdgeInsets.fromLTRB(8, 20, 8, 8),
               child: Text(s, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.muted)),

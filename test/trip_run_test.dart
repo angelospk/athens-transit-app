@@ -1,0 +1,96 @@
+// #60: one card follows the whole planned trip. The stage moves on by GPS (or by the timetable where GPS
+// cannot help: the metro, no fix), the phone vibrates at 4 moments, a missed bus says so.
+import 'package:athens_transit/core/geo.dart';
+import 'package:athens_transit/core/plan.dart';
+import 'package:athens_transit/core/trip_run.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+// A street due north: 0.001° of latitude is ~111 m.
+Pt north(double m) => (38.0 + m / 111195.0, 23.7);
+
+// Walk 400 m to Σύνταγμα (t 0-300), the 040 to Ομόνοια (bus at 420, off at 900), walk to the metro
+// (900-1020), Μ2 to Πανεπιστήμιο (1080-1380), walk to the end (1380-1500).
+final trip = Itinerary(departAt: 0, arriveAt: 1500, legs: [
+  PlanLeg(kind: 'walk', departAt: 0, arriveAt: 300, toStop: 'ΣΥΝΤΑΓΜΑ', fromAt: north(0), toAt: north(400)),
+  PlanLeg(kind: 'ride', line: '040', mode: 'bus', departAt: 420, arriveAt: 900, fromStop: 'ΣΥΝΤΑΓΜΑ', toStop: 'ΟΜΟΝΟΙΑ', fromAt: north(400), toAt: north(3400)),
+  PlanLeg(kind: 'walk', departAt: 900, arriveAt: 1020, fromStop: 'ΟΜΟΝΟΙΑ', toStop: 'ΟΜΟΝΟΙΑ Μ2', fromAt: north(3400), toAt: north(3550)),
+  PlanLeg(kind: 'ride', line: 'M2', mode: 'metro', departAt: 1080, arriveAt: 1380, fromStop: 'ΟΜΟΝΟΙΑ Μ2', toStop: 'ΠΑΝΕΠΙΣΤΗΜΙΟ', fromAt: north(3550), toAt: north(5550)),
+  PlanLeg(kind: 'walk', departAt: 1380, arriveAt: 1500, fromStop: 'ΠΑΝΕΠΙΣΤΗΜΙΟ', fromAt: north(5550), toAt: north(5700)),
+]);
+
+void main() {
+  TripRun r = TripRun.start(trip);
+  final heard = <TripMoment>[];
+  void tick(int now, {Pt? me, bool onLine = false, int? busEta, int? stopsLeft}) {
+    final s = tripStep(trip, r, TripTick(now: now, me: me, onLine: onLine, busEtaS: busEta, stopsLeft: stopsLeft));
+    r = s.run;
+    heard.addAll(s.moments);
+  }
+
+  setUp(() {
+    r = TripRun.start(trip);
+    heard.clear();
+  });
+
+  test('a whole trip by GPS, with the 4 moments once each, and the end by itself', () {
+    expect((r.leg, r.phase), (0, TripPhase.walk));
+    tick(-120, me: north(0));
+    expect(heard, isEmpty);
+    tick(-20, me: north(0));
+    expect(heard, [TripMoment.leaveNow]);
+    tick(100, me: north(200));
+    tick(280, me: north(395)); // at the stop
+    expect((r.leg, r.phase), (1, TripPhase.wait));
+    tick(330, me: north(400), busEta: 90);
+    expect(heard.last, TripMoment.busComing);
+    tick(340, me: north(400), busEta: 80);
+    expect(heard.where((m) => m == TripMoment.busComing).length, 1); // once
+    tick(430, me: north(450), onLine: true);
+    expect(r.phase, TripPhase.ride);
+    tick(800, me: north(3000), onLine: true, stopsLeft: 1);
+    expect(heard.last, TripMoment.getOffNext);
+    tick(900, me: north(3395));
+    expect((r.leg, r.phase, heard.last), (2, TripPhase.walk, TripMoment.transfer));
+    tick(1010, me: north(3545));
+    expect((r.leg, r.phase), (3, TripPhase.wait));
+    tick(1085, me: north(3550)); // the metro leaves by the timetable: no live position underground
+    expect(r.phase, TripPhase.ride);
+    tick(1200); // no fix in the tunnel
+    expect(r.phase, TripPhase.ride);
+    tick(1390); // past its arrival by the timetable
+    expect((r.leg, r.phase), (4, TripPhase.walk));
+    tick(1490, me: north(5695));
+    expect(r.phase, TripPhase.arrived);
+    expect(heard.last, TripMoment.arrived);
+    expect(heard.toSet(), {TripMoment.leaveNow, TripMoment.busComing, TripMoment.getOffNext, TripMoment.transfer, TripMoment.arrived});
+    expect(heard.where((m) => m == TripMoment.transfer).length, 1); // the walk to the metro, not the last walk
+  });
+
+  test('standing at the stop after the bus has gone: missed, then the next bus still counts', () {
+    tick(290, me: north(400));
+    tick(700, me: north(405), busEta: 720);
+    expect(r.missed, isTrue);
+    expect(heard, contains(TripMoment.missed));
+    expect(tripCard(trip, r, TripTick(now: 700, busEtaS: 720)), isA<TripMissed>().having((c) => c.nextS, 'next', 720));
+    tick(1420, me: north(480), onLine: true);
+    expect(r.phase, TripPhase.ride);
+    expect(r.missed, isFalse);
+  });
+
+  test('without GPS a bus stage moves on by the timetable; a hand correction moves it too', () {
+    tick(310); // no fix: the walk is over by its time
+    expect(r.phase, TripPhase.wait);
+    tick(490); // a minute after departure, no fix: on it
+    expect(r.phase, TripPhase.ride);
+    r = tripAdvance(trip, r); // «Κατέβηκα»
+    expect((r.leg, r.phase), (2, TripPhase.walk));
+  });
+
+  test('the card shows the current stage only', () {
+    expect(tripCard(trip, r, const TripTick(now: 0)), isA<TripWalk>().having((c) => c.to, 'to', 'ΣΥΝΤΑΓΜΑ').having((c) => c.line, 'line', '040'));
+    tick(300, me: north(400));
+    expect(tripCard(trip, r, const TripTick(now: 300, busEtaS: 180)), isA<TripWait>().having((c) => c.etaS, 'eta', 180));
+    tick(430, me: north(450), onLine: true);
+    expect(tripCard(trip, r, const TripTick(now: 540)), isA<TripRide>().having((c) => c.alight, 'off', 'ΟΜΟΝΟΙΑ').having((c) => c.etaS, 'eta', 360));
+  });
+}
