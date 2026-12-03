@@ -72,6 +72,10 @@ and programs → App content → Location Permissions, μετά Publishing overv
 Το location button δεν μας αφορά ακόμα: είναι υποχρεωτικό μόνο για `targetSdk` 37+ (Android 17). Εμείς
 έχουμε 36 (Flutter 3.47 default, `android/wear/build.gradle.kts`). Όταν ανέβουμε στο 37, ξανακοιτάμε.
 
+**Κατάσταση**: υποβλήθηκε 2026-12-03 (Antonios, λογαριασμός frerisdev), «Changes in review». Το Publishing
+overview τη γράφει «Update Background location permissions» declaration. Αν η Google ρωτήσει για
+background location: δεν ζητάμε `ACCESS_BACKGROUND_LOCATION` (δες `android/app/src/main/AndroidManifest.xml`).
+
 **1. Use cases**: Live tracking, Search nearby.
 
 **2. Why coarse location or the location button is not enough**:
