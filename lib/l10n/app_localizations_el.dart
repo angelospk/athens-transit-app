@@ -1881,7 +1881,7 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get welcomeHomeBody =>
-      'Κάθε λεωφορείο της πόλης στον χάρτη, ζωντανά. Το χρώμα του δείχνει αν αργεί σε σχέση με το πρόγραμμα.';
+      'Κάθε λεωφορείο της πόλης στον χάρτη, ζωντανά. Άνοιξε ή κράτα μια γραμμή: το περίγραμμα στα οχήματά της τα συγκρίνει με το συνηθισμένο.';
 
   @override
   String get welcomeStopTitle => 'Στάσεις και αγαπημένα';
