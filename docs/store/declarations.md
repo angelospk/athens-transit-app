@@ -61,6 +61,34 @@ https://youtube.com/shorts/0Y5P6Zeynyg . Δείχνει: στάση → «Ειδ
 αλλαγή κώδικα και θα χρειαστεί νέα έκδοση.
 Το Android 15 δίνει στο `dataSync` όριο 6 ωρών ανά 24 ώρες. Για ειδοποιήσεις λεωφορείων αρκεί.
 
+## Google Play · Location permissions (ACCESS_FINE_LOCATION), προθεσμία 27/1/2027
+
+Πολιτική «Minimum Scope» (https://support.google.com/googleplay/android-developer/answer/17033915):
+κάθε εφαρμογή με `ACCESS_FINE_LOCATION` υποβάλλει δήλωση. Play Console → Monitor and improve → Policy
+and programs → App content → Location Permissions, μετά Publishing overview → Send for review. Μία
+δήλωση για το `gr.staseis.app` (κινητό και Wear, ίδιο applicationId· το Wear ζητά
+`PRIORITY_BALANCED_POWER_ACCURACY`, ~100 m).
+
+Το location button δεν μας αφορά ακόμα: είναι υποχρεωτικό μόνο για `targetSdk` 37+ (Android 17). Εμείς
+έχουμε 36 (Flutter 3.47 default, `android/wear/build.gradle.kts`). Όταν ανέβουμε στο 37, ξανακοιτάμε.
+
+**1. Use cases**: Live tracking, Search nearby.
+
+**2. Why coarse location or the location button is not enough**:
+> Bus stops in Greek cities stand 200 to 400 m apart, often on both sides of the same street. Coarse
+> location (about 2 km on Android) cannot tell which stop the user is at, which bus they boarded, or
+> when they are one stop before their destination.
+> Live tracking: "Where do I get off?" and "Follow me" are started by the user for one ride. A
+> foreground service of type location (while-in-use permission only, no background location) reads the
+> position for the whole ride, to detect that the user boarded the bus and to alert one stop before
+> the stop they chose. The screen is usually off during the ride, so a one-session location button
+> does not cover it.
+> Search nearby: the main screen lists the nearest stops with walking metres and minutes, and updates
+> while the user walks. This is the app's default view, not a one-time request.
+> The exact position never leaves the device. The journey planner sends only the centre of a
+> ~250 m grid cell for the trip ends, which the server does not store or log. No ads, no analytics,
+> location data is never sold.
+
 ## Google Play · Λοιπά
 
 - **Exact alarms**: `SCHEDULE_EXACT_ALARM` (όχι `USE_EXACT_ALARM`). Ο χρήστης το δίνει στις
