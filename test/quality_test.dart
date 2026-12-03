@@ -1,4 +1,5 @@
 import 'package:athens_transit/core/quality.dart';
+import 'package:athens_transit/l10n/l10n.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -48,5 +49,36 @@ void main() {
     expect(matchDirection(dirs, 'ΣΥΝΤΑΓΜΑ - ΠΕΙΡΑΙΑΣ'), 1);
     expect(matchDirection(dirs, 'ΚΗΦΙΣΙΑ'), isNull);
     expect(matchDirection([dirs.first], 'ΚΥΚΛΙΚΗ'), 0);
+  });
+
+  // The 7-day detail under the pill (web QualityPill.svelte, quality.ts lastDates/dayBars/onTimeWindow).
+  test('lastDates: n dates ending at the given one, oldest first, across a month end', () {
+    expect(lastDates('2026-11-03', 7), ['2026-10-28', '2026-10-29', '2026-10-30', '2026-10-31', '2026-11-01', '2026-11-02', '2026-11-03']);
+  });
+
+  test('dayBars: one bar per day of the same kind; a day without data is an empty slot', () {
+    final bars = dayBars([('a', day), ('b', null), ('c', <String, dynamic>{})], QualityKind.wait, '040', 1);
+    expect(bars, [(date: 'a', value: 9.0, level: 1), null, null]);
+    expect(dayBars([('a', day)], QualityKind.otp, '601', null), [(date: 'a', value: 0.75, level: 2)]);
+    expect(dayBars([('a', day)], QualityKind.wait, '601', 0), [null]); // the line has only an on-time share that day
+    expect(dayBars([('a', day)], QualityKind.otp, '602', null), [null]); // too few runs
+  });
+
+  group('onTimeWindow', () {
+    tearDown(() => debugLocale = null);
+    test('in Greek, as the web', () {
+      debugLocale = greek;
+      expect(onTimeWindow({'early_s': 60, 'late_s': 300}), 'από 1′ νωρίτερα έως 5′ αργότερα');
+      expect(onTimeWindow({'late_s': 300}), 'από την ώρα του έως 5′ αργότερα');
+      expect(onTimeWindow(null), 'από την ώρα του έως 5′ αργότερα');
+      expect(onTimeWindow({'early_s': 90, 'late_s': 300}), 'από 1,5′ νωρίτερα έως 5′ αργότερα');
+      expect(onTimeWindow({'early_s': '60', 'late_s': -1}), 'από την ώρα του έως 5′ αργότερα');
+    });
+    test('in English', () {
+      debugLocale = english;
+      expect(onTimeWindow({'early_s': 60, 'late_s': 300}), 'from 1′ early to 5′ late');
+      expect(onTimeWindow(null), 'from on time to 5′ late');
+      expect(onTimeWindow({'early_s': 90, 'late_s': 300}), 'from 1.5′ early to 5′ late');
+    });
   });
 }

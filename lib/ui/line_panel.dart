@@ -21,15 +21,14 @@ import '../core/leave.dart' show walkMinutes;
 import '../core/line_stop.dart';
 import '../core/models.dart';
 import '../core/nearby.dart';
-import '../core/quality.dart';
 import '../core/rules.dart' show hasAlert;
 import '../core/stop_window.dart';
 import '../data/live.dart';
 import '../data/locate.dart';
 import '../l10n/l10n.dart';
 import 'alert_sheet.dart';
-import 'line_speed.dart' show showLineSpeed;
 import 'map_sel.dart';
+import 'quality_pill.dart';
 import 'stop_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -229,7 +228,7 @@ class _LinePanelState extends State<LinePanel> {
           ChoiceChip(label: Text('→ ${titleCase(g.to)}'), selected: shown == g, onSelected: (_) => pick(g.variants)),
       ]);
     }
-    final pill = _QualityPill(line: widget.line, headsign: shown?.headsign);
+    final pill = QualityPill(line: widget.line, headsign: shown?.headsign);
     if (shown == null) {
       return [
         pill,
@@ -599,118 +598,6 @@ class _LineStopBox extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-// Yesterday's quality of the line (staseis-rt docs/QUALITY.md): «Χθες · αναμονή ~4′» on a 3-bar meter,
-// green / yellow / red against the usual; nothing when the day file has nothing for it. Beside it, the
-// line's statistics (speeds day by day, its place among all lines) one tap away.
-class _QualityPill extends StatefulWidget {
-  const _QualityPill({required this.line, required this.headsign});
-  final String line;
-  final String? headsign; // the shown direction's; null: all directions (the on-time share only)
-
-  @override
-  State<_QualityPill> createState() => _QualityPillState();
-}
-
-class _QualityPillState extends State<_QualityPill> {
-  ({Map<String, dynamic> day, bool yesterday})? _day;
-  List<Map<String, dynamic>> _dirs = const [];
-  bool _asked = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (!_asked) _load();
-  }
-
-  @override
-  void didUpdateWidget(_QualityPill old) {
-    super.didUpdateWidget(old);
-    if (old.line != widget.line) {
-      _day = null;
-      _dirs = const [];
-      _load();
-    }
-  }
-
-  Future<void> _load() async {
-    _asked = true;
-    final api = Deps.of(context).api, line = widget.line;
-    try {
-      final d = await api.qualityDay();
-      if (!mounted || line != widget.line) return;
-      setState(() => _day = d);
-      // A frequent line's wait is per direction of the stats, which only the timetable names.
-      final hw = d?.day['headways'];
-      final has = hw is Map && hw['by_line'] is List && (hw['by_line'] as List).any((h) => h is Map && h['line'] == line);
-      if (!has) return;
-      final j = await api.cachedSchedule(line);
-      if (!mounted || line != widget.line) return;
-      setState(() => _dirs = [for (final x in j?['directions'] as List? ?? const []) if (x is Map<String, dynamic>) x]);
-    } catch (_) {/* no pill */}
-  }
-
-  static const _levels = {3: Color(0xFF1A7F37), 2: Color(0xFFA87C00), 1: Color(0xFFC92A2A)};
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tones, d = _day, api = Deps.of(context).api;
-    final h = widget.headsign;
-    final dir = h == null || _dirs.isEmpty ? null : matchDirection(_dirs, h);
-    final q = lineQuality(d?.day, widget.line, dir);
-    final stats = api.city.stats;
-    if (q == null && !stats) return const SizedBox.shrink();
-    final l = context.l10n;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(children: [
-        if (q != null && d != null)
-          Flexible(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(color: t.surface, borderRadius: BorderRadius.circular(Ds.rPill)),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                // The meter: lit bars in the level's colour, the rest muted.
-                for (var b = 1; b <= 3; b++)
-                  Container(
-                    width: 4,
-                    height: 6.0 + b * 3,
-                    margin: const EdgeInsets.only(right: 2),
-                    decoration: BoxDecoration(
-                      color: b <= q.level ? _levels[q.level] : t.muted.withValues(alpha: .3),
-                      borderRadius: BorderRadius.circular(1),
-                    ),
-                  ),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text.rich(
-                    TextSpan(style: TextStyle(fontSize: 13, color: t.muted), children: [
-                      TextSpan(text: '${d.yesterday ? l.qualityYesterday : l.qualityDayBefore} · '),
-                      if (q.kind == QualityKind.wait) ...[
-                        TextSpan(text: l.qualityWait),
-                        TextSpan(text: ' ${q.value}', style: TextStyle(fontWeight: FontWeight.w700, color: t.ink)),
-                        if (q.usual case final u?) TextSpan(text: ' ${l.qualityUsual(u)}'),
-                      ] else
-                        TextSpan(text: l.qualityOnTime(q.value)),
-                    ]),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ]),
-            ),
-          ),
-        const Spacer(),
-        if (stats)
-          TextButton.icon(
-            onPressed: () => showLineSpeed(context, line: widget.line),
-            icon: const Icon(Icons.insights, size: 18),
-            label: Text(l.lineStats),
-          ),
-      ]),
     );
   }
 }

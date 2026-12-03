@@ -205,6 +205,10 @@ class Api {
     return null;
   }
 
+  /// The day file of [date] (the 7-day detail of the quality pill); null when it is not written. Shares
+  /// the session cache of [qualityDay]; a failed fetch throws and is asked again next time.
+  Future<Map<String, dynamic>?> qualityDayOn(String date) => city.stats ? _qualityDay(date) : Future.value(null);
+
   // A written day file never changes: kept for the session. A missing one (yesterday's, in the morning) is
   // not kept, so a card opened later finds it once it is written.
   Future<Map<String, dynamic>?> _qualityDay(String date) async {

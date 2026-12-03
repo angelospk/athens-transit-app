@@ -371,7 +371,8 @@ class Dot extends StatelessWidget {
       Container(width: size, height: size, decoration: BoxDecoration(color: color, shape: BoxShape.circle));
 }
 
-// «Τελευταία ενημέρωση 23:08:14» (the last fetch that worked; it changes with each automatic refresh) or the offline note.
+// «τελ. ενημέρωση: 23:08:14» (the last fetch that worked; it changes with each automatic refresh; nothing
+// before the first one) or the offline note.
 class LiveNote extends StatelessWidget {
   const LiveNote({super.key});
   @override
@@ -388,11 +389,8 @@ class LiveNote extends StatelessWidget {
           // No Flexible: the note often sits in a Row beside an Expanded, where its width is unbounded.
           return Row(mainAxisSize: MainAxisSize.min, children: [Dot(t.late), const SizedBox(width: 6), Text('${l.widgetsOffline}$when', style: TextStyle(fontSize: 12, color: t.muted))]);
         }
-        return Row(children: [
-          Dot(t.onTime),
-          const SizedBox(width: 6),
-          Text(at == null ? l.widgetsLiveNote : l.widgetsUpdatedAt(clockAt(at)), style: TextStyle(fontSize: 12, color: t.muted)),
-        ]);
+        if (at == null) return const SizedBox.shrink();
+        return Text(l.widgetsLastUpdate(clockAt(at)), style: TextStyle(fontSize: 12, color: t.muted));
       },
     );
   }
