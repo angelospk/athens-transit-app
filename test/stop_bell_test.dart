@@ -91,8 +91,8 @@ void main() {
     expect(find.byType(AlertSheet), findsOneWidget);
   });
 
-  testWidgets('a city without alerts: no bell', (t) async {
-    await _pump(t, city: City.agrinio);
+  testWidgets('a timetable-only city (no vehicles, no alerts): no bell', (t) async {
+    await _pump(t, city: City.drama);
     expect(find.byIcon(Icons.notifications_outlined), findsNothing);
     expect(find.byIcon(Icons.notifications_active), findsNothing);
   });
