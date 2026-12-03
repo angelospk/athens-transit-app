@@ -3598,7 +3598,7 @@ abstract class AppLocalizations {
   /// gaps: numbers of stops between buses, «3 · 5 · 2».
   ///
   /// In el, this message translates to:
-  /// **'Κενά από το μπροστινό: {gaps} στάσεις'**
+  /// **'Ανάμεσα στα λεωφορεία: {gaps} στάσεις'**
   String lineGaps(String gaps);
 
   /// No description provided for @lineBigGap.

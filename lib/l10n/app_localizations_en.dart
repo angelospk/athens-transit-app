@@ -2281,7 +2281,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String lineGaps(String gaps) {
-    return 'Gaps to the bus ahead: $gaps stops';
+    return 'Between the buses: $gaps stops';
   }
 
   @override

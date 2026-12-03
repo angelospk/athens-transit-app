@@ -582,7 +582,7 @@
   "lineAll": "All",
   "lineStopsLink": "stops",
   "lineStopsTitle": "Stops",
-  "lineGaps": "Gaps to the bus ahead: {gaps} stops",
+  "lineGaps": "Between the buses: {gaps} stops",
   "lineBigGap": "big gap after bus {n}",
   "lineScheduleError": "Couldn’t load the timetable.",
   "lineScheduleMissing": "The timetable isn’t available yet.",

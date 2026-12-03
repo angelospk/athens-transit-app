@@ -2279,7 +2279,7 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String lineGaps(String gaps) {
-    return 'Κενά από το μπροστινό: $gaps στάσεις';
+    return 'Ανάμεσα στα λεωφορεία: $gaps στάσεις';
   }
 
   @override
