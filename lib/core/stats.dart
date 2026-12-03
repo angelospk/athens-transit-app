@@ -289,6 +289,19 @@ typedef Trend = ({String line, double kmh, double base, double change});
   );
 }
 
+/// A copy of a day file with [prefix] cut from the front of every `line` id («pat:101» -> «101»), at any depth
+/// (by_line, headways, origin_otp, frequency, trips). Other values are kept as they are.
+Object? stripLinePrefix(Object? j, String prefix) {
+  if (j is List) return [for (final x in j) stripLinePrefix(x, prefix)];
+  if (j is! Map) return j;
+  return <String, dynamic>{
+    for (final e in j.entries)
+      '${e.key}': e.key == 'line' && e.value is String && (e.value as String).startsWith(prefix)
+          ? (e.value as String).substring(prefix.length)
+          : stripLinePrefix(e.value, prefix),
+  };
+}
+
 bool _num(Object? v) => v is num && v.isFinite && v >= 0;
 
 // A day file as docs/API.md describes it, and the day that was asked for. The zone is always

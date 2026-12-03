@@ -1280,6 +1280,18 @@ abstract class AppLocalizations {
   /// **'Δεν υπάρχουν μετρήσεις για τη γραμμή τις τελευταίες μέρες.'**
   String get lineSpeedNoData;
 
+  /// No description provided for @lineSpeedNoAhead.
+  ///
+  /// In el, this message translates to:
+  /// **'Δεν έχουμε ακόμα τις συνήθεις ταχύτητες του δρόμου μπροστά για αυτό το λεωφορείο.'**
+  String get lineSpeedNoAhead;
+
+  /// No description provided for @lineSpeedNoStats.
+  ///
+  /// In el, this message translates to:
+  /// **'Δεν μετράμε ταχύτητες σε αυτή την πόλη: τα λεωφορεία της δεν στέλνουν θέση.'**
+  String get lineSpeedNoStats;
+
   /// No description provided for @lineSpeedLastDays.
   ///
   /// In el, this message translates to:
@@ -2854,7 +2866,7 @@ abstract class AppLocalizations {
   /// No description provided for @menuUpdatesSoon.
   ///
   /// In el, this message translates to:
-  /// **'Εδώ θα βλέπεις τις ανακοινώσεις του ΟΑΣΑ: απεργίες, αλλαγές γραμμών. Έρχεται σύντομα.'**
+  /// **'Εδώ θα βλέπεις τις ανακοινώσεις του φορέα της πόλης: απεργίες, αλλαγές γραμμών. Έρχεται σύντομα.'**
   String get menuUpdatesSoon;
 
   /// No description provided for @menuPlaceAdd.

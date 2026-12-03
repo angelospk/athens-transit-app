@@ -757,6 +757,14 @@ class AppLocalizationsEl extends AppLocalizations {
       'Δεν υπάρχουν μετρήσεις για τη γραμμή τις τελευταίες μέρες.';
 
   @override
+  String get lineSpeedNoAhead =>
+      'Δεν έχουμε ακόμα τις συνήθεις ταχύτητες του δρόμου μπροστά για αυτό το λεωφορείο.';
+
+  @override
+  String get lineSpeedNoStats =>
+      'Δεν μετράμε ταχύτητες σε αυτή την πόλη: τα λεωφορεία της δεν στέλνουν θέση.';
+
+  @override
   String lineSpeedLastDays(int n) {
     return 'Τις τελευταίες $n μέρες';
   }
@@ -1787,7 +1795,7 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get menuUpdatesSoon =>
-      'Εδώ θα βλέπεις τις ανακοινώσεις του ΟΑΣΑ: απεργίες, αλλαγές γραμμών. Έρχεται σύντομα.';
+      'Εδώ θα βλέπεις τις ανακοινώσεις του φορέα της πόλης: απεργίες, αλλαγές γραμμών. Έρχεται σύντομα.';
 
   @override
   String get menuPlaceAdd => 'Πρόσθεσε διεύθυνση ή περιοχή';

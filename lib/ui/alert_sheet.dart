@@ -401,13 +401,15 @@ class _AlertSheetState extends State<AlertSheet> {
             value: live,
             onChanged: (x) => setState(() => live = x),
           ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(s.alertLateToo),
-          subtitle: Text(s.alertLateTooSub(lateAlertMin)),
-          value: late,
-          onChanged: (x) => setState(() => late = x),
-        ),
+        // citybus.gr buses send no delay (delay_s is null): a late alert would never fire.
+        if (!Deps.of(context).store.city.citybus)
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(s.alertLateToo),
+            subtitle: Text(s.alertLateTooSub(lateAlertMin)),
+            value: late,
+            onChanged: (x) => setState(() => late = x),
+          ),
         ListTile(
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.repeat),

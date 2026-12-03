@@ -59,15 +59,15 @@ class AppMenu extends StatelessWidget {
               pickCity(context);
             },
           ),
-          // What only Athens has (City flags): the planner, OASA's notices, stop alerts, the statistics.
+          // The same menu in every city; what the backend lacks is a City flag: the planner (plan), stop alerts and
+          // statistics (not in the timetable-only cities).
           if (city.plan) item(Icons.directions, l.menuPlanner, () => go(l.menuPlanner, const PlannerScreen())),
           item(Icons.format_list_bulleted, l.menuLines, () => go(l.menuLines, const LinesScreen())),
-          if (city == City.athens) item(Icons.campaign_outlined, l.menuUpdates, () => go(l.menuUpdates, const _Updates())),
+          item(Icons.campaign_outlined, l.menuUpdates, () => go(l.menuUpdates, const _Updates())),
           if (city.alerts) item(Icons.notifications_outlined, l.menuAlerts, () => go(l.menuAlerts, const RulesScreen())),
           item(Icons.place_outlined, l.menuPlaces, () => go(l.menuPlaces, const PlacesScreen())),
           // Home-screen widgets exist only on Android.
-          // The widget shows Athens's saved stops (pushWidget), like the alerts.
-          if (defaultTargetPlatform == TargetPlatform.android && city == City.athens)
+          if (defaultTargetPlatform == TargetPlatform.android)
             item(Icons.widgets_outlined, l.menuWidgets, () => go(l.menuWidgets, const _Widgets())),
           if (city.stats)
             item(Icons.query_stats, l.menuStats, () {
@@ -272,8 +272,8 @@ class _LinesScreenState extends State<LinesScreen> {
   }
 }
 
-// OASA announcements (strikes, changed routes) need the backend's /v2/alerts (rt#43): until then a
-// note only.
+// The operator's announcements (strikes, changed routes) need the backend's /v2/alerts (rt#43): until then a
+// note only, the same in every city.
 class _Updates extends StatelessWidget {
   const _Updates();
   @override
@@ -374,13 +374,15 @@ class _Widgets extends StatelessWidget {
           await HomeWidget.requestPinWidget(androidName: 'StopWidgetProvider');
         },
       ),
-      ListTile(
-        leading: const Icon(Icons.home_outlined),
-        title: Text(l.menuWidgetHome),
-        subtitle: Text(l.menuWidgetHomeBody),
-        trailing: const Icon(Icons.add),
-        onTap: () => HomeWidget.requestPinWidget(androidName: 'HomeLastWidgetProvider'),
-      ),
+      // «Γυρνάς σπίτι» reads Athens's «Σπίτι» (the home card is Athens only).
+      if (d.store.city == City.athens)
+        ListTile(
+          leading: const Icon(Icons.home_outlined),
+          title: Text(l.menuWidgetHome),
+          subtitle: Text(l.menuWidgetHomeBody),
+          trailing: const Icon(Icons.add),
+          onTap: () => HomeWidget.requestPinWidget(androidName: 'HomeLastWidgetProvider'),
+        ),
     ]);
   }
 }
