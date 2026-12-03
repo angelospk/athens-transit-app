@@ -3,8 +3,8 @@
     <string name="app_name">Staseis</string>
     <string name="favourites">Favourites</string>
     <string name="nearby">Nearby</string>
-    <string name="no_favs">Open Staseis on your phone to see your favourite stops here.</string>
-    <string name="no_favs_short">Open Staseis on your phone</string>
+    <string name="no_favs">Find a stop and tap ☆ to see it here.</string>
+    <string name="no_favs_short">Tap ☆ on a stop</string>
     <string name="no_bus">No bus with GPS is coming right now.</string>
     <string name="now">now</string>
     <string name="updated">Updated %1$s</string>
@@ -20,4 +20,24 @@
     <string name="no_location">Couldn\'t find your location.</string>
     <string name="no_stops_nearby">No stops nearby</string>
     <string name="next_bus">Next bus</string>
+    <string name="search">Search</string>
+    <string name="search_hint">Stop or line</string>
+    <string name="search_again">New search</string>
+    <string name="search_short">Type at least 2 letters.</string>
+    <string name="no_results">No stop or line found.</string>
+    <string name="fav_add">Add to favourites</string>
+    <string name="fav_remove">Remove from favourites</string>
+    <string name="fav_phone">Favourite on your phone</string>
+    <string name="fav_full">Up to 20 favourites on the watch</string>
+    <string name="lines">Lines</string>
+    <string name="toward">to %1$s</string>
+    <string name="line_n">Line %1$s</string>
+    <string name="other_direction">Other direction</string>
+    <string name="bus_coming">Bus approaching</string>
+    <string name="buses_coming">%1$d buses approaching</string>
+    <string name="here">This stop</string>
+    <string name="no_line">Line not found.</string>
+    <string name="city">City</string>
+    <string name="athens">Athens</string>
+    <string name="thessaloniki">Thessaloniki</string>
 </resources>

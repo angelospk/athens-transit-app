@@ -24,7 +24,7 @@ import gr.staseis.app.wear.core.City
 import gr.staseis.app.wear.core.Fav
 import gr.staseis.app.wear.core.Format
 import gr.staseis.app.wear.data.ArrivalsRepo
-import gr.staseis.app.wear.data.FavStore
+import gr.staseis.app.wear.data.Favourites
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -41,13 +41,13 @@ private const val PARALLEL = 2
 data class FavRow(val title: String, val summary: String)
 
 @Composable
-fun FavouritesScreen(open: (StopRef) -> Unit) {
+fun FavouritesScreen(open: (StopRef) -> Unit, onSearch: () -> Unit, onNearby: () -> Unit) {
     val ctx = LocalContext.current
-    val payload by remember { FavStore.flow(ctx) }.collectAsState()
-    val favs = payload?.favs.orEmpty()
-    val city = payload?.city
-    if (city == null || favs.isEmpty()) {
-        NoFavouritesContent()
+    val current by remember { Favourites.flow(ctx) }.collectAsState(initial = remember { Favourites.current(ctx) })
+    val favs = current.entries.map { it.fav }
+    val city = current.city
+    if (favs.isEmpty()) {
+        NoFavouritesContent(onSearch, onNearby)
         return
     }
     // Which favourites are on screen, reported by the rows as they compose.
@@ -94,9 +94,32 @@ private fun favRow(city: City, f: Fav, nowS: Long, nowWord: String): FavRow {
     return FavRow(f.name.ifEmpty { s?.data?.name.orEmpty() }.ifEmpty { f.id }, summary)
 }
 
+/** No favourites (no phone, or none added yet): how to add one, and the two ways to find a stop. */
 @Composable
-fun NoFavouritesContent() {
-    StateScreen(stringResource(R.string.favourites)) { StateText(stringResource(R.string.no_favs)) }
+fun NoFavouritesContent(onSearch: () -> Unit, onNearby: () -> Unit) {
+    val header = stringResource(R.string.favourites)
+    val text = stringResource(R.string.no_favs)
+    val search = stringResource(R.string.search)
+    val nearby = stringResource(R.string.nearby)
+    ListScreen { spec ->
+        title(spec, header)
+        message(spec, text)
+        item {
+            Button(
+                onClick = onSearch,
+                modifier = Modifier.fillMaxWidth().transformedHeight(this, spec),
+                transformation = SurfaceTransformation(spec),
+            ) { Text(search, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+        }
+        item {
+            Button(
+                onClick = onNearby,
+                modifier = Modifier.fillMaxWidth().transformedHeight(this, spec),
+                transformation = SurfaceTransformation(spec),
+                colors = ButtonDefaults.filledTonalButtonColors(),
+            ) { Text(nearby, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+        }
+    }
 }
 
 @Composable

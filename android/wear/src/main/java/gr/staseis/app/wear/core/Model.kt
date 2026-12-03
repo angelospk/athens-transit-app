@@ -41,13 +41,17 @@ data class Arrival(
 
 data class StopData(val id: String, val name: String, val arrivals: List<Arrival>)
 
-/** A stop from the local index, with the lines that serve it (sorted, may be empty). */
+/**
+ * A stop from the local index, with the lines that serve it (sorted, may be empty) and the way the buses
+ * leave it ([toward]: up to two termini, «ΑΒΕΡΩΦ · ΖΩΓΡΑΦΟΥ», empty when unknown).
+ */
 data class IndexStop(
     val id: String,
     val name: String,
     val lat: Double,
     val lon: Double,
     val lines: List<String> = emptyList(),
+    val toward: String = "",
 )
 
 data class NearStop(val stop: IndexStop, val distanceM: Int)

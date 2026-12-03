@@ -1,6 +1,6 @@
 import Foundation
 
-/// The stop list per city: downloaded on first need, kept as the compact `s` array in the app's
+/// The stop index per city (stops and line routes): downloaded on first need, kept as a compact file in the app's
 /// caches directory, refreshed at most weekly with a conditional GET (ETag / Last-Modified).
 actor StopIndexStore {
     static let shared = StopIndexStore()
@@ -12,8 +12,8 @@ actor StopIndexStore {
     }
 
     private let session = Net.makeSession(resourceTimeout: 30)
-    private var memory: [City: [StopEntry]] = [:]
-    private var refreshing: [City: Task<[StopEntry]?, Never>] = [:]
+    private var memory: [City: StopIndexData] = [:]
+    private var refreshing: [City: Task<StopIndexData?, Never>] = [:]
     private static let week: TimeInterval = 7 * 24 * 3600
 
     private func dir() -> URL? {
@@ -46,7 +46,13 @@ actor StopIndexStore {
     }
 
     /// The stops of a city; nil when there is nothing local and the download failed.
-    func stops(for city: City) async -> [StopEntry]? {
+    func stops(for city: City) async -> [StopEntry]? { await index(for: city)?.stops }
+
+    /// The index already in memory, without any I/O.
+    func loaded(_ city: City) -> StopIndexData? { memory[city] }
+
+    /// The index of a city; nil when there is nothing local and the download failed.
+    func index(for city: City) async -> StopIndexData? {
         if memory[city] == nil {
             removeOldFormats(city)
             if let u = fileURL(city), let d = try? Data(contentsOf: u) { memory[city] = StopIndexParser.decodeCompact(d) }
@@ -61,10 +67,10 @@ actor StopIndexStore {
         return await startRefresh(city, meta: nil).value
     }
 
-    private func startRefresh(_ city: City, meta: Meta?) -> Task<[StopEntry]?, Never> {
+    private func startRefresh(_ city: City, meta: Meta?) -> Task<StopIndexData?, Never> {
         if let t = refreshing[city] { return t }
         let session = self.session
-        let t = Task<[StopEntry]?, Never> {
+        let t = Task<StopIndexData?, Never> {
             var req = URLRequest(url: city.stopIndexURL)
             if let e = meta?.etag { req.setValue(e, forHTTPHeaderField: "If-None-Match") }
             if let m = meta?.lastModified { req.setValue(m, forHTTPHeaderField: "If-Modified-Since") }
@@ -76,7 +82,7 @@ actor StopIndexStore {
                 return self.memory[city]
             }
             // Parse off the actor and the main thread.
-            let parsed = await Task.detached(priority: .utility) { StopIndexParser.parseTrips(data) }.value
+            let parsed = await Task.detached(priority: .utility) { StopIndexParser.parseIndex(data) }.value
             guard let parsed else { return nil }
             self.finish(city, stops: parsed, http: http)
             return parsed
@@ -88,7 +94,7 @@ actor StopIndexStore {
 
     private func clear(_ city: City) { refreshing[city] = nil }
 
-    private func finish(_ city: City, stops: [StopEntry]?, http: HTTPURLResponse) {
+    private func finish(_ city: City, stops: StopIndexData?, http: HTTPURLResponse) {
         if let stops {
             memory[city] = stops
             if let u = fileURL(city), let d = StopIndexParser.encodeCompact(stops) {

@@ -208,8 +208,8 @@ eq(City.thessaloniki.stopURL(id: "../x"), nil, "bad id → no URL")
 let trips = #"{"v":"2026-11-20","s":[["ΣΥΝΤΑΓΜΑ",37.9755,23.7348,"400010"],["NUM",37.1,23.1,12345],["BAD",91,0,"x"],["EVIL",37,23,"../a"],["SHORT",1],"junk"],"l":[[1,2]],"d":{"a":1}}"#
 let idx = StopIndexParser.parseTrips(Data(trips.utf8))
 eq(idx?.map(\.id) ?? [], ["400010", "12345"], "index keeps valid rows only")
-let compact = idx.flatMap(StopIndexParser.encodeCompact)
-eq(compact.flatMap(StopIndexParser.decodeCompact), idx, "compact round trip")
+let compact = StopIndexParser.parseIndex(Data(trips.utf8)).flatMap(StopIndexParser.encodeCompact)
+eq(compact.flatMap(StopIndexParser.decodeCompact)?.stops, idx, "compact round trip")
 check(StopIndexParser.parseTrips(Data("{\"s\":5}".utf8)) == nil, "bad index → nil")
 eq(idx?.map(\.lines) ?? [], [[], []], "no l → no lines")
 
@@ -236,8 +236,120 @@ for badL in [#""l":5"#, #""l":[[1,2]]"#, #""l":{"1":[0]}"#, #""l":null"#, #""l":
     let r = StopIndexParser.parseTrips(Data(j.utf8))
     check(r?.count == 1 && r?.first?.lines == [], "malformed l → no lines: \(badL)")
 }
-let compactL = withLines.flatMap(StopIndexParser.encodeCompact)
-eq(compactL.flatMap(StopIndexParser.decodeCompact), withLines, "compact round trip keeps lines")
+let indexL = StopIndexParser.parseIndex(Data(tripsL.utf8))
+let compactL = indexL.flatMap(StopIndexParser.encodeCompact)
+eq(compactL.flatMap(StopIndexParser.decodeCompact), indexL, "compact round trip keeps lines and variants")
+eq(indexL?.variants.first { $0.line == "040" }?.stops ?? [], ["A1", "A2"], "variant as ordered stop ids")
+check(indexL?.variants.contains { $0.line == "9" } == false, "variant with bad indices dropped")
+check(StopIndexParser.decodeCompact(Data(#"{"f":2,"s":[["A",37.9,23.7,"A1",[]]]}"#.utf8)) == nil, "format 2 cache ignored")
+
+// MARK: Stop index format 3: variants in order and the direction from `d` (#36)
+let tripsD = #"""
+{"s":[["ΣΥΝΤΑΓΜΑ",37.9755,23.7348,"S"],["X",0,0,"../bad"],["ΚΑΛΛΙΘΕΑ",37.955,23.70,"K"],["ΠΕΙΡΑΙΑΣ",37.942,23.6465,"P"]],
+ "l":{"040":{"5512":[3,1,2,0],"5513":[0,2,3]}},
+ "d":{"n":["Πειραιάς","ΣΥΝΤΑΓΜΑ","ΑΓ. ΒΑΡΒΑΡΑ"],"s":[[90,0,2],[],[null,1],[12,99]],"h":{"040":{"5512":1}}}}
+"""#
+let ixD = StopIndexParser.parseIndex(Data(tripsD.utf8))
+eq(ixD?.stops.map(\.toward) ?? [], ["ΠΕΙΡΑΙΑΣ · ΑΓ. ΒΑΡΒΑΡΑ", "ΣΥΝΤΑΓΜΑ", ""], "toward: capitals, two termini")
+eq(ixD?.variants.first { $0.id == "5512" }?.stops ?? [], ["P", "K", "S"], "bad row skipped, order kept")
+eq(ixD?.variants.first { $0.id == "5512" }?.headsign, "ΣΥΝΤΑΓΜΑ", "headsign from d.h")
+let dirsD = LineDirections.of(ixD?.variants ?? [], stop: { id in ixD?.stops.first { $0.id == id } })
+eq(dirsD.map(\.to), ["ΣΥΝΤΑΓΜΑ", "ΠΕΙΡΑΙΑΣ"], "directions by terminus, web order")
+
+// MARK: Directions (same cases as Wear's LinesTest)
+let dStops: [String: StopEntry] = [
+    "P": StopEntry(id: "P", name: "ΠΕΙΡΑΙΑΣ", lat: 37.9420, lon: 23.6465),
+    "K": StopEntry(id: "K", name: "ΚΑΛΛΙΘΕΑ", lat: 37.9550, lon: 23.7000),
+    "S": StopEntry(id: "S", name: "ΣΥΝΤΑΓΜΑ", lat: 37.9755, lon: 23.7348),
+    "S2": StopEntry(id: "S2", name: "ΣΥΝΤΑΓΜΑ (ΕΝΑΛΛΑΚΤΙΚΗ)", lat: 37.9790, lon: 23.7300),
+    "A": StopEntry(id: "A", name: "ΑΚΑΔΗΜΙΑ", lat: 37.9800, lon: 23.7330),
+    "S3": StopEntry(id: "S3", name: "ΣΥΝΤΑΓΜΑ", lat: 38.5, lon: 23.0),
+]
+func lv(_ id: String, _ s: [String], h: String = "") -> LineVariant { LineVariant(line: "040", id: id, headsign: h, stops: s) }
+let g1 = LineDirections.of([lv("5513", ["S", "K", "P"]), lv("5512", ["P", "K", "S"]), lv("5535", ["P", "S"])], stop: { dStops[$0] })
+eq(g1.map(\.to), ["ΣΥΝΤΑΓΜΑ", "ΠΕΙΡΑΙΑΣ"], "grouped by terminus")
+eq(g1.first?.variants ?? [], ["5512", "5535"], "variants of a direction")
+eq(g1.first?.stops ?? [], ["P", "K", "S"], "longest variant")
+let g2 = LineDirections.of([lv("1", ["P", "K", "S"]), lv("4", ["K", "S"]), lv("2", ["S", "K", "P"]), lv("3", ["P", "K", "A", "S2"])], stop: { dStops[$0] })
+eq(g2.count, 2, "third end joins")
+eq(g2.first { $0.to == "ΣΥΝΤΑΓΜΑ" }?.variants ?? [], ["1", "4", "3"], "end within 1 km joins the bigger one")
+let g3 = LineDirections.of([lv("1", ["P", "K", "S"]), lv("2", ["P", "A", "S"]), lv("3", ["S", "P"])], stop: { dStops[$0] }, through: "K")
+eq(g3.map(\.stops), [["P", "K", "S"]], "through a stop: only routes that serve it")
+let g4 = LineDirections.of([lv("1", ["P", "S"], h: "ΑΠΟ ΠΑΤΗΣΙΩΝ"), lv("2", ["K", "S3"], h: "ΑΠΟ ΣΤΑΔΙΟΥ")], stop: { dStops[$0] })
+eq(g4.map(\.to), ["ΣΥΝΤΑΓΜΑ (ΑΠΟ ΠΑΤΗΣΙΩΝ)", "ΣΥΝΤΑΓΜΑ (ΑΠΟ ΣΤΑΔΙΟΥ)"], "same-name termini get the headsign")
+
+let liveJ = #"{"line":"040","next_update_at":1796082000,"vehicles":[{"variant":"5512","next_stop_id":"K"},{"variant":5513,"next_stop_id":"S"},{"variant":null,"next_stop_id":"S"},{"variant":"5512","next_stop_id":null,"at_terminus":true},{"variant":"5512","next_stop_id":"bad id!"},"garbage"]}"#
+let live = LineLiveDecoder.decode(Data(liveJ.utf8))
+eq(live?.buses.count, 5, "live buses decoded")
+eq(live?.nextUpdate, 1796082000, "next_update_at")
+check(LineLiveDecoder.decode(Data("nope".utf8)) == nil, "bad live body → nil")
+eq(live.map { LineLiveDecoder.busesAt($0, LineDirection(to: "ΣΥΝΤΑΓΜΑ", variants: ["5512"], stops: ["P", "K", "S"])) } ?? [:],
+   ["K": 1, "S": 1, "P": 1], "buses per stop of a direction")
+eq(LineLiveDecoder.delay(LineLive(buses: [], nextUpdate: 1000), failures: 0, now: 990), 30, "at least 30 s")
+eq(LineLiveDecoder.delay(LineLive(buses: [], nextUpdate: 1500), failures: 0, now: 1000), 120, "at most 120 s")
+eq(LineLiveDecoder.delay(nil, failures: 3, now: 0), 120, "back-off")
+eq(City.athens.lineURL("Χ95")?.absoluteString, "https://transit.haroldpoi.dev/v1/lines/%CE%A795", "line URL percent-encoded")
+eq(City.athens.lineURL("../x"), nil, "bad line → no URL")
+
+// MARK: Search (same cases as the phone and Wear)
+for (name, q) in [("ΣΥΝΤΑΓΜΑ", "syntagma"), ("ΣΥΝΤΑΓΜΑ", "sintagma"), ("ΚΗΦΙΣΙΑ", "Kifisia"), ("ΠΕΙΡΑΙΑΣ", "peir"),
+                  ("ΧΑΛΑΝΔΡΙ", "chalandri"), ("ΧΑΛΑΝΔΡΙ", "halandri"), ("ΘΗΣΕΙΟ", "thiseio"), ("ΜΑΡΟΥΣΙ", "marousi"),
+                  ("ΒΟΥΛΑ", "voula"), ("ΗΛΙΟΥΠΟΛΗ", "ilioupoli"), ("ΑΙΓΑΛΕΩ", "egaleo"), ("ΑΙΓΑΛΕΩ", "aigaleo"),
+                  ("ΕΙΡΗΝΗ", "irini"), ("ΕΥΑΓΓΕΛΙΣΜΟΣ", "evangelismos"), ("ΞΕΝΙΑ", "ksenia"), ("ΞΕΝΙΑ", "xenia"),
+                  ("ΜΠΡΑΧΑΜΙ", "brahami"), ("ΝΤΑΒΑΚΗ", "davaki"), ("ΑΜΠΕΛΟΚΗΠΟΙ", "ampelokipi"), ("ΑΜΠΕΛΟΚΗΠΟΙ", "abelokipoi"),
+                  ("ΣΥΝΤΑΓΜΑ", "syn"), ("ΣΥΝΤΑΓΜΑ", "synt"), ("ΑΜΠΕΛΟΚΗΠΟΙ", "amp"), ("ΣΥΝΤΑΓΜΑ", "σύνταγ"), ("ΣΥΝΤΑΓΜΑ", "Σύνταγμα")] {
+    check(StopSearch.nameMatches(name, q), "\(q) finds \(name)")
+}
+for (name, q) in [("ΑΚΡΟΠΟΛΗ", "syntagma"), ("ΑΚΡΟΠΟΛΗ", "egaleo"), ("ΣΥΝΤΑΓΜΑ", "ομον")] {
+    check(!StopSearch.nameMatches(name, q), "\(q) does not find \(name)")
+}
+check(!StopSearch.latinMatches("ΔΙΑΣΤΑΥΡΩΣΗ", "ταυρ"), "a Greek query is not Greeklish")
+let sStops = [
+    StopEntry(id: "0", name: "ΠΛΑΤΕΙΑ ΣΥΝΤΑΓΜΑΤΟΣ", lat: 37.975, lon: 23.735),
+    StopEntry(id: "1", name: "ΑΣΥΝΤΑΓΜΑΤΙΣΤΟΙ", lat: 37.990, lon: 23.700),
+    StopEntry(id: "2", name: "ΣΥΝΤΑΓΜΑ", lat: 37.976, lon: 23.736),
+    StopEntry(id: "3", name: "ΣΥΝΤΑΓΜΑ", lat: 37.9761, lon: 23.7362),
+]
+for q in ["συνταγμ", "syntagm", "Σύνταγμ"] {
+    eq(StopSearch.stopHits(sStops, q).map(\.id), ["2", "3", "0", "1"], "ranked: \(q)")
+}
+let kStops = (0..<8).map { StopEntry(id: "\($0)", name: "ΟΔΟΣ ΚΗΦΙΣΙΑΣ \($0)", lat: 37.9 + Double($0) * 0.01, lon: 23.7) }
+    + [StopEntry(id: "8", name: "ΚΗΦΙΣΙΑ", lat: 38.07, lon: 23.81)]
+eq(StopSearch.stopHits(kStops, "κηφισια", max: 3).first?.id, "8", "a cap keeps the best")
+eq(StopSearch.stopHits(sStops, "σ"), [], "one letter: no stop search")
+let lineIds = ["400", "040", "140", "Α1", "Χ95", "1"]
+eq(StopSearch.lineHits(lineIds, "40"), ["040", "400"], "«40» finds 040 first")
+eq(StopSearch.lineHits(lineIds, "040"), ["040", "400"], "«040»")
+eq(StopSearch.lineHits(lineIds, "a1"), ["Α1"], "Latin look-alike")
+eq(StopSearch.lineHits(lineIds, "x95"), ["Χ95"], "x95")
+eq(StopSearch.lineHits(lineIds, "syntagma"), [], "a word is no line")
+eq(StopSearch.lineHits(["01A", "01", "10"], "01a"), ["01A"], "Thessaloniki: Latin letter in the id")
+
+// MARK: Favourites merge and city (#36)
+let fa = Fav(id: "1", name: "ΣΥΝΤΑΓΜΑ", lines: ["040"])
+let fb = Fav(id: "2", name: "ΠΑΠΑΣΠΥΡΟΥ", lines: [])
+let fc = Fav(id: "3", name: "ΚΗΦΙΣΙΑ", lines: [])
+let phoneP = FavsPayload(v: 1, city: .athens, favs: [fa, fb])
+let merged = FavMerge.merge(phone: phoneP, watch: [fc, Fav(id: "1", name: "x", lines: [])], city: .athens)
+eq(merged.map(\.fav.id), ["1", "2", "3"], "phone first, then watch-only")
+eq(merged.map(\.fromPhone), [true, true, false], "phone entries are fixed")
+eq(merged.first?.fav.lines ?? [], ["040"], "phone's line filter wins")
+eq(FavMerge.merge(phone: nil, watch: [fc], city: .athens).map(\.fav.id), ["3"], "no phone")
+eq(FavMerge.merge(phone: phoneP, watch: [fc], city: .thessaloniki).map(\.fav.id), ["3"], "phone favourites of another city hidden")
+eq(FavMerge.add([fc], fc), [fc], "no duplicate")
+let fullList = (1...FavMerge.maxWatch).map { Fav(id: "\($0)", name: "", lines: []) }
+eq(FavMerge.add(fullList, Fav(id: "99", name: "", lines: [])).count, FavMerge.maxWatch, "cap")
+eq(FavMerge.prune([.athens: [fb, fc], .thessaloniki: [fb]], phone: phoneP), [.athens: [fc], .thessaloniki: [fb]], "phone takes over")
+let wm: [City: [Fav]] = [.athens: [fc], .thessaloniki: [fb]]
+eq(WatchFavsFormat.decode(WatchFavsFormat.encode(wm)), wm, "watch favourites round trip")
+eq(WatchFavsFormat.decode(Data("junk".utf8)), [:], "junk → none")
+eq(WatchFavsFormat.decode(Data(#"{"v":2,"cities":{"athens":[{"id":"1"}]}}"#.utf8)), [:], "other version → none")
+eq(WatchFavsFormat.decode(Data(#"{"v":1,"cities":{"athens":[{"id":"bad id!"},{"id":"5","name":"Α\u0007Β"},{"id":"5"},7],"rome":[{"id":"1"}]}}"#.utf8)),
+   [.athens: [Fav(id: "5", name: "ΑΒ", lines: [])]], "watch favourites validated")
+eq(CityChoice.pick(manual: nil, phone: nil, lastFix: nil), .athens, "default Athens")
+eq(CityChoice.pick(manual: nil, phone: nil, lastFix: .thessaloniki), .thessaloniki, "last Nearby fix")
+eq(CityChoice.pick(manual: nil, phone: .athens, lastFix: .thessaloniki), .athens, "phone's city")
+eq(CityChoice.pick(manual: .thessaloniki, phone: .athens, lastFix: .athens), .thessaloniki, "picked on the watch")
 let oldFormat = try! JSONSerialization.data(withJSONObject: [["ΣΥΝΤΑΓΜΑ", 37.9755, 23.7348, "A1"]])
 check(StopIndexParser.decodeCompact(oldFormat) == nil, "old cache format → rebuilt")
 check(StopIndexParser.decodeCompact(Data(#"{"f":1,"s":[["A",37.9,23.7,"A1"]]}"#.utf8)) == nil, "other format number → rebuilt")
