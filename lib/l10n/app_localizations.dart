@@ -248,6 +248,12 @@ abstract class AppLocalizations {
   /// **'Άνοιξέ το'**
   String get mapOnBusSnackAction;
 
+  /// Snack bar: the user's position is outside every city the app covers
+  ///
+  /// In el, this message translates to:
+  /// **'Είσαι εκτός των πόλεών μας: δεν έχουμε δρομολόγια εδώ.'**
+  String get mapOutsideCities;
+
   /// No description provided for @mapLayersMine.
   ///
   /// In el, this message translates to:
@@ -374,18 +380,6 @@ abstract class AppLocalizations {
   /// **'Χάρτης: © OpenStreetMap contributors · OpenFreeMap'**
   String get mapAttribution;
 
-  /// Offline banner. ago is a short duration such as 5′
-  ///
-  /// In el, this message translates to:
-  /// **'Τελευταία δεδομένα {time} · πριν {ago}'**
-  String mapLastData(String time, String ago);
-
-  /// No description provided for @mapOffline.
-  ///
-  /// In el, this message translates to:
-  /// **'Χωρίς σύνδεση'**
-  String get mapOffline;
-
   /// No description provided for @mapSeeNearby.
   ///
   /// In el, this message translates to:
@@ -467,7 +461,7 @@ abstract class AppLocalizations {
   /// No description provided for @mapWalkDirectionsMin.
   ///
   /// In el, this message translates to:
-  /// **'Οδηγίες με τα πόδια, {m} λεπτά'**
+  /// **'{m, plural, =1{Οδηγίες με τα πόδια, 1 λεπτό} other{Οδηγίες με τα πόδια, {m} λεπτά}}'**
   String mapWalkDirectionsMin(int m);
 
   /// A departure that was cancelled
@@ -631,6 +625,18 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Δεν βρέθηκε λεωφορείο σε 500 μ. από την αφετηρία και τον προορισμό σου, ούτε με μία αλλαγή. Δοκίμασε μια κοντινή στάση ή το μετρό.'**
   String get plannerNoBus;
+
+  /// No description provided for @plannerPickToBus.
+  ///
+  /// In el, this message translates to:
+  /// **'Διάλεξε πού πας. Θα δεις λεωφορεία χωρίς αλλαγή ή με μία.'**
+  String get plannerPickToBus;
+
+  /// No description provided for @plannerNoBusOnly.
+  ///
+  /// In el, this message translates to:
+  /// **'Δεν βρέθηκε λεωφορείο σε 500 μ. από την αφετηρία και τον προορισμό σου, ούτε με μία αλλαγή. Δοκίμασε μια κοντινή στάση.'**
+  String get plannerNoBusOnly;
 
   /// No description provided for @plannerDirect.
   ///
@@ -1676,6 +1682,18 @@ abstract class AppLocalizations {
   /// **'Δείχνει την πορεία ως τη στάση σου'**
   String get alertLiveLockScreenSub;
 
+  /// Alert sheet switch: alert for every bus that comes while the alert is on, not only the first
+  ///
+  /// In el, this message translates to:
+  /// **'Για κάθε λεωφορείο'**
+  String get alertEveryBus;
+
+  /// Under the every-bus switch: what happens when it is off
+  ///
+  /// In el, this message translates to:
+  /// **'Αλλιώς μία ειδοποίηση, για το πρώτο που έρχεται'**
+  String get alertEveryBusSub;
+
   /// A switch.
   ///
   /// In el, this message translates to:
@@ -2365,12 +2383,6 @@ abstract class AppLocalizations {
   /// **'Ταξίδι από εδώ'**
   String get stopTripFrom;
 
-  /// No description provided for @stopEstimate.
-  ///
-  /// In el, this message translates to:
-  /// **'Οι χρόνοι είναι εκτίμηση από τα τελευταία δεδομένα και την ταχύτητα που έχει συνήθως η γραμμή. Διορθώνονται μόλις βρεθεί σήμα.'**
-  String get stopEstimate;
-
   /// No description provided for @stopNoBus.
   ///
   /// In el, this message translates to:
@@ -2418,6 +2430,12 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Δεν ξεκίνησαν ακόμη · από το πρόγραμμα'**
   String get stopPlanned;
+
+  /// Stop card heading in a city whose buses send no position: the timetable's runs, started or not
+  ///
+  /// In el, this message translates to:
+  /// **'Από το πρόγραμμα'**
+  String get stopPlannedTimetable;
 
   /// No description provided for @stopPlannedNote.
   ///
@@ -2473,23 +2491,53 @@ abstract class AppLocalizations {
   /// **'στην επόμενη στάση · {stop}'**
   String vehicleAtNextStop(String stop);
 
-  /// A button.
+  /// The bus card's one button while you wait: an alert for when to leave for your stop.
   ///
   /// In el, this message translates to:
-  /// **'Ειδοποίησέ με'**
-  String get vehicleNotify;
+  /// **'Πες μου πότε να φύγω'**
+  String get vehicleLeaveWhen;
 
-  /// A button.
+  /// The bus card's one button once GPS says you are on this bus and no stop to get off at is set.
   ///
   /// In el, this message translates to:
-  /// **'Πού κατεβαίνω;'**
-  String get vehicleWhereGetOff;
+  /// **'Πού κατεβαίνεις;'**
+  String get vehiclePickAlight;
 
-  /// No description provided for @vehicleDetails.
+  /// The bus card's one button on board, once a stop to get off at is set.
   ///
   /// In el, this message translates to:
-  /// **'Λεπτομέρειες'**
-  String get vehicleDetails;
+  /// **'Άλλαξε στάση'**
+  String get vehicleChangeAlight;
+
+  /// Above the big number on the bus card, when GPS says you are on this bus.
+  ///
+  /// In el, this message translates to:
+  /// **'Είσαι μέσα'**
+  String get vehicleOnBoard;
+
+  /// Above the stop name on the bus card: where you get off.
+  ///
+  /// In el, this message translates to:
+  /// **'Κατεβαίνεις'**
+  String get vehicleGetOff;
+
+  /// No description provided for @vehicleStopsAt.
+  ///
+  /// In el, this message translates to:
+  /// **'{n, plural, =1{1 στάση} other{{n} στάσεις}} · {clock}'**
+  String vehicleStopsAt(int n, String clock);
+
+  /// No description provided for @vehicleMore.
+  ///
+  /// In el, this message translates to:
+  /// **'Περισσότερα'**
+  String get vehicleMore;
+
+  /// A link on the bus card to the line card.
+  ///
+  /// In el, this message translates to:
+  /// **'Η γραμμή {line}'**
+  String vehicleLineLink(String line);
 
   /// No description provided for @vehicleNoSpeed.
   ///
@@ -3274,7 +3322,7 @@ abstract class AppLocalizations {
   /// No description provided for @statsLongSource.
   ///
   /// In el, this message translates to:
-  /// **'Μόνο πλήρεις μέρες (χωρίς κενά στις καταγραφές). Πηγή: καταγραφές θέσεων του ΟΑΣΑ από τον server μας.'**
+  /// **'Μόνο πλήρεις μέρες (χωρίς κενά στις καταγραφές). Πηγή: καταγραφές θέσεων των λεωφορείων από τον server μας.'**
   String get statsLongSource;
 
   /// No description provided for @statsWorst.
@@ -3382,7 +3430,7 @@ abstract class AppLocalizations {
   /// No description provided for @statsDaySource.
   ///
   /// In el, this message translates to:
-  /// **'Πηγή: καταγραφές θέσεων του ΟΑΣΑ από τον server μας. Ανανεώνεται μία φορά τη μέρα.'**
+  /// **'Πηγή: καταγραφές θέσεων των λεωφορείων από τον server μας. Ανανεώνεται μία φορά τη μέρα.'**
   String get statsDaySource;
 
   /// No description provided for @statsTrips.
@@ -3406,7 +3454,7 @@ abstract class AppLocalizations {
   /// date: d/m/yyyy.
   ///
   /// In el, this message translates to:
-  /// **'Η σύγκριση γίνεται με το πρόγραμμα του ΟΑΣΑ της {date}, γιατί νεότερο δεν έχει δημοσιευτεί. Μερικά δρομολόγια που λείπουν μπορεί να μην υπάρχουν πια.'**
+  /// **'Η σύγκριση γίνεται με το πρόγραμμα της {date}, γιατί νεότερο δεν έχει δημοσιευτεί. Μερικά δρομολόγια που λείπουν μπορεί να μην υπάρχουν πια.'**
   String statsExpired(String date);
 
   /// No description provided for @statsUnseen.
@@ -3784,13 +3832,13 @@ abstract class AppLocalizations {
   /// Live card title
   ///
   /// In el, this message translates to:
-  /// **'{line} · φτάνει τώρα στο {stop}'**
+  /// **'{line} τώρα · {stop}'**
   String serviceArrivingNow(String line, String stop);
 
   /// Live card title; eta like 3′ or ~3′
   ///
   /// In el, this message translates to:
-  /// **'{line} · {stop} σε {eta}'**
+  /// **'{line} σε {eta} · {stop}'**
   String serviceArrivingIn(String line, String stop, String eta);
 
   /// time: 24 h H:mm, maybe with a leading ~
@@ -3948,6 +3996,84 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'στη Θεσσαλονίκη'**
   String get cityThessalonikiIn;
+
+  /// The transit agency of a citybus.gr city
+  ///
+  /// In el, this message translates to:
+  /// **'ΚΤΕΛ'**
+  String get cityCitybusAgency;
+
+  /// «in the city» of a citybus.gr city. Greek uses the stored Greek form, so this is only used in other languages: «in Patras»
+  ///
+  /// In el, this message translates to:
+  /// **'{name}'**
+  String cityCitybusIn(String name);
+
+  /// A tag on a city whose buses mostly send no position
+  ///
+  /// In el, this message translates to:
+  /// **'λίγα live'**
+  String get serviceTagPartial;
+
+  /// A tag on a city whose buses send no position: the timetable only
+  ///
+  /// In el, this message translates to:
+  /// **'μόνο πρόγραμμα'**
+  String get serviceTagTimetable;
+
+  /// A tag on a city whose timetable has gaps
+  ///
+  /// In el, this message translates to:
+  /// **'ελλιπές πρόγραμμα'**
+  String get serviceTagGaps;
+
+  /// Note on a city with no live positions. {inName} starts the sentence: «Στη Δράμα»
+  ///
+  /// In el, this message translates to:
+  /// **'{inName} τα λεωφορεία δεν στέλνουν θέση. Βλέπεις μόνο τις ώρες του προγράμματος.'**
+  String serviceNoteTimetable(String inName);
+
+  /// Note on a city where only some buses send a position. {inName} starts the sentence: «Στη Βέροια»
+  ///
+  /// In el, this message translates to:
+  /// **'{inName} μόνο μερικά λεωφορεία στέλνουν θέση. Οι υπόλοιπες ώρες είναι από το πρόγραμμα.'**
+  String serviceNotePartial(String inName);
+
+  /// Note on a city whose citybus.gr timetable is incomplete. {inName} starts the sentence: «Στην Άρτα»
+  ///
+  /// In el, this message translates to:
+  /// **'{inName} το πρόγραμμα του citybus.gr είναι ελλιπές. Μπορεί να λείπουν δρομολόγια.'**
+  String serviceNoteGaps(String inName);
+
+  /// The city picker's search field hint
+  ///
+  /// In el, this message translates to:
+  /// **'Βρες πόλη…'**
+  String get menuCityFind;
+
+  /// The city picker when the search finds nothing
+  ///
+  /// In el, this message translates to:
+  /// **'Καμία πόλη.'**
+  String get menuCityNone;
+
+  /// The city picker's section of the citybus.gr cities
+  ///
+  /// In el, this message translates to:
+  /// **'Άλλες πόλεις (αστικά ΚΤΕΛ)'**
+  String get menuCityOthers;
+
+  /// On the map: the phone is in another city the app knows; {name} is «στην Πάτρα» / "in Patras"
+  ///
+  /// In el, this message translates to:
+  /// **'Η θέση σου είναι {name}.'**
+  String mapInCityGo(String name);
+
+  /// The button that switches the app to the city the phone is in
+  ///
+  /// In el, this message translates to:
+  /// **'Άνοιξε'**
+  String get mapInCityOpen;
 
   /// No description provided for @coreKindBusStop.
   ///
@@ -4141,6 +4267,12 @@ abstract class AppLocalizations {
   /// **'Ψάχνω διαδρομές με ώρες…'**
   String get plannerTimedLoading;
 
+  /// Planner: the backend planner did not answer (busy or offline); the app asks again after 30 s, up to three times, then shows the estimates.
+  ///
+  /// In el, this message translates to:
+  /// **'Ο planner είναι απασχολημένος, ξαναδοκιμάζω…'**
+  String get plannerTimedBusy;
+
   /// A timed trip that starts now.
   ///
   /// In el, this message translates to:
@@ -4171,11 +4303,41 @@ abstract class AppLocalizations {
   /// **'Ώρες από το πρόγραμμα, όχι ζωντανά.'**
   String get routeTimedNote;
 
+  /// Route screen of a timed trip: shows the whole trip on the map, walks dotted and rides in the line colour.
+  ///
+  /// In el, this message translates to:
+  /// **'Δες τη διαδρομή στον χάρτη'**
+  String get routeShowOnMap;
+
   /// Route step: minutes waiting at the first stop or station of a timed trip.
   ///
   /// In el, this message translates to:
   /// **'Αναμονή στη στάση ~{wait}′'**
   String routeStopWait(int wait);
+
+  /// The one line at the bottom of the screen while there is no network (#59).
+  ///
+  /// In el, this message translates to:
+  /// **'Χωρίς δίκτυο · ενημέρωση μόλις επανέλθει'**
+  String get netDown;
+
+  /// Settings switch: keep the city's map on the phone (#59).
+  ///
+  /// In el, this message translates to:
+  /// **'Χάρτης χωρίς δίκτυο'**
+  String get settingsOfflineMap;
+
+  /// No description provided for @settingsOfflineMapSize.
+  ///
+  /// In el, this message translates to:
+  /// **'{mb} MB στο κινητό · ενημερώνεται μόνο σε Wi-Fi'**
+  String settingsOfflineMapSize(int mb);
+
+  /// No description provided for @settingsOfflineMapWait.
+  ///
+  /// In el, this message translates to:
+  /// **'Κατεβαίνει την επόμενη φορά που θα έχεις Wi-Fi (περίπου 40 MB)'**
+  String get settingsOfflineMapWait;
 }
 
 class _AppLocalizationsDelegate

@@ -1,4 +1,4 @@
-// Screen 2 · Στάση: arrivals at one stop, the user's lines first ("Οι γραμμές μου | Όλες"). It is the
+// Screen 2 · Στάση: arrivals at one stop, the user's starred lines first, one number (the minutes) a row. It is the
 // content of the map's sheet: a bus opens in the same sheet.
 
 import 'dart:async';
@@ -15,7 +15,6 @@ import '../data/live.dart';
 import '../data/stopfix_store.dart';
 import '../data/store.dart';
 import '../l10n/l10n.dart';
-import 'alert_sheet.dart';
 import 'lines_picker.dart';
 import 'theme.dart';
 import 'map_sel.dart';
@@ -107,6 +106,7 @@ class _StopPanelState extends State<StopPanel> {
     final w = athensWall(DateTime.now().toUtc());
     final nowWall = w.hour * 3600 + w.minute * 60 + w.second;
     final out = <(String, String, int)>[];
+    final offline = d.live.isOffline || !d.api.net.value;
     for (final l in lines) {
       final j = _schedules[l], st = d.live.statics[l];
       if (j == null || st == null) continue;
@@ -133,13 +133,29 @@ class _StopPanelState extends State<StopPanel> {
         final after = live.where((a) => a.line == l && a.headsign == h).fold<int?>(null, (m, a) => m == null || a.etaS > m ? a.etaS : m);
         // After the turn of a loop, the run shown goes back: name the place it heads back to.
         final back = st.returnsTo(vid, i);
-        final shown = back == null ? h : context.l10n.stopReturn(titleCase(back));
-        for (final eta in plannedEtas(deps, st, vid, i, nowWall, afterS: after).take(2)) {
+        final shown = back == null ? headsignTo(h).to : context.l10n.stopReturn(titleCase(back));
+        // Offline: as late as the line's buses were last. The clock is set back by the delay, so a run due
+        // a minute ago that runs late still shows, and its time includes the delay.
+        final late = offline ? _lastDelay(l, h) : 0;
+        for (final eta in plannedEtas(deps, st, vid, i, nowWall - late, afterS: after, byStop: d.store.city.service == Service.timetable).take(2)) {
           out.add((l, shown, eta));
         }
       }
     }
     return out..sort((a, b) => a.$3.compareTo(b.$3));
+  }
+
+  // Offline: the timetable runs as late as the line's buses did last (median delay of that direction,
+  // from a live copy under 2 hours old); 0 without one.
+  int _lastDelay(String line, String headsign) {
+    final d = Deps.of(context);
+    final live = d.live.lives[line], st = d.live.statics[line];
+    if (live == null || st == null || d.live.nowS - live.updatedAt > 7200) return 0;
+    final ds = [
+      for (final v in live.vehicles)
+        if (v.delayS != null && st.variants[v.variant]?.headsign == headsign) v.delayS!,
+    ]..sort();
+    return ds.isEmpty ? 0 : ds[ds.length ~/ 2].clamp(0, 3600);
   }
 
   Future<void> _loadOthers() async {
@@ -189,17 +205,11 @@ class _StopPanelState extends State<StopPanel> {
     return out;
   }
 
-  // The bell of a line: filled while an alert for it at this stop is set.
-  Widget _bell(BuildContext context, StopRef s, Arrival a) {
-    final t = context.tones;
+  // A row's mark while an alert for its line at this stop is set. The alert itself is set on the bus card.
+  Widget? _bell(BuildContext context, StopRef s, Arrival a) {
     final d = Deps.of(context);
-    final set = hasAlert(d.store.rules, a.line, s.name, d.live.nowS);
-    return IconButton.filled(
-      tooltip: set ? context.l10n.stopBellOn(a.line) : context.l10n.stopBellOff(a.line),
-      style: IconButton.styleFrom(backgroundColor: set ? t.ink : t.surface, foregroundColor: set ? t.ground : t.ink),
-      icon: Icon(set ? Icons.notifications_active : Icons.notifications_outlined),
-      onPressed: () => showAlertSheet(context, stop: s, arrival: a),
-    );
+    if (!hasAlert(d.store.rules, a.line, s.name, d.live.nowS, city: d.store.city.id)) return null;
+    return Icon(Icons.notifications_active, size: 18, color: context.tones.ink, semanticLabel: context.l10n.stopBellOn(a.line));
   }
 
   @override
@@ -208,7 +218,7 @@ class _StopPanelState extends State<StopPanel> {
     final t = context.tones;
     final tx = context.l10n;
     return ListenableBuilder(
-      listenable: Listenable.merge([d.store, d.live]),
+      listenable: Listenable.merge([d.store, d.live, d.api.net]),
       builder: (context, _) {
         final fav = d.store.favNear(s.name, s.lat, s.lon);
         final toward = _ix == null ? null : towardAt(_ix!, s.name, s.lat, s.lon);
@@ -232,6 +242,7 @@ class _StopPanelState extends State<StopPanel> {
                 first: g.$1,
                 then: g.$2,
                 estimate: estimate,
+                minutesOnly: true, // one number per row; delay, stops away and the next buses are on the bus card
                 onTap: () => mapSel.value = BusSel(g.$1.line, g.$1.vehicleId, stop: s),
                 trailing: d.store.city.alerts ? _bell(context, s, g.$1) : null, // stop alerts: Athens only
               ),
@@ -303,16 +314,20 @@ class _StopPanelState extends State<StopPanel> {
                   ),
                 ]),
               ),
-            const SizedBox(height: 4),
-            if (estimate && groups.isNotEmpty)
-              Container(
-                margin: const EdgeInsets.only(top: 8),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                decoration: BoxDecoration(color: const Color(0xFFFFF0D1), borderRadius: BorderRadius.circular(14)),
-                child: Text(tx.stopEstimate,
-                    style: const TextStyle(fontSize: 13, height: 1.4, color: Color(0xFF3D2800))),
+            // A citybus.gr city whose buses send few or no positions (app#61): said before the times, so a
+            // timetable row is never read as a live bus.
+            if (serviceNote(d.store.city, tx) case final note?)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Icon(Icons.info_outline, size: 16, color: t.muted),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text(note, style: TextStyle(fontSize: 12.5, color: t.muted))),
+                ]),
               ),
-            if (groups.isEmpty)
+            const SizedBox(height: 4),
+            // A city whose buses send no position (app#61): no «no GPS bus» lines, the service note says it.
+            if (groups.isEmpty && d.store.city.service != Service.timetable)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 24),
                 child: Text(tx.stopNoBus, style: TextStyle(color: t.muted)),
@@ -338,7 +353,7 @@ class _StopPanelState extends State<StopPanel> {
                   LineBadge(m.line),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Text(tx.stopMissedRun(titleCase(m.headsign), m.t), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: t.muted)),
+                    child: Text(tx.stopMissedRun(titleCase(headsignTo(m.headsign).to), m.t), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: t.muted)),
                   ),
                   if (d.store.city.plan)
                     TextButton(
@@ -350,7 +365,7 @@ class _StopPanelState extends State<StopPanel> {
             if (planned.isNotEmpty) ...[
               Padding(
                 padding: const EdgeInsets.only(top: 16, bottom: 4),
-                child: Text(tx.stopPlanned, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.muted)),
+                child: Text(d.store.city.service == Service.timetable ? tx.stopPlannedTimetable : tx.stopPlanned, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.muted)),
               ),
               for (final (line, h, eta) in planned)
                 InkWell(
@@ -361,7 +376,7 @@ class _StopPanelState extends State<StopPanel> {
                       LineBadge(line),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: Text('→ ${titleCase(h)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: t.muted)),
+                        child: Text('→ ${titleCase(h)}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: t.muted)),
                       ),
                       const SizedBox(width: 8),
                       Text('~${mins(eta)} · ${clockIn(eta)}', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: t.muted)),
@@ -370,7 +385,7 @@ class _StopPanelState extends State<StopPanel> {
                 ),
               Text(tx.stopPlannedNote, style: TextStyle(fontSize: 12, color: t.muted)),
             ],
-            if (quiet.isNotEmpty) ...[
+            if (quiet.isNotEmpty && d.store.city.service != Service.timetable) ...[
               const SizedBox(height: 12),
               Text(tx.stopQuiet(quiet.join(', ')), style: TextStyle(fontSize: 13, color: t.muted)),
             ],

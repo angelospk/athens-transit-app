@@ -171,6 +171,7 @@
 		DE22CF7F20D913FABBC59279 /* StaseisWidgets.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StaseisWidgets.swift; sourceTree = "<group>"; };
 		E0EA2E299B3200FC10828E19 /* StopIndex.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StopIndex.swift; sourceTree = "<group>"; };
 		EB0BD0E523C335FDF7548175 /* el */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = el; path = el.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		F356C8D017514D47069453B9 /* Watch.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = Watch.xcconfig; sourceTree = "<group>"; };
 		FD8815D005B5E42329C96B35 /* en */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -268,6 +269,7 @@
 				B43E6CD5156753F566CB7F5E /* PrivacyInfo.xcprivacy */,
 				C0D2D3D8B9FC78BB04DF317C /* Info.plist */,
 				5DC0FAA35C401E859A7A3128 /* StaseisWatch.entitlements */,
+				F356C8D017514D47069453B9 /* Watch.xcconfig */,
 			);
 			name = Support;
 			path = Support;
@@ -639,20 +641,20 @@
 /* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
-		163DF6E09D3C3D8BBA0E6C50 /* InfoPlist.strings */ = {
-			isa = PBXVariantGroup;
-			children = (
-				EB0BD0E523C335FDF7548175 /* el */,
-				7A5983790AFA028599EFE937 /* en */,
-			);
-			name = InfoPlist.strings;
-			sourceTree = "<group>";
-		};
 		03ACF9FB4DBC7CACFE2860B3 /* InfoPlist.strings */ = {
 			isa = PBXVariantGroup;
 			children = (
 				12A78C544AC3D5A1E6AFEDE4 /* el */,
 				50163D1A1BD36DD4D6A89682 /* en */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+		163DF6E09D3C3D8BBA0E6C50 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				EB0BD0E523C335FDF7548175 /* el */,
+				7A5983790AFA028599EFE937 /* en */,
 			);
 			name = InfoPlist.strings;
 			sourceTree = "<group>";
@@ -779,7 +781,7 @@
 		};
 		2DA64DB5F9B639D871E756AA /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 7AFA3C8E1D35360C0083082E /* Release.xcconfig */;
+			baseConfigurationReference = F356C8D017514D47069453B9 /* Watch.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
@@ -859,7 +861,7 @@
 		};
 		688E54A85F5E019A594C35A1 /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 9740EEB21CF90195004384FC /* Debug.xcconfig */;
+			baseConfigurationReference = F356C8D017514D47069453B9 /* Watch.xcconfig */;
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CLANG_ENABLE_MODULES = YES;
@@ -1048,7 +1050,7 @@
 		};
 		BDA8ABD2DCDB0EF2C7DF4DD7 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 7AFA3C8E1D35360C0083082E /* Release.xcconfig */;
+			baseConfigurationReference = F356C8D017514D47069453B9 /* Watch.xcconfig */;
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CLANG_ENABLE_MODULES = YES;
@@ -1082,7 +1084,7 @@
 		};
 		C62D9684DB80D94546D2172B /* Profile */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 7AFA3C8E1D35360C0083082E /* Release.xcconfig */;
+			baseConfigurationReference = F356C8D017514D47069453B9 /* Watch.xcconfig */;
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CLANG_ENABLE_MODULES = YES;
@@ -1116,7 +1118,7 @@
 		};
 		D5811BDF5137B02462F735BA /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 9740EEB21CF90195004384FC /* Debug.xcconfig */;
+			baseConfigurationReference = F356C8D017514D47069453B9 /* Watch.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
@@ -1148,7 +1150,7 @@
 		};
 		DFD39C2FC06270E62E8AA50B /* Profile */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 7AFA3C8E1D35360C0083082E /* Release.xcconfig */;
+			baseConfigurationReference = F356C8D017514D47069453B9 /* Watch.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;

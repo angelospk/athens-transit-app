@@ -18,6 +18,7 @@ import '../core/leave.dart';
 import '../core/models.dart';
 import '../core/nearby.dart';
 import '../core/plan.dart';
+import '../core/plan_retry.dart';
 import '../core/route_steps.dart';
 import '../core/trip.dart' as tp;
 import '../core/athens_time.dart';
@@ -117,23 +118,26 @@ class _PlannerScreenState extends State<PlannerScreen> {
     } catch (_) {
       /* every line of the index counts */
     }
-    try {
-      final m = await api.metro();
-      if (mounted) {
-        setState(
-          () => _stations = [
-            for (final s in m['stations'] as List)
-              (
-                name: s['name'] as String,
-                lat: (s['lat'] as num).toDouble(),
-                lon: (s['lon'] as num).toDouble(),
-                lines: [for (final l in s['lines'] as List) l as String],
-              ),
-          ],
-        );
+    // metro.json holds Athens' metro, ISAP and tram only: another city plans with its buses.
+    if (api.city.rail) {
+      try {
+        final m = await api.metro();
+        if (mounted) {
+          setState(
+            () => _stations = [
+              for (final s in m['stations'] as List)
+                (
+                  name: s['name'] as String,
+                  lat: (s['lat'] as num).toDouble(),
+                  lon: (s['lon'] as num).toDouble(),
+                  lines: [for (final l in s['lines'] as List) l as String],
+                ),
+            ],
+          );
+        }
+      } catch (_) {
+        /* no metro suggestion */
       }
-    } catch (_) {
-      /* no metro suggestion */
     }
     if (mounted && _from == null) _here();
   }
@@ -153,6 +157,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
     final got = await showModalBottomSheet<_End>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true, // with the keyboard up the sheet reached under the status bar and the island
       showDragHandle: true,
       builder: (_) => _PlacePicker(ix: _ix, stations: _stations, from: from),
     );
@@ -164,6 +169,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
   Widget build(BuildContext context) {
     final t = context.tones;
     final from = _from, to = _to, ix = _ix;
+    final rail = Deps.of(context).api.city.rail; // a city with metro data (Athens)
     keepPageState(context, (from: from, to: to, at: _at, metro: _metro));
     return SafeArea(
       child: ListView(
@@ -209,13 +215,14 @@ class _PlannerScreenState extends State<PlannerScreen> {
                   if (got != null && mounted) setState(() => _at = got);
                 },
               ),
-              FilterChip(
-                avatar: const Icon(Icons.subway_outlined, size: 18),
-                label: Text(context.l10n.plannerWithMetro),
-                selected: _metro,
-                showCheckmark: false,
-                onSelected: (v) => setState(() => _metro = v),
-              ),
+              if (rail)
+                FilterChip(
+                  avatar: const Icon(Icons.subway_outlined, size: 18),
+                  label: Text(context.l10n.plannerWithMetro),
+                  selected: _metro,
+                  showCheckmark: false,
+                  onSelected: (v) => setState(() => _metro = v),
+                ),
             ],
           ),
           const SizedBox(height: 8),
@@ -241,7 +248,9 @@ class _PlannerScreenState extends State<PlannerScreen> {
               child: Text(
                 from == null
                     ? context.l10n.plannerPickFrom
-                    : context.l10n.plannerPickTo,
+                    : rail
+                    ? context.l10n.plannerPickTo
+                    : context.l10n.plannerPickToBus,
                 style: TextStyle(color: t.muted),
               ),
             ),
@@ -281,6 +290,8 @@ class _PlannerScreenState extends State<PlannerScreen> {
   // The backend's timed trips: asked once per pair of ends and time, not on every rebuild.
   Object? _timedKey;
   Future<PlanResponse?>? _timed;
+  int _planSeq = 0; // the request being waited for: an older one (same ends asked again) stops
+  bool _planBusy = false; // the planner did not answer: asking again in 30 s (core/plan_retry.dart)
 
   static Pt _centre(List<Pt> pts) =>
       (pts.map((p) => p.$1).reduce((a, b) => a + b) / pts.length, pts.map((p) => p.$2).reduce((a, b) => a + b) / pts.length);
@@ -291,6 +302,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
     final key = (from, to, _at, _at == null ? nowS ~/ 300 : 0);
     if (key == _timedKey) return _timed;
     _timedKey = key;
+    final seq = ++_planSeq; // a request still waiting for another key stops (also when this one asks nothing)
     int? after;
     if (_at case final at?) {
       // A later time of this service day (03:00 to 03:00 Athens time, as the backend plans): 01:00 asked
@@ -303,7 +315,17 @@ class _PlannerScreenState extends State<PlannerScreen> {
     }
     // Privacy (staseis.gr/privacy: the exact position never leaves the phone): both ends go as the middle of
     // their ~250 m grid cell (approxPoint, as a saved place), so «my location» is never sent exactly.
-    return _timed = Deps.of(context).api.plan(approxPoint(_centre(from.pts)), approxPoint(_centre(to.pts)), afterS: after);
+    final api = Deps.of(context).api, a = approxPoint(_centre(from.pts)), b = approxPoint(_centre(to.pts));
+    _planBusy = false;
+    // A busy planner or no network: asked again (the web does), the screen says so meanwhile. A newer key
+    // (other ends, the 5-minute refresh) or a closed screen drops the old request.
+    return _timed = planRetrying(
+      () => api.planTry(a, b, afterS: after),
+      onBusy: (busy) {
+        if (mounted && seq == _planSeq && busy != _planBusy) setState(() => _planBusy = busy);
+      },
+      cancelled: () => !mounted || seq != _planSeq,
+    );
   }
 
   // «Επόμενες διαδρομές»: each trip as «14:05 → 14:42 · 37′», its lines in order, the changes and the walk.
@@ -325,7 +347,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
               child: Row(children: [
                 const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
                 const SizedBox(width: 10),
-                Text(context.l10n.plannerTimedLoading, style: TextStyle(fontSize: 13, color: t.muted)),
+                Text(_planBusy ? context.l10n.plannerTimedBusy : context.l10n.plannerTimedLoading, style: TextStyle(fontSize: 13, color: t.muted)),
               ]),
             ),
             ...rest(false),
@@ -369,6 +391,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
           final steps = planSteps(it, r, ix);
           if (steps.isEmpty) return;
           openRoute(context, ix: ix, steps: steps, from: from, to: to, live: _at == null, stations: _stations,
+              draw: planDraw(it, r),
               timed: (depart: DateTime.fromMillisecondsSinceEpoch(it.departAt * 1000), arrive: DateTime.fromMillisecondsSinceEpoch(it.arriveAt * 1000)));
         },
         child: Padding(
@@ -438,7 +461,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
             if (!timed)
               Padding(
                 padding: const EdgeInsets.all(16),
-                child: Text(context.l10n.plannerNoBus, style: TextStyle(color: t.muted)),
+                child: Text(Deps.of(context).api.city.rail ? context.l10n.plannerNoBus : context.l10n.plannerNoBusOnly, style: TextStyle(color: t.muted)),
               ),
           ];
         }
@@ -753,6 +776,7 @@ Future<SavedPlace?> askPlace(BuildContext context, String name) async {
   final got = await showModalBottomSheet<_End>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true, // with the keyboard up the sheet reached under the status bar and the island
     showDragHandle: true,
     builder: (_) => _PlacePicker(ix: ix, stations: const [], from: false, home: true, name: name),
   );
@@ -850,6 +874,7 @@ class _PlacePickerState extends State<_PlacePicker> {
             ),
             Expanded(
               child: ListView(
+                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag, // a scroll shows the rest of the list
                 children: [
                   if (widget.home)
                     Padding(

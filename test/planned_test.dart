@@ -93,6 +93,13 @@ void main() {
     expect(etas, [800, 1700]);
   });
 
+  test('a city whose buses send no position (app#61): a started run shows until it is at the stop', () {
+    // 09:50 + 500 s = 09:58:20: past the stop by 100 s, so gone (a run is kept until a minute past the stop).
+    expect(plannedEtas(['09:50', '10:05'], st, 'v1', 1, 36000, byStop: true), [800]);
+    expect(plannedEtas(['09:55', '10:05'], st, 'v1', 1, 36000, byStop: true), [200, 800]); // 09:55 + 500 s = in 200 s
+    expect(plannedEtas(['09:55', '10:05'], st, 'v1', 1, 36000), [800], reason: 'elsewhere a started run is a live bus');
+  });
+
   test('runs before the last live bus of the direction are its own, not shown twice', () {
     expect(plannedEtas(['10:05', '10:20'], st, 'v1', 1, 36000, afterS: 900), [1700]);
     expect(plannedEtas(['10:05', '10:20'], st, 'v1', 1, 36000, afterS: 700), [1700], reason: '800 is within 2′ of the live bus at 700');

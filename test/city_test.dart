@@ -18,7 +18,7 @@ const _thessStop = FavStop(name: 'ΚΑΜΑΡΑ', lat: 40.632, lon: 22.951, lines
 
 void main() {
   test('the cities: Athens as before; Thessaloniki on its own backend, buses only', () {
-    expect(City.values, [City.athens, City.thessaloniki]);
+    expect(City.values.take(2), [City.athens, City.thessaloniki]); // then the citybus.gr cities (citybus_test.dart)
     expect(City.byId('thessaloniki'), City.thessaloniki);
     expect(City.byId('patra'), City.athens); // a city this version does not know
     expect(City.byId(null), City.athens);
@@ -43,10 +43,11 @@ void main() {
     expect(City.athens.box, (s: 37.5, w: 22.9, n: 38.5, e: 24.5));
     expect(City.thessaloniki.box, (s: 40.3, w: 22.6, n: 41.0, e: 23.4));
 
-    // What only Athens has: metro/tram/rail, «Δημοτικά», the planner, stop alerts, the statistics.
-    for (final c in City.values) {
+    // What only Athens has: metro/tram/rail and «Δημοτικά». The planner, the stop alerts and the statistics are
+    // in both (the backend plans Thessaloniki since staseis-rt#197; it records its own days: stats/v1/thessaloniki).
+    for (final c in [City.athens, City.thessaloniki]) {
       final a = c == City.athens;
-      expect([c.rail, c.muni, c.plan, c.alerts, c.stats], [a, a, a, a, a], reason: c.name);
+      expect([c.rail, c.muni, c.plan, c.alerts, c.stats], [a, a, true, true, true], reason: c.name);
     }
   });
 
@@ -71,6 +72,30 @@ void main() {
       'https://staseis.gr/trips-thessaloniki.json',
     ]);
     expect(Api(client: MockClient((_) async => http.Response('', 500))).city, City.athens);
+  });
+
+  test('the statistics are each city\'s own folder of the stats branch (the web\'s STATS_DIRS)', () async {
+    const base = 'https://raw.githubusercontent.com/angelospk/staseis-rt/stats/v1';
+    expect(statsBaseOf(City.athens), base);
+    expect(statsBaseOf(City.thessaloniki), '$base/thessaloniki');
+
+    final asked = <String>[];
+    Api api(City c) => Api(
+          city: c,
+          client: MockClient((r) async {
+            asked.add(r.url.toString());
+            return http.Response('{}', 404, headers: {'content-type': 'application/json'});
+          }),
+          cache: DiskCache(dir: Directory.systemTemp.createTempSync()),
+        );
+    await api(City.thessaloniki).stats().then((_) {}, onError: (_) {});
+    await api(City.thessaloniki).storedDays().then((_) {}, onError: (_) {});
+    await api(City.thessaloniki).qualityDay();
+    await api(City.athens).stats().then((_) {}, onError: (_) {});
+    expect(asked.take(2), ['$base/thessaloniki/latest.json', '$base/thessaloniki/index.json']);
+    expect(asked.where((u) => u.contains('/thessaloniki/days/')), isNotEmpty);
+    expect(asked.where((u) => u.startsWith('$base/thessaloniki/') || u == '$base/latest.json').length, asked.length);
+    expect(asked.last, '$base/latest.json');
   });
 
   test('one disk cache, two cities: a city never reads the other\'s saved files', () async {
@@ -147,7 +172,8 @@ void main() {
   test('a location is kept in any city the app knows, not only in Attica (app#21)', () {
     expect(inAnyCity(37.9755, 23.7348), isTrue); // Syntagma
     expect(inAnyCity(40.6401, 22.9444), isTrue); // Thessaloniki, Aristotelous
-    expect(inAnyCity(39.6650, 20.8537), isFalse); // Ioannina: no city here
+    expect(inAnyCity(39.6650, 20.8537), isTrue); // Ioannina: a citybus.gr city since app#61
+    expect(inAnyCity(38.83, 20.70), isFalse); // Lefkada: no city here
     expect(inAnyCity(37.4219, -122.084), isFalse); // the emulator's default
   });
 }

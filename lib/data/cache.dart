@@ -35,6 +35,27 @@ class DiskCache {
     } catch (_) {/* nothing to clear */}
   }
 
+  Future<void> remove(String key) async {
+    try {
+      await (await _file(key)).delete();
+    } catch (_) {/* not there */}
+  }
+
+  /// Every saved key starting with [prefix].
+  Future<List<String>> keys(String prefix) async {
+    final out = <String>[];
+    try {
+      final d = (await _file('_')).parent;
+      await for (final f in d.list()) {
+        final name = f.uri.pathSegments.last;
+        if (!name.endsWith('.json')) continue;
+        final k = Uri.decodeComponent(name.substring(0, name.length - 5));
+        if (k.startsWith(prefix)) out.add(k);
+      }
+    } catch (_) {/* no directory: nothing saved */}
+    return out;
+  }
+
   Future<void> write(String key, Object? json) async {
     final f = await _file(key);
     // Own temp name per write: the UI and the alert service isolates may write the same key.
