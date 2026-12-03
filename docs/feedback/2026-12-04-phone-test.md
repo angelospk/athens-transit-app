@@ -35,3 +35,36 @@ Raw notes from the #64 run. Not yet issues; becomes issues and mockups when the 
 - «Χανιόπορτα στάση λεωφορείων 12 · 3′» and «από Χανιόπορτα»: two items, unclear what each is.
   Needs a screenshot.
 - Widgets: Harold was checking them.
+
+## Second batch (same day)
+
+### Goal: one app in every city
+Harold: no city may have its own menu. Every city gets what Athens has: widgets, alerts, updates
+(«Ενημερώσεις»), statistics, planner. Today `lib/ui/menu.dart` hides per city: planner (`city.plan`),
+«Ενημερώσεις» (Athens only), «Ειδοποιήσεις» (`city.alerts`), «Widgets» (Athens only), «Στατιστικά»
+(`city.stats`). Thessaloniki already has the quality pill with the mean wait.
+
+### Lines in the citybus cities
+- Heraklion 50 «ΣΧΟΛΙΚΟ»: 13 patterns (school runs bundled as one line).
+- Heraklion 31 «Ι.Κ.Α.»: 3 patterns, all direction 1, to ΙΚΑ from Αεροδρόμιο, Λιμάνι, Καλλιθέα. The
+  card shows «Όλες» and «ΙΚΑ». Same shape as the 12: lines named by destination, many origins.
+- Live levels: in Heraklion all buses are blue, only faded when old. Rings and halos need the
+  backend's `lv`, which the citybus backend does not send (check).
+- Line 27 speeds sheet: a green block at the bottom instead of a chart (screenshot pending).
+- The web draws headway things (the station between two stops); the app does not.
+
+### Stops
+- Wants the bell back on every stop row, to set an alert for a line from the stop (since #58 the
+  bell only marks a set alert; `lib/ui/stop_screen.dart` `_bell`).
+- «Πώς πάω εκεί» / «Ταξίδι από εδώ» on the stop: came from a PR, maybe not needed for everyone.
+
+### Search
+- Tapping search flashes the map, as if it renders again.
+- After results show, hard to get back to the map; back exits to the home screen.
+
+### Planner
+- Too much text. Are the times estimates or live? Does the user really catch the change?
+- 55Β: «no buses coming now». «Πού κατεβαίνω» fails when the bus has not started: «tap the bus above».
+- Study the planners of the big apps and move closer to them. The bottom button follows the whole
+  trip, not one bus (#60), and works offline.
+- Screenshot pending (a planner screen that breaks).
