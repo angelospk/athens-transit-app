@@ -221,6 +221,15 @@ String clockAt(int s) {
   return '${two(w.hour)}:${two(w.minute)}:${two(w.second)}';
 }
 
+// "14:32" the Athens clock of Unix time [s]; "3/12 14:32" when its Athens day is not [nowS]'s.
+String dataClock(int s, int nowS) {
+  final w = athensWall(DateTime.fromMillisecondsSinceEpoch(s * 1000, isUtc: true));
+  String two(int n) => n.toString().padLeft(2, '0');
+  final hm = '${two(w.hour)}:${two(w.minute)}';
+  final sameDay = athensDay(DateTime.fromMillisecondsSinceEpoch(s * 1000, isUtc: true)) == athensDay(DateTime.fromMillisecondsSinceEpoch(nowS * 1000, isUtc: true));
+  return sameDay ? hm : '${w.day}/${w.month} $hm';
+}
+
 // "8″" under a minute, "4′" after.
 String ago(int s) => s < 60 ? '$s″' : '${s ~/ 60}′';
 
@@ -385,7 +394,7 @@ class LiveNote extends StatelessWidget {
         final at = live.lastOkAt;
         final l = context.l10n;
         if (live.isOffline) {
-          final when = at == null ? '' : ' · ${l.widgetsLastData(mins(live.nowS - at))}';
+          final when = at == null ? '' : ' · ${l.widgetsLastData(dataClock(at, live.nowS))}';
           // No Flexible: the note often sits in a Row beside an Expanded, where its width is unbounded.
           return Row(mainAxisSize: MainAxisSize.min, children: [Dot(t.late), const SizedBox(width: 6), Text('${l.widgetsOffline}$when', style: TextStyle(fontSize: 12, color: t.muted))]);
         }

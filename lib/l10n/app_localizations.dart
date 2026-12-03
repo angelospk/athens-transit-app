@@ -3523,11 +3523,11 @@ abstract class AppLocalizations {
   /// **'Χωρίς σύνδεση'**
   String get widgetsOffline;
 
-  /// After «Offline ·»; ago: «5′».
+  /// After «Offline ·»; when: the Athens clock of the last data, «14:32», or «3/12 14:32» when it is not from today.
   ///
   /// In el, this message translates to:
-  /// **'τελευταία δεδομένα πριν {ago}'**
-  String widgetsLastData(String ago);
+  /// **'δεδομένα {when}'**
+  String widgetsLastData(String when);
 
   /// Live data, before the first update time is known.
   ///

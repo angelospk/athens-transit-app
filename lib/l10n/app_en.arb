@@ -570,7 +570,7 @@
   "widgetsThen": "then {times}",
   "widgetsReturn": "{headsign} (return)",
   "widgetsOffline": "Offline",
-  "widgetsLastData": "last data {ago} ago",
+  "widgetsLastData": "data from {when}",
   "widgetsLiveNote": "Live",
   "widgetsUpdatedAt": "Last updated {time}",
   "widgetsLineTooltip": "Line {line}",

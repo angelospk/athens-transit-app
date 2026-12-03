@@ -2118,11 +2118,11 @@
     }
   },
   "widgetsOffline": "Χωρίς σύνδεση",
-  "widgetsLastData": "τελευταία δεδομένα πριν {ago}",
+  "widgetsLastData": "δεδομένα {when}",
   "@widgetsLastData": {
-    "description": "After «Offline ·»; ago: «5′».",
+    "description": "After «Offline ·»; when: the Athens clock of the last data, «14:32», or «3/12 14:32» when it is not from today.",
     "placeholders": {
-      "ago": {
+      "when": {
         "type": "String"
       }
     }

@@ -2235,8 +2235,8 @@ class AppLocalizationsEl extends AppLocalizations {
   String get widgetsOffline => 'Χωρίς σύνδεση';
 
   @override
-  String widgetsLastData(String ago) {
-    return 'τελευταία δεδομένα πριν $ago';
+  String widgetsLastData(String when) {
+    return 'δεδομένα $when';
   }
 
   @override

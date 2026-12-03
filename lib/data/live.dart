@@ -76,7 +76,7 @@ class LiveHub extends ChangeNotifier {
 
   bool get isOffline => _watched.isNotEmpty && offline.containsAll(_watched);
 
-  int get nowS => DateTime.now().millisecondsSinceEpoch ~/ 1000;
+  int get nowS => _clockMs() ~/ 1000;
 
   void watch(Iterable<String> lines) {
     _recount ??= Timer.periodic(const Duration(seconds: 10), (_) {

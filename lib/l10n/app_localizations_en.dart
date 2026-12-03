@@ -2238,8 +2238,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get widgetsOffline => 'Offline';
 
   @override
-  String widgetsLastData(String ago) {
-    return 'last data $ago ago';
+  String widgetsLastData(String when) {
+    return 'data from $when';
   }
 
   @override
