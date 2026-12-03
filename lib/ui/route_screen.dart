@@ -179,7 +179,7 @@ class _StepTile extends StatelessWidget {
     final Widget mark = switch (s.kind) {
       StepKind.walk => Icon(Icons.directions_walk, color: t.muted),
       StepKind.bus => LineBadge(s.line!),
-      StepKind.metro => Icon(s.line!.startsWith('T') ? Icons.tram_outlined : Icons.subway_outlined),
+      StepKind.metro => Icon(s.suburban ? Icons.train_outlined : s.line!.startsWith('T') ? Icons.tram_outlined : Icons.subway_outlined),
     };
     final String title;
     final List<String> lines;
@@ -195,7 +195,7 @@ class _StepTile extends StatelessWidget {
           if (s.wait > 0) change ? context.l10n.routeChangeWait(s.wait) : context.l10n.routeStopWait(s.wait),
         ];
       case StepKind.metro:
-        title = '${s.line!.startsWith('T') ? context.l10n.commonTram : context.l10n.commonMetro} ${s.line}: ${titleCase(s.from)} → ${titleCase(s.to)}';
+        title = '${s.suburban ? context.l10n.commonSuburban : s.line!.startsWith('T') ? context.l10n.commonTram : context.l10n.commonMetro} ${s.line}: ${titleCase(s.from)} → ${titleCase(s.to)}';
         lines = [
           if (!timed) context.l10n.routeTrainEvery(s.wait),
           if (timed && s.stops > 0) context.l10n.stopsCount(s.stops),

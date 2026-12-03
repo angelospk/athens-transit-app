@@ -23,6 +23,7 @@ class RouteStep {
   final int? i, j; // board and get-off index in the variant's stops
   final int stops, min; // stops on the bus; estimated minutes on the way
   final int wait; // minutes waiting before this step (a change, the metro)
+  final bool suburban; // a metro-kind step on the Προαστιακός (suburban rail), not the metro or the tram
   const RouteStep({
     required this.kind,
     this.line,
@@ -37,6 +38,7 @@ class RouteStep {
     this.stops = 0,
     required this.min,
     this.wait = 0,
+    this.suburban = false,
   });
 }
 
