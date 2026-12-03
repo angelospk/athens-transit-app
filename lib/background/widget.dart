@@ -1,5 +1,5 @@
-// Screen 11 · Widget "Η στάση μου": the first saved stop for this time of day (home in the morning,
-// work after 15:00) and its lines' next arrivals, saved as clock times. The native widget
+// Screen 11 · Widget "Η στάση μου": the first saved stop of the open city for this time of day (home in the
+// morning, work after 15:00) and its lines' next arrivals, saved as clock times. The native widget
 // (StopWidgetProvider.kt) redraws once a minute for the next half hour and counts down by itself.
 
 import 'dart:convert';
@@ -7,7 +7,6 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:home_widget/home_widget.dart';
 
-import '../core/city.dart';
 import '../core/go_home.dart';
 import '../data/live.dart';
 import '../data/store.dart';
@@ -22,15 +21,19 @@ int _lastPush = 0;
 bool get _widgets => defaultTargetPlatform == TargetPlatform.android;
 
 Future<void> pushWidget(AppStore store, LiveHub live, {bool force = false}) async {
-  if (!_widgets || store.city != City.athens) return; // the widget shows Athens's stops (alerts are Athens only)
+  if (!_widgets) return;
   final now = live.nowS;
   if (!force && now - _lastPush < 60) return;
   _lastPush = now;
   try {
     final favs = store.favsByTime(DateTime.now().toUtc());
     if (favs.isEmpty) {
+      // There is one widget for all the cities: it shows the stop of the city the app was last open in. A city
+      // without stops leaves another city's stop alone; only the city that owns it takes it away.
+      final owner = await HomeWidget.getWidgetData<String>('w_city');
+      if (owner != null && owner != store.city.id) return;
       // Back to the layout's own text.
-      for (final k in ['w_title', 'w_sub', 'w_rows', 'w_at']) {
+      for (final k in ['w_title', 'w_sub', 'w_rows', 'w_at', 'w_city']) {
         await HomeWidget.saveWidgetData<String>(k, null);
       }
       await HomeWidget.updateWidget(androidName: _provider);
@@ -54,6 +57,7 @@ Future<void> pushWidget(AppStore store, LiveHub live, {bool force = false}) asyn
     await HomeWidget.saveWidgetData('w_sub', rows.isEmpty ? l10n.homeWidgetNoBus(place) : place);
     await HomeWidget.saveWidgetData('w_rows', jsonEncode(rows));
     await HomeWidget.saveWidgetData('w_at', now);
+    await HomeWidget.saveWidgetData('w_city', store.city.id);
     await HomeWidget.updateWidget(androidName: _provider);
     await HomeWidget.scheduleWidgetUpdates(
       [for (var m = 1; m <= 30; m++) DateTime.now().add(Duration(minutes: m))],

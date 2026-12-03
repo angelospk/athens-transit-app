@@ -17,7 +17,7 @@ void main() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
           const MethodChannel('home_widget'), (c) async {
         seen.add(c.method);
-        return true;
+        return c.method == 'getWidgetData' ? null : true; // nothing saved yet
       });
       SharedPreferences.setMockInitialValues({});
       final store = AppStore(await SharedPreferences.getInstance());
