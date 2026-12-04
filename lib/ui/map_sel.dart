@@ -11,6 +11,8 @@ import '../l10n/l10n.dart';
 import 'favs_screen.dart';
 import 'planner_screen.dart';
 import 'stop_screen.dart';
+import 'search.dart' show closeSearchIfOpen;
+import 'stopfix_bar.dart' show stopFix;
 import 'widgets.dart' show titleCase;
 
 sealed class MapSel {
@@ -122,6 +124,15 @@ String backLabel() {
 
 /// The phone's back button leaves the app only from here: nothing open on the map, «Κοντά σου».
 bool atHome() => mapSel.value == null && homeTab.value == 0;
+
+/// The phone's back button, one step at a time: the open menu (it covers the rest), then the search, then the
+/// stop fix, then the sheet (see [mapBack]).
+void phoneBack(ScaffoldState? menu) {
+  if (menu != null && menu.isDrawerOpen) return menu.closeDrawer();
+  if (closeSearchIfOpen()) return; // back to the map as it was
+  if (stopFix.value != null) return stopFix.value = null;
+  mapBack();
+}
 
 void mapBack() {
   if (mapSel.value == null) {

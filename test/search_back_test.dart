@@ -7,6 +7,7 @@ import 'package:athens_transit/data/api.dart';
 import 'package:athens_transit/data/cache.dart';
 import 'package:athens_transit/data/live.dart';
 import 'package:athens_transit/data/store.dart';
+import 'package:athens_transit/ui/map_sel.dart';
 import 'package:athens_transit/ui/search.dart';
 import 'package:athens_transit/ui/theme.dart';
 import 'package:athens_transit/ui/widgets.dart';
@@ -16,7 +17,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-Future<void> _pump(WidgetTester t) async {
+Future<void> _pump(WidgetTester t, {Widget? drawer}) async {
   SharedPreferences.setMockInitialValues({});
   final prefs = await SharedPreferences.getInstance();
   final client = MockClient((r) async {
@@ -34,6 +35,7 @@ Future<void> _pump(WidgetTester t) async {
     child: MaterialApp(
       theme: buildTheme(Brightness.light),
       home: Scaffold(
+        drawer: drawer,
         body: SafeArea(child: Column(children: [SearchField(ix: null, leading: IconButton(icon: const Icon(Icons.menu), onPressed: () {}))])),
       ),
     ),
@@ -90,6 +92,30 @@ void main() {
     expect(find.text('Συνταγμα - Πειραιας'), findsNothing);
     expect(_focused(), isFalse);
     expect(find.byIcon(Icons.menu), findsOneWidget);
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 500)));
+  });
+
+  testWidgets('back closes the open menu before the search behind it, then the search', (t) async {
+    await _pump(t, drawer: const Drawer(child: Text('ΜΕΝΟΥ')));
+    await t.tap(find.byType(TextField));
+    await t.enterText(find.byType(TextField), '040');
+    await t.pump();
+    expect(searchOpen.value, isTrue);
+    final scaffold = t.state<ScaffoldState>(find.byType(Scaffold));
+    scaffold.openDrawer();
+    await t.pumpAndSettle();
+    expect(scaffold.isDrawerOpen, isTrue);
+
+    phoneBack(scaffold); // 1: the menu goes, the search stays
+    await t.pumpAndSettle();
+    expect(scaffold.isDrawerOpen, isFalse);
+    expect(searchOpen.value, isTrue);
+    expect(find.text('Συνταγμα - Πειραιας'), findsOneWidget);
+
+    phoneBack(scaffold); // 2: the search
+    await t.pump();
+    expect(searchOpen.value, isFalse);
+    expect(find.text('Συνταγμα - Πειραιας'), findsNothing);
     await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 500)));
   });
 }

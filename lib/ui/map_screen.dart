@@ -1071,7 +1071,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     _styleFor = style;
     final start = _me != null && _inCity(_me!) ? _me! : d.api.city.centre;
     final sel = mapSel.value;
-    // Back closes the search, pops one sheet level, then «Αγαπημένα» goes to «Κοντά σου»; only from there it
+    // Back closes the menu, the search, pops one sheet level, then «Αγαπημένα» goes to «Κοντά σου»; only from there it
     // leaves the app.
     return ListenableBuilder(
       listenable: Listenable.merge([homeTab, searchOpen]),
@@ -1079,11 +1079,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         canPop: atHome() && !searchOpen.value,
         onPopInvokedWithResult: (popped, _) {
           if (popped) return;
-          if (closeSearchIfOpen()) return; // an open search first: back to the map as it was
-          if (stopFix.value != null) return stopFix.value = null; // back leaves the fix first
-          final menu = Scaffold.maybeOf(context);
-          if (menu != null && menu.isDrawerOpen) return menu.closeDrawer(); // back closes the menu first
-          mapBack();
+          phoneBack(Scaffold.maybeOf(context));
         },
         child: child!,
       ),
