@@ -1985,6 +1985,36 @@
     }
   },
   "statsNoDelayNote": "Καθυστέρηση ανά δρομολόγιο δεν καταγράφεται ακόμη· εδώ μετράνε τα χαμένα δρομολόγια και η ταχύτητα.",
+  "statsStartDelayTitle": "Καθυστέρηση στην αφετηρία",
+  "statsStartDelayRow": "μέση {mean}′ · 9 στις 10 κάτω από {p90}′",
+  "@statsStartDelayRow": {
+    "description": "A line's start delay: the mean as formatted text («4,2»), and the minutes 9 in 10 runs stayed under.",
+    "placeholders": {
+      "mean": {
+        "type": "String"
+      },
+      "p90": {
+        "type": "int"
+      }
+    }
+  },
+  "statsStartDelayRuns": "{count} αναχ.",
+  "@statsStartDelayRuns": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statsStartDelayNone": "Καμία γραμμή με αρκετές μετρημένες αναχωρήσεις ακόμη.",
+  "statsStartDelayNote": "Λεπτά που έφυγε το λεωφορείο από την αφετηρία μετά την ώρα του ημερήσιου προγράμματος (μείον: νωρίτερα). Μετράνε μόνο αναχωρήσεις που είδαμε να ξεκινούν και γραμμές με τουλάχιστον {min} αναχωρήσεις.",
+  "@statsStartDelayNote": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
   "statsTrend": "{speed} χλμ/ώ (συνήθως {usual})",
   "@statsTrend": {
     "placeholders": {

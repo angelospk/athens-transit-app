@@ -213,9 +213,24 @@ class _StatsScreenState extends State<StatsScreen> {
       const SizedBox(height: 10),
       Text(l.statsSlowest, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: t.muted)),
       for (final x in w.slow) row(x.line, l.statsKmh(_kmh(l, x.kmh)), l.statsHours(x.hours)),
+      const SizedBox(height: 10),
+      ..._startDelay(t, last, row),
+    ];
+  }
+
+  // The lines that left their first stop latest, over the same days. Only when some day has start_delay; else
+  // one quiet line says the delay is not recorded (citybus.gr cities, days before the backend measured it).
+  List<Widget> _startDelay(Tones t, List<DayStats> last, Widget Function(String, String, String) row) {
+    final l = context.l10n;
+    final d = slowStarts(last);
+    if (d.days == 0) return [Text(l.statsNoDelayNote, style: TextStyle(fontSize: 12, color: t.muted))];
+    String mins(double s) => '${s < 0 ? '−' : ''}${_kmh(l, s.abs() / 60)}'; // one decimal, as the speeds
+    return [
+      Text(l.statsStartDelayTitle, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: t.muted)),
+      if (d.rows.isEmpty) Text(l.statsStartDelayNone, style: TextStyle(color: t.muted)),
+      for (final x in d.rows) row(x.line, l.statsStartDelayRow(mins(x.meanS), x.p90Min), l.statsStartDelayRuns(x.runs)),
       const SizedBox(height: 4),
-      Text(l.statsNoDelayNote,
-          style: TextStyle(fontSize: 12, color: t.muted)),
+      Text(l.statsStartDelayNote(minDelayRuns), style: TextStyle(fontSize: 12, color: t.muted)),
     ];
   }
 

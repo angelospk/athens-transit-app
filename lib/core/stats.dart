@@ -61,6 +61,42 @@ class TripStats {
   final List<TripLine> byLine;
 }
 
+/// How late a line's runs of the daily schedule left their first stop on one day (docs/API.md "Start delays").
+/// [minutes]: `[floor(delay / 60), runs]` pairs, so several days add up.
+class LineDelay {
+  const LineDelay(this.line, this.runs, this.sumS, this.minutes);
+  final String line;
+  final int runs, sumS;
+  final List<(int, int)> minutes;
+}
+
+bool _isInt(Object? v) => v is int;
+
+/// The well-formed lines of a day's `start_delay`; none when the day has no such field. A line whose histogram
+/// does not add up to its runs is dropped (its p90 would be made up), as on the web.
+List<LineDelay> _delayLines(Object? j) {
+  final by = j is Map ? j['by_line'] : null;
+  if (by is! List) return const [];
+  final out = <LineDelay>[];
+  for (final l in by) {
+    if (l is! Map || l['line'] is! String) continue;
+    final runs = l['runs'], sum = l['sum_s'], mins = l['minutes'];
+    if (!_isInt(runs) || runs <= 0 || !_isInt(sum) || mins is! List) continue;
+    final pairs = <(int, int)>[];
+    var ok = true;
+    for (final m in mins) {
+      if (m is List && m.length >= 2 && _isInt(m[0]) && _isInt(m[1]) && m[1] >= 0) {
+        pairs.add((m[0] as int, m[1] as int));
+      } else {
+        ok = false;
+        break;
+      }
+    }
+    if (ok && pairs.fold(0, (s, p) => s + p.$2) == runs) out.add(LineDelay(l['line'] as String, runs, sum, pairs));
+  }
+  return out;
+}
+
 class DayStats {
   DayStats.fromJson(Map<String, dynamic> j)
       : date = j['date'] as String,
@@ -73,12 +109,14 @@ class DayStats {
         lines = _i(j['lines']),
         hours = [for (final h in _list(j['hours'])) HourStats.fromJson(h)],
         byLine = [for (final l in _list(j['by_line'])) LineStats.fromJson(l)],
-        trips = j['trips'] == null ? null : TripStats.fromJson(j['trips'] as Map<String, dynamic>);
+        trips = j['trips'] == null ? null : TripStats.fromJson(j['trips'] as Map<String, dynamic>),
+        startDelay = _delayLines(j['start_delay']);
   final String date, tz;
   final int generatedAt, firstFix, lastFix, fixes, vehicles, lines;
   final List<HourStats> hours;
   final List<LineStats> byLine;
   final TripStats? trips;
+  final List<LineDelay> startDelay; // empty on a day without the field (days before the backend measured it, citybus.gr cities)
 
   // Pooled: all metres over all seconds, never a mean of hourly means.
   double? get kmh {
@@ -208,7 +246,55 @@ WorstOver worstOver(List<DayStats> days, {int n = 5}) {
   return (missed: worst.take(n).toList(), slow: slow.take(n).toList(), expiredDays: expired);
 }
 
-typedef HourBand = ({int h, double? kmh, double? min, double? max, int n});
+const minDelayRuns = 20; // measured runs in the period before a line is ranked by start delay
+
+typedef SlowStart = ({String line, int runs, double meanS, int p90Min});
+
+// The lines whose runs left latest on average over [days] (the web's slowLines, athens-transit-map#32). Mean =
+// sum of sum_s / sum of runs. p90Min: 9 in 10 runs left less than this many minutes late, read from the days'
+// minute histograms added up (the first minute whose running total reaches ceil(0.9 * runs), plus 1). Days
+// without the field are skipped; `days` counts the ones with it. Ties: higher p90, then line id.
+({List<SlowStart> rows, int days, int runs, int eligible}) slowStarts(List<DayStats> days, {int n = 5, int minRuns = minDelayRuns}) {
+  final runs = <String, int>{}, sums = <String, int>{};
+  final hist = <String, Map<int, int>>{};
+  var measured = 0, total = 0;
+  for (final d in days) {
+    if (d.startDelay.isEmpty) continue;
+    measured++;
+    for (final l in d.startDelay) {
+      runs[l.line] = (runs[l.line] ?? 0) + l.runs;
+      sums[l.line] = (sums[l.line] ?? 0) + l.sumS;
+      total += l.runs;
+      final h = hist[l.line] ??= {};
+      for (final (m, k) in l.minutes) {
+        h[m] = (h[m] ?? 0) + k;
+      }
+    }
+  }
+  final all = <SlowStart>[];
+  for (final e in runs.entries) {
+    if (e.value < minRuns) continue;
+    final need = (0.9 * e.value).ceil();
+    var seen = 0, p90 = 0;
+    for (final m in (hist[e.key]!.keys.toList()..sort())) {
+      seen += hist[e.key]![m]!;
+      if (seen >= need) {
+        p90 = m + 1;
+        break;
+      }
+    }
+    all.add((line: e.key, runs: e.value, meanS: sums[e.key]! / e.value, p90Min: p90));
+  }
+  all.sort((a, b) {
+    final c = b.meanS.compareTo(a.meanS);
+    if (c != 0) return c;
+    final p = b.p90Min.compareTo(a.p90Min);
+    return p != 0 ? p : a.line.compareTo(b.line);
+  });
+  return (rows: all.take(n).toList(), days: measured, runs: total, eligible: all.length);
+}
+
+typedef HourBand =({int h, double? kmh, double? min, double? max, int n});
 
 // Per local hour: pooled km/h over the days, the slowest and fastest day, and the days with a speed.
 List<HourBand> hourBand(List<DayStats> days) => [

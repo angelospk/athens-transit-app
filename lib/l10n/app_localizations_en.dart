@@ -2134,6 +2134,27 @@ class AppLocalizationsEn extends AppLocalizations {
       'Delays per trip aren’t recorded yet, so this counts missed trips and speed.';
 
   @override
+  String get statsStartDelayTitle => 'Start delay';
+
+  @override
+  String statsStartDelayRow(String mean, int p90) {
+    return 'mean $mean′ · 9 in 10 under $p90′';
+  }
+
+  @override
+  String statsStartDelayRuns(int count) {
+    return '$count runs';
+  }
+
+  @override
+  String get statsStartDelayNone => 'No line has enough measured runs yet.';
+
+  @override
+  String statsStartDelayNote(int min) {
+    return 'Minutes the bus left its first stop after the time in the daily schedule (minus: earlier). Only runs we saw start count, and only lines with at least $min runs.';
+  }
+
+  @override
   String statsTrend(String speed, String usual) {
     return '$speed km/h (usually $usual)';
   }

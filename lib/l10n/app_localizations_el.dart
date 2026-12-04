@@ -2143,6 +2143,28 @@ class AppLocalizationsEl extends AppLocalizations {
       'Καθυστέρηση ανά δρομολόγιο δεν καταγράφεται ακόμη· εδώ μετράνε τα χαμένα δρομολόγια και η ταχύτητα.';
 
   @override
+  String get statsStartDelayTitle => 'Καθυστέρηση στην αφετηρία';
+
+  @override
+  String statsStartDelayRow(String mean, int p90) {
+    return 'μέση $mean′ · 9 στις 10 κάτω από $p90′';
+  }
+
+  @override
+  String statsStartDelayRuns(int count) {
+    return '$count αναχ.';
+  }
+
+  @override
+  String get statsStartDelayNone =>
+      'Καμία γραμμή με αρκετές μετρημένες αναχωρήσεις ακόμη.';
+
+  @override
+  String statsStartDelayNote(int min) {
+    return 'Λεπτά που έφυγε το λεωφορείο από την αφετηρία μετά την ώρα του ημερήσιου προγράμματος (μείον: νωρίτερα). Μετράνε μόνο αναχωρήσεις που είδαμε να ξεκινούν και γραμμές με τουλάχιστον $min αναχωρήσεις.';
+  }
+
+  @override
   String statsTrend(String speed, String usual) {
     return '$speed χλμ/ώ (συνήθως $usual)';
   }

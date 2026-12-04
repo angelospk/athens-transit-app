@@ -227,6 +227,76 @@ void main() {
     });
   });
 
+  group('slowStarts (start_delay, as the web ranks it)', () {
+    Map<String, dynamic> dl(String line, int runs, int sum, List<List<int>> minutes) =>
+        {'line': line, 'runs': runs, 'mean_s': 0, 'p90_s': 0, 'sum_s': sum, 'minutes': minutes};
+    DayStats withDelay(String date, List<Map<String, dynamic>>? lines) => DayStats.fromJson({
+          ..._file(date: date, fixes: 1, first: t0, last: t24),
+          if (lines != null) 'start_delay': {'runs': 0, 'by_line': lines},
+        });
+
+    // Two hand-made days. A: 10 runs (mean 98 s) + 12 runs (mean 430 s). B: 25 runs on day 1 only. C: 19 runs.
+    // A day 1: 6 runs in minute 0 (30 s each) + 4 in minute 3 (200 s each) = 980 s.
+    // A day 2: 4 runs in minute 0 (30 s) + 8 in minute 10 (630 s) = 5160 s.
+    final d1 = withDelay('2026-10-01', [
+      dl('A', 10, 980, [[0, 6], [3, 4]]),
+      dl('B', 25, 250, [[-1, 5], [0, 20]]), // 5 x -30 s + 20 x 20 s
+      dl('C', 19, 1900, [[1, 19]]),
+    ]);
+    final d2 = withDelay('2026-10-02', [
+      dl('A', 12, 5160, [[0, 4], [10, 8]]),
+    ]);
+    final old = withDelay('2026-09-20', null); // before the backend measured start delays
+
+    test('the mean is the sum of sum_s over the sum of runs (not a mean of the days\' means)', () {
+      final r = slowStarts([d1, d2, old]);
+      final a = r.rows.firstWhere((x) => x.line == 'A');
+      expect(a.runs, 22);
+      expect(a.meanS, closeTo(6140 / 22, 1e-9)); // 279.09; the mean of the two day means would be 264
+    });
+
+    test('p90 comes from the summed histograms: the first minute reaching ceil(0.9 x runs), plus 1', () {
+      final r = slowStarts([d1, d2]);
+      // A: need ceil(19.8) = 20; running totals 10 (min 0), 14 (min 3), 22 (min 10) -> minute 10 -> «κάτω από 11′».
+      expect(r.rows.firstWhere((x) => x.line == 'A').p90Min, 11);
+      // B: need ceil(22.5) = 23; -1: 5, 0: 25 -> minute 0 -> 1.
+      expect(r.rows.firstWhere((x) => x.line == 'B').p90Min, 1);
+    });
+
+    test('worst first; a line under 20 runs is not ranked; days without the field are skipped and not counted', () {
+      final r = slowStarts([old, d1, d2]);
+      expect(r.rows.map((x) => x.line), ['A', 'B']);
+      expect(r.days, 2);
+      expect(r.runs, 10 + 25 + 19 + 12);
+      expect(r.eligible, 2);
+      expect(slowStarts([d1, d2], n: 1).rows.map((x) => x.line), ['A']);
+      expect(slowStarts([d1, d2], minRuns: 10).rows.map((x) => x.line), ['A', 'C', 'B']);
+    });
+
+    test('no day with the field: no ranking and no measured day', () {
+      final r = slowStarts([old, old]);
+      expect(r.days, 0);
+      expect(r.rows, isEmpty);
+    });
+
+    test('a line whose histogram does not add up to its runs, or a malformed one, is dropped, not fatal', () {
+      final bad = withDelay('2026-10-03', [
+        dl('A', 30, 100, [[0, 5]]), // histogram has 5 runs, not 30
+        {'line': 'Z', 'runs': 30, 'sum_s': 1, 'minutes': 'x'},
+        dl('B', 25, 250, [[-1, 5], [0, 20]]),
+      ]);
+      expect(slowStarts([bad]).rows.map((x) => x.line), ['B']);
+    });
+
+    test('a tie on the mean goes to the higher p90, then the line id', () {
+      final t = withDelay('2026-10-03', [
+        dl('B2', 20, 600, [[0, 10], [2, 10]]), // mean 30 s, p90 -> minute 2 -> 3
+        dl('B1', 20, 600, [[0, 18], [10, 2]]), // mean 30 s, p90 -> minute 0 -> 1
+        dl('A1', 20, 600, [[0, 18], [10, 2]]),
+      ]);
+      expect(slowStarts([t]).rows.map((x) => x.line), ['B2', 'A1', 'B1']);
+    });
+  });
 }
 
 // "Ποιες γραμμές πήγαν χειρότερα" over the last days: missed trips and pooled speed, summed per line.

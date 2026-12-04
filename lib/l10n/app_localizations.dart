@@ -3397,6 +3397,36 @@ abstract class AppLocalizations {
   /// **'Καθυστέρηση ανά δρομολόγιο δεν καταγράφεται ακόμη· εδώ μετράνε τα χαμένα δρομολόγια και η ταχύτητα.'**
   String get statsNoDelayNote;
 
+  /// No description provided for @statsStartDelayTitle.
+  ///
+  /// In el, this message translates to:
+  /// **'Καθυστέρηση στην αφετηρία'**
+  String get statsStartDelayTitle;
+
+  /// A line's start delay: the mean as formatted text («4,2»), and the minutes 9 in 10 runs stayed under.
+  ///
+  /// In el, this message translates to:
+  /// **'μέση {mean}′ · 9 στις 10 κάτω από {p90}′'**
+  String statsStartDelayRow(String mean, int p90);
+
+  /// No description provided for @statsStartDelayRuns.
+  ///
+  /// In el, this message translates to:
+  /// **'{count} αναχ.'**
+  String statsStartDelayRuns(int count);
+
+  /// No description provided for @statsStartDelayNone.
+  ///
+  /// In el, this message translates to:
+  /// **'Καμία γραμμή με αρκετές μετρημένες αναχωρήσεις ακόμη.'**
+  String get statsStartDelayNone;
+
+  /// No description provided for @statsStartDelayNote.
+  ///
+  /// In el, this message translates to:
+  /// **'Λεπτά που έφυγε το λεωφορείο από την αφετηρία μετά την ώρα του ημερήσιου προγράμματος (μείον: νωρίτερα). Μετράνε μόνο αναχωρήσεις που είδαμε να ξεκινούν και γραμμές με τουλάχιστον {min} αναχωρήσεις.'**
+  String statsStartDelayNote(int min);
+
   /// No description provided for @statsTrend.
   ///
   /// In el, this message translates to:
