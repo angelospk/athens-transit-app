@@ -96,11 +96,13 @@ Future<void> clearAllWidgets() {
   if (!_widgets) return Future.value();
   _generation++;
   return _serial(() async {
-    try {
-      await _clearStop();
-      await _clearHome();
-    } catch (e) {
-      debugPrint('widget: $e');
+    // Each widget on its own: a failed redraw of one must not leave the other's data behind.
+    for (final clear in [_clearStop, _clearHome]) {
+      try {
+        await clear();
+      } catch (e) {
+        debugPrint('widget: $e');
+      }
     }
   });
 }
