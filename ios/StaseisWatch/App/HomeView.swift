@@ -38,7 +38,7 @@ struct HomeView: View {
     }
 }
 
-/// Athens / Thessaloniki; the current one is checked. Picking one goes back.
+/// Every city; the current one is checked. Picking one goes back.
 struct CityView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.dismiss) private var dismiss

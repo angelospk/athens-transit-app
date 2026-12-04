@@ -6,7 +6,7 @@ Two native watch apps live next to the phone app: `android/wear` (Kotlin, Compos
 ## Decision: standalone, the phone only syncs favourites
 
 - **The watch fetches the arrivals itself** from `GET {api}/v1/stops/{id}` (server-computed live
-  arrivals, both cities; Cloudflare caches it for 15 s, so watch traffic does not reach OASA). It works
+  arrivals, every city; Cloudflare caches it for 15 s, so watch traffic does not reach OASA). It works
   on the watch's own Wi‑Fi/LTE, with the phone away or off.
 - **The phone sends only the favourite stops** (`lib/background/watch_sync.dart`): Android through the
   Wearable Data Layer (`MainActivity.kt`, DataItem `/staseis/favs`), iOS through WatchConnectivity
@@ -52,6 +52,12 @@ For users who never pair a phone that runs Στάσεις. Both watches have the
   it is visible and the screen is on, at the server's `next_update_at` (at least 30 s, at most 120 s),
   back-off 30 → 60 → 120 s. Never one request per stop of the line. Like opening a line on the phone or the
   web, it raises that line's OASA polling for ~10 min.
+- **Cities**: all 30 of the phone (Athens, Thessaloniki, the 28 citybus.gr cities; API `https://staseis-rt.haroldpoi.dev/{code}`,
+  stop index `https://staseis.gr/trips-{slug}.json`). The lists are generated from `lib/core/city.dart`:
+  `dart run tool/gen_watch_cities.dart` rewrites the marked blocks in `Model.kt` and `City.swift`;
+  `test/watch_cities_test.dart` and `CityListTest.kt` fail on drift. A timetable-only city (Drama, Kastoria...)
+  is on the watch too: stops and arrivals from the timetable work; there are no vehicles. Nearby picks the
+  city whose box holds the fix and whose centre is nearest (the Athens box holds Salamina and Chalkida).
 - **City**: the city picked on the watch, else the city of the phone's favourites, else the city of the last
   Nearby fix (only the city is kept, never the position), else Athens. Favourites, search and lines follow it.
 - **Empty favourites**: «Βρες μια στάση και πάτα ☆ …» with Search and Nearby, not «open the phone».

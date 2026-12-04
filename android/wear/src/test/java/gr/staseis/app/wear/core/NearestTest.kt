@@ -38,7 +38,11 @@ class NearestTest {
     @Test fun cityBox() {
         assertEquals(City.ATHENS, City.at(lat, lon))
         assertEquals(City.THESSALONIKI, City.at(40.6401, 22.9444))
-        assertNull(City.at(39.6650, 20.8537)) // Ioannina
+        assertEquals(City.IOANNINA, City.at(39.6650, 20.8537))
+        assertEquals(City.PATRAS, City.at(38.2466, 21.7346))
+        assertEquals(City.CHALKIDA, City.at(38.4600, 23.6000)) // inside the Athens box: the nearer centre wins
+        assertEquals(City.SALAMINA, City.at(37.9580, 23.4800))
+        assertNull(City.at(39.0, 23.0)) // between the boxes
         assertNull(City.at(51.5, -0.12))
         assertEquals(City.ATHENS, City.at(37.5, 22.9)) // edge inclusive
     }

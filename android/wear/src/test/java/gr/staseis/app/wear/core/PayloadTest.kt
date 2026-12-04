@@ -65,7 +65,7 @@ class PayloadTest {
     }
 
     @Test fun unknownCity() {
-        assertNull(Payload.parse(good.replace("athens", "patras")))
+        assertNull(Payload.parse(good.replace("athens", "atlantis")))
         assertNull(Payload.parse(good.replace("\"athens\"", "\"https://evil.example\"")))
         assertNull(Payload.parse(good.replace("\"city\":\"athens\",", "")))
     }
