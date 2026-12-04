@@ -32,6 +32,9 @@ int _generation = 0;
 
 Future<void> pushWidget(AppStore store, LiveHub live, {bool force = false}) async {
   if (!_widgets) return;
+  // A timetable-only city has no vehicles, so the widget could never show an arrival: it leaves the widget
+  // (another city's stop included) as it is.
+  if (store.city.service == Service.timetable) return;
   final now = live.nowS;
   if (!force && now - _lastPush < 60) return;
   _lastPush = now;

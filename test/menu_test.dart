@@ -54,6 +54,16 @@ void main() {
     }
   });
 
+  // A timetable-only city has no vehicles: the stop widget could never show an arrival, so it has no «Widgets» page.
+  testWidgets('a timetable-only city has no «Widgets» item, like no alerts and no statistics', (tester) async {
+    await _menu(tester, city: City.drama);
+    expect(find.text('Δράμα'), findsOneWidget);
+    expect(find.text('Γραμμές'), findsOneWidget);
+    for (final x in ['Widgets', 'Ειδοποιήσεις', 'Στατιστικά']) {
+      expect(find.text(x), findsNothing, reason: x);
+    }
+  });
+
   testWidgets('«Πόλη» picks a city: the store switches to it', (tester) async {
     final store = await _menu(tester);
     await tester.tap(find.text('Πόλη'));

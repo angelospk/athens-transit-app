@@ -66,8 +66,8 @@ class AppMenu extends StatelessWidget {
           item(Icons.campaign_outlined, l.menuUpdates, () => go(l.menuUpdates, const _Updates())),
           if (city.alerts) item(Icons.notifications_outlined, l.menuAlerts, () => go(l.menuAlerts, const RulesScreen())),
           item(Icons.place_outlined, l.menuPlaces, () => go(l.menuPlaces, const PlacesScreen())),
-          // Home-screen widgets exist only on Android.
-          if (defaultTargetPlatform == TargetPlatform.android)
+          // Home-screen widgets exist only on Android; a timetable-only city has no arrivals to show in one.
+          if (defaultTargetPlatform == TargetPlatform.android && city.service != Service.timetable)
             item(Icons.widgets_outlined, l.menuWidgets, () => go(l.menuWidgets, const _Widgets())),
           if (city.stats)
             item(Icons.query_stats, l.menuStats, () {

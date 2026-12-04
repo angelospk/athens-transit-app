@@ -88,4 +88,22 @@ void main() {
     expect(saved.containsKey('w_title'), isFalse);
     expect(saved.containsKey('w_city'), isFalse);
   });
+
+  const dramaStop = FavStop(name: 'ΠΛΑΤΕΙΑ ΕΛΕΥΘΕΡΙΑΣ', lat: 41.147, lon: 24.143, lines: ['1']);
+
+  test('a timetable-only city never pushes the stop widget: it could not show an arrival', () async {
+    final (dra, live) = await open(City.drama, favs: [dramaStop]);
+    await pushWidget(dra, live, force: true);
+    expect(saved, isEmpty);
+    expect(updates, 0);
+  });
+
+  test('a timetable-only city leaves the stop of another city on the widget', () async {
+    final (ath, athLive) = await open(City.athens, favs: [athensStop]);
+    await pushWidget(ath, athLive, force: true);
+    final before = {...saved};
+    final (dra, draLive) = await open(City.drama, favs: [dramaStop]);
+    await pushWidget(dra, draLive, force: true);
+    expect(saved, before);
+  });
 }
