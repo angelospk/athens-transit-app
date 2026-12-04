@@ -115,4 +115,30 @@ void main() {
     expect(steps[1].variant, isNull);
     expect(steps[1].line, '040');
   });
+
+  // The citybus.gr cities plan on MOTIS (staseis-rt #211): ids carry the city code, and the trip index
+  // under them has the plain GTFS ids.
+  test('a citybus answer: the line by its label, the bus on its variant through the plain stop ids', () {
+    final p = parsePlan({
+      'lines': {
+        'her:040': {'id': 'her:040', 'label': '040', 'mode': 'bus', 'source': 'her'},
+      },
+      'stops': {
+        'her:100': {'id': 'her:100', 'name': 'ΑΡΧΗ'},
+        'her:102': {'id': 'her:102', 'name': 'ΑΛΛΑΓΗ'},
+      },
+      'itineraries': [
+        {
+          'depart_at': 1000, 'arrive_at': 2100, 'legs': [
+            leg('walk', null, 'her:100', 1000, 1200, dist: 108),
+            {...leg('ride', 'her:100', 'her:102', 1500, 2100, line: 'her:040', mode: 'bus', head: 'ΤΕΛΟΣ', hops: 2), 'run': 'her:run:1:2026-12-04'},
+          ],
+        },
+      ],
+    })!;
+    final it = p.itineraries.single;
+    expect(it.legs[1].run, 'her:run:1:2026-12-04');
+    final bus = planSteps(it, p, ix)[1];
+    expect((bus.kind, bus.line, bus.variant, bus.i, bus.j, bus.from, bus.to), (StepKind.bus, '040', 'v1', 0, 2, 'ΑΡΧΗ', 'ΑΛΛΑΓΗ'));
+  });
 }

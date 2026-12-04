@@ -74,7 +74,7 @@ void main() {
   });
 
   // The 28 citybus.gr cities (app#61): a list under the two big buttons, with a search and the service tag.
-  testWidgets('«Πόλη»: a search finds Πάτρα; a timetable-only city says so; a citybus city has no planner', (tester) async {
+  testWidgets('«Πόλη»: a search finds Πάτρα; a timetable-only city says so; a citybus city has the whole menu', (tester) async {
     final store = await _menu(tester);
     await tester.tap(find.text('Πόλη'));
     await tester.pumpAndSettle();
@@ -93,8 +93,8 @@ void main() {
     await _menu(tester, city: City.byId('patras'));
     expect(find.text('Πάτρα'), findsOneWidget);
     expect(find.text('Γραμμές'), findsOneWidget);
-    expect(find.text('Διαδρομή'), findsNothing); // the planner of a citybus city comes with its backend
-    for (final x in ['Ειδοποιήσεις', 'Στατιστικά', 'Ενημερώσεις', 'Widgets']) {
+    // One menu in every city: the planner too (MOTIS behind /v2/plan, staseis-rt #211).
+    for (final x in ['Διαδρομή', 'Ειδοποιήσεις', 'Στατιστικά', 'Ενημερώσεις', 'Widgets']) {
       expect(find.text(x), findsOneWidget, reason: x);
     }
   });

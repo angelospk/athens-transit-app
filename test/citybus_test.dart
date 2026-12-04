@@ -62,11 +62,12 @@ void main() {
     expect(City.athens.citybus, isFalse);
     expect(City.thessaloniki.citybus, isFalse);
 
-    // Every citybus city: buses only, no planner (staseis-rt#198). Stop alerts and statistics only where buses
-    // send GPS (not the timetable-only cities: the web's STATS_DIRS).
+    // Every citybus city: buses only, with the planner (MOTIS behind /v2/plan, staseis-rt #211; the timetable
+    // is enough to plan, so the timetable-only cities too). Stop alerts and statistics only where buses send GPS
+    // (not the timetable-only cities: the web's STATS_DIRS).
     for (final c in City.values.where((c) => c.citybus)) {
       final live = c.service != Service.timetable;
-      expect([c.rail, c.muni, c.plan, c.alerts, c.stats], [false, false, false, live, live], reason: c.id);
+      expect([c.rail, c.muni, c.plan, c.alerts, c.stats], [false, false, true, live, live], reason: c.id);
       expect(c.api, 'https://staseis-rt.haroldpoi.dev/${c.code}', reason: c.id);
       expect(c.trips, 'https://staseis.gr/trips-${c.id}.json', reason: c.id);
       expect(c.box.s < c.centre.$1 && c.centre.$1 < c.box.n && c.box.w < c.centre.$2 && c.centre.$2 < c.box.e, isTrue, reason: c.id);
