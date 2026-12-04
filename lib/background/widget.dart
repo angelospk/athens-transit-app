@@ -82,6 +82,21 @@ Future<void> _clearFor(String city) async {
   }
 }
 
+/// «Διαγραφή όλων»: both widgets lose their data, whichever city owns the stop one.
+Future<void> clearAllWidgets() {
+  if (!_widgets) return Future.value();
+  return _serial(() async {
+    try {
+      await _clearStop();
+      await HomeWidget.saveWidgetData<String>('h_from', null);
+      await HomeWidget.saveWidgetData<String>('h_rows', null);
+      await HomeWidget.updateWidget(androidName: _homeProvider);
+    } catch (e) {
+      debugPrint('widget: $e');
+    }
+  });
+}
+
 // Back to the layout's own text.
 Future<void> _clearStop() async {
   for (final k in ['w_title', 'w_sub', 'w_rows', 'w_at', 'w_city']) {

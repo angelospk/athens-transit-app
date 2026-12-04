@@ -1,9 +1,18 @@
 // «Η στάση μου» home-screen widget: who owns it, and that its writes never interleave (review round 1).
+import 'dart:io';
+
 import 'package:athens_transit/background/widget.dart';
 import 'package:athens_transit/core/city.dart';
 import 'package:athens_transit/data/api.dart';
+import 'package:athens_transit/data/cache.dart';
 import 'package:athens_transit/data/live.dart';
 import 'package:athens_transit/data/store.dart';
+import 'package:athens_transit/ui/map_sel.dart';
+import 'package:athens_transit/ui/settings_screen.dart';
+import 'package:athens_transit/ui/theme.dart';
+import 'package:athens_transit/ui/welcome.dart';
+import 'package:athens_transit/ui/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -83,6 +92,50 @@ void main() {
       final one = log.length ~/ 2;
       expect(log.length.isEven, isTrue);
       expect(log.sublist(0, one), log.sublist(one), reason: log.join(', '));
+    });
+  });
+
+  group('delete all clears the home-screen widgets, whatever city owns them', () {
+    const mine = {
+      'w_title': 'Στάση Πάτρας',
+      'w_sub': 'Σπίτι',
+      'w_rows': '[]',
+      'w_at': 1,
+      'w_city': 'patras',
+      'h_from': 'ΣΤΑΣΗ',
+      'h_rows': '[]',
+    };
+
+    test('clearAllWidgets takes both widgets\' data away, also another city\'s stop', () async {
+      final data = _mockWidget(saved: mine);
+      await clearAllWidgets();
+      expect(data, isEmpty);
+    });
+
+    testWidgets('«Διαγραφή όλων» in Athens clears the stop a Patras session left', (t) async {
+      final data = _mockWidget(saved: mine);
+      SharedPreferences.setMockInitialValues({});
+      final store = AppStore(await SharedPreferences.getInstance());
+      final api = Api(cache: DiskCache(dir: Directory.systemTemp.createTempSync()));
+      showWelcome.value = false;
+      await t.pumpWidget(Deps(
+        store: store,
+        live: LiveHub(api),
+        api: api,
+        child: MaterialApp(navigatorKey: navKey, theme: buildTheme(Brightness.light), home: const Scaffold(body: SettingsScreen())),
+      ));
+      final del = find.text('Διαγραφή όλων των δεδομένων');
+      await t.scrollUntilVisible(del, 200);
+      await t.tap(del);
+      await t.pumpAndSettle();
+      await t.tap(find.widgetWithText(FilledButton, 'Διαγραφή'));
+      for (var i = 0; i < 100 && !showWelcome.value; i++) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await t.pump();
+      }
+      expect(showWelcome.value, isTrue);
+      expect(data, isEmpty);
+      debugDefaultTargetPlatformOverride = null; // testWidgets checks the debug variables before tearDown
     });
   });
 }

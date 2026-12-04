@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 
 import '../background/service.dart';
+import '../background/widget.dart' show clearAllWidgets;
 import '../core/city.dart';
 import '../data/offline_map.dart';
 import '../data/offline_pack.dart';
@@ -137,6 +138,7 @@ Future<void> _deleteAll(BuildContext context) async {
   );
   if (ok != true) return;
   await d.store.reset();
+  await clearAllWidgets(); // the home-screen widgets too, whichever city's stop one shows
   try {
     await AlertService.forgetAll(d.store);
   } catch (_) {/* no notification plugins (tests): nothing runs */}
