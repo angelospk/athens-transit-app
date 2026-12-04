@@ -89,9 +89,8 @@ void main() {
       final store = await _store(fav: true);
       final live = LiveHub(Api());
       await Future.wait([pushWidget(store, live, force: true), pushWidget(store, live, force: true)]);
-      final one = log.length ~/ 2;
-      expect(log.length.isEven, isTrue);
-      expect(log.sublist(0, one), log.sublist(one), reason: log.join(', '));
+      const one = ['save w_title', 'save w_sub', 'save w_rows', 'save w_at', 'save w_city'];
+      expect(log, [...one, ...one], reason: log.join(', '));
     });
   });
 
@@ -103,6 +102,7 @@ void main() {
       'w_at': 1,
       'w_city': 'patras',
       'h_from': 'ΣΤΑΣΗ',
+      'h_at': 1,
       'h_rows': '[]',
     };
 
@@ -110,6 +110,43 @@ void main() {
       final data = _mockWidget(saved: mine);
       await clearAllWidgets();
       expect(data, isEmpty);
+    });
+
+    test('h_at goes with the other h_* keys', () async {
+      final data = _mockWidget(saved: mine);
+      await clearAllWidgets();
+      expect(data.containsKey('h_at'), isFalse);
+      expect(data.keys.where((k) => k.startsWith('h_')), isEmpty);
+    });
+
+    test('a stop push built before the delete writes nothing after it', () async {
+      final data = _mockWidget(delay: const Duration(milliseconds: 5), saved: mine);
+      final store = await _store(fav: true);
+      final push = pushWidget(store, LiveHub(Api()), force: true);
+      final clear = clearAllWidgets();
+      await Future.wait([push, clear]);
+      expect(data, isEmpty, reason: data.toString());
+    });
+
+    test('a home push built before the delete writes nothing after it', () async {
+      final data = _mockWidget(delay: const Duration(milliseconds: 5), saved: mine);
+      final store = await _store();
+      final push = pushHomeWidget(
+        store,
+        [(line: '040', stop: 'ΣΤΑΣΗ', atS: 100, at: DateTime.utc(2026, 12, 4, 20))],
+        from: 'ΣΤΑΣΗ',
+      );
+      final clear = clearAllWidgets();
+      await Future.wait([push, clear]);
+      expect(data, isEmpty, reason: data.toString());
+    });
+
+    test('a push after the delete writes again', () async {
+      final data = _mockWidget(saved: mine);
+      final store = await _store(fav: true);
+      await clearAllWidgets();
+      await pushWidget(store, LiveHub(Api()), force: true);
+      expect(data['w_title'], 'Σταση');
     });
 
     testWidgets('«Διαγραφή όλων» in Athens clears the stop a Patras session left', (t) async {

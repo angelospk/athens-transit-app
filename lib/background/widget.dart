@@ -26,16 +26,21 @@ bool get _widgets => defaultTargetPlatform == TargetPlatform.android;
 Future<void> _tail = Future.value();
 Future<void> _serial(Future<void> Function() job) => _tail = _tail.then((_) => job());
 
+// «Διαγραφή όλων» bumps it; a push takes the number when it builds its payload and writes nothing if the number
+// moved on, so a push built before the delete cannot bring the data back after it.
+int _generation = 0;
+
 Future<void> pushWidget(AppStore store, LiveHub live, {bool force = false}) async {
   if (!_widgets) return;
   final now = live.nowS;
   if (!force && now - _lastPush < 60) return;
   _lastPush = now;
+  final gen = _generation;
   // The city and the stop are read now, before any await: a city switch while the writes wait must not
   // tag this stop with the other city.
   final city = store.city.id;
   final favs = store.favsByTime(DateTime.now().toUtc());
-  if (favs.isEmpty) return _serial(() => _clearFor(city));
+  if (favs.isEmpty) return _serial(() => gen == _generation ? _clearFor(city) : Future.value());
   final f = favs.first;
   final groups = groupArrivals(live.arrivalsNear(f.name, f.lat, f.lon, only: f.lines));
   final rows = [
@@ -52,6 +57,7 @@ Future<void> pushWidget(AppStore store, LiveHub live, {bool force = false}) asyn
   final place = switch (f.place) { Place.home => l10n.commonHome, Place.work => l10n.commonWork, null => l10n.homeWidgetMyStop };
   final title = titleCase(f.name), sub = rows.isEmpty ? l10n.homeWidgetNoBus(place) : place, json = jsonEncode(rows);
   return _serial(() async {
+    if (gen != _generation) return;
     try {
       await HomeWidget.saveWidgetData('w_title', title);
       await HomeWidget.saveWidgetData('w_sub', sub);
@@ -85,12 +91,11 @@ Future<void> _clearFor(String city) async {
 /// «Διαγραφή όλων»: both widgets lose their data, whichever city owns the stop one.
 Future<void> clearAllWidgets() {
   if (!_widgets) return Future.value();
+  _generation++;
   return _serial(() async {
     try {
       await _clearStop();
-      await HomeWidget.saveWidgetData<String>('h_from', null);
-      await HomeWidget.saveWidgetData<String>('h_rows', null);
-      await HomeWidget.updateWidget(androidName: _homeProvider);
+      await _clearHome();
     } catch (e) {
       debugPrint('widget: $e');
     }
@@ -112,40 +117,52 @@ const _homeProvider = 'HomeLastWidgetProvider';
 /// No direct way home from where the app is now: the runs of the place before must not stay.
 Future<void> clearHomeWidget() async {
   if (!_widgets) return;
-  try {
-    await HomeWidget.saveWidgetData<String>('h_from', null);
-    await HomeWidget.saveWidgetData<String>('h_rows', null);
-    await HomeWidget.updateWidget(androidName: _homeProvider);
-  } catch (e) {
-    debugPrint('home widget: $e');
+  final gen = _generation;
+  return _serial(() async {
+    if (gen != _generation) return;
+    try {
+      await _clearHome();
+    } catch (e) {
+      debugPrint('home widget: $e');
+    }
+  });
+}
+
+Future<void> _clearHome() async {
+  for (final k in ['h_from', 'h_at', 'h_rows']) {
+    await HomeWidget.saveWidgetData<String>(k, null);
   }
+  await HomeWidget.updateWidget(androidName: _homeProvider);
 }
 
 Future<void> pushHomeWidget(AppStore store, List<HomeLast> last, {required String from}) async {
   if (!_widgets) return;
-  try {
-    final now = DateTime.now().toUtc();
-    await HomeWidget.saveWidgetData('h_from', titleCase(from));
-    await HomeWidget.saveWidgetData('h_at', now.millisecondsSinceEpoch ~/ 1000);
-    await HomeWidget.saveWidgetData(
-      'h_rows',
-      jsonEncode([
-        for (final x in last.take(4))
-          {
-            'line': x.line,
-            'bg': hex(lineColor(store, x.line).bg),
-            'fg': hex(lineColor(store, x.line).fg),
-            't': x.at.millisecondsSinceEpoch ~/ 1000,
-          }
-      ]),
-    );
-    await HomeWidget.updateWidget(androidName: _homeProvider);
-    // «σε 18′» and the struck runs move on without the app: a redraw every 5′ for 2 hours.
-    await HomeWidget.scheduleWidgetUpdates(
-      [for (var m = 5; m <= 120; m += 5) DateTime.now().add(Duration(minutes: m))],
-      androidName: _homeProvider,
-    );
-  } catch (e) {
-    debugPrint('home widget: $e');
-  }
+  final gen = _generation;
+  final now = DateTime.now().toUtc();
+  final title = titleCase(from);
+  final rows = jsonEncode([
+    for (final x in last.take(4))
+      {
+        'line': x.line,
+        'bg': hex(lineColor(store, x.line).bg),
+        'fg': hex(lineColor(store, x.line).fg),
+        't': x.at.millisecondsSinceEpoch ~/ 1000,
+      }
+  ]);
+  return _serial(() async {
+    if (gen != _generation) return;
+    try {
+      await HomeWidget.saveWidgetData('h_from', title);
+      await HomeWidget.saveWidgetData('h_at', now.millisecondsSinceEpoch ~/ 1000);
+      await HomeWidget.saveWidgetData('h_rows', rows);
+      await HomeWidget.updateWidget(androidName: _homeProvider);
+      // «σε 18′» and the struck runs move on without the app: a redraw every 5′ for 2 hours.
+      await HomeWidget.scheduleWidgetUpdates(
+        [for (var m = 5; m <= 120; m += 5) DateTime.now().add(Duration(minutes: m))],
+        androidName: _homeProvider,
+      );
+    } catch (e) {
+      debugPrint('home widget: $e');
+    }
+  });
 }
