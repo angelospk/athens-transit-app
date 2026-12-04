@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:home_widget/home_widget.dart';
 
+import '../core/city.dart';
 import '../core/go_home.dart';
 import '../data/live.dart';
 import '../data/store.dart';
@@ -30,8 +31,9 @@ Future<void> pushWidget(AppStore store, LiveHub live, {bool force = false}) asyn
     if (favs.isEmpty) {
       // There is one widget for all the cities: it shows the stop of the city the app was last open in. A city
       // without stops leaves another city's stop alone; only the city that owns it takes it away.
-      final owner = await HomeWidget.getWidgetData<String>('w_city');
-      if (owner != null && owner != store.city.id) return;
+      // A widget saved before `w_city` existed is Athens's.
+      final owner = await HomeWidget.getWidgetData<String>('w_city') ?? City.athens.id;
+      if (owner != store.city.id) return;
       // Back to the layout's own text.
       for (final k in ['w_title', 'w_sub', 'w_rows', 'w_at', 'w_city']) {
         await HomeWidget.saveWidgetData<String>(k, null);
