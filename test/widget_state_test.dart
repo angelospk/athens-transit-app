@@ -62,4 +62,27 @@ void main() {
       expect(data.containsKey('w_title'), isFalse);
     });
   });
+
+  group('pushWidget keeps one city and one write order', () {
+    test('a city switch while a push runs does not tag the stop with the new city', () async {
+      final data = _mockWidget(delay: const Duration(milliseconds: 5));
+      final store = await _store(fav: true);
+      final push = pushWidget(store, LiveHub(Api()), force: true);
+      store.setCity(City.thessaloniki); // the push has not written yet
+      await push;
+      expect(data['w_title'], 'Σταση');
+      expect(data['w_city'], 'athens');
+    });
+
+    test('two pushes never interleave their writes', () async {
+      final log = <String>[];
+      _mockWidget(delay: const Duration(milliseconds: 2), log: log);
+      final store = await _store(fav: true);
+      final live = LiveHub(Api());
+      await Future.wait([pushWidget(store, live, force: true), pushWidget(store, live, force: true)]);
+      final one = log.length ~/ 2;
+      expect(log.length.isEven, isTrue);
+      expect(log.sublist(0, one), log.sublist(one), reason: log.join(', '));
+    });
+  });
 }

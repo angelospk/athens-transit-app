@@ -21,53 +21,73 @@ int _lastPush = 0;
 // Home-screen widgets exist only on Android (iOS has no app group for them).
 bool get _widgets => defaultTargetPlatform == TargetPlatform.android;
 
+// The widget calls wait in one line: a push or a clear starts when the one before has finished, so their writes
+// never interleave.
+Future<void> _tail = Future.value();
+Future<void> _serial(Future<void> Function() job) => _tail = _tail.then((_) => job());
+
 Future<void> pushWidget(AppStore store, LiveHub live, {bool force = false}) async {
   if (!_widgets) return;
   final now = live.nowS;
   if (!force && now - _lastPush < 60) return;
   _lastPush = now;
-  try {
-    final favs = store.favsByTime(DateTime.now().toUtc());
-    if (favs.isEmpty) {
-      // There is one widget for all the cities: it shows the stop of the city the app was last open in. A city
-      // without stops leaves another city's stop alone; only the city that owns it takes it away.
-      // A widget saved before `w_city` existed is Athens's.
-      final owner = await HomeWidget.getWidgetData<String>('w_city') ?? City.athens.id;
-      if (owner != store.city.id) return;
-      // Back to the layout's own text.
-      for (final k in ['w_title', 'w_sub', 'w_rows', 'w_at', 'w_city']) {
-        await HomeWidget.saveWidgetData<String>(k, null);
+  // The city and the stop are read now, before any await: a city switch while the writes wait must not
+  // tag this stop with the other city.
+  final city = store.city.id;
+  final favs = store.favsByTime(DateTime.now().toUtc());
+  if (favs.isEmpty) return _serial(() => _clearFor(city));
+  final f = favs.first;
+  final groups = groupArrivals(live.arrivalsNear(f.name, f.lat, f.lon, only: f.lines));
+  final rows = [
+    for (final (first, then) in groups)
+      {
+        'line': first.line,
+        'bg': hex(lineColor(store, first.line).bg),
+        'fg': hex(lineColor(store, first.line).fg),
+        'note': '→ ${titleCase(first.headsign)}',
+        'at': [for (final a in [first, ...then].take(3)) now + a.etaS],
       }
+  ];
+  // Saved for the widget in the device's language at this update.
+  final place = switch (f.place) { Place.home => l10n.commonHome, Place.work => l10n.commonWork, null => l10n.homeWidgetMyStop };
+  final title = titleCase(f.name), sub = rows.isEmpty ? l10n.homeWidgetNoBus(place) : place, json = jsonEncode(rows);
+  return _serial(() async {
+    try {
+      await HomeWidget.saveWidgetData('w_title', title);
+      await HomeWidget.saveWidgetData('w_sub', sub);
+      await HomeWidget.saveWidgetData('w_rows', json);
+      await HomeWidget.saveWidgetData('w_at', now);
+      await HomeWidget.saveWidgetData('w_city', city);
       await HomeWidget.updateWidget(androidName: _provider);
-      return;
+      await HomeWidget.scheduleWidgetUpdates(
+        [for (var m = 1; m <= 30; m++) DateTime.now().add(Duration(minutes: m))],
+        androidName: _provider,
+      );
+    } catch (e) {
+      debugPrint('widget: $e'); // no widget on the home screen, or iOS without the extension
     }
-    final f = favs.first;
-    final groups = groupArrivals(live.arrivalsNear(f.name, f.lat, f.lon, only: f.lines));
-    final rows = [
-      for (final (first, then) in groups)
-        {
-          'line': first.line,
-          'bg': hex(lineColor(store, first.line).bg),
-          'fg': hex(lineColor(store, first.line).fg),
-          'note': '→ ${titleCase(first.headsign)}',
-          'at': [for (final a in [first, ...then].take(3)) now + a.etaS],
-        }
-    ];
-    // Saved for the widget in the device's language at this update.
-    final place = switch (f.place) { Place.home => l10n.commonHome, Place.work => l10n.commonWork, null => l10n.homeWidgetMyStop };
-    await HomeWidget.saveWidgetData('w_title', titleCase(f.name));
-    await HomeWidget.saveWidgetData('w_sub', rows.isEmpty ? l10n.homeWidgetNoBus(place) : place);
-    await HomeWidget.saveWidgetData('w_rows', jsonEncode(rows));
-    await HomeWidget.saveWidgetData('w_at', now);
-    await HomeWidget.saveWidgetData('w_city', store.city.id);
-    await HomeWidget.updateWidget(androidName: _provider);
-    await HomeWidget.scheduleWidgetUpdates(
-      [for (var m = 1; m <= 30; m++) DateTime.now().add(Duration(minutes: m))],
-      androidName: _provider,
-    );
+  });
+}
+
+// There is one widget for all the cities: it shows the stop of the city the app was last open in. A city
+// without stops leaves another city's stop alone; only the city that owns it takes it away. A widget saved
+// before `w_city` existed is Athens's.
+Future<void> _clearFor(String city) async {
+  try {
+    final owner = await HomeWidget.getWidgetData<String>('w_city') ?? City.athens.id;
+    if (owner != city) return;
+    await _clearStop();
   } catch (e) {
-    debugPrint('widget: $e'); // no widget on the home screen, or iOS without the extension
+    debugPrint('widget: $e');
   }
+}
+
+// Back to the layout's own text.
+Future<void> _clearStop() async {
+  for (final k in ['w_title', 'w_sub', 'w_rows', 'w_at', 'w_city']) {
+    await HomeWidget.saveWidgetData<String>(k, null);
+  }
+  await HomeWidget.updateWidget(androidName: _provider);
 }
 
 const _homeProvider = 'HomeLastWidgetProvider';
