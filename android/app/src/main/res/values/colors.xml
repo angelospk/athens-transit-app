@@ -4,4 +4,5 @@
     <color name="widget_bg">#FCFCFA</color>
     <color name="widget_ink">#16181A</color>
     <color name="widget_muted">#5B5F66</color>
+    <color name="widget_late">#B3361B</color>
 </resources>

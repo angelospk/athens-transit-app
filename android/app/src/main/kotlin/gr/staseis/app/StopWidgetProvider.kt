@@ -17,7 +17,7 @@ import org.json.JSONArray
 // "Η στάση μου": the app saves each line's next arrivals as clock times (Unix s); every redraw (the
 // app's scheduled updates, once a minute for half an hour) turns them into minutes from now, so the
 // widget counts down without the app running. From Android 12 the launcher picks one layout per
-// size: 2×1 one line, 4×1 two, 4×2 three, 4×3 four. The heights are what the rows need (a Pixel
+// size: 2×1 one line (no delay: it does not fit), 4×1 two, 4×2 three, 4×3 four. The heights are what the rows need (a Pixel
 // row of cells is ~105dp), so a launcher with lower cells gets fewer rows instead of clipped ones.
 class StopWidgetProvider : HomeWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray, widgetData: SharedPreferences) {
@@ -25,20 +25,20 @@ class StopWidgetProvider : HomeWidgetProvider() {
             val v = if (Build.VERSION.SDK_INT >= 31) {
                 RemoteViews(
                     mapOf(
-                        SizeF(110f, 60f) to views(context, widgetData, 1, false),
-                        SizeF(250f, 80f) to views(context, widgetData, 2, false),
-                        SizeF(250f, 150f) to views(context, widgetData, 3, true),
-                        SizeF(250f, 260f) to views(context, widgetData, 4, true),
+                        SizeF(110f, 60f) to views(context, widgetData, 1, false, false), // too narrow for the delay
+                        SizeF(250f, 80f) to views(context, widgetData, 2, false, true),
+                        SizeF(250f, 150f) to views(context, widgetData, 3, true, true),
+                        SizeF(250f, 260f) to views(context, widgetData, 4, true, true),
                     )
                 )
             } else {
-                views(context, widgetData, 3, true)
+                views(context, widgetData, 3, true, true)
             }
             appWidgetManager.updateAppWidget(id, v)
         }
     }
 
-    private fun views(context: Context, widgetData: SharedPreferences, maxRows: Int, head: Boolean): RemoteViews {
+    private fun views(context: Context, widgetData: SharedPreferences, maxRows: Int, head: Boolean, delay: Boolean): RemoteViews {
         val now = System.currentTimeMillis() / 1000
         val rows = try { JSONArray(widgetData.getString("w_rows", "[]")) } catch (e: Exception) { JSONArray() }
         val v = RemoteViews(context.packageName, R.layout.stop_widget)
@@ -71,6 +71,17 @@ class StopWidgetProvider : HomeWidgetProvider() {
             v.setTextViewText(NOTE[shown], r.optString("note"))
             v.setTextViewText(ETA[shown], fmt(left[0]))
             v.setTextViewText(NEXT[shown], if (left.size > 1) "· ${fmt(left[1])}" else "")
+            // «αργεί 7′» of the first bus (the app's words, saved with the row), only while that bus is still on the list
+            // and the size has room for it.
+            val words = r.optString("delay")
+            val firstStillThere = times.getLong(0) - now > -60
+            if (delay && words.isNotEmpty() && firstStillThere) {
+                v.setTextViewText(DELAY[shown], words)
+                v.setTextColor(DELAY[shown], context.getColor(if (r.optBoolean("late")) R.color.widget_late else R.color.widget_muted))
+                v.setViewVisibility(DELAY[shown], View.VISIBLE)
+            } else {
+                v.setViewVisibility(DELAY[shown], View.GONE)
+            }
             shown++
         }
         for (k in shown until ROW.size) v.setViewVisibility(ROW[k], View.GONE)
@@ -81,6 +92,7 @@ class StopWidgetProvider : HomeWidgetProvider() {
         private val ROW = intArrayOf(R.id.row0, R.id.row1, R.id.row2, R.id.row3)
         private val LINE = intArrayOf(R.id.line0, R.id.line1, R.id.line2, R.id.line3)
         private val NOTE = intArrayOf(R.id.note0, R.id.note1, R.id.note2, R.id.note3)
+        private val DELAY = intArrayOf(R.id.delay0, R.id.delay1, R.id.delay2, R.id.delay3)
         private val ETA = intArrayOf(R.id.eta0, R.id.eta1, R.id.eta2, R.id.eta3)
         private val NEXT = intArrayOf(R.id.next0, R.id.next1, R.id.next2, R.id.next3)
     }

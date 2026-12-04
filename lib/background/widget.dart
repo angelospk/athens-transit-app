@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:home_widget/home_widget.dart';
 
 import '../core/city.dart';
+import '../core/eta.dart';
 import '../core/go_home.dart';
 import '../data/live.dart';
 import '../data/store.dart';
@@ -30,6 +31,21 @@ Future<void> _serial(Future<void> Function() job) => _tail = _tail.then((_) => j
 // moved on, so a push built before the delete cannot bring the data back after it.
 int _generation = 0;
 
+/// The widget's lines: colours, headsign, the next arrivals as clock times, and the delay of the first bus in the
+/// app's words («αργεί 7′», «νωρίτερα 3′») when it is 90 s or more off the timetable. No `delay` key when the bus is
+/// on time or the backend sends none (citybus.gr buses: delay_s is null), so the widget shows nothing.
+List<Map<String, Object?>> widgetRows(AppStore store, List<(Arrival, List<Arrival>)> groups, int now) => [
+      for (final (first, then) in groups)
+        {
+          'line': first.line,
+          'bg': hex(lineColor(store, first.line).bg),
+          'fg': hex(lineColor(store, first.line).fg),
+          'note': '→ ${titleCase(first.headsign)}',
+          'at': [for (final a in [first, ...then].take(3)) now + a.etaS],
+          if (first.delayS case final d? when d.abs() >= 90) ...{'delay': delayWords(d), 'late': d > 0},
+        }
+    ];
+
 Future<void> pushWidget(AppStore store, LiveHub live, {bool force = false}) async {
   if (!_widgets) return;
   // A timetable-only city has no vehicles, so the widget could never show an arrival: it leaves the widget
@@ -46,16 +62,7 @@ Future<void> pushWidget(AppStore store, LiveHub live, {bool force = false}) asyn
   if (favs.isEmpty) return _serial(() => gen == _generation ? _clearFor(city) : Future.value());
   final f = favs.first;
   final groups = groupArrivals(live.arrivalsNear(f.name, f.lat, f.lon, only: f.lines));
-  final rows = [
-    for (final (first, then) in groups)
-      {
-        'line': first.line,
-        'bg': hex(lineColor(store, first.line).bg),
-        'fg': hex(lineColor(store, first.line).fg),
-        'note': '→ ${titleCase(first.headsign)}',
-        'at': [for (final a in [first, ...then].take(3)) now + a.etaS],
-      }
-  ];
+  final rows = widgetRows(store, groups, now);
   // Saved for the widget in the device's language at this update.
   final place = switch (f.place) { Place.home => l10n.commonHome, Place.work => l10n.commonWork, null => l10n.homeWidgetMyStop };
   final title = titleCase(f.name), sub = rows.isEmpty ? l10n.homeWidgetNoBus(place) : place, json = jsonEncode(rows);

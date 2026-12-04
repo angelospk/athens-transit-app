@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- «Η στάση μου»: up to 4 lines; StopWidgetProvider.kt shows as many as the size fits. -->
+<!-- «Η στάση μου»: up to 4 lines; StopWidgetProvider.kt shows as many as the size fits. delayN: «αργεί 7′», only where the size has room. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_root"
     android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical"
     android:background="@drawable/widget_bg" android:paddingHorizontal="14dp" android:paddingVertical="10dp">
@@ -14,6 +14,8 @@
             android:paddingHorizontal="6dp" android:paddingVertical="3dp" android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold" />
         <TextView android:id="@+id/note0" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
             android:paddingHorizontal="8dp" android:textColor="@color/widget_muted" android:textSize="13sp" android:maxLines="1" android:ellipsize="end" />
+        <TextView android:id="@+id/delay0" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:paddingEnd="6dp" android:textColor="@color/widget_muted" android:textSize="12sp" android:maxLines="1" android:visibility="gone" />
         <TextView android:id="@+id/eta0" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:textColor="@color/widget_ink" android:textSize="22sp" android:textStyle="bold" />
         <TextView android:id="@+id/next0" android:layout_width="wrap_content" android:layout_height="wrap_content"
@@ -26,6 +28,8 @@
             android:paddingHorizontal="6dp" android:paddingVertical="3dp" android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold" />
         <TextView android:id="@+id/note1" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
             android:paddingHorizontal="8dp" android:textColor="@color/widget_muted" android:textSize="13sp" android:maxLines="1" android:ellipsize="end" />
+        <TextView android:id="@+id/delay1" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:paddingEnd="6dp" android:textColor="@color/widget_muted" android:textSize="12sp" android:maxLines="1" android:visibility="gone" />
         <TextView android:id="@+id/eta1" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:textColor="@color/widget_ink" android:textSize="22sp" android:textStyle="bold" />
         <TextView android:id="@+id/next1" android:layout_width="wrap_content" android:layout_height="wrap_content"
@@ -38,6 +42,8 @@
             android:paddingHorizontal="6dp" android:paddingVertical="3dp" android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold" />
         <TextView android:id="@+id/note2" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
             android:paddingHorizontal="8dp" android:textColor="@color/widget_muted" android:textSize="13sp" android:maxLines="1" android:ellipsize="end" />
+        <TextView android:id="@+id/delay2" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:paddingEnd="6dp" android:textColor="@color/widget_muted" android:textSize="12sp" android:maxLines="1" android:visibility="gone" />
         <TextView android:id="@+id/eta2" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:textColor="@color/widget_ink" android:textSize="22sp" android:textStyle="bold" />
         <TextView android:id="@+id/next2" android:layout_width="wrap_content" android:layout_height="wrap_content"
@@ -50,6 +56,8 @@
             android:paddingHorizontal="6dp" android:paddingVertical="3dp" android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold" />
         <TextView android:id="@+id/note3" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
             android:paddingHorizontal="8dp" android:textColor="@color/widget_muted" android:textSize="13sp" android:maxLines="1" android:ellipsize="end" />
+        <TextView android:id="@+id/delay3" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:paddingEnd="6dp" android:textColor="@color/widget_muted" android:textSize="12sp" android:maxLines="1" android:visibility="gone" />
         <TextView android:id="@+id/eta3" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:textColor="@color/widget_ink" android:textSize="22sp" android:textStyle="bold" />
         <TextView android:id="@+id/next3" android:layout_width="wrap_content" android:layout_height="wrap_content"
