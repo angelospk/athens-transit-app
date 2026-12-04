@@ -85,7 +85,7 @@ class _StatsScreenState extends State<StatsScreen> {
           if (snap.hasError) return _retry(t, context.l10n.statsLongError, _loadLong);
           final all = snap.data;
           if (all == null) return const Center(child: CircularProgressIndicator());
-          final days = [for (final d in all) if (complete(d)) d];
+          final days = [for (final d in all) if (complete(d, citybus: Deps.of(context).api.city.code != null)) d];
           if (days.length < 2) return Center(child: Text(context.l10n.statsNeedDays, style: TextStyle(color: t.muted)));
           return _long$(t, days);
         },

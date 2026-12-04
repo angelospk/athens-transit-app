@@ -192,7 +192,7 @@ class Api {
     }
     if (j is! Map<String, dynamic> || !validDay(j, date)) return null;
     final d = DayStats.fromJson(_own(j) as Map<String, dynamic>);
-    return complete(d) ? d : null;
+    return complete(d, citybus: city.code != null) ? d : null;
   }
 
   // The line card's quality pill (core/quality.dart): yesterday's day file, or the day before's while

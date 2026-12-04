@@ -146,14 +146,35 @@ int _athensHour(int unixS) => athensWall(DateTime.fromMillisecondsSinceEpoch(uni
 
 // Hours the day is partial in: before its first fix or after its last (history started late,
 // or the day's end is missing), and service hours (05:00-24:00) without a single fix (an outage).
-List<int> gaps(DayStats d) {
+// A citybus.gr city ([citybus]) runs fewer hours (service often ends at 21:00-23:00 and starts later), so its
+// day is partial only when the first fix is after 08:00, the last fix is before 20:00, or an hour from 05:00
+// between the first and the last fix has no fix.
+List<int> gaps(DayStats d, {bool citybus = false}) {
   if (d.fixes == 0) return [for (final h in d.hours) h.h];
+  if (citybus) return _citybusGaps(d);
   final first = _athensHour(d.firstFix), last = _athensHour(d.lastFix);
   return [for (final h in d.hours) if (h.h < first || h.h > last || (h.h >= 5 && h.fixes == 0)) h.h];
 }
 
+List<int> _citybusGaps(DayStats d) {
+  int secs(int unixS) {
+    final w = athensWall(DateTime.fromMillisecondsSinceEpoch(unixS * 1000, isUtc: true));
+    return w.hour * 3600 + w.minute * 60 + w.second;
+  }
+
+  final first = _athensHour(d.firstFix), last = _athensHour(d.lastFix);
+  final late = secs(d.firstFix) > 8 * 3600, early = secs(d.lastFix) < 20 * 3600;
+  return [
+    for (final h in d.hours)
+      if ((late && h.h >= 8 && h.h <= first) ||
+          (early && h.h >= last && h.h < 20) ||
+          (h.h >= 5 && h.h > first && h.h < last && h.fixes == 0))
+        h.h
+  ];
+}
+
 // A day without gaps; partial days are left out of every long-term figure.
-bool complete(DayStats d) => gaps(d).isEmpty;
+bool complete(DayStats d, {bool citybus = false}) => gaps(d, citybus: citybus).isEmpty;
 
 // Saturday and Sunday, from the calendar date of the day file.
 bool isWeekend(String date) => DateTime.parse('${date}T12:00:00Z').weekday >= DateTime.saturday;

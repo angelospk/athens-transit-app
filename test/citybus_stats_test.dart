@@ -38,6 +38,82 @@ void main() {
     expect(validDay(_raw(), '2026-12-02'), isTrue);
   });
 
+  group('a citybus day is partial only by the city\'s own service hours (review round 1)', () {
+    // 00:00 of the fixture's day in Athens (UTC+2); `first` and `last` are the fix times as hours on that day.
+    final t0 = (_raw()['first_fix'] as int) - 1; // the fixture's first fix is 00:00:01
+    DayStats day({double first = 5, double last = 23, Set<int> empty = const {}}) {
+      final j = _raw();
+      j['first_fix'] = t0 + (first * 3600).round();
+      j['last_fix'] = t0 + (last * 3600).round();
+      final hours = j['hours'] as List;
+      for (final h in hours) {
+        final n = (h as Map)['h'] as int;
+        h['fixes'] = (n < first.floor() || n > last.floor() || empty.contains(n)) ? 0 : 100;
+      }
+      return DayStats.fromJson(j);
+    }
+
+    test('service from 06:00 to 21:00 is a whole day', () {
+      final d = day(first: 6, last: 21);
+      expect(complete(d, citybus: true), isTrue);
+      expect(gaps(d, citybus: true), isEmpty);
+    });
+
+    test('the same day is partial under the Athens rule (service 05:00-24:00): Athens and Thessaloniki keep it', () {
+      final d = day(first: 6, last: 22);
+      expect(complete(d), isFalse);
+      expect(complete(d, citybus: false), isFalse);
+      expect(complete(d, citybus: true), isTrue);
+    });
+
+    test('a first fix after 08:00 is partial, at 08:00 or before it is not', () {
+      expect(complete(day(first: 8.5), citybus: true), isFalse);
+      expect(complete(day(first: 8), citybus: true), isTrue);
+      expect(complete(day(first: 7.5), citybus: true), isTrue);
+    });
+
+    test('a last fix before 20:00 is partial, at 20:00 or after it is not', () {
+      expect(complete(day(last: 19.5), citybus: true), isFalse);
+      expect(complete(day(last: 14), citybus: true), isFalse);
+      expect(complete(day(last: 20), citybus: true), isTrue);
+    });
+
+    test('an hour from 05:00 between the first and the last fix without a fix is partial; before 05:00 it is not', () {
+      expect(gaps(day(first: 6, last: 21, empty: {12}), citybus: true), [12]);
+      expect(complete(day(first: 0, last: 23, empty: {1, 2, 3, 4}), citybus: true), isTrue);
+    });
+
+    test('a day without a fix is partial', () {
+      final j = _raw()..['fixes'] = 0;
+      expect(complete(DayStats.fromJson(j), citybus: true), isFalse);
+    });
+
+    test('the Api of a citybus city keeps a day that ends at 21:00 and drops one that starts at 10:00', () async {
+      final api = Api(
+            city: City.patras,
+            cache: DiskCache(dir: Directory.systemTemp.createTempSync()),
+            client: MockClient((r) async {
+              if (r.url.path.endsWith('/index.json')) {
+                return http.Response(jsonEncode({'version': 1, 'days': ['2026-12-01', '2026-12-02']}), 200);
+              }
+              final date = RegExp(r'(\d{4}-\d{2}-\d{2})\.json$').firstMatch(r.url.path)!.group(1)!;
+              final j = _raw()..['date'] = date;
+              final late = date == '2026-12-02';
+              final first = late ? 10.0 : 6.0;
+              j['first_fix'] = t0 + (first * 3600).round();
+              j['last_fix'] = t0 + 21 * 3600;
+              for (final h in j['hours'] as List) {
+                final n = (h as Map)['h'] as int;
+                h['fixes'] = n < first || n > 21 ? 0 : 100;
+              }
+              return http.Response(jsonEncode(j), 200, headers: {'content-type': 'application/json'});
+            }),
+          );
+      final days = await api.storedDays();
+      expect([for (final d in days) d.date], ['2026-12-01']);
+    });
+  });
+
   test('stripLinePrefix cuts the city code from every line id, at any depth, and nothing else', () {
     final j = stripLinePrefix(_raw(), 'pat:') as Map<String, dynamic>;
     expect((j['by_line'] as List).first['line'], '101');
