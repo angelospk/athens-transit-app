@@ -7,6 +7,7 @@ import 'package:athens_transit/core/city.dart';
 import 'package:athens_transit/core/models.dart';
 import 'package:athens_transit/data/store.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   const idx = TripIndex(
@@ -59,5 +60,22 @@ void main() {
         TripIndex(v: 't', s: [(long, 37.9, 23.7)], l: const {}, ids: const ['1001']))) as Map<String, dynamic>;
     expect(((named['favs'] as List).single as Map)['name'], hasLength(80));
   });
-}
 
+  test('syncWatch sends the favourites of a citybus city, with its id', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final sent = <String>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(watchChannel, (c) async {
+      if (c.method == 'sync') sent.add(c.arguments as String);
+      return null;
+    });
+    addTearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(watchChannel, null));
+    SharedPreferences.setMockInitialValues({});
+    final store = AppStore(await SharedPreferences.getInstance(), city: City.patras)
+      ..addFav(const FavStop(name: 'ΠΑΠΑΣΠΥΡΟΥ', lat: 37.9552, lon: 23.7154, lines: ['040']));
+    await syncWatch(store, () async => idx);
+    expect(sent, hasLength(1));
+    final j = jsonDecode(sent.single) as Map<String, dynamic>;
+    expect(j['city'], 'patras');
+    expect(((j['favs'] as List).single as Map)['id'], '340098');
+  });
+}

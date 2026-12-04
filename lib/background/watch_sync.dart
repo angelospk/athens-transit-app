@@ -59,7 +59,6 @@ String? _sent;
 /// Sends the favourites of [store]'s city when they changed since the last send. Quiet on a phone without
 /// a watch side (no Google Play services, no paired watch, a platform without the channel).
 Future<void> syncWatch(AppStore store, Future<TripIndex> Function() trips) async {
-  if (store.city.citybus) return; // the watches know Athens and Thessaloniki only: they would drop the payload
   try {
     final json = watchPayload(store.city, store.favs, await trips());
     if (json == _sent) return;

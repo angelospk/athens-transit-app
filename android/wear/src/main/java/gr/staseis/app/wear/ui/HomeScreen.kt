@@ -24,7 +24,11 @@ import gr.staseis.app.wear.core.City
 
 /** The city's name in the UI language. */
 @Composable
-fun cityName(c: City): String = stringResource(if (c == City.THESSALONIKI) R.string.thessaloniki else R.string.athens)
+fun cityName(c: City): String = when (c) {
+    City.ATHENS -> stringResource(R.string.athens)
+    City.THESSALONIKI -> stringResource(R.string.thessaloniki)
+    else -> if (LocalConfiguration.current.locales[0].language == "el") c.nameEl else c.nameEn
+}
 
 /**
  * The menu, as on watchOS: favourites (a star), search (a magnifier), nearby (a location arrow), then the
@@ -67,7 +71,7 @@ private fun TransformingLazyColumnScope.homeRow(spec: TransformationSpec, @Drawa
     ) { Text(stringResource(label), maxLines = 2, overflow = TextOverflow.Ellipsis) }
 }
 
-/** Athens / Thessaloniki; the current one is marked. */
+/** Every city; the current one is marked. */
 @Composable
 fun CityScreen(current: City, onPick: (City) -> Unit) {
     val title = stringResource(R.string.city)
