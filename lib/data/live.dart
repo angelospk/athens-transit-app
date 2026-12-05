@@ -33,6 +33,17 @@ class LiveHub extends ChangeNotifier {
   final offline = <String>{};
   int? lastOkAt; // Unix s of the last successful fetch
 
+  /// Unix s of the newest data (the server's updated_at) of the watched lines, also the saved copy after a cold
+  /// start; null without data. The offline note shows this, not the time of a fetch.
+  int? get dataAt {
+    var at = 0;
+    for (final l in _watched) {
+      final u = lives[l]?.updatedAt ?? 0;
+      if (u > at) at = u;
+    }
+    return at > 0 ? at : null;
+  }
+
   // Live levels of the lines in a line card (contract rev 23): the last good answer of each line, kept marked for
   // up to heldMaxMs while the backend fails or warms up (core/held.dart). A line is asked at most every 10 s,
   // whoever asks.

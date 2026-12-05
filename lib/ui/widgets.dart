@@ -394,7 +394,8 @@ class LiveNote extends StatelessWidget {
         final at = live.lastOkAt;
         final l = context.l10n;
         if (live.isOffline) {
-          final when = at == null ? '' : ' · ${l.widgetsLastData(dataClock(at, live.nowS))}';
+          final dataAt = live.dataAt; // the data's own time, not the fetch's
+          final when = dataAt == null ? '' : ' · ${l.widgetsLastData(dataClock(dataAt, live.nowS))}';
           // No Flexible: the note often sits in a Row beside an Expanded, where its width is unbounded.
           return Row(mainAxisSize: MainAxisSize.min, children: [Dot(t.late), const SizedBox(width: 6), Text('${l.widgetsOffline}$when', style: TextStyle(fontSize: 12, color: t.muted))]);
         }

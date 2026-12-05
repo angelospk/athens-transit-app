@@ -1,6 +1,7 @@
 // The offline note says the clock time of the last data in Athens time, not «πριν N′» (phone test 2026-12-04).
 import 'dart:io';
 
+import 'package:athens_transit/core/models.dart';
 import 'package:athens_transit/data/api.dart';
 import 'package:athens_transit/data/cache.dart';
 import 'package:athens_transit/data/live.dart';
@@ -18,7 +19,9 @@ const _today = 1796387520; // 2026-12-04 12:32 UTC = 14:32 in Athens
 const _yesterday = 1796301120; // 2026-12-03 12:32 UTC = 14:32 in Athens
 const _lateNight = 1796337000; // 2026-12-03 22:30 UTC = 2026-12-04 00:30 in Athens
 
-Future<LiveHub> _pump(WidgetTester t, Locale locale, int lastOk) async {
+// [dataAt]: the updated_at of the line's copy (what the note must show); [lastOk]: when the fetch worked (null on a
+// cold start); the note must not take its time from it.
+Future<LiveHub> _pump(WidgetTester t, Locale locale, int dataAt, {int? lastOk}) async {
   debugLocale = locale;
   SharedPreferences.setMockInitialValues({});
   final prefs = await SharedPreferences.getInstance();
@@ -26,7 +29,8 @@ Future<LiveHub> _pump(WidgetTester t, Locale locale, int lastOk) async {
   final live = LiveHub(api, clockMs: () => _now * 1000)
     ..watch(['x'])
     ..offline.add('x')
-    ..lastOkAt = lastOk;
+    ..lastOkAt = lastOk
+    ..lives['x'] = LineLive(line: 'x', updatedAt: dataAt, nextUpdateAt: dataAt + 30, vehicles: const []);
   await t.pumpWidget(Deps(
     store: AppStore(prefs),
     live: live,
@@ -60,6 +64,19 @@ void main() {
   testWidgets('offline, data from another day', (t) async {
     final live = await _pump(t, greek, _yesterday);
     expect(find.text('Χωρίς σύνδεση · δεδομένα 3/12 14:32'), findsOneWidget);
+    live.dispose(); // its recount timer
+  });
+
+  testWidgets('offline: the data time, not the time of the last fetch', (t) async {
+    final live = await _pump(t, greek, _today, lastOk: _now - 60);
+    expect(find.text('Χωρίς σύνδεση · δεδομένα 14:32'), findsOneWidget);
+    live.dispose(); // its recount timer
+  });
+
+  testWidgets('offline after a cold start (no fetch yet): the time of the saved copy', (t) async {
+    final live = await _pump(t, greek, _today);
+    expect(live.lastOkAt, isNull);
+    expect(find.text('Χωρίς σύνδεση · δεδομένα 14:32'), findsOneWidget);
     live.dispose(); // its recount timer
   });
 
