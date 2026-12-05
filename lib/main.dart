@@ -109,6 +109,7 @@ Future<void> openBus(AppStore store, OpenBus o) async {
     final all = linesAt(await api.trips(), o.stop, o.lat, o.lon);
     if (all.isNotEmpty) lines = all;
   } catch (_) {/* the stop opens with the alert's line only */}
+  if (store.city != city) return; // the user switched city during the lookup: this is not their map any more
   final at = o.busLat == null || o.busLon == null ? null : (o.busLat!, o.busLon!);
   showOnMap(BusSel(o.line, o.vehicleId, at: at, variant: o.variant, stop: StopRef(name: o.stop, lat: o.lat, lon: o.lon, lines: lines)));
 }
