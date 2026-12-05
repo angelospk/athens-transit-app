@@ -31,7 +31,9 @@ Future<void> showAlertSheet(BuildContext context, {required StopRef stop, requir
   final variant = st.variants[arrival.variant];
   if (variant == null || !context.mounted) return;
   final ids = stopIdsNear(st, stop.name, stop.lat, stop.lon).toSet();
-  final i = variant.stops.indexWhere(ids.contains);
+  // The arrival knows its own pass (a loop lists its first stop twice): the first match of the id would bind the other.
+  final own = arrival.stopIndex;
+  final i = own != null && own >= 0 && own < variant.stops.length && ids.contains(variant.stops[own]) ? own : variant.stops.indexWhere(ids.contains);
   if (i < 0) return;
   await showModalBottomSheet<void>(
     context: context,

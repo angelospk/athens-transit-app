@@ -89,6 +89,7 @@ class Arrival {
   final int? stopsLeft, delayS;
   final int positionAt;
   final String? back; // on a loop, the place the bus heads back to once past the turn
+  final int? stopIndex; // the index in the variant's stops this arrival is for (a loop lists its first stop twice)
   const Arrival({
     required this.line,
     required this.variant,
@@ -99,6 +100,7 @@ class Arrival {
     required this.delayS,
     required this.positionAt,
     this.back,
+    this.stopIndex,
   });
 }
 
@@ -128,6 +130,7 @@ List<Arrival> arrivalsAt(String stopId, Map<String, LineStatic> statics, Map<Str
         delayS: v.delayS,
         positionAt: v.positionAt,
         back: st.returnsTo(vid, i),
+        stopIndex: i,
       ));
     }
   }
