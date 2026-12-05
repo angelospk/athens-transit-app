@@ -141,6 +141,20 @@ void main() {
       expect(data, isEmpty, reason: data.toString());
     });
 
+    test('a go-home card that asked before the delete cannot push its answer after it', () async {
+      final data = _mockWidget(saved: mine);
+      final store = await _store();
+      final asked = widgetGeneration; // the card takes it when it starts to ask (timetables, statics)
+      await clearAllWidgets();
+      await pushHomeWidget(
+        store,
+        [(line: '040', stop: 'ΣΤΑΣΗ', atS: 100, at: DateTime.utc(2026, 12, 4, 20))],
+        from: 'ΣΤΑΣΗ',
+        gen: asked, // the answer arrives after the delete
+      );
+      expect(data, isEmpty, reason: data.toString());
+    });
+
     test('a push after the delete writes again', () async {
       final data = _mockWidget(saved: mine);
       final store = await _store(fav: true);

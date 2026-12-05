@@ -8,7 +8,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../background/widget.dart' show clearHomeWidget, pushHomeWidget;
+import '../background/widget.dart' show clearHomeWidget, pushHomeWidget, widgetGeneration;
 import '../core/athens_time.dart';
 import '../core/city.dart';
 import '../core/eta.dart';
@@ -213,15 +213,16 @@ class _TripCardState extends State<TripCard> {
     final d = Deps.of(context);
     final boards = _boards;
     final lines = {for (final b in boards) b.line};
+    final gen = widgetGeneration; // «Διαγραφή όλων» while this asks: its answer must not come back
     try {
       await d.live.loadStatics(lines);
       final got = await Future.wait(lines.map(d.api.cachedSchedule));
       final sched = <String, Map<String, dynamic>>{
         for (final (k, l) in lines.indexed) l: ?got[k],
       };
-      if (!mounted || !identical(boards, _boards)) return;
+      if (!mounted || !identical(boards, _boards) || gen != widgetGeneration) return;
       setState(() => _last = lastHome(boards, sched, d.live.statics, now: DateTime.now().toUtc()));
-      if (_last.isNotEmpty && _athens) pushHomeWidget(d.store, _last, from: boards.first.stop);
+      if (_last.isNotEmpty && _athens) pushHomeWidget(d.store, _last, from: boards.first.stop, gen: gen);
     } catch (_) {/* offline: the card shows the next bus only */}
   }
 

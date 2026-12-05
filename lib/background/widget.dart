@@ -31,6 +31,10 @@ Future<void> _serial(Future<void> Function() job) => _tail = _tail.then((_) => j
 // moved on, so a push built before the delete cannot bring the data back after it.
 int _generation = 0;
 
+/// The number a producer takes before it asks for data (timetables, statics) and gives back to
+/// [pushHomeWidget] as `gen`: an answer that comes after «Διαγραφή όλων» is then dropped.
+int get widgetGeneration => _generation;
+
 /// The widget's lines: colours, headsign, the next arrivals as clock times, and the delay of the first bus in the
 /// app's words («αργεί 7′», «νωρίτερα 3′») when it is 90 s or more off the timetable. No `delay` key when the bus is
 /// on time or the backend sends none (citybus.gr buses: delay_s is null), so the widget shows nothing.
@@ -147,9 +151,9 @@ Future<void> _clearHome() async {
   await HomeWidget.updateWidget(androidName: _homeProvider);
 }
 
-Future<void> pushHomeWidget(AppStore store, List<HomeLast> last, {required String from}) async {
+Future<void> pushHomeWidget(AppStore store, List<HomeLast> last, {required String from, int? gen}) async {
   if (!_widgets) return;
-  final gen = _generation;
+  final started = gen ?? _generation; // the caller's, when its data was asked for before a delete
   final now = DateTime.now().toUtc();
   final title = titleCase(from);
   final rows = jsonEncode([
@@ -162,7 +166,7 @@ Future<void> pushHomeWidget(AppStore store, List<HomeLast> last, {required Strin
       }
   ]);
   return _serial(() async {
-    if (gen != _generation) return;
+    if (started != _generation) return;
     try {
       await HomeWidget.saveWidgetData('h_from', title);
       await HomeWidget.saveWidgetData('h_at', now.millisecondsSinceEpoch ~/ 1000);
