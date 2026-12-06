@@ -38,7 +38,8 @@ check(FavsPayloadValidator.validate(#"{"v":2,"city":"athens","favs":[]}"#) == ni
 check(FavsPayloadValidator.validate(#"{"v":true,"city":"athens","favs":[]}"#) == nil, "bool version rejected")
 check(FavsPayloadValidator.validate(#"{"v":"1","city":"athens","favs":[]}"#) == nil, "string version rejected")
 check(FavsPayloadValidator.validate(#"{"city":"athens","favs":[]}"#) == nil, "missing version rejected")
-check(FavsPayloadValidator.validate(#"{"v":1,"city":"patras","favs":[]}"#) == nil, "unknown city rejected")
+check(FavsPayloadValidator.validate(#"{"v":1,"city":"atlantis","favs":[]}"#) == nil, "unknown city rejected")
+check(FavsPayloadValidator.validate(#"{"v":1,"city":"patras","favs":[]}"#) != nil, "citybus city accepted")
 check(FavsPayloadValidator.validate(#"{"v":1,"city":"https://evil.example","favs":[]}"#) == nil, "URL as city rejected")
 check(FavsPayloadValidator.validate(#"{"v":1,"city":"Athens","favs":[]}"#) == nil, "city is case-sensitive")
 // Invalid favourites are skipped (the valid ones stay); the payload is still accepted.
