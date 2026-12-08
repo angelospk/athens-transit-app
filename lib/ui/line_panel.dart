@@ -330,7 +330,9 @@ class _LinePanelState extends State<LinePanel> {
   Widget _stopRow(Tones t, StopInfo st, bool bus, {bool first = false, bool last = false, bool here = false}) => InkWell(
         onTap: () async {
           final d = Deps.of(context);
+          final before = mapSel.value;
           final ix = await d.api.trips();
+          if (mapSel.value != before) return; // the user picked something else meanwhile (#38)
           final all = linesAt(ix, st.name, st.lat, st.lon);
           mapSel.value = StopSel(StopRef(name: st.name, lat: st.lat, lon: st.lon, lines: all.isEmpty ? [widget.line] : all));
         },
@@ -529,8 +531,10 @@ class _LineStopBox extends StatelessWidget {
             onTap: () async {
               // Every line through the stop, as the card's stop list opens it (the one it came from has them).
               if (ref != f) {
+                final before = mapSel.value;
                 try {
                   final ix = await d.api.trips();
+                  if (mapSel.value != before) return; // the user picked something else meanwhile (#38)
                   final all = linesAt(ix, ref.name, ref.lat, ref.lon);
                   if (all.isNotEmpty) {
                     mapSel.value = StopSel(StopRef(name: ref.name, lat: ref.lat, lon: ref.lon, lines: all));
