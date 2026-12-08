@@ -17,6 +17,14 @@ void main() {
     expect(nameMatches('ΗΛΙΟΥΠΟΛΗ', 'ilioupoli'), isTrue);
   });
 
+  test('a Latin query from the middle of a word: its first letter may be the second half of ντ μπ γκ', () {
+    expect(nameMatches('ΣΥΝΤΑΓΜΑ', 'tagma'), isTrue); // ΝΤ = d
+    expect(nameMatches('ΚΑΜΠΟΣ', 'pos'), isTrue); // ΜΠ = v
+    expect(nameMatches('ΑΓΚΙΣΤΡΙ', 'kistri'), isTrue); // ΓΚ = g
+    expect(nameMatches('ΑΚΡΟΠΟΛΗ', 'tagma'), isFalse);
+    expect(nameMatches('ΣΥΝΤΑΓΜΑ', 'pagma'), isFalse);
+  });
+
   test('Greek still matches as before: no accents, any case', () {
     expect(nameMatches('ΣΥΝΤΑΓΜΑ', 'σύνταγ'), isTrue);
     expect(nameMatches('ΣΥΝΤΑΓΜΑ', 'ομον'), isFalse);

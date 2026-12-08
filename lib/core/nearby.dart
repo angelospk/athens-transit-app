@@ -167,10 +167,19 @@ List<String> greeklishKeys(String query) {
   final next = q.isEmpty ? null : _pairStart[q.substring(q.length - 1)];
   // «aph» may go on as «aphr» (ΑΦΡ = avr) or «aphi» (ΑΦΙ = afi).
   final out = _aeF.hasMatch(full) ? [full, '${full.substring(0, full.length - 1)}v'] : [full];
-  if (next == null) return out;
+  if (next == null) return _midWord(out);
   final head = greeklish(q.substring(0, q.length - 1));
-  return {...out, head + greeklish(q.substring(q.length - 1)), for (final c in next) head + c}.toList();
+  return _midWord([...out, head + greeklish(q.substring(q.length - 1)), for (final c in next) head + c]);
 }
+
+// A query typed from the middle of a word may start with the second half of ντ μπ γκ: «tagma» is in
+// ΣΥΝΤΑΓΜΑ (sidagma) as «dagma».
+const _secondHalf = {'t': 'd', 'p': 'v', 'k': 'g'};
+List<String> _midWord(List<String> keys) => {
+      ...keys,
+      for (final k in keys)
+        if (k.isNotEmpty && _secondHalf[k[0]] != null) '${_secondHalf[k[0]]}${k.substring(1)}',
+    }.toList();
 
 /// For search: [query] is in [name] without accents and case; a query in Latin letters («syntagma»)
 /// also matches the Greek name.
