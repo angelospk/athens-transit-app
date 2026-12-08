@@ -282,7 +282,7 @@ class _VehiclePanelState extends State<VehiclePanel> {
               Text('·', style: muted),
               Text(tx.vehicleId(v.id), style: muted),
             ]),
-            if (v.tripLabel != null) Text(tx.vehicleTrip(v.tripLabel!), style: muted),
+            if (v.tripLabel != null) Text(v.tripGuess ? tx.vehicleTripGuess(v.tripLabel!) : tx.vehicleTrip(v.tripLabel!), style: muted),
             const SizedBox(height: 12),
             Text(tx.vehicleNextStops, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.muted)),
             const SizedBox(height: 4),

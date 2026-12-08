@@ -426,6 +426,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get routeWalkToDest => 'Walk to your destination';
 
   @override
+  String routeStationExit(String name) {
+    return 'Exit $name station';
+  }
+
+  @override
   String routeWalkToStation(String name) {
     return 'Walk to $name station';
   }
@@ -488,6 +493,16 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String routeNextCatch(String eta, String clock) {
     return 'Next one you can catch: $eta ($clock)';
+  }
+
+  @override
+  String routePlannedBus(String eta, String clock) {
+    return 'Your planned bus in $eta ($clock)';
+  }
+
+  @override
+  String routePlannedNotLive(String clock) {
+    return 'Your planned bus ($clock) is not live yet';
   }
 
   @override
@@ -1604,6 +1619,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String vehicleTrip(String trip) {
     return 'trip $trip';
+  }
+
+  @override
+  String vehicleTripGuess(String trip) {
+    return 'probable trip $trip';
   }
 
   @override

@@ -436,6 +436,11 @@ class AppLocalizationsEl extends AppLocalizations {
   String get routeWalkToDest => 'Περπάτα ως τον προορισμό';
 
   @override
+  String routeStationExit(String name) {
+    return 'Έξοδος από τον σταθμό $name';
+  }
+
+  @override
   String routeWalkToStation(String name) {
     return 'Περπάτα ως τον σταθμό $name';
   }
@@ -498,6 +503,16 @@ class AppLocalizationsEl extends AppLocalizations {
   @override
   String routeNextCatch(String eta, String clock) {
     return 'Το επόμενο που προλαβαίνεις σε $eta ($clock)';
+  }
+
+  @override
+  String routePlannedBus(String eta, String clock) {
+    return 'Το λεωφορείο του σχεδίου σε $eta ($clock)';
+  }
+
+  @override
+  String routePlannedNotLive(String clock) {
+    return 'Το λεωφορείο του σχεδίου ($clock) δεν φαίνεται ακόμα live';
   }
 
   @override
@@ -1622,6 +1637,11 @@ class AppLocalizationsEl extends AppLocalizations {
   @override
   String vehicleTrip(String trip) {
     return 'δρομολόγιο $trip';
+  }
+
+  @override
+  String vehicleTripGuess(String trip) {
+    return 'πιθανό δρομολόγιο $trip';
   }
 
   @override

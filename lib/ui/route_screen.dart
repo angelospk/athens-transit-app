@@ -185,7 +185,7 @@ class _StepTile extends StatelessWidget {
     final List<String> lines;
     switch (s.kind) {
       case StepKind.walk:
-        title = s.to.isEmpty ? context.l10n.routeWalkToDest : (s.from.isEmpty ? (toStation ? context.l10n.routeWalkToStation(titleCase(s.to)) : context.l10n.routeWalkToStop(titleCase(s.to))) : context.l10n.routeWalkTo(titleCase(s.to)));
+        title = s.exit ? context.l10n.routeStationExit(titleCase(s.from)) : s.to.isEmpty ? context.l10n.routeWalkToDest : (s.from.isEmpty ? (toStation ? context.l10n.routeWalkToStation(titleCase(s.to)) : context.l10n.routeWalkToStop(titleCase(s.to))) : context.l10n.routeWalkTo(titleCase(s.to)));
         lines = [];
       case StepKind.bus:
         title = s.toward == null ? context.l10n.routeBoard('${s.line}') : context.l10n.routeBoardToward('${s.line}', titleCase(s.toward!));
@@ -306,15 +306,24 @@ class _NextBusState extends State<_NextBus> {
   Widget build(BuildContext context) {
     final t = context.tones;
     final s = widget.step;
-    final age = _arrivals.isEmpty ? 0 : max(0, Deps.of(context).live.nowS - _at);
-    final next = _arrivals.map((a) => (a: a, eta: a.etaS - age)).where((x) => x.eta >= widget.reachMin * 60).firstOrNull;
-    final leave = next == null || !widget.first ? null : leaveInMinutes(next.eta, widget.reachMin, 1);
+    final now = Deps.of(context).live.nowS;
+    final age = _arrivals.isEmpty ? 0 : max(0, now - _at);
+    // A timed trip follows its planned run (#38); else the first bus there is time to reach.
+    final planned = s.departAt == null ? null : s.departAt! - now;
+    final next = pickRun([for (final a in _arrivals) (a: a, eta: a.etaS - age)], reachS: widget.reachMin * 60, plannedInS: planned);
+    final leaveAt = next?.eta ?? planned;
+    final leave = leaveAt == null || !widget.first ? null : leaveInMinutes(leaveAt, widget.reachMin, 1);
     final (name, lat, lon) = _stop;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: 6),
-        if (next == null)
+        if (next == null && planned != null && planned > -60 && _asked) // the planned run, not live (yet)
+          Text(
+            '${context.l10n.routePlannedNotLive(clockIn(planned))}${leave == null ? '' : leave <= 0 ? ' · ${context.l10n.routeLeaveNow}' : ' · ${context.l10n.routeLeaveIn(leave)}'}',
+            style: TextStyle(fontSize: 13, color: t.muted),
+          )
+        else if (next == null)
           Text(
             _asked ? (_arrivals.isEmpty ? context.l10n.routeNoBusNear : context.l10n.routeCantCatch) : context.l10n.routeSearchingNext,
             style: TextStyle(fontSize: 13, color: t.muted),
@@ -325,7 +334,7 @@ class _NextBusState extends State<_NextBus> {
             const SizedBox(width: 6),
             Expanded(
               child: Text(
-                '${context.l10n.routeNextCatch(mins(next.eta), clockIn(next.eta))}${leave == null ? '' : leave <= 0 ? ' · ${context.l10n.routeLeaveNow}' : ' · ${context.l10n.routeLeaveIn(leave)}'}',
+                '${planned != null ? context.l10n.routePlannedBus(mins(next.eta), clockIn(next.eta)) : context.l10n.routeNextCatch(mins(next.eta), clockIn(next.eta))}${leave == null ? '' : leave <= 0 ? ' · ${context.l10n.routeLeaveNow}' : ' · ${context.l10n.routeLeaveIn(leave)}'}',
                 style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: leave != null && leave <= 0 ? t.late : null),
               ),
             ),

@@ -151,6 +151,7 @@ class Vehicle {
   final List<double>? pathStops;
   final List<double?>? pathSpeeds;
   final int? alongM; // rev 20: metres along the variant's static shape at position_at
+  final bool tripGuess; // rev 27, citybus.gr: the trip is matched from the timetable (a device id), probable
 
   const Vehicle({
     required this.id,
@@ -171,6 +172,7 @@ class Vehicle {
     this.pathStops,
     this.pathSpeeds,
     this.alongM,
+    this.tripGuess = false,
   });
 
   factory Vehicle.fromJson(Map<String, dynamic> j) => Vehicle(
@@ -192,6 +194,7 @@ class Vehicle {
         pathStops: j['path_stops'] == null ? null : [for (final x in j['path_stops'] as List) (x as num).toDouble()],
         pathSpeeds: j['path_speeds'] == null ? null : [for (final x in j['path_speeds'] as List) _d(x)],
         alongM: _i(j['along_m']),
+        tripGuess: j['trip_guess'] == true,
       );
 }
 

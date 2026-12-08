@@ -4,6 +4,7 @@
 
 import 'dart:math';
 
+import 'eta.dart' show Arrival;
 import 'geo.dart';
 import 'leave.dart' show walkMinutes;
 import 'models.dart';
@@ -24,6 +25,8 @@ class RouteStep {
   final int stops, min; // stops on the bus; estimated minutes on the way
   final int wait; // minutes waiting before this step (a change, the metro)
   final bool suburban; // a metro-kind step on the Προαστιακός (suburban rail), not the metro or the tram
+  final int? departAt; // a ride of a timed trip: its planned departure (unix s)
+  final bool exit; // a walk step: the way out of station [from] (a timed trip's planner counts it, #38)
   const RouteStep({
     required this.kind,
     this.line,
@@ -39,8 +42,26 @@ class RouteStep {
     required this.min,
     this.wait = 0,
     this.suburban = false,
+    this.exit = false,
+    this.departAt,
   });
 }
+
+/// The bus a step's live box follows, of [xs] (soonest first, eta in s from now): with no plan time the first
+/// there is time to reach ([reachS]); with one ([plannedInS], s from now) the reachable bus nearest to it, at most
+/// [_runSlackS] off, else none (no claim which bus is the planned one).
+({Arrival a, int eta})? pickRun(List<({Arrival a, int eta})> xs, {required int reachS, required int? plannedInS}) {
+  final ok = xs.where((x) => x.eta >= reachS);
+  if (plannedInS == null) return ok.firstOrNull;
+  ({Arrival a, int eta})? best;
+  for (final x in ok) {
+    final d = (x.eta - plannedInS).abs();
+    if (d <= _runSlackS && (best == null || d < (best.eta - plannedInS).abs())) best = x;
+  }
+  return best;
+}
+
+const _runSlackS = 600;
 
 int totalMinutes(List<RouteStep> steps) => steps.fold(0, (a, s) => a + s.min + s.wait);
 

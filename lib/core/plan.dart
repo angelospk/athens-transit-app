@@ -9,6 +9,7 @@ import 'route_steps.dart';
 
 const _walkStepM = 40; // a walk under this is the same place: no step, its time joins the next wait
 const _railModes = {'metro', 'tram', 'suburban', 'rail'};
+const _walkMps = 1.33; // the planner's walking speed (staseis-rt #216)
 
 double _r4(double x) => (x * 1e4).round() / 1e4;
 
@@ -196,16 +197,27 @@ List<int> _stopIndexes(TripIndex ix, String? planId) {
 List<RouteStep> planSteps(Itinerary it, PlanResponse r, TripIndex? ix) {
   final steps = <RouteStep>[];
   var prevEnd = it.departAt; // end of the last leg that made a step
+  var afterRail = false; // the last ride was a train: a walk from its station starts with the way out
   for (final l in it.legs) {
     if (l.kind == 'walk') {
       if ((l.distanceM ?? 0) < _walkStepM) continue;
+      final from = l.fromStop == null ? '' : r.stopName(l.fromStop!);
+      var walkMin = max(0, (l.arriveAt - l.departAt + 59) ~/ 60);
+      // After a train the planner counts the station's way out in this walk (staseis-rt #207): the time above
+      // walking the distance is its own step, so the minutes on the street are the street's (#38).
+      final out = afterRail && l.fromStop != null ? l.arriveAt - l.departAt - (l.distanceM ?? 0) / _walkMps : 0;
+      if (out >= 60) {
+        final outMin = min(walkMin, (out / 60).round());
+        steps.add(RouteStep(kind: StepKind.walk, from: from, to: from, fromAt: l.fromAt, toAt: l.fromAt, min: outMin, exit: true));
+        walkMin -= outMin;
+      }
       steps.add(RouteStep(
         kind: StepKind.walk,
-        from: l.fromStop == null ? '' : r.stopName(l.fromStop!),
+        from: from,
         to: l.toStop == null ? '' : r.stopName(l.toStop!),
         fromAt: l.fromStop == null ? null : l.fromAt,
         toAt: l.toStop == null ? null : l.toAt,
-        min: max(0, (l.arriveAt - l.departAt + 59) ~/ 60),
+        min: walkMin,
       ));
     } else {
       final id = l.line ?? '';
@@ -228,7 +240,9 @@ List<RouteStep> planSteps(Itinerary it, PlanResponse r, TripIndex? ix) {
         min: ((l.arriveAt - l.departAt) / 60).round(),
         wait: max(0, ((l.departAt - prevEnd) / 60).round()),
         suburban: mode == 'suburban' || mode == 'rail',
+        departAt: l.departAt,
       ));
+      afterRail = rail;
     }
     prevEnd = l.arriveAt;
   }

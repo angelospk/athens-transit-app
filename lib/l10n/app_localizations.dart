@@ -782,6 +782,12 @@ abstract class AppLocalizations {
   /// **'Περπάτα ως τον προορισμό'**
   String get routeWalkToDest;
 
+  /// No description provided for @routeStationExit.
+  ///
+  /// In el, this message translates to:
+  /// **'Έξοδος από τον σταθμό {name}'**
+  String routeStationExit(String name);
+
   /// No description provided for @routeWalkToStation.
   ///
   /// In el, this message translates to:
@@ -871,6 +877,18 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Το επόμενο που προλαβαίνεις σε {eta} ({clock})'**
   String routeNextCatch(String eta, String clock);
+
+  /// No description provided for @routePlannedBus.
+  ///
+  /// In el, this message translates to:
+  /// **'Το λεωφορείο του σχεδίου σε {eta} ({clock})'**
+  String routePlannedBus(String eta, String clock);
+
+  /// No description provided for @routePlannedNotLive.
+  ///
+  /// In el, this message translates to:
+  /// **'Το λεωφορείο του σχεδίου ({clock}) δεν φαίνεται ακόμα live'**
+  String routePlannedNotLive(String clock);
 
   /// No description provided for @routeLeaveNow.
   ///
@@ -2592,6 +2610,12 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'δρομολόγιο {trip}'**
   String vehicleTrip(String trip);
+
+  /// No description provided for @vehicleTripGuess.
+  ///
+  /// In el, this message translates to:
+  /// **'πιθανό δρομολόγιο {trip}'**
+  String vehicleTripGuess(String trip);
 
   /// Section heading.
   ///

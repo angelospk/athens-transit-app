@@ -308,6 +308,14 @@
   "routeEstimateLive": "Εκτίμηση χωρίς την αναμονή του πρώτου λεωφορείου· η αναμονή φαίνεται live στο βήμα του.",
   "routeEstimateLater": "Για αργότερα: εκτίμηση χωρίς αναμονή.",
   "routeWalkToDest": "Περπάτα ως τον προορισμό",
+  "routeStationExit": "Έξοδος από τον σταθμό {name}",
+  "@routeStationExit": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "routeWalkToStation": "Περπάτα ως τον σταθμό {name}",
   "@routeWalkToStation": {
     "placeholders": {
@@ -401,6 +409,25 @@
       "eta": {
         "type": "String"
       },
+      "clock": {
+        "type": "String"
+      }
+    }
+  },
+  "routePlannedBus": "Το λεωφορείο του σχεδίου σε {eta} ({clock})",
+  "@routePlannedBus": {
+    "placeholders": {
+      "eta": {
+        "type": "String"
+      },
+      "clock": {
+        "type": "String"
+      }
+    }
+  },
+  "routePlannedNotLive": "Το λεωφορείο του σχεδίου ({clock}) δεν φαίνεται ακόμα live",
+  "@routePlannedNotLive": {
+    "placeholders": {
       "clock": {
         "type": "String"
       }
@@ -1542,6 +1569,14 @@
   },
   "vehicleTrip": "δρομολόγιο {trip}",
   "@vehicleTrip": {
+    "placeholders": {
+      "trip": {
+        "type": "String"
+      }
+    }
+  },
+  "vehicleTripGuess": "πιθανό δρομολόγιο {trip}",
+  "@vehicleTripGuess": {
     "placeholders": {
       "trip": {
         "type": "String"
