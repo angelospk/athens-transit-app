@@ -1636,12 +1636,12 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String vehicleTrip(String trip) {
-    return 'δρομολόγιο $trip';
+    return 'Δρομολόγιο $trip';
   }
 
   @override
   String vehicleTripGuess(String trip) {
-    return 'πιθανό δρομολόγιο $trip';
+    return 'Πιθανό δρομολόγιο $trip';
   }
 
   @override

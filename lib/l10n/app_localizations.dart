@@ -2608,13 +2608,13 @@ abstract class AppLocalizations {
   /// No description provided for @vehicleTrip.
   ///
   /// In el, this message translates to:
-  /// **'δρομολόγιο {trip}'**
+  /// **'Δρομολόγιο {trip}'**
   String vehicleTrip(String trip);
 
   /// No description provided for @vehicleTripGuess.
   ///
   /// In el, this message translates to:
-  /// **'πιθανό δρομολόγιο {trip}'**
+  /// **'Πιθανό δρομολόγιο {trip}'**
   String vehicleTripGuess(String trip);
 
   /// Section heading.

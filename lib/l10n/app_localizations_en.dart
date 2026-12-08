@@ -1618,12 +1618,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String vehicleTrip(String trip) {
-    return 'trip $trip';
+    return 'Trip $trip';
   }
 
   @override
   String vehicleTripGuess(String trip) {
-    return 'probable trip $trip';
+    return 'Probable trip $trip';
   }
 
   @override

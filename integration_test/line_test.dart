@@ -1,4 +1,5 @@
-// A line opened from the search: its directions, its buses (where they are, how late) and its stops.
+// A line opened from the search: its directions, its buses (where they are, how late) and its stops; then
+// one of its buses.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
@@ -17,6 +18,12 @@ void main() {
       expect(find.text('→ Σύνταγμα'), findsOneWidget);
       expect(find.text('αργεί 2′'), findsOneWidget); // delay_s 140 in the fixture
       expect(find.text('Στάσεις · 37'), findsOneWidget);
+
+      // Its bus: how late in the line under the header, its number (an OASA bus number) under «Περισσότερα».
+      await t.tap(find.text('επόμενη: Πάντειος'));
+      await waitFor(t, find.text('όχημα 44548'));
+      expect(find.text('αργεί 2′'), findsOneWidget);
+      expect(t.getTopLeft(find.text('αργεί 2′')).dy, lessThan(t.getTopLeft(find.textContaining('στην επόμενη στάση')).dy));
     });
   });
 }

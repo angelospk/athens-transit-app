@@ -1567,7 +1567,7 @@
       }
     }
   },
-  "vehicleTrip": "δρομολόγιο {trip}",
+  "vehicleTrip": "Δρομολόγιο {trip}",
   "@vehicleTrip": {
     "placeholders": {
       "trip": {
@@ -1575,7 +1575,7 @@
       }
     }
   },
-  "vehicleTripGuess": "πιθανό δρομολόγιο {trip}",
+  "vehicleTripGuess": "Πιθανό δρομολόγιο {trip}",
   "@vehicleTripGuess": {
     "placeholders": {
       "trip": {
