@@ -52,3 +52,21 @@ why.
    assignee: `angelospk` (Harold), `abinop` (Alexandros, backend and hosting),
    `imertz` (Yiannis, contributor).
 7. Scheduled jobs and new threads put the issue number in their brief.
+
+## End-to-end tests (`tool/e2e.sh`)
+
+The agent tests what a user does, not Harold. `integration_test/*_test.dart` run the whole app on an
+Android emulator (`tool/e2e.sh` boots AVD `qa36` without a window when none is up, and shuts it down
+after). A fake backend in Dart answers every HTTP request (`integration_test/harness.dart`,
+`backends.dart`); it builds each answer around the current time, from `test/fixtures`, so a scenario
+does not go stale.
+
+- A change to the UI or to what the app does adds or extends a scenario, then `tool/e2e.sh` passes
+  before the work is done. Check that the new test fails without the change.
+- One scenario per file: each file is its own launch of the app; tests in one file share its globals.
+- Stage a case on the fake backend: `net.on(pattern, answer)` (a later rule wins), `net.offline`
+  (requests fail as with no network). `net.missing` lists what nothing answered.
+- To see what the app asks for a new screen, run `tool/e2e.sh integration_test/discover.dart` (real
+  network; it fails on purpose with the list of URLs).
+- Ask Harold for a phone test only for what the emulator cannot show: push and alarms in the
+  background, the home widget, the watch, real GPS on the move, iOS.

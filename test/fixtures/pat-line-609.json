@@ -1,0 +1,47 @@
+{
+ "line": "609",
+ "next_update_at": 1796754472,
+ "updated_at": 1796754462,
+ "vehicles": [
+  {
+   "bearing": 226,
+   "delay_s": null,
+   "id": "1617832623270052493",
+   "lat": 38.25348115095908,
+   "line": "609",
+   "lon": 21.740204623453362,
+   "next_stop_id": "280",
+   "path": null,
+   "path_beyond": null,
+   "path_speeds": null,
+   "path_stops": null,
+   "position_at": 1796754461,
+   "route_code": "6091",
+   "speed": null,
+   "trip_guess": true,
+   "trip_id": "65111698",
+   "trip_label": "20:05 ΤΕΡΜΑ ΝΟΣΟΚΟΜΕΙΟ → ΟΣΕ",
+   "variant": "6091"
+  },
+  {
+   "bearing": 231,
+   "delay_s": null,
+   "id": "20261208_6091_0100000_20_25",
+   "lat": 38.29651202868862,
+   "line": "609",
+   "lon": 21.79493346002144,
+   "next_stop_id": "536",
+   "path": null,
+   "path_beyond": null,
+   "path_speeds": null,
+   "path_stops": null,
+   "position_at": 1796754461,
+   "route_code": "6091",
+   "speed": null,
+   "trip_guess": false,
+   "trip_id": "65111737",
+   "trip_label": "20:25 ΤΕΡΜΑ ΝΟΣΟΚΟΜΕΙΟ → ΟΣΕ",
+   "variant": "6091"
+  }
+ ]
+}
