@@ -807,7 +807,11 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     await m.setGeoJsonSource('halos', {'type': 'FeatureCollection', 'features': r.features});
   }
 
-  Future<void> _draw() async {
+  // A draw runs on while the screen goes (a city switch rebuilds it): the map's calls and `context` then fail.
+  // Only those failures are dropped; while the screen is up, an error still shows.
+  Future<void> _draw() => _drawNow().catchError((Object e, StackTrace s) => mounted ? Future<void>.error(e, s) : null);
+
+  Future<void> _drawNow() async {
     final m = _map;
     if (m == null || !_styled || !mounted) return;
     final store = Deps.of(context).store;
