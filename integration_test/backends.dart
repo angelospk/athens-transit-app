@@ -23,8 +23,10 @@ FakeNet athens({int ageS = 20}) => FakeNet()
   });
 
 Future<void> openLine(WidgetTester t, String q) async {
+  await beat(t);
   await t.tap(find.text('Στάση, γραμμή ή μέρος'));
   await t.pump(const Duration(milliseconds: 500));
+  await beat(t);
   await t.enterText(find.byType(TextField).first, q);
   await idle(t, const Duration(seconds: 2));
 }

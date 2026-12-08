@@ -84,14 +84,19 @@ Future<void> startApp(WidgetTester t, FakeNet net, Future<void> Function() body,
       await apiOf(city).clearCache(); // one disk cache for every city: no answers from an earlier run
       await t.pumpWidget(CityRoot(store: store, prefs: prefs));
       await body();
+      if (filmed) await idle(t, const Duration(seconds: 3)); // the film ends on the result
     }, () => net);
+
+/// Filmed (E2E_VIDEO=1 tool/e2e.sh): each step holds a moment, so a person can follow the film.
+const filmed = bool.fromEnvironment('E2E_VIDEO');
+Future<void> beat(WidgetTester t) => filmed ? idle(t, const Duration(milliseconds: 900)) : Future.value();
 
 /// Pumps until [finder] shows (real time passes: the fake answers and the app's timers run), or fails.
 Future<void> waitFor(WidgetTester t, Finder finder, {Duration timeout = const Duration(seconds: 20)}) async {
   final end = DateTime.now().add(timeout);
   while (DateTime.now().isBefore(end)) {
     await t.pump(const Duration(milliseconds: 200));
-    if (finder.evaluate().isNotEmpty) return;
+    if (finder.evaluate().isNotEmpty) return beat(t);
   }
   throw TestFailure('not shown after ${timeout.inSeconds}s: $finder');
 }
