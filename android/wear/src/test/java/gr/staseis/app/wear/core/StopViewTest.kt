@@ -31,6 +31,8 @@ class StopViewTest {
         assertEquals(null, e.last().endS)
         assertEquals("—", e.last().short())
         assertEquals(now + 7 * 60, e.last().startS) // no bus after t+400
+        assertEquals((now + 60) * 1000, e[0].endMillis)
+        assertEquals(Long.MAX_VALUE, e.last().endMillis) // open, not 0: 0 left the tile blank
     }
 
     @Test fun timelineStopsAtStaleData() {

@@ -23,6 +23,14 @@ sealed interface StopView {
 /** One entry for the tile / complication timeline: shown from [startS] until [endS] (null = open). */
 data class NextBusEntry(val startS: Long, val endS: Long?, val line: String?, val minutes: String?) {
     val isEmpty get() = line == null
+
+    /**
+     * The validity in ms for the tile timeline. An open entry must say Long.MAX_VALUE: an unset end is 0, and the
+     * Wear OS renderer then finds no valid entry and the tile stays blank (Wear OS 5 and 6).
+     */
+    val startMillis get() = startS * 1000
+    val endMillis get() = endS?.let { it * 1000 } ?: Long.MAX_VALUE
+
     fun short(dash: String = "—"): String = if (line == null) dash else "$line · $minutes"
 }
 

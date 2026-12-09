@@ -56,8 +56,7 @@ class NextBusTileService : TileService() {
         val click = clickable(target)
         val timeline = TimelineBuilders.Timeline.Builder()
         entries.forEach { e ->
-            val validity = TimelineBuilders.TimeInterval.Builder().setStartMillis(e.startS * 1000)
-            e.endS?.let { validity.setEndMillis(it * 1000) }
+            val validity = TimelineBuilders.TimeInterval.Builder().setStartMillis(e.startMillis).setEndMillis(e.endMillis)
             timeline.addTimelineEntry(
                 TimelineBuilders.TimelineEntry.Builder()
                     .setValidity(validity.build())
