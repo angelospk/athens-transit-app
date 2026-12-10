@@ -3403,5 +3403,139 @@
         "type": "String"
       }
     }
+  },
+  "routeFollowTrip": "Ακολούθησε τη διαδρομή",
+  "@routeFollowTrip": {
+    "description": "Route screen: the sticky button that starts trip focus mode on the map (UX v2 7A)."
+  },
+  "routeFollowTripNote": "Βήμα-βήμα στον χάρτη · και χωρίς σύνδεση",
+  "@routeFollowTripNote": {
+    "description": "Route screen: under «Ακολούθησε τη διαδρομή»."
+  },
+  "routeWalkMaps": "Google Maps",
+  "@routeWalkMaps": {
+    "description": "Route screen: a walk step's button that opens walking directions in Google Maps."
+  },
+  "routeWalkMapsTip": "Οδηγίες με τα πόδια στο Google Maps",
+  "@routeWalkMapsTip": {
+    "description": "Route screen: tooltip and screen-reader label of the Google Maps button."
+  },
+  "routeWalkDist": "~{m} μ.",
+  "@routeWalkDist": {
+    "description": "Route screen: a walk's distance in metres (straight line, rounded).",
+    "placeholders": {
+      "m": {
+        "type": "int"
+      }
+    }
+  },
+  "tripStepOf": "Βήμα {n} από {total}",
+  "@tripStepOf": {
+    "description": "Trip focus card (UX v2 7A frame 3): which step of the trip.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "tripWaitFor": "Περιμένεις το {line}",
+  "@tripWaitFor": {
+    "description": "Trip focus card: waiting at the stop or platform.",
+    "placeholders": {
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "tripRideOn": "Στο {line}",
+  "@tripRideOn": {
+    "description": "Trip focus card: riding, when the stop to get off at has no name.",
+    "placeholders": {
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "tripMissed": "Το έχασες · περίμενε το επόμενο {line}",
+  "@tripMissed": {
+    "description": "Trip focus card: the planned bus has gone, the user is still at the stop.",
+    "placeholders": {
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "tripArrived": "Έφτασες!",
+  "@tripArrived": {
+    "description": "Trip focus card: the trip is over."
+  },
+  "tripFrom": "από {stop} · {clock}",
+  "@tripFrom": {
+    "description": "Trip focus card: where and when the ride leaves.",
+    "placeholders": {
+      "stop": {
+        "type": "String"
+      },
+      "clock": {
+        "type": "String"
+      }
+    }
+  },
+  "tripThenLine": "μετά το {line} στις {clock}",
+  "@tripThenLine": {
+    "description": "Trip focus card: on a walk, the ride that follows.",
+    "placeholders": {
+      "line": {
+        "type": "String"
+      },
+      "clock": {
+        "type": "String"
+      }
+    }
+  },
+  "tripOffAt": "κατεβαίνεις {clock}",
+  "@tripOffAt": {
+    "description": "Trip focus card: on a ride, when you get off.",
+    "placeholders": {
+      "clock": {
+        "type": "String"
+      }
+    }
+  },
+  "tripNext": "Μετά: {what}",
+  "@tripNext": {
+    "description": "Trip focus card: the step after this one.",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "tripNow": "τώρα",
+  "@tripNow": {
+    "description": "Trip focus card: the countdown at zero."
+  },
+  "tripAllSteps": "Όλα τα βήματα",
+  "@tripAllSteps": {
+    "description": "Trip focus bar: opens the list of the trip's steps."
+  },
+  "tripNextBtn": "Επόμενο",
+  "@tripNextBtn": {
+    "description": "Trip focus bar: moves the trip on to the next step by hand."
+  },
+  "tripStopBtn": "Σταμάτα",
+  "@tripStopBtn": {
+    "description": "Trip focus bar: ends trip focus mode."
+  },
+  "tripWalkMaps": "Οδηγίες στο Google Maps",
+  "@tripWalkMaps": {
+    "description": "Trip focus card: on a walk, opens walking directions in Google Maps."
+  },
+  "tripFitTrip": "Όλη η διαδρομή στον χάρτη",
+  "@tripFitTrip": {
+    "description": "Trip focus card: tooltip of the button that frames the whole trip on the map."
   }
 }

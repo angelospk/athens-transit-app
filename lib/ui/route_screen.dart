@@ -2,6 +2,9 @@
 // change, the metro, the walk to the end. Leaving now, each bus step shows the next bus live that
 // there is time to reach, the first one also «φύγε σε N′»; «Φύγε εγκαίρως», «Πού κατεβαίνω;» and
 // «Πες μου πότε να κατέβω» follow the trip from there. A step opens its stop or station on the map.
+// UX v2 7A frame 2: a rail down the steps (a ride in its line's colour, a walk dotted, the station's own
+// minutes in a pill with stairs), each street walk with its metres and Google Maps, and at the foot
+// «Ακολούθησε τη διαδρομή», which follows the trip on the map (trip_focus.dart).
 
 import 'dart:async';
 import 'dart:math';
@@ -13,7 +16,8 @@ import '../core/eta.dart' show Arrival;
 import '../core/leave.dart';
 import '../core/models.dart';
 import '../core/nearby.dart';
-import '../core/plan.dart' show TripDraw;
+import '../core/geo.dart' show distM;
+import '../core/plan.dart' show Itinerary, PlanResponse, TripDraw;
 import '../core/route_steps.dart';
 import '../core/trip.dart' show MetroStation;
 import '../data/live.dart' show nextArrivalsAt;
@@ -24,6 +28,7 @@ import 'map_sel.dart';
 import 'ride.dart';
 import 'stop_screen.dart';
 import 'theme.dart';
+import 'trip_focus.dart';
 import 'widgets.dart';
 
 void openRoute(BuildContext context,
@@ -34,11 +39,14 @@ void openRoute(BuildContext context,
         required bool live,
         List<MetroStation> stations = const [],
         TripDraw? draw,
-        ({DateTime depart, DateTime arrive})? timed}) {
+        ({DateTime depart, DateTime arrive})? timed,
+        Itinerary? itinerary,
+        PlanResponse? planResponse}) {
   tripDraw.value = draw; // on the map under the page: a step that opens its stop there shows the trip too
   Navigator.of(context).push(MaterialPageRoute<void>(
     settings: RouteSettings(name: context.l10n.plannerTitle),
-    builder: (_) => RouteScreen(ix: ix, steps: steps, from: from, to: to, live: live, stations: stations, timed: timed, draw: draw),
+    builder: (_) => RouteScreen(
+        ix: ix, steps: steps, from: from, to: to, live: live, stations: stations, timed: timed, draw: draw, itinerary: itinerary, planResponse: planResponse),
   ));
 }
 
@@ -53,8 +61,12 @@ class RouteScreen extends StatelessWidget {
     this.stations = const [],
     this.timed,
     this.draw,
+    this.itinerary,
+    this.planResponse,
   });
   final TripDraw? draw; // the trip's legs for the map; null: not drawn
+  final Itinerary? itinerary; // a timed trip: the planner's itinerary
+  final PlanResponse? planResponse; // a timed trip: the planner's answer (line colours)
   final TripIndex ix;
   final List<RouteStep> steps;
   final PlanEnd from, to;
@@ -94,7 +106,18 @@ class RouteScreen extends StatelessWidget {
       final s = steps[k];
       tiles.add(_StepTile(
         ix: ix,
+        index: k,
         step: s,
+        from: from,
+        to: to,
+        color: s.kind == StepKind.walk ? null : rideColor(context, s, plan: planResponse),
+        // The rail under a step: a ride's colour; the way into a station or a change, the train's; a walk dotted.
+        railColor: switch (s) {
+          RouteStep(kind: StepKind.bus || StepKind.metro) => rideColor(context, s, plan: planResponse),
+          RouteStep(entry: true) || RouteStep(change: true) when k + 1 < steps.length && steps[k + 1].kind != StepKind.walk =>
+            rideColor(context, steps[k + 1], plan: planResponse),
+          _ => null,
+        },
         last: k == steps.length - 1,
         live: live,
         timed: tm != null,
@@ -116,8 +139,31 @@ class RouteScreen extends StatelessWidget {
       },
       child: Scaffold(
       appBar: AppBar(title: Text('${titleCase(from.label)} → ${titleCase(to.label)}', maxLines: 2, style: const TextStyle(fontSize: 17))),
+      // Every trip can be followed on the map, also without a bus or a network (UX v2 7A).
+      bottomNavigationBar: Material(
+        color: t.card,
+        elevation: 8,
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              FilledButton.icon(
+                key: const ValueKey('routeFollowTripBtn'),
+                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                onPressed: () => startTripFocus(ActiveTrip(
+                    from: from, to: to, steps: steps, draw: draw, itinerary: itinerary, planResponse: planResponse, timed: tm, live: live)),
+                icon: const Icon(Icons.navigation),
+                label: Text(context.l10n.routeFollowTrip),
+              ),
+              const SizedBox(height: 6),
+              Text(context.l10n.routeFollowTripNote, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: t.muted)),
+            ]),
+          ),
+        ),
+      ),
       body: ListView(
-        padding: EdgeInsets.fromLTRB(16, 4, 16, 32 + MediaQuery.paddingOf(context).bottom), // above the navigation bar
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: [
           Row(children: [
             Text('~$total′', style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w700)),
@@ -156,10 +202,37 @@ class RouteScreen extends StatelessWidget {
   }
 }
 
+/// A step's title: «Περπάτα ως Σύνταγμα», «Ανέβα στο 040 προς Χ», «Μετρό M1: Α → Β», the station's own steps.
+/// [toStation]: the walk ends at a metro or tram station.
+String routeStepTitle(BuildContext context, RouteStep s, {bool toStation = false}) {
+  final l = context.l10n;
+  return switch (s.kind) {
+    StepKind.walk => s.entry
+        ? l.routeStationEntry(titleCase(s.from))
+        : s.change
+            ? l.routeStationChange(s.line ?? '', titleCase(s.from))
+            : s.exit
+                ? l.routeStationExit(titleCase(s.from))
+                : s.to.isEmpty
+                    ? l.routeWalkToDest
+                    : s.from.isEmpty
+                        ? (toStation ? l.routeWalkToStation(titleCase(s.to)) : l.routeWalkToStop(titleCase(s.to)))
+                        : l.routeWalkTo(titleCase(s.to)),
+    StepKind.bus => s.toward == null ? l.routeBoard('${s.line}') : l.routeBoardToward('${s.line}', titleCase(s.toward!)),
+    StepKind.metro =>
+      '${s.suburban ? l.commonSuburban : (s.line ?? '').startsWith('T') ? l.commonTram : l.commonMetro} ${s.line}: ${titleCase(s.from)} → ${titleCase(s.to)}',
+  };
+}
+
 class _StepTile extends StatelessWidget {
   const _StepTile({
     required this.ix,
+    required this.index,
     required this.step,
+    required this.from,
+    required this.to,
+    required this.color,
+    required this.railColor,
     required this.last,
     required this.live,
     this.timed = false,
@@ -172,7 +245,11 @@ class _StepTile extends StatelessWidget {
   });
   final String? clock; // a timed trip: when this step starts («08:07»)
   final TripIndex ix;
+  final int index;
   final RouteStep step;
+  final PlanEnd from, to; // the trip's ends: the first and last walk's places
+  final Color? color; // a ride's line colour
+  final Color? railColor; // the rail under the step in a colour, 5 px; null: a dotted walk
   final bool last, live, first;
   final bool change; // a ride after another: its wait is a change; the first ride's is a wait at the stop
   final bool timed; // the backend's times: a change waits a known time, not «a train every few minutes»
@@ -185,36 +262,59 @@ class _StepTile extends StatelessWidget {
     final t = context.tones;
     final s = step;
     final station = s.entry || s.exit || s.change; // the station's own minutes: stairs, not a walk
-    final Widget mark = switch (s.kind) {
-      StepKind.walk => Icon(station ? Icons.stairs_outlined : Icons.directions_walk, color: t.muted),
-      StepKind.bus => LineBadge(s.line!),
-      StepKind.metro => Icon(s.suburban ? Icons.train_outlined : s.line!.startsWith('T') ? Icons.tram_outlined : Icons.subway_outlined),
+    final street = outdoorWalk(s);
+    final Widget node = switch (s.kind) {
+      StepKind.walk when station => Container(
+          width: 12,
+          height: 12,
+          margin: const EdgeInsets.symmetric(vertical: 4),
+          decoration: BoxDecoration(shape: BoxShape.circle, color: t.card, border: Border.all(color: railColor ?? t.muted, width: 2.5)),
+        ),
+      StepKind.walk => Icon(Icons.directions_walk, color: t.muted),
+      _ => Container(
+          width: 18,
+          height: 18,
+          margin: const EdgeInsets.symmetric(vertical: 3),
+          decoration: BoxDecoration(shape: BoxShape.circle, color: t.card, border: Border.all(color: color ?? t.ink, width: 3.5)),
+        ),
     };
-    final String title;
-    final List<String> lines;
-    switch (s.kind) {
-      case StepKind.walk:
-        title = s.entry
-            ? context.l10n.routeStationEntry(titleCase(s.from))
-            : s.change
-                ? context.l10n.routeStationChange(s.line ?? '', titleCase(s.from))
-                : s.exit ? context.l10n.routeStationExit(titleCase(s.from)) : s.to.isEmpty ? context.l10n.routeWalkToDest : (s.from.isEmpty ? (toStation ? context.l10n.routeWalkToStation(titleCase(s.to)) : context.l10n.routeWalkToStop(titleCase(s.to))) : context.l10n.routeWalkTo(titleCase(s.to)));
-        lines = [];
-      case StepKind.bus:
-        title = s.toward == null ? context.l10n.routeBoard('${s.line}') : context.l10n.routeBoardToward('${s.line}', titleCase(s.toward!));
-        lines = [
+    final title = routeStepTitle(context, s, toStation: toStation);
+    final List<String> lines = switch (s.kind) {
+      StepKind.walk => const [],
+      StepKind.bus => [
           context.l10n.routeStop(titleCase(s.from)),
           '${context.l10n.routeGetOff(titleCase(s.to))} · ${context.l10n.stopsCount(s.stops)}',
           if (s.wait > 0) change ? context.l10n.routeChangeWait(s.wait) : context.l10n.routeStopWait(s.wait),
-        ];
-      case StepKind.metro:
-        title = '${s.suburban ? context.l10n.commonSuburban : s.line!.startsWith('T') ? context.l10n.commonTram : context.l10n.commonMetro} ${s.line}: ${titleCase(s.from)} → ${titleCase(s.to)}';
-        lines = [
+        ],
+      StepKind.metro => [
           if (!timed) context.l10n.routeTrainEvery(s.wait),
           if (timed && s.stops > 0) context.l10n.stopsCount(s.stops),
           if (timed && s.wait > 0) change ? context.l10n.routeChangeWait(s.wait) : context.l10n.routeStopWait(s.wait),
-        ];
-    }
+        ],
+    };
+    // A street walk: its metres (straight line) and Google Maps to where it ends.
+    final a = street ? walkStart(s, from) : null, b = street ? walkTarget(s, to) : null;
+    final metres = a != null && b != null ? roundWalkM(distM(a, b)) : null;
+    final mins = Text('${s.min}′', style: TextStyle(fontSize: 15, color: t.muted));
+    final Widget head = switch (s.kind) {
+      StepKind.walk when station => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(color: t.surface, borderRadius: BorderRadius.circular(Ds.rMd)),
+          child: Row(children: [
+            Icon(Icons.stairs_outlined, size: 18, color: t.muted),
+            const SizedBox(width: 8),
+            Expanded(child: Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
+            const SizedBox(width: 6),
+            mins,
+          ]),
+        ),
+      _ => Row(children: [
+          if (s.kind == StepKind.bus) ...[LineBadge(s.line!), const SizedBox(width: 8)],
+          if (s.kind == StepKind.metro) ...[Icon(railIcon(s), color: color), const SizedBox(width: 8)],
+          Expanded(child: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
+          mins,
+        ]),
+    };
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -224,8 +324,15 @@ class _StepTile extends StatelessWidget {
             child: Column(children: [
               const SizedBox(height: 10),
               if (clock case final c?) Text(c, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: t.muted, fontFeatures: Ds.tabular)),
-              mark,
-              if (!last) Expanded(child: Center(child: Container(width: 2, color: t.rule))),
+              node,
+              if (!last)
+                Expanded(
+                  child: Center(
+                    child: railColor != null
+                        ? Container(width: 5, decoration: BoxDecoration(color: railColor, borderRadius: BorderRadius.circular(3)))
+                        : CustomPaint(size: const Size(3, double.infinity), painter: _Dots(t.muted)),
+                  ),
+                ),
             ]),
           ),
           const SizedBox(width: 8),
@@ -238,11 +345,40 @@ class _StepTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(children: [
-                      Expanded(child: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
-                      Text('${s.min}′', style: TextStyle(fontSize: 15, color: t.muted)),
-                    ]),
+                    head,
                     for (final l in lines) Text(l, style: TextStyle(fontSize: 14, color: t.muted)),
+                    if (street && (metres != null || b != null))
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Row(children: [
+                          Expanded(
+                            child: metres == null ? const SizedBox() : Text(context.l10n.routeWalkDist(metres), style: TextStyle(fontSize: 14, color: t.muted)),
+                          ),
+                          if (b != null)
+                            Flexible(
+                              flex: 2,
+                              child: Tooltip(
+                              message: context.l10n.routeWalkMapsTip,
+                              child: OutlinedButton(
+                                key: ValueKey('routeWalkMaps$index'),
+                                style: OutlinedButton.styleFrom(
+                                  shape: const StadiumBorder(),
+                                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                                  minimumSize: const Size(0, 40),
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                                onPressed: () => openWalk(b),
+                                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                  const Icon(Icons.directions_walk, size: 18),
+                                  const SizedBox(width: 4),
+                                  Flexible(child: Text(context.l10n.routeWalkMaps, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                                  const SizedBox(width: 4),
+                                  const Icon(Icons.open_in_new, size: 14),
+                                ]),
+                              ),
+                            )),
+                        ]),
+                      ),
                     // A later bus waits on the first one's live wait: no claim which one you catch.
                     if (s.kind == StepKind.bus && live && first && s.variant != null) _NextBus(ix: ix, step: s, reachMin: reachMin, first: first),
                     if (s.kind == StepKind.bus && live && !first && s.variant != null)
@@ -263,6 +399,23 @@ class _StepTile extends StatelessWidget {
       ),
     );
   }
+}
+
+// A walk's rail: round dots down the middle.
+class _Dots extends CustomPainter {
+  const _Dots(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()..color = color;
+    for (var y = 3.0; y < size.height; y += 8) {
+      canvas.drawCircle(Offset(size.width / 2, y), 1.6, p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Dots old) => old.color != color;
 }
 
 // The next bus of the step's direction that there is time to reach the stop for, live, every 30 s.

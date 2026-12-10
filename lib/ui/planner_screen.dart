@@ -405,6 +405,8 @@ class _PlannerScreenState extends State<PlannerScreen> {
     if (steps.isEmpty) return;
     openRoute(context, ix: ix, steps: steps, from: from, to: to, live: _at == null, stations: _stations,
         draw: planDraw(it, r),
+        itinerary: it,
+        planResponse: r,
         timed: (depart: DateTime.fromMillisecondsSinceEpoch(it.departAt * 1000), arrive: DateTime.fromMillisecondsSinceEpoch(it.arriveAt * 1000)));
   }
 

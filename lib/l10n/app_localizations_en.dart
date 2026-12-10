@@ -3143,4 +3143,82 @@ class AppLocalizationsEn extends AppLocalizations {
   String levelHeldNote(String age) {
     return 'Updating · levels from $age ago';
   }
+
+  @override
+  String get routeFollowTrip => 'Follow the trip';
+
+  @override
+  String get routeFollowTripNote => 'Step by step on the map · also offline';
+
+  @override
+  String get routeWalkMaps => 'Google Maps';
+
+  @override
+  String get routeWalkMapsTip => 'Walking directions in Google Maps';
+
+  @override
+  String routeWalkDist(int m) {
+    return '~$m m';
+  }
+
+  @override
+  String tripStepOf(int n, int total) {
+    return 'Step $n of $total';
+  }
+
+  @override
+  String tripWaitFor(String line) {
+    return 'Wait for the $line';
+  }
+
+  @override
+  String tripRideOn(String line) {
+    return 'On the $line';
+  }
+
+  @override
+  String tripMissed(String line) {
+    return 'Missed it · wait for the next $line';
+  }
+
+  @override
+  String get tripArrived => 'You\'re there!';
+
+  @override
+  String tripFrom(String stop, String clock) {
+    return 'from $stop · $clock';
+  }
+
+  @override
+  String tripThenLine(String line, String clock) {
+    return 'then the $line at $clock';
+  }
+
+  @override
+  String tripOffAt(String clock) {
+    return 'off at $clock';
+  }
+
+  @override
+  String tripNext(String what) {
+    return 'Next: $what';
+  }
+
+  @override
+  String get tripNow => 'now';
+
+  @override
+  String get tripAllSteps => 'All steps';
+
+  @override
+  String get tripNextBtn => 'Next';
+
+  @override
+  String get tripStopBtn => 'Stop';
+
+  @override
+  String get tripWalkMaps => 'Directions in Google Maps';
+
+  @override
+  String get tripFitTrip => 'Whole trip on the map';
 }

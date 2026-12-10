@@ -3141,4 +3141,82 @@ class AppLocalizationsEl extends AppLocalizations {
   String levelHeldNote(String age) {
     return 'Ενημέρωση σε εξέλιξη · επίπεδα πριν από $age';
   }
+
+  @override
+  String get routeFollowTrip => 'Ακολούθησε τη διαδρομή';
+
+  @override
+  String get routeFollowTripNote => 'Βήμα-βήμα στον χάρτη · και χωρίς σύνδεση';
+
+  @override
+  String get routeWalkMaps => 'Google Maps';
+
+  @override
+  String get routeWalkMapsTip => 'Οδηγίες με τα πόδια στο Google Maps';
+
+  @override
+  String routeWalkDist(int m) {
+    return '~$m μ.';
+  }
+
+  @override
+  String tripStepOf(int n, int total) {
+    return 'Βήμα $n από $total';
+  }
+
+  @override
+  String tripWaitFor(String line) {
+    return 'Περιμένεις το $line';
+  }
+
+  @override
+  String tripRideOn(String line) {
+    return 'Στο $line';
+  }
+
+  @override
+  String tripMissed(String line) {
+    return 'Το έχασες · περίμενε το επόμενο $line';
+  }
+
+  @override
+  String get tripArrived => 'Έφτασες!';
+
+  @override
+  String tripFrom(String stop, String clock) {
+    return 'από $stop · $clock';
+  }
+
+  @override
+  String tripThenLine(String line, String clock) {
+    return 'μετά το $line στις $clock';
+  }
+
+  @override
+  String tripOffAt(String clock) {
+    return 'κατεβαίνεις $clock';
+  }
+
+  @override
+  String tripNext(String what) {
+    return 'Μετά: $what';
+  }
+
+  @override
+  String get tripNow => 'τώρα';
+
+  @override
+  String get tripAllSteps => 'Όλα τα βήματα';
+
+  @override
+  String get tripNextBtn => 'Επόμενο';
+
+  @override
+  String get tripStopBtn => 'Σταμάτα';
+
+  @override
+  String get tripWalkMaps => 'Οδηγίες στο Google Maps';
+
+  @override
+  String get tripFitTrip => 'Όλη η διαδρομή στον χάρτη';
 }

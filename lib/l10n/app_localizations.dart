@@ -4902,6 +4902,126 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Ενημέρωση σε εξέλιξη · επίπεδα πριν από {age}'**
   String levelHeldNote(String age);
+
+  /// Route screen: the sticky button that starts trip focus mode on the map (UX v2 7A).
+  ///
+  /// In el, this message translates to:
+  /// **'Ακολούθησε τη διαδρομή'**
+  String get routeFollowTrip;
+
+  /// Route screen: under «Ακολούθησε τη διαδρομή».
+  ///
+  /// In el, this message translates to:
+  /// **'Βήμα-βήμα στον χάρτη · και χωρίς σύνδεση'**
+  String get routeFollowTripNote;
+
+  /// Route screen: a walk step's button that opens walking directions in Google Maps.
+  ///
+  /// In el, this message translates to:
+  /// **'Google Maps'**
+  String get routeWalkMaps;
+
+  /// Route screen: tooltip and screen-reader label of the Google Maps button.
+  ///
+  /// In el, this message translates to:
+  /// **'Οδηγίες με τα πόδια στο Google Maps'**
+  String get routeWalkMapsTip;
+
+  /// Route screen: a walk's distance in metres (straight line, rounded).
+  ///
+  /// In el, this message translates to:
+  /// **'~{m} μ.'**
+  String routeWalkDist(int m);
+
+  /// Trip focus card (UX v2 7A frame 3): which step of the trip.
+  ///
+  /// In el, this message translates to:
+  /// **'Βήμα {n} από {total}'**
+  String tripStepOf(int n, int total);
+
+  /// Trip focus card: waiting at the stop or platform.
+  ///
+  /// In el, this message translates to:
+  /// **'Περιμένεις το {line}'**
+  String tripWaitFor(String line);
+
+  /// Trip focus card: riding, when the stop to get off at has no name.
+  ///
+  /// In el, this message translates to:
+  /// **'Στο {line}'**
+  String tripRideOn(String line);
+
+  /// Trip focus card: the planned bus has gone, the user is still at the stop.
+  ///
+  /// In el, this message translates to:
+  /// **'Το έχασες · περίμενε το επόμενο {line}'**
+  String tripMissed(String line);
+
+  /// Trip focus card: the trip is over.
+  ///
+  /// In el, this message translates to:
+  /// **'Έφτασες!'**
+  String get tripArrived;
+
+  /// Trip focus card: where and when the ride leaves.
+  ///
+  /// In el, this message translates to:
+  /// **'από {stop} · {clock}'**
+  String tripFrom(String stop, String clock);
+
+  /// Trip focus card: on a walk, the ride that follows.
+  ///
+  /// In el, this message translates to:
+  /// **'μετά το {line} στις {clock}'**
+  String tripThenLine(String line, String clock);
+
+  /// Trip focus card: on a ride, when you get off.
+  ///
+  /// In el, this message translates to:
+  /// **'κατεβαίνεις {clock}'**
+  String tripOffAt(String clock);
+
+  /// Trip focus card: the step after this one.
+  ///
+  /// In el, this message translates to:
+  /// **'Μετά: {what}'**
+  String tripNext(String what);
+
+  /// Trip focus card: the countdown at zero.
+  ///
+  /// In el, this message translates to:
+  /// **'τώρα'**
+  String get tripNow;
+
+  /// Trip focus bar: opens the list of the trip's steps.
+  ///
+  /// In el, this message translates to:
+  /// **'Όλα τα βήματα'**
+  String get tripAllSteps;
+
+  /// Trip focus bar: moves the trip on to the next step by hand.
+  ///
+  /// In el, this message translates to:
+  /// **'Επόμενο'**
+  String get tripNextBtn;
+
+  /// Trip focus bar: ends trip focus mode.
+  ///
+  /// In el, this message translates to:
+  /// **'Σταμάτα'**
+  String get tripStopBtn;
+
+  /// Trip focus card: on a walk, opens walking directions in Google Maps.
+  ///
+  /// In el, this message translates to:
+  /// **'Οδηγίες στο Google Maps'**
+  String get tripWalkMaps;
+
+  /// Trip focus card: tooltip of the button that frames the whole trip on the map.
+  ///
+  /// In el, this message translates to:
+  /// **'Όλη η διαδρομή στον χάρτη'**
+  String get tripFitTrip;
 }
 
 class _AppLocalizationsDelegate

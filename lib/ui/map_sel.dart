@@ -13,6 +13,7 @@ import 'planner_screen.dart';
 import 'stop_screen.dart';
 import 'search.dart' show closeSearchIfOpen;
 import 'stopfix_bar.dart' show stopFix;
+import 'trip_focus.dart' show ActiveTrip;
 import 'widgets.dart' show titleCase;
 
 sealed class MapSel {
@@ -73,6 +74,10 @@ final mapSel = ValueNotifier<MapSel?>(null)..addListener(_track);
 /// screen opens; cleared when that screen is left by back, or when the map's sheet is closed.
 final tripDraw = ValueNotifier<TripDraw?>(null);
 
+/// The trip the user follows on the map (trip focus mode, UX v2 7A frame 3); null: none. Set by «Ακολούθησε τη
+/// διαδρομή» on the route screen ([startTripFocus]), cleared by «Σταμάτα» ([stopTripFocus]).
+final activeTrip = ValueNotifier<ActiveTrip?>(null);
+
 /// The bus the phone rides, as `'line|vehicle id'`, from the map's GPS check (`boardedOn`); null: none.
 /// The bus card reads it: on that bus, its button turns from «Πες μου πότε να φύγω» to «Πού κατεβαίνεις;».
 final onBus = ValueNotifier<String?>(null);
@@ -97,7 +102,8 @@ void _track() {
     _history.clear();
     _return = null;
     if (!_goingBack) searchReturn = null;
-    if (!_goingBack) tripDraw.value = null; // closed: the trip goes; back to its pages keeps it
+    // Closed: the trip goes; back to its pages keeps it, and so does a trip being followed.
+    if (!_goingBack && activeTrip.value == null) tripDraw.value = null;
   } else if (!_goingBack && was != null && !identical(was, v) && !_same(was, v)) {
     _history.add(was);
     if (_history.length > 30) _history.removeAt(0);
@@ -239,6 +245,21 @@ void _toMap({bool keepTrip = false}) {
 /// A route screen was left (its pop callback also fires for the jump to the map, which keeps the trip).
 void leftTripPage() {
   if (!_toMapping) tripDraw.value = null;
+}
+
+/// Trip focus mode: the map alone (the pages over it close, its sheet too), the trip drawn on it and followed
+/// step by step (trip_focus.dart).
+void startTripFocus(ActiveTrip trip) {
+  activeTrip.value = trip;
+  mapSel.value = null;
+  _toMap(keepTrip: true); // the route screen's back must not take the trip off the map
+  tripDraw.value = trip.draw;
+}
+
+/// «Σταμάτα»: the trip leaves the map.
+void stopTripFocus() {
+  activeTrip.value = null;
+  tripDraw.value = null;
 }
 
 /// A trip for the planner to plan: its ends (label and points). A null start keeps the planner's; a null

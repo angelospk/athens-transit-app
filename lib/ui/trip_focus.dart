@@ -1,0 +1,545 @@
+// Trip focus mode (UX v2 7A frame 3): «Ακολούθησε τη διαδρομή» on the route screen puts the trip on the map and
+// follows it step by step. A dark card at the top says the step now («Βήμα 3 από 6», «Κατέβα: Ομόνοια», ~12′)
+// and the one after it; a bar at the foot has «Όλα τα βήματα», «Επόμενο» and «Σταμάτα».
+//
+// The engine is core/trip_run.dart. It runs on one leg per route step (the station's own steps too), so
+// «Βήμα X από N» counts what the route screen showed. The stage moves on by the phone's GPS where it has a fix
+// and the step a place, else by the timetable (offline, underground); «Επόμενο» moves it on by hand.
+
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../core/geo.dart';
+import '../core/home_sheet.dart' show walkUri, walkWebUri;
+import '../core/plan.dart';
+import '../core/route_steps.dart';
+import '../core/trip_run.dart';
+import '../data/locate.dart' show quietPosition;
+import '../l10n/l10n.dart';
+import 'map_sel.dart' show PlanEnd;
+import 'plan_rows.dart' show planClock;
+import 'route_screen.dart' show routeStepTitle;
+import 'theme.dart';
+import 'widgets.dart';
+
+/// A walk in the street (not the station's own minutes: stairs, a change, the way out).
+bool outdoorWalk(RouteStep s) => s.kind == StepKind.walk && !s.entry && !s.exit && !s.change;
+
+/// Where a walk starts and ends; the trip's own ends ('' names) are [from] and [to].
+Pt? walkStart(RouteStep s, PlanEnd from) => s.fromAt ?? (s.from.isEmpty ? from.pts.firstOrNull : null);
+Pt? walkTarget(RouteStep s, PlanEnd to) => s.toAt ?? (s.to.isEmpty ? to.pts.firstOrNull : null);
+
+/// Google Maps walking directions to [p] (the app), else the web page.
+Future<void> openWalk(Pt p) async {
+  try {
+    if (await launchUrl(walkUri(p.$1, p.$2), mode: LaunchMode.externalApplication)) return;
+  } catch (_) {/* no Google Maps app */}
+  try {
+    await launchUrl(walkWebUri(p.$1, p.$2), mode: LaunchMode.externalApplication);
+  } catch (_) {/* no browser */}
+}
+
+const _railColors = {'M1': Color(0xFF00A651), 'M2': Color(0xFFE2231A), 'M3': Color(0xFF0075BF)};
+
+Color? _hex(String? s) =>
+    s == null || !RegExp(r'^#?[0-9a-fA-F]{6}$').hasMatch(s) ? null : Color(0xFF000000 | int.parse(s.replaceFirst('#', ''), radix: 16));
+
+/// A ride's colour: the planner's line colour, else the bus badge's, else the metro line's; the accent when none.
+Color rideColor(BuildContext context, RouteStep s, {PlanResponse? plan}) {
+  final t = context.tones;
+  final line = s.line ?? '';
+  if (plan != null) {
+    for (final id in plan.lines.keys) {
+      if (plan.lineLabel(id) == line) {
+        if (_hex(plan.lineColor(id)) case final c?) return c;
+      }
+    }
+  }
+  if (s.kind == StepKind.bus) {
+    final c = badgeColor(context, line).bg;
+    return c == t.surface ? t.accent : c;
+  }
+  return operatorColors.value[line]?.bg ?? _railColors[line] ?? t.accent;
+}
+
+/// A ride's badge: a bus as the app's badge; a metro, tram or train with its icon, in the line's colour.
+Widget rideChip(BuildContext context, RouteStep s, {PlanResponse? plan}) {
+  if (s.kind == StepKind.bus) return LineBadge(s.line ?? '');
+  return Container(
+    constraints: const BoxConstraints(minHeight: 30),
+    padding: const EdgeInsets.symmetric(horizontal: 8),
+    decoration: BoxDecoration(color: rideColor(context, s, plan: plan), borderRadius: BorderRadius.circular(Ds.rSm)),
+    child: Row(mainAxisSize: MainAxisSize.min, children: [
+      Icon(railIcon(s), size: 16, color: Colors.white),
+      const SizedBox(width: 4),
+      Text(s.line ?? '', style: Ds.badge.copyWith(color: Colors.white)),
+    ]),
+  );
+}
+
+IconData railIcon(RouteStep s) => s.suburban ? Icons.train_outlined : (s.line ?? '').startsWith('T') ? Icons.tram_outlined : Icons.subway_outlined;
+
+/// The route's steps as an itinerary for trip_run.dart: one leg per step, timed from [startS] by the steps'
+/// minutes (a ride with a planned departure keeps it). A step without a place takes the one before it.
+Itinerary stepItinerary(List<RouteStep> steps, {required PlanEnd from, required PlanEnd to, required int startS}) {
+  final legs = <PlanLeg>[];
+  var at = startS;
+  Pt? last = from.pts.firstOrNull;
+  for (final s in steps) {
+    final ride = s.kind != StepKind.walk;
+    final dep = ride ? (s.departAt ?? at + s.wait * 60) : at + s.wait * 60;
+    final arr = dep + s.min * 60;
+    final a = (ride ? s.fromAt : walkStart(s, from)) ?? last ?? s.toAt ?? to.pts.firstOrNull ?? (0.0, 0.0);
+    final b = (ride ? s.toAt : walkTarget(s, to)) ?? a;
+    legs.add(PlanLeg(
+      kind: ride ? 'ride' : 'walk',
+      line: s.line,
+      mode: switch (s.kind) {
+        StepKind.walk => null,
+        StepKind.bus => 'bus',
+        StepKind.metro => s.suburban ? 'suburban' : (s.line ?? '').startsWith('T') ? 'tram' : 'metro',
+      },
+      headsign: s.toward,
+      departAt: dep,
+      arriveAt: arr,
+      hops: s.stops,
+      fromStop: s.from.isEmpty ? null : s.from,
+      toStop: s.to.isEmpty ? null : s.to,
+      fromAt: a,
+      toAt: b,
+    ));
+    at = arr;
+    last = b;
+  }
+  return Itinerary(departAt: startS, arriveAt: at, durationS: at - startS, legs: legs);
+}
+
+int _nowS() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
+
+/// The trip being followed (map_sel `activeTrip`).
+class ActiveTrip {
+  ActiveTrip._({
+    required this.from,
+    required this.to,
+    required this.steps,
+    required this.draw,
+    required this.itinerary,
+    required this.plan,
+    required this.planResponse,
+    required this.timed,
+    required this.live,
+  }) : _run = TripRun.start(plan);
+
+  /// [itinerary]: the planner's (a timed trip), else the one made from [steps]. [nowS]: the start of a trip
+  /// that is not timed (now).
+  factory ActiveTrip({
+    required PlanEnd from,
+    required PlanEnd to,
+    required List<RouteStep> steps,
+    TripDraw? draw,
+    Itinerary? itinerary,
+    PlanResponse? planResponse,
+    ({DateTime depart, DateTime arrive})? timed,
+    bool live = false,
+    int? nowS,
+  }) {
+    final start = timed == null ? nowS ?? _nowS() : timed.depart.millisecondsSinceEpoch ~/ 1000;
+    final plan = stepItinerary(steps, from: from, to: to, startS: start);
+    return ActiveTrip._(
+        from: from, to: to, steps: steps, draw: draw, itinerary: itinerary ?? plan, plan: plan, planResponse: planResponse, timed: timed, live: live);
+  }
+
+  final PlanEnd from, to;
+  final List<RouteStep> steps;
+  final TripDraw? draw;
+  final Itinerary itinerary; // the planner's itinerary, or the one made from the steps
+  final Itinerary plan; // what trip_run.dart runs on: one leg per step
+  final PlanResponse? planResponse;
+  final ({DateTime depart, DateTime arrive})? timed;
+  final bool live;
+
+  /// The step now (an index into [steps]); on arrival it stays on the last one.
+  final currentLegIndex = ValueNotifier<int>(0);
+
+  TripRun _run;
+  TripRun get run => _run;
+  set run(TripRun r) {
+    _run = r;
+    currentLegIndex.value = r.leg;
+  }
+
+  bool get arrived => _run.phase == TripPhase.arrived;
+
+  /// The step now; null on arrival.
+  RouteStep? get activeStep => arrived ? null : steps[_run.leg];
+
+  /// The bus line the map should show alone: the bus being ridden or the next one to take; null when the
+  /// next ride is a train (no live buses) or none is left.
+  String? get activeBusLine {
+    if (arrived) return null;
+    final ride = steps.skip(_run.leg).where((s) => s.kind != StepKind.walk).firstOrNull;
+    return ride?.kind == StepKind.bus ? ride!.line : null;
+  }
+}
+
+/// The card and the bar over the map. Put it in the map's Stack as a full-size layer: its empty middle lets
+/// the taps through to the map. [onFocusPoint] pans the map to a step, [onFitTrip] frames the whole trip.
+class TripFocusOverlay extends StatefulWidget {
+  const TripFocusOverlay({
+    super.key,
+    required this.trip,
+    required this.onFocusPoint,
+    required this.onFitTrip,
+    required this.onStop,
+    this.locate = quietPosition,
+    this.nowS = _nowS,
+    this.every = const Duration(seconds: 10),
+  });
+  final ActiveTrip trip;
+  final ValueChanged<Pt> onFocusPoint;
+  final VoidCallback onFitTrip, onStop;
+  final Future<Pt?> Function() locate; // the phone's fix, never asking (null: none, the timetable leads)
+  final int Function() nowS;
+  final Duration every;
+
+  @override
+  State<TripFocusOverlay> createState() => _TripFocusOverlayState();
+}
+
+const _leftStopM = 250.0; // waiting for a bus, the phone this far from its stop after its time: on it
+
+class _TripFocusOverlayState extends State<TripFocusOverlay> {
+  Timer? _timer;
+  late int _now = widget.nowS();
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick();
+    _timer = Timer.periodic(widget.every, (_) => _tick());
+  }
+
+  @override
+  void didUpdateWidget(TripFocusOverlay old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.trip, widget.trip)) _tick();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _tick() async {
+    if (_busy || widget.trip.arrived) return;
+    _busy = true;
+    try {
+      var me = await widget.locate();
+      if (!mounted) return;
+      final trip = widget.trip;
+      final now = widget.nowS();
+      final s = trip.activeStep;
+      if (s == null) return;
+      // No place to reach: GPS cannot say when it is reached, the timetable does.
+      if ((s.kind == StepKind.walk ? walkTarget(s, trip.to) : s.toAt) == null) me = null;
+      final leg = trip.plan.legs[trip.run.leg];
+      // Waiting for a bus, and the phone left its stop after the bus's time: on it.
+      final onLine = trip.run.phase == TripPhase.wait &&
+          s.kind == StepKind.bus &&
+          me != null &&
+          now >= leg.departAt - 60 &&
+          distM(me, leg.fromAt) > _leftStopM;
+      final r = tripStep(trip.plan, trip.run, TripTick(now: now, me: me, onLine: onLine));
+      trip.run = r.run;
+      if (r.moments.isNotEmpty) unawaited(HapticFeedback.mediumImpact());
+      setState(() => _now = now);
+    } finally {
+      _busy = false;
+    }
+  }
+
+  void _advance() {
+    final trip = widget.trip;
+    trip.run = tripAdvance(trip.plan, trip.run);
+    setState(() => _now = widget.nowS());
+  }
+
+  Pt? _at(RouteStep s) => s.kind == StepKind.walk ? walkTarget(s, widget.trip.to) ?? walkStart(s, widget.trip.from) : s.fromAt ?? s.toAt;
+
+  void _allSteps() {
+    final trip = widget.trip;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) {
+        final t = ctx.tones;
+        return ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * .75),
+          child: SafeArea(
+            top: false,
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
+              children: [
+                for (var k = 0; k < trip.steps.length; k++)
+                  Builder(builder: (ctx) {
+                    final s = trip.steps[k];
+                    final now = !trip.arrived && k == trip.run.leg;
+                    final target = outdoorWalk(s) ? walkTarget(s, trip.to) : null;
+                    final at = _at(s);
+                    return Material(
+                      key: ValueKey('tripStep$k'),
+                      color: now ? t.indicator : Colors.transparent,
+                      borderRadius: BorderRadius.circular(Ds.rMd),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(Ds.rMd),
+                        onTap: at == null
+                            ? null
+                            : () {
+                                Navigator.of(ctx).pop();
+                                widget.onFocusPoint(at);
+                              },
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
+                          child: Row(children: [
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(minWidth: 56),
+                              child: Align(alignment: Alignment.centerLeft, widthFactor: 1, child: _mark(ctx, s, t.muted)),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Text(_title(ctx, k), style: TextStyle(fontSize: 15, fontWeight: now ? FontWeight.w700 : FontWeight.w500)),
+                                Text('${s.min + s.wait}′', style: TextStyle(fontSize: 13, color: t.muted)),
+                              ]),
+                            ),
+                            if (target != null)
+                              IconButton(
+                                key: ValueKey('tripStepMaps$k'),
+                                tooltip: ctx.l10n.routeWalkMapsTip,
+                                icon: const Icon(Icons.directions_walk),
+                                onPressed: () => openWalk(target),
+                              ),
+                          ]),
+                        ),
+                      ),
+                    );
+                  }),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  String _title(BuildContext context, int k) {
+    final steps = widget.trip.steps;
+    return routeStepTitle(context, steps[k], toStation: k + 1 < steps.length && steps[k + 1].kind == StepKind.metro);
+  }
+
+  Widget _mark(BuildContext context, RouteStep s, Color fg) => switch (s.kind) {
+        StepKind.walk => Icon(outdoorWalk(s) ? Icons.directions_walk : Icons.stairs_outlined, color: fg),
+        _ => rideChip(context, s, plan: widget.trip.planResponse),
+      };
+
+  String _countdown(BuildContext context, int s) => s <= 0 ? context.l10n.tripNow : '~${(s + 59) ~/ 60}′';
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tones;
+    final l = context.l10n;
+    final trip = widget.trip;
+    final run = trip.run;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final bg = dark ? t.card : t.ink, fg = dark ? t.ink : t.ground, sub = fg.withValues(alpha: .72);
+    final n = trip.steps.length;
+    final card = tripCard(trip.plan, run, TripTick(now: _now));
+    final s = trip.activeStep;
+    final leg = trip.arrived ? null : trip.plan.legs[run.leg];
+
+    String headline;
+    int? secs;
+    String? detail;
+    switch (card) {
+      case TripWalk(:final walkS):
+        headline = _title(context, run.leg);
+        secs = walkS;
+        final ride = trip.plan.legs.skip(run.leg + 1).where((x) => x.kind == 'ride').firstOrNull;
+        if (ride != null && ride.line != null && run.leg + 1 < n && trip.steps[run.leg + 1].kind != StepKind.walk) {
+          detail = l.tripThenLine(ride.line!, planClock(ride.departAt));
+        } else if (s != null && outdoorWalk(s) && walkStart(s, trip.from) != null && walkTarget(s, trip.to) != null) {
+          detail = l.routeWalkDist(roundWalkM(distM(walkStart(s, trip.from)!, walkTarget(s, trip.to)!)));
+        }
+      case TripWait(:final line, :final etaS):
+        headline = l.tripWaitFor(line);
+        secs = etaS;
+        if (s != null && s.from.isNotEmpty) detail = l.tripFrom(titleCase(s.from), planClock(leg!.departAt));
+      case TripMissed(:final line, :final nextS):
+        headline = l.tripMissed(line);
+        secs = nextS;
+        if (s != null && s.from.isNotEmpty) detail = titleCase(s.from);
+      case TripRide(:final line, :final alight, :final etaS):
+        headline = alight == null || alight.isEmpty ? l.tripRideOn(line) : l.routeGetOff(titleCase(alight));
+        secs = etaS;
+        detail = [l.tripOffAt(planClock(leg!.arriveAt)), if (s != null && s.stops > 0) l.stopsCount(s.stops)].join(' · ');
+      case TripArrived():
+        headline = l.tripArrived;
+        detail = titleCase(trip.to.label);
+    }
+
+    // What comes after: the ride's get-off while waiting for it, else the next step, else the arrival.
+    String? next;
+    if (!trip.arrived) {
+      if (run.phase == TripPhase.wait && s != null && s.to.isNotEmpty) {
+        next = l.routeGetOff(titleCase(s.to));
+      } else if (run.leg + 1 < n) {
+        next = _title(context, run.leg + 1);
+      } else {
+        next = l.routeArrive(planClock(trip.plan.arriveAt));
+      }
+    }
+
+    final walkTo = run.phase == TripPhase.walk && s != null && outdoorWalk(s) ? walkTarget(s, trip.to) : null;
+    final Widget mark = trip.arrived
+        ? Icon(Icons.check_circle, color: fg, size: 28)
+        : s!.kind == StepKind.walk
+            ? Icon(outdoorWalk(s) ? Icons.directions_walk : Icons.stairs_outlined, color: fg, size: 28)
+            : rideChip(context, s, plan: trip.planResponse);
+
+    final top = Container(
+      key: const ValueKey('tripFocusCard'),
+      margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      padding: const EdgeInsets.fromLTRB(16, 8, 8, 14),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(Ds.rLg),
+        border: dark ? Border.all(color: t.rule) : null,
+        boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 12, offset: Offset(0, 3))],
+      ),
+      child: DefaultTextStyle.merge(
+        style: TextStyle(color: fg),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Row(children: [
+            Expanded(child: Text(l.tripStepOf(trip.arrived ? n : run.leg + 1, n), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: sub))),
+            Flexible(
+              child: Text(l.routeArrive(planClock(trip.plan.arriveAt)),
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: sub, fontFeatures: Ds.tabular)),
+            ),
+            IconButton(
+              key: const ValueKey('tripFitBtn'),
+              tooltip: l.tripFitTrip,
+              visualDensity: VisualDensity.compact,
+              icon: Icon(Icons.zoom_out_map, size: 20, color: sub),
+              onPressed: widget.onFitTrip,
+            ),
+          ]),
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: Row(children: [
+              mark,
+              const SizedBox(width: 10),
+              Expanded(child: Text(headline, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, height: 1.2))),
+            ]),
+          ),
+          if (secs != null || detail != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6, right: 8),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                if (secs != null) ...[
+                  Text(_countdown(context, secs),
+                      key: const ValueKey('tripCountdown'),
+                      style: TextStyle(fontSize: 34, fontWeight: FontWeight.w800, height: 1, color: fg, fontFeatures: Ds.tabular)),
+                  const SizedBox(width: 12),
+                ],
+                if (detail != null) Expanded(child: Text(detail, style: TextStyle(fontSize: 13.5, color: sub))),
+              ]),
+            ),
+          if (walkTo != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 10, right: 8),
+              child: FilledButton.icon(
+                key: const ValueKey('tripWalkMapsBtn'),
+                style: FilledButton.styleFrom(backgroundColor: fg, foregroundColor: bg, minimumSize: const Size.fromHeight(44)),
+                onPressed: () => openWalk(walkTo),
+                icon: const Icon(Icons.directions_walk, size: 20),
+                label: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Flexible(child: Text(l.tripWalkMaps, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                  const SizedBox(width: 6),
+                  const Icon(Icons.open_in_new, size: 16),
+                ]),
+              ),
+            ),
+          if (next != null) ...[
+            const SizedBox(height: 10),
+            Container(height: 1, color: fg.withValues(alpha: .2)),
+            Padding(
+              padding: const EdgeInsets.only(top: 8, right: 8),
+              child: Text(l.tripNext(next), style: const TextStyle(fontSize: 13.5)),
+            ),
+          ],
+        ]),
+      ),
+    );
+
+    final bar = Container(
+      decoration: BoxDecoration(
+        color: t.card,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        boxShadow: const [BoxShadow(color: Color(0x22000000), blurRadius: 12, offset: Offset(0, -3))],
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          child: Row(children: [
+            Expanded(
+              flex: 4,
+              child: OutlinedButton(
+                key: const ValueKey('tripAllStepsBtn'),
+                onPressed: _allSteps,
+                child: Text(l.tripAllSteps, maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
+            ),
+            if (!trip.arrived) ...[
+              const SizedBox(width: 8),
+              Expanded(
+                flex: 3,
+                child: OutlinedButton.icon(
+                  key: const ValueKey('tripNextBtn'),
+                  onPressed: _advance,
+                  icon: const Icon(Icons.skip_next, size: 18),
+                  label: Text(l.tripNextBtn, maxLines: 1, overflow: TextOverflow.ellipsis),
+                ),
+              ),
+            ],
+            const SizedBox(width: 8),
+            Expanded(
+              flex: 3,
+              child: FilledButton.tonal(
+                key: const ValueKey('tripStopBtn'),
+                onPressed: widget.onStop,
+                child: Text(l.tripStopBtn, maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+
+    return Column(children: [
+      SafeArea(bottom: false, child: top),
+      const Spacer(),
+      bar,
+    ]);
+  }
+}
+
+/// A straight-line distance as shown: to 10 m under 100 m, else to 50 m.
+int roundWalkM(double m) => m < 100 ? (m / 10).round() * 10 : (m / 50).round() * 50;
