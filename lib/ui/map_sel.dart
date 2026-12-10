@@ -133,15 +133,16 @@ String backLabel() {
   };
 }
 
-/// The phone's back button leaves the app only from here: nothing open on the map, «Κοντά σου».
-bool atHome() => mapSel.value == null && homeTab.value == 0;
+/// The phone's back button leaves the app only from here: nothing open on the map, «Κοντά σου», no trip followed.
+bool atHome() => mapSel.value == null && homeTab.value == 0 && activeTrip.value == null;
 
 /// The phone's back button, one step at a time: the open menu (it covers the rest), then the search, then the
-/// stop fix, then the sheet (see [mapBack]).
+/// stop fix, then a followed trip (trip focus mode), then the sheet (see [mapBack]).
 void phoneBack(ScaffoldState? menu) {
   if (menu != null && menu.isDrawerOpen) return menu.closeDrawer();
   if (closeSearchIfOpen()) return; // back to the map as it was
   if (stopFix.value != null) return stopFix.value = null;
+  if (activeTrip.value != null) return stopTripFocus(); // a followed trip: back leaves trip focus mode, not the app
   mapBack();
 }
 
@@ -268,6 +269,7 @@ typedef PlanEnd = ({String label, List<Pt> pts});
 final planRequest = ValueNotifier<({PlanEnd? from, PlanEnd? to})?>(null);
 
 void showPlanner({PlanEnd? from, PlanEnd? to}) {
+  if (activeTrip.value != null) stopTripFocus(); // a new trip to plan: the followed one leaves the map
   planRequest.value = (from: from, to: to);
   _toMap();
   openPage(l10n.plannerTitle, const PlannerScreen());

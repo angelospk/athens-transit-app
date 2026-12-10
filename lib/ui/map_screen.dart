@@ -51,12 +51,84 @@ import 'station_panel.dart';
 import 'stop_screen.dart';
 import 'stopfix_bar.dart';
 import 'theme.dart';
+import 'trip_focus.dart' show ActiveTrip, TripFocusOverlay;
 import 'vehicle_screen.dart';
 import 'widgets.dart';
 
 const _style = 'https://tiles.openfreemap.org/styles/';
 const _lanePx = 3.0; // each direction drawn to the right of its travel direction (two lanes), as on the web
-const _peek = .24, _half = .5, _full = .92; // _peek: the sheet down, its smart card still shows
+const _peek = .24, _half = .5, _high = .78, _full = .92; // _peek: the sheet down, its smart card still shows
+
+/// How far the sheet opens for a selection. A stop, a line, a station or a municipal line has much to read (arrivals,
+/// the line's rail, its buses): it opens high, and a swipe down shows the map. A bus, a place and the home sheet keep
+/// the map in view.
+double sheetExtentFor(MapSel? sel) => switch (sel) {
+      StopSel() || LineSel() || StationSel() || MuniSel() => _high,
+      BusSel() || PlaceSel() || MuniStopSel() || null => _half,
+    };
+
+/// A camera fit's top and bottom padding on a map [h] high: together at most 65% of it, or the fit has no room left
+/// for its points. The top (the search bar) gives way first, down to 80; then both shrink in proportion. The bottom
+/// keeps the points above the half-open sheet as long as it can.
+({double top, double bottom}) fitPadding(double h, double top, double bottom) {
+  final cap = h * .65;
+  if (top + bottom <= cap) return (top: top, bottom: bottom);
+  final t = max(min(top, 80.0), cap - bottom);
+  if (t + bottom <= cap) return (top: t, bottom: bottom);
+  final k = cap / (t + bottom);
+  return (top: t * k, bottom: bottom * k);
+}
+
+/// The grey of a line's directions that were not picked (UX v2 2D/2E).
+const mutedRouteHex = '#9AA0A6';
+
+/// The routes of the open lines, as core/map_geo.dart `routesGeo`. With [others] (a line opened on picked
+/// directions, UX v2 2D/2E), its other directions come first, thin and grey (`muted`, no casing, no arrows), so
+/// they lie under the picked ones, which are then drawn bold. `w` and `op`: the line's width and opacity.
+List<Map<String, Object>> lineRouteFeatures(Iterable<DrawnLine> lines, {bool others = false}) {
+  Map<String, Object> feature(DrawnLine l, MapEntry<String, Variant> e, Map<String, Object> look) => {
+        'type': 'Feature',
+        'properties': {'line': l.line, 'variant': e.key, 'color': l.color, ...look},
+        'geometry': {
+          'type': 'LineString',
+          'coordinates': [for (final p in e.value.shape) [p.$2, p.$1]],
+        },
+      };
+  bool picked(DrawnLine l, String v) => l.only == null || l.only!.contains(v);
+  bool hasOthers(DrawnLine l) => others && l.only != null && l.st.variants.keys.any((v) => !picked(l, v));
+  return [
+    for (final l in lines)
+      if (hasOthers(l))
+        for (final e in l.st.variants.entries)
+          if (!picked(l, e.key)) feature(l, e, {'color': mutedRouteHex, 'w': 3.5, 'op': .45, 'muted': true}),
+    for (final l in lines)
+      for (final e in l.st.variants.entries)
+        if (picked(l, e.key)) feature(l, e, hasOthers(l) ? {'w': 5.5, 'op': .9} : const {}),
+  ];
+}
+
+/// Trip focus mode: the map shows only the buses of the line ridden now or next; none while the next ride is a
+/// train, or the trip is over.
+bool vehicleShownInTrip(Vehicle v, ActiveTrip trip) {
+  final line = trip.activeBusLine;
+  return line != null && v.line == line;
+}
+
+/// Where a followed trip starts, gets on, changes, gets off and ends: each place once, in order.
+List<Pt> tripStopPts(ActiveTrip trip) {
+  final out = <Pt>[];
+  void add(Pt? p) {
+    if (p != null && !out.contains(p)) out.add(p);
+  }
+
+  add(trip.from.pts.firstOrNull);
+  for (final s in trip.steps) {
+    add(s.fromAt);
+    add(s.toAt);
+  }
+  add(trip.to.pts.firstOrNull);
+  return out;
+}
 
 class MapScreen extends StatefulWidget {
   const MapScreen({super.key});
@@ -98,7 +170,13 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   TripIndex? _ix;
   String? _styleFor;
   final _sheet = DraggableScrollableController();
-  double _extent = _half;
+  // The sheet's size, set while it is dragged: only the map buttons and the search listen, so a drag never
+  // rebuilds the map.
+  final _extent = ValueNotifier<double>(_half);
+  AppStore? _store; // drawn again when they change (didChangeDependencies)
+  LiveHub? _live;
+  ActiveTrip? _trip; // the followed trip whose steps are listened to
+  bool? _stopsShown; // the stops layer's visibility on the map now (hidden in trip focus mode); null: not set
   String _routesKey = ''; // what the route layers show now: redrawn only when it changes
   int _routesGen = 0; // the newest route draw; an older one stops before writing
   String? _routesPending; // the key being drawn: the same draw is not started twice
@@ -130,6 +208,8 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     });
     mapSel.addListener(_onSel);
     tripDraw.addListener(_drawTrip);
+    activeTrip.addListener(_onActiveTrip);
+    _trip = activeTrip.value?..currentLegIndex.addListener(_onLeg);
     stopFix.addListener(_onFix);
     WidgetsBinding.instance.addObserver(this);
     knownPosition(anywhere: true).then((p) {
@@ -177,10 +257,57 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     ));
   }
 
+  // The map is drawn again when the store or the live data change, not on every build.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final d = Deps.of(context);
+    if (!identical(_store, d.store)) {
+      _store?.removeListener(_onData);
+      _store = d.store..addListener(_onData);
+    }
+    if (!identical(_live, d.live)) {
+      _live?.removeListener(_onData);
+      _live = d.live..addListener(_onData);
+    }
+  }
+
+  void _onData() => _draw();
+
+  // Trip focus mode starts or ends: the map shows the trip alone, or everything again.
+  void _onActiveTrip() {
+    final t = activeTrip.value;
+    if (identical(t, _trip)) return;
+    _trip?.currentLegIndex.removeListener(_onLeg);
+    _trip = t?..currentLegIndex.addListener(_onLeg);
+    if (!mounted) return;
+    setState(() {});
+    _routesKey = '';
+    _haloKey = '';
+    _routesPending = null;
+    _routesGen++;
+    _drawTrip();
+    _draw();
+    if (t != null) _fitTripFocus(t);
+  }
+
+  // The next step: the bus shown is the next one to ride.
+  void _onLeg() => _draw();
+
+  void _fitTripFocus(ActiveTrip trip) {
+    final pts = trip.draw?.points ?? const <Pt>[];
+    _fitPts(pts.isNotEmpty ? pts : tripStopPts(trip), top: min(220, _h * .35), bottom: min(110, _h * .2));
+  }
+
   @override
   void dispose() {
     mapSel.removeListener(_onSel);
     tripDraw.removeListener(_drawTrip);
+    activeTrip.removeListener(_onActiveTrip);
+    _trip?.currentLegIndex.removeListener(_onLeg);
+    _store?.removeListener(_onData);
+    _live?.removeListener(_onData);
+    _extent.dispose();
     stopFix.removeListener(_onFix);
     stopFix.value = null;
     WidgetsBinding.instance.removeObserver(this);
@@ -211,7 +338,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     _busTrack.clear();
   }
 
-  // A new selection: the sheet opens to half and the map moves to it.
+  // A new selection: the sheet opens to its size (sheetExtentFor) and the map moves to it.
   // «Λάθος θέση στάσης;»: the blue pin follows the fix; at its start the map closes in on the stop.
   StopFix? _fixWas;
   void _onFix() {
@@ -230,6 +357,14 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   void _drawTrip() {
     if (!_styled) return; // the style's setup draws it once it is ready
     _map?.setGeoJsonSource('trip-plan', tripDraw.value?.geo ?? _empty);
+    final trip = activeTrip.value;
+    _map?.setGeoJsonSource('trip-stops', {
+      'type': 'FeatureCollection',
+      'features': [
+        if (trip != null)
+          for (final p in tripStopPts(trip)) {'type': 'Feature', 'properties': <String, Object>{}, 'geometry': {'type': 'Point', 'coordinates': [p.$2, p.$1]}},
+      ],
+    });
   }
 
   // A tap on the map while fixing a stop moves the pin there, and does nothing else.
@@ -260,7 +395,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     final s = mapSel.value;
     followBus.value = s is BusSel; // the map follows an open bus until the user moves the map
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_sheet.isAttached) _sheet.animateTo(_half, duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
+      if (_sheet.isAttached) _sheet.animateTo(sheetExtentFor(s), duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
     });
     _routesKey = '';
     _haloKey = '';
@@ -329,7 +464,8 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
 
   void _fit(LineStatic st) => _fitPts([for (final v in st.variants.values) ...v.shape]);
 
-  void _fitPts(Iterable<Pt> pts) {
+  // Frames the points above the half-open sheet (the map's own fit puts them in the space the padding leaves).
+  void _fitPts(Iterable<Pt> pts, {double top = 140, double? bottom}) {
     var s = 90.0, w = 180.0, n = -90.0, e = -180.0;
     for (final p in pts) {
       s = min(s, p.$1);
@@ -338,8 +474,9 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       e = max(e, p.$2);
     }
     if (s > n || !mounted) return;
+    final pad = fitPadding(_h, top, bottom ?? _h * _half + 24);
     _map?.animateCamera(CameraUpdate.newLatLngBounds(LatLngBounds(southwest: LatLng(s, w), northeast: LatLng(n, e)),
-        left: 32, right: 32, top: 140, bottom: _h * _half + 24));
+        left: 32, right: 32, top: pad.top, bottom: pad.bottom));
   }
 
   // Each style load gets its own setup (core/style_loads.dart): in dark mode the lightened style
@@ -377,6 +514,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     _routesPending = null;
     _routesGen++;
     _rail = null;
+    _stopsShown = null; // a new style shows its stops: trip focus mode hides them again
     await add('metro', () => m.addGeoJsonSource('metro', _empty));
     for (final tram in [false, true]) {
       final k = tram ? 'tram' : 'metro';
@@ -415,13 +553,22 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           lineJoin: 'round',
           lineCap: 'round',
         )));
-    // The open line's route: a white casing, the colour offset into its lane, and arrows.
+    // The open line's route: a white casing, the colour offset into its lane, and arrows. The directions not picked
+    // (lineRouteFeatures `muted`) are thin and grey under it, without casing or arrows.
     await add('routes', () => m.addGeoJsonSource('routes', _empty));
     await add('route-casing', () => m.addLineLayer('routes', 'route-casing',
         const LineLayerProperties(lineColor: '#FFFFFF', lineWidth: 8, lineOpacity: .9, lineOffset: _lanePx, lineJoin: 'round', lineCap: 'round'),
+        filter: ['!', ['has', 'muted']],
         enableInteraction: false));
     await add('route', () => m.addLineLayer('routes', 'route',
-        const LineLayerProperties(lineColor: ['get', 'color'], lineWidth: 5, lineOffset: _lanePx, lineJoin: 'round', lineCap: 'round')));
+        const LineLayerProperties(
+          lineColor: ['get', 'color'],
+          lineWidth: ['coalesce', ['get', 'w'], 5],
+          lineOpacity: ['coalesce', ['get', 'op'], 1],
+          lineOffset: _lanePx,
+          lineJoin: 'round',
+          lineCap: 'round',
+        )));
     // Arrows as a glyph: an image added with addImage is not drawn on Android (maplibre-native #4326).
     await add('route-arrows', () => m.addSymbolLayer('routes', 'route-arrows',
         const SymbolLayerProperties(
@@ -439,6 +586,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           textAllowOverlap: true,
           textIgnorePlacement: true,
         ),
+        filter: ['!', ['has', 'muted']],
         enableInteraction: false));
     await add('route-stops', () => m.addGeoJsonSource('route-stops', _empty));
     await add('route-stop', () => m.addCircleLayer('route-stops', 'route-stop',
@@ -461,6 +609,16 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     await add('trip-plan-pin', () => m.addCircleLayer('trip-plan', 'trip-plan-pin',
         const CircleLayerProperties(circleRadius: ['interpolate', ['linear'], ['zoom'], 11, 4, 16, 7], circleColor: '#FFFFFF', circleStrokeColor: ['get', 'color'], circleStrokeWidth: 3),
         filter: ['==', ['get', 'kind'], 'pin'], enableInteraction: false));
+    // Trip focus mode: where the followed trip starts, gets on, changes, gets off and ends (tripStopPts).
+    await add('trip-stops', () => m.addGeoJsonSource('trip-stops', _empty));
+    await add('trip-stop', () => m.addCircleLayer('trip-stops', 'trip-stop',
+        const CircleLayerProperties(
+          circleRadius: ['interpolate', ['linear'], ['zoom'], 11, 4, 16, 6.5],
+          circleColor: '#1A1C1E',
+          circleStrokeColor: '#FFFFFF',
+          circleStrokeWidth: 2.5,
+        ),
+        enableInteraction: false));
     await add('picked', () => m.addGeoJsonSource('picked', _empty));
     await add('picked-stop', () => m.addCircleLayer('picked', 'picked-stop',
         const CircleLayerProperties(circleRadius: 7, circleColor: '#FFFFFF', circleStrokeColor: '#1A1C1E', circleStrokeWidth: 3),
@@ -815,7 +973,8 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     final m = _map;
     if (m == null || !_styled || !mounted) return;
     final store = Deps.of(context).store;
-    final sel = mapSel.value;
+    final trip = activeTrip.value; // trip focus mode: the trip alone, with the bus to ride
+    final sel = trip == null ? mapSel.value : null;
     final nowS = DateTime.now().millisecondsSinceEpoch / 1000;
     final now = nowS ~/ 1;
     final features = <Object>[];
@@ -831,7 +990,8 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     for (final v in _vehicles(store)) {
       final line = v.line ?? '';
       if (offline && now - v.positionAt > offlineHorizonS) continue;
-      final on = switch (sel) {
+      if (trip != null && !vehicleShownInTrip(v, trip)) continue;
+      final on = trip != null || switch (sel) {
         BusSel(line: final l, :final vehicleId) => l == line && vehicleId == v.id,
         LineSel(line: final l, :final variants) => l == line && (variants == null || variants.contains(v.variant)),
         _ => false,
@@ -883,8 +1043,14 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     } else {
       _followedAt = null;
     }
-    await _drawRoutes(m, store, sel);
+    await _drawRoutes(m, store, sel, focusMode: trip != null);
     await _drawHalos(m, live);
+    if (_stopsShown != (trip == null)) {
+      final show = _stopsShown = trip == null;
+      for (final id in ['stop-dot', 'stop-hit']) {
+        await m.setLayerVisibility(id, show);
+      }
+    }
     final c = store.city.rail; // metro, tram and rail: Athens only
     final rail = (store.showMetro && c, store.showTram && c, store.showRail && c);
     if (rail != _rail) {
@@ -903,11 +1069,14 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
 
   // The routes of what is open: one bus's direction, every direction of a line, or with "only my lines"
   // every visible line of mine; and the stop that is open.
-  Future<void> _drawRoutes(MapLibreMapController m, AppStore store, MapSel? sel) async {
+  // In trip focus mode ([focusMode]) none: the trip is drawn alone.
+  Future<void> _drawRoutes(MapLibreMapController m, AppStore store, MapSel? sel, {bool focusMode = false}) async {
     final live = Deps.of(context).live;
     final api = Deps.of(context).api;
     final want = <String, Set<String>?>{}; // line → variants (null: all)
     switch (sel) {
+      case _ when focusMode:
+        break;
       case BusSel(:final line, :final vehicleId, :final variant):
         final v = _vehicles(store).where((x) => x.id == vehicleId && x.line == line).firstOrNull ??
             (store.myLines.contains(line) ? live.lives[line]?.vehicles.where((x) => x.id == vehicleId).firstOrNull : null); // the hub keeps unwatched lines stale
@@ -932,7 +1101,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       _ => null,
     };
     final mc = sel is MuniSel ? sel.card : null;
-    final key = '${want.entries.map((e) => '${e.key}:${e.value}').join(',')}|${picked?.name}|${mc?.id}|${store.myLines}';
+    final key = '${want.entries.map((e) => '${e.key}:${e.value}').join(',')}|${picked?.name}|${mc?.id}|${store.myLines}|$focusMode';
     if (key == _routesPending) return;
     if (key == _routesKey) {
       if (_routesPending != null) {
@@ -952,7 +1121,10 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     final muniStops = mc == null ? null : (await api.muni().then<MuniData?>((x) => x, onError: (_) => null))?.data.stops;
     if (stale()) return; // a newer draw (selection, filter, style) writes its own
     final drawn = [for (final e in want.entries) if (statics[e.key] case final st?) (line: e.key, color: _hexOf(store, e.key), st: st, only: e.value)];
-    await m.setGeoJsonSource('routes', mc != null ? muniRoutesGeo(mc, muniHex) : routesGeo(drawn));
+    // A line opened on picked directions shows the others grey under them (UX v2 2D/2E).
+    final others = sel is LineSel && sel.variants != null;
+    await m.setGeoJsonSource(
+        'routes', mc != null ? muniRoutesGeo(mc, muniHex) : {'type': 'FeatureCollection', 'features': lineRouteFeatures(drawn, others: others)});
     if (stale()) return;
     _drawnStatics = statics;
     _drawnOnly = mc != null ? {} : {for (final e in drawn) e.line: e.only};
@@ -1023,6 +1195,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
 
   void _tap(Point<double> point, LatLng at, String id, String layer, Annotation? annotation) {
     if (_fixTap(at)) return;
+    if (activeTrip.value != null) return; // trip focus mode: no sheet to open anything in
     if (id.startsWith('hs|')) {
       _showSegment(id);
     } else if (id.startsWith('r|')) {
@@ -1079,10 +1252,11 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     _styleFor = style;
     final start = _me != null && _inCity(_me!) ? _me! : d.api.city.centre;
     final sel = mapSel.value;
+    final trip = activeTrip.value; // trip focus mode: the map, the trip's card and bar; no sheet, search or buttons
     // Back closes the menu, the search, pops one sheet level, then «Αγαπημένα» goes to «Κοντά σου»; only from there it
-    // leaves the app.
+    // leaves the app. A followed trip is left first.
     return ListenableBuilder(
-      listenable: Listenable.merge([homeTab, searchOpen]),
+      listenable: Listenable.merge([homeTab, searchOpen, activeTrip]),
       builder: (context, child) => PopScope(
         canPop: atHome() && !searchOpen.value,
         onPopInvokedWithResult: (popped, _) {
@@ -1094,7 +1268,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       child: ListenableBuilder(
         listenable: Listenable.merge([d.store, d.live]),
         builder: (context, _) {
-          _draw();
+          // No draw here: the store and live listeners draw (didChangeDependencies), and a rebuild draws nothing.
           return LayoutBuilder(builder: (context, box) {
           final h = _h = box.maxHeight;
           // Down, the sheet's smart card shows above the navigation bar (3 buttons, gestures) or home indicator too.
@@ -1131,7 +1305,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
               },
               // An empty spot closes what is open, as on the web.
               onMapClick: (_, at) {
-                if (_fixTap(at)) return;
+                if (_fixTap(at) || activeTrip.value != null) return;
                 if (mapSel.value != null) {
                   mapSel.value = null;
                 } else if (_sheet.isAttached && _sheet.size > _half + .05) {
@@ -1141,62 +1315,68 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
               onStyleLoadedCallback: _onStyle,
               onCameraIdle: _loadTiles,
             )),
-            // Layers and «πού είμαι» only with the sheet down: they ride on its edge and fade in.
-            Positioned(
-              right: 16,
-              bottom: h * _extent + 12,
-              child: IgnorePointer(
-                ignoring: _extent > peek + .03,
-                child: AnimatedOpacity(
-                  opacity: _extent > peek + .03 ? 0 : 1,
-                  duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 150),
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    _fab(t, 'layers', d.store.onlyMine ? context.l10n.mapLayersMine : context.l10n.mapLayers, Icons.layers_outlined,
-                        on: d.store.onlyMine, () => _mapSheet(context, d.store)),
-                    const SizedBox(height: 12),
-                    // North back up: only while the map is turned and not following the compass.
-                    ValueListenableBuilder(
-                      valueListenable: _bearing,
-                      builder: (context, b, _) => _compass || b <= 2 || b >= 358
-                          ? const SizedBox.shrink()
-                          : Padding(
-                              padding: const EdgeInsets.only(bottom: 12),
-                              child: _fab(t, 'north', context.l10n.mapNorthUp, Icons.navigation, () {
-                                _map?.animateCamera(CameraUpdate.bearingTo(0));
-                              }, turn: -b),
-                            ),
+            // Layers and «πού είμαι» only with the sheet down: they ride on its edge and fade in. Only they and the
+            // search follow a drag (_extent): the map is not rebuilt.
+            if (trip == null)
+              ValueListenableBuilder<double>(
+                valueListenable: _extent,
+                builder: (context, extent, _) =>
+                Positioned(
+                  right: 16,
+                  bottom: h * extent + 12,
+                  child: IgnorePointer(
+                    ignoring: extent > peek + .03,
+                    child: AnimatedOpacity(
+                      opacity: extent > peek + .03 ? 0 : 1,
+                      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 150),
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        _fab(t, 'layers', d.store.onlyMine ? context.l10n.mapLayersMine : context.l10n.mapLayers, Icons.layers_outlined,
+                            on: d.store.onlyMine, () => _mapSheet(context, d.store)),
+                        const SizedBox(height: 12),
+                        // North back up: only while the map is turned and not following the compass.
+                        ValueListenableBuilder(
+                          valueListenable: _bearing,
+                          builder: (context, b, _) => _compass || b <= 2 || b >= 358
+                              ? const SizedBox.shrink()
+                              : Padding(
+                                  padding: const EdgeInsets.only(bottom: 12),
+                                  child: _fab(t, 'north', context.l10n.mapNorthUp, Icons.navigation, () {
+                                    _map?.animateCamera(CameraUpdate.bearingTo(0));
+                                  }, turn: -b),
+                                ),
+                        ),
+                        _fab(t, 'locate', _compass ? context.l10n.mapCompassOff : _centred ? context.l10n.mapCompassOn : context.l10n.mapWhereAmI,
+                            _compass ? Icons.explore : Icons.my_location, on: _compass, () async {
+                          if (_compass) {
+                            setState(() => _compass = _centred = false);
+                            await _map?.updateMyLocationTrackingMode(MyLocationTrackingMode.none);
+                            _map?.animateCamera(CameraUpdate.bearingTo(0));
+                            return;
+                          }
+                          if (_centred && _me != null) {
+                            followBus.value = false; // a followed bus would move the camera and end the compass mode
+                            setState(() => _compass = true);
+                            return;
+                          }
+                          final p = await myPosition(anywhere: true);
+                          if (!mounted || p == null) return;
+                          if (_outside(p)) return;
+                          _offerCity(p);
+                          followBus.value = false;
+                          setState(() {
+                            _me = p;
+                            _away = null;
+                            _centred = true;
+                          });
+                          _map?.animateCamera(CameraUpdate.newLatLngZoom(LatLng(p.$1, p.$2), 15));
+                        }),
+                      ]),
                     ),
-                    _fab(t, 'locate', _compass ? context.l10n.mapCompassOff : _centred ? context.l10n.mapCompassOn : context.l10n.mapWhereAmI,
-                        _compass ? Icons.explore : Icons.my_location, on: _compass, () async {
-                      if (_compass) {
-                        setState(() => _compass = _centred = false);
-                        await _map?.updateMyLocationTrackingMode(MyLocationTrackingMode.none);
-                        _map?.animateCamera(CameraUpdate.bearingTo(0));
-                        return;
-                      }
-                      if (_centred && _me != null) {
-                        followBus.value = false; // a followed bus would move the camera and end the compass mode
-                        setState(() => _compass = true);
-                        return;
-                      }
-                      final p = await myPosition(anywhere: true);
-                      if (!mounted || p == null) return;
-                      if (_outside(p)) return;
-                      _offerCity(p);
-                      followBus.value = false;
-                      setState(() {
-                        _me = p;
-                        _away = null;
-                        _centred = true;
-                      });
-                      _map?.animateCamera(CameraUpdate.newLatLngZoom(LatLng(p.$1, p.$2), 15));
-                    }),
-                  ]),
+                  ),
                 ),
               ),
-            ),
             // While fixing a stop, the sheet stays (hidden) and the fix bar sits at the bottom.
-            if (stopFix.value case final f?)
+            if (stopFix.value case final f? when trip == null)
               Positioned(
                 left: 0,
                 right: 0,
@@ -1221,11 +1401,13 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                   ),
                 ),
               ),
+            // Kept (hidden) while fixing a stop or following a trip, so it comes back as it was.
             Offstage(
-              offstage: stopFix.value != null,
+              key: const ValueKey('sheet'), // found again when the children before it come and go
+              offstage: stopFix.value != null || trip != null,
               child: NotificationListener<DraggableScrollableNotification>(
               onNotification: (n) {
-                if ((n.extent - _extent).abs() > .01) setState(() => _extent = n.extent);
+                if ((n.extent - _extent.value).abs() > .01) _extent.value = n.extent; // not a setState: see _extent
                 return false;
               },
               child: DraggableScrollableSheet(
@@ -1234,7 +1416,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                 minChildSize: peek,
                 maxChildSize: _full,
                 snap: true,
-                snapSizes: const [_half],
+                snapSizes: const [_half, _high],
                 builder: (context, scroll) => Material(
                   color: t.ground,
                   elevation: 8,
@@ -1276,22 +1458,36 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
             ),
             ),
             // Last, so the search results lie over the map buttons and the sheet.
-            if (_extent < .8 && stopFix.value == null)
-              SafeArea(
-              child: Padding(
-                // The Scaffold does not shrink the map for the keyboard (that made the map flash): the results
-                // keep above it here.
-                padding: EdgeInsets.fromLTRB(16, 8, 16, MediaQuery.viewInsetsOf(context).bottom),
-                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Flexible(
-                    child: SearchField(
-                      ix: _ix,
-                      leading: IconButton(tooltip: context.l10n.mapMenu, icon: const Icon(Icons.menu), onPressed: () => Scaffold.of(context).openDrawer()),
-                    ),
+            if (stopFix.value == null && trip == null)
+              ValueListenableBuilder<double>(
+                valueListenable: _extent,
+                builder: (context, extent, search) => extent < .8 ? search! : const SizedBox.shrink(),
+                child: SafeArea(
+                  child: Padding(
+                    // The Scaffold does not shrink the map for the keyboard (that made the map flash): the results
+                    // keep above it here.
+                    padding: EdgeInsets.fromLTRB(16, 8, 16, MediaQuery.viewInsetsOf(context).bottom),
+                    child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Flexible(
+                        child: SearchField(
+                          ix: _ix,
+                          leading: IconButton(tooltip: context.l10n.mapMenu, icon: const Icon(Icons.menu), onPressed: () => Scaffold.of(context).openDrawer()),
+                        ),
+                      ),
+                    ]),
                   ),
-                ]),
+                ),
               ),
-            ),
+            if (trip != null)
+              Positioned.fill(
+                child: TripFocusOverlay(
+                  key: ObjectKey(trip),
+                  trip: trip,
+                  onFocusPoint: (p) => _map?.animateCamera(CameraUpdate.newLatLngZoom(LatLng(p.$1, p.$2), 16)),
+                  onFitTrip: () => _fitTripFocus(trip),
+                  onStop: stopTripFocus,
+                ),
+              ),
           ]);
           });
         },

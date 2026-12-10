@@ -83,6 +83,7 @@ class _CityRootState extends State<CityRoot> {
       _city = store.city;
       _api = apiOf(_city);
       _live = _hub(_api);
+      if (activeTrip.value != null) stopTripFocus(); // a followed trip belongs to the city it was planned in
       mapSel.value = null;
       homeTab.value = 0;
       navKey.currentState?.popUntil((r) => r.isFirst);
@@ -116,29 +117,58 @@ Future<void> openBus(AppStore store, OpenBus o) async {
   showOnMap(BusSel(o.line, o.vehicleId, at: at, variant: o.variant, stop: StopRef(name: o.stop, lat: o.lat, lon: o.lon, lines: lines)));
 }
 
-class TransitApp extends StatelessWidget {
+// The app rebuilds only for what it shows: the theme and the city. Any other store change (a starred line, a
+// filter) is for the screens that listen to the store themselves.
+class TransitApp extends StatefulWidget {
   const TransitApp({super.key, required this.prefs});
   final SharedPreferences prefs;
 
   @override
+  State<TransitApp> createState() => _TransitAppState();
+}
+
+class _TransitAppState extends State<TransitApp> {
+  AppStore? _store;
+  (ThemeMode, City)? _shown;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final store = Deps.of(context).store;
+    if (!identical(store, _store)) {
+      _store?.removeListener(_onStore);
+      _store = store..addListener(_onStore);
+    }
+  }
+
+  @override
+  void dispose() {
+    _store?.removeListener(_onStore);
+    super.dispose();
+  }
+
+  void _onStore() {
+    final s = _store!;
+    if ((s.theme, s.city) != _shown) setState(() {});
+  }
+
+  @override
   Widget build(BuildContext context) {
     final store = Deps.of(context).store;
-    return ListenableBuilder(
-      listenable: store,
-      builder: (context, _) => MaterialApp(
-        onGenerateTitle: (c) => c.l10n.appName,
-        navigatorKey: navKey,
-        navigatorObservers: [pageLog],
-        debugShowCheckedModeBanner: false,
-        theme: buildTheme(Brightness.light),
-        darkTheme: buildTheme(Brightness.dark),
-        themeMode: store.theme,
-        supportedLocales: AppLocalizations.supportedLocales,
-        localeListResolutionCallback: (locales, _) => debugLocale ?? resolveLocale(locales), // the device; else Greek
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        builder: (context, child) => NetBar(child: child!),
-        home: _Start(prefs, key: ValueKey(store.city)), // a new city: a new map
-      ),
+    _shown = (store.theme, store.city);
+    return MaterialApp(
+      onGenerateTitle: (c) => c.l10n.appName,
+      navigatorKey: navKey,
+      navigatorObservers: [pageLog],
+      debugShowCheckedModeBanner: false,
+      theme: buildTheme(Brightness.light),
+      darkTheme: buildTheme(Brightness.dark),
+      themeMode: store.theme,
+      supportedLocales: AppLocalizations.supportedLocales,
+      localeListResolutionCallback: (locales, _) => debugLocale ?? resolveLocale(locales), // the device; else Greek
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      builder: (context, child) => NetBar(child: child!),
+      home: _Start(widget.prefs, key: ValueKey(store.city)), // a new city: a new map
     );
   }
 }
