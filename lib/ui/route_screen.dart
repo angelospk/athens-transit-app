@@ -142,7 +142,10 @@ class RouteScreen extends StatelessWidget {
         if (didPop) leftTripPage();
       },
       child: Scaffold(
-      appBar: AppBar(title: Text('${titleCase(from.label)} → ${titleCase(to.label)}', maxLines: 2, style: const TextStyle(fontSize: 17))),
+      appBar: AppBar(
+        scrolledUnderElevation: 0,
+        title: Text('${titleCase(from.label)} → ${titleCase(to.label)}', maxLines: 2, style: const TextStyle(fontSize: 17)),
+      ),
       // Every trip can be followed on the map, also without a bus or a network (UX v2 7A).
       bottomNavigationBar: Material(
         color: t.card,
@@ -166,40 +169,74 @@ class RouteScreen extends StatelessWidget {
           ),
         ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(children: [
-            Text('~$total′', style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w700)),
-            const SizedBox(width: 12),
-            if (live || tm != null)
-              Text(context.l10n.routeArrive('${arrive.hour}:${arrive.minute.toString().padLeft(2, '0')}'), style: TextStyle(fontSize: 15, color: t.muted)),
-          ]),
-          Text(
-            tm != null
-                ? context.l10n.routeTimedNote
-                : bus == null
-                ? context.l10n.routeEstimateMetro(metroWaitMin)
-                : live
-                    ? context.l10n.routeEstimateLive
-                    : context.l10n.routeEstimateLater,
-            style: TextStyle(fontSize: 12, color: t.muted),
-          ),
-          if (draw != null && to.pts.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: () => showTripOnMap(draw!, PlaceSel(titleCase(to.label), to.pts.first)),
-              icon: const Icon(Icons.map_outlined, size: 18),
-              label: Text(context.l10n.routeShowOnMap),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Text('~$total′', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700, fontFeatures: Ds.tabular)),
+                          const SizedBox(width: 10),
+                          if (live || tm != null)
+                            Flexible(
+                              child: Text(
+                                context.l10n.routeArrive('${arrive.hour}:${arrive.minute.toString().padLeft(2, '0')}'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 15, color: t.muted, fontFeatures: Ds.tabular),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        tm != null
+                            ? context.l10n.routeTimedNote
+                            : bus == null
+                                ? context.l10n.routeEstimateMetro(metroWaitMin)
+                                : live
+                                    ? context.l10n.routeEstimateLive
+                                    : context.l10n.routeEstimateLater,
+                        style: TextStyle(fontSize: 12, color: t.muted),
+                      ),
+                    ],
+                  ),
+                ),
+                if (draw != null && to.pts.isNotEmpty) ...[
+                  const SizedBox(width: 8),
+                  IconButton.outlined(
+                    tooltip: context.l10n.routeShowOnMap,
+                    onPressed: () => showTripOnMap(draw!, PlaceSel(titleCase(to.label), to.pts.first)),
+                    icon: const Icon(Icons.map_outlined, size: 20),
+                  ),
+                ],
+              ],
             ),
-          ],
-          const SizedBox(height: 12),
-          ...tiles,
-          // A bus the planner found but the stop index does not know (no variant): no live follow.
-          if (live && bus != null && bus.variant != null) ...[
-            const SizedBox(height: 16),
-            FollowButton(steps: steps, bus: bus),
-          ],
+          ),
+          Divider(height: 1, color: t.rule),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              children: [
+                ...tiles,
+                // A bus the planner found but the stop index does not know (no variant): no live follow.
+                if (live && bus != null && bus.variant != null) ...[
+                  const SizedBox(height: 16),
+                  FollowButton(steps: steps, bus: bus),
+                ],
+              ],
+            ),
+          ),
         ],
       ),
     ));
