@@ -1619,6 +1619,11 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
+  String vehicleEstimate(String clock) {
+    return '~ εκτίμηση · τελευταία θέση $clock';
+  }
+
+  @override
   String vehicleId(String id) {
     return 'όχημα $id';
   }
@@ -2819,6 +2824,24 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get netDown => 'Χωρίς δίκτυο · ενημέρωση μόλις επανέλθει';
+
+  @override
+  String netDownData(String when) {
+    return 'Χωρίς σύνδεση · δεδομένα $when';
+  }
+
+  @override
+  String netDownAgo(String ago) {
+    return 'πριν $ago';
+  }
+
+  @override
+  String netYesterday(String clock) {
+    return 'χθες $clock';
+  }
+
+  @override
+  String get netBack => 'Συνδέθηκε · ενημέρωση…';
 
   @override
   String get settingsOfflineMap => 'Χάρτης χωρίς δίκτυο';

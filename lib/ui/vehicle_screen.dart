@@ -97,7 +97,7 @@ class _VehiclePanelState extends State<VehiclePanel> {
     final t = context.tones;
     final d = Deps.of(context);
     return ListenableBuilder(
-      listenable: Listenable.merge([d.live, d.store, onBus]), // the star, a ride alert, GPS on board
+      listenable: Listenable.merge([d.live, d.store, onBus, d.api.net]), // the star, a ride alert, GPS on board, the network
       builder: (context, _) {
         final l = d.live.lives[widget.line] ?? live;
         final v = l?.vehicles.where((x) => x.id == widget.vehicleId).firstOrNull;
@@ -209,7 +209,11 @@ class _VehiclePanelState extends State<VehiclePanel> {
           if (run != null) Text(v.tripGuess ? tx.vehicleTripGuess(run) : tx.vehicleTrip(run), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: t.ink)),
           if (delay != null)
             Text(delayWords(delay), style: TextStyle(fontSize: 14, fontWeight: late ? FontWeight.w700 : FontWeight.w600, color: late ? t.late : t.onTime)),
-          Text(tx.vehicleFixAge(ago(age)), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: age <= 90 ? t.onTime : t.late)),
+          // No network (UX v2, 4A): the map draws it faded where it probably is now; say so, with its last real fix.
+          if (d.live.isOffline || !d.api.net.value)
+            Text(tx.vehicleEstimate(dataClock(v.positionAt, d.live.nowS)), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: t.muted))
+          else
+            Text(tx.vehicleFixAge(ago(age)), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: age <= 90 ? t.onTime : t.late)),
         ].indexed) ...[
           if (i > 0) Text('·', style: muted),
           w,

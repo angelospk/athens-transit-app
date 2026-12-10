@@ -1548,6 +1548,15 @@
       }
     }
   },
+  "vehicleEstimate": "~ εκτίμηση · τελευταία θέση {clock}",
+  "@vehicleEstimate": {
+    "description": "Bus card with no network: the position on the map is an estimate; clock is the last real fix, as 14:31.",
+    "placeholders": {
+      "clock": {
+        "type": "String"
+      }
+    }
+  },
   "vehicleId": "όχημα {id}",
   "@vehicleId": {
     "placeholders": {
@@ -2917,6 +2926,32 @@
   "@netDown": {
     "description": "The one line at the bottom of the screen while there is no network (#59)."
   },
+  "netDownData": "Χωρίς σύνδεση · δεδομένα {when}",
+  "@netDownData": {
+    "description": "The bar at the bottom with no network. when: the data's clock, 14:32, or «χθες 22:10».",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "netDownAgo": "πριν {ago}",
+  "@netDownAgo": {
+    "placeholders": {
+      "ago": {
+        "type": "String"
+      }
+    }
+  },
+  "netYesterday": "χθες {clock}",
+  "@netYesterday": {
+    "placeholders": {
+      "clock": {
+        "type": "String"
+      }
+    }
+  },
+  "netBack": "Συνδέθηκε · ενημέρωση…",
   "settingsOfflineMap": "Χάρτης χωρίς δίκτυο",
   "@settingsOfflineMap": {
     "description": "Settings switch: keep the city's map on the phone (#59)."

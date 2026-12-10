@@ -2593,6 +2593,12 @@ abstract class AppLocalizations {
   /// **'θέση πριν {ago}'**
   String vehicleFixAge(String ago);
 
+  /// Bus card with no network: the position on the map is an estimate; clock is the last real fix, as 14:31.
+  ///
+  /// In el, this message translates to:
+  /// **'~ εκτίμηση · τελευταία θέση {clock}'**
+  String vehicleEstimate(String clock);
+
   /// No description provided for @vehicleId.
   ///
   /// In el, this message translates to:
@@ -4422,6 +4428,30 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Χωρίς δίκτυο · ενημέρωση μόλις επανέλθει'**
   String get netDown;
+
+  /// The bar at the bottom with no network. when: the data's clock, 14:32, or «χθες 22:10».
+  ///
+  /// In el, this message translates to:
+  /// **'Χωρίς σύνδεση · δεδομένα {when}'**
+  String netDownData(String when);
+
+  /// No description provided for @netDownAgo.
+  ///
+  /// In el, this message translates to:
+  /// **'πριν {ago}'**
+  String netDownAgo(String ago);
+
+  /// No description provided for @netYesterday.
+  ///
+  /// In el, this message translates to:
+  /// **'χθες {clock}'**
+  String netYesterday(String clock);
+
+  /// No description provided for @netBack.
+  ///
+  /// In el, this message translates to:
+  /// **'Συνδέθηκε · ενημέρωση…'**
+  String get netBack;
 
   /// Settings switch: keep the city's map on the phone (#59).
   ///

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'l10n/l10n.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -258,34 +260,61 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   }
 }
 
-/// #59: without a network, one line at the very bottom of every screen; nothing else says so. It goes
-/// by itself with the next answer from the server (the live data polls again on its own).
-class NetBar extends StatelessWidget {
+/// #59: without a network, one line at the very bottom of every screen; nothing else says so. It says the data's
+/// clock (UX v2, 4A: «Χωρίς σύνδεση · δεδομένα 14:32 · πριν 15′»), and when the network is back «Συνδέθηκε ·
+/// ενημέρωση…» for 2″, then goes (the live data polls again on its own).
+class NetBar extends StatefulWidget {
   const NetBar({super.key, required this.child});
   final Widget child;
+
+  @override
+  State<NetBar> createState() => _NetBarState();
+}
+
+class _NetBarState extends State<NetBar> {
+  bool _wasDown = false;
+  bool _back = false;
+  Timer? _backTimer;
+
+  @override
+  void dispose() {
+    _backTimer?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final d = Deps.of(context);
     return ListenableBuilder(
       listenable: Listenable.merge([d.api.net, d.live]),
-      child: child,
+      child: widget.child,
       builder: (context, child) {
         final down = !d.api.net.value || d.live.isOffline;
+        if (_wasDown && !down) {
+          _back = true;
+          _backTimer?.cancel();
+          _backTimer = Timer(const Duration(seconds: 2), () {
+            if (mounted) setState(() => _back = false);
+          });
+        } else if (down) {
+          _back = false;
+        }
+        _wasDown = down;
         final t = context.tones;
+        final shown = down || _back;
         // One shape with or without the line, so the app under it keeps its state.
         return Column(children: [
-          Expanded(child: MediaQuery.removePadding(context: context, removeBottom: down, child: child!)),
-          if (down)
+          Expanded(child: MediaQuery.removePadding(context: context, removeBottom: shown, child: child!)),
+          if (shown)
             ColoredBox(
-              color: t.ink,
+              color: _back ? t.accent : t.ink,
               child: SafeArea(
                 top: false,
                 child: SizedBox(
                   width: double.infinity,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                    child: Text(context.l10n.netDown,
+                    child: Text(_back ? context.l10n.netBack : netBarText(context.l10n, d.live.dataAt, d.live.nowS),
                         textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: t.ground, decoration: TextDecoration.none)),
                   ),
                 ),

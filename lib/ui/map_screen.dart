@@ -655,11 +655,11 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
 
   // Where a vehicle is shown now: it drives along its path from the fix (typical speeds, stops), and a
   // new fix is joined smoothly instead of a jump (core/motion.dart, as on the web).
-  Pt _glidePos(Vehicle v, double nowS) {
+  Pt _glidePos(Vehicle v, double nowS, {double horizon = horizonS}) {
     final id = '${v.line}|${v.id}';
     _motion.update(id,
         path: v.path, speed: v.speed, positionAt: v.positionAt, pathSpeeds: v.pathSpeeds, fix: (v.lat, v.lon), nowS: nowS,
-        pathStops: v.pathStops, route: _shapeOf(v), alongM: v.alongM);
+        pathStops: v.pathStops, route: _shapeOf(v), alongM: v.alongM, horizon: horizon);
     return _motion.step(id, nowS);
   }
 
@@ -825,8 +825,12 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     final live = Deps.of(context).live;
     final detail = _detailLines(store, sel);
     _askLevels(live, detail);
+    // No network (UX v2, 4A): every bus is an estimate. Faded, «~» beside it, running on along its route from its last
+    // fix for up to 30′ (offlineHorizonS); older than that it is hidden, as the estimate is no longer worth it.
+    final offline = live.isOffline || !Deps.of(context).api.net.value;
     for (final v in _vehicles(store)) {
       final line = v.line ?? '';
+      if (offline && now - v.positionAt > offlineHorizonS) continue;
       final on = switch (sel) {
         BusSel(line: final l, :final vehicleId) => l == line && vehicleId == v.id,
         LineSel(line: final l, :final variants) => l == line && (variants == null || variants.contains(v.variant)),
@@ -838,12 +842,12 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       final mine = store.myLines.contains(line);
       final age = now - v.positionAt;
       final stale = age > staleS;
-      final op = focus && !on && store.others == Others.dim ? .22 : (stale ? (mine ? .7 : .55) : 1.0); // old fixes fade, but late buses stay readable
+      final op = focus && !on && store.others == Others.dim ? .22 : offline ? .45 : (stale ? (mine ? .7 : .55) : 1.0); // old fixes fade, but late buses stay readable
       // Colour on a vehicle means its live level (web v0.2.38): the ring round it, on the lines in detail. The delay
       // colours are gone (docs/QUALITY.md, step 4): every vehicle is its line's colour, or blue.
       final lv = detail.contains(line) ? live.qualityOf(line)?.value.levelOf(v.id) : null;
       final c = lineColor(store, line);
-      final p = _glidePos(v, nowS);
+      final p = _glidePos(v, nowS, horizon: offline ? offlineHorizonS : horizonS);
       shown.add('$line|${v.id}');
       final hd = headingOf(v, p);
       features.add({
@@ -858,8 +862,8 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           'lv': ?(lv == null ? null : hex(levelFill(lv))),
           'op': op,
           'hd': ?hd,
-          if (store.showAges || stale) 'age': ago(age),
-          'agec': stale ? '#D9480F' : '#5B5F66',
+          if (offline) 'age': '~' else if (store.showAges || stale) 'age': ago(age),
+          'agec': offline ? '#5B5F66' : stale ? '#D9480F' : '#5B5F66',
         },
         'geometry': {'type': 'Point', 'coordinates': [p.$2, p.$1]},
       });

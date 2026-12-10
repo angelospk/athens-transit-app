@@ -28,6 +28,7 @@ const offV = 5.0; // ...and at most this fast (m/s at the steepest point)
 const pace = 0.85;
 const dwellS = 15.0; // wait at each stop
 const horizonS = 180.0; // after this long without a new fix, stand
+const offlineHorizonS = 1800.0; // no network (UX v2, 4A): the estimate runs on this long, then the bus is hidden
 const noSpeed = 1.5; // m/s for a vehicle on its route without a measured speed
 const minCruise = 3.0; // m/s; slower traffic waits longer at stops instead
 const stepM = 200.0; // metres per path_speeds step (contract rev 6)
@@ -279,9 +280,9 @@ Handoff planOnto(Pt shown, Plan p, double nowSec) {
 /// A backend `path` (already (lat, lon)) driven at `speed` from position_at `at`, waiting at `stops`
 /// (metres along it). With `steps` (path_speeds) it walks those typical speeds instead: no stop waits.
 Handoff pathPlan(Pt shown, List<Pt> path, double speed, double at, double nowSec,
-    {List<double> stops = const [], List<double?>? steps}) {
+    {List<double> stops = const [], List<double?>? steps, double horizon = horizonS}) {
   final cum = cumulative(path), end = cum.last;
-  final f = steps != null && steps.isNotEmpty ? walk(steps, speed, end) : drive(speed, stops, end);
+  final f = steps != null && steps.isNotEmpty ? walk(steps, speed, end, horizon: horizon) : drive(speed, stops, end, horizon: horizon);
   return planOnto(shown, Plan(geom: path, cum: cum, target: (t) => f(t - at)), nowSec);
 }
 
@@ -313,13 +314,13 @@ double? alongS(ShapeRoute r, int along, Pt fix) {
 /// `pathStops` (the server's, scaled), then at the route's stops after them; it stands at the
 /// shape's end.
 Handoff shapePlan(Pt shown, ShapeRoute r, double s0, double speed, double at, double nowSec,
-    {List<double?>? steps, List<double>? pathStops}) {
+    {List<double?>? steps, List<double>? pathStops, double horizon = horizonS}) {
   final end = r.cum.last - s0, lm = r.lengthM;
   final k = lm != null && lm > 0 ? r.cum.last / lm : 1.0;
   final near = [for (final x in pathStops ?? const <double>[]) x * k];
   final after = near.isEmpty ? 1.0 : near.last + 15;
   final stops = [...near, for (final x in r.stopS) if (x - s0 > after) x - s0];
-  final f = steps != null && steps.isNotEmpty ? walk(steps, speed, end) : drive(speed, stops, end);
+  final f = steps != null && steps.isNotEmpty ? walk(steps, speed, end, horizon: horizon) : drive(speed, stops, end, horizon: horizon);
   return planOnto(shown, Plan(geom: r.shape, cum: r.cum, target: (t) => s0 + f(t - at)), nowSec);
 }
 
@@ -344,6 +345,7 @@ class _Track {
   int positionAt = 0;
   List<Pt>? path; // the path the plan was built from
   ShapeRoute? routeIn; // the shape offered with that data (checked once per fix)
+  double horizon = horizonS; // the plan's: a change (network lost or back) rebuilds it
   ({double t0, Pt from, double dur, bool back})? glide;
   Pt? off; // sideways offset still fading out (dLat, dLon)
   double offAt = 0, offDur = offS;
@@ -374,21 +376,23 @@ class Motion {
     List<double>? pathStops,
     ShapeRoute? route,
     int? alongM,
+    double horizon = horizonS, // how long the estimate runs on without a new fix ([offlineHorizonS] with no network)
   }) {
     final t = _tracks.putIfAbsent(id, () => _Track(fix, double.negativeInfinity));
-    if (t.last > double.negativeInfinity && t.positionAt == positionAt && _samePath(t.path, path) && identical(t.routeIn, route)) {
+    if (t.last > double.negativeInfinity && t.positionAt == positionAt && _samePath(t.path, path) && identical(t.routeIn, route) && t.horizon == horizon) {
       return;
     }
     t.routeIn = route;
+    t.horizon = horizon;
     final s0 = route != null && alongM != null ? alongS(route, alongM, fix) : null;
     final on = s0 != null ? route : null;
     final first = t.last == double.negativeInfinity;
     t.positionAt = positionAt;
     t.path = path;
     final h = on != null
-        ? shapePlan(t.pos, on, s0!, speed ?? noSpeed, positionAt.toDouble(), nowS, steps: pathSpeeds, pathStops: pathStops)
+        ? shapePlan(t.pos, on, s0!, speed ?? noSpeed, positionAt.toDouble(), nowS, steps: pathSpeeds, pathStops: pathStops, horizon: horizon)
         : path != null && path.length > 1
-            ? pathPlan(t.pos, path, speed ?? noSpeed, positionAt.toDouble(), nowS, stops: pathStops ?? const [], steps: pathSpeeds)
+            ? pathPlan(t.pos, path, speed ?? noSpeed, positionAt.toDouble(), nowS, stops: pathStops ?? const [], steps: pathSpeeds, horizon: horizon)
             : linePlan(t.pos, fix, bearing);
     t.plan = h.plan;
     if (first) {

@@ -1601,6 +1601,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String vehicleEstimate(String clock) {
+    return '~ estimate · last position $clock';
+  }
+
+  @override
   String vehicleId(String id) {
     return 'vehicle $id';
   }
@@ -2821,6 +2826,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get netDown => 'No network · updates when it is back';
+
+  @override
+  String netDownData(String when) {
+    return 'Offline · data $when';
+  }
+
+  @override
+  String netDownAgo(String ago) {
+    return '$ago ago';
+  }
+
+  @override
+  String netYesterday(String clock) {
+    return 'yesterday $clock';
+  }
+
+  @override
+  String get netBack => 'Connected · updating…';
 
   @override
   String get settingsOfflineMap => 'Map without a network';

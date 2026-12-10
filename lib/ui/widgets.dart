@@ -230,6 +230,20 @@ String dataClock(int s, int nowS) {
   return sameDay ? hm : '${w.day}/${w.month} $hm';
 }
 
+/// The bar at the bottom with no network (UX v2, 4A): «Χωρίς σύνδεση · δεδομένα 14:32», then «· πριν 15′» after 2′,
+/// «δεδομένα χθες 22:10» from the day before; with no data at all, «Χωρίς δίκτυο · ενημέρωση μόλις επανέλθει».
+String netBarText(AppLocalizations l, int? dataAt, int nowS) {
+  if (dataAt == null) return l.netDown;
+  final w = athensWall(DateTime.fromMillisecondsSinceEpoch(dataAt * 1000, isUtc: true));
+  final hm = '${w.hour.toString().padLeft(2, '0')}:${w.minute.toString().padLeft(2, '0')}';
+  final n = athensWall(DateTime.fromMillisecondsSinceEpoch(nowS * 1000, isUtc: true));
+  final dayGap = DateTime.utc(n.year, n.month, n.day).difference(DateTime.utc(w.year, w.month, w.day)).inDays;
+  if (dayGap == 1) return l.netDownData(l.netYesterday(hm));
+  if (dayGap > 1) return l.netDownData(dataClock(dataAt, nowS));
+  final age = nowS - dataAt;
+  return age < 120 ? l.netDownData(hm) : '${l.netDownData(hm)} · ${l.netDownAgo(ago(age))}';
+}
+
 // "8″" under a minute, "4′" after.
 String ago(int s) => s < 60 ? '$s″' : '${s ~/ 60}′';
 
