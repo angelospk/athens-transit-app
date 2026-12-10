@@ -5058,6 +5058,102 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Είσοδος: {name}'**
   String routeEntryVia(String name);
+
+  /// Trip mode live card (#60): a walk to a stop whose name is too long for the title (the name goes in the text below).
+  ///
+  /// In el, this message translates to:
+  /// **'Περπάτα ως τη στάση'**
+  String get tripCardWalkStop;
+
+  /// Trip mode live card: the way into a station, down to the platform.
+  ///
+  /// In el, this message translates to:
+  /// **'Κατέβα στην αποβάθρα'**
+  String get tripCardEntry;
+
+  /// Trip mode live card: the way out of a station.
+  ///
+  /// In el, this message translates to:
+  /// **'Βγες από τον σταθμό'**
+  String get tripCardExit;
+
+  /// Trip mode live card: a transfer to another line, e.g. «Αλλαγή σε Μ2».
+  ///
+  /// In el, this message translates to:
+  /// **'Αλλαγή σε {line}'**
+  String tripCardChange(String line);
+
+  /// Trip mode live card, under a walk: the ride after it leaves in min («7′»).
+  ///
+  /// In el, this message translates to:
+  /// **'το {line} σε {min}'**
+  String tripCardBusIn(String line, String min);
+
+  /// Trip mode live card: on a ride; to is where the bus goes (its headsign's end).
+  ///
+  /// In el, this message translates to:
+  /// **'Στο {line} → {to}'**
+  String tripCardRide(String line, String to);
+
+  /// Trip mode live card, under a ride: the stop to get off at.
+  ///
+  /// In el, this message translates to:
+  /// **'Κατεβαίνεις {stop}'**
+  String tripCardGetOff(String stop);
+
+  /// Trip mode live card, under a wait: where the bus goes.
+  ///
+  /// In el, this message translates to:
+  /// **'προς {to}'**
+  String tripCardToward(String to);
+
+  /// Trip mode live card: the planned bus has gone; the next one of the line comes in min («12′»).
+  ///
+  /// In el, this message translates to:
+  /// **'Το έχασες · επόμενο {line} σε {min}'**
+  String tripCardMissedNext(String line, String min);
+
+  /// Trip mode live card: the planned bus has gone and no next one is known.
+  ///
+  /// In el, this message translates to:
+  /// **'Το έχασες το {line}'**
+  String tripCardMissed(String line);
+
+  /// Trip mode notification (vibrates): time to leave for the first stop.
+  ///
+  /// In el, this message translates to:
+  /// **'Φύγε τώρα'**
+  String get tripMomentLeave;
+
+  /// Trip mode notification (vibrates): the bus to take is about 2 minutes away.
+  ///
+  /// In el, this message translates to:
+  /// **'Έρχεται το {line}'**
+  String tripMomentBus(String line);
+
+  /// Trip mode notification (vibrates): the next stop is the one to get off at.
+  ///
+  /// In el, this message translates to:
+  /// **'Κατέβα στην επόμενη'**
+  String get tripMomentOff;
+
+  /// Trip mode notification (vibrates): off the ride, on to the next line.
+  ///
+  /// In el, this message translates to:
+  /// **'Αλλαγή'**
+  String get tripMomentTransfer;
+
+  /// Trip mode notification (vibrates): the planned bus has gone.
+  ///
+  /// In el, this message translates to:
+  /// **'Το έχασες'**
+  String get tripMomentMissed;
+
+  /// Trip mode: the foreground service's notification before the first card.
+  ///
+  /// In el, this message translates to:
+  /// **'Ακολουθείς τη διαδρομή'**
+  String get tripServiceTitle;
 }
 
 class _AppLocalizationsDelegate

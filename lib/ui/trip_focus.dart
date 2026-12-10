@@ -121,9 +121,15 @@ Itinerary stepItinerary(List<RouteStep> steps, {required PlanEnd from, required 
 
 int _nowS() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
+/// The background trip (background/trip_bg.dart, #60) hooks in here: it merges the run the background service
+/// moved on into [trip] and saves this one; [nudge] asks the service for a tick now (the lock-screen card at
+/// once). Null where nothing follows the trip in the background (widget tests).
+Future<void> Function(ActiveTrip trip, {bool nudge})? tripSync;
+
 /// The trip being followed (map_sel `activeTrip`).
 class ActiveTrip {
   ActiveTrip._({
+    required this.id,
     required this.from,
     required this.to,
     required this.steps,
@@ -147,13 +153,16 @@ class ActiveTrip {
     ({DateTime depart, DateTime arrive})? timed,
     bool live = false,
     int? nowS,
+    String? id,
   }) {
     final start = timed == null ? nowS ?? _nowS() : timed.depart.millisecondsSinceEpoch ~/ 1000;
     final plan = stepItinerary(steps, from: from, to: to, startS: start);
     return ActiveTrip._(
+        id: id ?? '$start-${DateTime.now().microsecondsSinceEpoch}',
         from: from, to: to, steps: steps, draw: draw, itinerary: itinerary ?? plan, plan: plan, planResponse: planResponse, timed: timed, live: live);
   }
 
+  final String id; // the trip's own: the background trip and the live card's tap name it
   final PlanEnd from, to;
   final List<RouteStep> steps;
   final TripDraw? draw;
@@ -239,8 +248,13 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
 
   Future<void> _tick() async {
     if (_busy || widget.trip.arrived) return;
+    // In the background the service follows the trip and gives the moments (a notification that vibrates).
+    final life = WidgetsBinding.instance.lifecycleState;
+    if (life == AppLifecycleState.paused || life == AppLifecycleState.hidden) return;
     _busy = true;
     try {
+      await tripSync?.call(widget.trip); // what the service did meanwhile, first
+      if (!mounted) return;
       var me = await widget.locate();
       if (!mounted) return;
       final trip = widget.trip;
@@ -258,7 +272,9 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
           distM(me, leg.fromAt) > _leftStopM;
       final r = tripStep(trip.plan, trip.run, TripTick(now: now, me: me, onLine: onLine));
       trip.run = r.run;
-      if (r.moments.isNotEmpty) unawaited(HapticFeedback.mediumImpact());
+      if (r.moments.isNotEmpty) unawaited(HapticFeedback.heavyImpact());
+      await tripSync?.call(trip); // the service's progress in, this one out
+      if (!mounted) return;
       setState(() => _now = now);
     } finally {
       _busy = false;
@@ -268,6 +284,8 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
   void _advance() {
     final trip = widget.trip;
     trip.run = tripAdvance(trip.plan, trip.run);
+    unawaited(HapticFeedback.selectionClick());
+    tripSync?.call(trip, nudge: true); // the lock-screen card follows at once
     setState(() => _now = widget.nowS());
   }
 

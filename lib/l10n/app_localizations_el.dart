@@ -3243,4 +3243,68 @@ class AppLocalizationsEl extends AppLocalizations {
   String routeEntryVia(String name) {
     return 'Είσοδος: $name';
   }
+
+  @override
+  String get tripCardWalkStop => 'Περπάτα ως τη στάση';
+
+  @override
+  String get tripCardEntry => 'Κατέβα στην αποβάθρα';
+
+  @override
+  String get tripCardExit => 'Βγες από τον σταθμό';
+
+  @override
+  String tripCardChange(String line) {
+    return 'Αλλαγή σε $line';
+  }
+
+  @override
+  String tripCardBusIn(String line, String min) {
+    return 'το $line σε $min';
+  }
+
+  @override
+  String tripCardRide(String line, String to) {
+    return 'Στο $line → $to';
+  }
+
+  @override
+  String tripCardGetOff(String stop) {
+    return 'Κατεβαίνεις $stop';
+  }
+
+  @override
+  String tripCardToward(String to) {
+    return 'προς $to';
+  }
+
+  @override
+  String tripCardMissedNext(String line, String min) {
+    return 'Το έχασες · επόμενο $line σε $min';
+  }
+
+  @override
+  String tripCardMissed(String line) {
+    return 'Το έχασες το $line';
+  }
+
+  @override
+  String get tripMomentLeave => 'Φύγε τώρα';
+
+  @override
+  String tripMomentBus(String line) {
+    return 'Έρχεται το $line';
+  }
+
+  @override
+  String get tripMomentOff => 'Κατέβα στην επόμενη';
+
+  @override
+  String get tripMomentTransfer => 'Αλλαγή';
+
+  @override
+  String get tripMomentMissed => 'Το έχασες';
+
+  @override
+  String get tripServiceTitle => 'Ακολουθείς τη διαδρομή';
 }

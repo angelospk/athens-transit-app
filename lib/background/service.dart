@@ -19,6 +19,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+import 'trip_bg.dart';
 import 'trip_location.dart';
 import '../core/athens_time.dart';
 import '../core/board.dart';
@@ -27,12 +28,16 @@ import '../core/last_bus.dart';
 import '../core/eta.dart';
 import '../core/city.dart';
 import '../core/models.dart';
+import '../core/route_steps.dart' show StepKind;
 import '../core/rules.dart';
+import '../core/trip_run.dart';
 import '../data/api.dart' hide Place;
 import '../data/live.dart' show stopIdsNear;
+import '../data/offline_pack.dart';
 import '../data/store.dart';
 import '../l10n/l10n.dart';
 import '../ui/map_sel.dart' show showFavs;
+import '../ui/trip_focus.dart' show walkTarget;
 import '../ui/widgets.dart' show mins, titleCase;
 
 const _watcherKey = 'watcher_v1';
@@ -138,15 +143,19 @@ class AlertService {
     );
     void open(String? payload) {
       if (payload == _favsPayload) showFavs();
+      if (payload != null && payload.startsWith(tripPayloadPrefix)) TripBg.open(payload);
       if (parseOpen(payload) case final o?) onOpen(o);
     }
 
     await _initNotes(onOpen: open);
     LiveCard.onOpen(open); // a tap on the card while the app is in front
     if (Platform.isAndroid) await AndroidAlarmManager.initialize();
+    // #60: trip focus mode also follows the trip in the background; a trip saved when the app last ran opens.
+    TripBg.attach(_TripOps(store), city: () => store.city.id);
     final launch = await _notes.getNotificationAppLaunchDetails();
     if (launch?.didNotificationLaunchApp ?? false) open(launch!.notificationResponse?.payload);
     await takeOpen(onOpen);
+    unawaited(TripBg.open());
     await sync(store);
     await syncNudge(store);
     // The setting turned on or off, or a home stop added or removed later, moves the evening alarm too.
@@ -176,7 +185,12 @@ class AlertService {
 
   /// The live card's bus, when a tap on the card opened the app.
   static Future<void> takeOpen(void Function(OpenBus) onOpen) async {
-    if (parseOpen(await LiveCard.takeOpen()) case final o?) onOpen(o);
+    final payload = await LiveCard.takeOpen();
+    if (payload != null && payload.startsWith(tripPayloadPrefix)) {
+      await TripBg.open(payload); // the trip's card: back into trip focus mode
+      return;
+    }
+    if (parseOpen(payload) case final o?) onOpen(o);
   }
 
   // Notifications (Android 13+), and exact alarms when a weekly rule needs them. false when
@@ -228,23 +242,24 @@ class AlertService {
     await p.reload(); // the service may have stopped a rule
     final stopped = _stopped(p, now.millisecondsSinceEpoch ~/ 1000);
     final active = store.rules.where((r) => r.activeAt(now) && !stopped.contains(r.id)).toList();
+    final trip = loadTrip(p) != null; // #60: a trip followed in the background keeps the service too
     var running = await FlutterForegroundTask.isRunningService;
     // A followed trip reads the location in the service: Android lets a service of the location type
     // start only from the app in front, with the permission granted.
-    final where = active.any((r) => r.kind == RuleKind.board) && await _canLocate();
+    final where = (trip || active.any((r) => r.kind == RuleKind.board)) && await _canLocate();
     if (running && where && !(p.getBool(_locationKey) ?? false)) {
       await FlutterForegroundTask.stopService();
       running = false;
     }
-    if (active.isNotEmpty && !running) {
+    if ((active.isNotEmpty || trip) && !running) {
       await _start(location: where);
-    } else if (active.isEmpty && running) {
+    } else if (active.isEmpty && !trip && running) {
       await FlutterForegroundTask.stopService();
-    } else if (Platform.isIOS && running && ridesAlong(active)) {
+    } else if (running && (trip || (Platform.isIOS && ridesAlong(active)))) {
       FlutterForegroundTask.sendDataToTask(_tickNow); // a new ride: its stream starts while the app is in front
     }
     // iOS: a Live Activity left by a service that did not stop cleanly (the app was killed).
-    if (Platform.isIOS && !ridesAlong(active)) await LiveCard.end();
+    if (Platform.isIOS && !ridesAlong(active) && !trip) await LiveCard.end();
     await _scheduleNext(store.rules, now);
   }
 
@@ -343,6 +358,51 @@ class AlertService {
     // beats none.
     await AndroidAlarmManager.oneShotAt(next.toLocal(), _alarmId, alarmFired,
         exact: await exactAllowed(), wakeup: true, allowWhileIdle: true, rescheduleOnReboot: true);
+  }
+}
+
+// #60: what the background trip asks of the platform (TripBg in trip_bg.dart).
+class _TripOps implements TripBgOps {
+  _TripOps(this.store);
+  final AppStore store;
+
+  @override
+  Future<void> askPermissions() async {
+    try {
+      await AlertService.askNotifications();
+    } catch (_) {/* refused or no such question here: the trip still runs in the app */}
+    try {
+      if (await Geolocator.checkPermission() == LocationPermission.denied) await Geolocator.requestPermission();
+    } catch (_) {/* no location: the timetable leads */}
+  }
+
+  @override
+  Future<void> ensureRunning() async {
+    try {
+      await AlertService.sync(store);
+    } catch (_) {/* no service on this platform (a test): trip focus mode still runs in the app */}
+  }
+
+  @override
+  Future<void> nudge() async {
+    try {
+      if (await FlutterForegroundTask.isRunningService) FlutterForegroundTask.sendDataToTask(_tickNow);
+    } catch (_) {}
+  }
+
+  @override
+  Future<void> ended() async {
+    try {
+      await LiveCard.end();
+      await AlertService.sync(store); // stops the service unless an alert still runs
+    } catch (_) {}
+  }
+
+  @override
+  Future<void> prefetch(Set<String> lines, String city) async {
+    if (lines.isEmpty) return;
+    final c = City.byId(city);
+    await prefetchOffline(Api(city: c), {if (store.city == c) ...offlineLines(store), ...lines}, cityId: city);
   }
 }
 
@@ -460,6 +520,14 @@ class RuleTask extends TaskHandler {
   Position? _fix; // the trip stream's last fix
   bool _ended = false; // onDestroy ran
   bool _again = false; // the app asked for a tick while one ran
+  // #60, the trip followed in the background: its line's data (apart from the rules', which drop what no rule
+  // watches), the boarding watch of its leg, and the card last shown (the same card is not sent again).
+  final _tripLive = <String, LineLive>{};
+  final _tripDue = <String, int>{};
+  final _tripSched = <String, (String, Map<String, dynamic>?)>{};
+  BoardWatch? _tripBoard;
+  String? _tripBoardKey;
+  String? _tripCard;
 
   @override
   Future<void> onStart(DateTime timestamp, TaskStarter starter) async {
@@ -491,7 +559,7 @@ class RuleTask extends TaskHandler {
       await p.reload();
       final now = DateTime.now().toUtc();
       final stopped = _stopped(p, now.millisecondsSinceEpoch ~/ 1000);
-      await _ensureTrip(_rulesFrom(p).where((r) => r.activeAt(now) && !stopped.contains(r.id)).toList());
+      await _ensureTrip(_rulesFrom(p).where((r) => r.activeAt(now) && !stopped.contains(r.id)).toList(), trip: loadTrip(p) != null);
     }
     if (_busy) {
       _again = true; // the running tick may have read the rules before the new ride
@@ -502,8 +570,10 @@ class RuleTask extends TaskHandler {
 
   // iOS: the trip stream while a ride is active. When it starts the app is in front, so the card shows at
   // once, before the polling, which may outlast a lock (iOS starts a Live Activity only from the front).
-  Future<void> _ensureTrip(List<Rule> active) async {
-    if (!await _holdLocation(ridesAlong(active) && await AlertService._canLocate())) return;
+  // A trip followed in the background ([trip], #60) holds the stream too; its own tick shows its card.
+  Future<void> _ensureTrip(List<Rule> active, {bool trip = false}) async {
+    if (!await _holdLocation((trip || ridesAlong(active)) && await AlertService._canLocate())) return;
+    if (trip) return;
     final r = active.firstWhere((r) => ridesAlong([r]));
     await LiveCard.show(
         id: _serviceId, title: l10n.serviceTripTitle(r.line), text: l10n.serviceTripText(titleCase(r.stopName)),
@@ -553,7 +623,16 @@ class RuleTask extends TaskHandler {
       }
       final stopped = _stopped(p, nowS);
       final all = rules.where((r) => r.activeAt(now) && !stopped.contains(r.id)).toList();
-      if (all.isEmpty) {
+      // #60: the trip followed in the background; «Σταμάτα» on its card ends it, and so does a trip left over
+      // from an app that was killed long ago.
+      var trip = loadTrip(p);
+      if (trip != null && (ended.contains(trip.ruleId) || tripLeftOver(trip, nowS))) {
+        await clearTrip(p);
+        trip = null;
+        _tripCard = null;
+        if (Platform.isIOS) await LiveCard.end();
+      }
+      if (all.isEmpty && trip == null) {
         await FlutterForegroundTask.stopService();
         return;
       }
@@ -568,7 +647,7 @@ class RuleTask extends TaskHandler {
       final looking = lookingRules(all, boarded);
       _boarding.removeWhere((id, _) => !looking.any((r) => r.id == id));
       final active = watchedRules(all, boarded);
-      if (Platform.isIOS) await _ensureTrip(all);
+      if (Platform.isIOS) await _ensureTrip(all, trip: trip != null);
       final byKey = {for (final r in all) r.lineKey: r};
       final lines = byKey.keys.take(maxLines).toSet();
       _lives.removeWhere((l, _) => !lines.contains(l));
@@ -615,6 +694,12 @@ class RuleTask extends TaskHandler {
         if (endsRule(r, h)) await p.setInt('$_stoppedPrefix${r.id}', stopUntilS(r, now));
       }
       await p.setString(_watcherKey, jsonEncode(_watcher.toJson()));
+      // A followed trip's card wins over an alert's (one card, the service's notification).
+      if (trip != null && await _tripTick(p, trip, nowS)) return;
+      if (all.isEmpty) {
+        await FlutterForegroundTask.stopService(); // the trip ended, and no alert runs
+        return;
+      }
       // iOS: the card is the trip's (a ride first); a stop alert's card would freeze after the lock.
       final cards = active.where((r) => r.live && (!Platform.isIOS || ridesAlong([r]))).toList();
       await _updateLive(cards, lives, nowS, offline, looking: looking);
@@ -625,6 +710,140 @@ class RuleTask extends TaskHandler {
         _tick();
       }
     }
+  }
+
+  // #60: one tick of the trip followed in the background. The phone's fix, whether it rides the bus of this
+  // leg (BoardWatch, as for «Πες μου πότε να κατέβω»), the next bus at the stop (live, else the stored timetable)
+  // and the stops left; then the stage moves on (tripStep), merged with what the app did meanwhile, the moments
+  // vibrate once each, and the card shows the stage now. false: the trip is over (stopped, or arrived a while ago).
+  Future<bool> _tripTick(SharedPreferences p, SavedTrip trip, int nowS) async {
+    if (_ended) return false;
+    final run = trip.run;
+    if (run.phase == TripPhase.arrived) {
+      final at = trip.arrivedAt ?? nowS;
+      if (nowS - at >= arrivedHoldS) {
+        await clearTrip(p);
+        _tripCard = null;
+        if (Platform.isIOS) await LiveCard.end();
+        return false;
+      }
+      if (trip.arrivedAt == null) await saveTrip(p, trip.copyWith(arrivedAt: at));
+      await _showTrip(trip, run, TripTick(now: nowS));
+      return true;
+    }
+    final s = trip.steps[run.leg], leg = trip.plan.legs[run.leg];
+    // No place to reach: GPS cannot say when it is reached, the timetable does (as the app).
+    Pt? me = (s.kind == StepKind.walk ? walkTarget(s, trip.to) : s.toAt) == null ? null : await _here();
+    int? eta, left;
+    var onLine = false;
+    var bus = trip.bus;
+    if (s.kind == StepKind.bus && s.line != null && run.phase != TripPhase.walk) {
+      final d = await _tripData(trip.city, s.line!, nowS);
+      if (run.phase == TripPhase.wait) {
+        eta = stepBusEta(s, nowS: nowS, st: d.st, live: d.live, schedule: d.sched);
+        if (me != null && d.live != null) {
+          final key = '${trip.id}|${run.leg}';
+          if (_tripBoardKey != key) {
+            _tripBoardKey = key;
+            _tripBoard = BoardWatch();
+          }
+          final buses = [
+            for (final v in d.live!.vehicles)
+              if ((s.variant == null || v.variant == s.variant) && nowS - v.positionAt <= 180) v,
+          ];
+          final id = _tripBoard!.add(nowS, me, buses);
+          if (id != null) {
+            onLine = true;
+            bus = '${run.leg}|$id';
+          }
+        }
+        // As the app: after the bus's time the phone left its stop: on it.
+        if (!onLine && me != null && nowS >= leg.departAt - 60 && distM(me, leg.fromAt) > 250) onLine = true;
+      } else {
+        final id = bus != null && bus.startsWith('${run.leg}|') ? bus.substring(bus.indexOf('|') + 1) : null;
+        if (id != null) {
+          left = stepStopsLeft(s, id, nowS: nowS, st: d.st, live: d.live);
+          if (me != null) onLine = stillOnBus(id, me, d.live, nowS);
+        }
+      }
+    }
+    final tick = TripTick(now: nowS, me: me, onLine: onLine, busEtaS: eta, stopsLeft: left);
+    final r = tripStep(trip.plan, run, tick);
+    // The app may have moved it on, or stopped it, while this tick waited on the network.
+    await p.reload();
+    final latest = loadTrip(p);
+    if (latest == null || latest.id != trip.id) return false;
+    final merged = mergeRun(latest.run, r.run);
+    var next = latest.copyWith(run: merged, bus: bus);
+    if (merged.phase == TripPhase.arrived && next.arrivedAt == null) next = next.copyWith(arrivedAt: nowS);
+    await saveTrip(p, next);
+    // Each moment once: not one the app already gave (it vibrates itself while in front).
+    for (final k in r.run.fired.difference(latest.run.fired)) {
+      final m = TripMoment.values.asNameMap()[k.substring(k.indexOf(':') + 1)];
+      if (m == null) continue;
+      final t = tripMomentText(l10n, next, m, merged, tick);
+      await _notes.show(
+        id: 'trip|${trip.id}|$k'.hashCode & 0x7fffffff,
+        title: t.title,
+        body: t.body,
+        notificationDetails: NotificationDetails(android: _hitChannel),
+        payload: next.payload,
+      );
+    }
+    await _showTrip(next, merged, tick);
+    return true;
+  }
+
+  // The phone's place: the trip stream's fix, else one asked now (none underground, or without the permission).
+  Future<Pt?> _here() async {
+    final f = freshFix(_fix, DateTime.now().toUtc());
+    if (f != null) return f;
+    try {
+      if (!await AlertService._canLocate()) return null;
+      final pos = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 8)));
+      return (pos.latitude, pos.longitude);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // The trip's bus line: its stops (kept), its buses when their data is due, today's timetable (the offline pack
+  // saved it, so it answers without a network). A failed live fetch means offline: the timetable leads.
+  Future<({LineStatic? st, LineLive? live, Map<String, dynamic>? sched})> _tripData(String city, String line, int nowS) async {
+    final api = _apiOf(city);
+    final key = city == 'athens' ? line : '$city:$line';
+    try {
+      _statics[key] ??= await api.lineStatic(line);
+    } catch (_) {/* not saved: no stop ids, the plan's times lead */}
+    if (nowS >= (_tripDue[key] ?? 0)) {
+      try {
+        final l = _tripLive[key] = await api.live(line);
+        _tripDue[key] = max(l.nextUpdateAt + 2, DateTime.now().millisecondsSinceEpoch ~/ 1000 + 5);
+      } catch (_) {
+        _tripLive.remove(key);
+        _tripDue[key] = DateTime.now().millisecondsSinceEpoch ~/ 1000 + 20;
+      }
+    }
+    final day = athensDay(DateTime.now().toUtc());
+    if (_tripSched[key]?.$1 != day) {
+      try {
+        _tripSched[key] = (day, await api.lineSchedule(line));
+      } catch (_) {/* no timetable saved */}
+    }
+    return (st: _statics[key], live: _tripLive[key], sched: _tripSched[key]?.$2);
+  }
+
+  // The trip's card: the stage now (trip_bg.dart tripCardText). The same card again is not sent (iOS limits how
+  // often a Live Activity updates). iOS: only while the trip stream keeps the app running, as for a ride.
+  Future<void> _showTrip(SavedTrip t, TripRun run, TripTick tick) async {
+    if (_ended || (Platform.isIOS && _trip == null)) return;
+    final c = tripCardText(l10n, t, run, tick);
+    final key = '${t.id}|${c.title}|${c.text}|${c.chip}';
+    if (key == _tripCard) return;
+    _tripCard = key;
+    await LiveCard.show(
+        id: _serviceId, title: c.title, text: c.text, chip: c.chip, endLabel: l10n.tripStopBtn, stale: l10n.serviceLiveStale, ruleId: t.ruleId, open: t.payload);
   }
 
   // Followed trips: the phone now, and the buses of each trip's direction moved on to now. A bus the

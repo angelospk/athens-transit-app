@@ -2,6 +2,10 @@
 // for the Android live card (lib/background/service.dart, _updateLive): the title ("040 · Πανεπιστήμιο σε
 // 3′"), the line under it ("φτάνει 8:56 · 2 στάσεις · στην ώρα του"), the bar to the stop and the minutes.
 // It has no network and no text of its own: the app sends everything, in the user's language.
+// #60: a trip followed in the background (lib/background/trip_bg.dart) sends its stage the same way, minutes first
+// ("4′ · Περπάτα ως Σύνταγμα", "6′ · Στο 040 → Πειραιάς", "Κατεβαίνεις Ομόνοια" under it). No text is cut: two
+// lines and a smaller font before an ellipsis. The service sends a card only when it changed (Apple limits how
+// often a Live Activity updates) and ends it on the arrival, on «Σταμάτα», and when the app quits.
 
 import ActivityKit
 import SwiftUI
@@ -37,11 +41,11 @@ struct LiveCardWidget: Widget {
                     if let chip = s.chip { Minutes(chip: chip, font: .title2) }
                 }
                 DynamicIslandExpandedRegion(.center) {
-                    Text(s.title).font(.headline).lineLimit(1)
+                    Text(s.title).font(.headline).lineLimit(2).minimumScaleFactor(0.75)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(s.text).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                        Text(s.text).font(.subheadline).foregroundStyle(.secondary).lineLimit(2).minimumScaleFactor(0.8)
                         if let note = s.note { Text(note).font(.caption).foregroundStyle(warn).lineLimit(1) }
                         if s.progress >= 0 { Bar(progress: s.progress) }
                     }
@@ -80,7 +84,11 @@ extension LiveCardAttributes.ContentState {
     func shown(stale: Bool) -> Self {
         guard stale else { return self }
         var s = self
-        s.title = title.components(separatedBy: " · ").first ?? title // "040 · Πανεπιστήμιο σε 3′" → "040"
+        if let chip, title.hasPrefix(chip + " · ") {
+            s.title = String(title.dropFirst(chip.count + 3)) // a trip's stage: "4′ · Περπάτα ως Σύνταγμα" → its words
+        } else {
+            s.title = title.components(separatedBy: " · ").first ?? title // "040 · Πανεπιστήμιο σε 3′" → "040"
+        }
         s.text = self.stale ?? text
         s.sub = nil
         s.progress = -1
@@ -97,8 +105,8 @@ private struct LockScreenCard: View {
         HStack(alignment: .center, spacing: 12) {
             BusMark(size: 40)
             VStack(alignment: .leading, spacing: 4) {
-                Text(state.title).font(.headline).lineLimit(1)
-                Text(state.text).font(.subheadline).foregroundStyle(stale ? warn : .secondary).lineLimit(2)
+                Text(state.title).font(.headline).lineLimit(2).minimumScaleFactor(0.75)
+                Text(state.text).font(.subheadline).foregroundStyle(stale ? warn : .secondary).lineLimit(2).minimumScaleFactor(0.8)
                 if let note = state.note { Text(note).font(.caption).foregroundStyle(warn).lineLimit(1) }
                 if state.progress >= 0 { Bar(progress: state.progress).padding(.top, 4) }
             }

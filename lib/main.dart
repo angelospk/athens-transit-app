@@ -5,6 +5,7 @@ import 'l10n/l10n.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'background/service.dart';
+import 'background/trip_bg.dart';
 import 'background/watch_sync.dart';
 import 'background/widget.dart';
 import 'core/city.dart';
@@ -270,6 +271,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       AlertService.sync(d.store);
       AlertService.syncNudge(d.store); // iOS sets the evening alarms ahead: renew them
       AlertService.takeOpen((o) => openBus(d.store, o));
+      TripBg.resumed(); // #60: the trip the service ended leaves the map, or a saved one opens
     }
     if (s == AppLifecycleState.paused) pushWidget(d.store, d.live, force: true);
   }

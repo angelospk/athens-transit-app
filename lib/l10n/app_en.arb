@@ -969,5 +969,21 @@
   "stationExitsFewer": "Show fewer",
   "stationExitElevator": "Elevator",
   "routeExitVia": "Exit: {name}",
-  "routeEntryVia": "Entrance: {name}"
+  "routeEntryVia": "Entrance: {name}",
+  "tripCardWalkStop": "Walk to the stop",
+  "tripCardEntry": "Down to the platform",
+  "tripCardExit": "Out of the station",
+  "tripCardChange": "Change to {line}",
+  "tripCardBusIn": "the {line} in {min}",
+  "tripCardRide": "On the {line} → {to}",
+  "tripCardGetOff": "Get off at {stop}",
+  "tripCardToward": "to {to}",
+  "tripCardMissedNext": "Missed it · next {line} in {min}",
+  "tripCardMissed": "Missed the {line}",
+  "tripMomentLeave": "Leave now",
+  "tripMomentBus": "The {line} is coming",
+  "tripMomentOff": "Get off at the next stop",
+  "tripMomentTransfer": "Change",
+  "tripMomentMissed": "You missed it",
+  "tripServiceTitle": "Following your trip"
 }
