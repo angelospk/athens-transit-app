@@ -65,6 +65,8 @@
   "mapRailLive": "live from railway.gov.gr",
   "mapMetroSchedule": "STASY timetable, not live",
   "mapStopsNear": "Stops nearby",
+  "mapPlanToPlace": "Directions here",
+  "mapPlanFromPlace": "From here",
   "mapNoStopWithin600": "No stops within 600 m.",
   "mapStopDistLines": "{dist} m · {lines}",
   "mapBusesOnRoad": "{count, plural, =1{1 bus on the road} other{{count} buses on the road}}",

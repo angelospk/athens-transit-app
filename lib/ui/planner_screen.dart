@@ -86,6 +86,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
       _to = r.to;
       _at = null;
     });
+    if (_from == null && !_locating) _here();
   }
 
   @override

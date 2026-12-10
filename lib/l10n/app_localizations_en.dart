@@ -227,6 +227,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mapStopsNear => 'Stops nearby';
 
   @override
+  String get mapPlanToPlace => 'Directions here';
+
+  @override
+  String get mapPlanFromPlace => 'From here';
+
+  @override
   String get mapNoStopWithin600 => 'No stops within 600 m.';
 
   @override
