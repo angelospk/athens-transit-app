@@ -35,6 +35,141 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- #65: staseis.gr links open in the app (App Links; the site serves /.well-known/assetlinks.json).
+                 Only the pages the app shows: the home page, each city, its stops and lines. The legal pages,
+                 /speed/ and /{city}/stats/ stay in the browser (the menu opens /privacy/ there: a claim on
+                 every path would bring it back here). One path per city in lib/core/city.dart: test/deep_link_test.dart. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="staseis.gr" />
+                <data android:path="" />
+                <data android:path="/" />
+                <data android:path="/athens" />
+                <data android:path="/athens/" />
+                <data android:pathPrefix="/athens/stop/" />
+                <data android:pathPrefix="/athens/line/" />
+                <data android:path="/thessaloniki" />
+                <data android:path="/thessaloniki/" />
+                <data android:pathPrefix="/thessaloniki/stop/" />
+                <data android:pathPrefix="/thessaloniki/line/" />
+                <data android:path="/agrinio" />
+                <data android:path="/agrinio/" />
+                <data android:pathPrefix="/agrinio/stop/" />
+                <data android:pathPrefix="/agrinio/line/" />
+                <data android:path="/alexandroupoli" />
+                <data android:path="/alexandroupoli/" />
+                <data android:pathPrefix="/alexandroupoli/stop/" />
+                <data android:pathPrefix="/alexandroupoli/line/" />
+                <data android:path="/arta" />
+                <data android:path="/arta/" />
+                <data android:pathPrefix="/arta/stop/" />
+                <data android:pathPrefix="/arta/line/" />
+                <data android:path="/veroia" />
+                <data android:path="/veroia/" />
+                <data android:pathPrefix="/veroia/stop/" />
+                <data android:pathPrefix="/veroia/line/" />
+                <data android:path="/volos" />
+                <data android:path="/volos/" />
+                <data android:pathPrefix="/volos/stop/" />
+                <data android:pathPrefix="/volos/line/" />
+                <data android:path="/drama" />
+                <data android:path="/drama/" />
+                <data android:pathPrefix="/drama/stop/" />
+                <data android:pathPrefix="/drama/line/" />
+                <data android:path="/heraklion" />
+                <data android:path="/heraklion/" />
+                <data android:pathPrefix="/heraklion/stop/" />
+                <data android:pathPrefix="/heraklion/line/" />
+                <data android:path="/ioannina" />
+                <data android:path="/ioannina/" />
+                <data android:pathPrefix="/ioannina/stop/" />
+                <data android:pathPrefix="/ioannina/line/" />
+                <data android:path="/kavala" />
+                <data android:path="/kavala/" />
+                <data android:pathPrefix="/kavala/stop/" />
+                <data android:pathPrefix="/kavala/line/" />
+                <data android:path="/kastoria" />
+                <data android:path="/kastoria/" />
+                <data android:pathPrefix="/kastoria/stop/" />
+                <data android:pathPrefix="/kastoria/line/" />
+                <data android:path="/katerini" />
+                <data android:path="/katerini/" />
+                <data android:pathPrefix="/katerini/stop/" />
+                <data android:pathPrefix="/katerini/line/" />
+                <data android:path="/corfu" />
+                <data android:path="/corfu/" />
+                <data android:pathPrefix="/corfu/stop/" />
+                <data android:pathPrefix="/corfu/line/" />
+                <data android:path="/kozani" />
+                <data android:path="/kozani/" />
+                <data android:pathPrefix="/kozani/stop/" />
+                <data android:pathPrefix="/kozani/line/" />
+                <data android:path="/komotini" />
+                <data android:path="/komotini/" />
+                <data android:pathPrefix="/komotini/stop/" />
+                <data android:pathPrefix="/komotini/line/" />
+                <data android:path="/lamia" />
+                <data android:path="/lamia/" />
+                <data android:pathPrefix="/lamia/stop/" />
+                <data android:pathPrefix="/lamia/line/" />
+                <data android:path="/larissa" />
+                <data android:path="/larissa/" />
+                <data android:pathPrefix="/larissa/stop/" />
+                <data android:pathPrefix="/larissa/line/" />
+                <data android:path="/mesologgi" />
+                <data android:path="/mesologgi/" />
+                <data android:pathPrefix="/mesologgi/stop/" />
+                <data android:pathPrefix="/mesologgi/line/" />
+                <data android:path="/mitilini" />
+                <data android:path="/mitilini/" />
+                <data android:pathPrefix="/mitilini/stop/" />
+                <data android:pathPrefix="/mitilini/line/" />
+                <data android:path="/naousa" />
+                <data android:path="/naousa/" />
+                <data android:pathPrefix="/naousa/stop/" />
+                <data android:pathPrefix="/naousa/line/" />
+                <data android:path="/xanthi" />
+                <data android:path="/xanthi/" />
+                <data android:pathPrefix="/xanthi/stop/" />
+                <data android:pathPrefix="/xanthi/line/" />
+                <data android:path="/patras" />
+                <data android:path="/patras/" />
+                <data android:pathPrefix="/patras/stop/" />
+                <data android:pathPrefix="/patras/line/" />
+                <data android:path="/ptolemaida" />
+                <data android:path="/ptolemaida/" />
+                <data android:pathPrefix="/ptolemaida/stop/" />
+                <data android:pathPrefix="/ptolemaida/line/" />
+                <data android:path="/serres" />
+                <data android:path="/serres/" />
+                <data android:pathPrefix="/serres/stop/" />
+                <data android:pathPrefix="/serres/line/" />
+                <data android:path="/chalkida" />
+                <data android:path="/chalkida/" />
+                <data android:pathPrefix="/chalkida/stop/" />
+                <data android:pathPrefix="/chalkida/line/" />
+                <data android:path="/chania" />
+                <data android:path="/chania/" />
+                <data android:pathPrefix="/chania/stop/" />
+                <data android:pathPrefix="/chania/line/" />
+                <data android:path="/chios" />
+                <data android:path="/chios/" />
+                <data android:pathPrefix="/chios/stop/" />
+                <data android:pathPrefix="/chios/line/" />
+                <data android:path="/salamina" />
+                <data android:path="/salamina/" />
+                <data android:pathPrefix="/salamina/stop/" />
+                <data android:pathPrefix="/salamina/line/" />
+                <data android:path="/skiathos" />
+                <data android:path="/skiathos/" />
+                <data android:pathPrefix="/skiathos/stop/" />
+                <data android:pathPrefix="/skiathos/line/" />
+            </intent-filter>
+            <!-- The links go to the app's own channel (gr.staseis.app/links), not to Flutter's router: the app has no
+                 routes for the URL's path. -->
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
         </activity>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
