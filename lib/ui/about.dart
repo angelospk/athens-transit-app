@@ -133,6 +133,11 @@ class _FeedbackFormState extends State<FeedbackForm> {
         _sendErr = r.error;
       }
     });
+    if (r.ok) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) Scrollable.ensureVisible(context, duration: const Duration(milliseconds: 250), alignment: 0.1);
+      });
+    }
   }
 
   String _failure(AppLocalizations l) => switch (_sendErr) {

@@ -71,6 +71,7 @@ void main() {
       await beat(t);
       await t.tap(send);
       await waitFor(t, find.text('Ευχαριστούμε, το πήραμε!'));
+      await beat(t);
 
       expect(sent, isNotNull, reason: 'asked: ${net.asked.where((u) => u.contains('script')).toList()}');
       expect(sent!['text'], 'Το 040 έδειχνε 3′ αλλά ήρθε σε 10′');
