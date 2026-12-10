@@ -266,6 +266,7 @@ class AlertService {
         prefs: p,
         device: IosPushDevice(),
         index: (city) => _pushApi(city).trips(),
+        refreshIndex: (city) => _pushApi(city).freshTrips(),
         offsets: (r) async => (await _pushApi(r.city).lineStatic(r.line)).offsetsFor(r.variant),
       );
 

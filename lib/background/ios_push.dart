@@ -108,6 +108,7 @@ class PushAlerts {
     required this.prefs,
     required this.device,
     required this.index,
+    this.refreshIndex,
     this.offsets,
     http.Client? client,
     String url = pushUrl,
@@ -119,6 +120,9 @@ class PushAlerts {
 
   /// The city's trip index (trips.json): the payload's indexes are of it.
   final Future<TripIndex?> Function(String city) index;
+
+  /// Fetches a fresh trip index from the network when the push server answers 409 `old` (#66).
+  final Future<TripIndex?> Function(String city)? refreshIndex;
 
   /// The metres along the rule's variant of each stop, for a rule in minutes (tglink.dart stopsAhead).
   final Future<List<double>?> Function(Rule r)? offsets;
@@ -190,18 +194,33 @@ class PushAlerts {
         }
       }
       final l = lang == 'el' ? 'el' : 'en'; // the push server knows only el and en
-      final sent = [p, r.city, l, dev.token, dev.env, la ?? ''].join('|');
+      var currentP = p;
+      var sent = [currentP, r.city, l, dev.token, dev.env, la ?? ''].join('|');
       if (rec != null && rec.sent == sent && !rec.expired(nowS)) continue;
-      final res = await _post({
-        'p': p,
+      var res = await _post({
+        'p': currentP,
         'city': r.city,
         'apns': {'token': dev.token, 'env': dev.env, 'la': ?la, 'lang': l},
       });
+      // #66: stale-while-revalidate trips.json can encode an old index version on the first open;
+      // refresh trips.json once on 409 `old` and retry immediately so alerts work on the first open.
+      if (res.record == null && res.error == 'old' && refreshIndex != null) {
+        final p2 = await _payload(r, fresh: true);
+        if (p2 != null && p2 != currentP) {
+          currentP = p2;
+          sent = [currentP, r.city, l, dev.token, dev.env, la ?? ''].join('|');
+          res = await _post({
+            'p': currentP,
+            'city': r.city,
+            'apns': {'token': dev.token, 'env': dev.env, 'la': ?la, 'lang': l},
+          });
+        }
+      }
       final got = res.record;
       if (got == null) {
         // #66: end any Live Activity we just started so the lock screen never shows a dead card.
         if (startedLa) await device.endActivity(r.id);
-        if (res.permanent) _refused[r.id] = refuseKey;
+        if (res.permanent) _refused[r.id] = [currentP, r.city, dev.token, dev.env].join('|');
         continue; // transient errors are retried on the next sync; permanent ones wait for payload/index to change
       }
       _refused.remove(r.id);
@@ -245,9 +264,9 @@ class PushAlerts {
     await _save(recs);
   }
 
-  Future<String?> _payload(Rule r) async {
+  Future<String?> _payload(Rule r, {bool fresh = false}) async {
     try {
-      final ix = await index(r.city);
+      final ix = fresh && refreshIndex != null ? await refreshIndex!(r.city) : await index(r.city);
       if (ix == null) return null;
       final offs = r.mode == AlertMode.minutes && offsets != null ? await offsets!(r) : null;
       return encodeRule(ix, r, offsets: offs);
@@ -256,7 +275,7 @@ class PushAlerts {
     }
   }
 
-  Future<({({String id, int? until})? record, bool permanent})> _post(Map<String, dynamic> body) async {
+  Future<({({String id, int? until})? record, bool permanent, String? error})> _post(Map<String, dynamic> body) async {
     try {
       final res = await _client
           .post(Uri.parse('$_url/alerts'), headers: {'content-type': 'application/json'}, body: jsonEncode(body))
@@ -270,13 +289,13 @@ class PushAlerts {
         final permanent = res.statusCode == 400 ||
             (res.statusCode == 409 && err == 'old') ||
             (res.statusCode >= 400 && res.statusCode < 500 && res.statusCode != 408 && res.statusCode != 409 && res.statusCode != 429);
-        return (record: null, permanent: permanent);
+        return (record: null, permanent: permanent, error: err);
       }
       final j = jsonDecode(res.body);
-      if (j is! Map || j['id'] is! String) return (record: null, permanent: false);
-      return (record: (id: j['id'] as String, until: (j['until'] as num?)?.toInt()), permanent: false);
+      if (j is! Map || j['id'] is! String) return (record: null, permanent: false, error: null);
+      return (record: (id: j['id'] as String, until: (j['until'] as num?)?.toInt()), permanent: false, error: null);
     } catch (_) {
-      return (record: null, permanent: false);
+      return (record: null, permanent: false, error: null);
     }
   }
 

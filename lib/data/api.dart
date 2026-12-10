@@ -264,6 +264,16 @@ class Api {
 
   Future<TripIndex> trips() => _once('trips', () => _static('trips', city.trips).then((j) => TripIndex.fromJson(j)));
 
+  /// Fetches the stop index straight from the network (bypassing stale-while-revalidate caches) and
+  /// updates both caches, used when the push server answers 409 `old` (#66).
+  Future<TripIndex> freshTrips() async {
+    final j = await _get(city.trips);
+    await _cache.write(_key('trips'), j);
+    final ix = TripIndex.fromJson(j);
+    _memo['trips'] = Future<TripIndex>.value(ix);
+    return ix;
+  }
+
   /// The offline pack: the line's static file fetched now (not the disk copy), saved and remembered.
   Future<void> saveLineStatic(String line) async {
     final j = await _get('${city.static}/lines/${Uri.encodeComponent(line)}.json');

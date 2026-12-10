@@ -240,6 +240,33 @@ void main() {
     expect(push.registered, {'b'});
   });
 
+  test('409 old refreshes trips.json once and registers on the very first sync (#66)', () async {
+    final freshIx = TripIndex(v: '2026-11-18', s: ix.s, l: ix.l);
+    var refreshes = 0;
+    final freshP = encodeRule(freshIx, stopRule('a'));
+    final client = MockClient((req) async {
+      final body = jsonDecode(req.body) as Map<String, dynamic>;
+      if (body['p'] != freshP) return http.Response(jsonEncode({'error': 'old'}), 409);
+      return http.Response(jsonEncode({'id': 'remote1', 'until': nowS + 5400}), 201);
+    });
+    final p = PushAlerts(
+      prefs: prefs,
+      device: device,
+      index: (_) async => ix, // stale cached trips.json
+      refreshIndex: (_) async {
+        refreshes++;
+        return freshIx;
+      },
+      client: client,
+      url: 'https://push.test/',
+    );
+    await p.sync([stopRule('a')], now: now);
+    expect(refreshes, 1);
+    expect(p.registered, {'a'});
+    expect(device.started, ['a']);
+    expect(device.ended, isEmpty); // Live Activity kept alive since the retry succeeded
+  });
+
   test('a delete that fails is kept and tried again', () async {
     await push.sync([stopRule('a')], now: now);
     server.deleteStatus = 503;
