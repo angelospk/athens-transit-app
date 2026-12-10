@@ -1,5 +1,6 @@
 import Flutter
 import UIKit
+import UserNotifications
 import WatchConnectivity
 import flutter_foreground_task
 import live_card
@@ -7,6 +8,7 @@ import live_card
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private let watch = WatchSender()
+  private let apns = ApnsBridge()
 
   override func application(
     _ application: UIApplication,
@@ -23,10 +25,45 @@ import live_card
   }
 
   // Swiped away from the app switcher: the bus's Live Activity goes too (live_card), before the plugins'
-  // own handlers run.
+  // own handlers run. A stop alert's push Live Activity stays: the push server updates it.
   override func applicationWillTerminate(_ application: UIApplication) {
     LiveCardPlugin.endBeforeExit()
     super.applicationWillTerminate(application)
+  }
+
+  // #37: the device token for push.haroldpoi.dev (lib/background/ios_push.dart).
+  override func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+    apns.registered(deviceToken)
+    super.application(application, didRegisterForRemoteNotificationsWithDeviceToken: deviceToken)
+  }
+
+  override func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+    apns.failed(error)
+    super.application(application, didFailToRegisterForRemoteNotificationsWithError: error)
+  }
+
+  // A stop alert from the push server shows also while the app is in front (the plugins leave a remote
+  // notification to the app).
+  override func userNotificationCenter(
+    _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+    withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+  ) {
+    if ApnsBridge.openJson(notification.request.content.userInfo) != nil {
+      return completionHandler([.banner, .list, .sound])
+    }
+    super.userNotificationCenter(center, willPresent: notification, withCompletionHandler: completionHandler)
+  }
+
+  // A tap on a stop alert from the push server opens its bus (as a local alert's tap does).
+  override func userNotificationCenter(
+    _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+    withCompletionHandler completionHandler: @escaping () -> Void
+  ) {
+    if let json = ApnsBridge.openJson(response.notification.request.content.userInfo) {
+      apns.tapped(json, front: UIApplication.shared.applicationState == .active)
+      return completionHandler()
+    }
+    super.userNotificationCenter(center, didReceive: response, withCompletionHandler: completionHandler)
   }
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
@@ -43,7 +80,94 @@ import live_card
         result(nil)
       }
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "StaseisApns") {
+      apns.attach(FlutterMethodChannel(name: "gr.staseis.app/apns", binaryMessenger: registrar.messenger()))
+    }
   }
+}
+
+/// #37: APNs for stop alerts. "register" asks iOS for the device token (after the notification permission,
+/// which the Dart side asks first) and answers {"token": hex, "env": "sandbox" | "prod"}, or nil without
+/// permission or token. "takeOpen" answers, once, the bus of a push alert whose tap opened the app; a tap
+/// while the app is in front goes to the Dart side at once as "open". All on the main thread.
+final class ApnsBridge {
+  private var channel: FlutterMethodChannel?
+  private var waiting: [FlutterResult] = []
+  private var pendingOpen: String?
+
+  func attach(_ ch: FlutterMethodChannel) {
+    channel = ch
+    ch.setMethodCallHandler { [weak self] call, result in
+      guard let self else { return result(nil) }
+      switch call.method {
+      case "register": self.register(result)
+      case "takeOpen":
+        result(self.pendingOpen)
+        self.pendingOpen = nil
+      default: result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+
+  private func register(_ result: @escaping FlutterResult) {
+    UNUserNotificationCenter.current().getNotificationSettings { settings in
+      DispatchQueue.main.async {
+        switch settings.authorizationStatus {
+        case .authorized, .provisional, .ephemeral: break
+        default: return result(nil) // no permission: no alert would show
+        }
+        self.waiting.append(result)
+        UIApplication.shared.registerForRemoteNotifications()
+        // No answer from iOS (no network to Apple, simulator without APNs): give up after 10 s.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { self.answer(nil) }
+      }
+    }
+  }
+
+  func registered(_ token: Data) {
+    answer(["token": token.map { String(format: "%02x", $0) }.joined(), "env": ApnsBridge.env])
+  }
+
+  func failed(_ error: Error) { answer(nil) }
+
+  private func answer(_ value: [String: String]?) {
+    let all = waiting
+    waiting = []
+    for r in all { r(value) }
+  }
+
+  func tapped(_ json: String, front: Bool) {
+    if front, let ch = channel {
+      ch.invokeMethod("open", arguments: json)
+    } else {
+      pendingOpen = json // the app opens or resumes now, and takes it then
+    }
+  }
+
+  /// The "open" object of a push alert, as the JSON the Dart side's parseOpen reads; nil for other notifications.
+  static func openJson(_ userInfo: [AnyHashable: Any]) -> String? {
+    if let s = userInfo["open"] as? String { return s }
+    guard let o = userInfo["open"] as? [String: Any], JSONSerialization.isValidJSONObject(o),
+          let d = try? JSONSerialization.data(withJSONObject: o) else { return nil }
+    return String(data: d, encoding: .utf8)
+  }
+
+  /// Which APNs the token belongs to. The provisioning profile says it (Xcode builds, also Release ones on a
+  /// device, are signed for development: sandbox); App Store and TestFlight builds carry no profile:
+  /// production. A profile that cannot be read: a Debug build is sandbox.
+  static let env: String = {
+    guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision") else { return "prod" }
+    if let data = try? Data(contentsOf: url), let text = String(data: data, encoding: .isoLatin1) {
+      let compact = text.replacingOccurrences(of: "\\s", with: "", options: .regularExpression)
+      if compact.contains("<key>aps-environment</key><string>development</string>") { return "sandbox" }
+      if compact.contains("<key>aps-environment</key><string>production</string>") { return "prod" }
+    }
+    #if DEBUG
+    return "sandbox"
+    #else
+    return "prod"
+    #endif
+  }()
 }
 
 /// Sends the favourites to the watch as the application context: the watch gets the latest one when it

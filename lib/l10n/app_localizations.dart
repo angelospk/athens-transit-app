@@ -1724,6 +1724,12 @@ abstract class AppLocalizations {
   /// **'Φύγε εγκαίρως'**
   String get alertModeLeave;
 
+  /// Alert sheet, iPhone only, under the main button: the push server sends the alert (#37)
+  ///
+  /// In el, this message translates to:
+  /// **'Στο iPhone έρχεται ως ειδοποίηση και φαίνεται στην οθόνη κλειδώματος, και με την εφαρμογή κλειστή.'**
+  String get alertIosPushNote;
+
   /// No description provided for @alertLiveLockScreen.
   ///
   /// In el, this message translates to:

@@ -288,6 +288,7 @@
   "alertModeMinutes": "Minutes before",
   "alertModeStops": "Stops before",
   "alertModeLeave": "Leave on time",
+  "alertIosPushNote": "On iPhone it comes as a notification and shows on the lock screen, also with the app closed.",
   "alertLiveLockScreen": "Live on the lock screen",
   "alertLiveLockScreenSub": "Shows the bus’s progress to your stop",
   "alertEveryBus": "For every bus",

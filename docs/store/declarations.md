@@ -115,8 +115,13 @@ background location: δεν ζητάμε `ACCESS_BACKGROUND_LOCATION` (δες `a
     γιατί ο διακομιστής τα κρατά μόνο όσο απαντά στο αίτημα.
   - **Search History**: το κείμενο της αναζήτησης διευθύνσεων (Photon).
   - **Other User Content**: η αναφορά «Λάθος θέση;».
-  - **Device ID**: ο τυχαίος κωδικός της εφαρμογής στην αναφορά.
+  - **Device ID**: ο τυχαίος κωδικός της εφαρμογής στην αναφορά, και το APNs device token των
+    ειδοποιήσεων (#37).
+  - **Other User Content**: και η στάση, οι γραμμές και οι ώρες μιας ειδοποίησης στο iPhone (#37).
   Ταιριάζει με το `ios/Runner/PrivacyInfo.xcprivacy`.
+- Ειδοποιήσεις στο iPhone (#37): στο iPhone, το device token της συσκευής, η στάση, οι γραμμές και οι ώρες
+  πηγαίνουν στο `push.haroldpoi.dev` και σβήνονται όταν τελειώσει η ειδοποίηση. Η ίδια πρόταση μπαίνει
+  στην πολιτική απορρήτου (`privacy-policy.md`) και στο https://staseis.gr/privacy/.
 - Τίποτα άλλο. Precise Location: **Not collected** (το ακριβές GPS δεν φεύγει από τη συσκευή· το
   σημείο της αναφοράς είναι η θέση της στάσης).
 - Export compliance: `ITSAppUsesNonExemptEncryption = false` στο `Info.plist` (μόνο HTTPS). Δεν θα
