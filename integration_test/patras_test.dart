@@ -18,9 +18,7 @@ void main() {
     await startApp(t, net, city: City.patras, () async {
       await openLine(t, '609');
       await t.tap(find.text('Νοσοκομείο-Πανεπιστήμιο-Κέντρο').first);
-      await waitFor(t, find.text('επόμενη: ΟΣΕ'));
-
-      await t.tap(find.text('επόμενη: ΟΣΕ'));
+      await t.tap(await busRow(t, '1617832623270052493')); // before ΟΣΕ
       await waitFor(t, find.textContaining('εδώ τώρα'));
       // The destination has the width of the card: whole, not cut in a word.
       final head = find.text('→ Νοσοκομείο Πανεπιστήμιο Ερμού');
@@ -36,13 +34,12 @@ void main() {
       await t.tap(find.text('Δρομολόγιο και όχημα'));
       await waitFor(t, find.text('Πιθανό δρομολόγιο 20:05'));
       expect(find.textContaining('όχημα '), findsNothing);
-      // Patras has no stop alerts: «Είμαι μέσα» alone.
+      // The buttons last.
       await t.scrollUntilVisible(find.text('Είμαι μέσα'), 150, scrollable: sheet);
-      expect(find.text('Πότε να φύγω'), findsNothing);
+      expect(find.text('Πότε να φύγω'), findsOneWidget);
 
       await t.binding.handlePopRoute(); // the phone's back
-      await waitFor(t, find.text('επόμενη: Ιατρική'));
-      await t.tap(find.text('επόμενη: Ιατρική'));
+      await t.tap(await busRow(t, '20261208_6091_0100000_20_25')); // before Ιατρική
       await waitFor(t, find.textContaining('εδώ τώρα'));
       final sheet2 = find.ancestor(of: find.textContaining('εδώ τώρα'), matching: find.byType(Scrollable)).first;
       await t.scrollUntilVisible(find.text('Δρομολόγιο και όχημα'), 150, scrollable: sheet2);

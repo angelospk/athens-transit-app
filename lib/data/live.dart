@@ -36,7 +36,7 @@ class LiveHub extends ChangeNotifier {
   /// Unix s of the newest data (the server's updated_at) of the watched lines, also the saved copy after a cold
   /// start; null without data. The offline note shows this, not the time of a fetch.
   int? get dataAt {
-    var at = 0;
+    var at = _outsideAt;
     for (final l in _watched) {
       final u = lives[l]?.updatedAt ?? 0;
       if (u > at) at = u;
@@ -199,10 +199,14 @@ class LiveHub extends ChangeNotifier {
   // counts are unknown and the ETA comes from the position alone.
   /// A fetch outside the hub's own polling worked (a stop's other lines, a line card's line): the time
   /// «Τελευταία ενημέρωση» shows.
-  void markOk() {
+  /// [dataAt]: that answer's updated_at, so the offline note has a clock also for a line the hub does not poll.
+  void markOk({int? dataAt}) {
     lastOkAt = nowS;
+    if (dataAt != null && dataAt > _outsideAt) _outsideAt = dataAt;
     notifyListeners();
   }
+
+  int _outsideAt = 0; // the newest updated_at of a line fetched outside the hub (a line card, a bus card)
 
   Future<Map<String, LineLive>> nearbyLives(double lat, double lon, Iterable<String> lines) async {
     final n = 1 << 13;

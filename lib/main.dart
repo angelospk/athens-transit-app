@@ -306,7 +306,8 @@ class _NetBarState extends State<NetBar> {
         return Column(children: [
           Expanded(child: MediaQuery.removePadding(context: context, removeBottom: shown, child: child!)),
           if (shown)
-            ColoredBox(
+            // A Material: above the Navigator there is no text style, and the line read in a raw monospace.
+            Material(
               color: _back ? t.accent : t.ink,
               child: SafeArea(
                 top: false,

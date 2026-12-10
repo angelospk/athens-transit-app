@@ -63,7 +63,7 @@ void main() {
         home: Scaffold(body: LinePanel(line: '040', variants: const {'5512'}, scroll: ScrollController())),
       ),
     ));
-    for (var i = 0; i < 100 && find.text(titleCase('ΠΕΙΡΑΙΑΣ')).evaluate().isEmpty; i++) {
+    for (var i = 0; i < 100 && find.text('${titleCase('ΠΕΙΡΑΙΑΣ')} · αφετηρία').evaluate().isEmpty; i++) {
       await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
       await t.pump();
     }
@@ -72,7 +72,7 @@ void main() {
 
   testWidgets('a stop tap answered after a newer map selection leaves that selection', (t) async {
     final index = await openCard(t);
-    await t.tap(find.text(titleCase('ΠΕΙΡΑΙΑΣ')).last);
+    await t.tap(find.text('${titleCase('ΠΕΙΡΑΙΑΣ')} · αφετηρία').last);
     await t.pump();
     const newer = LineSel('999');
     mapSel.value = newer; // the user opened another line while the index loads
@@ -87,7 +87,7 @@ void main() {
 
   testWidgets('a stop tap with nothing newer opens the stop', (t) async {
     final index = await openCard(t);
-    await t.tap(find.text(titleCase('ΠΕΙΡΑΙΑΣ')).last);
+    await t.tap(find.text('${titleCase('ΠΕΙΡΑΙΑΣ')} · αφετηρία').last);
     await t.pump();
     index.complete();
     for (var i = 0; i < 10 && mapSel.value is! StopSel; i++) {

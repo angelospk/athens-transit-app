@@ -14,9 +14,11 @@ void main() {
     await startApp(t, net, () async {
       await openLine(t, '040');
       await t.tap(find.text('Πειραιάς - Σύνταγμα').first);
-      await waitFor(t, find.text('επόμενη: Πάντειος')); // the map draws the line and its buses
+      await waitFor(t, find.text('Στάσεις και λεωφορεία τώρα')); // the map draws the line and its buses
 
-      await t.binding.handlePopRoute();
+      await t.binding.handlePopRoute(); // the line card: back to the search's results (UX v2 5A)
+      await t.binding.handlePopRoute(); // the results: back to the clean map
+      await waitFor(t, find.byTooltip('Μενού'));
       await t.tap(find.byTooltip('Μενού'));
       await idle(t, const Duration(seconds: 1));
       await t.tap(find.text('Πόλη').first);

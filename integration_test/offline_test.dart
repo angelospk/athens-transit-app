@@ -15,17 +15,17 @@ void main() {
     await startApp(t, net, () async {
       await openLine(t, '040');
       await t.tap(find.text('Πειραιάς - Σύνταγμα').first);
-      await waitFor(t, find.text('επόμενη: Πάντειος'));
+      final bus = await busRow(t, '44548');
       final bar = find.textContaining('Χωρίς σύνδεση · δεδομένα ');
       expect(bar, findsNothing);
 
       net.offline = (_) => true;
       await waitFor(t, bar, timeout: const Duration(seconds: 60)); // the next poll fails
-      expect(find.text('Στάσεις · 37'), findsOneWidget);
+      expect(bus, findsOneWidget); // the line keeps what it showed
       await idle(t, const Duration(seconds: 3)); // the faded bus on the map, for the film
 
       // Its bus: an estimate, with the clock of its last real position.
-      await t.tap(find.text('επόμενη: Πάντειος'));
+      await t.tap(bus);
       await waitFor(t, find.textContaining('~ εκτίμηση · τελευταία θέση '));
       expect(find.textContaining('θέση πριν'), findsNothing);
 

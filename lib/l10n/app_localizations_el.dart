@@ -441,6 +441,16 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
+  String routeStationEntry(String name) {
+    return 'Στην αποβάθρα · σταθμός $name';
+  }
+
+  @override
+  String routeStationChange(String line, String name) {
+    return 'Αλλαγή στη $line · $name';
+  }
+
+  @override
   String routeWalkToStation(String name) {
     return 'Περπάτα ως τον σταθμό $name';
   }
@@ -1939,6 +1949,13 @@ class AppLocalizationsEl extends AppLocalizations {
   String get settingsWalkNote => 'Για τον κανόνα «πότε να φύγω».';
 
   @override
+  String get settingsPlanView => 'Διαδρομές';
+
+  @override
+  String get settingsPlanViewNote =>
+      'Η χρονογραμμή βάζει όλες τις διαδρομές σε έναν άξονα ώρας. Αλλάζει και με το κουμπί πάνω από τις διαδρομές.';
+
+  @override
   String get settingsLiveCard => 'Live κάρτα στις νέες ειδοποιήσεις';
 
   @override
@@ -2364,16 +2381,6 @@ class AppLocalizationsEl extends AppLocalizations {
   String get lineStopsTitle => 'Στάσεις';
 
   @override
-  String lineGaps(String gaps) {
-    return 'Ανάμεσα στα λεωφορεία: $gaps στάσεις';
-  }
-
-  @override
-  String lineBigGap(int n) {
-    return 'μεγάλο κενό μετά το $nο λεωφορείο';
-  }
-
-  @override
   String get lineScheduleError => 'Δεν φόρτωσαν τα δρομολόγια.';
 
   @override
@@ -2413,6 +2420,73 @@ class AppLocalizationsEl extends AppLocalizations {
   @override
   String lineNextStop(String stop) {
     return 'επόμενη: $stop';
+  }
+
+  @override
+  String get lineStopsAndBuses => 'Στάσεις και λεωφορεία τώρα';
+
+  @override
+  String lineFirstStop(String stop) {
+    return '$stop · αφετηρία';
+  }
+
+  @override
+  String lineLastStop(String stop) {
+    return '$stop · τέρμα';
+  }
+
+  @override
+  String lineYourStop(String stop) {
+    return '$stop · η στάση σου';
+  }
+
+  @override
+  String lineNearYou(String stop) {
+    return '$stop · κοντά σου';
+  }
+
+  @override
+  String lineBehind(int n) {
+    return '$n′ πίσω από το επόμενο';
+  }
+
+  @override
+  String lineGapBig(int n) {
+    return '$n′ κενό από το επόμενο';
+  }
+
+  @override
+  String get lineBunchedNext => 'σχεδόν μαζί με το επόμενο';
+
+  @override
+  String get lineFoldOpen => 'άνοιξε';
+
+  @override
+  String lineStarts(int n) {
+    return '$n αφετηρίες · πάτα μία για τη διαδρομή της';
+  }
+
+  @override
+  String lineFromRoute(String name) {
+    return 'Από $name';
+  }
+
+  @override
+  String lineRouteStops(int n) {
+    return '$n στάσεις';
+  }
+
+  @override
+  String linePickRoute(int n) {
+    return 'Διάλεξε διαδρομή ($n)';
+  }
+
+  @override
+  String get lineAllRoutes => 'Όλες οι διαδρομές';
+
+  @override
+  String lineVia(String name, String via) {
+    return '$name · μέσω $via';
   }
 
   @override
@@ -2811,6 +2885,47 @@ class AppLocalizationsEl extends AppLocalizations {
   String plannerLeaveIn(int min) {
     return 'Φύγε σε $min′';
   }
+
+  @override
+  String plannerFromStop(String stop) {
+    return 'από $stop';
+  }
+
+  @override
+  String get plannerChangeEasy => 'αλλαγή άνετα';
+
+  @override
+  String get plannerChangeTight => 'αλλαγή οριακά';
+
+  @override
+  String plannerChangeEasyAt(String stop) {
+    return 'αλλαγή $stop άνετα';
+  }
+
+  @override
+  String plannerChangeTightAt(String stop) {
+    return 'αλλαγή $stop οριακά';
+  }
+
+  @override
+  String get plannerScheduled => 'πρόγραμμα';
+
+  @override
+  String get plannerAsTimeline => 'Χρονογραμμή';
+
+  @override
+  String get plannerAsList => 'Λίστα';
+
+  @override
+  String get plannerTapBar => 'Πάτα μια μπάρα για να διαλέξεις.';
+
+  @override
+  String plannerGoAt(String clock) {
+    return 'Φύγε $clock';
+  }
+
+  @override
+  String get plannerSteps => 'Βήματα';
 
   @override
   String plannerChanges(int n) {

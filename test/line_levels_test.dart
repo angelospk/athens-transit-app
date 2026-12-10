@@ -47,6 +47,9 @@ String _fixtures(http.Request r) => File('test/fixtures/${r.url.host == 'transit
 
 Future<void> _pump(WidgetTester t, {required String Function(http.Request) body, Locale locale = greek}) async {
   debugLocale = locale;
+  t.view.physicalSize = const Size(1000, 6000); // tall: the whole stop list is built (UX v2 2C: the buses are in it)
+  t.view.devicePixelRatio = 2.5;
+  addTearDown(t.view.reset);
   SharedPreferences.setMockInitialValues({});
   final prefs = await SharedPreferences.getInstance();
   final client = MockClient((r) async => http.Response(body(r), 200, headers: {'content-type': 'application/json; charset=utf-8'}));
@@ -60,7 +63,7 @@ Future<void> _pump(WidgetTester t, {required String Function(http.Request) body,
       locale: locale,
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
-      home: Scaffold(body: LinePanel(line: '040', scroll: ScrollController())),
+      home: Scaffold(body: LinePanel(line: '040', variants: const {'5512'}, scroll: ScrollController())),
     ),
   ));
 }

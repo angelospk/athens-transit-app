@@ -9,20 +9,20 @@
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 
-import 'package:url_launcher/url_launcher.dart';
 
 import '../core/athens_time.dart';
 import '../core/directions.dart';
 import '../core/eta.dart';
 import '../core/geo.dart';
-import '../core/leave.dart' show walkMinutes;
 import '../core/held.dart';
 import '../core/line_stop.dart';
 import '../core/live_quality.dart';
 import '../core/models.dart';
 import '../core/nearby.dart';
+import '../core/routes.dart';
 import '../core/rules.dart' show hasAlert;
 import '../core/stop_window.dart';
 import '../data/live.dart';
@@ -108,7 +108,7 @@ class _LinePanelState extends State<LinePanel> {
     if (d.store.myLines.contains(line)) return; // one of my lines: the hub polls it
     try {
       final l = await d.api.live(line);
-      d.live.markOk();
+      d.live.markOk(dataAt: l.updatedAt);
       if (mounted && line == widget.line) setState(() => live = l);
     } catch (_) {/* kept until the next poll */}
   }
@@ -192,13 +192,28 @@ class _LinePanelState extends State<LinePanel> {
 
   // Directions by terminus, as the web (core/directions.dart): a line may run several variants, and
   // OASA's alternative routes their own headsigns, to one end. All of them: each with its buses. One
-  // picked: its buses and every stop on its way.
+  // picked: its stops with its buses among them (UX v2 2C). A direction of several routes from several starts
+  // (Heraklion 12, 31): a drawing of routes that join, to pick one (2E); more routes than fit: a list (2D).
   List<Widget> _directions(Tones t, LineStatic s, List<Vehicle> vs, LineLive? lineLive) {
     final groups = directionGroups(s);
     final picked = widget.variants;
-    var on = picked == null ? null : groups.where((g) => g.variants.any(picked.contains)).firstOrNull;
     void pick(Set<String>? v) => mapSel.value = LineSel(widget.line, variants: v, stop: widget.from);
+    // UX v2 2D: many routes to many ends (Heraklion 50, the school runs): one list of routes instead of the
+    // direction chips; a picked route lists its stops.
+    if (groups.length > 2) {
+      final every = lineRoutes(s, s.variants.keys);
+      if (every.length > _drawMax) {
+        final r = picked == null ? null : every.where((r) => setEquals(r.variants, picked)).firstOrNull;
+        return [
+          QualityPill(line: widget.line, headsign: r == null ? null : s.variants[r.variants.first]!.headsign),
+          ..._routeList(t, s, every, r, vs, all: null, ends: true, pick: pick),
+          if (r != null) ..._rail(t, s, r.stops, r.variants, vs, lineLive) else ..._buses(t, s, vs),
+        ];
+      }
+    }
+    var on = picked == null ? null : groups.where((g) => g.variants.any(picked.contains)).firstOrNull;
     final two = groups.length == 2;
+    if (groups.length == 1) on = groups.first; // one terminus: always «picked»
     if (two && on == null) {
       // Two directions: one is always picked. The one through the stop the card came from, else the first;
       // the map follows after this frame (another direction of one line replaces the step back).
@@ -212,7 +227,9 @@ class _LinePanelState extends State<LinePanel> {
     }
     final shown = on;
     final Widget chips;
-    if (two) {
+    if (groups.length == 1) {
+      chips = Text('→ ${titleCase(groups.first.to)}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700));
+    } else if (two) {
       // As the web's card: the two termini side by side, the picked one filled.
       chips = SizedBox(
         width: double.infinity,
@@ -237,10 +254,9 @@ class _LinePanelState extends State<LinePanel> {
           ChoiceChip(label: Text('→ ${titleCase(g.to)}'), selected: shown == g, onSelected: (_) => pick(g.variants)),
       ]);
     }
-    final pill = QualityPill(line: widget.line, headsign: shown?.headsign);
     if (shown == null) {
       return [
-        pill,
+        QualityPill(line: widget.line),
         chips,
         for (final g in groups) ...[
           InkWell(
@@ -258,118 +274,275 @@ class _LinePanelState extends State<LinePanel> {
         ],
       ];
     }
-    final dir = shown.variants;
-    // The longest variant of the direction lists its stops; a bus shows at the stop it goes to next.
-    final main = dir.reduce((a, b) => s.variants[a]!.stops.length >= s.variants[b]!.stops.length ? a : b);
-    final mine = vs.where((v) => dir.contains(v.variant)).toList();
-    final busAt = {for (final v in mine) ?v.nextStopId};
-    final order = s.variants[main]!.stops;
-    int at(Vehicle v) => v.nextStopId == null ? -1 : order.indexOf(v.nextStopId!);
-    mine.sort((a, b) => at(b).compareTo(at(a))); // the front bus first, as the gaps count
-    final gaps = busGaps([for (final v in mine) if (v.nextStopId case final id? when order.contains(id)) order.indexOf(id)]);
-    final big = bigGap(gaps);
-    // The stop the folded list opens around: the rider's nearest (within 2 km), else the one the card
-    // came from, else the front bus.
-    int? focus;
-    if (_me case final me?) {
-      var best = 2000.0;
-      for (var k = 0; k < order.length; k++) {
-        if (s.stops[order[k]] case final x?) {
-          final m = distM(me, (x.lat, x.lon));
-          if (m < best) (best, focus) = (m, k);
-        }
-      }
-    }
-    final f = widget.from;
-    if (focus == null && f != null) {
-      final near = stopIdsNear(s, f.name, f.lat, f.lon).toSet();
-      final k = order.indexWhere(near.contains);
-      if (k >= 0) focus = k;
-    }
-    final mark = focus; // the rider's stop or the card's: marked; the front bus only opens the fold there
-    if (focus == null && mine.isNotEmpty && at(mine.first) >= 0) focus = at(mine.first);
-    final rows = _allStops ? stopWindow(order.length, all: order.length) : stopWindow(order.length, focus: focus);
-    final folded = rows.any((r) => r.stop == null);
+    final routes = lineRoutes(s, shown.variants, terminus: shown.to);
+    final starts = manyStarts(s, routes);
+    final route = starts && picked != null ? routes.where((r) => setEquals(r.variants, picked)).firstOrNull : null;
+    // The longest variant of the direction lists its stops when no route is picked.
+    final main = shown.variants.reduce((a, b) => s.variants[a]!.stops.length >= s.variants[b]!.stops.length ? a : b);
+    final order = route?.stops ?? s.variants[main]!.stops;
+    final dir = route?.variants ?? shown.variants;
+    String name(LineRoute r) => r.via == null ? titleCase(r.label) : context.l10n.lineVia(titleCase(r.label), titleCase(r.via!));
     return [
-      pill,
+      QualityPill(line: widget.line, headsign: route == null ? shown.headsign : s.variants[route.variants.first]!.headsign),
       chips,
-      _LineStopBox(line: widget.line, st: s, variants: dir, live: lineLive, from: widget.from, me: _me),
-      const SizedBox(height: 8),
-      ..._buses(t, s, mine),
-      if (gaps.isNotEmpty)
-        Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: Text(
-            '${context.l10n.lineGaps(gaps.join(' · '))}${big == null ? '' : ' · ${context.l10n.lineBigGap(big + 1)}'}',
-            style: TextStyle(fontSize: 13, color: big == null ? t.muted : t.late),
-          ),
+      if (starts && routes.length <= _drawMax) ...[
+        const SizedBox(height: 12),
+        Text(context.l10n.lineStarts(routes.length), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.muted)),
+        _JoinShape(
+          names: [for (final r in routes) name(r)],
+          picked: route == null ? null : routes.indexOf(route),
+          join: titleCase(s.stops[joinStop(routes)]?.name ?? ''),
+          end: titleCase(shown.to),
+          color: t.accent, // a line's own colour can be grey (Heraklion 31): the accent always stands out
+          onPick: (i) => pick(routes[i] == route ? shown.variants : routes[i].variants),
         ),
-      Padding(
-        padding: const EdgeInsets.only(top: 14, bottom: 2),
-        child: Row(children: [
-          Expanded(child: Text(context.l10n.lineStopsCount(order.length), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.muted))),
-          if (_allStops || folded)
-            TextButton(
-              onPressed: () => setState(() => _allStops = !_allStops),
-              child: Text(_allStops ? context.l10n.lineStopsFewer : context.l10n.lineStopsAll),
-            ),
-        ]),
-      ),
-      for (final r in rows)
-        if (r.stop case final k?)
-          if (s.stops[order[k]] case final st?)
-            _stopRow(t, st, busAt.contains(order[k]), first: k == 0, last: k == order.length - 1, here: k == mark)
-          else
-            const SizedBox.shrink()
-        else
-          _foldRow(t, r.to - r.from + 1, mine.where((v) => at(v) >= r.from && at(v) <= r.to).length),
+        if (route != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Row(children: [
+              Expanded(child: Text(context.l10n.lineFromRoute(name(route)), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700))),
+              Text(context.l10n.lineRouteStops(route.stops.length), style: TextStyle(fontSize: 13, color: t.muted)),
+            ]),
+          ),
+      ] else if (starts)
+        ..._routeList(t, s, routes, route, vs, all: shown.variants, ends: false, pick: pick),
+      ..._rail(t, s, order, dir, vs, lineLive),
     ];
   }
 
-  // A stop on the line's rail: a dot (a bus icon when a bus goes to it next), the name, the way in.
-  Widget _stopRow(Tones t, StopInfo st, bool bus, {bool first = false, bool last = false, bool here = false}) => InkWell(
-        onTap: () async {
-          final d = Deps.of(context);
-          final before = mapSel.value;
-          final ix = await d.api.trips();
-          if (mapSel.value != before) return; // the user picked something else meanwhile (#38)
-          final all = linesAt(ix, st.name, st.lat, st.lon);
-          mapSel.value = StopSel(StopRef(name: st.name, lat: st.lat, lon: st.lon, lines: all.isEmpty ? [widget.line] : all));
-        },
+  static const _drawMax = 5; // UX v2: up to five routes fit the drawing (2E); more take the list (2D)
+
+  // «Διάλεξε διαδρομή (N)» (UX v2 2D): «Όλες οι διαδρομές», then each route with its stops and its buses now.
+  // [all]: the variants of «all» (null: the whole line); [ends]: routes to different ends name theirs.
+  List<Widget> _routeList(Tones t, LineStatic s, List<LineRoute> rs, LineRoute? on, List<Vehicle> vs,
+      {required Set<String>? all, required bool ends, required void Function(Set<String>?) pick}) {
+    final tx = context.l10n;
+    Widget row({required bool sel, required String title, String? sub, required int buses, required VoidCallback onTap}) => InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+            decoration: sel ? BoxDecoration(color: t.indicator, borderRadius: BorderRadius.circular(12)) : null,
+            child: Row(children: [
+              Icon(sel ? Icons.radio_button_checked : Icons.radio_button_unchecked, size: 20, color: sel ? t.ink : t.muted),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title, style: TextStyle(fontSize: 15, fontWeight: sel ? FontWeight.w700 : FontWeight.w500)),
+                  if (sub != null) Text(sub, style: TextStyle(fontSize: 13, color: t.muted)),
+                ]),
+              ),
+              if (buses > 0) Text(tx.lineBusesOn(buses), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.ink)),
+            ]),
+          ),
+        );
+    return [
+      Padding(
+        padding: const EdgeInsets.only(top: 12, bottom: 4),
+        child: Text(tx.linePickRoute(rs.length), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.muted)),
+      ),
+      row(sel: on == null, title: tx.lineAllRoutes, buses: vs.where((v) => all == null || all.contains(v.variant)).length, onTap: () => pick(all)),
+      for (final r in rs)
+        row(
+          sel: r == on,
+          title: r.via == null ? titleCase(r.label) : tx.lineVia(titleCase(r.label), titleCase(r.via!)),
+          sub: [tx.lineRouteStops(r.stops.length), if (ends) '→ ${titleCase(s.stops[r.stops.last]?.name ?? '')}'].join(' · '),
+          buses: vs.where((v) => r.variants.contains(v.variant)).length,
+          onTap: () => pick(r.variants),
+        ),
+    ];
+  }
+
+  // UX v2 2C: one part, «Στάσεις και λεωφορεία τώρα». The stops of [order], folded around the rider's stop
+  // (else the front bus), and each bus between the stop it passed and the one it goes to, with the minutes
+  // behind the bus ahead and, before the rider's stop, the minutes to it. The rider's stop has its next buses
+  // and a bell.
+  List<Widget> _rail(Tones t, LineStatic s, List<String> order, Set<String> dir, List<Vehicle> vs, LineLive? lineLive) {
+    final d = Deps.of(context);
+    final tx = context.l10n;
+    final now = d.live.nowS;
+    int at(Vehicle v) => v.nextStopId == null ? -1 : order.indexOf(v.nextStopId!);
+    final onRail = vs.where((v) => dir.contains(v.variant) && at(v) >= 0).toList()..sort((a, b) => at(b).compareTo(at(a))); // the front bus first
+    // The rider's stop: the one the card came from, else the nearest (core/line_stop.dart).
+    final f = widget.from;
+    final fromIds = f == null ? const <String>{} : stopIdsNear(s, f.name, f.lat, f.lon).toSet();
+    final me = lineStopFor(s, dir, fromIds: fromIds, pos: _me);
+    final meStop = me == null ? null : s.stops[me.id];
+    final markIds = meStop == null ? const <String>{} : stopIdsNear(s, meStop.name, meStop.lat, meStop.lon).toSet();
+    final mark = order.indexWhere(markIds.contains);
+    final yours = me != null && fromIds.contains(me.id);
+    final focus = mark >= 0 ? mark : (onRail.isEmpty ? null : at(onRail.first));
+    final keep = {for (final v in onRail) ...[at(v) - 1, at(v)]};
+    final rows = _allStops ? stopWindow(order.length, all: order.length) : stopWindow(order.length, focus: focus, keep: keep);
+    final folded = rows.any((r) => r.stop == null);
+    // A bus's time to a stop of its own variant (a loop passes a stop twice: the next pass).
+    int? etaTo(Vehicle v, String id) {
+      final st = s.variants[v.variant]?.stops;
+      if (st == null) return null;
+      final k0 = v.nextStopId == null ? 0 : st.indexOf(v.nextStopId!);
+      final k = st.indexOf(id, k0 < 0 ? 0 : k0);
+      return k < 0 ? null : etaSeconds(s, v, k, now);
+    }
+
+    final held = d.live.qualityOf(widget.line);
+    final note = heldNote(held, DateTime.now().millisecondsSinceEpoch, tx);
+    // The rider's stop: this line's next buses there (as the stop card counts them), for the plates and the bell.
+    final arrivals = lineLive == null || mark < 0
+        ? <Arrival>[]
+        : ([for (final id in markIds) ...arrivalsAt(id, {widget.line: s}, {widget.line: lineLive}, now)].where((a) => dir.contains(a.variant)).toList()
+          ..sort((a, b) => a.etaS.compareTo(b.etaS)));
+    final seen = <String>{};
+    arrivals.retainWhere((a) => seen.add(a.vehicleId));
+    final ref = meStop == null ? null : (f != null && yours ? f : StopRef(name: meStop.name, lat: meStop.lat, lon: meStop.lon, lines: [widget.line]));
+
+    Widget bus(int i) {
+      final v = onRail[i];
+      final q = held?.value.vehicles[v.id];
+      final k = at(v);
+      // What the row says: on a frequent line the minutes behind the bus ahead (measured, else estimated);
+      // on a sparse one its schedule level («στην ώρα», «+7′»); without levels how late it runs; else where it goes.
+      final ph = vehiclePhrase(q, v.delayS, tx);
+      final live = q != null && q.level.live;
+      int? est;
+      if (i > 0) {
+        final ahead = onRail[i - 1];
+        est = switch ((etaTo(v, ahead.nextStopId!), etaTo(ahead, ahead.nextStopId!))) {
+          (final b?, final a?) => b - a < 0 ? 0 : b - a,
+          _ => null,
+        };
+      }
+      int m(int s) => (s / 60).round() < 1 ? 1 : (s / 60).round();
+      final late = delayNote(context, v.delayS);
+      final (String text, Color? color) = switch (q) {
+        VehicleQuality(bunched: true) => (tx.lineBunchedNext, levelText(context, q.level)),
+        VehicleQuality(basis: 'headway', gapS: final g?) when live && i > 0 =>
+          (q.level == QualityLevel.muchWorse ? tx.lineGapBig(m(g)) : tx.lineBehind(m(g)), levelText(context, q.level)),
+        _ when live && ph != null => (ph.text, levelText(context, q.level)),
+        _ when est != null => (tx.lineBehind(m(est)), null),
+        _ when late != null => (late.$1, late.$2),
+        _ => (tx.lineNextStop(titleCase(s.stops[v.nextStopId]?.name ?? '')), null),
+      };
+      final passed = mark >= 0 && k > mark;
+      final toMe = mark >= 0 && !passed ? etaTo(v, order[mark]) : null;
+      return InkWell(
+        key: ValueKey('bus-${v.id}'),
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => mapSel.value = BusSel(widget.line, v.id, at: (v.lat, v.lon), variant: v.variant),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 7),
+          padding: const EdgeInsets.symmetric(vertical: 6),
           child: Row(children: [
             SizedBox(
               width: 20,
-              child: Icon(bus ? Icons.directions_bus : first || last ? Icons.radio_button_checked : Icons.circle_outlined,
-                  size: bus ? 18 : 12, color: bus ? t.ink : t.muted),
+              child: Container(
+                width: 20,
+                height: 20,
+                decoration: BoxDecoration(color: live ? levelFill(q.level) : t.ink, shape: BoxShape.circle),
+                child: Icon(Icons.directions_bus, size: 13, color: live ? Colors.white : t.ground), // on the ink circle: the ground's colour
+              ),
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: Text(titleCase(st.name),
-                  style: TextStyle(fontSize: 15, fontWeight: here || first || last ? FontWeight.w600 : FontWeight.w400)),
+              child: Text(
+                text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: passed ? t.muted : color ?? t.ink),
+              ),
             ),
-            if (here) Icon(Icons.near_me, size: 16, color: t.accent),
-            Icon(Icons.chevron_right, size: 18, color: t.muted),
+            if (toMe != null) EtaChip(mins(toMe), live: true),
           ]),
         ),
       );
+    }
 
-  // «⋯ 14 στάσεις · 2 λεωφορεία»: the stops folded away; a tap opens the whole list.
-  Widget _foldRow(Tones t, int n, int buses) => InkWell(
+    final byStop = <int, List<int>>{};
+    for (var i = 0; i < onRail.length; i++) {
+      (byStop[at(onRail[i])] ??= []).add(i);
+    }
+    return [
+      Padding(
+        padding: const EdgeInsets.only(top: 14, bottom: 2),
+        child: Row(children: [
+          Expanded(child: Text(tx.lineStopsAndBuses, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.muted))),
+          if (_allStops || folded)
+            TextButton(
+              onPressed: () => setState(() => _allStops = !_allStops),
+              child: Text(_allStops ? tx.lineStopsFewer : tx.lineStopsAll),
+            ),
+        ]),
+      ),
+      // The live levels are the last good answer; while a refresh fails or warms up, a note says how old (web v0.2.38).
+      if (note != null) Padding(padding: const EdgeInsets.only(bottom: 4), child: Text(note, style: TextStyle(fontSize: 12, color: t.muted))),
+      if (onRail.isEmpty) Padding(padding: const EdgeInsets.only(bottom: 4), child: Text(tx.lineNoGps, style: TextStyle(fontSize: 13, color: t.muted))),
+      for (final r in rows)
+        if (r.stop case final k?) ...[
+          for (final i in byStop[k] ?? const <int>[]) bus(i),
+          if (s.stops[order[k]] case final st?)
+            _stopRow(t, st, first: k == 0, last: k == order.length - 1, mark: k == mark ? (yours ? tx.lineYourStop : tx.lineNearYou) : null,
+                trailing: k != mark
+                    ? null
+                    : Row(mainAxisSize: MainAxisSize.min, children: [
+                        for (final a in arrivals.take(2)) Padding(padding: const EdgeInsets.only(left: 4), child: EtaChip(mins(a.etaS), live: true)),
+                        if (d.store.city.alerts && arrivals.isNotEmpty && ref != null)
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            tooltip: tx.lineAlertTooltip(widget.line, titleCase(ref.name)),
+                            icon: Icon(hasAlert(d.store.rules, widget.line, ref.name, now, city: d.store.city.id) ? Icons.notifications_active : Icons.notifications_outlined, size: 20),
+                            onPressed: () => showAlertSheet(context, stop: ref, arrival: arrivals.first),
+                          ),
+                      ])),
+        ] else ...[
+          for (var k = r.from; k <= r.to; k++)
+            for (final i in byStop[k] ?? const <int>[]) bus(i),
+          _foldRow(t, r.to - r.from + 1),
+        ],
+    ];
+  }
+
+  // A stop on the line's rail: a dot, the name («· αφετηρία», «· τέρμα», «· η στάση σου»), the way in.
+  Widget _stopRow(Tones t, StopInfo st, {bool first = false, bool last = false, String Function(String)? mark, Widget? trailing}) {
+    final tx = context.l10n;
+    final name = titleCase(st.name);
+    final here = mark != null;
+    return InkWell(
+      onTap: () async {
+        final d = Deps.of(context);
+        final before = mapSel.value;
+        final ix = await d.api.trips();
+        if (mapSel.value != before) return; // the user picked something else meanwhile (#38)
+        final all = linesAt(ix, st.name, st.lat, st.lon);
+        mapSel.value = StopSel(StopRef(name: st.name, lat: st.lat, lon: st.lon, lines: all.isEmpty ? [widget.line] : all));
+      },
+      child: Container(
+        padding: EdgeInsets.symmetric(vertical: here ? 4 : 7, horizontal: here ? 6 : 0),
+        decoration: here ? BoxDecoration(color: t.surface, borderRadius: BorderRadius.circular(12)) : null,
+        child: Row(children: [
+          SizedBox(
+            width: 20,
+            child: Icon(here ? Icons.radio_button_checked : first || last ? Icons.radio_button_checked : Icons.circle_outlined,
+                size: here ? 16 : 12, color: here ? t.accent : t.muted),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(here ? mark(name) : first ? tx.lineFirstStop(name) : last ? tx.lineLastStop(name) : name,
+                style: TextStyle(fontSize: 15, fontWeight: here || first || last ? FontWeight.w600 : FontWeight.w400)),
+          ),
+          trailing ?? Icon(Icons.chevron_right, size: 18, color: t.muted),
+        ]),
+      ),
+    );
+  }
+
+  // «⋯ 14 στάσεις   άνοιξε»: the stops folded away; a tap opens the whole list.
+  Widget _foldRow(Tones t, int n) => InkWell(
         onTap: () => setState(() => _allStops = true),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Row(children: [
             SizedBox(width: 20, child: Icon(Icons.more_vert, size: 18, color: t.muted)),
             const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                [context.l10n.lineStopsFolded(n), if (buses > 0) context.l10n.lineBusesOn(buses)].join(' · '),
-                style: TextStyle(fontSize: 13, color: buses > 0 ? t.ink : t.muted),
-              ),
-            ),
-            Icon(Icons.unfold_more, size: 18, color: t.muted),
+            Expanded(child: Text(context.l10n.lineStopsFolded(n), style: TextStyle(fontSize: 13, color: t.muted))),
+            Text(context.l10n.lineFoldOpen, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.accent)),
           ]),
         ),
       );
@@ -483,143 +656,111 @@ class _LinePanelState extends State<LinePanel> {
   }
 }
 
-// The rider's stop in the picked direction: its name (it opens the stop), the walk there, this line's next
-// buses there (from the line's live data, refreshed with it; a delay in orange), a bell for this line at
-// this stop, and walking directions in the phone's map. No stop near and none the card came from: nothing.
-class _LineStopBox extends StatelessWidget {
-  const _LineStopBox({required this.line, required this.st, required this.variants, required this.live, required this.from, required this.me});
-  final String line;
-  final LineStatic st;
-  final Set<String> variants;
-  final LineLive? live;
-  final StopRef? from;
-  final Pt? me;
+// UX v2 2E: routes that join, drawn, not mapped: each start on the left, its line running right and bending
+// into the stop where all of them join, then one line to the terminus. A start is a button: its route alone
+// on the map and in the stops below; the picked one in the line's colour, the others grey.
+class _JoinShape extends StatelessWidget {
+  const _JoinShape({required this.names, required this.picked, required this.join, required this.end, required this.color, required this.onPick});
+  final List<String> names;
+  final int? picked; // null: all
+  final String join, end;
+  final Color color;
+  final void Function(int) onPick;
+
+  static const _row = 46.0;
 
   @override
   Widget build(BuildContext context) {
-    final d = Deps.of(context);
     final t = context.tones;
-    final f = from;
-    final fromIds = f == null ? const <String>{} : stopIdsNear(st, f.name, f.lat, f.lon).toSet();
-    final at = lineStopFor(st, variants, fromIds: fromIds, pos: me);
-    final stop = at == null ? null : st.stops[at.id];
-    if (at == null || stop == null) return const SizedBox.shrink();
-    final walkM = at.m?.toDouble() ?? (me == null ? null : distM(me!, (stop.lat, stop.lon)));
-    // Every pole of this stop on the direction (two variants may list two ids for one place).
-    final ids = stopIdsNear(st, stop.name, stop.lat, stop.lon).toSet();
-    final l = live;
-    final arrivals = l == null
-        ? <Arrival>[]
-        : ([
-            for (final id in ids) ...arrivalsAt(id, {line: st}, {line: l}, d.live.nowS),
-          ].where((a) => variants.contains(a.variant)).toList()..sort((a, b) => a.etaS.compareTo(b.etaS)));
-    // Two ids of one place on one variant would list a bus twice: its soonest only.
-    final seen = <String>{};
-    arrivals.retainWhere((a) => seen.add(a.vehicleId));
-    final first = arrivals.firstOrNull;
-    final late = first?.delayS != null && first!.delayS! >= 120 ? (first.delayS! / 60).round() : 0;
-    final ref = f != null && fromIds.contains(at.id) ? f : StopRef(name: stop.name, lat: stop.lat, lon: stop.lon, lines: [line]);
-    final ios = Theme.of(context).platform == TargetPlatform.iOS;
-    return Container(
-      margin: const EdgeInsets.only(top: 10),
-      padding: const EdgeInsets.fromLTRB(12, 6, 6, 8),
-      decoration: BoxDecoration(color: t.surface, borderRadius: BorderRadius.circular(12)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          InkWell(
-            onTap: () async {
-              // Every line through the stop, as the card's stop list opens it (the one it came from has them).
-              if (ref != f) {
-                final before = mapSel.value;
-                try {
-                  final ix = await d.api.trips();
-                  if (mapSel.value != before) return; // the user picked something else meanwhile (#38)
-                  final all = linesAt(ix, ref.name, ref.lat, ref.lon);
-                  if (all.isNotEmpty) {
-                    mapSel.value = StopSel(StopRef(name: ref.name, lat: ref.lat, lon: ref.lon, lines: all));
-                    return;
-                  }
-                } catch (_) {/* no index: the stop opens with this line */}
-              }
-              mapSel.value = StopSel(ref);
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Row(
-                children: [
-                  Icon(Icons.place_outlined, size: 18, color: t.muted),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      titleCase(stop.name),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-                    ),
+    final h = _row * names.length + 18;
+    return LayoutBuilder(builder: (context, box) {
+      final w = box.maxWidth;
+      final mid = h / 2 - 9;
+      return SizedBox(
+        height: h + 18,
+        child: Stack(children: [
+          Positioned.fill(child: CustomPaint(painter: _JoinPainter(n: names.length, picked: picked, color: color, grey: t.muted.withValues(alpha: .4), ground: t.ground, ink: t.ink))),
+          for (var i = 0; i < names.length; i++)
+            Positioned(
+              left: 0,
+              top: _row * i + 2,
+              width: w * .58,
+              height: _row - 6,
+              child: Semantics(
+                button: true,
+                selected: picked == i,
+                child: InkWell(
+                  key: ValueKey('start-$i'),
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => onPick(i),
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 30, top: 2),
+                    child: Text(names[i], maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 13.5, fontWeight: picked == i ? FontWeight.w800 : FontWeight.w500, color: picked == null || picked == i ? t.ink : t.muted)),
                   ),
-                  if (walkM != null) ...[
-                    Icon(Icons.directions_walk, size: 16, color: t.muted),
-                    Text(
-                      '${walkMinutes(walkM)}′',
-                      style: TextStyle(fontSize: 13, color: t.muted, fontFeatures: const [FontFeature.tabularFigures()]),
-                    ),
-                    const SizedBox(width: 6),
-                  ],
-                ],
+                ),
               ),
             ),
+          Positioned(
+            left: w * .5,
+            width: w * .36,
+            top: mid + 26,
+            child: Text(join, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: t.muted)),
           ),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                child: first == null
-                    ? Text(l == null ? context.l10n.lineLoading : context.l10n.lineNoneOnWay, style: TextStyle(fontSize: 13, color: t.muted))
-                    : Row(
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
-                        children: [
-                          Text(
-                            mins(first.etaS),
-                            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, fontFeatures: [FontFeature.tabularFigures()]),
-                          ),
-                          if (late > 0) ...[
-                            const SizedBox(width: 6),
-                            Text(
-                              '+$late′',
-                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: t.late),
-                            ),
-                          ],
-                          if (arrivals.length > 1) ...[
-                            const SizedBox(width: 8),
-                            Flexible(
-                              child: Text(
-                                arrivals.skip(1).take(3).map((a) => mins(a.etaS)).join(' · '),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontSize: 12.5, color: t.muted),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-              ),
-              if (d.store.city.alerts && first != null)
-                IconButton(
-                  tooltip: context.l10n.lineAlertTooltip(line, titleCase(stop.name)),
-                  icon: Icon(hasAlert(d.store.rules, line, ref.name, d.live.nowS, city: d.store.city.id) ? Icons.notifications_active : Icons.notifications_outlined),
-                  onPressed: () => showAlertSheet(context, stop: ref, arrival: first),
-                ),
-              IconButton(
-                tooltip: context.l10n.lineWalkDirections,
-                icon: const Icon(Icons.directions),
-                onPressed: () => launchUrl(walkUrl(stop.lat, stop.lon, ios: ios), mode: LaunchMode.externalApplication),
-              ),
-            ],
+          Positioned(
+            right: 0,
+            width: w * .2,
+            top: mid + 26,
+            child: Text(end, maxLines: 2, textAlign: TextAlign.right, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: t.ink)),
           ),
-        ],
-      ),
-    );
+        ]),
+      );
+    });
   }
+}
+
+class _JoinPainter extends CustomPainter {
+  _JoinPainter({required this.n, required this.picked, required this.color, required this.grey, required this.ground, required this.ink});
+  final int n;
+  final int? picked;
+  final Color color, grey, ground, ink;
+
+  @override
+  void paint(Canvas c, Size size) {
+    final w = size.width;
+    final mid = (_JoinShape._row * n + 18) / 2 - 9;
+    final jx = w * .68, ex = w - 12, sx = 12.0;
+    double y(int i) => _JoinShape._row * i + 34;
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 5
+      ..strokeCap = StrokeCap.round;
+    // The grey ones first, so the picked line runs on top.
+    final order = [for (var i = 0; i < n; i++) if (picked != null && i != picked) i, for (var i = 0; i < n; i++) if (picked == null || i == picked) i];
+    for (final i in order) {
+      final on = picked == null || i == picked;
+      final p = Path()
+        ..moveTo(sx, y(i))
+        ..lineTo(w * .42, y(i))
+        ..cubicTo(w * .56, y(i), w * .56, mid, jx, mid);
+      c.drawPath(p, line..color = on ? color : grey);
+    }
+    c.drawLine(Offset(jx, mid), Offset(ex, mid), line..color = color);
+    final dot = Paint()..style = PaintingStyle.fill;
+    final ring = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3;
+    for (var i = 0; i < n; i++) {
+      final on = picked == null || i == picked;
+      c.drawCircle(Offset(sx, y(i)), 6.5, dot..color = ground);
+      c.drawCircle(Offset(sx, y(i)), 6.5, ring..color = on ? color : grey);
+    }
+    c.drawCircle(Offset(jx, mid), 5.5, dot..color = ground);
+    c.drawCircle(Offset(jx, mid), 5.5, ring..color = color);
+    c.drawCircle(Offset(ex, mid), 9, dot..color = ink);
+    c.drawCircle(Offset(ex, mid), 3.5, dot..color = ground);
+  }
+
+  @override
+  bool shouldRepaint(_JoinPainter o) => o.n != n || o.picked != picked || o.color != color || o.grey != grey;
 }

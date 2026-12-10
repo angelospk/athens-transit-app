@@ -316,6 +316,27 @@
       }
     }
   },
+  "routeStationEntry": "Στην αποβάθρα · σταθμός {name}",
+  "@routeStationEntry": {
+    "description": "Route step (UX v2 7A): the way into the station, down to the platform",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "routeStationChange": "Αλλαγή στη {line} · {name}",
+  "@routeStationChange": {
+    "description": "Route step (UX v2 7A): a change inside a station to another metro line",
+    "placeholders": {
+      "line": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "routeWalkToStation": "Περπάτα ως τον σταθμό {name}",
   "@routeWalkToStation": {
     "placeholders": {
@@ -1855,6 +1876,12 @@
   },
   "settingsWalk": "Περπάτημα ως τη στάση του σπιτιού",
   "settingsWalkNote": "Για τον κανόνα «πότε να φύγω».",
+  "settingsPlanView": "Διαδρομές",
+  "@settingsPlanView": {
+    "description": "Settings: how the planner shows its trips"
+  },
+  "settingsPlanViewNote": "Η χρονογραμμή βάζει όλες τις διαδρομές σε έναν άξονα ώρας. Αλλάζει και με το κουμπί πάνω από τις διαδρομές.",
+  "@settingsPlanViewNote": {},
   "settingsLiveCard": "Live κάρτα στις νέες ειδοποιήσεις",
   "settingsLiveCardBody": "Η πορεία του λεωφορείου στην οθόνη κλειδώματος. Αλλάζει και σε κάθε ειδοποίηση.",
   "settingsLastBus": "Παρασκευή και Σάββατο βράδυ: το τελευταίο για το σπίτι",
@@ -2278,23 +2305,6 @@
     "description": "Beside a direction: opens its stops."
   },
   "lineStopsTitle": "Στάσεις",
-  "lineGaps": "Ανάμεσα στα λεωφορεία: {gaps} στάσεις",
-  "@lineGaps": {
-    "description": "gaps: numbers of stops between buses, «3 · 5 · 2».",
-    "placeholders": {
-      "gaps": {
-        "type": "String"
-      }
-    }
-  },
-  "lineBigGap": "μεγάλο κενό μετά το {n}ο λεωφορείο",
-  "@lineBigGap": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
   "lineScheduleError": "Δεν φόρτωσαν τα δρομολόγια.",
   "lineScheduleMissing": "Τα δρομολόγια δεν είναι ακόμη διαθέσιμα.",
   "lineNoRunsToday": "Κανένα δρομολόγιο σήμερα.",
@@ -2326,6 +2336,115 @@
   "@lineNextStop": {
     "placeholders": {
       "stop": {
+        "type": "String"
+      }
+    }
+  },
+  "lineStopsAndBuses": "Στάσεις και λεωφορεία τώρα",
+  "@lineStopsAndBuses": {
+    "description": "Line card (UX v2 2C): the stop list with the buses in it"
+  },
+  "lineFirstStop": "{stop} · αφετηρία",
+  "@lineFirstStop": {
+    "placeholders": {
+      "stop": {
+        "type": "String"
+      }
+    }
+  },
+  "lineLastStop": "{stop} · τέρμα",
+  "@lineLastStop": {
+    "placeholders": {
+      "stop": {
+        "type": "String"
+      }
+    }
+  },
+  "lineYourStop": "{stop} · η στάση σου",
+  "@lineYourStop": {
+    "placeholders": {
+      "stop": {
+        "type": "String"
+      }
+    }
+  },
+  "lineNearYou": "{stop} · κοντά σου",
+  "@lineNearYou": {
+    "placeholders": {
+      "stop": {
+        "type": "String"
+      }
+    }
+  },
+  "lineBehind": "{n}′ πίσω από το επόμενο",
+  "@lineBehind": {
+    "description": "A bus row: minutes behind the bus ahead",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "lineGapBig": "{n}′ κενό από το επόμενο",
+  "@lineGapBig": {
+    "description": "A bus row: a big gap (level much_worse) to the bus ahead",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "lineBunchedNext": "σχεδόν μαζί με το επόμενο",
+  "@lineBunchedNext": {
+    "description": "A bus row: bunched with the bus ahead"
+  },
+  "lineFoldOpen": "άνοιξε",
+  "@lineFoldOpen": {
+    "description": "A folded run of stops: opens them"
+  },
+  "lineStarts": "{n} αφετηρίες · πάτα μία για τη διαδρομή της",
+  "@lineStarts": {
+    "description": "Line card (UX v2 2E): above the drawing of routes that join",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "lineFromRoute": "Από {name}",
+  "@lineFromRoute": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "lineRouteStops": "{n} στάσεις",
+  "@lineRouteStops": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "linePickRoute": "Διάλεξε διαδρομή ({n})",
+  "@linePickRoute": {
+    "description": "Line card (UX v2 2D): the list of routes",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "lineAllRoutes": "Όλες οι διαδρομές",
+  "@lineAllRoutes": {},
+  "lineVia": "{name} · μέσω {via}",
+  "@lineVia": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "via": {
         "type": "String"
       }
     }
@@ -2912,6 +3031,63 @@
       }
     }
   },
+  "plannerFromStop": "από {stop}",
+  "@plannerFromStop": {
+    "description": "Planner row (UX v2 7A): where the first ride leaves from",
+    "placeholders": {
+      "stop": {
+        "type": "String"
+      }
+    }
+  },
+  "plannerChangeEasy": "αλλαγή άνετα",
+  "@plannerChangeEasy": {
+    "description": "Planner row: 3 min or more to spare at the change"
+  },
+  "plannerChangeTight": "αλλαγή οριακά",
+  "@plannerChangeTight": {
+    "description": "Planner row: under 3 min to spare at a change"
+  },
+  "plannerChangeEasyAt": "αλλαγή {stop} άνετα",
+  "@plannerChangeEasyAt": {
+    "placeholders": {
+      "stop": {
+        "type": "String"
+      }
+    }
+  },
+  "plannerChangeTightAt": "αλλαγή {stop} οριακά",
+  "@plannerChangeTightAt": {
+    "placeholders": {
+      "stop": {
+        "type": "String"
+      }
+    }
+  },
+  "plannerScheduled": "πρόγραμμα",
+  "@plannerScheduled": {
+    "description": "Planner: a time from the timetable, not live (screen reader)"
+  },
+  "plannerAsTimeline": "Χρονογραμμή",
+  "@plannerAsTimeline": {
+    "description": "Planner (UX v2 7C): show the trips on one time axis"
+  },
+  "plannerAsList": "Λίστα",
+  "@plannerAsList": {
+    "description": "Planner (UX v2 7A): show the trips as rows"
+  },
+  "plannerTapBar": "Πάτα μια μπάρα για να διαλέξεις.",
+  "@plannerTapBar": {},
+  "plannerGoAt": "Φύγε {clock}",
+  "@plannerGoAt": {
+    "placeholders": {
+      "clock": {
+        "type": "String"
+      }
+    }
+  },
+  "plannerSteps": "Βήματα",
+  "@plannerSteps": {},
   "plannerChanges": "{n, plural, =1{1 αλλαγή} other{{n} αλλαγές}}",
   "@plannerChanges": {
     "description": "Number of changes of a timed trip.",

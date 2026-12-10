@@ -15,18 +15,20 @@ void main() {
     await startApp(t, net, () async {
       await openLine(t, '040');
       await t.tap(find.text('Πειραιάς - Σύνταγμα').first);
-      await waitFor(t, find.text('επόμενη: Πάντειος'));
-      expect(find.text('→ Σύνταγμα'), findsOneWidget);
-      expect(find.text('αργεί 2′'), findsOneWidget); // delay_s 140 in the fixture
-      expect(find.text('Στάσεις · 37'), findsOneWidget);
+      // UX v2 2C: one part, the stops with the buses among them; the front bus says how late it runs.
+      await waitFor(t, find.text('→ Σύνταγμα'));
+      final bus = await busRow(t, '44548');
+      expect(find.descendant(of: bus, matching: find.text('αργεί 2′')), findsOneWidget); // delay_s 140 in the fixture
+      await inLineCard(t, find.textContaining(' · τέρμα'));
+      await busRow(t, '44548');
+      expect(find.text('Στάσεις · 37'), findsNothing);
 
       // Its bus (UX v2 1A): how late in the one line under the header, then its next stops; its number (an
       // OASA bus number) folded under «Δρομολόγιο και όχημα».
-      await t.tap(find.text('επόμενη: Πάντειος'));
+      await t.tap(bus);
       await waitFor(t, find.textContaining('εδώ τώρα'));
       expect(find.text('αργεί 2′'), findsOneWidget);
       expect(t.getTopLeft(find.text('αργεί 2′')).dy, lessThan(t.getTopLeft(find.textContaining('εδώ τώρα')).dy));
-      expect(find.text('Πάντειος'), findsWidgets);
       final sheet = find.ancestor(of: find.textContaining('εδώ τώρα'), matching: find.byType(Scrollable)).first;
       await t.scrollUntilVisible(find.text('Δρομολόγιο και όχημα'), 150, scrollable: sheet);
       expect(find.text('όχημα 44548'), findsNothing);

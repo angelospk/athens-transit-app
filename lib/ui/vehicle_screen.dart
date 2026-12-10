@@ -86,7 +86,9 @@ class _VehiclePanelState extends State<VehiclePanel> {
     final d = Deps.of(context);
     try {
       final s = st ?? await d.api.lineStatic(widget.line);
-      final l = d.live.lives[widget.line] ?? await d.api.live(widget.line);
+      final hub = d.live.lives[widget.line];
+      final l = hub ?? await d.api.live(widget.line);
+      if (hub == null) d.live.markOk(dataAt: l.updatedAt); // the offline note's clock counts this line too
       if (mounted) {
         setState(() {
           st = s;
@@ -95,7 +97,19 @@ class _VehiclePanelState extends State<VehiclePanel> {
         });
       }
     } catch (e) {
-      if (mounted) setState(() => error = e);
+      // No network: the line's last saved copy, so its bus is an estimate (UX v2 4A), not an error.
+      final s = st ?? await d.api.lineStatic(widget.line).then<LineStatic?>((s) => s, onError: (_) => null);
+      final saved = live ?? await d.api.savedLive(widget.line).catchError((_) => null);
+      if (!mounted) return;
+      setState(() {
+        if (s != null && saved != null) {
+          st = s;
+          live = saved;
+          error = null;
+        } else {
+          error = e;
+        }
+      });
     }
   }
 

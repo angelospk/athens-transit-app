@@ -788,6 +788,18 @@ abstract class AppLocalizations {
   /// **'Έξοδος από τον σταθμό {name}'**
   String routeStationExit(String name);
 
+  /// Route step (UX v2 7A): the way into the station, down to the platform
+  ///
+  /// In el, this message translates to:
+  /// **'Στην αποβάθρα · σταθμός {name}'**
+  String routeStationEntry(String name);
+
+  /// Route step (UX v2 7A): a change inside a station to another metro line
+  ///
+  /// In el, this message translates to:
+  /// **'Αλλαγή στη {line} · {name}'**
+  String routeStationChange(String line, String name);
+
   /// No description provided for @routeWalkToStation.
   ///
   /// In el, this message translates to:
@@ -3115,6 +3127,18 @@ abstract class AppLocalizations {
   /// **'Για τον κανόνα «πότε να φύγω».'**
   String get settingsWalkNote;
 
+  /// Settings: how the planner shows its trips
+  ///
+  /// In el, this message translates to:
+  /// **'Διαδρομές'**
+  String get settingsPlanView;
+
+  /// No description provided for @settingsPlanViewNote.
+  ///
+  /// In el, this message translates to:
+  /// **'Η χρονογραμμή βάζει όλες τις διαδρομές σε έναν άξονα ώρας. Αλλάζει και με το κουμπί πάνω από τις διαδρομές.'**
+  String get settingsPlanViewNote;
+
   /// No description provided for @settingsLiveCard.
   ///
   /// In el, this message translates to:
@@ -3727,18 +3751,6 @@ abstract class AppLocalizations {
   /// **'Στάσεις'**
   String get lineStopsTitle;
 
-  /// gaps: numbers of stops between buses, «3 · 5 · 2».
-  ///
-  /// In el, this message translates to:
-  /// **'Ανάμεσα στα λεωφορεία: {gaps} στάσεις'**
-  String lineGaps(String gaps);
-
-  /// No description provided for @lineBigGap.
-  ///
-  /// In el, this message translates to:
-  /// **'μεγάλο κενό μετά το {n}ο λεωφορείο'**
-  String lineBigGap(int n);
-
   /// No description provided for @lineScheduleError.
   ///
   /// In el, this message translates to:
@@ -3804,6 +3816,96 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'επόμενη: {stop}'**
   String lineNextStop(String stop);
+
+  /// Line card (UX v2 2C): the stop list with the buses in it
+  ///
+  /// In el, this message translates to:
+  /// **'Στάσεις και λεωφορεία τώρα'**
+  String get lineStopsAndBuses;
+
+  /// No description provided for @lineFirstStop.
+  ///
+  /// In el, this message translates to:
+  /// **'{stop} · αφετηρία'**
+  String lineFirstStop(String stop);
+
+  /// No description provided for @lineLastStop.
+  ///
+  /// In el, this message translates to:
+  /// **'{stop} · τέρμα'**
+  String lineLastStop(String stop);
+
+  /// No description provided for @lineYourStop.
+  ///
+  /// In el, this message translates to:
+  /// **'{stop} · η στάση σου'**
+  String lineYourStop(String stop);
+
+  /// No description provided for @lineNearYou.
+  ///
+  /// In el, this message translates to:
+  /// **'{stop} · κοντά σου'**
+  String lineNearYou(String stop);
+
+  /// A bus row: minutes behind the bus ahead
+  ///
+  /// In el, this message translates to:
+  /// **'{n}′ πίσω από το επόμενο'**
+  String lineBehind(int n);
+
+  /// A bus row: a big gap (level much_worse) to the bus ahead
+  ///
+  /// In el, this message translates to:
+  /// **'{n}′ κενό από το επόμενο'**
+  String lineGapBig(int n);
+
+  /// A bus row: bunched with the bus ahead
+  ///
+  /// In el, this message translates to:
+  /// **'σχεδόν μαζί με το επόμενο'**
+  String get lineBunchedNext;
+
+  /// A folded run of stops: opens them
+  ///
+  /// In el, this message translates to:
+  /// **'άνοιξε'**
+  String get lineFoldOpen;
+
+  /// Line card (UX v2 2E): above the drawing of routes that join
+  ///
+  /// In el, this message translates to:
+  /// **'{n} αφετηρίες · πάτα μία για τη διαδρομή της'**
+  String lineStarts(int n);
+
+  /// No description provided for @lineFromRoute.
+  ///
+  /// In el, this message translates to:
+  /// **'Από {name}'**
+  String lineFromRoute(String name);
+
+  /// No description provided for @lineRouteStops.
+  ///
+  /// In el, this message translates to:
+  /// **'{n} στάσεις'**
+  String lineRouteStops(int n);
+
+  /// Line card (UX v2 2D): the list of routes
+  ///
+  /// In el, this message translates to:
+  /// **'Διάλεξε διαδρομή ({n})'**
+  String linePickRoute(int n);
+
+  /// No description provided for @lineAllRoutes.
+  ///
+  /// In el, this message translates to:
+  /// **'Όλες οι διαδρομές'**
+  String get lineAllRoutes;
+
+  /// No description provided for @lineVia.
+  ///
+  /// In el, this message translates to:
+  /// **'{name} · μέσω {via}'**
+  String lineVia(String name, String via);
 
   /// No description provided for @lineLoading.
   ///
@@ -4422,6 +4524,72 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Φύγε σε {min}′'**
   String plannerLeaveIn(int min);
+
+  /// Planner row (UX v2 7A): where the first ride leaves from
+  ///
+  /// In el, this message translates to:
+  /// **'από {stop}'**
+  String plannerFromStop(String stop);
+
+  /// Planner row: 3 min or more to spare at the change
+  ///
+  /// In el, this message translates to:
+  /// **'αλλαγή άνετα'**
+  String get plannerChangeEasy;
+
+  /// Planner row: under 3 min to spare at a change
+  ///
+  /// In el, this message translates to:
+  /// **'αλλαγή οριακά'**
+  String get plannerChangeTight;
+
+  /// No description provided for @plannerChangeEasyAt.
+  ///
+  /// In el, this message translates to:
+  /// **'αλλαγή {stop} άνετα'**
+  String plannerChangeEasyAt(String stop);
+
+  /// No description provided for @plannerChangeTightAt.
+  ///
+  /// In el, this message translates to:
+  /// **'αλλαγή {stop} οριακά'**
+  String plannerChangeTightAt(String stop);
+
+  /// Planner: a time from the timetable, not live (screen reader)
+  ///
+  /// In el, this message translates to:
+  /// **'πρόγραμμα'**
+  String get plannerScheduled;
+
+  /// Planner (UX v2 7C): show the trips on one time axis
+  ///
+  /// In el, this message translates to:
+  /// **'Χρονογραμμή'**
+  String get plannerAsTimeline;
+
+  /// Planner (UX v2 7A): show the trips as rows
+  ///
+  /// In el, this message translates to:
+  /// **'Λίστα'**
+  String get plannerAsList;
+
+  /// No description provided for @plannerTapBar.
+  ///
+  /// In el, this message translates to:
+  /// **'Πάτα μια μπάρα για να διαλέξεις.'**
+  String get plannerTapBar;
+
+  /// No description provided for @plannerGoAt.
+  ///
+  /// In el, this message translates to:
+  /// **'Φύγε {clock}'**
+  String plannerGoAt(String clock);
+
+  /// No description provided for @plannerSteps.
+  ///
+  /// In el, this message translates to:
+  /// **'Βήματα'**
+  String get plannerSteps;
 
   /// Number of changes of a timed trip.
   ///

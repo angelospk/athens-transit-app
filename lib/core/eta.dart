@@ -156,24 +156,6 @@ int firstAlight(List<int?> etas) {
   return k < etas.length && etas[k] == 0 ? k + 1 : k;
 }
 
-/// Stops between the buses of one direction, from the front bus back; positions are the indexes of
-/// each bus's next stop in the variant.
-List<int> busGaps(List<int> positions) {
-  final p = [...positions]..sort((a, b) => b.compareTo(a));
-  return [for (var i = 1; i < p.length; i++) p[i - 1] - p[i]];
-}
-
-/// The index of a gap more than twice the median (buses bunched behind it), or null.
-int? bigGap(List<int> gaps) {
-  if (gaps.length < 2) return null;
-  final m = ([...gaps]..sort())[gaps.length ~/ 2];
-  var best = -1;
-  for (var i = 0; i < gaps.length; i++) {
-    if (gaps[i] > 2 * m && (best < 0 || gaps[i] > gaps[best])) best = i;
-  }
-  return best < 0 ? null : best;
-}
-
 /// The timetable direction (backend /v1/lines/{id}/schedule) that matches [v], or null when none fits
 /// for sure. A GTFS headsign names both ends ("start - via - end"), and the timetable direction is named
 /// after its end. Names are folded and lose notes in brackets ("(Προσωρινή λόγω έργων)"). The only

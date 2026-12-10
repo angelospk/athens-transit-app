@@ -431,6 +431,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String routeStationEntry(String name) {
+    return 'To the platform · $name station';
+  }
+
+  @override
+  String routeStationChange(String line, String name) {
+    return 'Change to $line · $name';
+  }
+
+  @override
   String routeWalkToStation(String name) {
     return 'Walk to $name station';
   }
@@ -1913,6 +1923,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsWalkNote => 'For the “when to leave” alert.';
 
   @override
+  String get settingsPlanView => 'Trips';
+
+  @override
+  String get settingsPlanViewNote =>
+      'The timeline puts every trip on one time axis. The button above the trips switches it too.';
+
+  @override
   String get settingsLiveCard => 'Live card on new alerts';
 
   @override
@@ -2365,16 +2382,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lineStopsTitle => 'Stops';
 
   @override
-  String lineGaps(String gaps) {
-    return 'Between the buses: $gaps stops';
-  }
-
-  @override
-  String lineBigGap(int n) {
-    return 'big gap after bus $n';
-  }
-
-  @override
   String get lineScheduleError => 'Couldn’t load the timetable.';
 
   @override
@@ -2420,6 +2427,73 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String lineNextStop(String stop) {
     return 'next: $stop';
+  }
+
+  @override
+  String get lineStopsAndBuses => 'Stops and buses now';
+
+  @override
+  String lineFirstStop(String stop) {
+    return '$stop · start';
+  }
+
+  @override
+  String lineLastStop(String stop) {
+    return '$stop · end';
+  }
+
+  @override
+  String lineYourStop(String stop) {
+    return '$stop · your stop';
+  }
+
+  @override
+  String lineNearYou(String stop) {
+    return '$stop · near you';
+  }
+
+  @override
+  String lineBehind(int n) {
+    return '$n′ behind the next';
+  }
+
+  @override
+  String lineGapBig(int n) {
+    return '$n′ gap to the next';
+  }
+
+  @override
+  String get lineBunchedNext => 'almost with the next';
+
+  @override
+  String get lineFoldOpen => 'open';
+
+  @override
+  String lineStarts(int n) {
+    return '$n starts · tap one for its route';
+  }
+
+  @override
+  String lineFromRoute(String name) {
+    return 'From $name';
+  }
+
+  @override
+  String lineRouteStops(int n) {
+    return '$n stops';
+  }
+
+  @override
+  String linePickRoute(int n) {
+    return 'Pick a route ($n)';
+  }
+
+  @override
+  String get lineAllRoutes => 'All routes';
+
+  @override
+  String lineVia(String name, String via) {
+    return '$name · via $via';
   }
 
   @override
@@ -2813,6 +2887,47 @@ class AppLocalizationsEn extends AppLocalizations {
   String plannerLeaveIn(int min) {
     return 'Leave in $min′';
   }
+
+  @override
+  String plannerFromStop(String stop) {
+    return 'from $stop';
+  }
+
+  @override
+  String get plannerChangeEasy => 'easy change';
+
+  @override
+  String get plannerChangeTight => 'tight change';
+
+  @override
+  String plannerChangeEasyAt(String stop) {
+    return 'change at $stop, easy';
+  }
+
+  @override
+  String plannerChangeTightAt(String stop) {
+    return 'change at $stop, tight';
+  }
+
+  @override
+  String get plannerScheduled => 'timetable';
+
+  @override
+  String get plannerAsTimeline => 'Timeline';
+
+  @override
+  String get plannerAsList => 'List';
+
+  @override
+  String get plannerTapBar => 'Tap a bar to pick it.';
+
+  @override
+  String plannerGoAt(String clock) {
+    return 'Leave $clock';
+  }
+
+  @override
+  String get plannerSteps => 'Steps';
 
   @override
   String plannerChanges(int n) {

@@ -115,6 +115,25 @@
   "routeEstimateLater": "For later: estimate without the wait.",
   "routeWalkToDest": "Walk to your destination",
   "routeStationExit": "Exit {name} station",
+  "routeStationEntry": "To the platform · {name} station",
+  "@routeStationEntry": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "routeStationChange": "Change to {line} · {name}",
+  "@routeStationChange": {
+    "placeholders": {
+      "line": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "routeWalkToStation": "Walk to {name} station",
   "routeWalkToStop": "Walk to the {name} stop",
   "routeWalkTo": "Walk to {name}",
@@ -523,6 +542,8 @@
   "settingsThemeDark": "Dark",
   "settingsWalk": "Walk to your home stop",
   "settingsWalkNote": "For the “when to leave” alert.",
+  "settingsPlanView": "Trips",
+  "settingsPlanViewNote": "The timeline puts every trip on one time axis. The button above the trips switches it too.",
   "settingsLiveCard": "Live card on new alerts",
   "settingsLiveCardBody": "The bus’s progress on your lock screen. You can also change it on each alert.",
   "settingsLastBus": "Friday and Saturday night: the last bus home",
@@ -625,8 +646,6 @@
   "lineAll": "All",
   "lineStopsLink": "stops",
   "lineStopsTitle": "Stops",
-  "lineGaps": "Between the buses: {gaps} stops",
-  "lineBigGap": "big gap after bus {n}",
   "lineScheduleError": "Couldn’t load the timetable.",
   "lineScheduleMissing": "The timetable isn’t available yet.",
   "lineNoRunsToday": "No trips today.",
@@ -638,6 +657,101 @@
   "lineNoGps": "No buses with GPS right now.",
   "lineEnRoute": "en route",
   "lineNextStop": "next: {stop}",
+  "lineStopsAndBuses": "Stops and buses now",
+  "lineFirstStop": "{stop} · start",
+  "@lineFirstStop": {
+    "placeholders": {
+      "stop": {
+        "type": "String"
+      }
+    }
+  },
+  "lineLastStop": "{stop} · end",
+  "@lineLastStop": {
+    "placeholders": {
+      "stop": {
+        "type": "String"
+      }
+    }
+  },
+  "lineYourStop": "{stop} · your stop",
+  "@lineYourStop": {
+    "placeholders": {
+      "stop": {
+        "type": "String"
+      }
+    }
+  },
+  "lineNearYou": "{stop} · near you",
+  "@lineNearYou": {
+    "placeholders": {
+      "stop": {
+        "type": "String"
+      }
+    }
+  },
+  "lineBehind": "{n}′ behind the next",
+  "@lineBehind": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "lineGapBig": "{n}′ gap to the next",
+  "@lineGapBig": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "lineBunchedNext": "almost with the next",
+  "lineFoldOpen": "open",
+  "lineStarts": "{n} starts · tap one for its route",
+  "@lineStarts": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "lineFromRoute": "From {name}",
+  "@lineFromRoute": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "lineRouteStops": "{n} stops",
+  "@lineRouteStops": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "linePickRoute": "Pick a route ({n})",
+  "@linePickRoute": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "lineAllRoutes": "All routes",
+  "lineVia": "{name} · via {via}",
+  "@lineVia": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "via": {
+        "type": "String"
+      }
+    }
+  },
   "lineLoading": "Loading…",
   "lineNoneOnWay": "None on the way now",
   "lineAlertTooltip": "Alert for {line} at {stop}",
@@ -740,6 +854,45 @@
   "plannerTimedBusy": "The planner is busy, trying again…",
   "plannerLeaveNow": "Leave now",
   "plannerLeaveIn": "Leave in {min}′",
+  "plannerFromStop": "from {stop}",
+  "@plannerFromStop": {
+    "placeholders": {
+      "stop": {
+        "type": "String"
+      }
+    }
+  },
+  "plannerChangeEasy": "easy change",
+  "plannerChangeTight": "tight change",
+  "plannerChangeEasyAt": "change at {stop}, easy",
+  "@plannerChangeEasyAt": {
+    "placeholders": {
+      "stop": {
+        "type": "String"
+      }
+    }
+  },
+  "plannerChangeTightAt": "change at {stop}, tight",
+  "@plannerChangeTightAt": {
+    "placeholders": {
+      "stop": {
+        "type": "String"
+      }
+    }
+  },
+  "plannerScheduled": "timetable",
+  "plannerAsTimeline": "Timeline",
+  "plannerAsList": "List",
+  "plannerTapBar": "Tap a bar to pick it.",
+  "plannerGoAt": "Leave {clock}",
+  "@plannerGoAt": {
+    "placeholders": {
+      "clock": {
+        "type": "String"
+      }
+    }
+  },
+  "plannerSteps": "Steps",
   "plannerChanges": "{n, plural, =1{1 change} other{{n} changes}}",
   "plannerWalkM": "{m} m on foot",
   "routeTimedNote": "Times from the timetable, not live.",
