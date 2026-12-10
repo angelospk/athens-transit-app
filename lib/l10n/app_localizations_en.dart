@@ -1871,9 +1871,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Today’s last buses home. It fills in when you open the app away from home.';
 
   @override
-  String get menuLinkIdea => 'Suggest an idea';
-
-  @override
   String get menuLinkWrongStop => 'Stop in the wrong place? Tell us';
 
   @override
@@ -1903,6 +1900,97 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get menuDataSources =>
       'Data sources: OASA (GTFS, CC BY-NC licence, and public telematics data) · OASTH (public data, data.gov.gr) · STASY (GTFS) · Hellenic Train (railway.gov.gr). Map: OpenFreeMap, © OpenStreetMap contributors. Address search: Photon (komoot), © OpenStreetMap contributors.';
+
+  @override
+  String get aboutFeedbackTitle => 'Feedback or a problem?';
+
+  @override
+  String get aboutFeedbackBody =>
+      'What didn’t work, what did you like, what would you want it to have?';
+
+  @override
+  String get aboutFeedbackHint =>
+      'e.g. at the Piraeus stop the 040 showed 3′ but came in 10′';
+
+  @override
+  String get aboutFeedbackLabel => 'Your feedback';
+
+  @override
+  String get aboutFeedbackAttach => 'Add a screenshot';
+
+  @override
+  String get aboutFeedbackImage => 'Image attached';
+
+  @override
+  String get aboutFeedbackImageRemove => 'Remove the image';
+
+  @override
+  String get aboutFeedbackImageError =>
+      'The image could not be read. Try another one.';
+
+  @override
+  String get aboutFeedbackImageTooBig =>
+      'The image is too large. Try another one.';
+
+  @override
+  String get aboutFeedbackSend => 'Send';
+
+  @override
+  String get aboutFeedbackSending => 'Sending…';
+
+  @override
+  String get aboutFeedbackFailed =>
+      'Not sent. Check the connection and try again in a moment.';
+
+  @override
+  String get aboutFeedbackBusy =>
+      'Too many messages right now. Try again in a minute.';
+
+  @override
+  String get aboutFeedbackBadImage =>
+      'The image was not accepted. Remove it or try another one.';
+
+  @override
+  String get aboutFeedbackPrivacy =>
+      'No name or email is sent. The city and screen, the version, the device and the app’s last requests and errors go with it, so we can find the problem. And the image, if you add one.';
+
+  @override
+  String get aboutFeedbackWhatIsSent => 'What is sent';
+
+  @override
+  String get aboutFeedbackThanks => 'Thank you, we got it!';
+
+  @override
+  String get aboutFeedbackFollowAsk => 'Want to hear the app’s news?';
+
+  @override
+  String get aboutFeedbackFollow => 'Follow @twiceuponatimes';
+
+  @override
+  String get aboutFeedbackAgain => 'Send another';
+
+  @override
+  String get aboutWhatsNew => 'What’s new';
+
+  @override
+  String get aboutWhatsNewLoading => 'Loading…';
+
+  @override
+  String get aboutWhatsNewFailed => 'They did not load.';
+
+  @override
+  String get aboutWhatsNewOnGitHub => 'See them on GitHub ›';
+
+  @override
+  String get aboutWhatsNewEmpty => 'No releases yet.';
+
+  @override
+  String get aboutWhatsNewAll => 'All releases ›';
+
+  @override
+  String aboutDate(int day, String month) {
+    return '$day $month';
+  }
 
   @override
   String get settingsTheme => 'Theme';

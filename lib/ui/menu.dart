@@ -13,6 +13,7 @@ import '../core/models.dart';
 import '../core/nearby.dart';
 import '../data/store.dart';
 import '../l10n/l10n.dart';
+import 'about.dart';
 import 'map_sel.dart';
 import 'planner_screen.dart';
 import 'rules_screen.dart';
@@ -419,7 +420,6 @@ class _Widgets extends StatelessWidget {
 }
 
 List<(String, String, IconData)> _links(AppLocalizations l) => [
-      (l.menuLinkIdea, 'https://docs.google.com/forms/d/e/1FAIpQLSdBJSeu7xzH0ma5GWn7hIlcaaPPmOSTP9bD5D_NA-f1FhHyLQ/viewform', Icons.lightbulb_outline),
       (l.menuLinkWrongStop, 'https://github.com/angelospk/athens-transit-map/issues/new', Icons.wrong_location_outlined),
       (l.menuLinkAbout, 'https://angelospk.github.io/staseis-rt/', Icons.info_outline),
       (l.menuLinkWeb, 'https://bus.haroldpoi.dev', Icons.public),
@@ -428,9 +428,18 @@ List<(String, String, IconData)> _links(AppLocalizations l) => [
 // The site's legal pages (athens-transit-map: staseis.gr).
 const termsUrl = 'https://staseis.gr/terms/', privacyUrl = 'https://staseis.gr/privacy/';
 
-/// «Σχετικά»: the version, links, the terms, the privacy policy and the open-source licenses.
-class AboutScreen extends StatelessWidget {
-  const AboutScreen({super.key});
+/// «Σχετικά»: the version, the feedback form (about.dart), «Τι νέο», links, the terms, the privacy policy and the
+/// open-source licenses. One scrolling column: the form keeps its draft while the user scrolls.
+class AboutScreen extends StatefulWidget {
+  const AboutScreen({super.key, this.pickImage = pickScreenshot});
+  final PickImage pickImage;
+
+  @override
+  State<AboutScreen> createState() => _AboutScreenState();
+}
+
+class _AboutScreenState extends State<AboutScreen> {
+  final _info = PackageInfo.fromPlatform();
 
   @override
   Widget build(BuildContext context) {
@@ -442,38 +451,52 @@ class AboutScreen extends StatelessWidget {
           trailing: const Icon(Icons.open_in_new, size: 18),
           onTap: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
         );
+    Widget section(Widget child) => Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 8), child: child);
     return FutureBuilder<PackageInfo>(
-      future: PackageInfo.fromPlatform(),
+      future: _info,
       builder: (context, snap) {
         final v = snap.data == null ? null : '${snap.data!.version} (${snap.data!.buildNumber})';
-        return ListView(padding: const EdgeInsets.fromLTRB(8, 8, 8, 24), children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(l.appName, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 2),
-              Text(v == null ? ' ' : l.menuVersion(v), style: TextStyle(fontSize: 14, color: t.muted)),
-            ]),
-          ),
-          for (final (label, url, icon) in _links(l)) link(label, url, icon),
-          Divider(color: t.rule),
-          link(l.menuTerms, termsUrl, Icons.description_outlined),
-          link(l.menuPrivacy, privacyUrl, Icons.lock_outline),
-          ListTile(
-            leading: const Icon(Icons.code),
-            title: Text(l.menuLicenses),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => showLicensePage(context: context, applicationName: l.appName, applicationVersion: v),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Text(
-                '${l.menuUnofficialNote}\n\n'
-                '${l.menuDataSources}\n\n'
-                '© 2026 Άγγελος Παπαμιχαήλ & Antonios Freris',
-                style: TextStyle(fontSize: 12, color: t.muted)),
-          ),
-        ]);
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 24),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(l.appName, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 2),
+                Text(v == null ? ' ' : l.menuVersion(v), style: TextStyle(fontSize: 14, color: t.muted)),
+              ]),
+            ),
+            section(Material(
+              color: t.card, // a Material, not a coloured box: «Τι στέλνεται» draws its ink on it
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: t.rule)),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+                child: FeedbackForm(version: v ?? '', pickImage: widget.pickImage),
+              ),
+            )),
+            section(const WhatsNew()),
+            Divider(color: t.rule),
+            for (final (label, url, icon) in _links(l)) link(label, url, icon),
+            Divider(color: t.rule),
+            link(l.menuTerms, termsUrl, Icons.description_outlined),
+            link(l.menuPrivacy, privacyUrl, Icons.lock_outline),
+            ListTile(
+              leading: const Icon(Icons.code),
+              title: Text(l.menuLicenses),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => showLicensePage(context: context, applicationName: l.appName, applicationVersion: v),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                  '${l.menuUnofficialNote}\n\n'
+                  '${l.menuDataSources}\n\n'
+                  '© 2026 Άγγελος Παπαμιχαήλ & Antonios Freris',
+                  style: TextStyle(fontSize: 12, color: t.muted)),
+            ),
+          ]),
+        );
       },
     );
   }

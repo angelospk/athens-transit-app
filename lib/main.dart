@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/material.dart';
 import 'l10n/l10n.dart';
@@ -11,6 +12,7 @@ import 'core/city.dart';
 import 'core/names.dart';
 import 'core/nearby.dart';
 import 'data/api.dart';
+import 'data/diag.dart';
 import 'data/live.dart';
 import 'data/offline_map.dart';
 import 'data/offline_pack.dart';
@@ -25,12 +27,27 @@ import 'ui/widgets.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  recordErrors();
   await loadAccents(); // stop and line names with their accents from the first frame
   final prefs = await SharedPreferences.getInstance();
   final store = AppStore(prefs, city: cityOf(prefs));
   await AlertService.init(store, onOpen: (o) => openBus(store, o));
   showWelcome.value = needsWelcome(prefs);
   runApp(CityRoot(store: store, prefs: prefs));
+}
+
+// The app's errors go to the feedback's log (diag.dart) too; the handlers before keep working.
+void recordErrors() {
+  final flutter = FlutterError.onError;
+  FlutterError.onError = (d) {
+    diag.error(d.exceptionAsString());
+    flutter?.call(d);
+  };
+  final platform = PlatformDispatcher.instance.onError;
+  PlatformDispatcher.instance.onError = (e, s) {
+    diag.error(e);
+    return platform?.call(e, s) ?? false;
+  };
 }
 
 // One Api per city, kept: a tapped notification may come from a city that is not open.

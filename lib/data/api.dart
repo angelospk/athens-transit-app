@@ -21,6 +21,9 @@ import '../core/plan_retry.dart' show PlanTry;
 import '../core/rail.dart';
 import '../core/stats.dart';
 import 'cache.dart';
+import 'diag.dart';
+import 'feedback.dart';
+import 'releases.dart';
 
 // The three URLs Athens uses stay where the other code imports them from: city.dart holds them.
 export '../core/city.dart' show apiBase, staticBase, tripsUrl;
@@ -31,10 +34,6 @@ const statsBase = 'https://raw.githubusercontent.com/angelospk/staseis-rt/stats/
 // v1/<city id> (Thessaloniki, and the citybus.gr cities by slug: v1/patras).
 String statsBaseOf(City c) => c == City.athens ? statsBase : '$statsBase/${c.id}';
 const railUrl = 'https://railway.gov.gr/api/public'; // suburban rail boards (docs/research/rail-data.md)
-// The web's feedback endpoint (athens-transit-map docs/feedback/Code.gs: a Google Apps Script that writes a
-// Sheet row). Public: the web's bundle carries it too. App reports come without the web's bot check.
-const feedbackUrl =
-    'https://script.google.com/macros/s/AKfycbzZH84suueqVGCinNzSDdd8oCplE2_w3jH8xkXB2GZ21TgS6U1tvQll0qmXFzdl2GezWw/exec';
 const municipalUrl = '$apiBase/v2/municipal'; // «Δημοτικά»: municipal routes and stops (OSM, ODbL)
 const muniTimesUrl = 'https://staseis.gr/municipal-times.json'; // the timetables the web checked, built with it
 typedef MuniData = ({Municipal data, List<MuniCard> cards});
@@ -60,7 +59,7 @@ class ApiError implements Exception {
 
 class Api {
   Api({http.Client? client, DiskCache? cache, this.city = City.athens, this.tileTtlMs = 10000, int Function()? clockMs})
-      : _client = client ?? http.Client(),
+      : _client = DiagClient(client ?? http.Client()), // every request in the feedback's log (diag.dart)
         _cache = cache ?? DiskCache(),
         _clockMs = clockMs ?? (() => DateTime.now().millisecondsSinceEpoch);
 
@@ -84,20 +83,18 @@ class Api {
   // «101» (as Athens's «040»), so the prefix is cut once, where the file comes in.
   Object? _own(Object? j) => city.code == null ? j : stripLinePrefix(j, '${city.code}:');
 
-  /// Feedback to the web's Apps Script. It answers a POST with a redirect to its reply (Dart does not follow
-  /// it for a POST): the reply must say {ok: true}. false on any failure.
-  Future<bool> sendFeedback({required String text, required String version, required String page, required String ua}) async {
-    try {
-      final body = jsonEncode({'text': text.trim(), 'version': version, 'page': page, 'ua': ua});
-      var r = await _client.post(Uri.parse(feedbackUrl), headers: {..._ua, 'content-type': 'text/plain'}, body: body).timeout(const Duration(seconds: 20));
-      final loc = r.headers['location'];
-      if (r.statusCode >= 300 && r.statusCode < 400 && loc != null) {
-        r = await _client.get(Uri.parse(loc), headers: _ua).timeout(const Duration(seconds: 20));
-      }
-      return r.statusCode == 200 && (jsonDecode(r.body) as Map?)?['ok'] == true;
-    } catch (_) {
-      return false;
-    }
+  /// A stop report to the web's Apps Script (feedback.dart): true only when it answered {ok: true}.
+  Future<bool> sendFeedback({required String text, required String version, required String page, required String ua}) async =>
+      (await sendReport(feedbackPayload(text: text, version: version, page: page, ua: ua))).ok;
+
+  /// Feedback from «Σχετικά» (feedback.dart).
+  Future<FeedbackResult> sendReport(Map<String, Object?> payload) => postFeedback(_client, payload, headers: _ua);
+
+  /// «Τι νέο»: the app's GitHub Releases, newest first (releases.dart).
+  Future<List<Release>> releases() async {
+    final r = await _client.get(Uri.parse(releasesUrl), headers: {..._ua, 'accept': 'application/vnd.github+json'}).timeout(const Duration(seconds: 15));
+    if (r.statusCode != 200) throw ApiError(r.statusCode, releasesUrl);
+    return parseReleases(jsonDecode(utf8.decode(r.bodyBytes)));
   }
 
   /// false while the network is down: the last request could not connect. Any answer sets it back.
@@ -112,6 +109,7 @@ class Api {
       rethrow;
     } on TimeoutException {
       net.value = false;
+      diag.error('timeout ${diagWhere(Uri.parse(url))}'); // the client never saw it end
       rethrow;
     } on http.ClientException {
       net.value = false;

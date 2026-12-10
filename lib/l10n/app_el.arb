@@ -1841,7 +1841,6 @@
     "description": "The name of a home-screen widget."
   },
   "menuWidgetHomeBody": "Τα τελευταία λεωφορεία για το σπίτι σήμερα. Γεμίζει όταν ανοίξεις την εφαρμογή μακριά από το σπίτι.",
-  "menuLinkIdea": "Πρότεινε μια ιδέα",
   "menuLinkWrongStop": "Λάθος θέση στάσης; Πες μας",
   "menuLinkAbout": "Σχετικά · δεδομένα · ανοιχτό API",
   "menuLinkWeb": "Ο χάρτης στο web",
@@ -1861,6 +1860,44 @@
   "menuPrivacy": "Πολιτική απορρήτου",
   "menuLicenses": "Άδειες ανοιχτού κώδικα",
   "menuDataSources": "Πηγές δεδομένων: ΟΑΣΑ (GTFS, άδεια CC BY-NC, και δημόσια δεδομένα telematics) · ΟΑΣΘ (δημόσια δεδομένα, data.gov.gr) · ΣΤΑΣΥ (GTFS) · Hellenic Train (railway.gov.gr). Χάρτης: OpenFreeMap, © OpenStreetMap contributors. Αναζήτηση διευθύνσεων: Photon (komoot), © OpenStreetMap contributors.",
+  "aboutFeedbackTitle": "Γνώμη ή πρόβλημα;",
+  "aboutFeedbackBody": "Τι δεν δούλεψε, τι σου άρεσε, τι θα ήθελες να έχει;",
+  "aboutFeedbackHint": "π.χ. στη στάση Πειραιάς το 040 έδειχνε 3′ αλλά ήρθε σε 10′",
+  "aboutFeedbackLabel": "Η γνώμη σου",
+  "aboutFeedbackAttach": "Πρόσθεσε screenshot",
+  "aboutFeedbackImage": "Εικόνα μαζί",
+  "aboutFeedbackImageRemove": "Αφαίρεση εικόνας",
+  "aboutFeedbackImageError": "Η εικόνα δεν διαβάστηκε. Δοκίμασε άλλη.",
+  "aboutFeedbackImageTooBig": "Η εικόνα είναι πολύ μεγάλη. Δοκίμασε άλλη.",
+  "aboutFeedbackSend": "Αποστολή",
+  "aboutFeedbackSending": "Αποστολή…",
+  "aboutFeedbackFailed": "Δεν στάλθηκε. Έλεγξε τη σύνδεση και ξαναδοκίμασε σε λίγο.",
+  "aboutFeedbackBusy": "Πολλά μηνύματα αυτή τη στιγμή. Ξαναδοκίμασε σε ένα λεπτό.",
+  "aboutFeedbackBadImage": "Η εικόνα δεν έγινε δεκτή. Αφαίρεσέ την ή δοκίμασε άλλη.",
+  "aboutFeedbackPrivacy": "Δεν στέλνεται όνομα ή email. Μαζί πάνε αυτόματα η πόλη και η οθόνη, η έκδοση, η συσκευή και τα τελευταία αιτήματα και σφάλματα της εφαρμογής, για να βρούμε το πρόβλημα. Και η εικόνα, αν βάλεις.",
+  "aboutFeedbackWhatIsSent": "Τι στέλνεται",
+  "aboutFeedbackThanks": "Ευχαριστούμε, το πήραμε!",
+  "aboutFeedbackFollowAsk": "Θες να μαθαίνεις τα νέα της εφαρμογής;",
+  "aboutFeedbackFollow": "Ακολούθησε το @twiceuponatimes",
+  "aboutFeedbackAgain": "Στείλε κι άλλο",
+  "aboutWhatsNew": "Τι νέο",
+  "aboutWhatsNewLoading": "Φόρτωση…",
+  "aboutWhatsNewFailed": "Δεν φορτώθηκαν.",
+  "aboutWhatsNewOnGitHub": "Δες τες στο GitHub ›",
+  "aboutWhatsNewEmpty": "Καμία έκδοση ακόμα.",
+  "aboutWhatsNewAll": "Όλες οι εκδόσεις ›",
+  "aboutDate": "{day} {month}",
+  "@aboutDate": {
+    "description": "A release's date in «Τι νέο»: «10 Δεκεμβρίου», “10 December” (month: statsMonthName).",
+    "placeholders": {
+      "day": {
+        "type": "int"
+      },
+      "month": {
+        "type": "String"
+      }
+    }
+  },
   "settingsTheme": "Θέμα",
   "settingsThemeSystem": "Σύστημα",
   "@settingsThemeSystem": {

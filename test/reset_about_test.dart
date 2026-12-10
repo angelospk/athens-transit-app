@@ -12,6 +12,8 @@ import 'package:athens_transit/ui/welcome.dart';
 import 'package:athens_transit/ui/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -64,11 +66,20 @@ void main() {
 
   testWidgets('«Σχετικά»: the version, the licenses, the terms and the privacy policy', (t) async {
     PackageInfo.setMockInitialValues(appName: 'Στάσεις', packageName: 'gr.staseis.app', version: '0.3.0', buildNumber: '9', buildSignature: '');
-    await t.pumpWidget(MaterialApp(theme: buildTheme(Brightness.light), home: const Scaffold(body: AboutScreen())));
+    SharedPreferences.setMockInitialValues({});
+    final api = Api(client: MockClient((_) async => http.Response('[]', 200)), cache: DiskCache(dir: Directory.systemTemp.createTempSync()));
+    await t.pumpWidget(Deps(
+      store: AppStore(await SharedPreferences.getInstance()),
+      live: LiveHub(api),
+      api: api,
+      child: MaterialApp(theme: buildTheme(Brightness.light), home: const Scaffold(body: AboutScreen())),
+    ));
     await t.pumpAndSettle();
     expect(find.text('Έκδοση 0.3.0 (9)'), findsOneWidget);
     expect(find.text('Όροι χρήσης'), findsOneWidget);
     expect(find.text('Πολιτική απορρήτου'), findsOneWidget);
+    await t.ensureVisible(find.text('Άδειες ανοιχτού κώδικα'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Άδειες ανοιχτού κώδικα'));
     await t.pumpAndSettle();
     expect(find.byType(LicensePage), findsOneWidget);

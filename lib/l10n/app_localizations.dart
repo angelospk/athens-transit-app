@@ -3031,12 +3031,6 @@ abstract class AppLocalizations {
   /// **'Τα τελευταία λεωφορεία για το σπίτι σήμερα. Γεμίζει όταν ανοίξεις την εφαρμογή μακριά από το σπίτι.'**
   String get menuWidgetHomeBody;
 
-  /// No description provided for @menuLinkIdea.
-  ///
-  /// In el, this message translates to:
-  /// **'Πρότεινε μια ιδέα'**
-  String get menuLinkIdea;
-
   /// No description provided for @menuLinkWrongStop.
   ///
   /// In el, this message translates to:
@@ -3090,6 +3084,168 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Πηγές δεδομένων: ΟΑΣΑ (GTFS, άδεια CC BY-NC, και δημόσια δεδομένα telematics) · ΟΑΣΘ (δημόσια δεδομένα, data.gov.gr) · ΣΤΑΣΥ (GTFS) · Hellenic Train (railway.gov.gr). Χάρτης: OpenFreeMap, © OpenStreetMap contributors. Αναζήτηση διευθύνσεων: Photon (komoot), © OpenStreetMap contributors.'**
   String get menuDataSources;
+
+  /// No description provided for @aboutFeedbackTitle.
+  ///
+  /// In el, this message translates to:
+  /// **'Γνώμη ή πρόβλημα;'**
+  String get aboutFeedbackTitle;
+
+  /// No description provided for @aboutFeedbackBody.
+  ///
+  /// In el, this message translates to:
+  /// **'Τι δεν δούλεψε, τι σου άρεσε, τι θα ήθελες να έχει;'**
+  String get aboutFeedbackBody;
+
+  /// No description provided for @aboutFeedbackHint.
+  ///
+  /// In el, this message translates to:
+  /// **'π.χ. στη στάση Πειραιάς το 040 έδειχνε 3′ αλλά ήρθε σε 10′'**
+  String get aboutFeedbackHint;
+
+  /// No description provided for @aboutFeedbackLabel.
+  ///
+  /// In el, this message translates to:
+  /// **'Η γνώμη σου'**
+  String get aboutFeedbackLabel;
+
+  /// No description provided for @aboutFeedbackAttach.
+  ///
+  /// In el, this message translates to:
+  /// **'Πρόσθεσε screenshot'**
+  String get aboutFeedbackAttach;
+
+  /// No description provided for @aboutFeedbackImage.
+  ///
+  /// In el, this message translates to:
+  /// **'Εικόνα μαζί'**
+  String get aboutFeedbackImage;
+
+  /// No description provided for @aboutFeedbackImageRemove.
+  ///
+  /// In el, this message translates to:
+  /// **'Αφαίρεση εικόνας'**
+  String get aboutFeedbackImageRemove;
+
+  /// No description provided for @aboutFeedbackImageError.
+  ///
+  /// In el, this message translates to:
+  /// **'Η εικόνα δεν διαβάστηκε. Δοκίμασε άλλη.'**
+  String get aboutFeedbackImageError;
+
+  /// No description provided for @aboutFeedbackImageTooBig.
+  ///
+  /// In el, this message translates to:
+  /// **'Η εικόνα είναι πολύ μεγάλη. Δοκίμασε άλλη.'**
+  String get aboutFeedbackImageTooBig;
+
+  /// No description provided for @aboutFeedbackSend.
+  ///
+  /// In el, this message translates to:
+  /// **'Αποστολή'**
+  String get aboutFeedbackSend;
+
+  /// No description provided for @aboutFeedbackSending.
+  ///
+  /// In el, this message translates to:
+  /// **'Αποστολή…'**
+  String get aboutFeedbackSending;
+
+  /// No description provided for @aboutFeedbackFailed.
+  ///
+  /// In el, this message translates to:
+  /// **'Δεν στάλθηκε. Έλεγξε τη σύνδεση και ξαναδοκίμασε σε λίγο.'**
+  String get aboutFeedbackFailed;
+
+  /// No description provided for @aboutFeedbackBusy.
+  ///
+  /// In el, this message translates to:
+  /// **'Πολλά μηνύματα αυτή τη στιγμή. Ξαναδοκίμασε σε ένα λεπτό.'**
+  String get aboutFeedbackBusy;
+
+  /// No description provided for @aboutFeedbackBadImage.
+  ///
+  /// In el, this message translates to:
+  /// **'Η εικόνα δεν έγινε δεκτή. Αφαίρεσέ την ή δοκίμασε άλλη.'**
+  String get aboutFeedbackBadImage;
+
+  /// No description provided for @aboutFeedbackPrivacy.
+  ///
+  /// In el, this message translates to:
+  /// **'Δεν στέλνεται όνομα ή email. Μαζί πάνε αυτόματα η πόλη και η οθόνη, η έκδοση, η συσκευή και τα τελευταία αιτήματα και σφάλματα της εφαρμογής, για να βρούμε το πρόβλημα. Και η εικόνα, αν βάλεις.'**
+  String get aboutFeedbackPrivacy;
+
+  /// No description provided for @aboutFeedbackWhatIsSent.
+  ///
+  /// In el, this message translates to:
+  /// **'Τι στέλνεται'**
+  String get aboutFeedbackWhatIsSent;
+
+  /// No description provided for @aboutFeedbackThanks.
+  ///
+  /// In el, this message translates to:
+  /// **'Ευχαριστούμε, το πήραμε!'**
+  String get aboutFeedbackThanks;
+
+  /// No description provided for @aboutFeedbackFollowAsk.
+  ///
+  /// In el, this message translates to:
+  /// **'Θες να μαθαίνεις τα νέα της εφαρμογής;'**
+  String get aboutFeedbackFollowAsk;
+
+  /// No description provided for @aboutFeedbackFollow.
+  ///
+  /// In el, this message translates to:
+  /// **'Ακολούθησε το @twiceuponatimes'**
+  String get aboutFeedbackFollow;
+
+  /// No description provided for @aboutFeedbackAgain.
+  ///
+  /// In el, this message translates to:
+  /// **'Στείλε κι άλλο'**
+  String get aboutFeedbackAgain;
+
+  /// No description provided for @aboutWhatsNew.
+  ///
+  /// In el, this message translates to:
+  /// **'Τι νέο'**
+  String get aboutWhatsNew;
+
+  /// No description provided for @aboutWhatsNewLoading.
+  ///
+  /// In el, this message translates to:
+  /// **'Φόρτωση…'**
+  String get aboutWhatsNewLoading;
+
+  /// No description provided for @aboutWhatsNewFailed.
+  ///
+  /// In el, this message translates to:
+  /// **'Δεν φορτώθηκαν.'**
+  String get aboutWhatsNewFailed;
+
+  /// No description provided for @aboutWhatsNewOnGitHub.
+  ///
+  /// In el, this message translates to:
+  /// **'Δες τες στο GitHub ›'**
+  String get aboutWhatsNewOnGitHub;
+
+  /// No description provided for @aboutWhatsNewEmpty.
+  ///
+  /// In el, this message translates to:
+  /// **'Καμία έκδοση ακόμα.'**
+  String get aboutWhatsNewEmpty;
+
+  /// No description provided for @aboutWhatsNewAll.
+  ///
+  /// In el, this message translates to:
+  /// **'Όλες οι εκδόσεις ›'**
+  String get aboutWhatsNewAll;
+
+  /// A release's date in «Τι νέο»: «10 Δεκεμβρίου», “10 December” (month: statsMonthName).
+  ///
+  /// In el, this message translates to:
+  /// **'{day} {month}'**
+  String aboutDate(int day, String month);
 
   /// No description provided for @settingsTheme.
   ///

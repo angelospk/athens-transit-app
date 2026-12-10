@@ -39,6 +39,8 @@
 	<true/>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Για να βλέπεις τις στάσεις κοντά σου και πόσο περπατάς ως τη στάση σου, και για να σου πει πότε να κατέβεις όταν ακολουθείς μια διαδρομή, και με κλειδωμένη οθόνη. Η θέση σου μένει στο κινητό.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Για να βάλεις ένα screenshot στη γνώμη σου στα «Σχετικά». Στέλνεται μόνο η εικόνα που διαλέγεις.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>UIBackgroundModes</key>

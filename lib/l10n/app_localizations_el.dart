@@ -1897,9 +1897,6 @@ class AppLocalizationsEl extends AppLocalizations {
       'Τα τελευταία λεωφορεία για το σπίτι σήμερα. Γεμίζει όταν ανοίξεις την εφαρμογή μακριά από το σπίτι.';
 
   @override
-  String get menuLinkIdea => 'Πρότεινε μια ιδέα';
-
-  @override
   String get menuLinkWrongStop => 'Λάθος θέση στάσης; Πες μας';
 
   @override
@@ -1929,6 +1926,97 @@ class AppLocalizationsEl extends AppLocalizations {
   @override
   String get menuDataSources =>
       'Πηγές δεδομένων: ΟΑΣΑ (GTFS, άδεια CC BY-NC, και δημόσια δεδομένα telematics) · ΟΑΣΘ (δημόσια δεδομένα, data.gov.gr) · ΣΤΑΣΥ (GTFS) · Hellenic Train (railway.gov.gr). Χάρτης: OpenFreeMap, © OpenStreetMap contributors. Αναζήτηση διευθύνσεων: Photon (komoot), © OpenStreetMap contributors.';
+
+  @override
+  String get aboutFeedbackTitle => 'Γνώμη ή πρόβλημα;';
+
+  @override
+  String get aboutFeedbackBody =>
+      'Τι δεν δούλεψε, τι σου άρεσε, τι θα ήθελες να έχει;';
+
+  @override
+  String get aboutFeedbackHint =>
+      'π.χ. στη στάση Πειραιάς το 040 έδειχνε 3′ αλλά ήρθε σε 10′';
+
+  @override
+  String get aboutFeedbackLabel => 'Η γνώμη σου';
+
+  @override
+  String get aboutFeedbackAttach => 'Πρόσθεσε screenshot';
+
+  @override
+  String get aboutFeedbackImage => 'Εικόνα μαζί';
+
+  @override
+  String get aboutFeedbackImageRemove => 'Αφαίρεση εικόνας';
+
+  @override
+  String get aboutFeedbackImageError =>
+      'Η εικόνα δεν διαβάστηκε. Δοκίμασε άλλη.';
+
+  @override
+  String get aboutFeedbackImageTooBig =>
+      'Η εικόνα είναι πολύ μεγάλη. Δοκίμασε άλλη.';
+
+  @override
+  String get aboutFeedbackSend => 'Αποστολή';
+
+  @override
+  String get aboutFeedbackSending => 'Αποστολή…';
+
+  @override
+  String get aboutFeedbackFailed =>
+      'Δεν στάλθηκε. Έλεγξε τη σύνδεση και ξαναδοκίμασε σε λίγο.';
+
+  @override
+  String get aboutFeedbackBusy =>
+      'Πολλά μηνύματα αυτή τη στιγμή. Ξαναδοκίμασε σε ένα λεπτό.';
+
+  @override
+  String get aboutFeedbackBadImage =>
+      'Η εικόνα δεν έγινε δεκτή. Αφαίρεσέ την ή δοκίμασε άλλη.';
+
+  @override
+  String get aboutFeedbackPrivacy =>
+      'Δεν στέλνεται όνομα ή email. Μαζί πάνε αυτόματα η πόλη και η οθόνη, η έκδοση, η συσκευή και τα τελευταία αιτήματα και σφάλματα της εφαρμογής, για να βρούμε το πρόβλημα. Και η εικόνα, αν βάλεις.';
+
+  @override
+  String get aboutFeedbackWhatIsSent => 'Τι στέλνεται';
+
+  @override
+  String get aboutFeedbackThanks => 'Ευχαριστούμε, το πήραμε!';
+
+  @override
+  String get aboutFeedbackFollowAsk => 'Θες να μαθαίνεις τα νέα της εφαρμογής;';
+
+  @override
+  String get aboutFeedbackFollow => 'Ακολούθησε το @twiceuponatimes';
+
+  @override
+  String get aboutFeedbackAgain => 'Στείλε κι άλλο';
+
+  @override
+  String get aboutWhatsNew => 'Τι νέο';
+
+  @override
+  String get aboutWhatsNewLoading => 'Φόρτωση…';
+
+  @override
+  String get aboutWhatsNewFailed => 'Δεν φορτώθηκαν.';
+
+  @override
+  String get aboutWhatsNewOnGitHub => 'Δες τες στο GitHub ›';
+
+  @override
+  String get aboutWhatsNewEmpty => 'Καμία έκδοση ακόμα.';
+
+  @override
+  String get aboutWhatsNewAll => 'Όλες οι εκδόσεις ›';
+
+  @override
+  String aboutDate(int day, String month) {
+    return '$day $month';
+  }
 
   @override
   String get settingsTheme => 'Θέμα';

@@ -1,3 +1,4 @@
 /* English. */
 "CFBundleDisplayName" = "Staseis";
 "NSLocationWhenInUseUsageDescription" = "To show the stops near you and the walk to your stop, and to tell you when to get off on a trip you follow, also with the screen locked. Your location stays on your phone.";
+"NSPhotoLibraryUsageDescription" = "To add a screenshot to your feedback in “About”. Only the image you pick is sent.";

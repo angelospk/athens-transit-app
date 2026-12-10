@@ -1,3 +1,4 @@
 /* Greek: the default language. */
 "CFBundleDisplayName" = "Στάσεις";
 "NSLocationWhenInUseUsageDescription" = "Για να βλέπεις τις στάσεις κοντά σου και πόσο περπατάς ως τη στάση σου, και για να σου πει πότε να κατέβεις όταν ακολουθείς μια διαδρομή, και με κλειδωμένη οθόνη. Η θέση σου μένει στο κινητό.";
+"NSPhotoLibraryUsageDescription" = "Για να βάλεις ένα screenshot στη γνώμη σου στα «Σχετικά». Στέλνεται μόνο η εικόνα που διαλέγεις.";
