@@ -31,7 +31,7 @@ import live_card
     super.applicationWillTerminate(application)
   }
 
-  // #37: the device token for push.haroldpoi.dev (lib/background/ios_push.dart).
+  // #37: the device token for push.staseis.gr (lib/background/ios_push.dart).
   override func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
     apns.registered(deviceToken)
     super.application(application, didRegisterForRemoteNotificationsWithDeviceToken: deviceToken)

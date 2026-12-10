@@ -1,5 +1,5 @@
 // #37: stop alerts on an iPhone. iOS runs no code with the app suspended, so the phone cannot watch the bus
-// as the Android service does. The alert goes to the push server instead (push.haroldpoi.dev, the web's bot,
+// as the Android service does. The alert goes to the push server instead (push.staseis.gr, the web's bot,
 // staseis-map #82): the rule's link payload (core/tglink.dart), the city, the APNs device token and, when the
 // phone allows it, the push token of a Live Activity. The server watches the bus, sends each hit as a
 // notification (its "open" object is what a tap opens, as parseOpen reads it) and updates the Live Activity.
@@ -24,7 +24,7 @@ import '../l10n/l10n.dart';
 import '../ui/widgets.dart' show titleCase;
 
 /// The push server (overridable at build time: --dart-define=PUSH_URL=...).
-const pushUrl = String.fromEnvironment('PUSH_URL', defaultValue: 'https://push.haroldpoi.dev');
+const pushUrl = String.fromEnvironment('PUSH_URL', defaultValue: 'https://push.staseis.gr');
 
 const pushKey = 'ios_push_v1';
 const _gonePrefix = '~'; // a record kept only to delete it on the server (no rule has this id)

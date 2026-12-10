@@ -3,7 +3,7 @@
 // a normal ongoing notification with a progress bar. It replaces the notification with the same id, so
 // it can stand in for a foreground service's notification. On iOS 16.2+ it is a Live Activity (lock
 // screen and Dynamic Island, ios/StaseisLive); there the end button and taps are not wired yet.
-// iOS also has push Live Activities (startPush): one per stop alert, updated by push.haroldpoi.dev over
+// iOS also has push Live Activities (startPush): one per stop alert, updated by push.staseis.gr over
 // APNs, also with the app killed. show/end touch only the app's own (local) card, never those.
 
 import 'dart:io' show Platform;

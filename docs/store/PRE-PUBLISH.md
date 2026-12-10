@@ -30,7 +30,7 @@
 2. ~~Νέο `app-release.aab`~~ (και iOS unsigned build) χωρίς το λογότυπο — έγινε 2026-11-14 (0.3.0+9, δεν έχει
    ανέβει ακόμα πουθενά).
 3. **Logs διακομιστών: 14 ημέρες.** Η πολιτική το υπόσχεται. Ισχύει για τα access logs (IP, ώρα, URL) των
-   `transit.haroldpoi.dev`, `transit-thess.haroldpoi.dev`, `bus.haroldpoi.dev`, `push.haroldpoi.dev`
+   `transit.haroldpoi.dev`, `transit-thess.haroldpoi.dev`, `bus.haroldpoi.dev`, `push.staseis.gr`
    (reverse proxy / web server / εφαρμογή). Ρύθμισε rotation με διαγραφή μετά τις 14 μέρες.
 4. **Αναφορές «Λάθος θέση;»: το πολύ 12 μήνες** στο Google Sheet. Σβήσε (ή κράτα χωρίς τον τυχαίο κωδικό)
    ό,τι είναι παλιότερο. Αιτήματα διαγραφής: μέσα σε 30 μέρες.

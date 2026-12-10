@@ -1,7 +1,7 @@
 // The bot's alert payload (web src/lib/tglink.ts, ported as is): which lines, variants and boarding stops to
 // watch, in at most 64 characters of [0-9a-z]. Indexes refer to the city's trip index (trips.json), whose
 // version the payload carries: the bot refuses a payload made from other data. The iPhone sends it to
-// push.haroldpoi.dev (background/ios_push.dart), which watches the alert and pushes each hit.
+// push.staseis.gr (background/ios_push.dart), which watches the alert and pushes each hit.
 //
 //   "1" · version (3, base36 days since 2020-01-01) · n (1) · entries of 5:
 //   line (2, index in the sorted line ids) · variant (1, index in the line's sorted variant ids) · i (2)

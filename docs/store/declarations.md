@@ -120,7 +120,7 @@ background location: δεν ζητάμε `ACCESS_BACKGROUND_LOCATION` (δες `a
   - **Other User Content**: και η στάση, οι γραμμές και οι ώρες μιας ειδοποίησης στο iPhone (#37).
   Ταιριάζει με το `ios/Runner/PrivacyInfo.xcprivacy`.
 - Ειδοποιήσεις στο iPhone (#37): στο iPhone, το device token της συσκευής, η στάση, οι γραμμές και οι ώρες
-  πηγαίνουν στο `push.haroldpoi.dev` και σβήνονται όταν τελειώσει η ειδοποίηση. Η ίδια πρόταση μπαίνει
+  πηγαίνουν στο `push.staseis.gr` και σβήνονται όταν τελειώσει η ειδοποίηση. Η ίδια πρόταση μπαίνει
   στην πολιτική απορρήτου (`privacy-policy.md`) και στο https://staseis.gr/privacy/.
 - Τίποτα άλλο. Precise Location: **Not collected** (το ακριβές GPS δεν φεύγει από τη συσκευή· το
   σημείο της αναφοράς είναι η θέση της στάσης).

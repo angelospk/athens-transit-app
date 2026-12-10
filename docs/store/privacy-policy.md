@@ -32,7 +32,7 @@
 - **Το κείμενο της αναζήτησης διευθύνσεων** πηγαίνει στο Photon (`photon.komoot.io`, δεδομένα OpenStreetMap), για να βρεθεί η διεύθυνση. Η θέση σου δεν στέλνεται.
 - **Ο χάρτης** φορτώνει από το OpenFreeMap (`tiles.openfreemap.org`) πλακίδια για την περιοχή που βλέπεις.
 - **Οι οδηγίες περπατήματος** ως μια στάση ανοίγουν την εφαρμογή χαρτών του κινητού (Google Maps ή Apple Maps) με τη θέση της στάσης. Μετά ισχύει η πολιτική της εφαρμογής χαρτών.
-- **Ειδοποιήσεις στο iPhone**: στο iPhone, το αναγνωριστικό push της συσκευής (device token της Apple), η στάση, οι γραμμές και οι ώρες της ειδοποίησης πηγαίνουν στο `push.haroldpoi.dev`, που παρακολουθεί το λεωφορείο και στέλνει την ειδοποίηση μέσω της Apple. Σβήνονται όταν τελειώσει η ειδοποίηση ή όταν τη σβήσεις.
+- **Ειδοποιήσεις στο iPhone**: στο iPhone, το αναγνωριστικό push της συσκευής (device token της Apple), η στάση, οι γραμμές και οι ώρες της ειδοποίησης πηγαίνουν στο `push.staseis.gr`, που παρακολουθεί το λεωφορείο και στέλνει την ειδοποίηση μέσω της Apple. Σβήνονται όταν τελειώσει η ειδοποίηση ή όταν τη σβήσεις.
 
 ## «Λάθος θέση στάσης;»
 
@@ -44,7 +44,7 @@
 
 Μια λειτουργία του web στέλνει δεδομένα, και μόνο όταν τη χρησιμοποιήσεις:
 
-- **Ειδοποίηση στον browser**: η διεύθυνση push του browser σου και η στάση, η γραμμή και το λεωφορείο της ειδοποίησης πηγαίνουν στο `push.haroldpoi.dev`. Σβήνονται όταν τελειώσει η ειδοποίηση ή όταν την ακυρώσεις.
+- **Ειδοποίηση στον browser**: η διεύθυνση push του browser σου και η στάση, η γραμμή και το λεωφορείο της ειδοποίησης πηγαίνουν στο `push.staseis.gr`. Σβήνονται όταν τελειώσει η ειδοποίηση ή όταν την ακυρώσεις.
 
 ## Το bot στο Telegram
 
@@ -118,9 +118,9 @@ Staseis is a project of two individuals, not a company: **Angelos Papamichail** 
 - **Address search text** goes to Photon (`photon.komoot.io`, OpenStreetMap data), without your location.
 - **Map tiles** for the area you view load from OpenFreeMap (`tiles.openfreemap.org`).
 - **Walking directions** to a stop open your phone's map app (Google Maps or Apple Maps) with the stop's position. After that, the map app's privacy policy applies.
-- **Alerts on iPhone**: on iPhone, the device's push token (Apple's device token) and the alert's stop, lines and times go to `push.haroldpoi.dev`, which watches the bus and sends the alert through Apple. They are deleted when the alert ends or you delete it.
+- **Alerts on iPhone**: on iPhone, the device's push token (Apple's device token) and the alert's stop, lines and times go to `push.staseis.gr`, which watches the bus and sends the alert through Apple. They are deleted when the alert ends or you delete it.
 - **"Wrong stop position?"** (app and website), only if you send it: the map point where you placed the pin (not your location), the stop, a random code and the app and OS version (on the website, the browser and window size). The random 12-character code is created the first time you send a report. It is not the device or advertising ID, and only lets us count one phone's reports once. Reports go to a Google Sheet (via Google Apps Script), which we read to correct stop positions.
-- **Website**: visits are counted with Cloudflare Web Analytics (no cookies, no cross-site tracking, totals only). A browser alert sends your browser's push address and the alert's stop, line and bus to `push.haroldpoi.dev`; they are deleted when the alert ends or you cancel it.
+- **Website**: visits are counted with Cloudflare Web Analytics (no cookies, no cross-site tracking, totals only). A browser alert sends your browser's push address and the alert's stop, line and bus to `push.staseis.gr`; they are deleted when the alert ends or you cancel it.
 - **Telegram bot**, if you use it: it keeps the chat id and the alerts and stops you save there. `/stop` deletes the alerts; blocking the bot deletes everything.
 
 ## Why, and for how long

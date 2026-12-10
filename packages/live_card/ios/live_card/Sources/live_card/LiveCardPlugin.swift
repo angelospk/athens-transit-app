@@ -3,7 +3,7 @@
 // drive the app's own (local) card; takeEnded and takeOpen answer "not implemented", which the Dart side
 // reads as nothing ended and nothing to open.
 //
-// #37: a stop alert has its own push Live Activity ("startPush", "endPush"), which push.haroldpoi.dev
+// #37: a stop alert has its own push Live Activity ("startPush", "endPush"), which push.staseis.gr
 // updates over APNs with the app suspended or killed. Its attributes carry the rule id; a local card has
 // none. show/end and the swipe-kill never touch a push activity.
 //
