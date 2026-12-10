@@ -142,4 +142,14 @@ void main() {
     await t.pump();
     expect(find.text('Φύγε ${planClock(1600)}'), findsOneWidget);
   });
+
+  // 7C: at a phone's width the M2 of the first trip (3′ of 54′) is wider than its share of the axis, so «M2» fits,
+  // and nothing overflows.
+  testWidgets('the timeline on a narrow phone: no overflow, every trip still a bar', (t) async {
+    final r = _plan();
+    await _pump(t, SizedBox(width: 320, child: PlanTimeline(its: r.itineraries, r: r, onOpen: (_) {})));
+    expect(t.takeException(), isNull);
+    expect(find.byKey(const ValueKey('bar-0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('bar-1')), findsOneWidget);
+  });
 }

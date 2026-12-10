@@ -332,7 +332,17 @@ class _LinePanelState extends State<LinePanel> {
                   if (sub != null) Text(sub, style: TextStyle(fontSize: 13, color: t.muted)),
                 ]),
               ),
-              if (buses > 0) Text(tx.lineBusesOn(buses), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.ink)),
+              // The buses on it now: a small live pill at the row's end, one place for the eye in every row (2D).
+              if (buses > 0)
+                Container(
+                  padding: const EdgeInsets.fromLTRB(6, 3, 8, 3),
+                  decoration: BoxDecoration(color: sel ? t.ground : t.surface, borderRadius: BorderRadius.circular(Ds.rPill)),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Icons.directions_bus, size: 14, color: t.accent),
+                    const SizedBox(width: 4),
+                    Text(tx.lineBusesOn(buses), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: t.ink, fontFeatures: Ds.tabular)),
+                  ]),
+                ),
             ]),
           ),
         );
@@ -395,6 +405,7 @@ class _LinePanelState extends State<LinePanel> {
 
     final held = d.live.qualityOf(widget.line);
     final note = heldNote(held, DateTime.now().millisecondsSinceEpoch, tx);
+    final rail = _railColor(t);
     // The rider's stop: this line's next buses there (as the stop card counts them), for the plates and the bell.
     final arrivals = lineLive == null || mark < 0
         ? <Arrival>[]
@@ -422,14 +433,19 @@ class _LinePanelState extends State<LinePanel> {
       }
       int m(int s) => (s / 60).round() < 1 ? 1 : (s / 60).round();
       final late = delayNote(context, v.delayS);
-      final (String text, Color? color) = switch (q) {
-        VehicleQuality(bunched: true) => (tx.lineBunchedNext, levelText(context, q.level)),
-        VehicleQuality(basis: 'headway', gapS: final g?) when live && i > 0 =>
-          (q.level == QualityLevel.muchWorse ? tx.lineGapBig(m(g)) : tx.lineBehind(m(g)), levelText(context, q.level)),
-        _ when live && ph != null => (ph.text, levelText(context, q.level)),
-        _ when est != null => (tx.lineBehind(m(est)), null),
-        _ when late != null => (late.$1, late.$2),
-        _ => (tx.lineNextStop(titleCase(s.stops[v.nextStopId]?.name ?? '')), null),
+      // Two together: amber at least, also when the level itself is normal.
+      final amber = q != null && (q.level == QualityLevel.normal || q.level == QualityLevel.unknown) ? QualityLevel.worse : q?.level;
+      final (String text, Color? color, bool loud) = switch (q) {
+        VehicleQuality(bunched: true) => (tx.lineBunchedNext, levelText(context, amber!), true),
+        VehicleQuality(basis: 'headway', gapS: final g?) when live && i > 0 => q.level == QualityLevel.muchWorse
+            ? (tx.lineGapBig(m(g)), levelText(context, q.level), true)
+            : (tx.lineBehind(m(g)), levelText(context, q.level), false),
+        _ when live && ph != null => (ph.text, levelText(context, q.level), false),
+        // No levels, but the bus ahead left 15′ or more before it: the gap is the news.
+        _ when est != null && est >= _bigGapS => (tx.lineGapBig(m(est)), t.late, true),
+        _ when est != null => (tx.lineBehind(m(est)), null, false),
+        _ when late != null => (late.$1, late.$2, false),
+        _ => (tx.lineNextStop(titleCase(s.stops[v.nextStopId]?.name ?? '')), null, false),
       };
       final passed = mark >= 0 && k > mark;
       final toMe = mark >= 0 && !passed ? etaTo(v, order[mark]) : null;
@@ -437,29 +453,43 @@ class _LinePanelState extends State<LinePanel> {
         key: ValueKey('bus-${v.id}'),
         borderRadius: BorderRadius.circular(12),
         onTap: () => mapSel.value = BusSel(widget.line, v.id, at: (v.lat, v.lon), variant: v.variant),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Row(children: [
-            SizedBox(
-              width: 20,
-              child: Container(
-                width: 20,
-                height: 20,
-                decoration: BoxDecoration(color: live ? levelFill(q.level) : t.ink, shape: BoxShape.circle),
-                child: Icon(Icons.directions_bus, size: 13, color: live ? Colors.white : t.ground), // on the ink circle: the ground's colour
-              ),
+        // On the rail between the stop it passed and the next (2C's .bm): its live level's fill, a ring of the
+        // ground, a small shadow. A bus still at the first stop's side of the line sits off the rail's ends.
+        child: _railed(
+          t,
+          rail,
+          top: k > 0,
+          bottom: k > 0,
+          lead: Container(
+            key: ValueKey('bus-mark-${v.id}'),
+            width: 26,
+            height: 26,
+            decoration: BoxDecoration(
+              color: live ? levelFill(q.level) : levelFill(QualityLevel.unknown),
+              shape: BoxShape.circle,
+              border: Border.all(color: t.ground, width: 2.5),
+              boxShadow: const [BoxShadow(color: Color(0x4D000000), blurRadius: 3, offset: Offset(0, 1))],
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                text,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: passed ? t.muted : color ?? t.ink),
+            child: const Icon(Icons.directions_bus, size: 14, color: Colors.white),
+          ),
+          body: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Row(children: [
+              Expanded(
+                child: Text(
+                  text,
+                  maxLines: loud ? 2 : 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: loud ? FontWeight.w800 : FontWeight.w600,
+                    color: passed && !loud ? t.muted : color ?? t.ink,
+                  ),
+                ),
               ),
-            ),
-            if (toMe != null) EtaChip(mins(toMe), live: true),
-          ]),
+              if (toMe != null) Padding(padding: const EdgeInsets.only(left: 6), child: EtaChip(mins(toMe), live: true)),
+            ]),
+          ),
         ),
       );
     }
@@ -487,7 +517,7 @@ class _LinePanelState extends State<LinePanel> {
         if (r.stop case final k?) ...[
           for (final i in byStop[k] ?? const <int>[]) bus(i),
           if (s.stops[order[k]] case final st?)
-            _stopRow(t, st, first: k == 0, last: k == order.length - 1, mark: k == mark ? (yours ? tx.lineYourStop : tx.lineNearYou) : null,
+            _stopRow(t, rail, st, first: k == 0, last: k == order.length - 1, mark: k == mark ? (yours ? tx.lineYourStop : tx.lineNearYou) : null,
                 trailing: k != mark
                     ? null
                     : Row(mainAxisSize: MainAxisSize.min, children: [
@@ -503,7 +533,7 @@ class _LinePanelState extends State<LinePanel> {
         ] else ...[
           for (var k = r.from; k <= r.to; k++)
             for (final i in byStop[k] ?? const <int>[]) bus(i),
-          _foldRow(t, r.to - r.from + 1),
+          _foldRow(t, rail, r.to - r.from + 1),
         ],
       if (offRail.isNotEmpty) ...[
         Padding(
@@ -515,12 +545,38 @@ class _LinePanelState extends State<LinePanel> {
     ];
   }
 
+  static const _bigGapS = 15 * 60; // a gap behind the bus ahead this long is said loudly
+
+  // The rail's colour: the line's own, unless it is grey or washed out (a neutral line, Heraklion 31's grey):
+  // then the accent, which always stands out on the ground.
+  Color _railColor(Tones t) {
+    final c = badgeColor(context, widget.line).bg;
+    final hsl = HSLColor.fromColor(c);
+    return hsl.saturation < .25 || hsl.lightness > .88 || hsl.lightness < .12 ? t.accent : c;
+  }
+
+  // A row on the stop rail (UX v2 2C): the line's rail runs down a 30 px column behind every row (stops, buses,
+  // folds), so it reads as one line; [top]/[bottom] false: the rail starts or ends at the row's middle.
+  Widget _railed(Tones t, Color rail, {required Widget lead, required Widget body, bool top = true, bool bottom = true, bool dots = false}) => Stack(children: [
+        Positioned.fill(child: CustomPaint(painter: StopRailPainter(color: rail, ground: t.ground, top: top, bottom: bottom, dots: dots))),
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 42),
+          child: Row(children: [
+            SizedBox(width: StopRailPainter.column, child: Center(child: lead)),
+            const SizedBox(width: 8),
+            Expanded(child: body),
+          ]),
+        ),
+      ]);
+
   // A stop on the line's rail: a dot, the name («· αφετηρία», «· τέρμα», «· η στάση σου»), the way in.
-  Widget _stopRow(Tones t, StopInfo st, {bool first = false, bool last = false, String Function(String)? mark, Widget? trailing}) {
+  // The rider's stop: a bigger ink ring in a highlighted box.
+  Widget _stopRow(Tones t, Color rail, StopInfo st, {bool first = false, bool last = false, String Function(String)? mark, Widget? trailing}) {
     final tx = context.l10n;
     final name = titleCase(st.name);
     final here = mark != null;
     return InkWell(
+      borderRadius: BorderRadius.circular(12),
       onTap: () async {
         final d = Deps.of(context);
         final before = mapSel.value;
@@ -532,33 +588,41 @@ class _LinePanelState extends State<LinePanel> {
         mapSel.value = StopSel(StopRef(name: st.name, lat: st.lat, lon: st.lon, lines: all.isEmpty ? [widget.line] : all));
       },
       child: Container(
-        padding: EdgeInsets.symmetric(vertical: here ? 4 : 7, horizontal: here ? 6 : 0),
-        decoration: here ? BoxDecoration(color: t.surface, borderRadius: BorderRadius.circular(12)) : null,
-        child: Row(children: [
-          SizedBox(
-            width: 20,
-            child: Icon(here ? Icons.radio_button_checked : first || last ? Icons.radio_button_checked : Icons.circle_outlined,
-                size: here ? 16 : 12, color: here ? t.accent : t.muted),
+        decoration: here ? BoxDecoration(color: t.indicator, borderRadius: BorderRadius.circular(12)) : null,
+        child: _railed(
+          t,
+          rail,
+          top: !first,
+          bottom: !last,
+          lead: Container(
+            width: here ? 20 : 14,
+            height: here ? 20 : 14,
+            decoration: BoxDecoration(color: t.ground, shape: BoxShape.circle, border: Border.all(color: here ? t.ink : rail, width: here ? 4 : 3)),
           ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(here ? mark(name) : first ? tx.lineFirstStop(name) : last ? tx.lineLastStop(name) : name,
-                style: TextStyle(fontSize: 15, fontWeight: here || first || last ? FontWeight.w600 : FontWeight.w400)),
+          body: Padding(
+            padding: EdgeInsets.only(top: here ? 4 : 7, bottom: here ? 4 : 7, right: here ? 6 : 0),
+            child: Row(children: [
+              Expanded(
+                child: Text(here ? mark(name) : first ? tx.lineFirstStop(name) : last ? tx.lineLastStop(name) : name,
+                    style: TextStyle(fontSize: 15, fontWeight: here ? FontWeight.w700 : first || last ? FontWeight.w600 : FontWeight.w400)),
+              ),
+              ?trailing,
+            ]),
           ),
-          trailing ?? Icon(Icons.chevron_right, size: 18, color: t.muted),
-        ]),
+        ),
       ),
     );
   }
 
-  // «⋯ 14 στάσεις   άνοιξε»: the stops folded away; a tap opens the whole list.
-  Widget _foldRow(Tones t, int n) => InkWell(
+  // «⋯ 14 στάσεις   άνοιξε»: the stops folded away, the rail running through with three dots; a tap opens the whole list.
+  Widget _foldRow(Tones t, Color rail, int n) => InkWell(
         onTap: () => setState(() => _allStops = true),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Row(children: [
-            SizedBox(width: 20, child: Icon(Icons.more_vert, size: 18, color: t.muted)),
-            const SizedBox(width: 10),
+        child: _railed(
+          t,
+          rail,
+          dots: true,
+          lead: const SizedBox.shrink(),
+          body: Row(children: [
             Expanded(child: Text(context.l10n.lineStopsFolded(n), style: TextStyle(fontSize: 13, color: t.muted))),
             Text(context.l10n.lineFoldOpen, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.accent)),
           ]),
@@ -781,4 +845,31 @@ class _JoinPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_JoinPainter o) => o.n != n || o.picked != picked || o.color != color || o.grey != grey;
+}
+
+/// The line card's stop rail (UX v2 2C): a 6 px bar in the line's colour down the middle of a row's first
+/// [column] px; it starts ([top] false) or ends ([bottom] false) at the row's middle; [dots]: three gaps of the
+/// ground on it, for folded stops.
+class StopRailPainter extends CustomPainter {
+  const StopRailPainter({required this.color, required this.ground, this.top = true, this.bottom = true, this.dots = false});
+  final Color color, ground;
+  final bool top, bottom, dots;
+
+  static const column = 30.0, width = 6.0;
+
+  @override
+  void paint(Canvas c, Size size) {
+    if (!top && !bottom) return;
+    final mid = size.height / 2, cx = column / 2;
+    c.drawRect(Rect.fromLTRB(cx - width / 2, top ? 0 : mid, cx + width / 2, bottom ? size.height : mid), Paint()..color = color);
+    if (dots) {
+      final p = Paint()..color = ground;
+      for (final dy in const [-6.0, 0.0, 6.0]) {
+        c.drawCircle(Offset(cx, mid + dy), 1.6, p);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(StopRailPainter o) => o.color != color || o.ground != ground || o.top != top || o.bottom != bottom || o.dots != dots;
 }

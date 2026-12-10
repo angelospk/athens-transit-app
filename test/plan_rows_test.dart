@@ -3,6 +3,7 @@
 // is comfortable or tight.
 import 'package:athens_transit/core/plan.dart';
 import 'package:athens_transit/core/route_steps.dart';
+import 'package:athens_transit/ui/plan_rows.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'plan_test.dart' show leg;
@@ -84,5 +85,30 @@ void main() {
     ]).itineraries.single;
     expect(planChangeSlacks(tight), [90]);
     expect(planWalkEnds(tight), (first: 0, last: 0));
+  });
+
+  // 7C: on a 360 px axis of an hour (15:00–16:00), M2's 3′ is 18 px, too narrow for «M2»: it grows to the width its
+  // label needs, around its middle, and stays clear of the M1 bar before it.
+  test('the timeline: a short ride grows to its label width, never over its neighbours or out of the row', () {
+    double x(int s) => (s - 900) / 3600 * 360;
+    final spans = fitRideSpans([(x(1480), x(3460), 28), (x(3760), x(3940), 28)], 360);
+    expect(spans[0], (x(1480), x(3460))); // long enough: as it is
+    final (l, r) = spans[1];
+    expect(r - l, closeTo(28, .001));
+    expect((l + r) / 2, closeTo((x(3760) + x(3940)) / 2, .001));
+    expect(l, greaterThan(spans[0].$2));
+
+    // At the row's end: it grows to the left, inside the row.
+    final end = fitRideSpans([(350.0, 358.0, 28.0)], 360);
+    expect(end.single, (332.0, 360.0));
+    // At its start: to the right.
+    expect(fitRideSpans([(0.0, 6.0, 28.0)], 360).single, (0.0, 28.0));
+
+    // Squeezed between two rides: what is left between them, no overlap.
+    final tight = fitRideSpans([(0.0, 100.0, 28.0), (110.0, 114.0, 28.0), (120.0, 200.0, 28.0)], 360);
+    expect(tight[1].$1, greaterThan(tight[0].$2));
+    expect(tight[1].$2, lessThan(tight[2].$1));
+    expect(tight[1].$2 - tight[1].$1, greaterThan(4));
+    expect(tight[2], (120.0, 200.0));
   });
 }

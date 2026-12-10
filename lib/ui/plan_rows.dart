@@ -301,6 +301,30 @@ class _PlanTimelineState extends State<PlanTimeline> {
   }
 }
 
+/// Where the timeline draws each ride (7C): [want] holds each ride's true span on the axis (left, right, in px,
+/// in order) and the width its label needs; a short ride (M2's 3′ in a 54′ trip) grows to that width, around its
+/// middle, but never over the ride before or after it nor out of [0, w]. Squeezed between two, it takes what is left.
+List<(double, double)> fitRideSpans(List<(double, double, double)> want, double w) {
+  final out = <(double, double)>[];
+  for (var i = 0; i < want.length; i++) {
+    final (a, b, need) = want[i];
+    final lo = out.isEmpty ? 0.0 : out.last.$2 + 1; // after the ride before, as drawn
+    final hi = i + 1 < want.length ? min(w, want[i + 1].$1 - 1) : w; // before the next one starts
+    var l = a, r = max(b, a + 4);
+    if (r - l < need) {
+      final mid = (a + b) / 2;
+      l = mid - need / 2;
+      r = mid + need / 2;
+      if (l < lo) (l, r) = (lo, lo + need);
+      if (r > hi) (l, r) = (max(lo, hi - need), hi);
+    }
+    l = l.clamp(lo, max(lo, hi)).toDouble();
+    r = r.clamp(l, max(l, hi)).toDouble();
+    out.add((l, r));
+  }
+  return out;
+}
+
 class _BarPainter extends CustomPainter {
   _BarPainter({required this.it, required this.r, required this.t0, required this.t1, required this.ticks, required this.tones, required this.accent});
   final Itinerary it;
@@ -309,6 +333,8 @@ class _BarPainter extends CustomPainter {
   final List<int> ticks;
   final Tones tones;
   final Color accent;
+
+  static const minRide = 28.0; // a ride's bar is never narrower than this (room permitting): «M2» stays readable
 
   @override
   void paint(Canvas c, Size size) {
@@ -328,6 +354,8 @@ class _BarPainter extends CustomPainter {
     final wait = Paint()
       ..color = tones.muted.withValues(alpha: .5)
       ..strokeWidth = 1.5;
+    // The walks and waits first: a short ride widened to show its name is drawn over them.
+    final rides = <(PlanLeg, TextPainter)>[];
     var end = it.departAt;
     for (final l in it.legs) {
       if (l.departAt > end) {
@@ -340,18 +368,26 @@ class _BarPainter extends CustomPainter {
       } else {
         final mode = l.mode ?? r.lineMode(l.line ?? '') ?? 'bus';
         final bus = mode == 'bus' || mode == 'trolley';
-        final bg = (bus ? null : _hex(r.lineColor(l.line ?? ''))) ?? accent;
         final fg = (bus ? null : _hex(r.lineTextColor(l.line ?? ''))) ?? Colors.white;
-        final rect = RRect.fromRectAndRadius(Rect.fromLTRB(x(l.departAt), 1, max(x(l.departAt) + 4, x(l.arriveAt)), h - 1), const Radius.circular(6));
-        c.drawRRect(rect, Paint()..color = bg);
-        final tp = TextPainter(
-          text: TextSpan(text: r.lineLabel(l.line ?? ''), style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: fg)),
-          textDirection: TextDirection.ltr,
-        )..layout();
-        if (tp.width + 6 <= rect.width) tp.paint(c, Offset(rect.left + (rect.width - tp.width) / 2, mid - tp.height / 2));
-        tp.dispose();
+        rides.add((
+          l,
+          TextPainter(
+            text: TextSpan(text: r.lineLabel(l.line ?? ''), style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: fg)),
+            textDirection: TextDirection.ltr,
+          )..layout(),
+        ));
       }
       end = max(end, l.arriveAt);
+    }
+    final spans = fitRideSpans([for (final (l, tp) in rides) (x(l.departAt), x(l.arriveAt), max(minRide, tp.width + 8))], w);
+    for (final (k, (l, tp)) in rides.indexed) {
+      final mode = l.mode ?? r.lineMode(l.line ?? '') ?? 'bus';
+      final bus = mode == 'bus' || mode == 'trolley';
+      final bg = (bus ? null : _hex(r.lineColor(l.line ?? ''))) ?? accent;
+      final rect = RRect.fromRectAndRadius(Rect.fromLTRB(spans[k].$1, 1, spans[k].$2, h - 1), const Radius.circular(6));
+      c.drawRRect(rect, Paint()..color = bg);
+      if (tp.width + 6 <= rect.width) tp.paint(c, Offset(rect.left + (rect.width - tp.width) / 2, mid - tp.height / 2));
+      tp.dispose();
     }
   }
 
