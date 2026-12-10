@@ -2869,11 +2869,47 @@ abstract class AppLocalizations {
   /// **'Αριθμός ή όνομα γραμμής'**
   String get menuLinesHint;
 
-  /// No description provided for @menuUpdatesSoon.
+  /// Under a faded menu row: the city has no data for it yet. inName is «στο Ηράκλειο».
   ///
   /// In el, this message translates to:
-  /// **'Εδώ θα βλέπεις τις ανακοινώσεις του φορέα της πόλης: απεργίες, αλλαγές γραμμών. Έρχεται σύντομα.'**
-  String get menuUpdatesSoon;
+  /// **'όχι ακόμη {inName}'**
+  String menuNotYet(String inName);
+
+  /// No description provided for @menuMissingTitle.
+  ///
+  /// In el, this message translates to:
+  /// **'Δεν υπάρχει ακόμη {inName}'**
+  String menuMissingTitle(String inName);
+
+  /// No description provided for @menuMissingPlanner.
+  ///
+  /// In el, this message translates to:
+  /// **'Η διαδρομή θέλει τα δρομολόγια της πόλης στον server μας. Για αυτή την πόλη δεν τα έχουμε ακόμη.'**
+  String get menuMissingPlanner;
+
+  /// No description provided for @menuMissingUpdates.
+  ///
+  /// In el, this message translates to:
+  /// **'Εδώ θα βλέπεις τις ανακοινώσεις του φορέα: απεργίες, αλλαγές γραμμών. Δεν τις παίρνουμε ακόμη για καμία πόλη.'**
+  String get menuMissingUpdates;
+
+  /// No description provided for @menuMissingLive.
+  ///
+  /// In el, this message translates to:
+  /// **'Τα λεωφορεία εδώ δεν στέλνουν θέση, άρα δεν ξέρουμε πότε φτάνουν. Αυτό χρειάζεται για τις ειδοποιήσεις, τα widgets και τα στατιστικά.'**
+  String get menuMissingLive;
+
+  /// No description provided for @menuMissingMeanwhile.
+  ///
+  /// In el, this message translates to:
+  /// **'Στο μεταξύ, οι στάσεις και οι γραμμές δείχνουν το πρόγραμμα.'**
+  String get menuMissingMeanwhile;
+
+  /// No description provided for @menuChangeCity.
+  ///
+  /// In el, this message translates to:
+  /// **'Αλλαγή πόλης'**
+  String get menuChangeCity;
 
   /// No description provided for @menuPlaceAdd.
   ///

@@ -461,7 +461,27 @@
   "menuCityBuses": "buses",
   "menuLinesError": "Couldn’t load. Try again",
   "menuLinesHint": "Line number or name",
-  "menuUpdatesSoon": "The city’s transit operator’s announcements will show here: strikes, route changes. Coming soon.",
+  "menuNotYet": "not yet {inName}",
+  "@menuNotYet": {
+    "placeholders": {
+      "inName": {
+        "type": "String"
+      }
+    }
+  },
+  "menuMissingTitle": "Not yet {inName}",
+  "@menuMissingTitle": {
+    "placeholders": {
+      "inName": {
+        "type": "String"
+      }
+    }
+  },
+  "menuMissingPlanner": "Directions need the city's timetables on our server. We do not have them for this city yet.",
+  "menuMissingUpdates": "Here you will see the operator's announcements: strikes, line changes. We do not get them for any city yet.",
+  "menuMissingLive": "The buses here send no position, so we do not know when they arrive. Alerts, widgets and statistics need that.",
+  "menuMissingMeanwhile": "Meanwhile, stops and lines show the timetable.",
+  "menuChangeCity": "Change city",
   "menuPlaceAdd": "Add an address or area",
   "menuPlaceApprox": "approximate",
   "menuOtherPlace": "Another place",

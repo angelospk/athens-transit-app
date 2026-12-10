@@ -35,13 +35,21 @@ class AppMenu extends StatelessWidget {
       openPage(title, page);
     }
 
-    Widget item(IconData icon, String label, VoidCallback onTap) => ListTile(
-          minTileHeight: 52,
-          leading: Icon(icon),
-          title: Text(label, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-          onTap: onTap,
-        );
+    // [missing]: what the city lacks for this row (UX v2, 6A + 6B). The row stays in its place, faded, with «όχι
+    // ακόμη στο Ηράκλειο» under it, and opens a page that says what is missing and why.
+    Widget item(IconData icon, String label, VoidCallback onTap, {String? missing}) {
+      final t = context.tones;
+      return ListTile(
+        minTileHeight: 52,
+        leading: Icon(icon, color: missing == null ? null : t.muted.withValues(alpha: .6)),
+        title: Text(label,
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: missing == null ? null : t.muted.withValues(alpha: .8))),
+        subtitle: missing == null ? null : Text(l.menuNotYet(cityInName(city, l)), style: TextStyle(fontSize: 12.5, color: t.muted)),
+        onTap: missing == null ? onTap : () => go(label, MissingPage(reason: missing)),
+      );
+    }
 
+    final noLive = city.service == Service.timetable ? l.menuMissingLive : null;
     return Drawer(
       child: SafeArea(
         child: ListView(padding: const EdgeInsets.symmetric(vertical: 8), children: [
@@ -59,24 +67,24 @@ class AppMenu extends StatelessWidget {
               pickCity(context);
             },
           ),
-          // The same menu in every city; what the backend lacks is a City flag: the planner (plan), stop alerts and
-          // statistics (not in the timetable-only cities).
-          if (city.plan) item(Icons.directions, l.menuPlanner, () => go(l.menuPlanner, const PlannerScreen())),
+          // The same rows in every city, in the same order (UX v2, Harold 2026-12-10). What the backend lacks there is
+          // a City flag: the planner (plan), stop alerts and statistics (city.alerts, city.stats); widgets need live
+          // arrivals. The operator's announcements need the backend's /v2/alerts (rt#43): missing everywhere.
+          item(Icons.directions, l.menuPlanner, () => go(l.menuPlanner, const PlannerScreen()), missing: city.plan ? null : l.menuMissingPlanner),
           item(Icons.format_list_bulleted, l.menuLines, () => go(l.menuLines, const LinesScreen())),
-          item(Icons.campaign_outlined, l.menuUpdates, () => go(l.menuUpdates, const _Updates())),
-          if (city.alerts) item(Icons.notifications_outlined, l.menuAlerts, () => go(l.menuAlerts, const RulesScreen())),
+          item(Icons.campaign_outlined, l.menuUpdates, () {}, missing: l.menuMissingUpdates),
+          item(Icons.notifications_outlined, l.menuAlerts, () => go(l.menuAlerts, const RulesScreen()), missing: city.alerts ? null : (noLive ?? l.menuMissingLive)),
           item(Icons.place_outlined, l.menuPlaces, () => go(l.menuPlaces, const PlacesScreen())),
-          // Home-screen widgets exist only on Android; a timetable-only city has no arrivals to show in one.
-          if (defaultTargetPlatform == TargetPlatform.android && city.service != Service.timetable)
-            item(Icons.widgets_outlined, l.menuWidgets, () => go(l.menuWidgets, const _Widgets())),
-          if (city.stats)
-            item(Icons.query_stats, l.menuStats, () {
+          // Home-screen widgets exist only on Android.
+          if (defaultTargetPlatform == TargetPlatform.android)
+            item(Icons.widgets_outlined, l.menuWidgets, () => go(l.menuWidgets, const _Widgets()), missing: noLive),
+          item(Icons.query_stats, l.menuStats, () {
             Scaffold.of(context).closeDrawer();
             navKey.currentState?.push(MaterialPageRoute<void>(
               settings: RouteSettings(name: l.menuStats),
               builder: (_) => const StatsScreen(), // its own bar, with tabs
             ));
-          }),
+          }, missing: city.stats ? null : (noLive ?? l.menuMissingLive)),
           item(Icons.settings_outlined, l.menuSettings, () => go(l.menuSettings, const SettingsScreen())),
           item(Icons.info_outline, l.menuAbout, () => go(l.menuAbout, const AboutScreen())),
           item(Icons.help_outline, l.menuHowItWorks, () {
@@ -272,16 +280,39 @@ class _LinesScreenState extends State<LinesScreen> {
   }
 }
 
-// The operator's announcements (strikes, changed routes) need the backend's /v2/alerts (rt#43): until then a
-// note only, the same in every city.
-class _Updates extends StatelessWidget {
-  const _Updates();
+/// A menu row the city has no data for (UX v2, 6A): says what is missing and why, and offers another city.
+class MissingPage extends StatelessWidget {
+  const MissingPage({super.key, required this.reason});
+  final String reason;
+
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.all(24),
-        child: Text(context.l10n.menuUpdatesSoon,
-            style: TextStyle(fontSize: 15, height: 1.4, color: context.tones.muted)),
-      );
+  Widget build(BuildContext context) {
+    final t = context.tones;
+    final l = context.l10n;
+    final city = Deps.of(context).store.city;
+    return ListView(padding: const EdgeInsets.fromLTRB(24, 28, 24, 24), children: [
+      Icon(Icons.hourglass_empty, size: 36, color: t.muted),
+      const SizedBox(height: 14),
+      Text(l.menuMissingTitle(cityInName(city, l)), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+      const SizedBox(height: 8),
+      Text(reason, style: TextStyle(fontSize: 15, height: 1.4, color: t.muted)),
+      const SizedBox(height: 8),
+      Text(l.menuMissingMeanwhile, style: TextStyle(fontSize: 15, height: 1.4, color: t.muted)),
+      const SizedBox(height: 20),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: OutlinedButton.icon(
+          icon: const Icon(Icons.location_city_outlined, size: 18),
+          label: Text(l.menuChangeCity),
+          onPressed: () {
+            final root = navKey.currentContext;
+            Navigator.pop(context);
+            if (root != null) pickCity(root);
+          },
+        ),
+      ),
+    ]);
+  }
 }
 
 /// «Μέρη»: Σπίτι, Δουλειά and any other named place. They stay on the phone.

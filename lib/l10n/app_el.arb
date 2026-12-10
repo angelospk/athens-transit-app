@@ -1740,7 +1740,28 @@
     "description": "A button: the list of lines failed to load."
   },
   "menuLinesHint": "Αριθμός ή όνομα γραμμής",
-  "menuUpdatesSoon": "Εδώ θα βλέπεις τις ανακοινώσεις του φορέα της πόλης: απεργίες, αλλαγές γραμμών. Έρχεται σύντομα.",
+  "menuNotYet": "όχι ακόμη {inName}",
+  "@menuNotYet": {
+    "description": "Under a faded menu row: the city has no data for it yet. inName is «στο Ηράκλειο».",
+    "placeholders": {
+      "inName": {
+        "type": "String"
+      }
+    }
+  },
+  "menuMissingTitle": "Δεν υπάρχει ακόμη {inName}",
+  "@menuMissingTitle": {
+    "placeholders": {
+      "inName": {
+        "type": "String"
+      }
+    }
+  },
+  "menuMissingPlanner": "Η διαδρομή θέλει τα δρομολόγια της πόλης στον server μας. Για αυτή την πόλη δεν τα έχουμε ακόμη.",
+  "menuMissingUpdates": "Εδώ θα βλέπεις τις ανακοινώσεις του φορέα: απεργίες, αλλαγές γραμμών. Δεν τις παίρνουμε ακόμη για καμία πόλη.",
+  "menuMissingLive": "Τα λεωφορεία εδώ δεν στέλνουν θέση, άρα δεν ξέρουμε πότε φτάνουν. Αυτό χρειάζεται για τις ειδοποιήσεις, τα widgets και τα στατιστικά.",
+  "menuMissingMeanwhile": "Στο μεταξύ, οι στάσεις και οι γραμμές δείχνουν το πρόγραμμα.",
+  "menuChangeCity": "Αλλαγή πόλης",
   "menuPlaceAdd": "Πρόσθεσε διεύθυνση ή περιοχή",
   "menuPlaceApprox": "περίπου",
   "@menuPlaceApprox": {

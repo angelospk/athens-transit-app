@@ -1772,8 +1772,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String get menuLinesHint => 'Line number or name';
 
   @override
-  String get menuUpdatesSoon =>
-      'The city’s transit operator’s announcements will show here: strikes, route changes. Coming soon.';
+  String menuNotYet(String inName) {
+    return 'not yet $inName';
+  }
+
+  @override
+  String menuMissingTitle(String inName) {
+    return 'Not yet $inName';
+  }
+
+  @override
+  String get menuMissingPlanner =>
+      'Directions need the city\'s timetables on our server. We do not have them for this city yet.';
+
+  @override
+  String get menuMissingUpdates =>
+      'Here you will see the operator\'s announcements: strikes, line changes. We do not get them for any city yet.';
+
+  @override
+  String get menuMissingLive =>
+      'The buses here send no position, so we do not know when they arrive. Alerts, widgets and statistics need that.';
+
+  @override
+  String get menuMissingMeanwhile =>
+      'Meanwhile, stops and lines show the timetable.';
+
+  @override
+  String get menuChangeCity => 'Change city';
 
   @override
   String get menuPlaceAdd => 'Add an address or area';

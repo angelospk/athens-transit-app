@@ -1797,8 +1797,33 @@ class AppLocalizationsEl extends AppLocalizations {
   String get menuLinesHint => 'Αριθμός ή όνομα γραμμής';
 
   @override
-  String get menuUpdatesSoon =>
-      'Εδώ θα βλέπεις τις ανακοινώσεις του φορέα της πόλης: απεργίες, αλλαγές γραμμών. Έρχεται σύντομα.';
+  String menuNotYet(String inName) {
+    return 'όχι ακόμη $inName';
+  }
+
+  @override
+  String menuMissingTitle(String inName) {
+    return 'Δεν υπάρχει ακόμη $inName';
+  }
+
+  @override
+  String get menuMissingPlanner =>
+      'Η διαδρομή θέλει τα δρομολόγια της πόλης στον server μας. Για αυτή την πόλη δεν τα έχουμε ακόμη.';
+
+  @override
+  String get menuMissingUpdates =>
+      'Εδώ θα βλέπεις τις ανακοινώσεις του φορέα: απεργίες, αλλαγές γραμμών. Δεν τις παίρνουμε ακόμη για καμία πόλη.';
+
+  @override
+  String get menuMissingLive =>
+      'Τα λεωφορεία εδώ δεν στέλνουν θέση, άρα δεν ξέρουμε πότε φτάνουν. Αυτό χρειάζεται για τις ειδοποιήσεις, τα widgets και τα στατιστικά.';
+
+  @override
+  String get menuMissingMeanwhile =>
+      'Στο μεταξύ, οι στάσεις και οι γραμμές δείχνουν το πρόγραμμα.';
+
+  @override
+  String get menuChangeCity => 'Αλλαγή πόλης';
 
   @override
   String get menuPlaceAdd => 'Πρόσθεσε διεύθυνση ή περιοχή';

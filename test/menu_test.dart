@@ -5,6 +5,7 @@ import 'package:athens_transit/data/api.dart';
 import 'package:athens_transit/data/cache.dart';
 import 'package:athens_transit/data/live.dart';
 import 'package:athens_transit/data/store.dart';
+import 'package:athens_transit/ui/map_sel.dart';
 import 'package:athens_transit/ui/menu.dart';
 import 'package:athens_transit/ui/theme.dart';
 import 'package:athens_transit/ui/widgets.dart';
@@ -21,7 +22,7 @@ Future<AppStore> _menu(WidgetTester tester, {City city = City.athens}) async {
     store: store,
     live: LiveHub(api),
     api: api,
-    child: MaterialApp(theme: buildTheme(Brightness.light), home: const Scaffold(body: AppMenu())),
+    child: MaterialApp(navigatorKey: navKey, theme: buildTheme(Brightness.light), home: const Scaffold(body: AppMenu())),
   ));
   return store;
 }
@@ -54,14 +55,31 @@ void main() {
     }
   });
 
-  // A timetable-only city has no vehicles: the stop widget could never show an arrival, so it has no «Widgets» page.
-  testWidgets('a timetable-only city has no «Widgets» item, like no alerts and no statistics', (tester) async {
+  // UX v2 (6A + 6B, Harold 2026-12-10): the same rows in every city. A timetable-only city has no vehicles, so no
+  // alerts, widgets or statistics: those rows stay, faded, with «όχι ακόμη στη Δράμα», and open a page that says why.
+  // The operator's announcements are missing in every city (rt#43).
+  testWidgets('a timetable-only city: the same rows, the missing ones faded and saying so', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
     await _menu(tester, city: City.drama);
     expect(find.text('Δράμα'), findsOneWidget);
-    expect(find.text('Γραμμές'), findsOneWidget);
-    for (final x in ['Widgets', 'Ειδοποιήσεις', 'Στατιστικά']) {
-      expect(find.text(x), findsNothing, reason: x);
+    for (final x in ['Διαδρομή', 'Γραμμές', 'Ενημερώσεις', 'Ειδοποιήσεις', 'Μέρη', 'Widgets', 'Στατιστικά', 'Ρυθμίσεις']) {
+      expect(find.text(x), findsOneWidget, reason: x);
     }
+    expect(find.text('όχι ακόμη στη Δράμα'), findsNWidgets(City.drama.plan ? 4 : 5));
+    await tester.tap(find.text('Στατιστικά'));
+    await tester.pumpAndSettle();
+    expect(find.text('Δεν υπάρχει ακόμη στη Δράμα'), findsOneWidget);
+    expect(find.textContaining('δεν στέλνουν θέση'), findsOneWidget);
+    expect(find.text('Αλλαγή πόλης'), findsOneWidget);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('a live city: only «Ενημερώσεις» is faded (no city has the announcements yet)', (tester) async {
+    await _menu(tester);
+    expect(find.text('όχι ακόμη στην Αθήνα'), findsOneWidget);
+    await tester.tap(find.text('Ενημερώσεις'));
+    await tester.pumpAndSettle();
+    expect(find.text('Δεν υπάρχει ακόμη στην Αθήνα'), findsOneWidget);
   });
 
   testWidgets('«Πόλη» picks a city: the store switches to it', (tester) async {
