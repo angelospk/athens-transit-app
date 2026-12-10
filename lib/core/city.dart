@@ -197,9 +197,12 @@ class City {
 
   bool get citybus => code != null;
 
-  /// The source prefix of this city's ids in the backend's /v2 API: «oasa:122» (Athens, Thessaloniki), «pat:101»
-  /// (the citybus.gr cities: their city code).
+  /// The source prefix of this city's ids in the backend's /v2 API: «oasa:122» (Athens), «oseth:10» (Thessaloniki,
+  /// after staseis-rt#229), «pat:101» (the citybus.gr cities: their city code).
   String get ns => code ?? 'oasa';
+
+  /// True when [prefix] is a valid bus namespace for this city (Thessaloniki accepts both `oseth` and legacy `oasa`).
+  bool isBusNs(String prefix) => prefix == ns || (this == City.thessaloniki && (prefix == 'oseth' || prefix == 'oasa'));
 
   /// The city's name, its transit agency and "in the city", in the device's language (the const fields
   /// [name], [agency], [inName] stay the Greek ones).

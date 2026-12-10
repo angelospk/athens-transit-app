@@ -172,7 +172,7 @@ Future<MapSel?> deepLinkSel(Api api, DeepLink link) async {
   if (link.stop case final stop?) {
     final (ns, id) = split(stop);
     try {
-      if (ns == city.ns) {
+      if (city.isBusNs(ns)) {
         final ix = await api.trips();
         final k = ix.ids.indexOf(id);
         if (k < 0 || k >= ix.s.length) return null;
@@ -205,7 +205,7 @@ Future<MapSel?> deepLinkSel(Api api, DeepLink link) async {
   final line = link.line;
   if (line == null) return null;
   final (ns, id) = split(line);
-  if (ns != city.ns) return null; // a metro or suburban line: no card for it in the app
+  if (!city.isBusNs(ns)) return null; // a metro or suburban line: no card for it in the app
   try {
     if (!(await api.lines()).any((l) => l.id == id)) return null;
   } catch (_) {/* no line list: the card says itself what it can load */}
