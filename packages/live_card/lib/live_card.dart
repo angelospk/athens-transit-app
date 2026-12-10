@@ -3,6 +3,10 @@
 // a normal ongoing notification with a progress bar. It replaces the notification with the same id, so
 // it can stand in for a foreground service's notification. On iOS 16.2+ it is a Live Activity (lock
 // screen and Dynamic Island, ios/StaseisLive); there the end button and taps are not wired yet.
+// iOS also has push Live Activities (startPush): one per stop alert, updated by push.haroldpoi.dev over
+// APNs, also with the app killed. show/end touch only the app's own (local) card, never those.
+
+import 'dart:io' show Platform;
 
 import 'package:flutter/services.dart';
 
@@ -44,6 +48,42 @@ class LiveCard {
     }
   }
 
+  /// iOS 16.2+: a Live Activity for the stop alert [ruleId] that the push server updates (APNs, its
+  /// content-state is the card's fields). Returns its push token (hex) for the server, or null: older iOS,
+  /// Live Activities off for the app, no token within a few seconds, or another platform (Android has no
+  /// such card). An activity of [ruleId] that runs already is kept, and its token returned.
+  static Future<String?> startPush({
+    required String ruleId,
+    required String title,
+    required String text,
+    String? sub,
+    String? chip,
+    String? stale,
+  }) async {
+    if (!Platform.isIOS) return null;
+    try {
+      return await _ch.invokeMethod<String>('startPush', {
+        'ruleId': ruleId, 'title': title, 'text': text, 'sub': sub, 'progress': -1, 'chip': chip, 'stale': stale,
+      });
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
+
+  /// iOS: end the push Live Activity of [ruleId]; null: every push Live Activity.
+  static Future<void> endPush({String? ruleId}) async {
+    if (!Platform.isIOS) return;
+    try {
+      await _ch.invokeMethod('endPush', {'ruleId': ruleId});
+    } on MissingPluginException {
+      // No Live Activity on this platform.
+    } on PlatformException {
+      // Nothing to end.
+    }
+  }
+
   /// The rule ids whose card the user ended since the last call (each is returned once); empty on a
   /// platform without the native side.
   static Future<List<String>> takeEnded() async {
@@ -64,8 +104,26 @@ class LiveCard {
     }
   }
 
-  /// A tap on the card while the app is already open (no launch, no resume): [f] gets its payload.
-  static void onOpen(void Function(String) f) => _ch.setMethodCallHandler((c) async {
-        if (c.method == 'open' && c.arguments is String) f(c.arguments as String);
+  static void Function(String)? _open;
+  static void Function(String ruleId, String token)? _pushToken;
+
+  static void _listen() => _ch.setMethodCallHandler((c) async {
+        if (c.method == 'open' && c.arguments is String) _open?.call(c.arguments as String);
+        if (c.method == 'pushToken' && c.arguments is Map) {
+          final a = c.arguments as Map;
+          if (a['ruleId'] is String && a['token'] is String) _pushToken?.call(a['ruleId'] as String, a['token'] as String);
+        }
       });
+
+  /// A tap on the card while the app is already open (no launch, no resume): [f] gets its payload.
+  static void onOpen(void Function(String) f) {
+    _open = f;
+    _listen();
+  }
+
+  /// iOS: a push Live Activity got a new push token (ActivityKit may rotate it): the server needs it.
+  static void onPushToken(void Function(String ruleId, String token) f) {
+    _pushToken = f;
+    _listen();
+  }
 }

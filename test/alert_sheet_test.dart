@@ -10,6 +10,7 @@ import 'package:athens_transit/ui/alert_sheet.dart';
 import 'package:athens_transit/ui/stop_screen.dart';
 import 'package:athens_transit/ui/theme.dart';
 import 'package:athens_transit/ui/widgets.dart';
+import 'package:flutter/foundation.dart' show debugDefaultTargetPlatformOverride;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -62,5 +63,28 @@ void main() {
     await pump(t, leave: true);
     expect(find.text('Πόσο απέχεις από τη στάση;'), findsOneWidget);
     expect(find.text('Πες μου πότε να φύγω'), findsOneWidget);
+  });
+
+  // #37: the push server sends an iPhone's alert; the sheet says how it comes.
+  const iosNote = 'Στο iPhone έρχεται ως ειδοποίηση και φαίνεται στην οθόνη κλειδώματος, και με την εφαρμογή κλειστή.';
+
+  testWidgets('iPhone: the sheet says the alert comes as a notification and on the lock screen', (t) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    try {
+      await pump(t);
+      expect(find.text(iosNote), findsOneWidget);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('Android: no such note', (t) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    try {
+      await pump(t);
+      expect(find.text(iosNote), findsNothing);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
   });
 }

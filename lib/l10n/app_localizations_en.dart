@@ -1055,6 +1055,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get alertModeLeave => 'Leave on time';
 
   @override
+  String get alertIosPushNote =>
+      'On iPhone it comes as a notification and shows on the lock screen, also with the app closed.';
+
+  @override
   String get alertLiveLockScreen => 'Live on the lock screen';
 
   @override

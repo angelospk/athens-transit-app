@@ -154,7 +154,15 @@ Future<void> _deleteAll(BuildContext context) async {
     ),
   );
   if (ok != true) return;
+  // iPhone: the push server's alerts first, while their ids are still saved (#37).
+  var pushLeft = const <String>[];
+  try {
+    pushLeft = await AlertService.forgetPush();
+  } catch (_) {/* no plugins (tests) */}
   await d.store.reset();
+  try {
+    await AlertService.keepPush(pushLeft);
+  } catch (_) {}
   await clearAllWidgets(); // the home-screen widgets too, whichever city's stop one shows
   try {
     await AlertService.forgetAll(d.store);

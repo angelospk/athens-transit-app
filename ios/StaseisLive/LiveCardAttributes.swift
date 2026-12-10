@@ -3,6 +3,8 @@ import ActivityKit
 /// Must match packages/live_card/ios/live_card/Sources/live_card/LiveCardPlugin.swift field for field:
 /// ActivityKit pairs the two by the type's name and decodes the state as JSON.
 struct LiveCardAttributes: ActivityAttributes {
+    var ruleId: String? = nil // a stop alert's push card (#37); nil for the app's own card
+
     public struct ContentState: Codable, Hashable {
         var title: String
         var text: String

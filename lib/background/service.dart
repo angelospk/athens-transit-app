@@ -3,7 +3,9 @@
 // "live" notification with the bus's progress to the stop, recounted every 10 s so it agrees with the
 // app. "Σταμάτα" on that card stops the rule for today (a one-off rule for good). Tapping either
 // notification opens the app on the bus, with the stop behind it. A weekly rule's next start is an exact alarm that starts the
-// service. No push server is needed: the phone does the watching (the bot's web push stays for the site).
+// service. No push server is needed on Android: the phone does the watching (the bot's web push stays for the site).
+// iOS has no foreground service: a stop alert goes to the push server (ios_push.dart, #37), and the task runs
+// there only for a ride or a followed trip, which background location keeps running (#57, #60).
 
 import 'dart:async';
 import 'dart:convert';
@@ -19,6 +21,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+import 'ios_push.dart';
 import 'trip_bg.dart';
 import 'trip_location.dart';
 import '../core/athens_time.dart';
@@ -107,6 +110,15 @@ OpenBus? parseOpen(String? payload) {
   }
 }
 
+/// Whether the service watches [r]: on Android every rule; on iOS only a ride or a followed trip, which
+/// background location keeps running. An iPhone's stop alert is the push server's (#37): a task there would
+/// only show a notification that never changes once iOS suspends the app.
+bool serviceWatches(Rule r, {required bool ios}) => !ios || ridesAlong([r]);
+
+/// Whether the service should run: a rule it watches is active, or a trip is followed (#60).
+bool wantsService(Iterable<Rule> active, {required bool trip, required bool ios}) =>
+    trip || active.any((r) => serviceWatches(r, ios: ios));
+
 Set<String> _stopped(SharedPreferences p, int nowS) => stoppedIds([
       for (final k in p.getKeys())
         if (k.startsWith(_stoppedPrefix)) '${k.substring(_stoppedPrefix.length)}|${p.getInt(k)}',
@@ -149,6 +161,13 @@ class AlertService {
 
     await _initNotes(onOpen: open);
     LiveCard.onOpen(open); // a tap on the card while the app is in front
+    if (Platform.isIOS) {
+      IosPushDevice.onOpen(open); // a tap on a push alert while the app is in front
+      LiveCard.onPushToken((ruleId, token) async {
+        await _push(await SharedPreferences.getInstance()).laRotated(ruleId, token);
+        await sync(store);
+      });
+    }
     if (Platform.isAndroid) await AndroidAlarmManager.initialize();
     // #60: trip focus mode also follows the trip in the background; a trip saved when the app last ran opens.
     TripBg.attach(_TripOps(store), city: () => store.city.id);
@@ -183,8 +202,11 @@ class AlertService {
 
   static FavStop? _home(AppStore store) => store.athensFavs.where((f) => f.place == Place.home && f.lines.isNotEmpty).firstOrNull;
 
-  /// The live card's bus, when a tap on the card opened the app.
+  /// The live card's bus, when a tap on the card opened the app; on iOS also a push alert's.
   static Future<void> takeOpen(void Function(OpenBus) onOpen) async {
+    if (Platform.isIOS) {
+      if (parseOpen(await IosPushDevice.takeOpen()) case final o?) onOpen(o);
+    }
     final payload = await LiveCard.takeOpen();
     if (payload != null && payload.startsWith(tripPayloadPrefix)) {
       await TripBg.open(payload); // the trip's card: back into trip focus mode
@@ -235,7 +257,20 @@ class AlertService {
   static Future<void> askExact() async =>
       _notes.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.requestExactAlarmsPermission();
 
+  static PushAlerts? _pushAlerts;
+  static final _pushApis = <String, Api>{};
+  static Api _pushApi(String city) => _pushApis[city] ??= Api(city: City.byId(city));
+
+  // iOS: the stop alerts on the push server (#37).
+  static PushAlerts _push(SharedPreferences p) => _pushAlerts ??= PushAlerts(
+        prefs: p,
+        device: IosPushDevice(),
+        index: (city) => _pushApi(city).trips(),
+        offsets: (r) async => (await _pushApi(r.city).lineStatic(r.line)).offsetsFor(r.variant),
+      );
+
   // Start or stop the service for the rules active now, and set the alarm for the next weekly start.
+  // iOS: the stop alerts go to the push server, in the background (the network must not hold the caller).
   static Future<void> sync(AppStore store) async {
     final now = DateTime.now().toUtc();
     final p = await SharedPreferences.getInstance();
@@ -243,6 +278,8 @@ class AlertService {
     final stopped = _stopped(p, now.millisecondsSinceEpoch ~/ 1000);
     final active = store.rules.where((r) => r.activeAt(now) && !stopped.contains(r.id)).toList();
     final trip = loadTrip(p) != null; // #60: a trip followed in the background keeps the service too
+    if (Platform.isIOS) unawaited(_push(p).sync(store.rules, now: now, stopped: stopped, lang: deviceLocale.languageCode));
+    final want = wantsService(active, trip: trip, ios: Platform.isIOS);
     var running = await FlutterForegroundTask.isRunningService;
     // A followed trip reads the location in the service: Android lets a service of the location type
     // start only from the app in front, with the permission granted.
@@ -251,9 +288,9 @@ class AlertService {
       await FlutterForegroundTask.stopService();
       running = false;
     }
-    if ((active.isNotEmpty || trip) && !running) {
+    if (want && !running) {
       await _start(location: where);
-    } else if (active.isEmpty && !trip && running) {
+    } else if (!want && running) {
       await FlutterForegroundTask.stopService();
     } else if (running && (trip || (Platform.isIOS && ridesAlong(active)))) {
       FlutterForegroundTask.sendDataToTask(_tickNow); // a new ride: its stream starts while the app is in front
@@ -261,6 +298,16 @@ class AlertService {
     // iOS: a Live Activity left by a service that did not stop cleanly (the app was killed).
     if (Platform.isIOS && !ridesAlong(active) && !trip) await LiveCard.end();
     await _scheduleNext(store.rules, now);
+  }
+
+  /// iOS, before «Διαγραφή όλων» clears the preferences: every stop alert off the push server, and its Live
+  /// Activity ended. Returns what could not be deleted (no network), for [keepPush] after the clearing.
+  static Future<List<String>> forgetPush() async =>
+      Platform.isIOS ? _push(await SharedPreferences.getInstance()).clearAll() : const [];
+
+  /// After «Διαγραφή όλων»: the push alerts not deleted yet are deleted on the next sync.
+  static Future<void> keepPush(List<String> left) async {
+    if (Platform.isIOS) await _push(await SharedPreferences.getInstance()).keep(left);
   }
 
   /// After «Διαγραφή όλων»: no rule runs or waits, and no notification of ours stays on screen.
@@ -622,7 +669,7 @@ class RuleTask extends TaskHandler {
         }
       }
       final stopped = _stopped(p, nowS);
-      final all = rules.where((r) => r.activeAt(now) && !stopped.contains(r.id)).toList();
+      final all = rules.where((r) => r.activeAt(now) && !stopped.contains(r.id) && serviceWatches(r, ios: Platform.isIOS)).toList();
       // #60: the trip followed in the background; «Σταμάτα» on its card ends it, and so does a trip left over
       // from an app that was killed long ago.
       var trip = loadTrip(p);
