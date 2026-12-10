@@ -10,10 +10,13 @@ import 'background/trip_bg.dart';
 import 'background/watch_sync.dart';
 import 'background/widget.dart';
 import 'core/city.dart';
+import 'core/deep_link.dart';
+import 'core/directions.dart';
 import 'core/names.dart';
 import 'core/nearby.dart';
 import 'data/api.dart';
 import 'data/diag.dart';
+import 'data/links.dart';
 import 'data/live.dart';
 import 'data/offline_map.dart';
 import 'data/offline_pack.dart';
@@ -35,6 +38,7 @@ Future<void> main() async {
   await AlertService.init(store, onOpen: (o) => openBus(store, o));
   showWelcome.value = needsWelcome(prefs);
   runApp(CityRoot(store: store, prefs: prefs));
+  Links.init((url) => openLink(store, url)).ignore(); // #65: a staseis.gr link, at start and while the app runs
 }
 
 // The app's errors go to the feedback's log (diag.dart) too; the handlers before keep working.
@@ -133,6 +137,87 @@ Future<void> openBus(AppStore store, OpenBus o) async {
   if (store.city != city) return; // the user switched city during the lookup: this is not their map any more
   final at = o.busLat == null || o.busLon == null ? null : (o.busLat!, o.busLon!);
   showOnMap(BusSel(o.line, o.vehicleId, at: at, variant: o.variant, stop: StopRef(name: o.stop, lat: o.lat, lon: o.lon, lines: lines)));
+}
+
+/// #65: a staseis.gr link opens what the web page shows: its city, and the stop or line on the map. A link the
+/// app does not show (another host, a page for the browser) only brings the app up.
+Future<void> openLink(AppStore store, String url) async {
+  final link = parseDeepLink(Uri.tryParse(url) ?? Uri());
+  if (link != null) await openDeepLink(store, link);
+}
+
+/// Opens [link]: its city first, then its card. A stop or line the city's data does not know leaves the city's
+/// map as it is. [api] gives each city's Api (tests fake it).
+Future<void> openDeepLink(AppStore store, DeepLink link, {Api Function(City) api = apiOf}) async {
+  final city = link.city ?? store.city;
+  if (store.city != city) {
+    store.setCity(city);
+    // The new city's map first (CityRoot rebuilds it); the old one must not show the card. Without a frame on
+    // the way (no app built: a test) there is no old map to wait for.
+    if (WidgetsBinding.instance.hasScheduledFrame) await WidgetsBinding.instance.endOfFrame;
+  }
+  final sel = await deepLinkSel(api(city), link);
+  if (sel == null || store.city != city) return; // the user switched city during the lookup
+  showOnMap(sel);
+}
+
+/// The map's selection for [link] in [api]'s city; null when there is no card or the data does not know it.
+Future<MapSel?> deepLinkSel(Api api, DeepLink link) async {
+  final city = api.city;
+  (String, String) split(String id) {
+    final i = id.indexOf(':');
+    return i < 0 ? (city.ns, id) : (id.substring(0, i), id.substring(i + 1));
+  }
+
+  if (link.stop case final stop?) {
+    final (ns, id) = split(stop);
+    try {
+      if (ns == city.ns) {
+        final ix = await api.trips();
+        final k = ix.ids.indexOf(id);
+        if (k < 0 || k >= ix.s.length) return null;
+        final s = ix.s[k];
+        return StopSel(StopRef(name: s.$1, lat: s.$2, lon: s.$3, lines: linesAt(ix, s.$1, s.$2, s.$3)));
+      }
+      if (ns == 'stasy' && city.rail) {
+        // The web's STASY id: the station's folded name and its mode (web legacy.ts stationCard).
+        final metro = id.endsWith('-metro'), tram = id.endsWith('-tram');
+        final name = metro || tram ? id.substring(0, id.lastIndexOf('-')) : id;
+        String key(String n) => fold(n).replaceAll(RegExp(r'\s+'), ' ').trim();
+        final all = [for (final s in (await api.metro())['stations'] as List? ?? const []) s as Map<String, dynamic>];
+        final named = all.where((s) => key(s['name'] as String) == name).toList();
+        bool isMetro(Map<String, dynamic> s) => (s['lines'] as List? ?? const []).any((l) => '$l'.startsWith('M'));
+        final st = named.where((s) => !(metro || tram) || isMetro(s) == metro).firstOrNull ?? named.firstOrNull;
+        if (st == null) return null;
+        return StationSel(st['name'] as String, ((st['lat'] as num).toDouble(), (st['lon'] as num).toDouble()),
+            lines: [for (final l in st['lines'] as List? ?? const []) '$l']);
+      }
+      if (ns == 'proastiakos' && city.rail) {
+        final st = (await api.suburban()).stations[id];
+        return st == null ? null : StationSel(st.name, (st.lat, st.lon), lines: st.corridors, railId: st.id);
+      }
+    } catch (_) {
+      return null; // no data (offline, no cache): the city's map
+    }
+    return null;
+  }
+
+  final line = link.line;
+  if (line == null) return null;
+  final (ns, id) = split(line);
+  if (ns != city.ns) return null; // a metro or suburban line: no card for it in the app
+  try {
+    if (!(await api.lines()).any((l) => l.id == id)) return null;
+  } catch (_) {/* no line list: the card says itself what it can load */}
+  if (link.vehicle case final v?) return BusSel(id, split(v).$2);
+  Set<String>? variants;
+  if (link.dir case final dir?) {
+    try {
+      final groups = directionGroups(await api.lineStatic(id));
+      if (groups.length == 2) variants = groups[dir].variants; // the web's two directions, in its order
+    } catch (_) {/* all directions */}
+  }
+  return LineSel(id, variants: variants);
 }
 
 // The app rebuilds only for what it shows: the theme and the city. Any other store change (a starred line, a

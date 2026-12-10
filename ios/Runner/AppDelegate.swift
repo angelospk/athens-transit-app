@@ -42,6 +42,15 @@ import live_card
     super.application(application, didFailToRegisterForRemoteNotificationsWithError: error)
   }
 
+  // #65: a Universal Link, for an app without scenes (the scene gets it here: SceneDelegate).
+  override func application(
+    _ application: UIApplication, continue userActivity: NSUserActivity,
+    restorationHandler: @escaping ([any UIUserActivityRestoring]?) -> Void
+  ) -> Bool {
+    if LinksBridge.shared.received(userActivity) { return true }
+    return super.application(application, continue: userActivity, restorationHandler: restorationHandler)
+  }
+
   // A stop alert from the push server shows also while the app is in front (the plugins leave a remote
   // notification to the app).
   override func userNotificationCenter(
@@ -82,6 +91,9 @@ import live_card
     }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "StaseisApns") {
       apns.attach(FlutterMethodChannel(name: "gr.staseis.app/apns", binaryMessenger: registrar.messenger()))
+    }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "StaseisLinks") {
+      LinksBridge.shared.attach(FlutterMethodChannel(name: "gr.staseis.app/links", binaryMessenger: registrar.messenger()))
     }
   }
 }
@@ -168,6 +180,39 @@ final class ApnsBridge {
     return "prod"
     #endif
   }()
+}
+
+/// #65: staseis.gr Universal Links (lib/data/links.dart). "takeLink" answers, once, the link that started the
+/// app; a link while the app runs goes to the Dart side as "link". A link the Dart side does not take yet (it
+/// is still starting) waits for "takeLink". All on the main thread.
+final class LinksBridge {
+  static let shared = LinksBridge()
+  private var channel: FlutterMethodChannel?
+  private var pending: String?
+
+  func attach(_ ch: FlutterMethodChannel) {
+    channel = ch
+    ch.setMethodCallHandler { [weak self] call, result in
+      guard call.method == "takeLink" else { return result(FlutterMethodNotImplemented) }
+      result(self?.pending)
+      self?.pending = nil
+    }
+  }
+
+  /// Takes a web link's activity; false for any other activity.
+  @discardableResult
+  func received(_ activity: NSUserActivity) -> Bool {
+    guard activity.activityType == NSUserActivityTypeBrowsingWeb, let url = activity.webpageURL,
+          url.scheme == "https" else { return false }
+    let link = url.absoluteString
+    pending = link
+    channel?.invokeMethod("link", arguments: link) { [weak self] result in
+      if let r = result as? NSObject, r === FlutterMethodNotImplemented { return } // no listener yet: "takeLink"
+      if result is FlutterError { return }
+      if self?.pending == link { self?.pending = nil }
+    }
+    return true
+  }
 }
 
 /// Sends the favourites to the watch as the application context: the watch gets the latest one when it
