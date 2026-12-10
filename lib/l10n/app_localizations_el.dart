@@ -541,6 +541,12 @@ class AppLocalizationsEl extends AppLocalizations {
   String get searchHint => 'Στάση, γραμμή ή μέρος';
 
   @override
+  String get searchRecent => 'Πρόσφατα';
+
+  @override
+  String get searchBackLabel => 'Αναζήτηση';
+
+  @override
   String searchHiddenResults(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

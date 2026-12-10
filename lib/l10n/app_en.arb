@@ -139,6 +139,8 @@
   "mapSelStop": "Stop",
   "searchClear": "Clear",
   "searchHint": "Stop, line or place",
+  "searchRecent": "Recent",
+  "searchBackLabel": "Search",
   "searchHiddenResults": "{count, plural, =1{1 result in hidden modes} other{{count} results in hidden modes}}",
   "searchShow": "Show",
   "searchMunicipal": "Municipal · {municipality}",

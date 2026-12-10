@@ -118,4 +118,51 @@ void main() {
     expect(find.text('Συνταγμα - Πειραιας'), findsNothing);
     await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 500)));
   });
+
+  // UX v2 (5A, Harold 2026-12-10): one back per step. Results → a pick's card (its name stays in the field) → back:
+  // the same results, no keyboard → back: the clean map. «Πρόσφατα» before typing; × closes the pick's card too.
+  testWidgets('a pick: back from its card brings the same results back, then the clean map', (t) async {
+    await _pump(t);
+    mapSel.value = null;
+    await t.tap(find.byType(TextField));
+    await t.enterText(find.byType(TextField), '040');
+    await t.pump();
+    await t.tap(find.text('Συνταγμα - Πειραιας'));
+    await t.pump();
+    expect(mapSel.value, isA<LineSel>());
+    expect(t.widget<TextField>(find.byType(TextField)).controller!.text, 'Συνταγμα - Πειραιας'); // the pick's name stays
+    expect(find.byType(ListTile), findsNothing); // no results over the card
+    expect(searchOpen.value, isFalse); // so back goes to the card first
+    expect(backLabel(), 'Αναζήτηση');
+
+    phoneBack(null); // 4 → 3: the results of «040», no keyboard
+    await t.pump();
+    expect(mapSel.value, isNull);
+    expect(t.widget<TextField>(find.byType(TextField)).controller!.text, '040');
+    expect(find.text('Συνταγμα - Πειραιας'), findsOneWidget);
+    expect(_focused(), isFalse);
+    expect(searchOpen.value, isTrue);
+
+    phoneBack(null); // 3 → 1: the clean map
+    await t.pump();
+    expect(searchOpen.value, isFalse);
+    expect(find.text('Συνταγμα - Πειραιας'), findsNothing);
+
+    // «Πρόσφατα» before typing, and a tap there opens it again.
+    await t.tap(find.byType(TextField));
+    await t.pump();
+    expect(find.text('Πρόσφατα'), findsOneWidget);
+    await t.tap(find.text('Συνταγμα - Πειραιας'));
+    await t.pump();
+    expect(mapSel.value, isA<LineSel>());
+
+    // × on a pick: the field empties and the card closes.
+    await t.tap(find.byIcon(Icons.close));
+    await t.pump();
+    expect(mapSel.value, isNull);
+    expect(t.widget<TextField>(find.byType(TextField)).controller!.text, isEmpty);
+    expect(searchOpen.value, isFalse);
+    expect(canMapBack(), isFalse);
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 500)));
+  });
 }

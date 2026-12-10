@@ -457,6 +457,11 @@
   },
   "searchClear": "Καθαρισμός",
   "searchHint": "Στάση, γραμμή ή μέρος",
+  "searchRecent": "Πρόσφατα",
+  "searchBackLabel": "Αναζήτηση",
+  "@searchBackLabel": {
+    "description": "The sheet back button label when the card came from a search result: back to the results."
+  },
   "searchHiddenResults": "{count, plural, =1{1 αποτέλεσμα σε κρυμμένα μέσα} other{{count} αποτελέσματα σε κρυμμένα μέσα}}",
   "@searchHiddenResults": {
     "placeholders": {

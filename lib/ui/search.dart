@@ -4,6 +4,7 @@
 // and show or hide that mode on the map. A query whose only hits are in a hidden mode says so.
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
@@ -54,6 +55,11 @@ class _SearchFieldState extends State<SearchField> {
   bool _buses = true; // bus lines and stops in the results (the map always shows buses)
   Timer? _wait; // places are asked once typing pauses
   int _asked = 0;
+  // UX v2 (5A): a pick keeps its name in the field and the query behind it; back from its card brings the results
+  // back. [_picked]: the field shows the pick, not a query (no results, and back goes to the card first).
+  bool _picked = false;
+  String _query = '';
+  List<_Recent> _recent = [];
 
   @override
   void didChangeDependencies() {
@@ -82,14 +88,73 @@ class _SearchFieldState extends State<SearchField> {
     super.initState();
     _focus.addListener(_onFocus);
     _closeSearch = _clear;
+    mapSel.addListener(_onSel);
   }
 
   void _onFocus() {
+    // A tap on the field while it shows a pick: the query again, to change it.
+    if (_focus.hasFocus && _picked) {
+      _picked = false;
+      _c.text = _query;
+      _search(_query);
+    }
+    if (_focus.hasFocus && _recent.isEmpty) _recent = _loadRecent();
     setState(() {});
     _sync();
   }
 
-  void _sync() => searchOpen.value = _focus.hasFocus || _c.text.isNotEmpty;
+  // The card of a pick closed (its ×, or another way): the field lets the pick go.
+  void _onSel() {
+    if (_picked && mapSel.value == null && mounted) {
+      _picked = false;
+      _c.clear();
+      _sync();
+      setState(() {});
+    }
+  }
+
+  void _sync() => searchOpen.value = _focus.hasFocus || (_c.text.isNotEmpty && !_picked);
+
+  String get _recentKey => 'search.recent.${Deps.of(context).api.city.id}';
+
+  List<_Recent> _loadRecent() {
+    try {
+      final raw = Deps.of(context).store.prefs.getString(_recentKey);
+      if (raw == null) return [];
+      return [for (final j in jsonDecode(raw) as List) _Recent.fromJson(j as Map<String, dynamic>)];
+    } catch (_) {
+      return []; // an unreadable list is no list
+    }
+  }
+
+  void _remember(_Recent r) {
+    final list = [r, for (final x in _loadRecent()) if (x.key != r.key) x].take(5).toList();
+    _recent = list;
+    Deps.of(context).store.prefs.setString(_recentKey, jsonEncode([for (final x in list) x.toJson()])).ignore();
+  }
+
+  /// Opens [r] on the map: its name stays in the field, the query behind it for back (UX v2, 5A).
+  void _pick(_Recent r) {
+    _remember(r);
+    _query = _c.text;
+    _picked = true;
+    _wait?.cancel();
+    _c.text = r.shown;
+    _focus.unfocus();
+    _sync();
+    setState(() {});
+    mapSel.value = r.sel;
+    searchReturn = _restore;
+  }
+
+  // Back from the pick's card: the results of the same query, no keyboard (an empty query: the search closes).
+  void _restore() {
+    if (!mounted) return;
+    _picked = false;
+    _c.text = _query;
+    _search(_query);
+    _sync();
+  }
 
   bool _on(_Mode m) {
     final store = Deps.of(context).store;
@@ -120,6 +185,8 @@ class _SearchFieldState extends State<SearchField> {
 
   @override
   void dispose() {
+    mapSel.removeListener(_onSel);
+    if (searchReturn == _restore) searchReturn = null;
     if (_closeSearch == _clear) _closeSearch = null;
     if (searchOpen.value) Future.microtask(() => searchOpen.value = false); // not while the tree is being torn down
     _wait?.cancel();
@@ -170,10 +237,16 @@ class _SearchFieldState extends State<SearchField> {
   }
 
   void _clear() {
+    final picked = _picked;
+    _picked = false;
     _c.clear();
     _focus.unfocus();
     _search('');
     _sync();
+    if (picked) {
+      searchReturn = null;
+      mapSel.value = null; // × on a pick: the field and its card go together
+    }
   }
 
   @override
@@ -195,9 +268,11 @@ class _SearchFieldState extends State<SearchField> {
           style: const TextStyle(fontSize: 16),
           decoration: InputDecoration(
             // Searching: the way back (to the map as it was); else the menu button the map gives.
-            prefixIcon: searchOpen.value
-                ? IconButton(tooltip: context.l10n.mapSelBack, icon: const Icon(Icons.arrow_back), onPressed: _clear)
-                : widget.leading ?? const Icon(Icons.search),
+            prefixIcon: _picked
+                ? IconButton(tooltip: context.l10n.mapSelBack, icon: const Icon(Icons.arrow_back), onPressed: mapBack) // as the phone's back
+                : searchOpen.value
+                    ? IconButton(tooltip: context.l10n.mapSelBack, icon: const Icon(Icons.arrow_back), onPressed: _clear)
+                    : widget.leading ?? const Icon(Icons.search),
             suffixIcon: _c.text.isEmpty ? null : IconButton(tooltip: context.l10n.searchClear, icon: const Icon(Icons.close), onPressed: _clear),
             hintText: context.l10n.searchHint,
             border: InputBorder.none,
@@ -209,7 +284,7 @@ class _SearchFieldState extends State<SearchField> {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       field,
       const SizedBox(height: 6),
-      if (_focus.hasFocus || _c.text.isNotEmpty)
+      if (_focus.hasFocus || (_c.text.isNotEmpty && !_picked))
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(children: [
@@ -228,7 +303,28 @@ class _SearchFieldState extends State<SearchField> {
               ),
           ]),
         ),
-      if (_hidden > 0 && _lineHits.isEmpty && _muniHits.isEmpty && _stopHits.isEmpty && _stationHits.isEmpty)
+      // Before typing: the last picks (UX v2, 5A).
+      if (_focus.hasFocus && _c.text.isEmpty && _recent.isNotEmpty)
+        Material(
+          color: t.ground,
+          elevation: 3,
+          borderRadius: BorderRadius.circular(20),
+          clipBehavior: Clip.antiAlias,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 2),
+              child: Text(context.l10n.searchRecent, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.muted)),
+            ),
+            for (final r in _recent)
+              ListTile(
+                leading: r.line != null ? LineBadge(r.line!) : Icon(r.icon),
+                title: Text(r.shown, maxLines: 1, overflow: TextOverflow.ellipsis),
+                subtitle: r.detail.isEmpty ? null : Text(r.detail, maxLines: 1, overflow: TextOverflow.ellipsis),
+                onTap: () => _pick(r),
+              ),
+          ]),
+        ),
+      if (!_picked && _hidden > 0 && _lineHits.isEmpty && _muniHits.isEmpty && _stopHits.isEmpty && _stationHits.isEmpty)
         Material(
           color: t.ground,
           elevation: 3,
@@ -239,7 +335,7 @@ class _SearchFieldState extends State<SearchField> {
             trailing: TextButton(onPressed: _showAll, child: Text(context.l10n.searchShow)),
           ),
         ),
-      if (_lineHits.isNotEmpty || _muniHits.isNotEmpty || _stopHits.isNotEmpty || _placeHits.isNotEmpty || _stationHits.isNotEmpty)
+      if (!_picked && (_lineHits.isNotEmpty || _muniHits.isNotEmpty || _stopHits.isNotEmpty || _placeHits.isNotEmpty || _stationHits.isNotEmpty))
         // Above the keyboard, and scrolls when lines, stops and places do not fit: the room left in the
         // map's body, which the Scaffold already shrinks for the keyboard (viewInsets read 0 here).
         Flexible(
@@ -254,10 +350,7 @@ class _SearchFieldState extends State<SearchField> {
                   leading: LineBadge(l.id),
                   title: Text(titleCase(l.name), maxLines: 1, overflow: TextOverflow.ellipsis),
                   trailing: Icon(store.myLines.contains(l.id) ? Icons.star : Icons.star_outline),
-                  onTap: () {
-                    _clear();
-                    mapSel.value = LineSel(l.id);
-                  },
+                  onTap: () => _pick(_Recent.line(l.id, titleCase(l.name))),
                 ),
               for (final c in _muniHits)
                 ListTile(
@@ -265,8 +358,14 @@ class _SearchFieldState extends State<SearchField> {
                   title: Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                   subtitle: Text(context.l10n.searchMunicipal(c.municipality), maxLines: 1, overflow: TextOverflow.ellipsis),
                   onTap: () {
-                    _clear();
+                    _query = _c.text;
+                    _picked = true;
+                    _c.text = c.name;
+                    _focus.unfocus();
+                    _sync();
+                    setState(() {});
                     mapSel.value = MuniSel(c);
+                    searchReturn = _restore; // a municipal card is not kept among the recent picks
                   },
                 ),
               for (final st in _stationHits)
@@ -274,10 +373,7 @@ class _SearchFieldState extends State<SearchField> {
                   leading: Icon(st.mode.icon),
                   title: Text(titleCase(st.name)),
                   subtitle: Text('${st.mode.label} · ${st.lines.join(', ')}', maxLines: 1, overflow: TextOverflow.ellipsis),
-                  onTap: () {
-                    _clear();
-                    mapSel.value = StationSel(st.name, (st.lat, st.lon), lines: st.lines, railId: st.railId);
-                  },
+                  onTap: () => _pick(_Recent.station(titleCase(st.name), st.lat, st.lon, st.lines, st.railId, '${st.mode.label} · ${st.lines.join(', ')}')),
                 ),
               for (final k in _stopHits)
                 if (widget.ix case final ix? when k < ix.s.length)
@@ -289,9 +385,8 @@ class _SearchFieldState extends State<SearchField> {
                       Text(linesOfStop(ix, k).join(', '), maxLines: 1, overflow: TextOverflow.ellipsis),
                     ]),
                     onTap: () {
-                      _clear();
                       final (name, lat, lon) = ix.s[k];
-                      mapSel.value = StopSel(StopRef(name: name, lat: lat, lon: lon, lines: linesAt(ix, name, lat, lon)));
+                      _pick(_Recent.stop(name, lat, lon, linesAt(ix, name, lat, lon)));
                     },
                   ),
               for (final p in _placeHits)
@@ -299,10 +394,7 @@ class _SearchFieldState extends State<SearchField> {
                   leading: const Icon(Icons.place_outlined),
                   title: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                   subtitle: p.detail.isEmpty ? null : Text(p.detail, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  onTap: () {
-                    _clear();
-                    mapSel.value = PlaceSel(p.name, (p.lat, p.lon));
-                  },
+                  onTap: () => _pick(_Recent.place(p.name, p.lat, p.lon, p.detail)),
                 ),
             ]),
         )),
@@ -334,4 +426,52 @@ class _Station {
   final List<String> lines;
   final _Mode mode;
   final String? railId;
+}
+
+/// A pick of the search, kept among «Πρόσφατα» (per city, the last 5) and reopened from there.
+class _Recent {
+  const _Recent(this.kind, this.name, {this.line, this.lat = 0, this.lon = 0, this.lines = const [], this.railId, this.detail = ''});
+  _Recent.line(String id, String name) : this('line', name, line: id);
+  _Recent.stop(String name, double lat, double lon, List<String> lines)
+      : this('stop', name, lat: lat, lon: lon, lines: lines, detail: lines.join(', '));
+  _Recent.station(String name, double lat, double lon, List<String> lines, String? railId, String detail)
+      : this('station', name, lat: lat, lon: lon, lines: lines, railId: railId, detail: detail);
+  _Recent.place(String name, double lat, double lon, String detail) : this('place', name, lat: lat, lon: lon, detail: detail);
+
+  final String kind, name, detail;
+  final String? line, railId;
+  final double lat, lon;
+  final List<String> lines;
+
+  String get key => '$kind|$name|${line ?? ''}|${lat.toStringAsFixed(4)}';
+
+  IconData get icon => switch (kind) {
+        'stop' => Icons.directions_bus_outlined,
+        'station' => Icons.subway_outlined,
+        _ => Icons.place_outlined,
+      };
+
+  MapSel get sel => switch (kind) {
+        'line' => LineSel(line!),
+        'stop' => StopSel(StopRef(name: name, lat: lat, lon: lon, lines: lines)),
+        'station' => StationSel(name, (lat, lon), lines: lines, railId: railId),
+        _ => PlaceSel(name, (lat, lon)),
+      };
+
+  // A stop is shown in title case but kept with its own name: the card finds its arrivals by it.
+  String get shown => kind == 'stop' ? titleCase(name) : name;
+
+  Map<String, Object?> toJson() =>
+      {'k': kind, 'n': name, 'd': detail, if (line != null) 'l': line, 'a': lat, 'o': lon, 'ls': lines, if (railId != null) 'r': railId};
+
+  factory _Recent.fromJson(Map<String, dynamic> j) => _Recent(
+        j['k'] as String,
+        j['n'] as String,
+        detail: (j['d'] as String?) ?? '',
+        line: j['l'] as String?,
+        lat: (j['a'] as num?)?.toDouble() ?? 0,
+        lon: (j['o'] as num?)?.toDouble() ?? 0,
+        lines: [for (final x in (j['ls'] as List?) ?? const []) x as String],
+        railId: j['r'] as String?,
+      );
 }

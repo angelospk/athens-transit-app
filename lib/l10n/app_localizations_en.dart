@@ -531,6 +531,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchHint => 'Stop, line or place';
 
   @override
+  String get searchRecent => 'Recent';
+
+  @override
+  String get searchBackLabel => 'Search';
+
+  @override
   String searchHiddenResults(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

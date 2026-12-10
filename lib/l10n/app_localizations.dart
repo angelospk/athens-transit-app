@@ -932,6 +932,18 @@ abstract class AppLocalizations {
   /// **'Στάση, γραμμή ή μέρος'**
   String get searchHint;
 
+  /// No description provided for @searchRecent.
+  ///
+  /// In el, this message translates to:
+  /// **'Πρόσφατα'**
+  String get searchRecent;
+
+  /// The sheet back button label when the card came from a search result: back to the results.
+  ///
+  /// In el, this message translates to:
+  /// **'Αναζήτηση'**
+  String get searchBackLabel;
+
   /// No description provided for @searchHiddenResults.
   ///
   /// In el, this message translates to:

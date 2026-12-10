@@ -85,6 +85,10 @@ bool _goingBack = false;
 // The pages a jump to the map closed (showOnMap from a page): back from the first level reopens them.
 List<MaterialPageRoute<dynamic>>? _return;
 
+/// The card came from a search result (UX v2, 5A): back from its first level reopens the results, with the same
+/// text and no keyboard. Set by the search on a pick; dropped when the card is closed.
+VoidCallback? searchReturn;
+
 void _track() {
   final v = mapSel.value;
   final was = _last;
@@ -92,6 +96,7 @@ void _track() {
   if (v == null) {
     _history.clear();
     _return = null;
+    if (!_goingBack) searchReturn = null;
     if (!_goingBack) tripDraw.value = null; // closed: the trip goes; back to its pages keeps it
   } else if (!_goingBack && was != null && !identical(was, v) && !_same(was, v)) {
     _history.add(was);
@@ -107,13 +112,13 @@ bool _same(MapSel a, MapSel b) => switch ((a, b)) {
     };
 
 // A bus opened with its stop (a tapped notification) goes back to that stop even without history.
-bool canMapBack() => _history.isNotEmpty || _return != null || switch (mapSel.value) { BusSel(stop: _?) => true, _ => false };
+bool canMapBack() => _history.isNotEmpty || _return != null || searchReturn != null || switch (mapSel.value) { BusSel(stop: _?) => true, _ => false };
 
 /// What «‹ Πίσω» goes back to, in words: the level before, or the home sheet.
 String backLabel() {
   final prev = _history.lastOrNull ?? switch (mapSel.value) { BusSel(stop: final s?) => StopSel(s), _ => null };
   return switch (prev) {
-    null => _return == null ? l10n.mapNearYou : _return!.last.settings.name ?? l10n.mapSelBack,
+    null => searchReturn != null ? l10n.searchBackLabel : _return == null ? l10n.mapNearYou : _return!.last.settings.name ?? l10n.mapSelBack,
     StopSel(:final stop) => titleCase(stop.name),
     BusSel(:final line) || LineSel(:final line) => l10n.mapSelLine(line),
     StationSel(:final name) || PlaceSel(:final name) => titleCase(name),
@@ -145,6 +150,10 @@ void mapBack() {
       mapSel.value = _history.removeLast();
     } else if (mapSel.value case BusSel(stop: final s?)) {
       mapSel.value = StopSel(s);
+    } else if (searchReturn case final back?) {
+      searchReturn = null;
+      mapSel.value = null;
+      back();
     } else {
       final pages = _return;
       mapSel.value = null;
