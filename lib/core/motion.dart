@@ -185,22 +185,52 @@ List<double> cumulative(List<Pt> geom) {
 
 /// The point s metres along the polyline (clamped to its ends).
 Pt pointAtCum(List<Pt> geom, List<double> cum, double s) {
-  for (var i = 1; i < geom.length; i++) {
-    final len = cum[i] - cum[i - 1];
-    if (len > 0 && cum[i] >= s) {
-      final k = max(0.0, s - cum[i - 1]) / len, a = geom[i - 1], b = geom[i];
-      return (a.$1 + (b.$1 - a.$1) * k, a.$2 + (b.$2 - a.$2) * k);
+  final n = geom.length;
+  if (n < 2) return geom.first;
+  if (s <= 0) {
+    for (var i = 1; i < n; i++) {
+      if (cum[i] > cum[i - 1]) return geom[i - 1];
+    }
+    return geom.last;
+  }
+  if (s >= cum[n - 1]) return geom.last;
+  var lo = 1, hi = n - 1;
+  while (lo < hi) {
+    final mid = (lo + hi) >> 1;
+    if (cum[mid] < s) {
+      lo = mid + 1;
+    } else {
+      hi = mid;
     }
   }
-  return geom.last;
+  while (lo < n && cum[lo] <= cum[lo - 1]) {
+    lo++;
+  }
+  if (lo >= n) return geom.last;
+  final len = cum[lo] - cum[lo - 1];
+  final k = max(0.0, s - cum[lo - 1]) / len;
+  final a = geom[lo - 1], b = geom[lo];
+  return (a.$1 + (b.$1 - a.$1) * k, a.$2 + (b.$2 - a.$2) * k);
 }
 
 /// Which way a point moves along the polyline, in degrees clockwise from north, or null.
 double? headingAt(List<Pt> geom, List<double> cum, double s) {
-  for (var i = 1; i < geom.length; i++) {
-    if (cum[i] > cum[i - 1] && (cum[i] >= s || i == geom.length - 1)) {
-      return _bearingDeg(geom[i - 1], geom[i]);
+  final n = geom.length;
+  if (n < 2) return null;
+  var lo = 1, hi = n - 1;
+  while (lo < hi) {
+    final mid = (lo + hi) >> 1;
+    if (cum[mid] < s) {
+      lo = mid + 1;
+    } else {
+      hi = mid;
     }
+  }
+  for (var i = lo; i < n; i++) {
+    if (cum[i] > cum[i - 1]) return _bearingDeg(geom[i - 1], geom[i]);
+  }
+  for (var i = lo - 1; i >= 1; i--) {
+    if (cum[i] > cum[i - 1]) return _bearingDeg(geom[i - 1], geom[i]);
   }
   return null;
 }
@@ -447,6 +477,14 @@ class Motion {
       t.s = r;
     }
     return t.pos = _place(t, nowS);
+  }
+
+  // Current travel heading along the active plan's geometry in O(log V), or null if untracked / single-point.
+  double? heading(String id) {
+    final t = _tracks[id];
+    final p = t?.plan;
+    if (t == null || p == null || p.geom.length < 2) return null;
+    return headingAt(p.geom, p.cum, t.s);
   }
 
   // Drop every vehicle not in `ids` (it left the map, the feed or the filter).

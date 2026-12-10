@@ -4,39 +4,76 @@
 // capitals. Port of the web's titleCase (src/lib/nearby.ts, v0.2.30). Search folds the accents away (nearby.dart fold).
 
 import 'dart:convert';
+import 'dart:isolate';
 
 import 'package:flutter/services.dart';
 
 import 'nearby.dart' show fold;
 
-const _plain = {'ά': 'α', 'έ': 'ε', 'ή': 'η', 'ί': 'ι', 'ϊ': 'ι', 'ΐ': 'ι', 'ό': 'ο', 'ύ': 'υ', 'ϋ': 'υ', 'ΰ': 'υ', 'ώ': 'ω', 'ς': 'σ'};
 final _accented = RegExp('[ΆΈΉΊΌΎΏΪΫάέήίόύώϊϋΐΰ]');
 final _word = RegExp(r'\p{L}+', unicode: true);
 
-String _foldWord(String w) => w.toLowerCase().split('').map((c) => _plain[c] ?? c).join();
+String _foldWord(String w) {
+  final low = w.toLowerCase();
+  final sb = StringBuffer();
+  for (var i = 0; i < low.length; i++) {
+    final cu = low.codeUnitAt(i);
+    final mapped = switch (cu) {
+      0x03AC => 0x03B1, // ά → α
+      0x03AD => 0x03B5, // έ → ε
+      0x03AE => 0x03B7, // ή → η
+      0x03AF || 0x03CA || 0x0390 => 0x03B9, // ί ϊ ΐ → ι
+      0x03CC => 0x03BF, // ό → ο
+      0x03CD || 0x03CB || 0x03B0 => 0x03C5, // ύ ϋ ΰ → υ
+      0x03CE => 0x03C9, // ώ → ω
+      0x03C2 => 0x03C3, // ς → σ
+      _ => cu,
+    };
+    sb.writeCharCode(mapped);
+  }
+  return sb.toString();
+}
+
+Map<String, String> _buildAccentsMap(String raw) {
+  final list = (jsonDecode(raw) as List).cast<String>();
+  return {for (final a in list) _foldWord(a): a};
+}
 
 Map<String, String>? _accents;
+final _titleCache = <String, String>{};
 
 /// The word table (accented, lower case). Null drops it.
-void setAccents(List<String>? words) => _accents = words == null ? null : {for (final a in words) _foldWord(a): a};
+void setAccents(List<String>? words) {
+  _accents = words == null ? null : {for (final a in words) _foldWord(a): a};
+  _titleCache.clear();
+}
 
-/// Loads assets/accents.json; on a failure names show without accents.
+/// Loads assets/accents.json off the UI isolate; on a failure names show without accents.
 Future<void> loadAccents() async {
   try {
-    setAccents((jsonDecode(await rootBundle.loadString('assets/accents.json')) as List).cast<String>());
+    final raw = await rootBundle.loadString('assets/accents.json');
+    _accents = await Isolate.run(() => _buildAccentsMap(raw));
+    _titleCache.clear();
   } catch (_) {}
 }
 
 const _acronyms = {'ΙΚΑ', 'ΟΤΕ', 'ΗΣΑΠ', 'ΔΕΗ', 'ΕΥΔΑΠ', 'ΚΑΠΗ', 'ΟΑΕΔ', 'ΤΥΠΕΤ', 'ΕΚΑΒ', 'ΚΑΤ', 'ΚΤΕΛ', 'ΟΑΚΑ', 'ΤΕΙ', 'ΕΛΤΑ', 'ΟΣΕ', 'ΣΕΦ', 'ΟΑΣΑ', 'ΕΡΤ', 'ΕΟΤ'};
 
-String titleCase(String s) => s.replaceAllMapped(_word, (m) {
-      final w = m[0]!;
-      if (w.length < 2 || w != w.toUpperCase() || _acronyms.contains(w)) return w;
-      var low = w.toLowerCase();
-      if (low.endsWith('σ')) low = '${low.substring(0, low.length - 1)}ς'; // Dart's lower case has no final sigma
-      final a = _accented.hasMatch(w) ? low : _accents?[_foldWord(w)] ?? low;
-      return a[0].toUpperCase() + a.substring(1);
-    });
+String titleCase(String s) {
+  final hit = _titleCache[s];
+  if (hit != null) return hit;
+  final out = s.replaceAllMapped(_word, (m) {
+    final w = m[0]!;
+    if (w.length < 2 || w != w.toUpperCase() || _acronyms.contains(w)) return w;
+    var low = w.toLowerCase();
+    if (low.endsWith('σ')) low = '${low.substring(0, low.length - 1)}ς'; // Dart's lower case has no final sigma
+    final a = _accented.hasMatch(w) ? low : _accents?[_foldWord(w)] ?? low;
+    return a[0].toUpperCase() + a.substring(1);
+  });
+  if (_titleCache.length > 8000) _titleCache.clear();
+  _titleCache[s] = out;
+  return out;
+}
 
 final _bracket = RegExp(r'\(([^)]*)\)');
 final _dash = RegExp(r'\s+-\s*|\s*-\s+'); // a dash between places; ΣΥΓΓΡΟΥ-ΦΙΞ is one place

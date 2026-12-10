@@ -89,13 +89,19 @@ Future<bool> askLocationPermission() async {
 }
 
 // A fresh fix only when the user already allowed location: never asks, for checks that run by
-// themselves (is the user on a bus?).
+// themselves (is the user on a bus?). Uses a fresh cached fix (< 15 s) or medium accuracy to save GPS power.
 Future<Pt?> quietPosition() async {
   try {
     final p = await Geolocator.checkPermission();
     if (p != LocationPermission.always && p != LocationPermission.whileInUse) return null;
     if (!await Geolocator.isLocationServiceEnabled()) return null;
-    final pos = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(timeLimit: Duration(seconds: 8)));
+    final last = await Geolocator.getLastKnownPosition();
+    if (last != null && DateTime.now().difference(last.timestamp).inSeconds < 15 && fixAllowed(last.latitude, last.longitude)) {
+      return (last.latitude, last.longitude);
+    }
+    final pos = await Geolocator.getCurrentPosition(
+      locationSettings: const LocationSettings(accuracy: LocationAccuracy.medium, timeLimit: Duration(seconds: 8)),
+    );
     if (!fixAllowed(pos.latitude, pos.longitude)) return null;
     return (pos.latitude, pos.longitude);
   } catch (_) {

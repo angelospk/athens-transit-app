@@ -563,6 +563,8 @@ class RuleTask extends TaskHandler {
   final _boarding = <String, BoardWatch>{}; // followed trips still looking for their bus
   SharedPreferences? _prefs;
   bool _busy = false;
+  String? _lastWatcherJson;
+  String? _lastLiveCardKey;
   StreamSubscription<Position>? _trip; // iOS, while the user rides: keeps the app running when the phone locks
   Position? _fix; // the trip stream's last fix
   bool _ended = false; // onDestroy ran
@@ -698,23 +700,25 @@ class RuleTask extends TaskHandler {
       final byKey = {for (final r in all) r.lineKey: r};
       final lines = byKey.keys.take(maxLines).toSet();
       _lives.removeWhere((l, _) => !lines.contains(l));
-      for (final line in lines) {
-        final api = _apiOf(byKey[line]!.city), id = byKey[line]!.line;
-        if (nowS < (_due[line] ?? 0)) continue; // the backend has nothing newer yet
-        try {
-          _statics[line] ??= await api.lineStatic(id);
-          final l = _lives[line] = await api.live(id);
-          _offline.remove(line);
-          final done = DateTime.now().millisecondsSinceEpoch ~/ 1000; // a slow answer must not shorten the gap
-          _due[line] = max(l.nextUpdateAt + 2, done + 5);
-        } catch (_) {
-          _offline.add(line);
-          _due[line] = DateTime.now().millisecondsSinceEpoch ~/ 1000 + 20;
-          if (!_lives.containsKey(line)) {
-            final saved = await api.savedLive(id);
-            if (saved != null) _lives[line] = saved;
+      final dueLines = [for (final line in lines) if (nowS >= (_due[line] ?? 0)) line];
+      if (dueLines.isNotEmpty) {
+        await Future.wait(dueLines.map((line) async {
+          final api = _apiOf(byKey[line]!.city), id = byKey[line]!.line;
+          try {
+            _statics[line] ??= await api.lineStatic(id);
+            final l = _lives[line] = await api.live(id);
+            _offline.remove(line);
+            final done = DateTime.now().millisecondsSinceEpoch ~/ 1000; // a slow answer must not shorten the gap
+            _due[line] = max(l.nextUpdateAt + 2, done + 5);
+          } catch (_) {
+            _offline.add(line);
+            _due[line] = DateTime.now().millisecondsSinceEpoch ~/ 1000 + 20;
+            if (!_lives.containsKey(line)) {
+              final saved = await api.savedLive(id);
+              if (saved != null) _lives[line] = saved;
+            }
           }
-        }
+        }));
       }
       final lives = {for (final l in lines) l: ?_lives[l]};
       final offline = lines.any(_offline.contains);
@@ -740,7 +744,11 @@ class RuleTask extends TaskHandler {
         // (after the notification is out, so a failed one is not lost with the rule).
         if (endsRule(r, h)) await p.setInt('$_stoppedPrefix${r.id}', stopUntilS(r, now));
       }
-      await p.setString(_watcherKey, jsonEncode(_watcher.toJson()));
+      final watcherJson = jsonEncode(_watcher.toJson());
+      if (watcherJson != _lastWatcherJson) {
+        _lastWatcherJson = watcherJson;
+        await p.setString(_watcherKey, watcherJson);
+      }
       // A followed trip's card wins over an alert's (one card, the service's notification).
       if (trip != null && await _tripTick(p, trip, nowS)) return;
       if (all.isEmpty) {
@@ -981,7 +989,11 @@ class RuleTask extends TaskHandler {
       }
       break;
     }
+    final sub = offline ? l10n.serviceOffline : 'live';
+    final cardKey = '$title|$text|$sub|$progress|$chip|$ruleId|$open';
+    if (cardKey == _lastLiveCardKey) return;
+    _lastLiveCardKey = cardKey;
     await LiveCard.show(
-        id: _serviceId, title: title, text: text, sub: offline ? l10n.serviceOffline : 'live', progress: progress, chip: chip, endLabel: l10n.serviceStop, stale: l10n.serviceLiveStale, ruleId: ruleId, open: open);
+        id: _serviceId, title: title, text: text, sub: sub, progress: progress, chip: chip, endLabel: l10n.serviceStop, stale: l10n.serviceLiveStale, ruleId: ruleId, open: open);
   }
 }

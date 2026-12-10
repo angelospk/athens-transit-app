@@ -36,15 +36,18 @@ int _cmpLine(String a, String b) {
   return _natural(a, b);
 }
 
+final _leadRe = RegExp(r'^(\d+)(.*)$', dotAll: true);
+final _naturalRe = RegExp(r'\d+|\D+');
+final _noZerosRe = RegExp(r'^0+(?=.)');
+
 (int, String)? _lead(String s) {
-  final m = RegExp(r'^(\d+)(.*)$', dotAll: true).firstMatch(s);
+  final m = _leadRe.firstMatch(s);
   return m == null ? null : (int.parse(m.group(1)!), m.group(2)!);
 }
 
 int _natural(String a, String b) {
-  final re = RegExp(r'\d+|\D+');
-  final pa = re.allMatches(a).map((m) => m.group(0)!).toList();
-  final pb = re.allMatches(b).map((m) => m.group(0)!).toList();
+  final pa = [for (final m in _naturalRe.allMatches(a)) m.group(0)!];
+  final pb = [for (final m in _naturalRe.allMatches(b)) m.group(0)!];
   for (var i = 0; i < pa.length && i < pb.length; i++) {
     final x = pa[i], y = pb[i];
     final dx = int.tryParse(x), dy = int.tryParse(y);
@@ -74,22 +77,39 @@ List<Set<String>> _linesPerStop(TripIndex ix) {
 
 /// Stops within [radiusM] of [p], nearest first. Stops of one name within 150 m merge into one entry.
 List<NearbyStop> nearbyStops(TripIndex ix, Pt p, {double radiusM = 600, int max = 8}) {
+  final dLat = radiusM / 110574.0 + 1e-5;
+  final dLon = radiusM / (111320.0 * cos(p.$1 * pi / 180).abs().clamp(0.1, 1.0)) + 1e-5;
   final found = <(int, double)>[];
   for (var k = 0; k < ix.s.length; k++) {
-    final d = distM(p, (ix.s[k].$2, ix.s[k].$3));
+    final s = ix.s[k];
+    if ((s.$2 - p.$1).abs() > dLat || (s.$3 - p.$2).abs() > dLon) continue;
+    final d = distM(p, (s.$2, s.$3));
     if (d <= radiusM) found.add((k, d));
   }
   found.sort((a, b) => a.$2.compareTo(b.$2));
 
   final groups = <({String name, int seed, double dist, List<int> members})>[];
+  final byName = <String, List<({String name, int seed, double dist, List<int> members})>>{};
   for (final (k, d) in found) {
-    final name = ix.s[k].$1;
-    final here = (ix.s[k].$2, ix.s[k].$3);
-    final g = groups.where((g) => g.name == name && distM((ix.s[g.seed].$2, ix.s[g.seed].$3), here) <= _mergeM);
-    if (g.isEmpty) {
-      groups.add((name: name, seed: k, dist: d, members: [k]));
+    final s = ix.s[k];
+    final name = s.$1;
+    final here = (s.$2, s.$3);
+    final list = byName[name];
+    ({String name, int seed, double dist, List<int> members})? hit;
+    if (list != null) {
+      for (final g in list) {
+        if (distM((ix.s[g.seed].$2, ix.s[g.seed].$3), here) <= _mergeM) {
+          hit = g;
+          break;
+        }
+      }
+    }
+    if (hit == null) {
+      final g = (name: name, seed: k, dist: d, members: [k]);
+      groups.add(g);
+      (byName[name] ??= []).add(g);
     } else {
-      g.first.members.add(k);
+      hit.members.add(k);
     }
   }
 
@@ -107,10 +127,35 @@ List<NearbyStop> nearbyStops(TripIndex ix, Pt p, {double radiusM = 600, int max 
   ];
 }
 
-const _plain = {'ά': 'α', 'έ': 'ε', 'ή': 'η', 'ί': 'ι', 'ϊ': 'ι', 'ΐ': 'ι', 'ό': 'ο', 'ύ': 'υ', 'ϋ': 'υ', 'ΰ': 'υ', 'ώ': 'ω', 'ς': 'σ'};
+final _foldCache = <String, String>{};
 
 /// For search: lower case, no Greek accents, final sigma as σ.
-String fold(String s) => s.toLowerCase().split('').map((c) => _plain[c] ?? c).join();
+String fold(String s) {
+  if (s.isEmpty) return '';
+  final hit = _foldCache[s];
+  if (hit != null) return hit;
+  final low = s.toLowerCase();
+  final sb = StringBuffer();
+  for (var i = 0; i < low.length; i++) {
+    final cu = low.codeUnitAt(i);
+    final mapped = switch (cu) {
+      0x03AC => 0x03B1, // ά → α
+      0x03AD => 0x03B5, // έ → ε
+      0x03AE => 0x03B7, // ή → η
+      0x03AF || 0x03CA || 0x0390 => 0x03B9, // ί ϊ ΐ → ι
+      0x03CC => 0x03BF, // ό → ο
+      0x03CD || 0x03CB || 0x03B0 => 0x03C5, // ύ ϋ ΰ → υ
+      0x03CE => 0x03C9, // ώ → ω
+      0x03C2 => 0x03C3, // ς → σ
+      _ => cu,
+    };
+    sb.writeCharCode(mapped);
+  }
+  final out = sb.toString();
+  if (_foldCache.length > 50000) _foldCache.clear();
+  _foldCache[s] = out;
+  return out;
+}
 
 // Greeklish, as on the web (athens-transit-map src/lib/search.ts): a Greek name and a Latin query fold to
 // one rough Latin key, so «syntagma», «sintagma» and «Σύνταγμα» are one. Sounds written in more than one
@@ -192,23 +237,88 @@ bool latinMatches(String name, String query) {
   return greeklishKeys(query).any(g.contains);
 }
 
-const _lookalike = {
-  'A': 'Α', 'B': 'Β', 'E': 'Ε', 'Z': 'Ζ', 'H': 'Η', 'I': 'Ι', 'K': 'Κ', 'M': 'Μ', 'N': 'Ν', 'O': 'Ο', 'P': 'Ρ', 'T': 'Τ', 'Y': 'Υ', 'X': 'Χ',
-};
-
 // A line id as typed: capitals, Latin look-alike letters as Greek.
-String _normalizeLineId(String id) => id.trim().toUpperCase().split('').map((c) => _lookalike[c] ?? c).join();
+String _normalizeLineId(String id) {
+  final up = id.trim().toUpperCase();
+  final sb = StringBuffer();
+  for (var i = 0; i < up.length; i++) {
+    final cu = up.codeUnitAt(i);
+    final mapped = switch (cu) {
+      0x41 => 0x0391, // A → Α
+      0x42 => 0x0392, // B → Β
+      0x45 => 0x0395, // E → Ε
+      0x5A => 0x0396, // Z → Ζ
+      0x48 => 0x0397, // H → Η
+      0x49 => 0x0399, // I → Ι
+      0x4B => 0x039A, // K → Κ
+      0x4D => 0x039C, // M → Μ
+      0x4E => 0x039D, // N → Ν
+      0x4F => 0x039F, // O → Ο
+      0x50 => 0x03A1, // P → Ρ
+      0x54 => 0x03A4, // T → Τ
+      0x59 => 0x03A5, // Y → Υ
+      0x58 => 0x03A7, // X → Χ
+      _ => cu,
+    };
+    sb.writeCharCode(mapped);
+  }
+  return sb.toString();
+}
 
-String _noZeros(String s) => s.replaceFirst(RegExp(r'^0+(?=.)'), '');
+String _noZeros(String s) => s.replaceFirst(_noZerosRe, '');
+
+// Cached per-TripIndex reverse structures: exact-name lookup, folded stop names, adjacency and directional passes.
+class _StopMeta {
+  final Map<String, List<int>> byName;
+  final List<String> folded;
+  final Map<int, Set<int>> adj;
+  final Map<int, List<(String, int, int)>> passes;
+  _StopMeta(this.byName, this.folded, this.adj, this.passes);
+}
+
+final _stopMetaCache = Expando<_StopMeta>();
+_StopMeta _metaOf(TripIndex ix) {
+  var meta = _stopMetaCache[ix];
+  if (meta != null) return meta;
+  final byName = <String, List<int>>{};
+  final folded = List<String>.filled(ix.s.length, '');
+  for (var i = 0; i < ix.s.length; i++) {
+    final name = ix.s[i].$1;
+    (byName[name] ??= []).add(i);
+    folded[i] = fold(name);
+  }
+  final adj = <int, Set<int>>{};
+  final passes = <int, List<(String, int, int)>>{};
+  final n = ix.s.length;
+  for (final e in ix.l.entries) {
+    final line = e.key;
+    for (final seq in e.value.values) {
+      if (seq.length < 2) continue;
+      for (var p = 0; p < seq.length; p++) {
+        final k = seq[p];
+        if (p > 0) {
+          final prev = seq[p - 1];
+          (adj[k] ??= <int>{}).add(prev);
+          (adj[prev] ??= <int>{}).add(k);
+        }
+        final a = seq[max(0, p - 1)], b = seq[min(seq.length - 1, p + 1)];
+        if (a != b && a >= 0 && a < n && b >= 0 && b < n) {
+          (passes[k] ??= []).add((line, a, b));
+        }
+      }
+    }
+  }
+  return _stopMetaCache[ix] = _StopMeta(byName, folded, adj, passes);
+}
 
 /// Every line that stops at a stop named [name] within 200 m of the point (both sides of the street,
 /// and same-name stops the 150 m merge keeps apart).
 List<String> linesAt(TripIndex ix, String name, double lat, double lon) {
   final per = _linesPerStop(ix);
   final out = <String>{};
-  for (var i = 0; i < ix.s.length; i++) {
+  for (final i in _metaOf(ix).byName[name] ?? const <int>[]) {
     final s = ix.s[i];
-    if (s.$1 == name && distM((s.$2, s.$3), (lat, lon)) <= 200) out.addAll(per[i]);
+    if (distM((s.$2, s.$3), (lat, lon)) <= 200) out.addAll(per[i]);
   }
   return sortLines(out);
 }
@@ -226,52 +336,36 @@ double _angleDiff(double a, double b) => ((a - b + 540) % 360 - 180).abs();
 // Which way each line runs at stop [k]: per line, the bearing from the stop before to the stop after, per pass.
 Map<String, List<double>> _headingsAt(TripIndex ix, int k) {
   final out = <String, List<double>>{};
-  for (final e in ix.l.entries) {
-    for (final seq in e.value.values) {
-      if (seq.length < 2) continue;
-      for (var p = 0; p < seq.length; p++) {
-        if (seq[p] != k) continue;
-        final a = seq[max(0, p - 1)], b = seq[min(seq.length - 1, p + 1)];
-        if (a == b || a < 0 || a >= ix.s.length || b < 0 || b >= ix.s.length) continue;
-        (out[e.key] ??= <double>[]).add(_bearing(_at(ix, a), _at(ix, b)));
-      }
-    }
+  for (final (line, a, b) in _metaOf(ix).passes[k] ?? const <(String, int, int)>[]) {
+    (out[line] ??= <double>[]).add(_bearing(_at(ix, a), _at(ix, b)));
   }
   return out;
-}
-
-// One stop right after the other on some variant: the next stop the same way, never the one across.
-bool _adjacent(TripIndex ix, int a, int b) {
-  for (final vs in ix.l.values) {
-    for (final seq in vs.values) {
-      for (var p = 1; p < seq.length; p++) {
-        final x = seq[p], y = seq[p - 1];
-        if ((x == a && y == b) || (x == b && y == a)) return true;
-      }
-    }
-  }
-  return false;
 }
 
 /// The stop across the road from the card of [name] at (lat, lon), when OASA gives it another name (a loop
 /// line's «1η/2η ΚΟΜΒΟΣ»): another name within 100 m, not the next stop on any variant, where a line of both
 /// runs the other way. As on the web (twins, v0.2.6). m is the distance, in metres.
 ({String name, double lat, double lon, int m})? acrossStop(TripIndex ix, String name, double lat, double lon) {
+  final meta = _metaOf(ix);
   final key = fold(name);
   final members = <int>[];
-  for (var k = 0; k < ix.s.length; k++) {
+  for (final k in meta.byName[name] ?? const <int>[]) {
     final s = ix.s[k];
-    if (s.$1 == name && distM((s.$2, s.$3), (lat, lon)) <= 200) members.add(k);
+    if (distM((s.$2, s.$3), (lat, lon)) <= 200) members.add(k);
   }
   if (members.isEmpty) return null;
 
+  // Bounding box covering 100 m around every member stop (at most 300 m from (lat, lon)).
+  final dLat = 310.0 / 110574.0;
+  final dLon = 310.0 / (111320.0 * cos(lat * pi / 180).abs().clamp(0.1, 1.0));
   var bestJ = -1;
   var bestM = double.infinity;
   final memberHeads = <int, Map<String, List<double>>>{};
   for (var j = 0; j < ix.s.length; j++) {
-    if (members.contains(j)) continue; // the same name is this card already
     final sj = ix.s[j];
-    if (fold(sj.$1) == key) continue;
+    if ((sj.$2 - lat).abs() > dLat || (sj.$3 - lon).abs() > dLon) continue;
+    if (members.contains(j)) continue; // the same name is this card already
+    if (meta.folded[j] == key) continue;
     final pj = (sj.$2, sj.$3);
     var near = double.infinity;
     for (final k in members) {
@@ -283,7 +377,7 @@ bool _adjacent(TripIndex ix, int a, int b) {
     // The card's stops are one place: a next stop of any of them runs the same way, not across.
     var nextSameWay = false;
     for (final k in members) {
-      if (_adjacent(ix, k, j)) {
+      if (meta.adj[k]?.contains(j) ?? false) {
         nextSameWay = true;
         break;
       }
@@ -319,10 +413,26 @@ bool _adjacent(TripIndex ix, int a, int b) {
 /// two terminus names.
 typedef Toward = ({int? bearing, List<String> names});
 
-const _bare = {'Ά': 'Α', 'Έ': 'Ε', 'Ή': 'Η', 'Ί': 'Ι', 'Ϊ': 'Ι', 'Ό': 'Ο', 'Ύ': 'Υ', 'Ϋ': 'Υ', 'Ώ': 'Ω'};
-
 /// Capitals without accents, as OASA writes names (the web does the same: accentless capitals are correct Greek).
-String greekCaps(String s) => s.toUpperCase().split('').map((c) => _bare[c] ?? c).join();
+String greekCaps(String s) {
+  final up = s.toUpperCase();
+  final sb = StringBuffer();
+  for (var i = 0; i < up.length; i++) {
+    final cu = up.codeUnitAt(i);
+    final mapped = switch (cu) {
+      0x0386 => 0x0391, // Ά → Α
+      0x0388 => 0x0395, // Έ → Ε
+      0x0389 => 0x0397, // Ή → Η
+      0x038A || 0x03AA => 0x0399, // Ί Ϊ → Ι
+      0x038C => 0x039F, // Ό → Ο
+      0x038E || 0x03AB => 0x03A5, // Ύ Ϋ → Υ
+      0x038F => 0x03A9, // Ώ → Ω
+      _ => cu,
+    };
+    sb.writeCharCode(mapped);
+  }
+  return sb.toString();
+}
 
 /// Stop [k]'s direction from the index (trips.json `d`), or null with no data.
 Toward? towardOf(TripIndex ix, int k) {
@@ -337,9 +447,8 @@ Toward? towardOf(TripIndex ix, int k) {
 int? stopIndexAt(TripIndex ix, String name, double lat, double lon) {
   int? best;
   var bestM = 40.0;
-  for (var i = 0; i < ix.s.length; i++) {
+  for (final i in _metaOf(ix).byName[name] ?? const <int>[]) {
     final s = ix.s[i];
-    if (s.$1 != name) continue;
     final m = distM((s.$2, s.$3), (lat, lon));
     if (m <= bestM) (best, bestM) = (i, m);
   }
@@ -417,31 +526,67 @@ List<int> stopHits(TripIndex ix, String q, {int max = 6}) {
   final raw = fold(q.trim());
   if (raw.length < 2) return [];
   final latin = _hasLatin(raw);
-  final qs = latin ? greeklishKeys(raw) : [raw];
-  int rank(int i) {
-    final name = latin ? greeklish(ix.s[i].$1) : fold(ix.s[i].$1);
-    var best = -1;
-    for (final k in qs) {
-      final r = name.startsWith(k) ? 0 : (_wordStarts(name, k) ? 2 : (name.contains(k) ? 4 : -1));
-      if (r >= 0 && (best < 0 || r < best)) best = r;
+  final meta = _metaOf(ix);
+  final b0 = <int>[], b2 = <int>[], b4 = <int>[];
+  if (!latin) {
+    final folded = meta.folded;
+    for (var i = 0; i < folded.length; i++) {
+      final name = folded[i];
+      final idx = name.indexOf(raw);
+      if (idx < 0) continue;
+      if (idx == 0) {
+        b0.add(i);
+      } else if (!_letterOrDigit.hasMatch(name[idx - 1]) || _wordStarts(name, raw)) {
+        b2.add(i);
+      } else {
+        b4.add(i);
+      }
     }
-    return best;
-  }
-
-  final ranked = _rankSort([for (var i = 0; i < ix.s.length; i++) i], rank);
-  final out = <int>[];
-  final taken = <int>{};
-  for (final i in ranked) {
-    if (out.length >= max) break;
-    final s = ix.s[i];
-    if (taken.contains(i)) continue;
-    for (var k = i; k < ix.s.length && out.length < max; k++) {
-      final o = ix.s[k];
-      if (o.$1 == s.$1 && !taken.contains(k) && distM((o.$2, o.$3), (s.$2, s.$3)) <= 150) {
-        taken.add(k);
-        out.add(k);
+  } else {
+    final qs = greeklishKeys(raw);
+    for (var i = 0; i < ix.s.length; i++) {
+      final name = greeklish(ix.s[i].$1);
+      var best = 99;
+      for (final k in qs) {
+        final idx = name.indexOf(k);
+        if (idx < 0) continue;
+        final r = idx == 0 ? 0 : (!_letterOrDigit.hasMatch(name[idx - 1]) || _wordStarts(name, k) ? 2 : 4);
+        if (r < best) {
+          best = r;
+          if (best == 0) break;
+        }
+      }
+      if (best == 0) {
+        b0.add(i);
+      } else if (best == 2) {
+        b2.add(i);
+      } else if (best == 4) {
+        b4.add(i);
       }
     }
   }
+
+  final out = <int>[];
+  final taken = <int>{};
+  void takeFrom(List<int> bucket) {
+    for (final i in bucket) {
+      if (out.length >= max) return;
+      if (taken.contains(i)) continue;
+      final s = ix.s[i];
+      for (final k in meta.byName[s.$1] ?? const <int>[]) {
+        if (out.length >= max) return;
+        if (k < i || taken.contains(k)) continue;
+        final o = ix.s[k];
+        if (distM((o.$2, o.$3), (s.$2, s.$3)) <= 150) {
+          taken.add(k);
+          out.add(k);
+        }
+      }
+    }
+  }
+
+  takeFrom(b0);
+  if (out.length < max) takeFrom(b2);
+  if (out.length < max) takeFrom(b4);
   return out;
 }

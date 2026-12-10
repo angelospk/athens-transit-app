@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:typed_data';
 
 /// (lat, lon) in degrees.
 typedef Pt = (double, double);
@@ -11,45 +12,58 @@ const _mPerDeg = _earthR * _rad;
 double distM(Pt a, Pt b) {
   final dLat = (b.$1 - a.$1) * _rad;
   final dLon = (b.$2 - a.$2) * _rad;
-  final h = pow(sin(dLat / 2), 2) + cos(a.$1 * _rad) * cos(b.$1 * _rad) * pow(sin(dLon / 2), 2);
+  final sLat = sin(dLat / 2);
+  final sLon = sin(dLon / 2);
+  final h = sLat * sLat + cos(a.$1 * _rad) * cos(b.$1 * _rad) * sLon * sLon;
   return 2 * _earthR * asin(min(1.0, sqrt(h)));
 }
 
-double shapeLength(List<Pt> shape) {
-  var d = 0.0;
+final _cumCache = Expando<Float64List>('shapeCum');
+Float64List _shapeCum(List<Pt> shape) {
+  final cached = _cumCache[shape];
+  if (cached != null && cached.length == shape.length) return cached;
+  final c = Float64List(shape.length);
+  var walked = 0.0;
   for (var i = 1; i < shape.length; i++) {
-    d += distM(shape[i - 1], shape[i]);
+    walked += distM(shape[i - 1], shape[i]);
+    c[i] = walked;
   }
-  return d;
+  _cumCache[shape] = c;
+  return c;
+}
+
+double shapeLength(List<Pt> shape) {
+  if (shape.length < 2) return 0.0;
+  final c = _shapeCum(shape);
+  return c[shape.length - 1];
 }
 
 /// Point `s` metres along the shape (clamped to its ends).
 Pt pointAt(List<Pt> shape, double s) {
-  if (s <= 0 || shape.length < 2) return shape.first;
-  var walked = 0.0;
-  for (var i = 1; i < shape.length; i++) {
-    final a = shape[i - 1], b = shape[i];
-    final len = distM(a, b);
-    if (walked + len >= s && len > 0) {
-      final k = (s - walked) / len;
-      return (a.$1 + (b.$1 - a.$1) * k, a.$2 + (b.$2 - a.$2) * k);
+  final n = shape.length;
+  if (s <= 0 || n < 2) return shape.first;
+  final c = _shapeCum(shape);
+  if (s >= c[n - 1]) return shape.last;
+  var lo = 1, hi = n - 1;
+  while (lo < hi) {
+    final mid = (lo + hi) >> 1;
+    if (c[mid] < s) {
+      lo = mid + 1;
+    } else {
+      hi = mid;
     }
-    walked += len;
   }
-  return shape.last;
+  while (lo < n && c[lo] == c[lo - 1]) {
+    lo++;
+  }
+  if (lo >= n) return shape.last;
+  final len = c[lo] - c[lo - 1];
+  final k = len > 0 ? (s - c[lo - 1]) / len : 0.0;
+  final a = shape[lo - 1], b = shape[lo];
+  return (a.$1 + (b.$1 - a.$1) * k, a.$2 + (b.$2 - a.$2) * k);
 }
 
 typedef Proj = ({double s, double offM});
-
-// Nearest point of segment ab to p on a local flat projection: (fraction along ab, metres off).
-(double, double) _nearestOnSegment(Pt p, Pt a, Pt b) {
-  final kx = cos(p.$1 * _rad);
-  final ax = (a.$2 - p.$2) * kx, ay = a.$1 - p.$1;
-  final dx = (b.$2 - a.$2) * kx, dy = b.$1 - a.$1;
-  final len = dx * dx + dy * dy;
-  final t = len > 0 ? max(0.0, min(1.0, -(ax * dx + ay * dy) / len)) : 0.0;
-  return (t, sqrt(pow(ax + t * dx, 2) + pow(ay + t * dy, 2)) * _mPerDeg);
-}
 
 const _tieM = 20.0; // other legs this close to the nearest are candidates too
 const _mergeM = 50.0; // candidates closer than this along the shape are one
@@ -59,18 +73,35 @@ const _leftOutCost = 150.0 + _tieM + 1; // a stop left out costs more than the w
 /// Every leg of the shape that passes within 20 m of the nearest one (and within
 /// [maxOffM]), by s, one per leg of a loop or out-and-back.
 List<Proj> projectCandidates(List<Pt> shape, Pt p, {double maxOffM = 150}) {
-  if (shape.length < 2) return const [];
+  final n = shape.length;
+  if (n < 2) return const [];
+  final c = _shapeCum(shape);
+  final kx = cos(p.$1 * _rad);
+  final pLat = p.$1, pLon = p.$2;
+  final cap = maxOffM + _tieM;
   final hits = <Proj>[];
-  var walked = 0.0;
-  for (var i = 1; i < shape.length; i++) {
-    final len = distM(shape[i - 1], shape[i]);
-    final (t, off) = _nearestOnSegment(p, shape[i - 1], shape[i]);
-    hits.add((s: walked + t * len, offM: off));
-    walked += len;
+  var minOff = double.infinity;
+  for (var i = 1; i < n; i++) {
+    final a = shape[i - 1], b = shape[i];
+    final ax = (a.$2 - pLon) * kx, ay = a.$1 - pLat;
+    final dx = (b.$2 - a.$2) * kx, dy = b.$1 - a.$1;
+    final len2 = dx * dx + dy * dy;
+    var t = len2 > 0 ? -(ax * dx + ay * dy) / len2 : 0.0;
+    if (t < 0.0) {
+      t = 0.0;
+    } else if (t > 1.0) {
+      t = 1.0;
+    }
+    final ex = ax + t * dx, ey = ay + t * dy;
+    final off = sqrt(ex * ex + ey * ey) * _mPerDeg;
+    if (off < minOff) minOff = off;
+    if (off <= cap) {
+      hits.add((s: c[i - 1] + t * (c[i] - c[i - 1]), offM: off));
+    }
   }
-  final minOff = hits.map((h) => h.offM).reduce(min);
   if (!(minOff <= maxOffM)) return const [];
-  final near = hits.where((h) => h.offM <= minOff + _tieM).toList()..sort((x, y) => x.s.compareTo(y.s));
+  final limit = minOff + _tieM;
+  final near = [for (final h in hits) if (h.offM <= limit) h]..sort((x, y) => x.s.compareTo(y.s));
   final out = <Proj>[];
   for (final h in near) {
     if (out.isNotEmpty && h.s - out.last.s < _mergeM) {
@@ -102,18 +133,26 @@ class _Step {
 /// The steps no other one beats. A step is worth keeping while no other has both a lower cost and no
 /// higher max (a higher max rules more later legs out): one best step per leg is not enough (web#20).
 /// Of two equal ones, the earlier stays.
-List<_Step> _frontier(List<_Step> xs) => [
-  for (var j = 0; j < xs.length; j++)
-    if (!_beaten(xs, j)) xs[j],
-];
-
-bool _beaten(List<_Step> xs, int j) {
-  final y = xs[j];
-  for (var i = 0; i < xs.length; i++) {
-    final x = xs[i];
-    if (i != j && x.max <= y.max && x.cost <= y.cost && (x.max < y.max || x.cost < y.cost || i < j)) return true;
+List<_Step> _frontier(List<_Step> xs) {
+  if (xs.length <= 1) return xs;
+  final idx = [for (var i = 0; i < xs.length; i++) i]
+    ..sort((a, b) {
+      final xa = xs[a], xb = xs[b];
+      final cm = xa.max.compareTo(xb.max);
+      if (cm != 0) return cm;
+      final cc = xa.cost.compareTo(xb.cost);
+      return cc != 0 ? cc : a.compareTo(b);
+    });
+  final kept = <int>[];
+  var minCost = double.infinity;
+  for (final i in idx) {
+    if (xs[i].cost < minCost) {
+      minCost = xs[i].cost;
+      kept.add(i);
+    }
   }
-  return false;
+  kept.sort();
+  return [for (final i in kept) xs[i]];
 }
 
 /// s of each stop, chosen for the whole run: the placement of all the stops whose sum of offsets from

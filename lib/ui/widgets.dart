@@ -513,38 +513,65 @@ class TowardRow extends StatefulWidget {
   State<TowardRow> createState() => _TowardRowState();
 }
 
+// Shared ref-counted quantized compass heading so N visible TowardRows share one sensor stream
+// and only repaint their rotated arrow icon rather than rebuilding the whole row.
+class _SharedCompass {
+  static final ValueNotifier<double?> heading = ValueNotifier<double?>(null);
+  static StreamSubscription<double>? _sub;
+  static int _refs = 0;
+
+  static void attach() {
+    _refs++;
+    if (_refs > 1) return;
+    _sub = phoneHeading().listen((h) {
+      final old = heading.value;
+      if (old == null || ((h - old + 540) % 360 - 180).abs() >= 3) heading.value = h;
+    }, onError: (_) {/* no compass: north up */});
+  }
+
+  static void detach() {
+    _refs--;
+    if (_refs <= 0) {
+      _refs = 0;
+      _sub?.cancel();
+      _sub = null;
+      heading.value = null;
+    }
+  }
+}
+
 class _TowardRowState extends State<TowardRow> {
-  StreamSubscription<double>? _sub;
-  double? _heading;
+  bool _attached = false;
 
   @override
   void initState() {
     super.initState();
-    _listen();
+    _sync();
   }
 
   @override
   void didUpdateWidget(TowardRow old) {
     super.didUpdateWidget(old);
-    if ((old.toward.bearing == null) != (widget.toward.bearing == null)) _listen();
+    if ((old.toward.bearing == null) != (widget.toward.bearing == null)) _sync();
   }
 
-  // The compass only while there is an arrow to turn.
-  void _listen() {
-    _sub?.cancel();
-    _sub = null;
-    _heading = null; // north up until the sensor speaks again
-    if (widget.toward.bearing == null) return;
-    _sub = phoneHeading().listen((h) {
-      // A few degrees of sensor noise would rebuild the row many times a second.
-      final old = _heading;
-      if (mounted && (old == null || ((h - old + 540) % 360 - 180).abs() >= 3)) setState(() => _heading = h);
-    }, onError: (_) {/* no compass: north up */});
+  void _sync() {
+    final want = widget.toward.bearing != null;
+    if (want && !_attached) {
+      _attached = true;
+      _SharedCompass.attach();
+    } else if (!want && _attached) {
+      _attached = false;
+      _SharedCompass.detach();
+    }
   }
 
   @override
   void dispose() {
-    _sub?.cancel();
+    if (_attached) {
+      _attached = false;
+      _SharedCompass.detach();
+    }
     super.dispose();
   }
 
@@ -552,12 +579,16 @@ class _TowardRowState extends State<TowardRow> {
   Widget build(BuildContext context) {
     final size = widget.size, t = context.tones;
     final style = TextStyle(fontSize: size, color: t.muted);
-    final h = _heading;
     return Row(mainAxisSize: MainAxisSize.min, children: [
       if (widget.toward.bearing case final b?) ...[
-        Transform.rotate(
-          angle: (b - (h ?? 0)) * pi / 180,
-          child: Icon(Icons.north, size: size + 1, color: h == null ? t.muted : t.accent),
+        RepaintBoundary(
+          child: ValueListenableBuilder<double?>(
+            valueListenable: _SharedCompass.heading,
+            builder: (_, h, _) => Transform.rotate(
+              angle: (b - (h ?? 0)) * pi / 180,
+              child: Icon(Icons.north, size: size + 1, color: h == null ? t.muted : t.accent),
+            ),
+          ),
         ),
         const SizedBox(width: 3),
       ],

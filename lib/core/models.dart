@@ -175,6 +175,29 @@ class Vehicle {
     this.tripGuess = false,
   });
 
+  /// Shallow copy with [line] set (reuses existing geometry and speed lists without JSON round-tripping).
+  Vehicle withLine(String line) => Vehicle(
+        id: id,
+        line: line,
+        lat: lat,
+        lon: lon,
+        bearing: bearing,
+        positionAt: positionAt,
+        routeCode: routeCode,
+        variant: variant,
+        tripId: tripId,
+        tripLabel: tripLabel,
+        delayS: delayS,
+        nextStopId: nextStopId,
+        speed: speed,
+        path: path,
+        pathBeyond: pathBeyond,
+        pathStops: pathStops,
+        pathSpeeds: pathSpeeds,
+        alongM: alongM,
+        tripGuess: tripGuess,
+      );
+
   factory Vehicle.fromJson(Map<String, dynamic> j) => Vehicle(
         id: '${j['id']}',
         line: j['line'] as String?,

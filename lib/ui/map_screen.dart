@@ -197,11 +197,18 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   String? _dark; // the lightened dark style (JSON); the plain URL until it loads
   final _near = NearMemo(); // the home sheet's nearest stops, searched again only when they can change
 
+  bool _paused = false;
+  bool _vehiclesWasEmpty = true;
+
   @override
   void initState() {
     super.initState();
-    _glide = Timer.periodic(const Duration(seconds: 1), (_) => _draw()); // the buses move between fixes
-    _refresh = Timer.periodic(const Duration(seconds: 30), (_) => _loadTiles(force: true));
+    _glide = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!_paused && mapShown(context)) _draw();
+    }); // the buses move between fixes; paused when backgrounded or covered
+    _refresh = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (!_paused && mapShown(context)) _loadTiles(force: true);
+    });
     _boardTimer = Timer.periodic(const Duration(seconds: 15), (_) => _sampleBoard());
     darkStyle().then((j) {
       if (mounted && j != null) setState(() => _dark = j);
@@ -323,8 +330,11 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) {
+      _paused = true;
       _forgetTracks();
     } else {
+      _paused = false;
+      _draw();
       // Back in the app, maybe elsewhere or from the location settings: the nearest stops from a new
       // fix (never asks).
       quietPosition().then((p) {
@@ -910,7 +920,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     if (store.onlyMine) {
       return [
         for (final l in store.myLines)
-          if (!store.hiddenLines.contains(l)) ...?live.lives[l]?.vehicles.map((v) => v.line == null ? _withLine(v, l) : v),
+          if (!store.hiddenLines.contains(l)) ...?live.lives[l]?.vehicles.map((v) => v.line == null ? v.withLine(l) : v),
       ];
     }
     final seen = <String, Vehicle>{};
@@ -922,14 +932,6 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     }
     return seen.values.toList();
   }
-
-  Vehicle _withLine(Vehicle v, String line) => Vehicle.fromJson({
-        'id': v.id, 'line': line, 'lat': v.lat, 'lon': v.lon, 'position_at': v.positionAt, 'variant': v.variant,
-        'delay_s': v.delayS, 'speed': v.speed, 'next_stop_id': v.nextStopId, 'trip_id': v.tripId,
-        'path': [for (final p in v.path ?? const <Pt>[]) [p.$1, p.$2]],
-        'path_speeds': v.pathSpeeds,
-        'along_m': v.alongM,
-      });
 
   // A line shown on the map in its own colour: one of mine keeps its slot, any other line is blue.
   String _hexOf(AppStore store, String line) => store.myLines.contains(line) ? hex(lineColor(store, line).bg) : hex(palette[0].bg);
@@ -987,7 +989,8 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     // No network (UX v2, 4A): every bus is an estimate. Faded, «~» beside it, running on along its route from its last
     // fix for up to 30′ (offlineHorizonS); older than that it is hidden, as the estimate is no longer worth it.
     final offline = live.isOffline || !Deps.of(context).api.net.value;
-    for (final v in _vehicles(store)) {
+    final vehicles = _vehicles(store);
+    for (final v in vehicles) {
       final line = v.line ?? '';
       if (offline && now - v.positionAt > offlineHorizonS) continue;
       if (trip != null && !vehicleShownInTrip(v, trip)) continue;
@@ -1008,8 +1011,9 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       final lv = detail.contains(line) ? live.qualityOf(line)?.value.levelOf(v.id) : null;
       final c = lineColor(store, line);
       final p = _glidePos(v, nowS, horizon: offline ? offlineHorizonS : horizonS);
-      shown.add('$line|${v.id}');
-      final hd = headingOf(v, p);
+      final mid = '$line|${v.id}';
+      shown.add(mid);
+      final hd = v.bearing ?? _motion.heading(mid) ?? headingOf(v, p);
       features.add({
         'type': 'Feature',
         'id': 'v|$line|${v.id}',
@@ -1029,9 +1033,12 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       });
     }
     _motion.retain(shown);
-    await m.setGeoJsonSource('vehicles', {'type': 'FeatureCollection', 'features': features});
+    if (features.isNotEmpty || !_vehiclesWasEmpty) {
+      _vehiclesWasEmpty = features.isEmpty;
+      await m.setGeoJsonSource('vehicles', {'type': 'FeatureCollection', 'features': features});
+    }
     if (followBus.value && sel is BusSel) {
-      final v = _vehicles(store).where((x) => x.id == sel.vehicleId && x.line == sel.line).firstOrNull;
+      final v = vehicles.where((x) => x.id == sel.vehicleId && x.line == sel.line).firstOrNull;
       if (v != null) {
         final p = _motion.shown('${v.line}|${v.id}') ?? _glidePos(v, nowS);
         // Only after it moved: each focus ends in a camera-idle draw, which must not move the map again.
@@ -1043,7 +1050,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     } else {
       _followedAt = null;
     }
-    await _drawRoutes(m, store, sel, focusMode: trip != null);
+    await _drawRoutes(m, store, sel, vehicles: vehicles, focusMode: trip != null);
     await _drawHalos(m, live);
     if (_stopsShown != (trip == null)) {
       final show = _stopsShown = trip == null;
@@ -1070,7 +1077,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   // The routes of what is open: one bus's direction, every direction of a line, or with "only my lines"
   // every visible line of mine; and the stop that is open.
   // In trip focus mode ([focusMode]) none: the trip is drawn alone.
-  Future<void> _drawRoutes(MapLibreMapController m, AppStore store, MapSel? sel, {bool focusMode = false}) async {
+  Future<void> _drawRoutes(MapLibreMapController m, AppStore store, MapSel? sel, {required List<Vehicle> vehicles, bool focusMode = false}) async {
     final live = Deps.of(context).live;
     final api = Deps.of(context).api;
     final want = <String, Set<String>?>{}; // line → variants (null: all)
@@ -1078,7 +1085,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       case _ when focusMode:
         break;
       case BusSel(:final line, :final vehicleId, :final variant):
-        final v = _vehicles(store).where((x) => x.id == vehicleId && x.line == line).firstOrNull ??
+        final v = vehicles.where((x) => x.id == vehicleId && x.line == line).firstOrNull ??
             (store.myLines.contains(line) ? live.lives[line]?.vehicles.where((x) => x.id == vehicleId).firstOrNull : null); // the hub keeps unwatched lines stale
         final vv = v?.variant ?? variant;
         want[line] = vv == null ? null : {vv};
@@ -1266,21 +1273,23 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         child: child!,
       ),
       child: ListenableBuilder(
-        listenable: Listenable.merge([d.store, d.live]),
+        listenable: d.store,
         builder: (context, _) {
           // No draw here: the store and live listeners draw (didChangeDependencies), and a rebuild draws nothing.
+          // LiveHub is intentionally NOT listened to here so 10s ticks never rebuild MapLibreMap, SearchField, or FABs.
           return LayoutBuilder(builder: (context, box) {
           final h = _h = box.maxHeight;
           // Down, the sheet's smart card shows above the navigation bar (3 buttons, gestures) or home indicator too.
           final peek = (_peek + MediaQuery.viewPaddingOf(context).bottom / h).clamp(_peek, _half - .05);
           return Stack(children: [
             // A drag or pinch on the map stops following the bus, as in every map app.
-            Listener(
-              onPointerMove: (_) {
-                followBus.value = false;
-                _centred = false;
-              },
-              child: MapLibreMap(
+            RepaintBoundary(
+              child: Listener(
+                onPointerMove: (_) {
+                  followBus.value = false;
+                  _centred = false;
+                },
+                child: MapLibreMap(
               styleString: style,
               initialCameraPosition: CameraPosition(target: LatLng(start.$1, start.$2), zoom: 14),
               myLocationEnabled: _me != null || _away != null,
@@ -1314,7 +1323,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
               },
               onStyleLoadedCallback: _onStyle,
               onCameraIdle: _loadTiles,
-            )),
+            ))),
             // Layers and «πού είμαι» only with the sheet down: they ride on its edge and fade in. Only they and the
             // search follow a drag (_extent): the map is not rebuilt.
             if (trip == null)
@@ -1410,7 +1419,8 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                 if ((n.extent - _extent.value).abs() > .01) _extent.value = n.extent; // not a setState: see _extent
                 return false;
               },
-              child: DraggableScrollableSheet(
+              child: RepaintBoundary(
+                child: DraggableScrollableSheet(
                 controller: _sheet,
                 initialChildSize: _half,
                 minChildSize: peek,
@@ -1433,27 +1443,31 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                     StationSel() => StationPanel(key: ObjectKey(sel), sel: sel, ix: _ix, scroll: scroll),
                     MuniSel(:final card) => MuniPanel(key: ValueKey(card.id), card: card, scroll: scroll),
                     MuniStopSel(:final id, :final stop) => MuniStopPanel(key: ValueKey('ms|$id'), id: id, stop: stop, scroll: scroll),
-                    null => _HomeSheet(
-                        me: _me,
-                        memo: _near,
-                        located: _located,
-                        ix: _ix,
-                        stations: [..._metroSt, ..._railSt],
-                        scroll: scroll,
-                        onLocate: () async {
-                          final p = await askPosition(anywhere: true);
-                          if (!mounted || p == null) return;
-                          if (_outside(p)) return;
-                          setState(() {
-                            _me = p;
-                            _away = null;
-                          });
-                          _offerCity(p);
-                          _map?.animateCamera(CameraUpdate.newLatLngZoom(LatLng(p.$1, p.$2), 15));
-                        },
+                    null => ListenableBuilder(
+                        listenable: d.live,
+                        builder: (context, _) => _HomeSheet(
+                          me: _me,
+                          memo: _near,
+                          located: _located,
+                          ix: _ix,
+                          stations: [..._metroSt, ..._railSt],
+                          scroll: scroll,
+                          onLocate: () async {
+                            final p = await askPosition(anywhere: true);
+                            if (!mounted || p == null) return;
+                            if (_outside(p)) return;
+                            setState(() {
+                              _me = p;
+                              _away = null;
+                            });
+                            _offerCity(p);
+                            _map?.animateCamera(CameraUpdate.newLatLngZoom(LatLng(p.$1, p.$2), 15));
+                          },
+                        ),
                       ),
                   }),
                 ),
+              ),
               ),
             ),
             ),
@@ -1480,12 +1494,14 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
               ),
             if (trip != null)
               Positioned.fill(
-                child: TripFocusOverlay(
-                  key: ObjectKey(trip),
-                  trip: trip,
-                  onFocusPoint: (p) => _map?.animateCamera(CameraUpdate.newLatLngZoom(LatLng(p.$1, p.$2), 16)),
-                  onFitTrip: () => _fitTripFocus(trip),
-                  onStop: stopTripFocus,
+                child: RepaintBoundary(
+                  child: TripFocusOverlay(
+                    key: ObjectKey(trip),
+                    trip: trip,
+                    onFocusPoint: (p) => _map?.animateCamera(CameraUpdate.newLatLngZoom(LatLng(p.$1, p.$2), 16)),
+                    onFitTrip: () => _fitTripFocus(trip),
+                    onStop: stopTripFocus,
+                  ),
                 ),
               ),
           ]);

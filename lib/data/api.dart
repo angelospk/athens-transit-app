@@ -5,6 +5,8 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show SocketException;
+import 'dart:isolate';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show ValueNotifier;
 
@@ -27,6 +29,9 @@ import 'releases.dart';
 
 // The three URLs Athens uses stay where the other code imports them from: city.dart holds them.
 export '../core/city.dart' show apiBase, staticBase, tripsUrl;
+
+// Top-level so Isolate.run captures only the raw bytes.
+Future<dynamic> _decodeBytesOff(Uint8List bytes) => Isolate.run(() => jsonDecode(utf8.decode(bytes)));
 
 const metroUrl = 'https://bus.haroldpoi.dev/metro.json'; // metro, ISAP, tram: STASY GTFS + OSM tracks
 const statsBase = 'https://raw.githubusercontent.com/angelospk/staseis-rt/stats/v1';
@@ -117,7 +122,9 @@ class Api {
     }
     net.value = true;
     if (r.statusCode != 200) throw ApiError(r.statusCode, url);
-    return jsonDecode(utf8.decode(r.bodyBytes));
+    final bytes = r.bodyBytes;
+    if (bytes.length > bigJsonBytes) return _decodeBytesOff(bytes);
+    return jsonDecode(utf8.decode(bytes));
   }
 
   // The disk copies, for the offline pack (offline_pack.dart). Keys are this city's own.

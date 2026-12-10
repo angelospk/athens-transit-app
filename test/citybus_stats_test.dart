@@ -193,14 +193,14 @@ void main() {
           }),
           cache: DiskCache(dir: Directory.systemTemp.createTempSync()),
         );
-    expect([City.athens.ns, City.thessaloniki.ns, City.patras.ns], ['oasa', 'oasa', 'pat']);
+    expect([City.athens.ns, City.thessaloniki.ns, City.patras.ns], ['oasa', 'oseth', 'pat']);
     await api(City.patras).lineQualityRaw('101');
     await api(City.athens).lineQualityRaw('040');
     await api(City.thessaloniki).lineQualityRaw('10');
     expect(asked, [
       'https://staseis-rt.haroldpoi.dev/pat/v2/lines/pat%3A101/vehicles',
       'https://transit.haroldpoi.dev/v2/lines/oasa%3A040/vehicles',
-      'https://transit-thess.haroldpoi.dev/v2/lines/oasa%3A10/vehicles',
+      'https://transit-thess.haroldpoi.dev/v2/lines/oseth%3A10/vehicles',
     ]);
   });
 }

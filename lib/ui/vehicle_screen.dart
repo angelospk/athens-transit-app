@@ -27,6 +27,8 @@ import 'stop_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
+final _runTimeRe = RegExp(r'^\d{1,2}:\d{2}');
+
 class VehiclePanel extends StatefulWidget {
   const VehiclePanel({super.key, required this.line, required this.vehicleId, this.stop, required this.scroll});
   final String line, vehicleId;
@@ -161,14 +163,19 @@ class _VehiclePanelState extends State<VehiclePanel> {
     final tx = context.l10n;
     final slow = v.speed != null && usual != null && v.speed! < usual * .6;
     final muted = TextStyle(fontSize: 13.5, color: t.muted);
-    // The next stops: the ones the bus has passed since its fix (they read "τώρα") are left out.
-    final etas = nextK < 0 ? const <int?>[] : [for (var k = nextK; k < stops.length; k++) etaSeconds(s, v, k, now)];
+    // The next stops: project the vehicle onto its route shape once and compute ETAs by array lookup.
+    final vid = v.variant;
+    final offs = vid == null ? const <double>[] : s.offsetsFor(vid);
+    final along = nextK < 0 || vid == null ? null : vehicleAlongM(s, v);
+    final etas = nextK < 0
+        ? const <int?>[]
+        : [for (var k = nextK; k < stops.length; k++) etaSecondsForMetres(along == null || k >= offs.length ? null : offs[k] - along, v, now)];
     final from = nextK < 0 ? 0 : nextK + firstUpcoming(etas);
     final variants = v.variant == null ? null : {v.variant!};
     // The user's stop, first of its kind still ahead: «Πότε να φύγω» goes straight to it.
     final mineK = nextK < 0 ? -1 : [for (var k = from; k < stops.length; k++) k].firstWhere((k) => myIds.contains(stops[k]), orElse: () => -1);
     final dest = headsignTo(variant?.headsign ?? '');
-    final run = RegExp(r'^\d{1,2}:\d{2}').firstMatch(v.tripLabel ?? '')?.group(0); // «20:05 ΤΕΡΜΑ → ΟΣΕ»: the header says where
+    final run = _runTimeRe.firstMatch(v.tripLabel ?? '')?.group(0); // «20:05 ΤΕΡΜΑ → ΟΣΕ»: the header says where
     final back = v.variant == null || nextK < 0 ? null : s.returnsTo(v.variant!, nextK); // a loop past its turn
     final d = Deps.of(context);
     final mine = d.store.myLines.contains(widget.line);

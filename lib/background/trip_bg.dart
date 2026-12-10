@@ -414,7 +414,9 @@ class TripBg {
     }
     final run = mergeRun(saved.run, trip.run);
     if (_rank(run) != _rank(trip.run)) trip.run = run;
-    await saveTrip(p, saved.copyWith(run: run));
+    if (_rank(run) != _rank(saved.run) || nudge) {
+      await saveTrip(p, saved.copyWith(run: run));
+    }
     if (nudge) await _ops?.nudge();
   }
 

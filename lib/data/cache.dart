@@ -12,17 +12,29 @@ import 'package:path_provider/path_provider.dart';
 /// start or a city switch never drops a frame; smaller ones are not worth an isolate's start.
 const bigJsonBytes = 64 * 1024;
 
-// Top level: the isolate's closure must hold the path only, nothing of the cache.
+// Top level: the isolate's closure must hold only primitive data, nothing of the cache.
 Future<dynamic> _decodeOff(String path) => Isolate.run(() => jsonDecode(File(path).readAsStringSync()));
+Future<void> _writeOff(String path, String tmpPath, Object? json) => Isolate.run(() {
+      final tmp = File(tmpPath);
+      tmp.writeAsStringSync(jsonEncode(json));
+      tmp.renameSync(path);
+    });
+
+bool _isBigKey(String key) =>
+    key.endsWith('trips') || key.endsWith('metro') || key.endsWith('municipal') || key.endsWith('style_dark') || key.contains('line_');
 
 class DiskCache {
   DiskCache({this.dir});
 
   Directory? dir;
+  bool _dirReady = false;
 
   Future<File> _file(String key) async {
     dir ??= Directory('${(await getApplicationSupportDirectory()).path}/cache');
-    await dir!.create(recursive: true);
+    if (!_dirReady) {
+      await dir!.create(recursive: true);
+      _dirReady = true;
+    }
     return File('${dir!.path}/${Uri.encodeComponent(key)}.json');
   }
 
@@ -41,6 +53,7 @@ class DiskCache {
     try {
       final d = (await _file('_')).parent;
       if (await d.exists()) await d.delete(recursive: true);
+      _dirReady = false;
     } catch (_) {/* nothing to clear */}
   }
 
@@ -68,7 +81,12 @@ class DiskCache {
   Future<void> write(String key, Object? json) async {
     final f = await _file(key);
     // Own temp name per write: the UI and the alert service isolates may write the same key.
-    final tmp = File('${f.path}.$pid.${DateTime.now().microsecondsSinceEpoch}.${Random().nextInt(1 << 32)}.tmp');
+    final tmpPath = '${f.path}.$pid.${DateTime.now().microsecondsSinceEpoch}.${Random().nextInt(1 << 32)}.tmp';
+    if (_isBigKey(key)) {
+      await _writeOff(f.path, tmpPath, json);
+      return;
+    }
+    final tmp = File(tmpPath);
     await tmp.writeAsString(jsonEncode(json));
     await tmp.rename(f.path);
   }

@@ -30,6 +30,8 @@ class _QualityPillState extends State<QualityPill> {
   bool _asked = false, _open = false;
   List<(String, Map<String, dynamic>?)>? _week;
   int _gen = 0; // each open of the detail; a late answer of an older one is dropped
+  Object? _barsKey;
+  List<DayBar?>? _barsCache;
 
   @override
   void didChangeDependencies() {
@@ -172,7 +174,8 @@ class _QualityPillState extends State<QualityPill> {
     final small = TextStyle(fontSize: 12, color: t.muted, height: 1.4);
     final head = small.copyWith(fontWeight: FontWeight.w600);
     final week = _week;
-    final bars = week == null ? null : dayBars(week, q.kind, widget.line, dir);
+    final bKey = week == null ? null : (week, q.kind, widget.line, dir);
+    final bars = bKey == null ? null : (_barsKey == bKey ? _barsCache : (_barsCache = dayBars(week!, q.kind, widget.line, dir), _barsKey = bKey).$1);
     final wait = q.kind == QualityKind.wait;
     final row = q.row ?? const <String, dynamic>{};
     final names = l.qualityWeekdays.split('|');
@@ -221,18 +224,20 @@ class _QualityPillState extends State<QualityPill> {
             Semantics(
               label: [for (var i = 0; i < bars.length; i++) '${nameOf(i)}: ${bars[i] == null ? l.qualityNoData : fmt(bars[i]!.value)}'].join(', '),
               child: ExcludeSemantics(
-                child: AspectRatio(
-                  aspectRatio: _w / (_h + 30),
-                  child: CustomPaint(
-                    painter: _Chart(
-                      bars: bars,
-                      names: [for (var i = 0; i < bars.length; i++) nameOf(i)],
-                      ref: ref,
-                      wait: wait,
-                      fmt: fmt,
-                      ink: t.ink,
-                      muted: t.muted,
-                      rule: t.rule,
+                child: RepaintBoundary(
+                  child: AspectRatio(
+                    aspectRatio: _w / (_h + 30),
+                    child: CustomPaint(
+                      painter: _Chart(
+                        bars: bars,
+                        names: [for (var i = 0; i < bars.length; i++) nameOf(i)],
+                        ref: ref,
+                        wait: wait,
+                        fmt: fmt,
+                        ink: t.ink,
+                        muted: t.muted,
+                        rule: t.rule,
+                      ),
                     ),
                   ),
                 ),

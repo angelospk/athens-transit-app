@@ -18,21 +18,19 @@ int? stopsLeft(List<String> stops, int i, Vehicle v, int nowS) {
   return i - k + 1;
 }
 
-/// Metres along the shape from [v] to stops[stopIndex] of its variant (negative once past it), or
-/// null: unknown variant, off the route.
-double? metresToStop(LineStatic st, Vehicle v, int stopIndex) {
+/// Projects [v] onto its variant shape once, returning its position `s` (metres along the shape), or null.
+double? vehicleAlongM(LineStatic st, Vehicle v) {
   final vid = v.variant;
   final variant = vid == null ? null : st.variants[vid];
   if (vid == null || variant == null) return null;
   final offs = st.offsetsFor(vid);
-  if (stopIndex < 0 || stopIndex >= offs.length) return null;
   final cands = projectCandidates(variant.shape, (v.lat, v.lon));
   if (cands.isEmpty) return null;
 
   var pool = cands;
   final next = v.nextStopId;
   final nextK = next == null ? -1 : variant.stops.indexOf(next);
-  if (nextK >= 0) {
+  if (nextK >= 0 && nextK < offs.length) {
     final limit = offs[nextK] + _passedM;
     final ok = cands.where((c) => c.s <= limit).toList();
     // The latest leg before the next stop: the pass of a loop the bus is on.
@@ -42,8 +40,18 @@ double? metresToStop(LineStatic st, Vehicle v, int stopIndex) {
   for (final c in pool) {
     if (c.offM < best.offM) best = c;
   }
+  return best.s;
+}
 
-  return offs[stopIndex] - best.s;
+/// Metres along the shape from [v] to stops[stopIndex] of its variant (negative once past it), or
+/// null: unknown variant, off the route.
+double? metresToStop(LineStatic st, Vehicle v, int stopIndex) {
+  final vid = v.variant;
+  if (vid == null || !st.variants.containsKey(vid)) return null;
+  final offs = st.offsetsFor(vid);
+  if (stopIndex < 0 || stopIndex >= offs.length) return null;
+  final s = vehicleAlongM(st, v);
+  return s == null ? null : offs[stopIndex] - s;
 }
 
 /// The position alone puts [v] past stops[stopIndex]: every leg of the shape it could be on is past
@@ -58,10 +66,8 @@ bool pastByPosition(LineStatic st, Vehicle v, int stopIndex) {
   return cands.isNotEmpty && cands.every((c) => c.s - offs[stopIndex] > _passedM);
 }
 
-/// Seconds until [v] reaches stops[stopIndex] of its variant, or null (passed, unknown variant,
-/// off the route).
-int? etaSeconds(LineStatic st, Vehicle v, int stopIndex, int nowS) {
-  final m = metresToStop(st, v, stopIndex);
+/// Seconds until [v] covers [metres] along its route (from a pre-projected [vehicleAlongM]), or null.
+int? etaSecondsForMetres(double? m, Vehicle v, int nowS) {
   if (m == null || m < -_passedM) return null;
   var d = m < 0 ? 0.0 : m;
 
@@ -82,6 +88,11 @@ int? etaSeconds(LineStatic st, Vehicle v, int stopIndex, int nowS) {
   if (left < -maxFixAgeS) return null;
   return (left < 0 ? 0 : left).round();
 }
+
+/// Seconds until [v] reaches stops[stopIndex] of its variant, or null (passed, unknown variant,
+/// off the route).
+int? etaSeconds(LineStatic st, Vehicle v, int stopIndex, int nowS) =>
+    etaSecondsForMetres(metresToStop(st, v, stopIndex), v, nowS);
 
 class Arrival {
   final String line, variant, headsign, vehicleId;
@@ -163,9 +174,13 @@ int firstAlight(List<int?> etas) {
 /// ("Α. ΠΑΤΗΣΙΑ" = "ΑΝΩ ΠΑΤΗΣΙΑ"), else the only one with the same whole name. A direction that also
 /// fits the start is never the end's (unless a loop starts where it ends). Never by direction number:
 /// every GTFS variant has 0.
+final _dirBracketRe = RegExp(r'\([^)]*\)?');
+final _dirSpaceRe = RegExp(r'\s+');
+final _dirWordRe = RegExp(r'[ .]');
+
 Map<String, dynamic>? directionFor(Map<String, dynamic> schedule, Variant v) {
   final dirs = [for (final d in schedule['directions'] as List? ?? const []) d as Map<String, dynamic>];
-  String plain(String s) => fold(s).replaceAll(RegExp(r'\([^)]*\)?'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+  String plain(String s) => fold(s).replaceAll(_dirBracketRe, ' ').replaceAll(_dirSpaceRe, ' ').trim();
   String h(Map<String, dynamic> d) => plain('${d['headsign'] ?? ''}');
   Map<String, dynamic>? only(bool Function(String h) fits) {
     final hit = dirs.where((d) => h(d).isNotEmpty && fits(h(d))).toList();
@@ -174,7 +189,7 @@ Map<String, dynamic>? directionFor(Map<String, dynamic> schedule, Variant v) {
 
   final parts = v.headsign.split(' - ');
   final end = plain(parts.last), start = plain(parts.first);
-  List<String> words(String s) => s.split(RegExp(r'[ .]'));
+  List<String> words(String s) => s.split(_dirWordRe);
   bool near(String x, String place) =>
       place.isNotEmpty && (x.contains(place) || place.contains(x) || (words(place).last.length >= 4 && words(x).contains(words(place).last)));
   final twoEnds = parts.length >= 2 && start != end; // a loop starts where it ends

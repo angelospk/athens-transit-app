@@ -32,8 +32,8 @@ import 'ui/widgets.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   recordErrors();
-  await loadAccents(); // stop and line names with their accents from the first frame
-  final prefs = await SharedPreferences.getInstance();
+  // Load accents (off the UI isolate) and SharedPreferences in parallel to shave cold-start latency.
+  final (_, prefs) = await (loadAccents(), SharedPreferences.getInstance()).wait;
   final store = AppStore(prefs, city: cityOf(prefs));
   await AlertService.init(store, onOpen: (o) => openBus(store, o));
   showWelcome.value = needsWelcome(prefs);
@@ -111,6 +111,8 @@ class _CityRootState extends State<CityRoot> {
       navKey.currentState?.popUntil((r) => r.isFirst);
       setState(() {});
       WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose()); // after the old map let go of it
+    } else {
+      _live.watch(store.myLines);
     }
     pushWidget(store, _live, force: true); // a removed or reordered stop shows at once
     syncWatch(store, _api.trips); // sends only when the favourites or the city changed
@@ -380,17 +382,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final store = Deps.of(context).store;
-    final live = Deps.of(context).live;
-    return ListenableBuilder(
-      listenable: store,
-      builder: (context, _) {
-        live.watch(store.myLines);
-        // Back walks back through the sheet (MapScreen); from the home sheet it leaves the app.
-        // No resize for the keyboard: the map keeps its size when the search opens (a resize made it flash).
-        return const Scaffold(drawer: AppMenu(), resizeToAvoidBottomInset: false, body: MapScreen());
-      },
-    );
+    // Watch store.myLines via a listener in _CityRootState instead of rebuilding Shell's Scaffold on every store tick.
+    return const Scaffold(drawer: AppMenu(), resizeToAvoidBottomInset: false, body: MapScreen());
   }
 }
 
@@ -409,9 +402,61 @@ class _NetBarState extends State<NetBar> {
   bool _wasDown = false;
   bool _back = false;
   Timer? _backTimer;
+  ValueNotifier<bool>? _net;
+  LiveHub? _live;
+  int? _lastDataAt;
+  int _lastMinute = 0;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final d = Deps.of(context);
+    if (!identical(_net, d.api.net)) {
+      _net?.removeListener(_onNet);
+      _net = d.api.net..addListener(_onNet);
+    }
+    if (!identical(_live, d.live)) {
+      _live?.removeListener(_onNet);
+      _live = d.live..addListener(_onNet);
+    }
+    _syncState(notify: false);
+  }
+
+  void _onNet() => _syncState(notify: true);
+
+  void _syncState({required bool notify}) {
+    final net = _net, live = _live;
+    if (net == null || live == null) return;
+    final down = !net.value || live.isOffline;
+    var changed = down != _wasDown;
+    if (_wasDown && !down) {
+      _back = true;
+      changed = true;
+      _backTimer?.cancel();
+      _backTimer = Timer(const Duration(seconds: 2), () {
+        if (mounted) setState(() => _back = false);
+      });
+    } else if (down && _back) {
+      _back = false;
+      changed = true;
+    }
+    _wasDown = down;
+    // While online and not showing the 2s "back online" banner, ignore LiveHub's 10s ticks completely.
+    if (down) {
+      final minBucket = live.nowS ~/ 60;
+      if (live.dataAt != _lastDataAt || minBucket != _lastMinute) {
+        _lastDataAt = live.dataAt;
+        _lastMinute = minBucket;
+        changed = true;
+      }
+    }
+    if (notify && changed && mounted) setState(() {});
+  }
 
   @override
   void dispose() {
+    _net?.removeListener(_onNet);
+    _live?.removeListener(_onNet);
     _backTimer?.cancel();
     super.dispose();
   }
@@ -419,44 +464,28 @@ class _NetBarState extends State<NetBar> {
   @override
   Widget build(BuildContext context) {
     final d = Deps.of(context);
-    return ListenableBuilder(
-      listenable: Listenable.merge([d.api.net, d.live]),
-      child: widget.child,
-      builder: (context, child) {
-        final down = !d.api.net.value || d.live.isOffline;
-        if (_wasDown && !down) {
-          _back = true;
-          _backTimer?.cancel();
-          _backTimer = Timer(const Duration(seconds: 2), () {
-            if (mounted) setState(() => _back = false);
-          });
-        } else if (down) {
-          _back = false;
-        }
-        _wasDown = down;
-        final t = context.tones;
-        final shown = down || _back;
-        // One shape with or without the line, so the app under it keeps its state.
-        return Column(children: [
-          Expanded(child: MediaQuery.removePadding(context: context, removeBottom: shown, child: child!)),
-          if (shown)
-            // A Material: above the Navigator there is no text style, and the line read in a raw monospace.
-            Material(
-              color: _back ? t.accent : t.ink,
-              child: SafeArea(
-                top: false,
-                child: SizedBox(
-                  width: double.infinity,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                    child: Text(_back ? context.l10n.netBack : netBarText(context.l10n, d.live.dataAt, d.live.nowS),
-                        textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: t.ground, decoration: TextDecoration.none)),
-                  ),
-                ),
+    final down = _wasDown;
+    final t = context.tones;
+    final shown = down || _back;
+    // One shape with or without the line, so the app under it keeps its state.
+    return Column(children: [
+      Expanded(child: MediaQuery.removePadding(context: context, removeBottom: shown, child: widget.child)),
+      if (shown)
+        // A Material: above the Navigator there is no text style, and the line read in a raw monospace.
+        Material(
+          color: _back ? t.accent : t.ink,
+          child: SafeArea(
+            top: false,
+            child: SizedBox(
+              width: double.infinity,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                child: Text(_back ? context.l10n.netBack : netBarText(context.l10n, d.live.dataAt, d.live.nowS),
+                    textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: t.ground, decoration: TextDecoration.none)),
               ),
             ),
-        ]);
-      },
-    );
+          ),
+        ),
+    ]);
   }
 }

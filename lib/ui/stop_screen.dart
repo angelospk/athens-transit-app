@@ -245,9 +245,9 @@ class _StopPanelState extends State<StopPanel> {
       listenable: Listenable.merge([d.store, d.live, d.api.net]),
       builder: (context, _) {
         final fav = d.store.favNear(s.name, s.lat, s.lon);
-        final toward = _ix == null ? null : towardAt(_ix!, s.name, s.lat, s.lon);
-        // The stop as trips.json has it (GTFS id, position): what «Λάθος θέση στάσης;» reports.
+        // The stop as trips.json has it (GTFS id, position): one O(1) lookup feeds both direction and «Λάθος θέση στάσης;».
         final k = _ix == null ? null : stopIndexAt(_ix!, s.name, s.lat, s.lon);
+        final toward = k == null ? null : towardOf(_ix!, k);
         // The report's #stopfix line names no city: Athens only, as the web's stop ids are Athens's.
         final fix = k == null || d.store.city != City.athens || k >= _ix!.ids.length || _ix!.ids[k].isEmpty
             ? null

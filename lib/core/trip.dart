@@ -155,8 +155,8 @@ int _byLine(String a, String b) {
   return a.compareTo(b);
 }
 
-List<String> _chunks(String s) =>
-    RegExp(r'\d+|\D+').allMatches(s).map((m) => m.group(0)!).toList();
+final _chunksRe = RegExp(r'\d+|\D+');
+List<String> _chunks(String s) => [for (final m in _chunksRe.allMatches(s)) m.group(0)!];
 
 class _Group {
   final Pt seed;
@@ -166,10 +166,14 @@ class _Group {
   _Group(this.seed, this.label);
 }
 
+final _placesCache = Expando<List<Place>>('places');
+
 /// Stops grouped by name; one name far apart (ΕΚΚΛΗΣΙΑ) is several places. A stop joins a group only
 /// near its first stop, so a chain of stops cannot stretch a place across a district. Stops are taken
 /// south to north, so the result does not depend on their order in the index.
 List<Place> places(TripIndex ix) {
+  final cached = _placesCache[ix];
+  if (cached != null) return cached;
   final lines = List.generate(ix.s.length, (_) => <String>{});
   for (final e in ix.l.entries) {
     for (final seq in e.value.values) {
@@ -204,7 +208,7 @@ List<Place> places(TripIndex ix) {
     g.pts.add(p);
     g.lines.addAll(lines[k]);
   }
-  return [
+  return _placesCache[ix] = [
     for (final list in groups.values)
       for (final g in list)
         Place(

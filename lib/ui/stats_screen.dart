@@ -37,6 +37,12 @@ class _StatsScreenState extends State<StatsScreen> {
   Future<List<DayStats>>? _long;
   int _period = 7; // days for "Χειρότερες γραμμές"
   int _tab = 0; // «Τάσεις» when back from a line reopens the page
+  List<DayStats>? _longDaysRef;
+  ({
+    List<HourBand> band,
+    ({DayType weekday, DayType weekend}) types,
+    ({String date, bool weekend, int baseDays, int eligible, List<Trend> slower, List<Trend> faster})? trends,
+  })? _longMemo;
 
   void _load() => setState(() => _day = Deps.of(context).api.stats());
   void _loadLong() => setState(() => _long = Deps.of(context).api.storedDays());
@@ -93,9 +99,11 @@ class _StatsScreenState extends State<StatsScreen> {
 
   // Speed by hour (pooled line, the range of the days around it), weekday/weekend, and the trends.
   Widget _long$(Tones t, List<DayStats> days) {
-    final band = hourBand(days);
-    final types = byDayType(days);
-    final trends = lineTrends(days, 5);
+    if (!identical(_longDaysRef, days) || _longMemo == null) {
+      _longDaysRef = days;
+      _longMemo = (band: hourBand(days), types: byDayType(days), trends: lineTrends(days, 5));
+    }
+    final (:band, :types, :trends) = _longMemo!;
     final top = band.fold(10.0, (m, b) => (b.max ?? 0) > m ? b.max! : m);
     final vTop = [...types.weekday.hours, ...types.weekend.hours].fold(1.0, (m, h) => (h.vehicles ?? 0) > m ? h.vehicles! : m);
     const h = 120.0;
