@@ -110,6 +110,7 @@ class AppStore extends ChangeNotifier {
   bool onlyFresh = false, onlyOnTime = false, showAges = false; // the map's filters and age labels
   bool liveDefault = true; // a new alert starts with its live card on
   bool offlineMap = true; // the city's map kept on the phone, downloaded on Wi-Fi (#59)
+  bool planTimeline = false; // the planner's trips as a timeline (UX v2 7C), not rows (7A)
   bool lastBusNudge = true; // Friday and Saturday evening: «το τελευταίο προς το σπίτι»
 
   void _load(Map<String, dynamic> j) {
@@ -140,6 +141,7 @@ class AppStore extends ChangeNotifier {
     theme = ThemeMode.values.where((t) => t.name == j['theme']).firstOrNull ?? ThemeMode.system;
     rules = [for (final r in j['rules'] as List? ?? const []) Rule.fromJson(r as Map<String, dynamic>)];
     walkMin = j['walkMin'] as int? ?? 4;
+    planTimeline = j['planTimeline'] == true;
     showMetro = j['showMetro'] != false;
     showTram = j['showTram'] != false;
     showRail = j['showRail'] != false;
@@ -189,6 +191,7 @@ class AppStore extends ChangeNotifier {
       'theme': theme.name,
       'rules': [for (final r in rules) r.toJson()],
       'walkMin': walkMin,
+      'planTimeline': planTimeline,
       'lastBusNudge': lastBusNudge,
       'showMetro': showMetro,
       'showTram': showTram,
@@ -347,6 +350,11 @@ class AppStore extends ChangeNotifier {
 
   void setWalkMin(int m) {
     walkMin = m.clamp(0, 30);
+    _save();
+  }
+
+  void setPlanTimeline(bool v) {
+    planTimeline = v;
     _save();
   }
 

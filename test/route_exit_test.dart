@@ -45,8 +45,10 @@ void main() {
       leg('ride', 'stasy:a', 'stasy:b', 1600, 2900, line: 'stasy:M3', mode: 'metro', head: 'Δ. ΠΛΑΚΕΝΤΙΑΣ', hops: 10),
       leg('walk', 'stasy:b', null, 2900, 3155, dist: 109),
     ]);
-    expect(s.map((x) => x.kind).toList(), [StepKind.walk, StepKind.metro, StepKind.walk, StepKind.walk]);
-    final exit = s[2], walk = s[3];
+    // UX v2 7A: the walk to the first station keeps its way in as a step too (600 s for 700 m: 1′ in).
+    expect(s.map((x) => x.kind).toList(), [StepKind.walk, StepKind.walk, StepKind.metro, StepKind.walk, StepKind.walk]);
+    expect((s[1].entry, s[1].min), (true, 1));
+    final exit = s[3], walk = s[4];
     expect((exit.exit, exit.from, exit.to), (true, 'Σύνταγμα', 'Σύνταγμα'));
     expect(exit.fromAt, isNotNull); // a tap shows the station on the map
     expect((walk.exit, walk.from, walk.to), (false, 'Σύνταγμα', ''));

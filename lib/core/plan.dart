@@ -193,32 +193,52 @@ List<int> _stopIndexes(TripIndex ix, String? planId) {
 }
 
 /// An itinerary as the route screen's steps. A walk under 40 m is no step; its time joins the wait for the
-/// next ride. Bus steps get the app's variant and indexes when [ix] knows the line and both stops.
+/// next ride. Bus steps get the app's variant and indexes when [ix] knows the line and both stops. The
+/// planner counts a station's own minutes into the walks (staseis-rt #207, 120 s a metro end): the part above
+/// walking the distance is a step of its own, into a station (UX v2 7A), out of it (#38), and a change inside
+/// one from train to train.
 List<RouteStep> planSteps(Itinerary it, PlanResponse r, TripIndex? ix) {
   final steps = <RouteStep>[];
   var prevEnd = it.departAt; // end of the last leg that made a step
   var afterRail = false; // the last ride was a train: a walk from its station starts with the way out
-  for (final l in it.legs) {
+  bool railRide(PlanLeg? l) => l != null && l.kind == 'ride' && _railModes.contains(l.mode ?? r.lineMode(l.line ?? ''));
+  for (var n = 0; n < it.legs.length; n++) {
+    final l = it.legs[n];
     if (l.kind == 'walk') {
-      if ((l.distanceM ?? 0) < _walkStepM) continue;
+      final next = n + 1 < it.legs.length ? it.legs[n + 1] : null;
       final from = l.fromStop == null ? '' : r.stopName(l.fromStop!);
+      final extra = l.arriveAt - l.departAt - (l.distanceM ?? 0) / _walkMps; // the station's minutes in this walk
+      // A change from train to train inside one station: its minutes are the station's.
+      if (afterRail && railRide(next) && l.fromStop != null && (l.distanceM ?? 0) < _walkStepM) {
+        steps.add(RouteStep(
+            kind: StepKind.walk, from: from, to: from, fromAt: l.fromAt, toAt: l.fromAt, line: r.lineLabel(next!.line ?? ''), min: max(0, (l.arriveAt - l.departAt + 59) ~/ 60), change: true));
+        prevEnd = l.arriveAt;
+        continue;
+      }
+      if ((l.distanceM ?? 0) < _walkStepM) continue;
       var walkMin = max(0, (l.arriveAt - l.departAt + 59) ~/ 60);
       // After a train the planner counts the station's way out in this walk (staseis-rt #207): the time above
       // walking the distance is its own step, so the minutes on the street are the street's (#38).
-      final out = afterRail && l.fromStop != null ? l.arriveAt - l.departAt - (l.distanceM ?? 0) / _walkMps : 0;
+      final out = afterRail && l.fromStop != null ? extra : 0;
       if (out >= 60) {
         final outMin = min(walkMin, (out / 60).round());
         steps.add(RouteStep(kind: StepKind.walk, from: from, to: from, fromAt: l.fromAt, toAt: l.fromAt, min: outMin, exit: true));
         walkMin -= outMin;
       }
+      // Before a train: the way in, down to the platform, after the walk to the station.
+      final into = !afterRail && railRide(next) && l.toStop != null ? extra : 0;
+      final inMin = into >= 60 ? min(walkMin, (into / 60).round()) : 0;
+      walkMin -= inMin;
+      final to = l.toStop == null ? '' : r.stopName(l.toStop!);
       steps.add(RouteStep(
         kind: StepKind.walk,
         from: from,
-        to: l.toStop == null ? '' : r.stopName(l.toStop!),
+        to: to,
         fromAt: l.fromStop == null ? null : l.fromAt,
         toAt: l.toStop == null ? null : l.toAt,
         min: walkMin,
       ));
+      if (inMin > 0) steps.add(RouteStep(kind: StepKind.walk, from: to, to: to, fromAt: l.toAt, toAt: l.toAt, min: inMin, entry: true));
     } else {
       final id = l.line ?? '';
       final label = r.lineLabel(id);
@@ -248,6 +268,22 @@ List<RouteStep> planSteps(Itinerary it, PlanResponse r, TripIndex? ix) {
   }
   return steps;
 }
+
+/// The minutes of the walk at each end of [it] (0: it starts or ends with a ride), station minutes included.
+({int first, int last}) planWalkEnds(Itinerary it) {
+  int m(PlanLeg? l) => l == null || l.kind != 'walk' ? 0 : max(0, (l.arriveAt - l.departAt + 59) ~/ 60);
+  return (first: m(it.legs.firstOrNull), last: m(it.legs.length > 1 ? it.legs.last : null));
+}
+
+/// The seconds to spare at each change of [it]: a ride's departure less the end of the leg before it (the walk
+/// to it, the station's minutes in it, or the ride before).
+List<int> planChangeSlacks(Itinerary it) => [
+      for (var n = 1; n < it.legs.length; n++)
+        if (it.legs[n].kind == 'ride' && it.legs.take(n).any((l) => l.kind == 'ride')) it.legs[n].departAt - it.legs[n - 1].arriveAt,
+    ];
+
+/// A change with less than 3′ to spare is tight («οριακά»): one late bus or a slow stair and it is gone.
+bool changeTight(int slackS) => slackS < 180;
 
 const planWalkColor = '#5F6368';
 const planRideFallback = '#1A73E8';

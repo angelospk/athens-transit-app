@@ -28,6 +28,7 @@ import '../data/store.dart';
 import '../l10n/l10n.dart';
 import 'alert_sheet.dart';
 import 'map_sel.dart';
+import 'plan_rows.dart';
 import 'ride.dart';
 import 'route_screen.dart';
 import 'stop_screen.dart';
@@ -355,7 +356,6 @@ class _PlannerScreenState extends State<PlannerScreen> {
       future: f,
       builder: (context, snap) {
         final r = snap.data;
-        final nowS = DateTime.now().millisecondsSinceEpoch ~/ 1000;
         final its = _upcoming(r);
         if (snap.connectionState != ConnectionState.done) {
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -371,10 +371,26 @@ class _PlannerScreenState extends State<PlannerScreen> {
           ]);
         }
         final timed = r != null && its.isNotEmpty;
+        final store = Deps.of(context).store;
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (timed) ...[
-            _head(t, context.l10n.plannerTimed),
-            for (final it in its) _timedCard(t, ix, r, it, nowS),
+            // UX v2 7A rows by default; a quiet button beside the heading switches to the 7C timeline (and back),
+            // remembered as the setting «Διαδρομές».
+            Row(children: [
+              Expanded(child: _head(t, context.l10n.plannerTimed)),
+              IconButton(
+                key: const ValueKey('planView'),
+                visualDensity: VisualDensity.compact,
+                tooltip: store.planTimeline ? context.l10n.plannerAsList : context.l10n.plannerAsTimeline,
+                icon: Icon(store.planTimeline ? Icons.view_agenda_outlined : Icons.view_timeline_outlined, size: 20, color: t.muted),
+                onPressed: () => setState(() => store.setPlanTimeline(!store.planTimeline)),
+              ),
+            ]),
+            if (store.planTimeline)
+              PlanTimeline(its: its, r: r, onOpen: (it) => _openTimed(ix, r, it))
+            else
+              for (final it in its)
+                PlanRow(key: ValueKey((it.departAt, it.arriveAt, it.legs.length)), it: it, r: r, ix: ix, now: _at == null, onTap: () => _openTimed(ix, r, it)),
           ],
           ...rest(timed),
         ]);
@@ -382,75 +398,14 @@ class _PlannerScreenState extends State<PlannerScreen> {
     );
   }
 
-  Widget _timedCard(Tones t, TripIndex ix, PlanResponse r, Itinerary it, int nowS) {
-    String clock(int s) {
-      final w = athensWall(DateTime.fromMillisecondsSinceEpoch(s * 1000, isUtc: true));
-      return '${w.hour.toString().padLeft(2, '0')}:${w.minute.toString().padLeft(2, '0')}';
-    }
-
-    final rides = it.rides;
-    final leave = ((it.departAt - nowS) / 60).floor();
-    final notes = [
-      if (_at == null) leave <= 0 ? context.l10n.plannerLeaveNow : context.l10n.plannerLeaveIn(leave),
-      it.transfers == 0 ? context.l10n.plannerDirect : context.l10n.plannerChanges(it.transfers),
-      if (it.walkM > 0) context.l10n.plannerWalkM(it.walkM),
-    ];
-    return Card(
-      elevation: 0,
-      color: t.surface,
-      margin: const EdgeInsets.only(bottom: 8),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: () {
-          final from = _from, to = _to;
-          if (from == null || to == null) return;
-          final steps = planSteps(it, r, ix);
-          if (steps.isEmpty) return;
-          openRoute(context, ix: ix, steps: steps, from: from, to: to, live: _at == null, stations: _stations,
-              draw: planDraw(it, r),
-              timed: (depart: DateTime.fromMillisecondsSinceEpoch(it.departAt * 1000), arrive: DateTime.fromMillisecondsSinceEpoch(it.arriveAt * 1000)));
-        },
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Text('${clock(it.departAt)} → ${clock(it.arriveAt)}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, fontFeatures: Ds.tabular)),
-              const Spacer(),
-              Text('${(it.durationS / 60).round()}′', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-            ]),
-            const SizedBox(height: 8),
-            Wrap(spacing: 4, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              for (var k = 0; k < rides.length; k++) ...[
-                if (k > 0) Icon(Icons.chevron_right, size: 16, color: t.muted),
-                _rideChip(t, r, rides[k]),
-              ],
-            ]),
-            const SizedBox(height: 6),
-            Text(notes.join(' · '), style: TextStyle(fontSize: 13, color: t.muted)),
-          ]),
-        ),
-      ),
-    );
-  }
-
-  // A bus as its badge; a metro, tram or train with its icon, in the line's colour when the backend has one.
-  Widget _rideChip(Tones t, PlanResponse r, PlanLeg l) {
-    final label = r.lineLabel(l.line ?? '');
-    final mode = l.mode ?? r.lineMode(l.line ?? '') ?? 'bus';
-    if (mode == 'bus' || mode == 'trolley') return LineBadge(label);
-    Color? hex(String? s) => s == null || !RegExp(r'^#?[0-9a-fA-F]{6}$').hasMatch(s) ? null : Color(0xFF000000 | int.parse(s.replaceFirst('#', ''), radix: 16));
-    final bg = hex(r.lineColor(l.line ?? '')) ?? t.card, fg = hex(r.lineTextColor(l.line ?? '')) ?? t.ink;
-    return Container(
-      constraints: const BoxConstraints(minHeight: 30),
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(Ds.rSm)),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(mode == 'tram' ? Icons.tram_outlined : mode == 'metro' ? Icons.subway_outlined : Icons.train_outlined, size: 16, color: fg),
-        const SizedBox(width: 4),
-        Text(label, style: Ds.badge.copyWith(color: fg)),
-      ]),
-    );
+  void _openTimed(TripIndex ix, PlanResponse r, Itinerary it) {
+    final from = _from, to = _to;
+    if (from == null || to == null) return;
+    final steps = planSteps(it, r, ix);
+    if (steps.isEmpty) return;
+    openRoute(context, ix: ix, steps: steps, from: from, to: to, live: _at == null, stations: _stations,
+        draw: planDraw(it, r),
+        timed: (depart: DateTime.fromMillisecondsSinceEpoch(it.departAt * 1000), arrive: DateTime.fromMillisecondsSinceEpoch(it.arriveAt * 1000)));
   }
 
   // The planning runs once per question, not on every rebuild (the live cards rebuild often).

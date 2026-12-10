@@ -1,0 +1,356 @@
+// The planner's timed trips (UX v2): as rows (7A, the default) or on one time axis (7C, a button and a setting).
+// A row: «08:02 – 08:52» and the minutes; the chain of the trip (the walk at each end in minutes, each ride's
+// badge); how its first ride leaves (a plate when a live bus fits it, else its timetable clock) and from where,
+// and whether its change is comfortable («άνετα») or tight («οριακά», under 3′ to spare).
+
+import 'dart:async';
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+
+import '../core/athens_time.dart';
+import '../core/models.dart';
+import '../core/plan.dart';
+import '../core/route_steps.dart';
+import '../data/live.dart' show nextArrivalsAt;
+import '../l10n/l10n.dart';
+import 'theme.dart';
+import 'widgets.dart';
+
+String planClock(int s) {
+  final w = athensWall(DateTime.fromMillisecondsSinceEpoch(s * 1000, isUtc: true));
+  return '${w.hour.toString().padLeft(2, '0')}:${w.minute.toString().padLeft(2, '0')}';
+}
+
+Color? _hex(String? s) => s == null || !RegExp(r'^#?[0-9a-fA-F]{6}$').hasMatch(s) ? null : Color(0xFF000000 | int.parse(s.replaceFirst('#', ''), radix: 16));
+
+/// A ride as its badge: a bus as the app's badge; a metro, tram or train with its icon, in the line's colour.
+Widget planRideChip(BuildContext context, PlanResponse r, PlanLeg l) {
+  final t = context.tones;
+  final label = r.lineLabel(l.line ?? '');
+  final mode = l.mode ?? r.lineMode(l.line ?? '') ?? 'bus';
+  if (mode == 'bus' || mode == 'trolley') return LineBadge(label);
+  final bg = _hex(r.lineColor(l.line ?? '')) ?? t.card, fg = _hex(r.lineTextColor(l.line ?? '')) ?? t.ink;
+  return Container(
+    constraints: const BoxConstraints(minHeight: 30),
+    padding: const EdgeInsets.symmetric(horizontal: 8),
+    decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(Ds.rSm)),
+    child: Row(mainAxisSize: MainAxisSize.min, children: [
+      Icon(mode == 'tram' ? Icons.tram_outlined : mode == 'metro' ? Icons.subway_outlined : Icons.train_outlined, size: 16, color: fg),
+      const SizedBox(width: 4),
+      Text(label, style: Ds.badge.copyWith(color: fg)),
+    ]),
+  );
+}
+
+/// «αλλαγή άνετα» / «αλλαγή οριακά» (the tightest change counts) in its colour; null without a change.
+(String, Color)? planChangeWords(BuildContext context, Itinerary it, PlanResponse r, {bool at = false}) {
+  final slacks = planChangeSlacks(it);
+  if (slacks.isEmpty) return null;
+  final t = context.tones, l = context.l10n;
+  final k = [for (var i = 0; i < slacks.length; i++) i].reduce((a, b) => slacks[b] < slacks[a] ? b : a);
+  final tight = changeTight(slacks[k]);
+  final rides = it.rides;
+  final stop = k + 1 < rides.length && rides[k + 1].fromStop != null ? titleCase(r.stopName(rides[k + 1].fromStop!)) : '';
+  return (
+    at && stop.isNotEmpty ? (tight ? l.plannerChangeTightAt(stop) : l.plannerChangeEasyAt(stop)) : (tight ? l.plannerChangeTight : l.plannerChangeEasy),
+    tight ? t.late : t.onTime,
+  );
+}
+
+class PlanRow extends StatelessWidget {
+  const PlanRow({super.key, required this.it, required this.r, required this.ix, required this.now, required this.onTap});
+  final Itinerary it;
+  final PlanResponse r;
+  final TripIndex ix;
+  final bool now; // leaving now: a live bus may stand for the first ride
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tones;
+    final l = context.l10n;
+    final rides = it.rides;
+    final ends = planWalkEnds(it);
+    final first = rides.firstOrNull;
+    final change = planChangeWords(context, it, r);
+    Widget walk(int m) => Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.directions_walk, size: 17, color: t.muted),
+          Text('$m', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.muted, fontFeatures: Ds.tabular)),
+        ]);
+    return Card(
+      elevation: 0,
+      color: t.surface,
+      margin: const EdgeInsets.only(bottom: 8),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Text('${planClock(it.departAt)} – ${planClock(it.arriveAt)}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, fontFeatures: Ds.tabular)),
+              const Spacer(),
+              Text('${(it.durationS / 60).round()}′', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, fontFeatures: Ds.tabular)),
+            ]),
+            const SizedBox(height: 8),
+            Wrap(spacing: 4, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              if (ends.first > 0) walk(ends.first),
+              for (var k = 0; k < rides.length; k++) ...[
+                if (k > 0 || ends.first > 0) Icon(Icons.chevron_right, size: 16, color: t.muted),
+                planRideChip(context, r, rides[k]),
+              ],
+              if (ends.last > 0) ...[Icon(Icons.chevron_right, size: 16, color: t.muted), walk(ends.last)],
+            ]),
+            if (first != null) ...[
+              const SizedBox(height: 8),
+              Wrap(spacing: 6, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                _FirstRide(it: it, r: r, ix: ix, now: now),
+                if (first.fromStop != null) Text(l.plannerFromStop(titleCase(r.stopName(first.fromStop!))), style: TextStyle(fontSize: 13.5, color: t.ink)),
+                if (change case (final w, final c)) ...[
+                  Text('·', style: TextStyle(color: t.muted)),
+                  Text(w, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: c)),
+                ],
+              ]),
+            ],
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+// How the first ride leaves: a plate when a live bus fits the planned run (leaving now), else its timetable
+// clock beside a small clock icon. The metro is always the timetable.
+class _FirstRide extends StatefulWidget {
+  const _FirstRide({required this.it, required this.r, required this.ix, required this.now});
+  final Itinerary it;
+  final PlanResponse r;
+  final TripIndex ix;
+  final bool now;
+
+  @override
+  State<_FirstRide> createState() => _FirstRideState();
+}
+
+class _FirstRideState extends State<_FirstRide> {
+  int? _eta; // s from [_at] of the live bus that fits the planned run
+  int _at = 0;
+  Timer? _timer;
+
+  RouteStep? get _bus {
+    final s = planSteps(widget.it, widget.r, widget.ix).where((s) => s.kind != StepKind.walk).firstOrNull;
+    return s != null && s.kind == StepKind.bus && s.variant != null && s.fromAt != null ? s : null;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (widget.now && _timer == null && _bus != null) {
+      _load();
+      _timer = Timer.periodic(const Duration(seconds: 30), (_) => _load());
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final s = _bus!;
+    final live = Deps.of(context).live;
+    try {
+      final got = await nextArrivalsAt(live, s.line!, s.variant!, (s.from, s.fromAt!.$1, s.fromAt!.$2));
+      final now = live.nowS;
+      final first = widget.it.legs.first;
+      final reach = max(0, (first.kind == 'walk' ? first.arriveAt : widget.it.departAt) - now);
+      final pick = pickRun([for (final a in got) (a: a, eta: a.etaS)], reachS: reach, plannedInS: s.departAt == null ? null : s.departAt! - now);
+      if (mounted) {
+        setState(() {
+          _eta = pick?.eta;
+          _at = now;
+        });
+      }
+    } catch (_) {/* the timetable clock stays */}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tones;
+    if (_eta case final e?) return EtaChip(mins(max(0, e - (Deps.of(context).live.nowS - _at))), live: true);
+    final ride = widget.it.rides.first;
+    return Semantics(
+      label: '${planClock(ride.departAt)} ${context.l10n.plannerScheduled}',
+      excludeSemantics: true,
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(Icons.schedule, size: 14, color: t.muted),
+        const SizedBox(width: 3),
+        Text(planClock(ride.departAt), style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: t.ink, fontFeatures: Ds.tabular)),
+      ]),
+    );
+  }
+}
+
+/// UX v2 7C: every trip on one time axis, to compare without reading: when it starts, when it ends, how long
+/// each part is (a ride in its line's colour with its name, a walk thin and grey). A tap picks a bar; under them
+/// the picked one in words, with its steps one tap away.
+class PlanTimeline extends StatefulWidget {
+  const PlanTimeline({super.key, required this.its, required this.r, required this.onOpen});
+  final List<Itinerary> its;
+  final PlanResponse r;
+  final void Function(Itinerary) onOpen;
+
+  @override
+  State<PlanTimeline> createState() => _PlanTimelineState();
+}
+
+class _PlanTimelineState extends State<PlanTimeline> {
+  int _on = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tones;
+    final l = context.l10n;
+    final its = widget.its;
+    if (its.isEmpty) return const SizedBox.shrink();
+    final on = its[_on.clamp(0, its.length - 1)];
+    const q = 15 * 60; // the axis in quarters of an hour
+    final t0 = its.map((i) => i.departAt).reduce(min) ~/ q * q;
+    final t1 = (its.map((i) => i.arriveAt).reduce(max) + q - 1) ~/ q * q;
+    final ticks = [for (var s = t0; s <= t1; s += q) s];
+    final change = planChangeWords(context, on, widget.r, at: true);
+    final first = on.rides.firstOrNull;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      LayoutBuilder(builder: (context, box) {
+        final w = box.maxWidth;
+        double x(int s) => (s - t0) / max(1, t1 - t0) * w;
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SizedBox(
+            height: 18,
+            child: Stack(clipBehavior: Clip.none, children: [
+              for (final s in ticks)
+                Positioned(
+                  left: (x(s) - 18).clamp(0, w - 36),
+                  width: 36,
+                  child: Text(planClock(s), textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: t.muted, fontFeatures: Ds.tabular)),
+                ),
+            ]),
+          ),
+          for (var i = 0; i < its.length; i++)
+            Semantics(
+              button: true,
+              selected: i == _on,
+              label: '${planClock(its[i].departAt)} – ${planClock(its[i].arriveAt)}',
+              child: InkWell(
+                key: ValueKey('bar-$i'),
+                borderRadius: BorderRadius.circular(10),
+                onTap: () => setState(() => _on = i),
+                child: Container(
+                  margin: const EdgeInsets.only(top: 6),
+                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  decoration: BoxDecoration(color: i == _on ? t.indicator : null, borderRadius: BorderRadius.circular(10)),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Padding(
+                      padding: EdgeInsets.only(left: x(its[i].departAt).clamp(0, max(0, w - 140)).toDouble()),
+                      child: Text('${planClock(its[i].departAt)} → ${planClock(its[i].arriveAt)} · ${(its[i].durationS / 60).round()}′',
+                          style: TextStyle(fontSize: 12, fontWeight: i == _on ? FontWeight.w700 : FontWeight.w500, color: t.ink, fontFeatures: Ds.tabular)),
+                    ),
+                    const SizedBox(height: 3),
+                    SizedBox(
+                      height: 22,
+                      width: w,
+                      child: CustomPaint(painter: _BarPainter(it: its[i], r: widget.r, t0: t0, t1: t1, ticks: ticks, tones: t, accent: t.accent)),
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+        ]);
+      }),
+      const SizedBox(height: 6),
+      Text(l.plannerTapBar, style: TextStyle(fontSize: 12, color: t.muted)),
+      const SizedBox(height: 10),
+      Container(
+        padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+        decoration: BoxDecoration(color: t.surface, borderRadius: BorderRadius.circular(16)),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                Text(l.plannerGoAt(planClock(on.departAt)), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, fontFeatures: Ds.tabular)),
+                if (first != null) ...[
+                  planRideChip(context, widget.r, first),
+                  // The ride's own clock only when it is not the time to leave (a walk comes first).
+                  if (planClock(first.departAt) != planClock(on.departAt))
+                    Text(planClock(first.departAt), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, fontFeatures: Ds.tabular)),
+                ],
+              ]),
+              if (change case (final w, final c)) Padding(padding: const EdgeInsets.only(top: 4), child: Text(w, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: c))),
+            ]),
+          ),
+          FilledButton.tonal(onPressed: () => widget.onOpen(on), child: Text(l.plannerSteps)),
+        ]),
+      ),
+    ]);
+  }
+}
+
+class _BarPainter extends CustomPainter {
+  _BarPainter({required this.it, required this.r, required this.t0, required this.t1, required this.ticks, required this.tones, required this.accent});
+  final Itinerary it;
+  final PlanResponse r;
+  final int t0, t1;
+  final List<int> ticks;
+  final Tones tones;
+  final Color accent;
+
+  @override
+  void paint(Canvas c, Size size) {
+    final w = size.width, h = size.height, mid = h / 2;
+    double x(int s) => (s - t0) / max(1, t1 - t0) * w;
+    final grid = Paint()
+      ..color = tones.rule
+      ..strokeWidth = 1;
+    for (final s in ticks) {
+      c.drawLine(Offset(x(s), 0), Offset(x(s), h), grid);
+    }
+    final walk = Paint()
+      ..color = tones.muted
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round;
+    // The waits: a thin dotted line between the parts.
+    final wait = Paint()
+      ..color = tones.muted.withValues(alpha: .5)
+      ..strokeWidth = 1.5;
+    var end = it.departAt;
+    for (final l in it.legs) {
+      if (l.departAt > end) {
+        for (var p = x(end); p < x(l.departAt); p += 5) {
+          c.drawLine(Offset(p, mid), Offset(min(p + 2, x(l.departAt)), mid), wait);
+        }
+      }
+      if (l.kind == 'walk') {
+        if (l.arriveAt > l.departAt) c.drawLine(Offset(x(l.departAt), mid), Offset(max(x(l.departAt) + 1, x(l.arriveAt)), mid), walk);
+      } else {
+        final mode = l.mode ?? r.lineMode(l.line ?? '') ?? 'bus';
+        final bus = mode == 'bus' || mode == 'trolley';
+        final bg = (bus ? null : _hex(r.lineColor(l.line ?? ''))) ?? accent;
+        final fg = (bus ? null : _hex(r.lineTextColor(l.line ?? ''))) ?? Colors.white;
+        final rect = RRect.fromRectAndRadius(Rect.fromLTRB(x(l.departAt), 1, max(x(l.departAt) + 4, x(l.arriveAt)), h - 1), const Radius.circular(6));
+        c.drawRRect(rect, Paint()..color = bg);
+        final tp = TextPainter(
+          text: TextSpan(text: r.lineLabel(l.line ?? ''), style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: fg)),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        if (tp.width + 6 <= rect.width) tp.paint(c, Offset(rect.left + (rect.width - tp.width) / 2, mid - tp.height / 2));
+      }
+      end = max(end, l.arriveAt);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BarPainter o) => o.it != it || o.t0 != t0 || o.t1 != t1 || o.tones != tones;
+}

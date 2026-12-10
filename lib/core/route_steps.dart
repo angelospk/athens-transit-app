@@ -27,6 +27,8 @@ class RouteStep {
   final bool suburban; // a metro-kind step on the Προαστιακός (suburban rail), not the metro or the tram
   final int? departAt; // a ride of a timed trip: its planned departure (unix s)
   final bool exit; // a walk step: the way out of station [from] (a timed trip's planner counts it, #38)
+  final bool entry; // a walk step: the way into station [from], down to the platform (UX v2 7A)
+  final bool change; // a walk step: a change inside station [from] to the metro line [line] (UX v2 7A)
   const RouteStep({
     required this.kind,
     this.line,
@@ -43,6 +45,8 @@ class RouteStep {
     this.wait = 0,
     this.suburban = false,
     this.exit = false,
+    this.entry = false,
+    this.change = false,
     this.departAt,
   });
 }

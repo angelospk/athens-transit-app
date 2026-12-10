@@ -49,6 +49,23 @@ class SettingsScreen extends StatelessWidget {
             IconButton(tooltip: l.commonMore, onPressed: () => store.setWalkMin(store.walkMin + 1), icon: const Icon(Icons.add)),
           ]),
           Text(l.settingsWalkNote, style: TextStyle(fontSize: 13, color: t.muted)),
+          const SizedBox(height: 20),
+          // UX v2 7A/7C: the planner's timed trips as rows or on one time axis.
+          Text(l.settingsPlanView, style: const TextStyle(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<bool>(
+              segments: [
+                ButtonSegment(value: false, icon: const Icon(Icons.view_agenda_outlined), label: Text(l.plannerAsList)),
+                ButtonSegment(value: true, icon: const Icon(Icons.view_timeline_outlined), label: Text(l.plannerAsTimeline)),
+              ],
+              selected: {store.planTimeline},
+              onSelectionChanged: (s) => store.setPlanTimeline(s.first),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(l.settingsPlanViewNote, style: TextStyle(fontSize: 13, color: t.muted)),
           const SizedBox(height: 12),
           // #59: the city's map on the phone; its size, or when it comes.
           ValueListenableBuilder<int>(

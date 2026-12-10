@@ -76,6 +76,11 @@ class RouteScreen extends StatelessWidget {
     }
   }
 
+  static String hm(DateTime d) {
+    final w = athensWall(d.toUtc());
+    return '${w.hour.toString().padLeft(2, '0')}:${w.minute.toString().padLeft(2, '0')}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.tones;
@@ -98,6 +103,7 @@ class RouteScreen extends StatelessWidget {
         first: k == firstBus,
         toStation: k + 1 < steps.length && steps[k + 1].kind == StepKind.metro,
         onMap: () => _show(context, s),
+        clock: tm == null ? null : hm(s.departAt != null ? DateTime.fromMillisecondsSinceEpoch(s.departAt! * 1000) : tm.depart.add(Duration(minutes: before + s.wait))),
       ));
       before += s.min + s.wait;
     }
@@ -162,7 +168,9 @@ class _StepTile extends StatelessWidget {
     required this.first,
     required this.toStation,
     required this.onMap,
+    this.clock,
   });
+  final String? clock; // a timed trip: when this step starts («08:07»)
   final TripIndex ix;
   final RouteStep step;
   final bool last, live, first;
@@ -176,8 +184,9 @@ class _StepTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tones;
     final s = step;
+    final station = s.entry || s.exit || s.change; // the station's own minutes: stairs, not a walk
     final Widget mark = switch (s.kind) {
-      StepKind.walk => Icon(Icons.directions_walk, color: t.muted),
+      StepKind.walk => Icon(station ? Icons.stairs_outlined : Icons.directions_walk, color: t.muted),
       StepKind.bus => LineBadge(s.line!),
       StepKind.metro => Icon(s.suburban ? Icons.train_outlined : s.line!.startsWith('T') ? Icons.tram_outlined : Icons.subway_outlined),
     };
@@ -185,7 +194,11 @@ class _StepTile extends StatelessWidget {
     final List<String> lines;
     switch (s.kind) {
       case StepKind.walk:
-        title = s.exit ? context.l10n.routeStationExit(titleCase(s.from)) : s.to.isEmpty ? context.l10n.routeWalkToDest : (s.from.isEmpty ? (toStation ? context.l10n.routeWalkToStation(titleCase(s.to)) : context.l10n.routeWalkToStop(titleCase(s.to))) : context.l10n.routeWalkTo(titleCase(s.to)));
+        title = s.entry
+            ? context.l10n.routeStationEntry(titleCase(s.from))
+            : s.change
+                ? context.l10n.routeStationChange(s.line ?? '', titleCase(s.from))
+                : s.exit ? context.l10n.routeStationExit(titleCase(s.from)) : s.to.isEmpty ? context.l10n.routeWalkToDest : (s.from.isEmpty ? (toStation ? context.l10n.routeWalkToStation(titleCase(s.to)) : context.l10n.routeWalkToStop(titleCase(s.to))) : context.l10n.routeWalkTo(titleCase(s.to)));
         lines = [];
       case StepKind.bus:
         title = s.toward == null ? context.l10n.routeBoard('${s.line}') : context.l10n.routeBoardToward('${s.line}', titleCase(s.toward!));
@@ -210,6 +223,7 @@ class _StepTile extends StatelessWidget {
             width: 44,
             child: Column(children: [
               const SizedBox(height: 10),
+              if (clock case final c?) Text(c, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: t.muted, fontFeatures: Ds.tabular)),
               mark,
               if (!last) Expanded(child: Center(child: Container(width: 2, color: t.rule))),
             ]),
