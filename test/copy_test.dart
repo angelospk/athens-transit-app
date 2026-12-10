@@ -1,5 +1,4 @@
 import 'package:athens_transit/l10n/app_localizations_el.dart';
-import 'package:athens_transit/l10n/app_localizations_en.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

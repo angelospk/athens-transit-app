@@ -1488,6 +1488,31 @@
   "@vehicleChangeAlight": {
     "description": "The bus card's one button on board, once a stop to get off at is set."
   },
+  "vehicleImIn": "Είμαι μέσα",
+  "@vehicleImIn": {
+    "description": "Bus card (UX v2 1A): button, you are on this bus: pick where you get off"
+  },
+  "vehicleLeaveShort": "Πότε να φύγω",
+  "@vehicleLeaveShort": {
+    "description": "Bus card (UX v2 1A): button, alert when to leave for your stop"
+  },
+  "vehicleRunAndBus": "Δρομολόγιο και όχημα",
+  "@vehicleRunAndBus": {
+    "description": "Bus card (UX v2 1A): folded part with the run, the delay, the vehicle number, the line speeds"
+  },
+  "vehicleHereNow": "εδώ τώρα · πέρασε {stop}",
+  "@vehicleHereNow": {
+    "description": "Bus card: the bus marker above the next stops, with the last stop it passed",
+    "placeholders": {
+      "stop": {
+        "type": "String"
+      }
+    }
+  },
+  "vehicleHereStart": "εδώ τώρα · στην αφετηρία",
+  "@vehicleHereStart": {
+    "description": "Bus card: the bus marker above the next stops, before its first stop"
+  },
   "vehicleOnBoard": "Είσαι μέσα",
   "@vehicleOnBoard": {
     "description": "Above the big number on the bus card, when GPS says you are on this bus."

@@ -1,23 +1,28 @@
-// Screen 12 · Λεωφορείο: one bus. Waiting: the minutes to your stop and one button, «Πες μου πότε να
-// φύγω». On board (GPS, `onBus`): where you get off and «Άλλαξε στάση». Under the header one line on the bus
-// (its run, delay, GPS age); its speed and number under «Περισσότερα»; then the next stops, apart from the
-// bus. The content of the map's sheet; the map draws the bus's route.
+// Screen 12 · Λεωφορείο (UX v2 1A): one bus. Under the header one line on the bus (GPS age, speed against
+// the usual, its live level); then its next stops with minutes and clock, your stop marked; the line's day
+// (the quality pill); its run and vehicle folded; last, by the thumb, «Είμαι μέσα» and «Πότε να φύγω».
+// On board (GPS, `onBus`, or a stop set): where you get off and «Άλλαξε στάση». The content of the map's
+// sheet; the map draws the bus's route.
 
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 
 import '../background/service.dart';
 import '../core/eta.dart';
+import '../core/live_quality.dart';
 import '../core/models.dart';
 import '../core/nearby.dart';
 import '../core/rules.dart';
 import '../data/live.dart';
 import '../l10n/l10n.dart';
 import 'alert_sheet.dart';
+import 'levels.dart';
 import 'line_speed.dart';
 import 'ride.dart';
 import 'map_sel.dart';
+import 'quality_pill.dart';
 import 'stop_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -48,9 +53,11 @@ class _VehiclePanelState extends State<VehiclePanel> {
     _timer ??= Timer.periodic(const Duration(seconds: 15), (_) {
       if (!Deps.of(context).live.lives.containsKey(widget.line) || error != null) _load();
       _loadStopped();
+      Deps.of(context).live.loadQuality([widget.line]); // this bus's live level (asked at most every 10 s)
     });
     if (st == null) _load();
     _loadStopped();
+    Deps.of(context).live.loadQuality([widget.line]);
   }
 
   @override
@@ -142,12 +149,8 @@ class _VehiclePanelState extends State<VehiclePanel> {
     final etas = nextK < 0 ? const <int?>[] : [for (var k = nextK; k < stops.length; k++) etaSeconds(s, v, k, now)];
     final from = nextK < 0 ? 0 : nextK + firstUpcoming(etas);
     final variants = v.variant == null ? null : {v.variant!};
-    // The big number: minutes to the user's stop if the bus still reaches it, else to its next stop.
+    // The user's stop, first of its kind still ahead: «Πότε να φύγω» goes straight to it.
     final mineK = nextK < 0 ? -1 : [for (var k = from; k < stops.length; k++) k].firstWhere((k) => myIds.contains(stops[k]), orElse: () => -1);
-    final headK = mineK >= 0 ? mineK : (nextK < 0 || from >= stops.length ? -1 : from);
-    final headEta = headK < 0 ? null : etas[headK - nextK];
-    final headName = headK < 0 ? '' : titleCase(s.stops[stops[headK]]?.name ?? stops[headK]);
-    final late = delay != null && delay >= 90;
     final dest = headsignTo(variant?.headsign ?? '');
     final run = RegExp(r'^\d{1,2}:\d{2}').firstMatch(v.tripLabel ?? '')?.group(0); // «20:05 ΤΕΡΜΑ → ΟΣΕ»: the header says where
     final back = v.variant == null || nextK < 0 ? null : s.returnsTo(v.variant!, nextK); // a loop past its turn
@@ -167,6 +170,13 @@ class _VehiclePanelState extends State<VehiclePanel> {
     final rideK = ride == null ? -1 : alightK(ride);
     final rideEta = rideK < 0 || nextK < 0 || rideK < nextK ? null : etas[rideK - nextK];
     final big = TextStyle(fontSize: 40, height: 1, fontWeight: FontWeight.w700, fontFeatures: const [FontFeature.tabularFigures()]);
+    // The live level of this bus (contract rev 23), in its colour; a city without levels: how late it runs.
+    final ph = vehiclePhrase(d.live.qualityOf(widget.line)?.value.vehicles[v.id], delay, tx);
+    final level = ph != null && ph.level.live ? (ph.text, levelText(context, ph.level)) : delayNote(context, delay);
+    final offline = d.live.isOffline || !d.api.net.value;
+    final shownTo = allStops ? stops.length : min(stops.length, from + _firstStops);
+    final passed = from > 0 && from <= stops.length ? titleCase(s.stops[stops[from - 1]]?.name ?? stops[from - 1]) : null;
+    final runShort = [if (run != null) v.tripGuess ? '~$run' : run, if (d.store.city.code == null) '#${v.id}'].join(' · ');
     return ListView(controller: widget.scroll, padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
       const SheetHandle(),
       // Back, the star and close on top; under them the line and where it goes, the whole width, so a long
@@ -201,19 +211,21 @@ class _VehiclePanelState extends State<VehiclePanel> {
           ]),
         ),
       ]),
-      // This bus, in one line under the header (as on the web): its run, how late, how old its position.
-      // A citybus.gr vehicle id is a trip slot, not a bus number: its run says it.
+      // UX v2 1A: one line, always shown: how fresh the position is, the speed against the usual, the level.
       const SizedBox(height: 6),
       Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 6, runSpacing: 2, children: [
         for (final (i, w) in [
-          if (run != null) Text(v.tripGuess ? tx.vehicleTripGuess(run) : tx.vehicleTrip(run), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: t.ink)),
-          if (delay != null)
-            Text(delayWords(delay), style: TextStyle(fontSize: 14, fontWeight: late ? FontWeight.w700 : FontWeight.w600, color: late ? t.late : t.onTime)),
           // No network (UX v2, 4A): the map draws it faded where it probably is now; say so, with its last real fix.
-          if (d.live.isOffline || !d.api.net.value)
-            Text(tx.vehicleEstimate(dataClock(v.positionAt, d.live.nowS)), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: t.muted))
+          if (offline)
+            Text(tx.vehicleEstimate(dataClock(v.positionAt, now)), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: t.muted))
           else
             Text(tx.vehicleFixAge(ago(age)), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: age <= 90 ? t.onTime : t.late)),
+          if (v.speed != null)
+            Text.rich(TextSpan(children: [
+              TextSpan(text: tx.vehicleSpeed(kmh(v.speed!)), style: TextStyle(fontWeight: FontWeight.w600, color: slow ? t.late : t.ink)),
+              if (usual != null) TextSpan(text: ' ${tx.vehicleUsually(kmh(usual))}', style: TextStyle(color: t.muted)),
+            ]), style: const TextStyle(fontSize: 14)),
+          if (level case (final text, final color)) Text(text, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: color)),
         ].indexed) ...[
           if (i > 0) Text('·', style: muted),
           w,
@@ -232,95 +244,123 @@ class _VehiclePanelState extends State<VehiclePanel> {
             Expanded(child: Text(tx.vehicleStopsAt(rideK - nextK + 1, clockIn(rideEta)), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
           ]),
         ],
-      ] else if (headEta != null) ...[
-        if (aboard) Text(tx.vehicleOnBoard, style: muted),
-        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text(mins(headEta), style: big),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text('${mineK >= 0 ? tx.vehicleAtYourStop(headName) : tx.vehicleAtNextStop(headName)} · ${clockIn(headEta)}',
-                maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 8),
+      ] else if (aboard)
+        Text(tx.vehicleOnBoard, style: muted),
+      // The stops ahead first: where the bus is now, then the next five with their minutes and clock.
+      if (nextK >= 0) ...[
+        _hereRow(t, passed),
+        for (var k = from; k < shownTo; k++) _stopRow(t, s, stops, k, etas[k - nextK], myIds.contains(stops[k]) || k == rideK),
+        if (shownTo < stops.length)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(onPressed: () => setState(() => allStops = true), child: Text(tx.vehicleAllNext(stops.length - from))),
           ),
-        ]),
-      ],
-      const SizedBox(height: 12),
-      // One button. Waiting: when to leave for your stop. On board (GPS, no tap): where you get off.
-      // Stop alerts are Athens only: elsewhere, no button while you wait.
-      if (aboard || d.store.city.alerts)
-        FilledButton.icon(
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-          icon: Icon(aboard ? Icons.flag_outlined : Icons.notifications_outlined),
-          label: Text(aboard ? (ride == null ? tx.vehiclePickAlight : tx.vehicleChangeAlight) : tx.vehicleLeaveWhen),
-          onPressed: nextK < 0
-              ? null
-              : aboard
-                  ? () => showRide(context, line: widget.line, st: s, vehicle: v)
-                  : () => mineK >= 0 ? _alertAt(s, v, stops[mineK], now) : _pickAlert(s, v, stops, from, myIds),
-        ),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: TextButton(
-          style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
-          onPressed: () => mapSel.value = LineSel(widget.line, variants: variants, stop: widget.stop),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [Text(tx.vehicleLineLink(widget.line)), const Icon(Icons.chevron_right, size: 18)]),
-        ),
-      ),
-      // The bus itself: the stop to get off at by hand, its speed, its number. Open by default, one tap folds it.
+      ] else
+        Text(tx.vehicleUnknownTrip, style: TextStyle(color: t.muted)),
+      const SizedBox(height: 8),
+      // The line's day (the line card's pill; a tap opens its week).
+      QualityPill(line: widget.line, headsign: variant?.headsign),
+      // The run and the vehicle, folded: one tap for the run, how late, the number, the line's speeds and card.
       Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
-          initiallyExpanded: true,
           tilePadding: EdgeInsets.zero,
           childrenPadding: const EdgeInsets.only(bottom: 8),
           expandedAlignment: Alignment.centerLeft,
           expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
-          title: Text(tx.vehicleMore, style: TextStyle(fontSize: 14, color: t.muted)),
+          controlAffinity: ListTileControlAffinity.leading,
+          title: Row(children: [
+            Expanded(child: Text(tx.vehicleRunAndBus, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: t.ink))),
+            if (runShort.isNotEmpty) Text(runShort, style: TextStyle(fontSize: 13, color: t.muted, fontFeatures: const [FontFeature.tabularFigures()])),
+          ]),
           children: [
-            // On it, but GPS has not said so yet (or cannot): set the stop to get off at by hand.
-            if (!aboard && nextK >= 0)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
-                  icon: const Icon(Icons.flag_outlined, size: 18),
-                  label: Text(tx.vehiclePickAlight),
-                  onPressed: () => showRide(context, line: widget.line, st: s, vehicle: v),
-                ),
-              ),
             Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 6, runSpacing: 2, children: [
-              Text(v.speed == null ? tx.vehicleNoSpeed : tx.vehicleSpeed(kmh(v.speed!)), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: slow ? t.late : t.ink)),
-              InkWell(
-                borderRadius: BorderRadius.circular(8),
-                onTap: () => showLineSpeed(context, line: widget.line, vehicle: v),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Text(usual == null ? tx.vehicleLineSpeeds : tx.vehicleUsually(kmh(usual)),
-                        style: TextStyle(fontSize: 13.5, color: t.ink, decoration: TextDecoration.underline, decorationColor: t.muted)),
-                    Icon(Icons.chevron_right, size: 16, color: t.muted),
-                  ]),
+              for (final (i, w) in [
+                if (run != null) Text(v.tripGuess ? tx.vehicleTripGuess(run) : tx.vehicleTrip(run), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: t.ink)),
+                // How late, when the line above said the level instead.
+                if (delay != null && ph != null && ph.level.live)
+                  Text(delayWords(delay), style: TextStyle(fontSize: 14, color: delay >= 90 ? t.late : t.onTime)),
+                // A citybus.gr vehicle id is a trip slot, not a bus number: its run says it.
+                if (d.store.city.code == null) Text(tx.vehicleId(v.id), style: muted),
+                InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => showLineSpeed(context, line: widget.line, vehicle: v),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Text(tx.vehicleLineSpeeds, style: TextStyle(fontSize: 13.5, color: t.ink, decoration: TextDecoration.underline, decorationColor: t.muted)),
+                      Icon(Icons.chevron_right, size: 16, color: t.muted),
+                    ]),
+                  ),
                 ),
-              ),
-              if (d.store.city.code == null) ...[Text('·', style: muted), Text(tx.vehicleId(v.id), style: muted)],
+              ].indexed) ...[
+                if (i > 0) Text('·', style: muted),
+                w,
+              ],
             ]),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
+                onPressed: () => mapSel.value = LineSel(widget.line, variants: variants, stop: widget.stop),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [Text(tx.vehicleLineLink(widget.line)), const Icon(Icons.chevron_right, size: 18)]),
+              ),
+            ),
           ],
         ),
       ),
-      // The stops ahead: their own part, under the bus's.
-      const SizedBox(height: 4),
-      Text(tx.vehicleNextStops, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.muted)),
-      const SizedBox(height: 4),
-      if (nextK >= 0)
-        for (var k = from; k < stops.length && (allStops || k < from + 8); k++)
-          _stopRow(t, s, stops, k, etas[k - nextK], myIds.contains(stops[k]) || k == rideK),
-      if (nextK >= 0 && !allStops && stops.length > from + 8)
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton(onPressed: () => setState(() => allStops = true), child: Text(tx.vehicleAllNext(stops.length - from))),
-        ),
-      if (nextK < 0) Text(tx.vehicleUnknownTrip, style: TextStyle(color: t.muted)),
+      const SizedBox(height: 12),
+      // The buttons last, by the thumb. Waiting: «Είμαι μέσα» (where you get off) beside «Πότε να φύγω» (stop
+      // alerts are Athens only: elsewhere it is not there). On board (GPS or a stop set): where you get off.
+      if (aboard)
+        FilledButton.icon(
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+          icon: const Icon(Icons.flag_outlined),
+          label: Text(ride == null ? tx.vehiclePickAlight : tx.vehicleChangeAlight),
+          onPressed: nextK < 0 ? null : () => showRide(context, line: widget.line, st: s, vehicle: v),
+        )
+      else
+        Row(children: [
+          Expanded(
+            flex: 11,
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+              icon: const Icon(Icons.directions_bus_outlined),
+              label: Text(tx.vehicleImIn, maxLines: 1, overflow: TextOverflow.ellipsis),
+              onPressed: nextK < 0 ? null : () => showRide(context, line: widget.line, st: s, vehicle: v),
+            ),
+          ),
+          if (d.store.city.alerts) ...[
+            const SizedBox(width: 10),
+            Expanded(
+              flex: 10,
+              child: FilledButton.tonalIcon(
+                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                icon: const Icon(Icons.notifications_outlined),
+                label: Text(tx.vehicleLeaveShort, maxLines: 1, overflow: TextOverflow.ellipsis),
+                onPressed: nextK < 0 ? null : () => mineK >= 0 ? _alertAt(s, v, stops[mineK], now) : _pickAlert(s, v, stops, from, myIds),
+              ),
+            ),
+          ],
+        ]),
     ]);
   }
+
+  static const _firstStops = 5; // UX v2 1A: the next five stops, the rest one tap away
+
+  // The bus itself above its next stops: «εδώ τώρα · πέρασε Ταμπούρια».
+  Widget _hereRow(Tones t, String? passed) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+        child: Row(children: [
+          Icon(Icons.directions_bus, size: 18, color: t.ink),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(passed == null ? context.l10n.vehicleHereStart : context.l10n.vehicleHereNow(passed),
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: t.muted)),
+          ),
+        ]),
+      );
 
   Widget _stopRow(Tones t, LineStatic s, List<String> stops, int k, int? eta, bool mine) {
     final info = s.stops[stops[k]];
@@ -329,6 +369,7 @@ class _VehiclePanelState extends State<VehiclePanel> {
       borderRadius: BorderRadius.circular(12),
       onTap: info == null ? null : () => _openStop(info),
       child: Container(
+        key: const ValueKey('busStop'), // a stop row (the tests count them)
         margin: const EdgeInsets.symmetric(vertical: 1),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
         decoration: mine ? BoxDecoration(color: t.indicator, borderRadius: BorderRadius.circular(12)) : null,

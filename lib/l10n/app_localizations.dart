@@ -2533,6 +2533,36 @@ abstract class AppLocalizations {
   /// **'Άλλαξε στάση'**
   String get vehicleChangeAlight;
 
+  /// Bus card (UX v2 1A): button, you are on this bus: pick where you get off
+  ///
+  /// In el, this message translates to:
+  /// **'Είμαι μέσα'**
+  String get vehicleImIn;
+
+  /// Bus card (UX v2 1A): button, alert when to leave for your stop
+  ///
+  /// In el, this message translates to:
+  /// **'Πότε να φύγω'**
+  String get vehicleLeaveShort;
+
+  /// Bus card (UX v2 1A): folded part with the run, the delay, the vehicle number, the line speeds
+  ///
+  /// In el, this message translates to:
+  /// **'Δρομολόγιο και όχημα'**
+  String get vehicleRunAndBus;
+
+  /// Bus card: the bus marker above the next stops, with the last stop it passed
+  ///
+  /// In el, this message translates to:
+  /// **'εδώ τώρα · πέρασε {stop}'**
+  String vehicleHereNow(String stop);
+
+  /// Bus card: the bus marker above the next stops, before its first stop
+  ///
+  /// In el, this message translates to:
+  /// **'εδώ τώρα · στην αφετηρία'**
+  String get vehicleHereStart;
+
   /// Above the big number on the bus card, when GPS says you are on this bus.
   ///
   /// In el, this message translates to:

@@ -1555,6 +1555,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get vehicleChangeAlight => 'Change stop';
 
   @override
+  String get vehicleImIn => 'I am on it';
+
+  @override
+  String get vehicleLeaveShort => 'When to leave';
+
+  @override
+  String get vehicleRunAndBus => 'Run and vehicle';
+
+  @override
+  String vehicleHereNow(String stop) {
+    return 'here now · passed $stop';
+  }
+
+  @override
+  String get vehicleHereStart => 'here now · at the start';
+
+  @override
   String get vehicleOnBoard => 'You are on board';
 
   @override

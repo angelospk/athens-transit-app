@@ -1573,6 +1573,23 @@ class AppLocalizationsEl extends AppLocalizations {
   String get vehicleChangeAlight => 'Άλλαξε στάση';
 
   @override
+  String get vehicleImIn => 'Είμαι μέσα';
+
+  @override
+  String get vehicleLeaveShort => 'Πότε να φύγω';
+
+  @override
+  String get vehicleRunAndBus => 'Δρομολόγιο και όχημα';
+
+  @override
+  String vehicleHereNow(String stop) {
+    return 'εδώ τώρα · πέρασε $stop';
+  }
+
+  @override
+  String get vehicleHereStart => 'εδώ τώρα · στην αφετηρία';
+
+  @override
   String get vehicleOnBoard => 'Είσαι μέσα';
 
   @override

@@ -405,6 +405,18 @@
   "vehicleLeaveWhen": "Tell me when to leave",
   "vehiclePickAlight": "Where do you get off?",
   "vehicleChangeAlight": "Change stop",
+  "vehicleImIn": "I am on it",
+  "vehicleLeaveShort": "When to leave",
+  "vehicleRunAndBus": "Run and vehicle",
+  "vehicleHereNow": "here now · passed {stop}",
+  "@vehicleHereNow": {
+    "placeholders": {
+      "stop": {
+        "type": "String"
+      }
+    }
+  },
+  "vehicleHereStart": "here now · at the start",
   "vehicleOnBoard": "You are on board",
   "vehicleGetOff": "You get off at",
   "vehicleStopsAt": "{n, plural, =1{1 stop} other{{n} stops}} · {clock}",

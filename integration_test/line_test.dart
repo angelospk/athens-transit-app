@@ -1,5 +1,6 @@
 // A line opened from the search: its directions, its buses (where they are, how late) and its stops; then
 // one of its buses.
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
@@ -19,11 +20,20 @@ void main() {
       expect(find.text('αργεί 2′'), findsOneWidget); // delay_s 140 in the fixture
       expect(find.text('Στάσεις · 37'), findsOneWidget);
 
-      // Its bus: how late in the line under the header, its number (an OASA bus number) under «Περισσότερα».
+      // Its bus (UX v2 1A): how late in the one line under the header, then its next stops; its number (an
+      // OASA bus number) folded under «Δρομολόγιο και όχημα».
       await t.tap(find.text('επόμενη: Πάντειος'));
-      await waitFor(t, find.text('όχημα 44548'));
+      await waitFor(t, find.textContaining('εδώ τώρα'));
       expect(find.text('αργεί 2′'), findsOneWidget);
-      expect(t.getTopLeft(find.text('αργεί 2′')).dy, lessThan(t.getTopLeft(find.textContaining('στην επόμενη στάση')).dy));
+      expect(t.getTopLeft(find.text('αργεί 2′')).dy, lessThan(t.getTopLeft(find.textContaining('εδώ τώρα')).dy));
+      expect(find.text('Πάντειος'), findsWidgets);
+      final sheet = find.ancestor(of: find.textContaining('εδώ τώρα'), matching: find.byType(Scrollable)).first;
+      await t.scrollUntilVisible(find.text('Δρομολόγιο και όχημα'), 150, scrollable: sheet);
+      expect(find.text('όχημα 44548'), findsNothing);
+      await t.tap(find.text('Δρομολόγιο και όχημα'));
+      await waitFor(t, find.text('όχημα 44548'));
+      await t.scrollUntilVisible(find.text('Είμαι μέσα'), 150, scrollable: sheet);
+      expect(find.text('Πότε να φύγω'), findsOneWidget);
     });
   });
 }

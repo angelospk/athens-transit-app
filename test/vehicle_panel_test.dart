@@ -54,27 +54,35 @@ void main() {
 
     online = true;
     await t.pump(const Duration(seconds: 15)); // the retry timer, in fake time
-    await settle(t, () => shown(find.text('Πες μου πότε να φύγω')));
+    await settle(t, () => shown(find.text('Πότε να φύγω')));
     expect(find.textContaining('χωρίς σύνδεση'), findsNothing);
-    // One primary button while you wait; «Περισσότερα» open by default, the vehicle number in it.
-    expect(find.text('Πες μου πότε να φύγω'), findsOneWidget);
-    expect(find.text('Πού κατεβαίνω;'), findsNothing);
+    // UX v2 1A: two buttons while you wait; the run and the vehicle folded, the number in them.
+    expect(find.text('Είμαι μέσα'), findsOneWidget);
+    expect(find.text('Πότε να φύγω'), findsOneWidget);
     expect(find.text('Κλείδωσε στο λεωφορείο'), findsNothing);
-    expect(find.text('Περισσότερα'), findsOneWidget);
+    expect(find.text('όχημα 44548'), findsNothing);
+    await t.tap(find.text('Δρομολόγιο και όχημα'));
+    await t.pumpAndSettle();
     expect(find.text('όχημα 44548'), findsOneWidget);
   });
 
-  // #58: the bus card has one primary button, and GPS («you are on this bus») changes it without a tap.
-  testWidgets('one primary button that changes by itself once you are on the bus', (t) async {
+  // UX v2 1A: «Είμαι μέσα» and «Πότε να φύγω» side by side at the bottom; GPS («you are on this bus») makes
+  // them one button, where you get off, without a tap.
+  testWidgets('two buttons while you wait, one once you are on the bus', (t) async {
     final (store, api) = await _pump(t);
     final primary = find.byWidgetPredicate((w) => w is FilledButton);
-    expect(primary, findsOneWidget);
-    expect(find.descendant(of: primary, matching: find.text('Πες μου πότε να φύγω')), findsOneWidget);
+    expect(primary, findsNWidgets(2));
+    expect(find.descendant(of: primary, matching: find.text('Είμαι μέσα')), findsOneWidget);
+    expect(find.descendant(of: primary, matching: find.text('Πότε να φύγω')), findsOneWidget);
+    // Both on one row, «Είμαι μέσα» first.
+    expect(t.getCenter(find.text('Είμαι μέσα')).dy, closeTo(t.getCenter(find.text('Πότε να φύγω')).dy, 1));
+    expect(t.getCenter(find.text('Είμαι μέσα')).dx, lessThan(t.getCenter(find.text('Πότε να φύγω')).dx));
 
     onBus.value = '040|44548'; // what the map's GPS check says
     await t.pump();
     expect(primary, findsOneWidget);
-    expect(find.text('Πες μου πότε να φύγω'), findsNothing);
+    expect(find.text('Πότε να φύγω'), findsNothing);
+    expect(find.text('Είμαι μέσα'), findsNothing);
     expect(find.descendant(of: primary, matching: find.text('Πού κατεβαίνεις;')), findsOneWidget);
 
     // A stop to get off at is set (a ride alert for this bus): the card says where, the button changes it.
@@ -100,7 +108,42 @@ void main() {
     await t.pump();
     expect(store.myLines, contains('040'));
     expect(find.byTooltip('Βγάλε από τις γραμμές μου'), findsOneWidget);
-    expect(find.text('Η γραμμή 040'), findsOneWidget); // the line card, one tap away
+  });
+
+  // UX v2 1A: the stops first, then the line's day, the run and the vehicle folded, the buttons last.
+  testWidgets('the bus card puts its next stops first and its buttons last', (t) async {
+    t.view.physicalSize = const Size(1080, 2400); // a phone's height: the whole card is built
+    t.view.devicePixelRatio = 2.75;
+    addTearDown(t.view.reset);
+    await _pump(t, bus: '44537'); // mid-route: more than five stops ahead
+    final fix = find.textContaining('θέση πριν');
+    final here = find.textContaining('εδώ τώρα');
+    final fold = find.text('Δρομολόγιο και όχημα');
+    expect(fix, findsOneWidget);
+    expect(here, findsOneWidget);
+    expect(fold, findsOneWidget);
+    // Five stops with their minutes, then a link to the rest.
+    final more = find.textContaining('Όλες οι επόμενες (');
+    expect(more, findsOneWidget);
+    final rows = find.byKey(const ValueKey('busStop'));
+    expect(rows, findsNWidgets(5));
+    double y(Finder f) => t.getTopLeft(f).dy;
+    expect(y(fix), lessThan(y(here)));
+    expect(y(here), lessThan(y(rows.first)));
+    expect(y(rows.last), lessThan(y(more)));
+    expect(y(more), lessThan(y(fold)));
+    expect(y(fold), lessThan(y(find.text('Είμαι μέσα'))));
+    // The old big number and «Περισσότερα» are gone.
+    expect(find.text('Περισσότερα'), findsNothing);
+    expect(find.textContaining('στην επόμενη στάση'), findsNothing);
+    // Open: the run, the vehicle, the line's speeds and the line card.
+    await t.tap(fold);
+    await t.pumpAndSettle();
+    expect(find.text('όχημα 44537'), findsOneWidget);
+    expect(find.text('Η γραμμή 040'), findsOneWidget);
+    await t.tap(more);
+    await t.pump();
+    expect(rows.evaluate().length, greaterThan(5));
   });
 
   // #58: a row of the stop card shows one number, the minutes: no «μετά …», no stops-away or delay line.
@@ -133,7 +176,7 @@ void main() {
 }
 
 // The 040's bus 44548 opened online, from no stop.
-Future<(AppStore, Api)> _pump(WidgetTester t) async {
+Future<(AppStore, Api)> _pump(WidgetTester t, {String bus = '44548'}) async {
   SharedPreferences.setMockInitialValues({});
   final prefs = await SharedPreferences.getInstance();
   final client = MockClient((r) async {
@@ -144,13 +187,13 @@ Future<(AppStore, Api)> _pump(WidgetTester t) async {
   final store = AppStore(prefs);
   await t.pumpWidget(Deps(
     store: store,
-    live: LiveHub(api),
+    live: LiveHub(api, clockMs: () => (1791187847 + 20) * 1000), // 20″ after the fixture's fix
     api: api,
     child: MaterialApp(
       theme: buildTheme(Brightness.light),
-      home: Scaffold(body: VehiclePanel(line: '040', vehicleId: '44548', scroll: ScrollController())),
+      home: Scaffold(body: VehiclePanel(line: '040', vehicleId: bus, scroll: ScrollController())),
     ),
   ));
-  await settle(t, () => shown(find.text('Πες μου πότε να φύγω')));
+  await settle(t, () => shown(find.text('Πότε να φύγω')));
   return (store, api);
 }

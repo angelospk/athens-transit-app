@@ -21,25 +21,33 @@ void main() {
       await waitFor(t, find.text('επόμενη: ΟΣΕ'));
 
       await t.tap(find.text('επόμενη: ΟΣΕ'));
-      await waitFor(t, find.text('Πιθανό δρομολόγιο 20:05'));
+      await waitFor(t, find.textContaining('εδώ τώρα'));
       // The destination has the width of the card: whole, not cut in a word.
       final head = find.text('→ Νοσοκομείο Πανεπιστήμιο Ερμού');
       expect(head, findsOneWidget);
       expect(t.renderObject<RenderParagraph>(head).didExceedMaxLines, isFalse);
-      // The run comes before the minutes and the stops.
-      expect(t.getTopLeft(find.text('Πιθανό δρομολόγιο 20:05')).dy, lessThan(t.getTopLeft(find.textContaining('στην επόμενη στάση')).dy));
-      expect(find.textContaining('όχημα'), findsNothing);
-      // The stops are their own part, not inside the bus's «Περισσότερα».
-      final sheet = find.ancestor(of: find.text('Πιθανό δρομολόγιο 20:05'), matching: find.byType(Scrollable)).first;
-      await t.scrollUntilVisible(find.text('Επόμενες στάσεις'), 150, scrollable: sheet);
+      // UX v2 1A: the stops first, then the run (a guess: «~») beside the folded «Δρομολόγιο και όχημα»; a
+      // citybus.gr id is no bus number, so no «#» and no «όχημα».
+      final sheet = find.ancestor(of: find.textContaining('εδώ τώρα'), matching: find.byType(Scrollable)).first;
+      await t.scrollUntilVisible(find.text('~20:05'), 150, scrollable: sheet);
       await beat(t);
-      expect(find.descendant(of: find.byType(ExpansionTile), matching: find.text('Επόμενες στάσεις')), findsNothing);
+      expect(t.getTopLeft(find.textContaining('εδώ τώρα')).dy, lessThan(t.getTopLeft(find.text('~20:05')).dy));
+      expect(find.textContaining('#'), findsNothing);
+      await t.tap(find.text('Δρομολόγιο και όχημα'));
+      await waitFor(t, find.text('Πιθανό δρομολόγιο 20:05'));
+      expect(find.textContaining('όχημα '), findsNothing);
+      // Patras has no stop alerts: «Είμαι μέσα» alone.
+      await t.scrollUntilVisible(find.text('Είμαι μέσα'), 150, scrollable: sheet);
+      expect(find.text('Πότε να φύγω'), findsNothing);
 
       await t.binding.handlePopRoute(); // the phone's back
       await waitFor(t, find.text('επόμενη: Ιατρική'));
       await t.tap(find.text('επόμενη: Ιατρική'));
-      await waitFor(t, find.text('Δρομολόγιο 20:25'));
-      expect(find.textContaining('Πιθανό'), findsNothing);
+      await waitFor(t, find.textContaining('εδώ τώρα'));
+      final sheet2 = find.ancestor(of: find.textContaining('εδώ τώρα'), matching: find.byType(Scrollable)).first;
+      await t.scrollUntilVisible(find.text('Δρομολόγιο και όχημα'), 150, scrollable: sheet2);
+      expect(find.text('20:25'), findsWidgets); // a known run: no «~»
+      expect(find.text('~20:25'), findsNothing);
     });
   });
 }
