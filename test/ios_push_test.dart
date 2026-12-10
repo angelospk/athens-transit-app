@@ -251,6 +251,11 @@ void main() {
     expect(server.posts, hasLength(1));
   });
 
+  test('non-Greek locales fall back to en for the push server', () async {
+    await push.sync([stopRule('a')], now: now, lang: 'de');
+    expect((server.posts.single['apns'] as Map)['lang'], 'en');
+  });
+
   group('the foreground task', () {
     final arrive = stopRule('a'), leave = stopRule('l', kind: RuleKind.leave);
     final ride = stopRule('r', kind: RuleKind.ride), board = stopRule('b', kind: RuleKind.board);

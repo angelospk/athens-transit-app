@@ -1,5 +1,6 @@
 import Flutter
 import UIKit
+import UserNotifications
 import WatchConnectivity
 import flutter_foreground_task
 import live_card

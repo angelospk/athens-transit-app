@@ -178,12 +178,13 @@ class PushAlerts {
         final t = await device.startActivity(r);
         if (t != null) (la, laAt) = (t, nowS);
       }
-      final sent = [p, r.city, lang, dev.token, dev.env, la ?? ''].join('|');
+      final l = lang == 'el' ? 'el' : 'en'; // the push server knows only el and en
+      final sent = [p, r.city, l, dev.token, dev.env, la ?? ''].join('|');
       if (rec != null && rec.sent == sent && !rec.expired(nowS)) continue;
       final got = await _post({
         'p': p,
         'city': r.city,
-        'apns': {'token': dev.token, 'env': dev.env, 'la': ?la, 'lang': lang},
+        'apns': {'token': dev.token, 'env': dev.env, 'la': ?la, 'lang': l},
       });
       if (got == null) continue; // the server is down or refused: the next sync tries again
       if (rec != null && rec.id != got.id) await _delete(rec.id); // the old one after the new one is on
