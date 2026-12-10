@@ -1253,8 +1253,8 @@ abstract class AppLocalizations {
   /// No description provided for @helpPositionText.
   ///
   /// In el, this message translates to:
-  /// **'Κάθε λεωφορείο στέλνει το GPS του στον ΟΑΣΑ. Ο server μας το διαβάζει κάθε 30″ περίπου. Ανάμεσα σε δύο θέσεις η εφαρμογή κινεί το λεωφορείο πάνω στη διαδρομή του, με την ταχύτητά του.'**
-  String get helpPositionText;
+  /// **'Κάθε λεωφορείο στέλνει το GPS του ({agency}). Ο server μας το διαβάζει κάθε 30″ περίπου. Ανάμεσα σε δύο θέσεις η εφαρμογή κινεί το λεωφορείο πάνω στη διαδρομή του, με την ταχύτητά του.'**
+  String helpPositionText(String agency);
 
   /// No description provided for @helpEta.
   ///
@@ -1265,8 +1265,8 @@ abstract class AppLocalizations {
   /// No description provided for @helpEtaText.
   ///
   /// In el, this message translates to:
-  /// **'Τον υπολογίζει η εφαρμογή: από το πού είναι το λεωφορείο και την τυπική ταχύτητα κάθε κομματιού του δρόμου (από τις θέσεις των τελευταίων 14 ημερών). Δεν είναι η πρόβλεψη του ΟΑΣΑ.'**
-  String get helpEtaText;
+  /// **'Τον υπολογίζει η εφαρμογή: από το πού είναι το λεωφορείο και την τυπική ταχύτητα κάθε κομματιού του δρόμου (από τις θέσεις των τελευταίων 14 ημερών). Δεν είναι η πρόβλεψη του {agency}.'**
+  String helpEtaText(String agency);
 
   /// No description provided for @helpDelay.
   ///
@@ -1277,8 +1277,8 @@ abstract class AppLocalizations {
   /// No description provided for @helpDelayText.
   ///
   /// In el, this message translates to:
-  /// **'Σύγκριση με το πρόγραμμα του ΟΑΣΑ για το δρομολόγιο που κάνει το λεωφορείο.'**
-  String get helpDelayText;
+  /// **'Σύγκριση με το πρόγραμμα του {agency} για το δρομολόγιο που κάνει το λεωφορείο.'**
+  String helpDelayText(String agency);
 
   /// No description provided for @helpTilde.
   ///
@@ -1379,8 +1379,8 @@ abstract class AppLocalizations {
   /// No description provided for @lineSpeedFooter.
   ///
   /// In el, this message translates to:
-  /// **'Μέση ταχύτητα όλης της μέρας, με τις στάσεις. Πηγή: καταγραφές θέσεων του ΟΑΣΑ από τον server μας.'**
-  String get lineSpeedFooter;
+  /// **'Μέση ταχύτητα όλης της μέρας, με τις στάσεις. Πηγή: καταγραφές θέσεων του {agency} από τον server μας.'**
+  String lineSpeedFooter(String agency);
 
   /// 2-letter weekday: Monday
   ///
@@ -3934,8 +3934,8 @@ abstract class AppLocalizations {
   /// No description provided for @lineExpired.
   ///
   /// In el, this message translates to:
-  /// **'Το πρόγραμμα του ΟΑΣΑ έχει λήξει: δείχνουμε τις ώρες του παλιού για την ίδια μέρα της εβδομάδας.'**
-  String get lineExpired;
+  /// **'Το πρόγραμμα του {agency} έχει λήξει: δείχνουμε τις ώρες του παλιού για την ίδια μέρα της εβδομάδας.'**
+  String lineExpired(String agency);
 
   /// No description provided for @lineRunsToday.
   ///
@@ -3952,14 +3952,14 @@ abstract class AppLocalizations {
   /// No description provided for @lineSourceDaily.
   ///
   /// In el, this message translates to:
-  /// **'Πρόγραμμα ημέρας ΟΑΣΑ, ώρα αναχώρησης από την αφετηρία.'**
-  String get lineSourceDaily;
+  /// **'Πρόγραμμα ημέρας {agency}, ώρα αναχώρησης από την αφετηρία.'**
+  String lineSourceDaily(String agency);
 
   /// No description provided for @lineSource.
   ///
   /// In el, this message translates to:
-  /// **'Πρόγραμμα ΟΑΣΑ, ώρα αναχώρησης από την αφετηρία. Διαγραμμένη: δεν φάνηκε λεωφορείο.'**
-  String get lineSource;
+  /// **'Πρόγραμμα {agency}, ώρα αναχώρησης από την αφετηρία. Διαγραμμένη: δεν φάνηκε λεωφορείο.'**
+  String lineSource(String agency);
 
   /// No description provided for @lineNoGps.
   ///

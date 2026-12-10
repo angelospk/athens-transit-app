@@ -735,22 +735,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get helpPosition => 'Position';
 
   @override
-  String get helpPositionText =>
-      'Every bus sends its GPS to OASA. Our server reads it about every 30″. Between two positions the app moves the bus along its route at its own speed.';
+  String helpPositionText(String agency) {
+    return 'Every bus sends its GPS to $agency. Our server reads it about every 30″. Between two positions the app moves the bus along its route at its own speed.';
+  }
 
   @override
   String get helpEta => 'Arrival time';
 
   @override
-  String get helpEtaText =>
-      'The app works it out from where the bus is and the typical speed on each stretch of road (from the positions of the last 14 days). It isn’t OASA’s prediction.';
+  String helpEtaText(String agency) {
+    return 'The app works it out from where the bus is and the typical speed on each stretch of road (from the positions of the last 14 days). It isn’t $agency’s prediction.';
+  }
 
   @override
   String get helpDelay => 'Delay';
 
   @override
-  String get helpDelayText =>
-      'Compared with OASA’s timetable for the trip the bus is running.';
+  String helpDelayText(String agency) {
+    return 'Compared with $agency’s timetable for the trip the bus is running.';
+  }
 
   @override
   String get helpTilde => '“~” before a time';
@@ -813,8 +816,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lineSpeedWeekend => 'weekend';
 
   @override
-  String get lineSpeedFooter =>
-      'Mean speed over the whole day, stops included. Source: OASA position logs from our server.';
+  String lineSpeedFooter(String agency) {
+    return 'Mean speed over the whole day, stops included. Source: $agency position logs from our server.';
+  }
 
   @override
   String get lineSpeedMon => 'Mo';
@@ -2483,8 +2487,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lineNoRunsToday => 'No trips today.';
 
   @override
-  String get lineExpired =>
-      'OASA’s timetable has expired: these are the old one’s times for the same day of the week.';
+  String lineExpired(String agency) {
+    return '$agency’s timetable has expired: these are the old one’s times for the same day of the week.';
+  }
 
   @override
   String lineRunsToday(int count) {
@@ -2503,12 +2508,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get lineSourceDaily =>
-      'OASA’s timetable for today, departure times from the first stop.';
+  String lineSourceDaily(String agency) {
+    return '$agency’s timetable for today, departure times from the first stop.';
+  }
 
   @override
-  String get lineSource =>
-      'OASA timetable, departure times from the first stop. Struck through: no bus was seen.';
+  String lineSource(String agency) {
+    return '$agency timetable, departure times from the first stop. Struck through: no bus was seen.';
+  }
 
   @override
   String get lineNoGps => 'No buses with GPS right now.';

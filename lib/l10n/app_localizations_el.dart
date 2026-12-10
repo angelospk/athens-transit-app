@@ -745,22 +745,25 @@ class AppLocalizationsEl extends AppLocalizations {
   String get helpPosition => 'Θέση';
 
   @override
-  String get helpPositionText =>
-      'Κάθε λεωφορείο στέλνει το GPS του στον ΟΑΣΑ. Ο server μας το διαβάζει κάθε 30″ περίπου. Ανάμεσα σε δύο θέσεις η εφαρμογή κινεί το λεωφορείο πάνω στη διαδρομή του, με την ταχύτητά του.';
+  String helpPositionText(String agency) {
+    return 'Κάθε λεωφορείο στέλνει το GPS του ($agency). Ο server μας το διαβάζει κάθε 30″ περίπου. Ανάμεσα σε δύο θέσεις η εφαρμογή κινεί το λεωφορείο πάνω στη διαδρομή του, με την ταχύτητά του.';
+  }
 
   @override
   String get helpEta => 'Χρόνος άφιξης';
 
   @override
-  String get helpEtaText =>
-      'Τον υπολογίζει η εφαρμογή: από το πού είναι το λεωφορείο και την τυπική ταχύτητα κάθε κομματιού του δρόμου (από τις θέσεις των τελευταίων 14 ημερών). Δεν είναι η πρόβλεψη του ΟΑΣΑ.';
+  String helpEtaText(String agency) {
+    return 'Τον υπολογίζει η εφαρμογή: από το πού είναι το λεωφορείο και την τυπική ταχύτητα κάθε κομματιού του δρόμου (από τις θέσεις των τελευταίων 14 ημερών). Δεν είναι η πρόβλεψη του $agency.';
+  }
 
   @override
   String get helpDelay => 'Καθυστέρηση';
 
   @override
-  String get helpDelayText =>
-      'Σύγκριση με το πρόγραμμα του ΟΑΣΑ για το δρομολόγιο που κάνει το λεωφορείο.';
+  String helpDelayText(String agency) {
+    return 'Σύγκριση με το πρόγραμμα του $agency για το δρομολόγιο που κάνει το λεωφορείο.';
+  }
 
   @override
   String get helpTilde => '«~» πριν από έναν χρόνο';
@@ -823,8 +826,9 @@ class AppLocalizationsEl extends AppLocalizations {
   String get lineSpeedWeekend => 'Σαββατοκύριακο';
 
   @override
-  String get lineSpeedFooter =>
-      'Μέση ταχύτητα όλης της μέρας, με τις στάσεις. Πηγή: καταγραφές θέσεων του ΟΑΣΑ από τον server μας.';
+  String lineSpeedFooter(String agency) {
+    return 'Μέση ταχύτητα όλης της μέρας, με τις στάσεις. Πηγή: καταγραφές θέσεων του $agency από τον server μας.';
+  }
 
   @override
   String get lineSpeedMon => 'Δε';
@@ -2482,8 +2486,9 @@ class AppLocalizationsEl extends AppLocalizations {
   String get lineNoRunsToday => 'Κανένα δρομολόγιο σήμερα.';
 
   @override
-  String get lineExpired =>
-      'Το πρόγραμμα του ΟΑΣΑ έχει λήξει: δείχνουμε τις ώρες του παλιού για την ίδια μέρα της εβδομάδας.';
+  String lineExpired(String agency) {
+    return 'Το πρόγραμμα του $agency έχει λήξει: δείχνουμε τις ώρες του παλιού για την ίδια μέρα της εβδομάδας.';
+  }
 
   @override
   String lineRunsToday(int count) {
@@ -2496,12 +2501,14 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
-  String get lineSourceDaily =>
-      'Πρόγραμμα ημέρας ΟΑΣΑ, ώρα αναχώρησης από την αφετηρία.';
+  String lineSourceDaily(String agency) {
+    return 'Πρόγραμμα ημέρας $agency, ώρα αναχώρησης από την αφετηρία.';
+  }
 
   @override
-  String get lineSource =>
-      'Πρόγραμμα ΟΑΣΑ, ώρα αναχώρησης από την αφετηρία. Διαγραμμένη: δεν φάνηκε λεωφορείο.';
+  String lineSource(String agency) {
+    return 'Πρόγραμμα $agency, ώρα αναχώρησης από την αφετηρία. Διαγραμμένη: δεν φάνηκε λεωφορείο.';
+  }
 
   @override
   String get lineNoGps => 'Κανένα λεωφορείο με GPS τώρα.';

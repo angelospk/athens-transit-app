@@ -3,10 +3,12 @@
 
 import 'package:flutter/material.dart';
 
+import '../core/city.dart';
 import '../core/live_quality.dart';
 import '../l10n/l10n.dart';
 import 'levels.dart';
 import 'theme.dart';
+import 'widgets.dart' show Deps;
 
 /// The level colours of the ring round a vehicle and of a slow part of the route (web v0.2.38): always against the
 /// usual service of the same hour and day type.
@@ -47,6 +49,7 @@ Future<void> showMapHelp(BuildContext context) => showModalBottomSheet<void>(
         maxChildSize: .95,
         builder: (c, scroll) {
           final l = c.l10n;
+          final agency = cityAgency(c.dependOnInheritedWidgetOfExactType<Deps>()?.store.city ?? City.athens, l);
           return ListView(controller: scroll, padding: EdgeInsets.fromLTRB(24, 0, 24, 24 + MediaQuery.paddingOf(c).bottom), children: [
             Text(l.mapLegend, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
             const SizedBox(height: 12),
@@ -63,9 +66,9 @@ Future<void> showMapHelp(BuildContext context) => showModalBottomSheet<void>(
             const SizedBox(height: 16),
             Text(l.helpDataTitle, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
-            _Para(l.helpPosition, l.helpPositionText),
-            _Para(l.helpEta, l.helpEtaText),
-            _Para(l.helpDelay, l.helpDelayText),
+            _Para(l.helpPosition, l.helpPositionText(agency)),
+            _Para(l.helpEta, l.helpEtaText(agency)),
+            _Para(l.helpDelay, l.helpDelayText(agency)),
             _Para(l.helpTilde, l.helpTildeText),
           ]);
         },

@@ -4,6 +4,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../core/city.dart';
 import '../core/models.dart';
 import '../core/stats.dart';
 import '../l10n/l10n.dart';
@@ -179,7 +180,7 @@ class _LineSpeedState extends State<_LineSpeed> {
         Text(context.l10n.lineSpeedWeekend, style: TextStyle(fontSize: 12, color: t.muted)),
       ]),
       const SizedBox(height: 12),
-      Text(context.l10n.lineSpeedFooter,
+      Text(context.l10n.lineSpeedFooter(cityAgency(Deps.of(context).store.city, context.l10n)),
           style: TextStyle(fontSize: 12, color: t.muted)),
     ]);
   }

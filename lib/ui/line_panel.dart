@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 
 
 import '../core/athens_time.dart';
+import '../core/city.dart';
 import '../core/directions.dart';
 import '../core/eta.dart';
 import '../core/geo.dart';
@@ -650,11 +651,12 @@ class _LinePanelState extends State<LinePanel> {
 
           final dirs = [for (final x in j['directions'] as List? ?? const []) x as Map<String, dynamic>];
           if (dirs.isEmpty) return Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(context.l10n.lineNoRunsToday, style: TextStyle(color: t.muted)));
+          final agency = cityAgency(Deps.of(context).store.city, context.l10n);
           return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (j['expired'] == true)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: Text(context.l10n.lineExpired, style: TextStyle(fontSize: 13, color: t.late)),
+                child: Text(context.l10n.lineExpired(agency), style: TextStyle(fontSize: 13, color: t.late)),
               ),
             for (final dir in dirs) ...() {
               final deps = [for (final x in dir['departures'] as List? ?? const []) x as Map<String, dynamic>];
@@ -695,8 +697,8 @@ class _LinePanelState extends State<LinePanel> {
             const SizedBox(height: 10),
             Text(
                 j['source'] == 'oasa-daily'
-                    ? context.l10n.lineSourceDaily // no seen flags: OASA runs are not matched
-                    : context.l10n.lineSource,
+                    ? context.l10n.lineSourceDaily(agency) // no seen flags: daily runs are not matched
+                    : context.l10n.lineSource(agency),
                 style: TextStyle(fontSize: 12, color: t.muted)),
           ]);
         },
