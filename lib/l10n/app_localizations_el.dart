@@ -1475,17 +1475,6 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
-  String stopLinesCount(int n) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: '$n γραμμές',
-      one: '$n γραμμή',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String stopAcross(int m) {
     return 'Απέναντι στάση · $m μ.';
   }
@@ -1495,12 +1484,6 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get stopSaved => 'Αποθηκευμένη στάση';
-
-  @override
-  String get stopHowToGet => 'Πώς πάω εκεί';
-
-  @override
-  String get stopTripFrom => 'Ταξίδι από εδώ';
 
   @override
   String get stopNoBus => 'Κανένα λεωφορείο με GPS δεν έρχεται τώρα.';

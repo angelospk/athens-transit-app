@@ -2377,12 +2377,6 @@ abstract class AppLocalizations {
   /// **'Ειδοποίησέ με για το {line}'**
   String stopBellOff(String line);
 
-  /// No description provided for @stopLinesCount.
-  ///
-  /// In el, this message translates to:
-  /// **'{n, plural, =1{{n} γραμμή} other{{n} γραμμές}}'**
-  String stopLinesCount(int n);
-
   /// No description provided for @stopAcross.
   ///
   /// In el, this message translates to:
@@ -2400,18 +2394,6 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Αποθηκευμένη στάση'**
   String get stopSaved;
-
-  /// A button: plan a trip to this stop.
-  ///
-  /// In el, this message translates to:
-  /// **'Πώς πάω εκεί'**
-  String get stopHowToGet;
-
-  /// A button: plan a trip from this stop.
-  ///
-  /// In el, this message translates to:
-  /// **'Ταξίδι από εδώ'**
-  String get stopTripFrom;
 
   /// No description provided for @stopNoBus.
   ///

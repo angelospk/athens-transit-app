@@ -1370,14 +1370,6 @@
       }
     }
   },
-  "stopLinesCount": "{n, plural, =1{{n} γραμμή} other{{n} γραμμές}}",
-  "@stopLinesCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
   "stopAcross": "Απέναντι στάση · {m} μ.",
   "@stopAcross": {
     "placeholders": {
@@ -1393,14 +1385,6 @@
   "stopSaved": "Αποθηκευμένη στάση",
   "@stopSaved": {
     "description": "A button tooltip."
-  },
-  "stopHowToGet": "Πώς πάω εκεί",
-  "@stopHowToGet": {
-    "description": "A button: plan a trip to this stop."
-  },
-  "stopTripFrom": "Ταξίδι από εδώ",
-  "@stopTripFrom": {
-    "description": "A button: plan a trip from this stop."
   },
   "stopNoBus": "Κανένα λεωφορείο με GPS δεν έρχεται τώρα.",
   "stopYourLines": "Οι γραμμές σου",

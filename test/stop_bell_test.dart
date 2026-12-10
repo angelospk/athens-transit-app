@@ -24,7 +24,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 const _nowS = 1791187852;
 
-Future<AppStore> _pump(WidgetTester t, {City city = City.athens, bool withAlert = false}) async {
+Future<AppStore> _pump(WidgetTester t, {City city = City.athens, bool withAlert = false, bool across = false}) async {
   debugLocale = greek;
   SharedPreferences.setMockInitialValues({});
   final st = LineStatic.fromJson(jsonDecode(File('test/fixtures/lines-040.json').readAsStringSync()) as Map<String, dynamic>);
@@ -33,7 +33,15 @@ Future<AppStore> _pump(WidgetTester t, {City city = City.athens, bool withAlert 
   final id = st.variants.values.expand((v) => v.stops).firstWhere((s) => arrivalsAt(s, {'040': st}, {'040': live}, _nowS).isNotEmpty);
   final info = st.stops[id]!;
   final prefs = await SharedPreferences.getInstance();
-  final api = Api(city: city, client: MockClient((_) async => http.Response('', 503)), cache: DiskCache(dir: Directory.systemTemp.createTempSync()));
+  // [across]: a stop index where this stop has a twin across the road (as test/across_stop_test.dart, moved here).
+  final trips = across ? _twinIndex(info.name, info.lat, info.lon) : null;
+  final api = Api(
+    city: city,
+    client: MockClient((r) async => trips != null && r.url.path.endsWith('trips.json')
+        ? http.Response.bytes(utf8.encode(jsonEncode(trips)), 200, headers: {'content-type': 'application/json'})
+        : http.Response('', 503)),
+    cache: DiskCache(dir: Directory.systemTemp.createTempSync()),
+  );
   final store = AppStore(prefs, city: city)..toggleMyLine('040');
   if (withAlert) {
     final a = arrivalsAt(id, {'040': st}, {'040': live}, _nowS).first;
@@ -63,8 +71,41 @@ Future<AppStore> _pump(WidgetTester t, {City city = City.athens, bool withAlert 
   return store;
 }
 
+// A loop line L: out past [name], round at ΑΥΛΑΚΙ, back past ΑΠΕΝΑΝΤΙ on the other side of the road (~58 m).
+Map<String, Object?> _twinIndex(String name, double lat, double lon) => {
+      'v': 't',
+      's': [
+        ['ΑΦΕΤΗΡΙΑ', lat - 0.0005, lon - 0.005],
+        [name, lat, lon],
+        ['ΑΥΛΑΚΙ', lat - 0.0005, lon + 0.015],
+        ['ΑΠΕΝΑΝΤΙ', lat - 0.0005, lon + 0.0002],
+        ['ΕΠΟΜΕΝΗ', lat, lon + 0.001],
+      ],
+      'l': {
+        'L': {'v': [0, 1, 4, 2, 3, 0]},
+      },
+    };
+
 void main() {
   tearDown(() => debugLocale = null);
+
+  // UX v2 (3A, Harold 2026-12-10): no «Πώς πάω εκεί» / «Ταξίδι από εδώ», no «N γραμμές»; the stop across the
+  // road is a link of its own under the name, so it squeezes neither the name nor «προς …».
+  testWidgets('header: no route buttons, no line count, the stop across the road on its own row', (t) async {
+    await _pump(t, across: true);
+    for (var k = 0; k < 10 && find.textContaining('Απέναντι').evaluate().isEmpty; k++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50))); // the disk cache and the fetch
+      await t.pump();
+    }
+    expect(find.text('Πώς πάω εκεί'), findsNothing);
+    expect(find.text('Ταξίδι από εδώ'), findsNothing);
+    expect(find.text('1 γραμμή'), findsNothing);
+    final link = find.text('Απέναντι στάση · 58 μ.');
+    expect(link, findsOneWidget);
+    final name = find.byType(Text).first; // the stop's name
+    expect(t.getTopLeft(link).dy, greaterThan(t.getBottomLeft(name).dy - 1)); // under the name, not beside it
+    expect(t.getTopLeft(link).dy, lessThan(t.getTopLeft(find.byIcon(Icons.notifications_outlined)).dy)); // above the rows
+  });
 
   testWidgets('no alert: an outlined bell button on the row; it opens the alert sheet of the line here', (t) async {
     await _pump(t);

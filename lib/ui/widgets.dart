@@ -490,9 +490,10 @@ String clockIn(int s) {
 /// with the phone (accent colour), so «↑» is straight ahead of the user; without it, north up. No bearing,
 /// no arrow.
 class TowardRow extends StatefulWidget {
-  const TowardRow(this.toward, {super.key, this.size = 13});
+  const TowardRow(this.toward, {super.key, this.size = 13, this.maxLines = 1});
   final Toward toward;
   final double size;
+  final int maxLines;
 
   @override
   State<TowardRow> createState() => _TowardRowState();
@@ -546,7 +547,7 @@ class _TowardRowState extends State<TowardRow> {
         ),
         const SizedBox(width: 3),
       ],
-      Flexible(child: Text(towardText(widget.toward), style: style, maxLines: 1, overflow: TextOverflow.ellipsis)),
+      Flexible(child: Text(towardText(widget.toward), style: style, maxLines: widget.maxLines, overflow: TextOverflow.ellipsis)),
     ]);
   }
 }

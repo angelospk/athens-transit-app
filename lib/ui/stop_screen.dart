@@ -262,36 +262,10 @@ class _StopPanelState extends State<StopPanel> {
             );
         return ListView(controller: widget.scroll, padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
             const SheetHandle(),
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            // As the bus card: back, star and close on one row; the name gets the whole width under them.
+            Row(children: [
               const BackSel(),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(titleCase(s.name), style: Theme.of(context).textTheme.headlineSmall),
-                  const SizedBox(height: 2),
-                  Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      // Which way the buses leave here (as the web) in place of the line count; the count without it.
-                      if ([if (fav?.place == Place.home) tx.commonHome, if (fav?.place == Place.work) tx.commonWork, if (toward == null) tx.stopLinesCount(s.lines.length)]
-                          case final words when words.isNotEmpty)
-                        Text(words.join(' · '), style: TextStyle(fontSize: 13, color: t.muted)),
-                      if (toward != null) ...[
-                        if (fav?.place != null) Text(' · ', style: TextStyle(fontSize: 13, color: t.muted)),
-                        TowardRow(toward),
-                      ],
-                      if (_across case final a?) ...[
-                        Text(' · ', style: TextStyle(fontSize: 13, color: t.muted)),
-                        GestureDetector(
-                          onTap: () => mapSel.value =
-                              StopSel(StopRef(name: a.name, lat: a.lat, lon: a.lon, lines: linesAt(_ix!, a.name, a.lat, a.lon))),
-                          child: Text(tx.stopAcross(a.m),
-                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
-                        ),
-                      ],
-                    ],
-                  ),
-                ]),
-              ),
+              const Spacer(),
               IconButton.filledTonal(
                 tooltip: fav == null ? tx.stopSave : tx.stopSaved,
                 isSelected: fav != null,
@@ -301,27 +275,38 @@ class _StopPanelState extends State<StopPanel> {
               ),
               const CloseSel(),
             ]),
-            // «Πώς πάω εκεί» / «Ταξίδι από εδώ» (as the web): the planner with this stop as its end or start.
-            if (d.store.city.plan)
+            Text(titleCase(s.name), style: Theme.of(context).textTheme.headlineSmall),
+            // Home/work and which way the buses leave here (as the web); no line count (UX v2, 3A).
+            if ([if (fav?.place == Place.home) tx.commonHome, if (fav?.place == Place.work) tx.commonWork] case final words
+                when words.isNotEmpty || toward != null)
               Padding(
-                padding: const EdgeInsets.only(top: 8),
+                padding: const EdgeInsets.only(top: 2),
                 child: Row(children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      icon: const Icon(Icons.directions, size: 18),
-                      label: Text(tx.stopHowToGet),
-                      onPressed: () => showPlanner(to: (label: titleCase(s.name), pts: [(s.lat, s.lon)])),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      icon: const Icon(Icons.trip_origin, size: 18),
-                      label: Text(tx.stopTripFrom),
-                      onPressed: () => showPlanner(from: (label: titleCase(s.name), pts: [(s.lat, s.lon)])),
-                    ),
-                  ),
+                  if (words.isNotEmpty) Text(words.join(' · ') + (toward != null ? ' · ' : ''), style: TextStyle(fontSize: 13, color: t.muted)),
+                  if (toward != null) Flexible(child: TowardRow(toward, maxLines: 2)),
                 ]),
+              ),
+            // The stop across the road: a quiet link of its own row, so it never squeezes the name or «προς …»
+            // (UX v2, 3A).
+            if (_across case final a?)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(6),
+                  onTap: () => mapSel.value =
+                      StopSel(StopRef(name: a.name, lat: a.lat, lon: a.lon, lines: linesAt(_ix!, a.name, a.lat, a.lon))),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Icons.swap_horiz, size: 16, color: Theme.of(context).colorScheme.primary),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(tx.stopAcross(a.m),
+                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
+                      ),
+                    ]),
+                  ),
+                ),
               ),
             // A citybus.gr city whose buses send few or no positions (app#61): said before the times, so a
             // timetable row is never read as a live bus.
