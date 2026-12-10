@@ -378,7 +378,8 @@ class _StepTile extends StatelessWidget {
     };
     // A street walk: its metres (straight line) and Google Maps to where it ends.
     final a = street ? walkStart(s, from) : null, b = street ? walkTarget(s, to) : null;
-    final metres = a != null && b != null ? roundWalkM(distM(a, b)) : null;
+    final rawMetres = a != null && b != null ? roundWalkM(distM(a, b)) : null;
+    final metres = rawMetres != null && rawMetres >= 20 ? rawMetres : null;
     final mins = Text('${s.min}′', style: TextStyle(fontSize: 15, color: t.muted));
     final Widget head = switch (s.kind) {
       StepKind.walk when station => Container(

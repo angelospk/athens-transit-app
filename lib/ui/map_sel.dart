@@ -277,6 +277,7 @@ void showPlanner({PlanEnd? from, PlanEnd? to}) {
 
 /// Opens s on the map's sheet. From a page: back from s reopens the pages it closed.
 void showOnMap(MapSel s) {
+  if (activeTrip.value != null) activeTrip.value = null; // a tapped notification or jump to a stop/bus leaves focus mode
   final pages = pageLog.pages;
   _toMap(keepTrip: true); // a trip on the map stays: back reopens its route screen
   followBus.value = false;

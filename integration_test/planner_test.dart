@@ -10,7 +10,7 @@ import 'package:integration_test/integration_test.dart';
 import 'backends.dart';
 import 'harness.dart';
 
-const _kif = (38.0737, 23.8083), _omo = (37.9842, 23.7281), _syn = (37.9755, 23.7356), _pan = (37.9930, 23.7620);
+const _kifStart = (38.0766, 23.8102), _kif = (38.0737, 23.8083), _omo = (37.9842, 23.7281), _syn = (37.9755, 23.7356), _synEnd = (37.9742, 23.7336), _pan = (37.9930, 23.7620);
 
 Map<String, dynamic> _leg(String kind, String? a, String? b, (double, double) p, (double, double) q, int dep, int arr,
         {String? line, String? mode, String? head, int? hops, int? dist}) =>
@@ -60,11 +60,11 @@ Map<String, dynamic> _plan() {
         'transfers': 1,
         'walk_m': 600,
         'legs': [
-          _leg('walk', null, 'stasy:k', _kif, _kif, n, n + 420, dist: 400),
+          _leg('walk', null, 'stasy:k', _kifStart, _kif, n, n + 420, dist: 400),
           _leg('ride', 'stasy:k', 'stasy:o', _kif, _omo, n + 480, n + 2460, line: 'stasy:M1', mode: 'metro', head: 'ΠΕΙΡΑΙΑΣ', hops: 15),
           _leg('walk', 'stasy:o', 'stasy:o', _omo, _omo, n + 2460, n + 2580, dist: 0),
           _leg('ride', 'stasy:o', 'stasy:s', _omo, _syn, n + 2760, n + 2940, line: 'stasy:M2', mode: 'metro', head: 'ΕΛΛΗΝΙΚΟ', hops: 2),
-          _leg('walk', 'stasy:s', null, _syn, _syn, n + 2940, n + 3210, dist: 200),
+          _leg('walk', 'stasy:s', null, _syn, _synEnd, n + 2940, n + 3210, dist: 200),
         ],
       },
       {
@@ -93,7 +93,7 @@ void main() {
       ..on(r'/v2/plan\?', (_) => json(_plan()));
     await startApp(t, net, () async {
       await beat(t);
-      showPlanner(from: (label: 'Κηφισιά', pts: [_kif]), to: (label: 'Σύνταγμα', pts: [_syn]));
+      showPlanner(from: (label: 'Κηφισιά', pts: [_kifStart]), to: (label: 'Σύνταγμα', pts: [_synEnd]));
 
       // 7A: each trip a row.
       await waitFor(t, find.text('Επόμενες διαδρομές'));
@@ -113,11 +113,41 @@ void main() {
       await t.tap(find.byKey(const ValueKey('bar-0')));
       await waitFor(t, find.text('αλλαγή Ομόνοια άνετα'));
 
-      // Its steps: down to the platform, the change inside the station, the way out.
+      // Its steps: down to the platform, the change inside the station, the way out with OSM metro exit,
+      // a Google Maps walking button, and the sticky «Ακολούθησε τη διαδρομή» CTA.
       await t.tap(find.text('Βήματα'));
       await waitFor(t, find.text('Στην αποβάθρα · σταθμός Κηφισιά'));
       expect(find.text('Αλλαγή στη M2 · Ομόνοια'), findsOneWidget);
+      expect(find.byKey(const ValueKey('routeWalkMaps0')), findsOneWidget);
+      expect(find.byKey(const ValueKey('routeFollowTripBtn')), findsOneWidget);
+      // Scroll down to reveal the Syntagma station exit (from assets/metro_exits.json).
+      await t.drag(find.byType(ListView), const Offset(0, -350));
+      await t.pumpAndSettle();
+      await waitFor(t, find.textContaining('Έξοδος:'));
       await idle(t, const Duration(seconds: 2));
+
+      // Enter Trip Focus Mode on the distraction-free map.
+      await t.tap(find.byKey(const ValueKey('routeFollowTripBtn')));
+      await waitFor(t, find.byKey(const ValueKey('tripFocusCard')));
+      expect(find.byKey(const ValueKey('tripWalkMapsBtn')), findsOneWidget);
+      await idle(t, const Duration(seconds: 2));
+
+      // Step forward with «Επόμενο» to reach the metro leg and see the focus card update.
+      await t.tap(find.byKey(const ValueKey('tripNextBtn')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('tripNextBtn')));
+      await t.pumpAndSettle();
+      await idle(t, const Duration(seconds: 1));
+
+      // Open «Όλα τα βήματα» sheet, then close it and exit Trip Focus Mode cleanly.
+      await t.tap(find.byKey(const ValueKey('tripAllStepsBtn')));
+      await waitFor(t, find.byKey(const ValueKey('tripStep0')));
+      await idle(t, const Duration(seconds: 1));
+      await t.tap(find.byKey(const ValueKey('tripStep0')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('tripStopBtn')));
+      await waitFor(t, find.text('Κοντά σου'));
+      await idle(t, const Duration(seconds: 1));
     });
   });
 }

@@ -379,7 +379,8 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
         if (ride != null && ride.line != null && run.leg + 1 < n && trip.steps[run.leg + 1].kind != StepKind.walk) {
           detail = l.tripThenLine(ride.line!, planClock(ride.departAt));
         } else if (s != null && outdoorWalk(s) && walkStart(s, trip.from) != null && walkTarget(s, trip.to) != null) {
-          detail = l.routeWalkDist(roundWalkM(distM(walkStart(s, trip.from)!, walkTarget(s, trip.to)!)));
+          final m = roundWalkM(distM(walkStart(s, trip.from)!, walkTarget(s, trip.to)!));
+          if (m >= 20) detail = l.routeWalkDist(m);
         }
       case TripWait(:final line, :final etaS):
         headline = l.tripWaitFor(line);
@@ -514,33 +515,36 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
           child: Row(children: [
             Expanded(
-              flex: 4,
+              flex: 5,
               child: OutlinedButton(
                 key: const ValueKey('tripAllStepsBtn'),
+                style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
                 onPressed: _allSteps,
                 child: Text(l.tripAllSteps, maxLines: 1, overflow: TextOverflow.ellipsis),
               ),
             ),
             if (!trip.arrived) ...[
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
               Expanded(
-                flex: 3,
+                flex: 4,
                 child: OutlinedButton.icon(
                   key: const ValueKey('tripNextBtn'),
+                  style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
                   onPressed: _advance,
                   icon: const Icon(Icons.skip_next, size: 18),
                   label: Text(l.tripNextBtn, maxLines: 1, overflow: TextOverflow.ellipsis),
                 ),
               ),
             ],
-            const SizedBox(width: 8),
+            const SizedBox(width: 6),
             Expanded(
               flex: 3,
               child: FilledButton.tonal(
                 key: const ValueKey('tripStopBtn'),
+                style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
                 onPressed: widget.onStop,
                 child: Text(l.tripStopBtn, maxLines: 1, overflow: TextOverflow.ellipsis),
               ),
