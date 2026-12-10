@@ -125,6 +125,7 @@ class PushAlerts {
   final http.Client _client;
   final String _url;
   DeviceToken? _token; // asked once per run of the app
+  final _refused = <String, String>{}; // rule id → refused payload key (400 bad / 409 old): skip until payload changes
   Future<void> _queue = Future.value(); // one reconcile at a time: two must not register a rule twice
 
   /// The stop alerts the server should watch now: a stop alert (not a ride) that is on, not paused, not
@@ -163,30 +164,47 @@ class PushAlerts {
     for (final id in recs.keys.where((k) => !want.containsKey(k)).toList()) {
       final rec = recs[id]!;
       if (await _delete(rec.id) || rec.expired(nowS)) recs.remove(id);
-      if (!id.startsWith(_gonePrefix)) await device.endActivity(id);
+      if (!id.startsWith(_gonePrefix)) {
+        _refused.remove(id);
+        await device.endActivity(id);
+      }
       await _save(recs);
     }
+    _refused.removeWhere((id, _) => !want.containsKey(id));
     for (final r in want.values) {
       final rec = recs[r.id];
       final p = await _payload(r);
       if (p == null) continue; // not in the city's index (yet): the next sync tries again
       final dev = _token ??= await device.register();
       if (dev == null) return; // no permission or no token: nothing can come by push
+      final refuseKey = [p, r.city, dev.token, dev.env].join('|');
+      if (_refused[r.id] == refuseKey) continue; // server already rejected this exact payload (#66)
       // A Live Activity while the alert watches now, once per window (a weekly rule's next one needs a new one).
       var la = rec?.la, laAt = rec?.laAt;
+      var startedLa = false;
       if (r.live && r.activeAt(now) && (laAt == null || nowS - laAt > _laMaxAgeS)) {
         final t = await device.startActivity(r);
-        if (t != null) (la, laAt) = (t, nowS);
+        if (t != null) {
+          (la, laAt) = (t, nowS);
+          startedLa = true;
+        }
       }
       final l = lang == 'el' ? 'el' : 'en'; // the push server knows only el and en
       final sent = [p, r.city, l, dev.token, dev.env, la ?? ''].join('|');
       if (rec != null && rec.sent == sent && !rec.expired(nowS)) continue;
-      final got = await _post({
+      final res = await _post({
         'p': p,
         'city': r.city,
         'apns': {'token': dev.token, 'env': dev.env, 'la': ?la, 'lang': l},
       });
-      if (got == null) continue; // the server is down or refused: the next sync tries again
+      final got = res.record;
+      if (got == null) {
+        // #66: end any Live Activity we just started so the lock screen never shows a dead card.
+        if (startedLa) await device.endActivity(r.id);
+        if (res.permanent) _refused[r.id] = refuseKey;
+        continue; // transient errors are retried on the next sync; permanent ones wait for payload/index to change
+      }
+      _refused.remove(r.id);
       if (rec != null && rec.id != got.id) await _delete(rec.id); // the old one after the new one is on
       recs[r.id] = PushRecord(id: got.id, until: got.until, sent: sent, la: la, laAt: laAt);
       await _save(recs);
@@ -202,6 +220,7 @@ class PushAlerts {
         if (!await _delete(rec.id)) left.add(rec.id);
       }
       await prefs.remove(pushKey);
+      _refused.clear();
       await device.endActivity(null);
     }).catchError((Object _) {}));
     return left;
@@ -237,17 +256,27 @@ class PushAlerts {
     }
   }
 
-  Future<({String id, int? until})?> _post(Map<String, dynamic> body) async {
+  Future<({({String id, int? until})? record, bool permanent})> _post(Map<String, dynamic> body) async {
     try {
       final res = await _client
           .post(Uri.parse('$_url/alerts'), headers: {'content-type': 'application/json'}, body: jsonEncode(body))
           .timeout(const Duration(seconds: 15));
-      if (res.statusCode != 201) return null;
+      if (res.statusCode != 201) {
+        String? err;
+        try {
+          final j = jsonDecode(res.body);
+          if (j is Map && j['error'] is String) err = j['error'] as String;
+        } catch (_) {}
+        final permanent = res.statusCode == 400 ||
+            (res.statusCode == 409 && err == 'old') ||
+            (res.statusCode >= 400 && res.statusCode < 500 && res.statusCode != 408 && res.statusCode != 409 && res.statusCode != 429);
+        return (record: null, permanent: permanent);
+      }
       final j = jsonDecode(res.body);
-      if (j is! Map || j['id'] is! String) return null;
-      return (id: j['id'] as String, until: (j['until'] as num?)?.toInt());
+      if (j is! Map || j['id'] is! String) return (record: null, permanent: false);
+      return (record: (id: j['id'] as String, until: (j['until'] as num?)?.toInt()), permanent: false);
     } catch (_) {
-      return null;
+      return (record: null, permanent: false);
     }
   }
 

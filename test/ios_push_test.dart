@@ -67,6 +67,7 @@ class Server {
   final posts = <Map<String, dynamic>>[];
   final deletes = <String>[];
   int postStatus = 201, deleteStatus = 204;
+  String postError = '';
   bool offline = false;
   int _next = 0;
 
@@ -74,7 +75,9 @@ class Server {
     if (offline) throw const SocketException('offline');
     if (req.method == 'POST' && req.url.toString() == 'https://push.test/alerts') {
       posts.add(jsonDecode(req.body) as Map<String, dynamic>);
-      if (postStatus != 201) return http.Response('', postStatus);
+      if (postStatus != 201) {
+        return http.Response(postError.isEmpty ? '' : jsonEncode({'error': postError}), postStatus);
+      }
       return http.Response(jsonEncode({'id': 'remote${++_next}', 'until': nowS + 5400}), 201);
     }
     if (req.method == 'DELETE' && req.url.path.startsWith('/alerts/')) {
@@ -180,17 +183,61 @@ void main() {
     expect(push.registered, isEmpty);
   });
 
-  test('a server that is down (503) or no network: nothing saved, the next sync tries again', () async {
+  test('a server that is down (503) or no network: Live Activity is ended, nothing saved, next sync tries again (#66)', () async {
     server.postStatus = 503;
+    server.postError = 'updating';
     await push.sync([stopRule('a')], now: now);
     expect(push.registered, isEmpty);
+    expect(device.ended, ['a']);
     server.postStatus = 201;
+    server.postError = '';
     server.offline = true;
     await push.sync([stopRule('a')], now: now);
     expect(push.registered, isEmpty);
+    expect(device.ended, ['a', 'a']);
     server.offline = false;
     await push.sync([stopRule('a')], now: now);
     expect(push.registered, {'a'});
+  });
+
+  test('permanent 400 bad or 409 old ends Live Activity and does not retry until payload or index changes (#66)', () async {
+    var currentIx = ix;
+    final p = PushAlerts(prefs: prefs, device: device, index: (_) async => currentIx, client: server.client, url: 'https://push.test/');
+    server.postStatus = 409;
+    server.postError = 'old';
+    await p.sync([stopRule('a')], now: now);
+    expect(p.registered, isEmpty);
+    expect(device.ended, ['a']);
+    expect(server.posts, hasLength(1));
+    // Same stale index: skipped without starting another Live Activity or hammering the server.
+    await p.sync([stopRule('a')], now: now);
+    expect(server.posts, hasLength(1));
+    expect(device.started, ['a']);
+    // Fresh stop index arrives: payload changes, so the next sync registers cleanly.
+    currentIx = TripIndex(v: '2026-12-10', s: ix.s, l: ix.l);
+    server.postStatus = 201;
+    server.postError = '';
+    await p.sync([stopRule('a')], now: now);
+    expect(server.posts, hasLength(2));
+    expect(p.registered, {'a'});
+  });
+
+  test('400 bad stops retrying for the same rule; 409 full remains transient (#66)', () async {
+    server.postStatus = 400;
+    server.postError = 'bad';
+    await push.sync([stopRule('a')], now: now);
+    expect(device.ended, ['a']);
+    await push.sync([stopRule('a')], now: now);
+    expect(server.posts, hasLength(1));
+    // 409 full is transient and retries on the next sync.
+    server.postStatus = 409;
+    server.postError = 'full';
+    await push.sync([stopRule('b')], now: now);
+    expect(device.ended, ['a', 'b']);
+    server.postStatus = 201;
+    server.postError = '';
+    await push.sync([stopRule('b')], now: now);
+    expect(push.registered, {'b'});
   });
 
   test('a delete that fails is kept and tried again', () async {
