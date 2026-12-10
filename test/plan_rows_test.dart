@@ -59,6 +59,16 @@ void main() {
     expect(s[s.indexOf(change) + 1].kind, StepKind.metro);
   });
 
+  test('a trip that starts in the station: its way down is a step, not a wait', () {
+    final p = _plan([
+      leg('walk', null, 'stasy:k', 1000, 1120, dist: 0),
+      leg('ride', 'stasy:k', 'stasy:o', 1180, 3160, line: 'stasy:M1', mode: 'metro', hops: 15),
+    ]);
+    final s = planSteps(p.itineraries.single, p, null);
+    expect([for (final x in s) (x.kind, x.entry, x.min)], [(StepKind.walk, true, 2), (StepKind.metro, false, 33)]);
+    expect(s.last.wait, 1);
+  });
+
   test('a row: the walk at each end in minutes, the change comfortable or tight', () {
     final p = _plan(_metro);
     final it = p.itineraries.single;

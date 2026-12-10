@@ -362,7 +362,10 @@ class _LinePanelState extends State<LinePanel> {
     final tx = context.l10n;
     final now = d.live.nowS;
     int at(Vehicle v) => v.nextStopId == null ? -1 : order.indexOf(v.nextStopId!);
-    final onRail = vs.where((v) => dir.contains(v.variant) && at(v) >= 0).toList()..sort((a, b) => at(b).compareTo(at(a))); // the front bus first
+    final onRail = vs.where((v) => dir.contains(v.variant) && at(v) >= 0).toList();
+    // Buses of the direction going to a stop this list does not hold (another start's branch, before the join):
+    // listed apart. A bus with no next stop stays off the list, as before.
+    final offRail = vs.where((v) => dir.contains(v.variant) && v.nextStopId != null && at(v) < 0).toList();
     // The rider's stop: the one the card came from, else the nearest (core/line_stop.dart).
     final f = widget.from;
     final fromIds = f == null ? const <String>{} : stopIdsNear(s, f.name, f.lat, f.lon).toSet();
@@ -383,6 +386,12 @@ class _LinePanelState extends State<LinePanel> {
       final k = st.indexOf(id, k0 < 0 ? 0 : k0);
       return k < 0 ? null : etaSeconds(s, v, k, now);
     }
+
+    // The front bus first; two going to the same stop: the nearer to it first.
+    onRail.sort((a, b) {
+      final c = at(b).compareTo(at(a));
+      return c != 0 ? c : (etaTo(a, a.nextStopId!) ?? 0).compareTo(etaTo(b, b.nextStopId!) ?? 0);
+    });
 
     final held = d.live.qualityOf(widget.line);
     final note = heldNote(held, DateTime.now().millisecondsSinceEpoch, tx);
@@ -473,7 +482,7 @@ class _LinePanelState extends State<LinePanel> {
       ),
       // The live levels are the last good answer; while a refresh fails or warms up, a note says how old (web v0.2.38).
       if (note != null) Padding(padding: const EdgeInsets.only(bottom: 4), child: Text(note, style: TextStyle(fontSize: 12, color: t.muted))),
-      if (onRail.isEmpty) Padding(padding: const EdgeInsets.only(bottom: 4), child: Text(tx.lineNoGps, style: TextStyle(fontSize: 13, color: t.muted))),
+      if (onRail.isEmpty && offRail.isEmpty) Padding(padding: const EdgeInsets.only(bottom: 4), child: Text(tx.lineNoGps, style: TextStyle(fontSize: 13, color: t.muted))),
       for (final r in rows)
         if (r.stop case final k?) ...[
           for (final i in byStop[k] ?? const <int>[]) bus(i),
@@ -496,6 +505,13 @@ class _LinePanelState extends State<LinePanel> {
             for (final i in byStop[k] ?? const <int>[]) bus(i),
           _foldRow(t, r.to - r.from + 1),
         ],
+      if (offRail.isNotEmpty) ...[
+        Padding(
+          padding: const EdgeInsets.only(top: 12, bottom: 2),
+          child: Text(tx.lineOtherStart, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.muted)),
+        ),
+        ..._buses(t, s, offRail),
+      ],
     ];
   }
 
@@ -508,9 +524,11 @@ class _LinePanelState extends State<LinePanel> {
       onTap: () async {
         final d = Deps.of(context);
         final before = mapSel.value;
-        final ix = await d.api.trips();
+        var all = const <String>[];
+        try {
+          all = linesAt(await d.api.trips(), st.name, st.lat, st.lon);
+        } catch (_) {/* no index (offline): the stop opens with this line */}
         if (mapSel.value != before) return; // the user picked something else meanwhile (#38)
-        final all = linesAt(ix, st.name, st.lat, st.lon);
         mapSel.value = StopSel(StopRef(name: st.name, lat: st.lat, lon: st.lon, lines: all.isEmpty ? [widget.line] : all));
       },
       child: Container(

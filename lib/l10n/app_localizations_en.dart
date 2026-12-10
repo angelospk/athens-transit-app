@@ -2497,6 +2497,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get lineOtherStart => 'On another branch of the line';
+
+  @override
   String get lineLoading => 'Loading…';
 
   @override

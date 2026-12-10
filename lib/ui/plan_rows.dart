@@ -180,7 +180,8 @@ class _FirstRideState extends State<_FirstRide> {
   @override
   Widget build(BuildContext context) {
     final t = context.tones;
-    if (_eta case final e?) return EtaChip(mins(max(0, e - (Deps.of(context).live.nowS - _at))), live: true);
+    // A live plate only while its bus is still to come (a failed poll keeps an old one): then the timetable.
+    if (_eta case final e? when e - (Deps.of(context).live.nowS - _at) > -30) return EtaChip(mins(max(0, e - (Deps.of(context).live.nowS - _at))), live: true);
     final ride = widget.it.rides.first;
     return Semantics(
       label: '${planClock(ride.departAt)} ${context.l10n.plannerScheduled}',
@@ -208,7 +209,7 @@ class PlanTimeline extends StatefulWidget {
 }
 
 class _PlanTimelineState extends State<PlanTimeline> {
-  int _on = 0;
+  Itinerary? _picked; // the picked trip itself: an index would move to the next trip when one before it goes
 
   @override
   Widget build(BuildContext context) {
@@ -216,11 +217,12 @@ class _PlanTimelineState extends State<PlanTimeline> {
     final l = context.l10n;
     final its = widget.its;
     if (its.isEmpty) return const SizedBox.shrink();
-    final on = its[_on.clamp(0, its.length - 1)];
+    final on = its.contains(_picked) ? _picked! : its.first;
     const q = 15 * 60; // the axis in quarters of an hour
     final t0 = its.map((i) => i.departAt).reduce(min) ~/ q * q;
     final t1 = (its.map((i) => i.arriveAt).reduce(max) + q - 1) ~/ q * q;
     final ticks = [for (var s = t0; s <= t1; s += q) s];
+    const labelW = 40.0; // «08:15» at 11 px, with air
     final change = planChangeWords(context, on, widget.r, at: true);
     final first = on.rides.firstOrNull;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -231,7 +233,8 @@ class _PlanTimelineState extends State<PlanTimeline> {
           SizedBox(
             height: 18,
             child: Stack(clipBehavior: Clip.none, children: [
-              for (final s in ticks)
+              for (final (k, s) in ticks.indexed)
+                if (k % max(1, (labelW / (w / max(1, ticks.length - 1))).ceil()) == 0)
                 Positioned(
                   left: (x(s) - 18).clamp(0, w - 36),
                   width: 36,
@@ -242,21 +245,21 @@ class _PlanTimelineState extends State<PlanTimeline> {
           for (var i = 0; i < its.length; i++)
             Semantics(
               button: true,
-              selected: i == _on,
+              selected: its[i] == on,
               label: '${planClock(its[i].departAt)} – ${planClock(its[i].arriveAt)}',
               child: InkWell(
                 key: ValueKey('bar-$i'),
                 borderRadius: BorderRadius.circular(10),
-                onTap: () => setState(() => _on = i),
+                onTap: () => setState(() => _picked = its[i]),
                 child: Container(
                   margin: const EdgeInsets.only(top: 6),
                   padding: const EdgeInsets.symmetric(vertical: 5),
-                  decoration: BoxDecoration(color: i == _on ? t.indicator : null, borderRadius: BorderRadius.circular(10)),
+                  decoration: BoxDecoration(color: its[i] == on ? t.indicator : null, borderRadius: BorderRadius.circular(10)),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Padding(
                       padding: EdgeInsets.only(left: x(its[i].departAt).clamp(0, max(0, w - 140)).toDouble()),
                       child: Text('${planClock(its[i].departAt)} → ${planClock(its[i].arriveAt)} · ${(its[i].durationS / 60).round()}′',
-                          style: TextStyle(fontSize: 12, fontWeight: i == _on ? FontWeight.w700 : FontWeight.w500, color: t.ink, fontFeatures: Ds.tabular)),
+                          style: TextStyle(fontSize: 12, fontWeight: its[i] == on ? FontWeight.w700 : FontWeight.w500, color: t.ink, fontFeatures: Ds.tabular)),
                     ),
                     const SizedBox(height: 3),
                     SizedBox(
@@ -346,6 +349,7 @@ class _BarPainter extends CustomPainter {
           textDirection: TextDirection.ltr,
         )..layout();
         if (tp.width + 6 <= rect.width) tp.paint(c, Offset(rect.left + (rect.width - tp.width) / 2, mid - tp.height / 2));
+        tp.dispose();
       }
       end = max(end, l.arriveAt);
     }

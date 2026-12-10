@@ -2449,6 +2449,10 @@
       }
     }
   },
+  "lineOtherStart": "Σε άλλο σκέλος της γραμμής",
+  "@lineOtherStart": {
+    "description": "Line card: the buses of the direction on a branch the stop list does not hold"
+  },
   "lineLoading": "Φόρτωση…",
   "lineNoneOnWay": "Κανένα καθ’ οδόν τώρα",
   "lineAlertTooltip": "Ειδοποίηση για το {line} στη στάση {stop}",

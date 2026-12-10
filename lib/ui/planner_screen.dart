@@ -390,7 +390,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
               PlanTimeline(its: its, r: r, onOpen: (it) => _openTimed(ix, r, it))
             else
               for (final it in its)
-                PlanRow(key: ValueKey((it.departAt, it.arriveAt, it.legs.length)), it: it, r: r, ix: ix, now: _at == null, onTap: () => _openTimed(ix, r, it)),
+                PlanRow(key: ObjectKey(it), it: it, r: r, ix: ix, now: _at == null, onTap: () => _openTimed(ix, r, it)),
           ],
           ...rest(timed),
         ]);

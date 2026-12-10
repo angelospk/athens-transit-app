@@ -36,6 +36,7 @@ void main() {
       await idle(t, const Duration(seconds: 2));
 
       await t.binding.handlePopRoute();
+      await idle(t, const Duration(milliseconds: 600));
       await t.binding.handlePopRoute();
       await openLine(t, '12');
       await t.tap(named('ΕΛ.ΜΕ.ΠΑ. (ΕΛΛΗΝΙΚΟ ΜΕΣΟΓΕΙΑΚΟ ΠΑΝΕΠΙΣΤΗΜΙΟ)').first);
@@ -46,6 +47,7 @@ void main() {
       await idle(t, const Duration(seconds: 2));
 
       await t.binding.handlePopRoute();
+      await idle(t, const Duration(milliseconds: 600));
       await t.binding.handlePopRoute();
       await openLine(t, '50');
       await t.tap(named('ΣΧΟΛΙΚΟ').first);

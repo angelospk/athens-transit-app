@@ -3907,6 +3907,12 @@ abstract class AppLocalizations {
   /// **'{name} · μέσω {via}'**
   String lineVia(String name, String via);
 
+  /// Line card: the buses of the direction on a branch the stop list does not hold
+  ///
+  /// In el, this message translates to:
+  /// **'Σε άλλο σκέλος της γραμμής'**
+  String get lineOtherStart;
+
   /// No description provided for @lineLoading.
   ///
   /// In el, this message translates to:

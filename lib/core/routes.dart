@@ -22,10 +22,13 @@ List<String> _parts(String headsign, String? terminus) {
   if (terminus == null) return parts;
   final end = _words(terminus).toSet();
   bool isEnd(String p) => _words(p).every(end.contains);
+  final n = parts.length;
   while (parts.length > 1 && isEnd(parts.last)) {
     parts.removeLast();
   }
-  if (parts.isNotEmpty) {
+  // No part was the terminus («ΑΕΡΟΔΡΟΜΙΟ ΕΛΜΕΠΑ»): its words leave the last part. Once a whole part went, the
+  // rest is the start's own name («ΑΝΩ ΙΛΙΣΙΑ - ΙΛΙΣΙΑ» → ΑΝΩ ΙΛΙΣΙΑ).
+  if (parts.length == n && parts.isNotEmpty) {
     final w = parts.last.split(_space);
     while (w.length > 1 && end.contains(fold(w.last))) {
       w.removeLast();

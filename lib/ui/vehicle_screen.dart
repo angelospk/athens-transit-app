@@ -84,12 +84,13 @@ class _VehiclePanelState extends State<VehiclePanel> {
 
   Future<void> _load() async {
     final d = Deps.of(context);
+    final line = widget.line; // a load for a line the card no longer shows is dropped
     try {
-      final s = st ?? await d.api.lineStatic(widget.line);
-      final hub = d.live.lives[widget.line];
-      final l = hub ?? await d.api.live(widget.line);
+      final s = st ?? await d.api.lineStatic(line);
+      final hub = d.live.lives[line];
+      final l = hub ?? await d.api.live(line);
       if (hub == null) d.live.markOk(dataAt: l.updatedAt); // the offline note's clock counts this line too
-      if (mounted) {
+      if (mounted && widget.line == line) {
         setState(() {
           st = s;
           live = l;
@@ -98,9 +99,10 @@ class _VehiclePanelState extends State<VehiclePanel> {
       }
     } catch (e) {
       // No network: the line's last saved copy, so its bus is an estimate (UX v2 4A), not an error.
-      final s = st ?? await d.api.lineStatic(widget.line).then<LineStatic?>((s) => s, onError: (_) => null);
-      final saved = live ?? await d.api.savedLive(widget.line).catchError((_) => null);
-      if (!mounted) return;
+      final s = st ?? await d.api.lineStatic(line).then<LineStatic?>((s) => s, onError: (_) => null);
+      if (widget.line != line) return;
+      final saved = live ?? await d.api.savedLive(line).catchError((_) => null);
+      if (!mounted || widget.line != line) return;
       setState(() {
         if (s != null && saved != null) {
           st = s;

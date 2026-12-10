@@ -752,6 +752,7 @@
       }
     }
   },
+  "lineOtherStart": "On another branch of the line",
   "lineLoading": "Loading…",
   "lineNoneOnWay": "None on the way now",
   "lineAlertTooltip": "Alert for {line} at {stop}",

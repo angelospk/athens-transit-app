@@ -18,7 +18,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-Future<void> _pump(WidgetTester t, String line, {Set<String>? variants}) async {
+Future<void> _pump(WidgetTester t, String line, {Set<String>? variants, List<Map<String, dynamic>> vehicles = const []}) async {
   t.view.physicalSize = const Size(1080, 2400);
   t.view.devicePixelRatio = 2.75;
   addTearDown(t.view.reset);
@@ -29,7 +29,7 @@ Future<void> _pump(WidgetTester t, String line, {Set<String>? variants}) async {
     final p = r.url.path;
     if (p.endsWith('/lines/$line.json')) return http.Response(File('test/fixtures/her-lines-$line.json').readAsStringSync(), 200, headers: head);
     if (p.endsWith('/lines.json')) return http.Response(File('test/fixtures/her-lines.json').readAsStringSync(), 200, headers: head);
-    if (p.endsWith('/v1/lines/$line')) return http.Response(jsonEncode({'line': line, 'updated_at': 0, 'next_update_at': 0, 'vehicles': []}), 200, headers: head);
+    if (p.endsWith('/v1/lines/$line')) return http.Response(jsonEncode({'line': line, 'updated_at': 0, 'next_update_at': 0, 'vehicles': vehicles}), 200, headers: head);
     return http.Response('{}', 404);
   });
   final api = Api(client: client, cache: DiskCache(dir: Directory.systemTemp.createTempSync()), city: City.heraklion);
@@ -62,6 +62,20 @@ void main() {
     await t.pump();
     expect(mapSel.value, isA<LineSel>());
     expect((mapSel.value as LineSel).variants, {'23029'});
+  });
+
+  // No route picked: the list holds the longest route's stops; a bus still on another start's branch (the port's
+  // 0022, before the join) is listed apart, never dropped, and the card does not say there is no bus.
+  testWidgets('Heraklion 31, no route picked: a bus on another branch is listed apart', (t) async {
+    await _pump(t, '31', vehicles: [
+      {'id': 'h1', 'line': '31', 'lat': 35.34, 'lon': 25.14, 'position_at': 0, 'variant': '23029', 'next_stop_id': '0022'},
+    ]);
+    for (var i = 0; i < 50 && find.text('Σε άλλο σκέλος της γραμμής').evaluate().isEmpty; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+      await t.pump();
+    }
+    expect(find.text('Σε άλλο σκέλος της γραμμής'), findsOneWidget);
+    expect(find.text('Κανένα λεωφορείο με GPS τώρα.'), findsNothing);
   });
 
   testWidgets('Heraklion 31 with Λιμάνι picked: its own stops', (t) async {

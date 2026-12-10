@@ -60,6 +60,16 @@ void main() {
     expect([for (final r in rs) (r.label, r.via)], [('ΑΛΦΑ', 'B'), ('ΑΛΦΑ', 'C'), ('ΔΕΛΤΑ', null)]);
   });
 
+  test('a start named as the terminus keeps its whole name once the terminus part is gone', () {
+    const s = StopInfo(name: 'X', lat: 0, lon: 0);
+    final st = LineStatic(id: 'x', stops: {for (final k in ['a', 'b', 'e']) k: StopInfo(name: k.toUpperCase(), lat: s.lat, lon: s.lon)}, variants: {
+      '1': const Variant(headsign: 'ΑΝΩ ΙΛΙΣΙΑ - ΙΛΙΣΙΑ', direction: 0, shape: [], stops: ['a', 'e']),
+      '2': const Variant(headsign: 'ΓΟΥΔΙ ΙΛΙΣΙΑ', direction: 0, shape: [], stops: ['b', 'e']),
+    });
+    final rs = lineRoutes(st, st.variants.keys, terminus: 'ΙΛΙΣΙΑ');
+    expect([for (final r in rs) r.label], ['ΑΝΩ ΙΛΙΣΙΑ', 'ΓΟΥΔΙ']);
+  });
+
   // UX v2 2C: a bus sits between two shown stops: the one it passed and the one it goes to.
   test('the stop window keeps the stops around each bus', () {
     final rows = stopWindow(40, focus: 20, keep: {5, 6});

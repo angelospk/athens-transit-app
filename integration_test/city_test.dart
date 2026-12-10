@@ -17,6 +17,7 @@ void main() {
       await waitFor(t, find.text('Στάσεις και λεωφορεία τώρα')); // the map draws the line and its buses
 
       await t.binding.handlePopRoute(); // the line card: back to the search's results (UX v2 5A)
+      await idle(t, const Duration(milliseconds: 600));
       await t.binding.handlePopRoute(); // the results: back to the clean map
       await waitFor(t, find.byTooltip('Μενού'));
       await t.tap(find.byTooltip('Μενού'));

@@ -215,7 +215,17 @@ List<RouteStep> planSteps(Itinerary it, PlanResponse r, TripIndex? ix) {
         prevEnd = l.arriveAt;
         continue;
       }
-      if ((l.distanceM ?? 0) < _walkStepM) continue;
+      // Before a train: the way in, down to the platform, after the walk to the station.
+      final into = !afterRail && railRide(next) && l.toStop != null ? extra : 0;
+      if ((l.distanceM ?? 0) < _walkStepM) {
+        // A trip that starts in the station: no street to walk, only the way down.
+        if (into >= 60) {
+          final to = r.stopName(l.toStop!);
+          steps.add(RouteStep(kind: StepKind.walk, from: to, to: to, fromAt: l.toAt, toAt: l.toAt, min: (into / 60).round(), entry: true));
+          prevEnd = l.arriveAt;
+        }
+        continue;
+      }
       var walkMin = max(0, (l.arriveAt - l.departAt + 59) ~/ 60);
       // After a train the planner counts the station's way out in this walk (staseis-rt #207): the time above
       // walking the distance is its own step, so the minutes on the street are the street's (#38).
@@ -225,8 +235,6 @@ List<RouteStep> planSteps(Itinerary it, PlanResponse r, TripIndex? ix) {
         steps.add(RouteStep(kind: StepKind.walk, from: from, to: from, fromAt: l.fromAt, toAt: l.fromAt, min: outMin, exit: true));
         walkMin -= outMin;
       }
-      // Before a train: the way in, down to the platform, after the walk to the station.
-      final into = !afterRail && railRide(next) && l.toStop != null ? extra : 0;
       final inMin = into >= 60 ? min(walkMin, (into / 60).round()) : 0;
       walkMin -= inMin;
       final to = l.toStop == null ? '' : r.stopName(l.toStop!);

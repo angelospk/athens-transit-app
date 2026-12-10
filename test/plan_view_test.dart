@@ -130,4 +130,16 @@ void main() {
     await t.tap(find.text('Βήματα'));
     expect(opened, same(r.itineraries[1]));
   });
+
+  testWidgets('the timeline keeps the picked trip when one before it leaves the list', (t) async {
+    final r = _plan();
+    final (a, b) = (r.itineraries[0], r.itineraries[1]);
+    final its = ValueNotifier([a, b, a]);
+    await _pump(t, ValueListenableBuilder(valueListenable: its, builder: (_, v, _) => PlanTimeline(its: v, r: r, onOpen: (_) {})));
+    await t.tap(find.byKey(const ValueKey('bar-1')));
+    await t.pump();
+    its.value = [b, a]; // the first trip left: index 1 is now another trip
+    await t.pump();
+    expect(find.text('Φύγε ${planClock(1600)}'), findsOneWidget);
+  });
 }

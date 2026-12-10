@@ -2490,6 +2490,9 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
+  String get lineOtherStart => 'Σε άλλο σκέλος της γραμμής';
+
+  @override
   String get lineLoading => 'Φόρτωση…';
 
   @override

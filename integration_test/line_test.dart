@@ -20,6 +20,7 @@ void main() {
       final bus = await busRow(t, '44548');
       expect(find.descendant(of: bus, matching: find.text('αργεί 2′')), findsOneWidget); // delay_s 140 in the fixture
       await inLineCard(t, find.textContaining(' · τέρμα'));
+      expect(find.text('Σε άλλο σκέλος της γραμμής'), findsNothing); // one start: no bus is listed apart
       await busRow(t, '44548');
       expect(find.text('Στάσεις · 37'), findsNothing);
 
