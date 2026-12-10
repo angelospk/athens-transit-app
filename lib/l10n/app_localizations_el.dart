@@ -3219,4 +3219,28 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get tripFitTrip => 'Όλη η διαδρομή στον χάρτη';
+
+  @override
+  String get stationExits => 'Έξοδοι σταθμού';
+
+  @override
+  String stationExitsAll(int n) {
+    return 'Όλες ($n)';
+  }
+
+  @override
+  String get stationExitsFewer => 'Λιγότερες';
+
+  @override
+  String get stationExitElevator => 'Ανελκυστήρας';
+
+  @override
+  String routeExitVia(String name) {
+    return 'Έξοδος: $name';
+  }
+
+  @override
+  String routeEntryVia(String name) {
+    return 'Είσοδος: $name';
+  }
 }

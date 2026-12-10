@@ -3537,5 +3537,44 @@
   "tripFitTrip": "Όλη η διαδρομή στον χάρτη",
   "@tripFitTrip": {
     "description": "Trip focus card: tooltip of the button that frames the whole trip on the map."
+  },
+  "stationExits": "Έξοδοι σταθμού",
+  "@stationExits": {
+    "description": "Station panel: heading of the metro station's exits (OpenStreetMap)."
+  },
+  "stationExitsAll": "Όλες ({n})",
+  "@stationExitsAll": {
+    "description": "Station panel: shows every exit of the station; n is how many.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "stationExitsFewer": "Λιγότερες",
+  "@stationExitsFewer": {
+    "description": "Station panel: shows the first exits only again."
+  },
+  "stationExitElevator": "Ανελκυστήρας",
+  "@stationExitElevator": {
+    "description": "Station panel, route screen, trip focus: tooltip of the lift icon of an exit."
+  },
+  "routeExitVia": "Έξοδος: {name}",
+  "@routeExitVia": {
+    "description": "Route screen and trip focus: the station exit nearest to where the trip goes on; name is the exit's name.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "routeEntryVia": "Είσοδος: {name}",
+  "@routeEntryVia": {
+    "description": "Route screen and trip focus: the station entrance nearest to where the trip comes from; name is the exit's name.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   }
 }

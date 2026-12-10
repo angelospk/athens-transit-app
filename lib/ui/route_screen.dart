@@ -4,7 +4,8 @@
 // «Πες μου πότε να κατέβω» follow the trip from there. A step opens its stop or station on the map.
 // UX v2 7A frame 2: a rail down the steps (a ride in its line's colour, a walk dotted, the station's own
 // minutes in a pill with stairs), each street walk with its metres and Google Maps, and at the foot
-// «Ακολούθησε τη διαδρομή», which follows the trip on the map (trip_focus.dart).
+// «Ακολούθησε τη διαδρομή», which follows the trip on the map (trip_focus.dart). The way into or out of a metro
+// station names its entrance or exit nearest to where the trip comes from or goes on (core/metro_exits.dart).
 
 import 'dart:async';
 import 'dart:math';
@@ -13,7 +14,9 @@ import 'package:flutter/material.dart';
 
 import '../core/athens_time.dart';
 import '../core/eta.dart' show Arrival;
+import '../core/geo.dart' show Pt;
 import '../core/leave.dart';
+import '../core/metro_exits.dart';
 import '../core/models.dart';
 import '../core/nearby.dart';
 import '../core/geo.dart' show distM;
@@ -126,6 +129,7 @@ class RouteScreen extends StatelessWidget {
         first: k == firstBus,
         toStation: k + 1 < steps.length && steps[k + 1].kind == StepKind.metro,
         onMap: () => _show(context, s),
+        below: s.entry || s.exit ? StepExitLine(key: ValueKey('routeStepExit$k'), steps: steps, index: k, from: from, to: to) : null,
         clock: tm == null ? null : hm(s.departAt != null ? DateTime.fromMillisecondsSinceEpoch(s.departAt! * 1000) : tm.depart.add(Duration(minutes: before + s.wait))),
       ));
       before += s.min + s.wait;
@@ -224,6 +228,84 @@ String routeStepTitle(BuildContext context, RouteStep s, {bool toStation = false
   };
 }
 
+/// The entrance or exit a station step ([index] in [steps], the way in or out) names: the station's named exit
+/// nearest to where the trip comes from (in) or goes on (out). Null: not such a step, a tram, or no named exit.
+({MetroExit exit, bool entry})? stepExit(MetroExits? exits, List<RouteStep> steps, int index, {required PlanEnd from, required PlanEnd to}) {
+  if (exits == null || index < 0 || index >= steps.length) return null;
+  final s = steps[index];
+  if (s.kind != StepKind.walk || !(s.entry || s.exit)) return null;
+  // The train it leaves or boards: a tram stop has no exits.
+  final ride = s.exit
+      ? steps.take(index).where((x) => x.kind != StepKind.walk).lastOrNull
+      : steps.skip(index + 1).where((x) => x.kind != StepKind.walk).firstOrNull;
+  if ((ride?.line ?? '').startsWith('T')) return null;
+  Pt? p;
+  if (s.exit) {
+    final next = index + 1 < steps.length ? steps[index + 1] : null;
+    p = next == null ? null : next.kind == StepKind.walk ? walkTarget(next, to) ?? next.toAt : next.fromAt;
+    p ??= to.pts.firstOrNull;
+  } else {
+    final prev = index > 0 ? steps[index - 1] : null;
+    p = prev == null ? null : prev.kind == StepKind.walk ? walkStart(prev, from) ?? prev.fromAt : prev.toAt;
+    p ??= from.pts.firstOrNull;
+  }
+  if (p == null) return null;
+  final e = exits.bestExit(s.from, p, at: s.fromAt);
+  return e == null ? null : (exit: e, entry: s.entry);
+}
+
+/// «Έξοδος: Πλατεία Συντάγματος» (or «Είσοδος: …») under a station step, a lift's icon when it has one. Reads the
+/// exits once (an asset); nothing while they load or when the step names none.
+class StepExitLine extends StatefulWidget {
+  const StepExitLine({super.key, required this.steps, required this.index, required this.from, required this.to, this.color, this.top = 4});
+  final List<RouteStep> steps;
+  final int index;
+  final PlanEnd from, to;
+  final Color? color; // the text's; the theme's muted when null
+  final double top;
+
+  @override
+  State<StepExitLine> createState() => _StepExitLineState();
+}
+
+class _StepExitLineState extends State<StepExitLine> {
+  MetroExits? _exits = cachedMetroExits;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_exits == null) {
+      loadMetroExits().then((e) {
+        if (mounted) setState(() => _exits = e);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final got = stepExit(_exits, widget.steps, widget.index, from: widget.from, to: widget.to);
+    if (got == null) return const SizedBox.shrink();
+    final c = widget.color ?? context.tones.muted;
+    final l = context.l10n;
+    final name = got.exit.name!;
+    return Padding(
+      padding: EdgeInsets.only(top: widget.top),
+      child: Row(children: [
+        Icon(Icons.exit_to_app, size: 16, color: c),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(got.entry ? l.routeEntryVia(name) : l.routeExitVia(name),
+              maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c)),
+        ),
+        if (got.exit.wheelchair) ...[
+          const SizedBox(width: 6),
+          Tooltip(message: l.stationExitElevator, child: Icon(Icons.accessible, size: 16, color: c)),
+        ],
+      ]),
+    );
+  }
+}
+
 class _StepTile extends StatelessWidget {
   const _StepTile({
     required this.ix,
@@ -242,8 +324,10 @@ class _StepTile extends StatelessWidget {
     required this.toStation,
     required this.onMap,
     this.clock,
+    this.below,
   });
   final String? clock; // a timed trip: when this step starts («08:07»)
+  final Widget? below; // under the title: a station's entrance or exit
   final TripIndex ix;
   final int index;
   final RouteStep step;
@@ -346,6 +430,7 @@ class _StepTile extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     head,
+                    ?below,
                     for (final l in lines) Text(l, style: TextStyle(fontSize: 14, color: t.muted)),
                     if (street && (metres != null || b != null))
                       Padding(

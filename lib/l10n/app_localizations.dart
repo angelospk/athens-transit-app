@@ -5022,6 +5022,42 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Όλη η διαδρομή στον χάρτη'**
   String get tripFitTrip;
+
+  /// Station panel: heading of the metro station's exits (OpenStreetMap).
+  ///
+  /// In el, this message translates to:
+  /// **'Έξοδοι σταθμού'**
+  String get stationExits;
+
+  /// Station panel: shows every exit of the station; n is how many.
+  ///
+  /// In el, this message translates to:
+  /// **'Όλες ({n})'**
+  String stationExitsAll(int n);
+
+  /// Station panel: shows the first exits only again.
+  ///
+  /// In el, this message translates to:
+  /// **'Λιγότερες'**
+  String get stationExitsFewer;
+
+  /// Station panel, route screen, trip focus: tooltip of the lift icon of an exit.
+  ///
+  /// In el, this message translates to:
+  /// **'Ανελκυστήρας'**
+  String get stationExitElevator;
+
+  /// Route screen and trip focus: the station exit nearest to where the trip goes on; name is the exit's name.
+  ///
+  /// In el, this message translates to:
+  /// **'Έξοδος: {name}'**
+  String routeExitVia(String name);
+
+  /// Route screen and trip focus: the station entrance nearest to where the trip comes from; name is the exit's name.
+  ///
+  /// In el, this message translates to:
+  /// **'Είσοδος: {name}'**
+  String routeEntryVia(String name);
 }
 
 class _AppLocalizationsDelegate

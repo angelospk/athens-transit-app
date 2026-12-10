@@ -5,6 +5,8 @@
 // The engine is core/trip_run.dart. It runs on one leg per route step (the station's own steps too), so
 // «Βήμα X από N» counts what the route screen showed. The stage moves on by the phone's GPS where it has a fix
 // and the step a place, else by the timetable (offline, underground); «Επόμενο» moves it on by hand.
+// On the train before a station's way out, and on the way out, the card names the exit to head for
+// («Έξοδος: Πλατεία Συντάγματος», route_screen.dart StepExitLine); so do the station rows of «Όλα τα βήματα».
 
 import 'dart:async';
 
@@ -21,7 +23,7 @@ import '../data/locate.dart' show quietPosition;
 import '../l10n/l10n.dart';
 import 'map_sel.dart' show PlanEnd;
 import 'plan_rows.dart' show planClock;
-import 'route_screen.dart' show routeStepTitle;
+import 'route_screen.dart' show StepExitLine, routeStepTitle;
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -316,6 +318,8 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
                             Expanded(
                               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                 Text(_title(ctx, k), style: TextStyle(fontSize: 15, fontWeight: now ? FontWeight.w700 : FontWeight.w500)),
+                                if (s.entry || s.exit)
+                                  StepExitLine(key: ValueKey('tripStepExit$k'), steps: trip.steps, index: k, from: trip.from, to: trip.to, top: 2),
                                 Text('${s.min + s.wait}′', style: TextStyle(fontSize: 13, color: t.muted)),
                               ]),
                             ),
@@ -407,6 +411,14 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
     }
 
     final walkTo = run.phase == TripPhase.walk && s != null && outdoorWalk(s) ? walkTarget(s, trip.to) : null;
+    // The exit to head for: on the way out, or already on the train before it.
+    final exitAt = s == null
+        ? null
+        : s.exit
+            ? run.leg
+            : s.kind != StepKind.walk && run.leg + 1 < n && trip.steps[run.leg + 1].exit
+                ? run.leg + 1
+                : null;
     final Widget mark = trip.arrived
         ? Icon(Icons.check_circle, color: fg, size: 28)
         : s!.kind == StepKind.walk
@@ -448,6 +460,11 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
               Expanded(child: Text(headline, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, height: 1.2))),
             ]),
           ),
+          if (exitAt != null)
+            Padding(
+              padding: const EdgeInsets.only(left: 2, right: 8),
+              child: StepExitLine(key: const ValueKey('tripFocusExit'), steps: trip.steps, index: exitAt, from: trip.from, to: trip.to, color: fg, top: 6),
+            ),
           if (secs != null || detail != null)
             Padding(
               padding: const EdgeInsets.only(top: 6, right: 8),

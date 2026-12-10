@@ -1,12 +1,14 @@
 // A tapped station on the map. Suburban rail: the next trains live from railway.gov.gr (time, delay,
 // platform, the end of the line from the next stop). Metro and tram: the timetable from our backend
-// (STASY GTFS), or a note while the backend does not serve it. Below, the bus stops near the station.
+// (STASY GTFS), or a note while the backend does not serve it. A metro station lists its exits (OSM, offline:
+// name, lift, Google Maps to it). Below, the bus stops near the station.
 
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
 import '../core/athens_time.dart';
+import '../core/metro_exits.dart';
 import '../core/near_home.dart' show departureClock;
 import '../core/models.dart';
 import '../core/nearby.dart';
@@ -15,6 +17,7 @@ import '../l10n/l10n.dart';
 import 'map_sel.dart';
 import 'stop_screen.dart';
 import 'theme.dart';
+import 'trip_focus.dart' show openWalk;
 import 'widgets.dart';
 
 class StationPanel extends StatefulWidget {
@@ -33,6 +36,8 @@ class _StationPanelState extends State<StationPanel> {
   Map<String, dynamic>? _metro; // the backend's answer; null: not loaded or not served
   bool _failed = false, _loaded = false;
   Timer? _timer;
+  MetroExits? _exits = cachedMetroExits; // the stations' exits (offline asset); null: not read yet
+  bool _allExits = false;
 
   @override
   void didChangeDependencies() {
@@ -40,6 +45,11 @@ class _StationPanelState extends State<StationPanel> {
     if (_timer == null) {
       _load();
       _timer = Timer.periodic(const Duration(seconds: 30), (_) => _load());
+      if (_exits == null && widget.sel.railId == null) {
+        loadMetroExits().then((e) {
+          if (mounted) setState(() => _exits = e);
+        });
+      }
     }
   }
 
@@ -116,6 +126,7 @@ class _StationPanelState extends State<StationPanel> {
           ),
         if (_loaded && _failed) _note(t, context.l10n.stationDeparturesFailed),
         if (_loaded && !_failed) ...(rail ? _trainRows(t) : _metroRows(t)),
+        if (!rail) ..._exitRows(t),
         if (stops.isNotEmpty) ...[
           const SizedBox(height: 12),
           Text(
@@ -135,6 +146,49 @@ class _StationPanelState extends State<StationPanel> {
         ],
       ],
     );
+  }
+
+  // The station's named exits: four, «Όλες (N)» for the rest; a lift's icon; Google Maps walking to each.
+  List<Widget> _exitRows(Tones t) {
+    final sel = widget.sel;
+    if (sel.lines.isNotEmpty && sel.lines.every((l) => l.startsWith('T'))) return const []; // a tram stop
+    final all = _exits?.namedExitsOf(sel.name, at: sel.at) ?? const <MetroExit>[];
+    if (all.isEmpty) return const [];
+    final l = context.l10n;
+    final shown = _allExits || all.length <= 4 ? all : all.take(4).toList();
+    return [
+      const SizedBox(height: 12),
+      Row(children: [
+        Expanded(
+          child: Text(l.stationExits, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: t.muted)),
+        ),
+        if (all.length > 4)
+          TextButton(
+            key: const ValueKey('stationExitsAll'),
+            style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+            onPressed: () => setState(() => _allExits = !_allExits),
+            child: Text(_allExits ? l.stationExitsFewer : l.stationExitsAll(all.length)),
+          ),
+      ]),
+      for (final e in shown)
+        ListTile(
+          key: ValueKey('stationExit:${e.name}'),
+          contentPadding: EdgeInsets.zero,
+          dense: true,
+          leading: Icon(Icons.exit_to_app, color: t.muted),
+          title: Text(e.name!, maxLines: 2, overflow: TextOverflow.ellipsis),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (e.wheelchair)
+              Tooltip(message: l.stationExitElevator, child: Icon(Icons.accessible, size: 20, color: t.muted)),
+            IconButton(
+              tooltip: l.routeWalkMapsTip,
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(Icons.directions_walk),
+              onPressed: () => openWalk(e.at),
+            ),
+          ]),
+        ),
+    ];
   }
 
   Widget _note(Tones t, String s) => Padding(

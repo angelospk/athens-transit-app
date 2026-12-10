@@ -3221,4 +3221,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tripFitTrip => 'Whole trip on the map';
+
+  @override
+  String get stationExits => 'Station exits';
+
+  @override
+  String stationExitsAll(int n) {
+    return 'Show all ($n)';
+  }
+
+  @override
+  String get stationExitsFewer => 'Show fewer';
+
+  @override
+  String get stationExitElevator => 'Elevator';
+
+  @override
+  String routeExitVia(String name) {
+    return 'Exit: $name';
+  }
+
+  @override
+  String routeEntryVia(String name) {
+    return 'Entrance: $name';
+  }
 }

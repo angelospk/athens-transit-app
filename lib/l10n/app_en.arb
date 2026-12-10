@@ -963,5 +963,11 @@
   "tripNextBtn": "Next",
   "tripStopBtn": "Stop",
   "tripWalkMaps": "Directions in Google Maps",
-  "tripFitTrip": "Whole trip on the map"
+  "tripFitTrip": "Whole trip on the map",
+  "stationExits": "Station exits",
+  "stationExitsAll": "Show all ({n})",
+  "stationExitsFewer": "Show fewer",
+  "stationExitElevator": "Elevator",
+  "routeExitVia": "Exit: {name}",
+  "routeEntryVia": "Entrance: {name}"
 }

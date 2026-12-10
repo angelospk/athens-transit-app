@@ -42,5 +42,6 @@ flutter:
   uses-material-design: true
   assets:
     - assets/accents.json
+    - assets/metro_exits.json
     - assets/suburban.json
     - assets/welcome/
