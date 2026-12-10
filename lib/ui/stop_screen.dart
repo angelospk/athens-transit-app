@@ -46,6 +46,7 @@ class _StopPanelState extends State<StopPanel> {
   TripIndex? _ix;
   ({String name, double lat, double lon, int m})? _across; // the stop across the road, another name
   bool _askedAcross = false;
+  StopRef? _schedFor; // the stop whose timetables are loading: a second call for it waits for that one
 
   StopRef get s => widget.stop;
 
@@ -57,13 +58,18 @@ class _StopPanelState extends State<StopPanel> {
       _loadOthers();
       if (t.tick % 10 == 0) _loadSchedules();
     });
-    if (others.isEmpty) _loadOthers();
-    if (_schedules.isEmpty) _loadSchedules();
     if (!_askedAcross) {
       _askedAcross = true;
+      _warmStatics();
       _loadAcross();
     }
+    if (others.isEmpty) _loadOthers();
+    if (_schedules.isEmpty) _loadSchedules();
   }
+
+  // Every line's route, asked at once beside the tiles and the timetables: the planned rows and the
+  // other lines' arrivals need it, and it is usually on disk.
+  void _warmStatics() => unawaited(Deps.of(context).live.loadStatics(s.lines));
 
   // The stop across the road, from the planner's index: one fetch, and only this stop's few neighbours.
   Future<void> _loadAcross() async {
@@ -80,23 +86,31 @@ class _StopPanelState extends State<StopPanel> {
     }
   }
 
+  // Each batch shows as soon as it and its routes are in: the first lines' runs do not wait for the last.
   Future<void> _loadSchedules() async {
-    final api = Deps.of(context).api;
     final stop = s;
+    if (_schedFor == stop) return;
+    _schedFor = stop;
+    final d = Deps.of(context);
     final lines = stop.lines.toList();
-    final all = <Map<String, dynamic>?>[];
-    for (var k = 0; k < lines.length; k += 6) {
-      // A few at a time: the server queues at most 16 OASA calls, and a refused one falls back to the old GTFS.
-      all.addAll(await Future.wait(lines.skip(k).take(6).map(api.cachedSchedule)));
-      if (!mounted || stop != s) return;
+    try {
+      for (var k = 0; k < lines.length; k += 6) {
+        // A few at a time: the server queues at most 16 OASA calls, and a refused one falls back to the old GTFS.
+        final batch = lines.skip(k).take(6).toList();
+        final js = await Future.wait(batch.map(d.api.cachedSchedule));
+        final got = <String, Map<String, dynamic>>{
+          for (final (i, j) in js.indexed)
+            if (j != null && j['expired'] != true) batch[i]: j, // an expired timetable is not today's
+        };
+        await d.live.loadStatics(got.keys); // no bus near: the route still places the stop
+        if (!mounted || stop != s) return;
+        setState(() => _schedules = {..._schedules}
+          ..removeWhere((l, _) => batch.contains(l))
+          ..addAll(got));
+      }
+    } finally {
+      if (_schedFor == stop) _schedFor = null;
     }
-    final got = <String, Map<String, dynamic>>{
-      for (var k = 0; k < lines.length; k++)
-        if (all[k] case final j? when j['expired'] != true) lines[k]: j, // an expired timetable is not today's
-    };
-    if (!mounted || stop != s) return;
-    await Deps.of(context).live.loadStatics(got.keys); // no bus near: the route still places the stop
-    if (mounted && stop == s) setState(() => _schedules = got);
   }
 
   // Runs not started yet, from today's timetable: one direction per headsign, after the last live bus
@@ -176,6 +190,7 @@ class _StopPanelState extends State<StopPanel> {
       _schedules = {};
       _ix = null;
       _across = null;
+      _warmStatics();
       _loadOthers();
       _loadSchedules();
       _loadAcross();

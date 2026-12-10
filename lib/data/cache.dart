@@ -3,9 +3,17 @@
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:math';
 
 import 'package:path_provider/path_provider.dart';
+
+/// Files over this size (trips.json, metro.json, a big line) are read and decoded off the UI isolate, so a cold
+/// start or a city switch never drops a frame; smaller ones are not worth an isolate's start.
+const bigJsonBytes = 64 * 1024;
+
+// Top level: the isolate's closure must hold the path only, nothing of the cache.
+Future<dynamic> _decodeOff(String path) => Isolate.run(() => jsonDecode(File(path).readAsStringSync()));
 
 class DiskCache {
   DiskCache({this.dir});
@@ -21,9 +29,10 @@ class DiskCache {
   Future<dynamic> read(String key) async {
     try {
       final f = await _file(key);
-      return await f.exists() ? jsonDecode(await f.readAsString()) : null;
+      final n = await f.length(); // throws for a missing file: one call where exists() + read were two
+      return n > bigJsonBytes ? await _decodeOff(f.path) : jsonDecode(await f.readAsString());
     } catch (_) {
-      return null; // a broken file is as good as none
+      return null; // a missing or broken file is as good as none
     }
   }
 

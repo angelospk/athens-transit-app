@@ -229,11 +229,7 @@ class LiveHub extends ChangeNotifier {
             }
           }).catchError((_) {}),
     ]);
-    for (final l in byLine.keys) {
-      try {
-        statics[l] ??= await api.lineStatic(l);
-      } catch (_) {}
-    }
+    await loadStatics(byLine.keys); // all at once, not one line after the other
     if (ok) markOk();
     return {for (final e in byLine.entries) e.key: LineLive(line: e.key, updatedAt: updated, nextUpdateAt: next, vehicles: e.value)};
   }

@@ -59,18 +59,26 @@ class ApiError implements Exception {
 }
 
 class Api {
-  Api({http.Client? client, DiskCache? cache, this.city = City.athens})
+  Api({http.Client? client, DiskCache? cache, this.city = City.athens, this.tileTtlMs = 10000, int Function()? clockMs})
       : _client = client ?? http.Client(),
-        _cache = cache ?? DiskCache();
+        _cache = cache ?? DiskCache(),
+        _clockMs = clockMs ?? (() => DateTime.now().millisecondsSinceEpoch);
 
   final http.Client _client;
   final DiskCache _cache;
   final City city;
+  /// How long a vehicle tile is served again without a request (the map and a stop's other lines ask
+  /// for the same z 13 tiles seconds apart). 0: only a request in flight is shared.
+  final int tileTtlMs;
+  final int Function() _clockMs;
 
   // One disk cache for every city: Athens keeps the file names it had, the others get their own.
   String _key(String key) => city == City.athens ? key : '${city.id}_$key';
 
-  Future<void> clearCache() => _cache.clear();
+  Future<void> clearCache() {
+    _tiles.clear();
+    return _cache.clear();
+  }
 
   // A citybus.gr day file names its lines with the city code in front («pat:101»); the app's line ids are
   // «101» (as Athens's «040»), so the prefix is cut once, where the file comes in.
@@ -302,7 +310,26 @@ class Api {
     }
   }
 
-  Future<VehicleTile> tile(int z, int x, int y) async {
+  // z/x/y -> (ms the answer came, null while in flight; the answer). A failed one is dropped at once, so the
+  // next call asks again and an offline error is never served.
+  final _tiles = <String, (int?, Future<VehicleTile>)>{};
+
+  Future<VehicleTile> tile(int z, int x, int y) {
+    final k = '$z/$x/$y', now = _clockMs();
+    final hit = _tiles[k];
+    if (hit != null && (hit.$1 == null || now - hit.$1! < tileTtlMs)) return hit.$2;
+    _tiles.removeWhere((_, e) => e.$1 != null && now - e.$1! >= tileTtlMs); // old tiles of a view left behind
+    final f = _tile(z, x, y);
+    _tiles[k] = (null, f);
+    f.then((_) {
+      if (identical(_tiles[k]?.$2, f)) _tiles[k] = (_clockMs(), f);
+    }, onError: (_) {
+      if (identical(_tiles[k]?.$2, f)) _tiles.remove(k);
+    });
+    return f;
+  }
+
+  Future<VehicleTile> _tile(int z, int x, int y) async {
     final j = await _get('${city.api}/v1/vehicles/tiles/$z/$x/$y');
     return VehicleTile(
       updatedAt: j['updated_at'] as int,
