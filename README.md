@@ -1,88 +1,123 @@
-# Athens Transit (app)
+# Στάσεις (athens-transit-app)
 
-Flutter app for the Athens bus map: live buses, arrivals at your stops, and alerts that keep running
-with the app closed. Android first; the code is shared with iOS.
+Flutter app for live public transport across **30 Greek cities** (Athens, Thessaloniki and 28
+`citybus.gr` cities): live buses and trains on the map, stop arrivals, multi-modal trip planning
+with Athens Metro station exits, offline timetables and maps, and background alerts & trip mode that
+keep running with the app closed. Android and iOS, plus standalone Wear OS and Apple Watch apps.
 
 <p>
-  <img src="docs/screenshots/map.png" width="160" alt="Home screen: map with live buses and the Near you sheet with the Going home card">
-  <img src="docs/screenshots/stop.png" width="160" alt="A stop with the next arrivals of its lines">
-  <img src="docs/screenshots/alert.png" width="160" alt="Alert sheet: notify me 5 minutes before the bus arrives">
-  <img src="docs/screenshots/menu.png" width="160" alt="Menu opened from the left">
-  <img src="docs/screenshots/widget.png" width="160" alt="Home-screen widget with the next buses at your stop">
+  <img src="docs/screenshots/line.png" width="210" alt="Line 040 rail with live buses and stops">
+  <img src="docs/screenshots/bus.png" width="210" alt="Live bus card on the map with speed, delay and next stops">
+  <img src="docs/screenshots/route.png" width="210" alt="Route screen with M1/M2 rail, transfer and OSM Athens Metro station exit">
+</p>
+<p>
+  <img src="docs/screenshots/trip.png" width="210" alt="Trip Focus Mode on the map with step-by-step guidance">
+  <img src="docs/screenshots/menu.png" width="210" alt="App menu with city picker, planner, alerts, widgets, stats and about">
+  <img src="docs/screenshots/about.png" width="210" alt="About screen with version, in-app feedback with screenshot and What's New">
 </p>
 
-Home · stop · alert · menu · home-screen widget (v0.3.0, Android emulator, live data; the emulator does
-not draw the map's street names).
+Line rail · live bus · route with metro exit · trip focus mode · menu · about & feedback (Android
+emulator `qa36`, current `main`).
 
-What it does:
+## What it does
 
-- **Home**: a full-screen map with one sheet: «Κοντά σου» (the nearest stops and stations with their
-  next buses and trains) and «Αγαπημένα», a smart card («Γυρνάς σπίτι», «Πάμε δουλειά»), and the menu
-  from the left.
-- **Map**: every bus of the city live, coloured by delay, moving along its route between GPS fixes;
-  metro, tram and suburban rail stations with their next trains.
-- **Stops and lines**: next arrivals live, runs not started yet from today's timetable, runs that did
-  not start («Δεν ξεκίνησαν») with another option; a line's timetable with each run seen or missed,
-  the gaps between its buses and slow stretches ahead.
-- **Διαδρομή (planner)**: bus without or with one change, bus + metro; a step-by-step screen with the
-  next bus live, «φύγε σε N′», «Πού κατεβαίνω;» and «Πες μου πότε να κατέβω».
-- **Alerts that run with the app closed**: minutes or stops before the bus, «Φύγε εγκαίρως» from your
-  position, «Πες μου και αν αργεί», weekly rules, a live card on the lock screen, «Πού κατεβαίνω;» (one
-  stop before you get off), «Πες μου πότε να κατέβω» (notices when you board), the last bus of the day and a
-  Friday/Saturday evening suggestion for the last bus home.
-- **Αγαπημένα** and **Μέρη** (named places, kept on the phone), network statistics, home-screen widgets
-  «Η στάση μου» and «Γυρνάς σπίτι».
+- **30 Greek cities**: Athens (OASA buses and trolleys, STASY metro and tram, Hellenic Train
+  suburban rail), Thessaloniki (OASTH), and 28 `citybus.gr` cities — with a city picker, per-city
+  favourites and clear service-capability notes.
+- **Home & map**: full-screen MapLibre vector map with live vehicles moving smoothly along their
+  routes, coloured by delay with live quality rings; metro, tram and suburban stations with next
+  trains; «Κοντά σου» and «Αγαπημένα» sheet plus smart cards («Γυρνάς σπίτι», «Πάμε δουλειά»).
+- **Stops, lines & buses**: 2-tap stop → bus flow with starred lines first; unified line rail
+  («Στάσεις και λεωφορεία τώρα») showing live buses in place among stops, slow-stretch halos, 7-day
+  service quality bars, and daily schedules with missed runs («Δεν ξεκίνησαν»); bus card with
+  position age, live vs typical speed, delay, and next stops.
+- **Διαδρομή (planner) & Trip Mode**: bus, metro, tram, suburban rail and transfers with list and
+  timeline views, walking directions, and **Athens Metro station exits** from OpenStreetMap (60
+  stations, 175 exits). «Ακολούθησε τη διαδρομή» follows the trip step by step on the map and in the
+  background (Android Live Card & iOS Live Activity, vibrations at key moments, missed-bus handling,
+  online or offline).
+- **Alerts that run with the app closed**: minutes or stops before the bus, «Φύγε εγκαίρως» from
+  your position, «Πες μου και αν αργεί», weekly rules, a lock-screen live card, «Πού κατεβαίνω;»,
+  «Πες μου πότε να κατέβω», and last-bus reminders.
+- **Offline mode**: downloaded timetables for starred lines and cached city map tiles, single-line
+  offline bar, and estimated vehicle positions (`~`) for up to 30′ without a network.
+- **Widgets, watches & feedback**: Android home-screen widgets («Η στάση μου», «Γυρνάς σπίτι»),
+  standalone Wear OS and Apple Watch apps with tiles/complications, network statistics, and in-app
+  «Σχετικά» with version, «Τι νέο» from GitHub Releases, and feedback with screenshot & scrubbed
+  diagnostics.
 
 Changes per version: [CHANGELOG.md](CHANGELOG.md). Manual test list: [docs/TEST-CHECKLIST.md](docs/TEST-CHECKLIST.md).
+Store submission package: [docs/store/SUBMISSION.md](docs/store/SUBMISSION.md).
 
 Sibling projects:
 
 | Repo | Local path | What |
 |---|---|---|
-| [athens-transit-map](https://github.com/angelospk/athens-transit-map) | `~/athens-transit-map` | The web map (bus.haroldpoi.dev). Source of `trips.json` and `metro.json`. |
-| [athens-transit-rt](https://github.com/angelospk/athens-transit-rt) | `~/athens-transit-rt` | Go backend (transit.haroldpoi.dev) and static GTFS data. Owns the API contract: `docs/CONTRACT.md`. |
+| [staseis-map](https://github.com/angelospk/staseis-map) | `~/athens-transit-map` | Web map (`staseis.gr` / `bus.haroldpoi.dev`), feedback Apps Script, push bot and `trips.json` / `metro.json`. |
+| [staseis-rt](https://github.com/angelospk/staseis-rt) | `~/athens-transit-rt` | Go backend (`transit.haroldpoi.dev`), `/v2` API, planner, daily stats and `docs/CONTRACT.md` / `docs/QUALITY.md`. |
 
 ## Install
 
 Signed APKs are on the [releases page](https://github.com/angelospk/athens-transit-app/releases):
-`arm64-v8a` for most phones, `armeabi-v7a` for older ones, `universal` when unsure. Release
-certificate SHA-256: `1F:D3:91:FC:BA:70:5F:B3:A6:48:F1:4D:D6:55:B0:AB:10:BF:BC:6F:95:09:5C:EC:CE:1C:3C:AD:90:B5:A7:63`.
 
-A `v*` tag builds and publishes them (`.github/workflows/release.yml`); the tag message is the release
-notes. The signing key is not in the repo: CI reads it from the `ANDROID_KEYSTORE_B64` and
-`ANDROID_KEYSTORE_PASSWORD` secrets, local builds from `~/.config/athens-transit-app/key.properties`
-(without it, release builds use the debug key). Losing the key means no updates for installed copies.
+- **Release builds (`v*`)**: `arm64-v8a` for most phones, `armeabi-v7a` for older ones, `universal`
+  when unsure. Built by `.github/workflows/release.yml` on `v*` tags (the tag message becomes the
+  release notes).
+- **Staging builds (`dev-*`)**: built automatically on every push to `main` (`.github/workflows/staging.yml`)
+  as **Στάσεις dev** (`gr.staseis.app.dev`), installing alongside the released app. Works with
+  Obtainium (enable prereleases, filter titles `^Στάσεις dev`).
+
+Release certificate SHA-256: `1F:D3:91:FC:BA:70:5F:B3:A6:48:F1:4D:D6:55:B0:AB:10:BF:BC:6F:95:09:5C:EC:CE:1C:3C:AD:90:B5:A7:63`.
+The signing key is not in the repo: CI reads `ANDROID_KEYSTORE_B64` / `ANDROID_KEYSTORE_PASSWORD`,
+and local builds read `~/.config/athens-transit-app/key.properties` (without it, release builds use
+the debug key).
 
 ## Data
 
-- Live: `https://transit.haroldpoi.dev/v1/lines/{id}` for the user's lines (max 5, as the contract asks)
-  and `/v1/vehicles/tiles/{z}/{x}/{y}` for the map view.
-- Timetables and rail (same backend): `/v1/lines/{id}/schedule` (today's OASA timetable, `seen` per
-  run), `/v1/rail/stasy/departures` (metro, tram), `/v1/rail/suburban/...` (suburban rail, live).
-  API reference: [docs/API.md](https://github.com/angelospk/athens-transit-rt/blob/main/docs/API.md).
-- Static: `https://angelospk.github.io/athens-transit-rt/static/v1/` (lines, shapes, stops).
-- Stop index: `https://bus.haroldpoi.dev/trips.json` (every stop with the lines that stop there).
-- Map: OpenFreeMap vector styles (OpenStreetMap data) through MapLibre, as on the web.
+- **Live & planner (`/v2` and `/v1`)**: `https://transit.haroldpoi.dev` (Athens) and
+  `https://transit-thess.haroldpoi.dev` (Thessaloniki) — live vehicle tiles, per-line live feeds,
+  schedules, rail/suburban departures, municipal lines, `/v2/plan`, and daily stats.
+  API reference: [docs/API.md](https://github.com/angelospk/staseis-rt/blob/main/docs/API.md).
+- **Static & stop indexes**: `https://angelospk.github.io/staseis-rt/static/v1/` (lines, shapes,
+  stops), `https://bus.haroldpoi.dev/trips.json` & `metro.json`, and bundled `assets/metro_exits.json`
+  (Athens Metro station exits from OpenStreetMap, ODbL).
+- **Map**: OpenFreeMap vector styles (OpenStreetMap data) rendered with MapLibre, with optional
+  offline tile caching.
 
-Static files and the last live copy of each line are cached on disk; without a network the times are
-estimates from that copy (shown with `~`).
+Static files, offline timetables and the last live copy of each line are cached on disk; without a
+network the app falls back cleanly to estimates (`~`).
 
 ## Layout
 
-- `lib/core/` — pure Dart, tested: models, geometry, ETA from typical speeds (`path_speeds`), nearby
-  stops, Athens time, alert rules and the watcher that fires each trip once.
-- `lib/data/` — HTTP, disk cache, saved state, live polling.
-- `lib/background/` — the foreground service that watches active rules (a notification per trip, an
-  ongoing "live" notification; with the location type while a trip is followed, to notice boarding),
-  the exact alarm that starts it for weekly rules, and the alarms for time notes (the last bus).
-- `lib/ui/` — screens from the mockups (claude.ai artifact "Athens Transit App mockups").
+- `lib/core/` — pure Dart, unit-tested: city registry, models, geometry, smooth motion, ETA from
+  typical speeds, nearby stops, planner & route steps, metro exits, service quality, alert rules,
+  and the pure trip-mode engine (`trip_run.dart`).
+- `lib/data/` — HTTP client with scrubbed diagnostics (`diag.dart`), disk cache, offline packs &
+  map caching, GitHub releases & feedback submission, saved state, live polling.
+- `lib/background/` — foreground service & iOS background location (`service.dart`, `trip_bg.dart`,
+  `trip_location.dart`), alarms, Android home-screen widgets (`widget.dart`) and watch sync.
+- `lib/ui/` — screens and sheets (map, stop/line/bus panels, planner & route screen, trip focus
+  mode, alerts, stats, settings, about & feedback).
+- `packages/live_card/` & `ios/StaseisLive/` — Android Live Update card and iOS ActivityKit Live
+  Activity.
+- `android/wear/` & `ios/StaseisWatch/` — standalone Wear OS and Apple Watch apps.
+- `integration_test/` & `tool/e2e.sh` — end-to-end Android emulator scenarios against a fake Dart
+  backend (`E2E_VIDEO=1` records `.mp4` demos).
 
-## Run
+## Run & Test
 
 ```bash
 flutter pub get
+flutter analyze
 flutter test
 flutter run
 ```
 
-Builds need JDK 21 (`flutter config --jdk-dir <jdk21>`).
+End-to-end tests on Android emulator (`qa36` AVD):
+
+```bash
+tool/e2e.sh
+E2E_VIDEO=1 tool/e2e.sh integration_test/planner_test.dart
+```
+
+Android builds require JDK 21 (`flutter config --jdk-dir <jdk21>`).
