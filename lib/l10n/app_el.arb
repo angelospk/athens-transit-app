@@ -3613,5 +3613,118 @@
         "type": "String"
       }
     }
+  },
+  "tripCardWalkStop": "Περπάτα ως τη στάση",
+  "@tripCardWalkStop": {
+    "description": "Trip mode live card (#60): a walk to a stop whose name is too long for the title (the name goes in the text below)."
+  },
+  "tripCardEntry": "Κατέβα στην αποβάθρα",
+  "@tripCardEntry": {
+    "description": "Trip mode live card: the way into a station, down to the platform."
+  },
+  "tripCardExit": "Βγες από τον σταθμό",
+  "@tripCardExit": {
+    "description": "Trip mode live card: the way out of a station."
+  },
+  "tripCardChange": "Αλλαγή σε {line}",
+  "@tripCardChange": {
+    "description": "Trip mode live card: a transfer to another line, e.g. «Αλλαγή σε Μ2».",
+    "placeholders": {
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "tripCardBusIn": "το {line} σε {min}",
+  "@tripCardBusIn": {
+    "description": "Trip mode live card, under a walk: the ride after it leaves in min («7′»).",
+    "placeholders": {
+      "line": {
+        "type": "String"
+      },
+      "min": {
+        "type": "String"
+      }
+    }
+  },
+  "tripCardRide": "Στο {line} → {to}",
+  "@tripCardRide": {
+    "description": "Trip mode live card: on a ride; to is where the bus goes (its headsign's end).",
+    "placeholders": {
+      "line": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "tripCardGetOff": "Κατεβαίνεις {stop}",
+  "@tripCardGetOff": {
+    "description": "Trip mode live card, under a ride: the stop to get off at.",
+    "placeholders": {
+      "stop": {
+        "type": "String"
+      }
+    }
+  },
+  "tripCardToward": "προς {to}",
+  "@tripCardToward": {
+    "description": "Trip mode live card, under a wait: where the bus goes.",
+    "placeholders": {
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "tripCardMissedNext": "Το έχασες · επόμενο {line} σε {min}",
+  "@tripCardMissedNext": {
+    "description": "Trip mode live card: the planned bus has gone; the next one of the line comes in min («12′»).",
+    "placeholders": {
+      "line": {
+        "type": "String"
+      },
+      "min": {
+        "type": "String"
+      }
+    }
+  },
+  "tripCardMissed": "Το έχασες το {line}",
+  "@tripCardMissed": {
+    "description": "Trip mode live card: the planned bus has gone and no next one is known.",
+    "placeholders": {
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "tripMomentLeave": "Φύγε τώρα",
+  "@tripMomentLeave": {
+    "description": "Trip mode notification (vibrates): time to leave for the first stop."
+  },
+  "tripMomentBus": "Έρχεται το {line}",
+  "@tripMomentBus": {
+    "description": "Trip mode notification (vibrates): the bus to take is about 2 minutes away.",
+    "placeholders": {
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "tripMomentOff": "Κατέβα στην επόμενη",
+  "@tripMomentOff": {
+    "description": "Trip mode notification (vibrates): the next stop is the one to get off at."
+  },
+  "tripMomentTransfer": "Αλλαγή",
+  "@tripMomentTransfer": {
+    "description": "Trip mode notification (vibrates): off the ride, on to the next line."
+  },
+  "tripMomentMissed": "Το έχασες",
+  "@tripMomentMissed": {
+    "description": "Trip mode notification (vibrates): the planned bus has gone."
+  },
+  "tripServiceTitle": "Ακολουθείς τη διαδρομή",
+  "@tripServiceTitle": {
+    "description": "Trip mode: the foreground service's notification before the first card."
   }
 }

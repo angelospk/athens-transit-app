@@ -3333,4 +3333,68 @@ class AppLocalizationsEn extends AppLocalizations {
   String routeEntryVia(String name) {
     return 'Entrance: $name';
   }
+
+  @override
+  String get tripCardWalkStop => 'Walk to the stop';
+
+  @override
+  String get tripCardEntry => 'Down to the platform';
+
+  @override
+  String get tripCardExit => 'Out of the station';
+
+  @override
+  String tripCardChange(String line) {
+    return 'Change to $line';
+  }
+
+  @override
+  String tripCardBusIn(String line, String min) {
+    return 'the $line in $min';
+  }
+
+  @override
+  String tripCardRide(String line, String to) {
+    return 'On the $line → $to';
+  }
+
+  @override
+  String tripCardGetOff(String stop) {
+    return 'Get off at $stop';
+  }
+
+  @override
+  String tripCardToward(String to) {
+    return 'to $to';
+  }
+
+  @override
+  String tripCardMissedNext(String line, String min) {
+    return 'Missed it · next $line in $min';
+  }
+
+  @override
+  String tripCardMissed(String line) {
+    return 'Missed the $line';
+  }
+
+  @override
+  String get tripMomentLeave => 'Leave now';
+
+  @override
+  String tripMomentBus(String line) {
+    return 'The $line is coming';
+  }
+
+  @override
+  String get tripMomentOff => 'Get off at the next stop';
+
+  @override
+  String get tripMomentTransfer => 'Change';
+
+  @override
+  String get tripMomentMissed => 'You missed it';
+
+  @override
+  String get tripServiceTitle => 'Following your trip';
 }

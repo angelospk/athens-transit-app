@@ -51,10 +51,12 @@ https://youtube.com/shorts/0Y5P6Zeynyg . Δείχνει: στάση → «Ειδ
 > WorkManager does not fit.
 
 **location**:
-> Only for "Leave on time", "Where do I get off?" and "Follow me", started by the user. While the alert
-> runs, the service reads the device position to compute walking time to the stop, or to detect that the
-> user boarded and is one stop before the destination. Uses while-in-use permission only (no background
-> location). The position never leaves the device.
+> Only for "Leave on time", "Where do I get off?", "Follow me" and "Follow the trip", started by the user.
+> While the alert or the trip runs, the service reads the device position to compute walking time to the
+> stop, to detect that the user boarded and is one stop before the destination, or to move a planned trip
+> on stage by stage (walk, wait, ride, change) until the user arrives. Uses while-in-use permission only (no
+> background location). The trip ends by itself on arrival or with the Stop button. The position never
+> leaves the device.
 
 **Κίνδυνος**: η Google μπορεί να κρίνει ότι το polling αφίξεων δεν είναι «data sync». Αν το
 απορρίψει, η λύση είναι αλλαγή τύπου σε `shortService` ή `specialUse` με αιτιολόγηση. Είναι
@@ -82,7 +84,8 @@ background location: δεν ζητάμε `ACCESS_BACKGROUND_LOCATION` (δες `a
 > Bus stops in Greek cities stand 200 to 400 m apart, often on both sides of the same street. Coarse
 > location (about 2 km on Android) cannot tell which stop the user is at, which bus they boarded, or
 > when they are one stop before their destination.
-> Live tracking: "Where do I get off?" and "Follow me" are started by the user for one ride. A
+> Live tracking: "Where do I get off?", "Follow me" and "Follow the trip" (a planned trip followed stage by
+> stage until arrival) are started by the user for one ride or one trip. A
 > foreground service of type location (while-in-use permission only, no background location) reads the
 > position for the whole ride, to detect that the user boarded the bus and to alert one stop before
 > the stop they chose. The screen is usually off during the ride, so a one-session location button
@@ -127,6 +130,16 @@ background location: δεν ζητάμε `ACCESS_BACKGROUND_LOCATION` (δες `a
 > me). The app is unofficial and not affiliated with any operator. Data sources: OASA GTFS (CC BY-NC,
 > geodata.gov.gr) and OASA telematics, OASTH GTFS (data.gov.gr), STASY GTFS, Hellenic Train
 > (railway.gov.gr). Map: OpenFreeMap, © OpenStreetMap contributors.
+
+**Background location (guideline 2.5.4)**, πρόσθεσέ το στα review notes (#57 ride, #60 trip mode):
+
+> Background location is used only while the user follows a ride or a trip they started. A ride: on a bus
+> card, "Πες μου πότε να κατέβω" (tell me when to get off). A trip: in the journey planner ("Διαδρομή"), open
+> a trip, tap "Βήματα" (steps), then "Ακολούθησε τη διαδρομή" (follow the trip). The app then follows each
+> stage (walk, wait, ride, change) with the phone locked, shows it in a Live Activity, and vibrates when it is
+> time to leave, when the bus comes, one stop before getting off and at a change. It stops by itself on
+> arrival, or with "Σταμάτα" (stop) in the app; quitting the app ends it too. The blue location indicator is
+> shown the whole time. The position never leaves the device.
 
 Ο χάρτης ανοίγει στη θέση του χρήστη (`lib/ui/map_screen.dart:716`). Ένας reviewer στις ΗΠΑ θα δει
 άδειο χάρτη. Έλεγξε σε simulator με θέση στις ΗΠΑ πριν την υποβολή: τι δείχνει το «Κοντά σου»;
