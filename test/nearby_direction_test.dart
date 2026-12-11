@@ -224,6 +224,61 @@ void main() {
       expect(got[1].towards, isEmpty);
     });
 
+    test('a place: bus stops, metro, tram and suburban stations, nearest first, each with its way', () {
+      final x = ix([('ΒΟΡΕΙΑ', at(100, 0)), ('ΣΥΝΤΑΓΜΑ', at(3000, 0))], {
+        '040': [
+          [0, 1],
+        ],
+      });
+      final m = at(0, 300), tr = at(-400, 0), r = at(0, -700);
+      final got = nearbyForPlace(x, [
+        Station(name: 'ΕΥΑΓΓΕΛΙΣΜΟΣ', lat: m.$1, lon: m.$2, lines: const ['M3']),
+        Station(name: 'ΣΥΝΤΑΓΜΑ ΤΡΑΜ', lat: tr.$1, lon: tr.$2, lines: const ['T6']),
+        Station(name: 'ΡΟΥΦ', lat: r.$1, lon: r.$2, lines: const ['PIRAIR'], railId: 'r1'),
+      ], me);
+      expect(got.map((p) => p.name), ['ΒΟΡΕΙΑ', 'ΕΥΑΓΓΕΛΙΣΜΟΣ', 'ΣΥΝΤΑΓΜΑ ΤΡΑΜ', 'ΡΟΥΦ']);
+      expect(got.map((p) => p.kind), [NearKind.bus, NearKind.metro, NearKind.tram, NearKind.rail]);
+      expect([for (final p in got) p.bearingDeg!.round()], [0, 90, 180, 270]);
+      expect(got[0].towards, ['ΣΥΝΤΑΓΜΑ']);
+      expect(got[3].railId, 'r1');
+      expect(got.skip(1).every((p) => p.towards.isEmpty), isTrue);
+    });
+
+    test('a place: many bus stops close by do not hide the stations further off', () {
+      final x = ix([for (var i = 0; i < 10; i++) ('S$i', at(20.0 + i * 15, 0))], {
+        '040': [
+          [for (var i = 0; i < 10; i++) i],
+        ],
+      });
+      final m = at(0, 350), r = at(0, -650), tr = at(-850, 0);
+      final got = nearbyForPlace(x, [
+        Station(name: 'ΜΕΤΡΟ', lat: m.$1, lon: m.$2, lines: const ['M2', 'M3']),
+        Station(name: 'ΠΡΟΑΣΤΙΑΚΟΣ', lat: r.$1, lon: r.$2, lines: const ['PIRAIR'], railId: 'r1'),
+        Station(name: 'ΤΡΑΜ', lat: tr.$1, lon: tr.$2, lines: const ['T6']),
+      ], me);
+      expect(got, hasLength(8));
+      expect(got.map((p) => p.name), ['S0', 'S1', 'S2', 'S3', 'S4', 'ΜΕΤΡΟ', 'ΠΡΟΑΣΤΙΑΚΟΣ', 'ΤΡΑΜ']);
+      for (var i = 1; i < got.length; i++) {
+        expect(got[i].distM, greaterThanOrEqualTo(got[i - 1].distM));
+      }
+    });
+
+    test('a place: bus stops within 600 m, stations within 900 m; no trip index, the stations alone', () {
+      final x = ix([('ΚΟΝΤΑ', at(500, 0)), ('ΜΑΚΡΙΑ', at(700, 0))], {
+        '040': [
+          [0, 1],
+        ],
+      });
+      final a = at(0, 880), b = at(0, -950);
+      final st = [
+        Station(name: 'ΜΕΣΑ', lat: a.$1, lon: a.$2, lines: const ['M1']),
+        Station(name: 'ΕΞΩ', lat: b.$1, lon: b.$2, lines: const ['M1']),
+      ];
+      expect(nearbyForPlace(x, st, me).map((p) => p.name), ['ΚΟΝΤΑ', 'ΜΕΣΑ']);
+      expect(nearbyForPlace(null, st, me).map((p) => p.name), ['ΜΕΣΑ']);
+      expect(nearbyForPlace(null, const [], me), isEmpty);
+    });
+
     test('defaults: no way and no direction', () {
       const p = NearPlace(kind: NearKind.bus, name: 'Α', lat: lat0, lon: lon0, distM: 50, lines: ['040']);
       expect(p.bearingDeg, isNull);

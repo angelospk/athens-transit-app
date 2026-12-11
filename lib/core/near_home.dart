@@ -79,6 +79,20 @@ NearKind _kindOf(Station s) => s.railId != null
         ? NearKind.tram
         : NearKind.metro;
 
+NearPlace _busPlace(NearbyStop s) =>
+    NearPlace(kind: NearKind.bus, name: s.name, lat: s.lat, lon: s.lon, distM: s.distM, lines: s.lines, bearingDeg: s.bearingDeg, towards: s.towards);
+
+NearPlace _stationPlace(Station s, Pt from, double d) => NearPlace(
+    kind: _kindOf(s),
+    name: s.name,
+    lat: s.lat,
+    lon: s.lon,
+    distM: d,
+    lines: s.lines,
+    railId: s.railId,
+    names: s.names,
+    bearingDeg: bearingOrNull(from, (s.lat, s.lon), d));
+
 /// The places within the first radius that holds at least [enough] of them (else the last radius),
 /// nearest first, at most [max].
 List<NearPlace> nearPlaces(TripIndex? ix, List<Station> stations, Pt me,
@@ -87,25 +101,45 @@ List<NearPlace> nearPlaces(TripIndex? ix, List<Station> stations, Pt me,
   for (final r in radii) {
     out = [
       if (ix != null)
-        for (final s in nearbyStops(ix, me, radiusM: r, max: max))
-          NearPlace(
-              kind: NearKind.bus, name: s.name, lat: s.lat, lon: s.lon, distM: s.distM, lines: s.lines, bearingDeg: s.bearingDeg, towards: s.towards),
+        for (final s in nearbyStops(ix, me, radiusM: r, max: max)) _busPlace(s),
       for (final s in stations)
-        if (distM(me, (s.lat, s.lon)) case final d when d <= r)
-          NearPlace(
-              kind: _kindOf(s),
-              name: s.name,
-              lat: s.lat,
-              lon: s.lon,
-              distM: d,
-              lines: s.lines,
-              railId: s.railId,
-              names: s.names,
-              bearingDeg: bearingOrNull(me, (s.lat, s.lon), d)),
+        if (distM(me, (s.lat, s.lon)) case final d when d <= r) _stationPlace(s, me, d),
     ]..sort((a, b) => a.distM.compareTo(b.distM));
     if (out.length >= enough) break;
   }
   return out.take(max).toList();
+}
+
+/// «Στάσεις κοντά» of a searched place: the bus stops within [busM] and the metro, tram and suburban
+/// stations within [stationM], nearest first, at most [max]. The nearest station of each kind stays even
+/// when closer bus stops would fill the list: the metro 700 m away is the way there for most people.
+List<NearPlace> nearbyForPlace(TripIndex? ix, List<Station> stations, Pt at, {int max = 8, double busM = 600, double stationM = 900}) {
+  final all = [
+    if (ix != null)
+      for (final s in nearbyStops(ix, at, radiusM: busM, max: max)) _busPlace(s),
+    for (final s in stations)
+      if (distM(at, (s.lat, s.lon)) case final d when d <= stationM) _stationPlace(s, at, d),
+  ]..sort((a, b) => a.distM.compareTo(b.distM));
+  return takeKeeping(all, nearestStationPerKind(all), max);
+}
+
+/// The nearest metro station, tram stop and suburban station of [near] (nearest first) within [withinM].
+Set<NearPlace> nearestStationPerKind(Iterable<NearPlace> near, {double withinM = double.infinity}) {
+  final seen = <NearKind, NearPlace>{};
+  for (final p in near) {
+    if (p.kind != NearKind.bus && p.distM <= withinM) seen.putIfAbsent(p.kind, () => p);
+  }
+  return Set.identity()..addAll(seen.values);
+}
+
+/// The first [max] of [ordered], in its order, with room made for every place of [keep]: the last of the
+/// others give way.
+List<NearPlace> takeKeeping(List<NearPlace> ordered, Set<NearPlace> keep, int max) {
+  var room = max - ordered.where(keep.contains).length;
+  return [
+    for (final p in ordered)
+      if (keep.contains(p) || room-- > 0) p,
+  ].take(max).toList();
 }
 
 /// The user's saved lines that stop at a bus stop, in the stop's order.

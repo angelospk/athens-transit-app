@@ -58,6 +58,23 @@ void main() {
       expect(got.length, lessThanOrEqualTo(8));
     });
 
+    test('many bus stops close by do not hide the nearest metro, tram and suburban station', () {
+      final near = [
+        for (var i = 0; i < 10; i++) place('S$i', NearKind.bus, 20.0 + i * 10, ['040']),
+        place('ΜΕΤΡΟ', NearKind.metro, 300, ['M3']),
+        place('ΜΕΤΡΟ 2', NearKind.metro, 400, ['M2']),
+        place('ΤΡΑΜ', NearKind.tram, 600, ['T6']),
+        place('ΠΡΟΑΣΤΙΑΚΟΣ', NearKind.rail, 900, ['PIRAIR']),
+        place('ΜΑΚΡΙΑ', NearKind.rail, 1800, ['KIATO']),
+      ];
+      final got = homeGroups(near, const []).map((p) => p.name).toList();
+      expect(got, hasLength(8));
+      expect(got.take(2), ['S0', 'ΜΕΤΡΟ']);
+      expect(got, containsAll(['ΤΡΑΜ', 'ΠΡΟΑΣΤΙΑΚΟΣ']));
+      expect(got, isNot(contains('ΜΕΤΡΟ 2')));
+      expect(got, isNot(contains('ΜΑΚΡΙΑ')));
+    });
+
     test('a hundred stops close by do not hide the stop of my line either', () {
       Pt north(double m) => (37.98 + m / 111195, 23.73);
       final ix = TripIndex(v: 't', s: [
