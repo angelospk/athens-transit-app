@@ -1439,7 +1439,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                     BusSel(:final line, :final vehicleId, :final stop) =>
                       VehiclePanel(key: ValueKey('$line|$vehicleId'), line: line, vehicleId: vehicleId, stop: stop, scroll: scroll),
                     LineSel(:final line, :final variants, :final stop) => LinePanel(key: ValueKey(line), line: line, variants: variants, from: stop, scroll: scroll),
-                    PlaceSel(:final name, :final at) => _PlacePanel(name: name, at: at, ix: _ix, scroll: scroll),
+                    PlaceSel(:final name, :final at) => _PlacePanel(name: name, at: at, me: _me, ix: _ix, scroll: scroll),
                     StationSel() => StationPanel(key: ObjectKey(sel), sel: sel, ix: _ix, scroll: scroll),
                     MuniSel(:final card) => MuniPanel(key: ValueKey(card.id), card: card, scroll: scroll),
                     MuniStopSel(:final id, :final stop) => MuniStopPanel(key: ValueKey('ms|$id'), id: id, stop: stop, scroll: scroll),
@@ -2112,38 +2112,62 @@ class _StationNextState extends State<_StationNext> {
   }
 }
 
-// A place or an address from the search: the stops around it, nearest first.
+// A place or an address from the search: default «Διαδρομή προς εδώ» CTA and the stops around it, nearest first.
 class _PlacePanel extends StatelessWidget {
-  const _PlacePanel({required this.name, required this.at, required this.ix, required this.scroll});
+  const _PlacePanel({required this.name, required this.at, required this.me, required this.ix, required this.scroll});
   final String name;
   final Pt at;
+  final Pt? me;
   final TripIndex? ix;
   final ScrollController scroll;
 
   @override
   Widget build(BuildContext context) {
+    final d = Deps.of(context);
     final t = context.tones;
+    final tx = context.l10n;
     final stops = ix == null ? const <NearbyStop>[] : nearbyStops(ix!, at, radiusM: 600, max: 6);
     return ListView(controller: scroll, padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
       const SheetHandle(),
       Row(children: [
         const BackSel(),
         Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(context.l10n.mapStopsNear, style: TextStyle(fontSize: 13, color: t.muted, fontWeight: FontWeight.w500)),
-            Text(name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
-          ]),
+          child: Text(name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
         ),
         const CloseSel(),
       ]),
+      if (d.store.city.plan) ...[
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(
+            child: FilledButton.icon(
+              key: const ValueKey('placePlanTo'),
+              onPressed: () => showPlanner(
+                from: me == null ? null : (label: tx.plannerMyLocation, pts: [me!]),
+                to: (label: name, pts: [at]),
+              ),
+              icon: const Icon(Icons.directions, size: 18),
+              label: Text(tx.mapPlanToPlace),
+            ),
+          ),
+          const SizedBox(width: 8),
+          OutlinedButton(
+            key: const ValueKey('placePlanFrom'),
+            onPressed: () => showPlanner(from: (label: name, pts: [at])),
+            child: Text(tx.mapPlanFromPlace),
+          ),
+        ]),
+      ],
+      const SizedBox(height: 14),
+      Text(tx.mapStopsNear, style: TextStyle(fontSize: 13, color: t.muted, fontWeight: FontWeight.w600)),
       const SizedBox(height: 4),
-      if (stops.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(context.l10n.mapNoStopWithin600, style: TextStyle(color: t.muted))),
+      if (stops.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(tx.mapNoStopWithin600, style: TextStyle(color: t.muted))),
       for (final s in stops)
         ListTile(
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.directions_bus_outlined),
           title: Text(titleCase(s.name)),
-          subtitle: Text(context.l10n.mapStopDistLines(s.distM.round(), s.lines.take(8).join(', ')), maxLines: 1, overflow: TextOverflow.ellipsis),
+          subtitle: Text(tx.mapStopDistLines(s.distM.round(), s.lines.take(8).join(', ')), maxLines: 1, overflow: TextOverflow.ellipsis),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => mapSel.value = StopSel(StopRef(name: s.name, lat: s.lat, lon: s.lon, lines: linesAt(ix!, s.name, s.lat, s.lon))),
         ),

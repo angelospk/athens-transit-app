@@ -134,6 +134,8 @@
   "mapRailLive": "live από railway.gov.gr",
   "mapMetroSchedule": "πρόγραμμα ΣΤΑΣΥ, όχι live",
   "mapStopsNear": "Στάσεις κοντά",
+  "mapPlanToPlace": "Διαδρομή προς εδώ",
+  "mapPlanFromPlace": "Από εδώ",
   "mapNoStopWithin600": "Καμία στάση σε 600 μ.",
   "mapStopDistLines": "{dist} μ. · {lines}",
   "@mapStopDistLines": {

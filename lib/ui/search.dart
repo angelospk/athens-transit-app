@@ -394,6 +394,17 @@ class _SearchFieldState extends State<SearchField> {
                   leading: const Icon(Icons.place_outlined),
                   title: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                   subtitle: p.detail.isEmpty ? null : Text(p.detail, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  trailing: store.city.plan
+                      ? IconButton(
+                          tooltip: context.l10n.mapPlanToPlace,
+                          icon: Icon(Icons.directions, color: Theme.of(context).colorScheme.primary),
+                          onPressed: () {
+                            _remember(_Recent.place(p.name, p.lat, p.lon, p.detail));
+                            _clear();
+                            showPlanner(to: (label: p.name, pts: [(p.lat, p.lon)]));
+                          },
+                        )
+                      : null,
                   onTap: () => _pick(_Recent.place(p.name, p.lat, p.lon, p.detail)),
                 ),
             ]),

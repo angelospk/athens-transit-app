@@ -488,6 +488,18 @@ abstract class AppLocalizations {
   /// **'Στάσεις κοντά'**
   String get mapStopsNear;
 
+  /// No description provided for @mapPlanToPlace.
+  ///
+  /// In el, this message translates to:
+  /// **'Διαδρομή προς εδώ'**
+  String get mapPlanToPlace;
+
+  /// No description provided for @mapPlanFromPlace.
+  ///
+  /// In el, this message translates to:
+  /// **'Από εδώ'**
+  String get mapPlanFromPlace;
+
   /// No description provided for @mapNoStopWithin600.
   ///
   /// In el, this message translates to:

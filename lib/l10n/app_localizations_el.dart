@@ -235,6 +235,12 @@ class AppLocalizationsEl extends AppLocalizations {
   String get mapStopsNear => 'Στάσεις κοντά';
 
   @override
+  String get mapPlanToPlace => 'Διαδρομή προς εδώ';
+
+  @override
+  String get mapPlanFromPlace => 'Από εδώ';
+
+  @override
   String get mapNoStopWithin600 => 'Καμία στάση σε 600 μ.';
 
   @override
