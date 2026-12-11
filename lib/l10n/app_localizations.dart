@@ -482,6 +482,24 @@ abstract class AppLocalizations {
   /// **'πρόγραμμα ΣΤΑΣΥ, όχι live'**
   String get mapMetroSchedule;
 
+  /// «Στάσεις κοντά»: the filter chip that shows every mode (bus, metro, tram, suburban).
+  ///
+  /// In el, this message translates to:
+  /// **'Όλα'**
+  String get mapModeAll;
+
+  /// No description provided for @mapSheetCollapse.
+  ///
+  /// In el, this message translates to:
+  /// **'Μάζεμα'**
+  String get mapSheetCollapse;
+
+  /// Tooltip of the chevron that opens the folded home sheet again.
+  ///
+  /// In el, this message translates to:
+  /// **'Άνοιγμα'**
+  String get mapSheetExpand;
+
   /// No description provided for @mapStopsNear.
   ///
   /// In el, this message translates to:
