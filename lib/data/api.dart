@@ -63,11 +63,18 @@ final _wordSplit = RegExp(r'[^\p{L}\p{N}]+', unicode: true);
 
 Set<String> _tokens(String name) => {for (final w in fold(name).split(_wordSplit)) if (w.length >= 4 && !_commonWords.contains(w)) w};
 
-// One place in two lists: the same name (a gazetteer area and Photon's point of it can be a km apart; two shops of
-// a chain further), or a word of the name in common within 120 m.
-bool _samePlace(Place a, Place b) {
+const _areaDetails = {'περιοχη', 'γειτονια', 'δημος'};
+
+// One place in two lists: the same name within a distance fitted to the kind (an area's centre in the gazetteer
+// and Photon can be up to ~1 km apart, while distinct campuses or branches of a POI > 500 m apart stay two),
+// or a word of the name in common within 120 m.
+bool _samePlace(Place a, Place b, {bool withinLocal = false}) {
   final d = distM((a.lat, a.lon), (b.lat, b.lon));
-  if (fold(a.name) == fold(b.name)) return d < 2000;
+  if (fold(a.name) == fold(b.name)) {
+    if (withinLocal) return d < 300;
+    final area = _areaDetails.contains(fold(a.detail)) || _areaDetails.contains(fold(b.detail));
+    return d < (area ? 1000 : 500);
+  }
   return d < 120 && _tokens(a.name).intersection(_tokens(b.name)).isNotEmpty;
 }
 
@@ -78,7 +85,7 @@ List<Place> mergePlaces(List<Place> local, List<Place> remote, {int max = 6}) {
   final out = <Place>[];
   for (final p in local) {
     if (out.length >= max) return out;
-    if (!out.any((o) => _samePlace(o, p))) out.add(p);
+    if (!out.any((o) => _samePlace(o, p, withinLocal: true))) out.add(p);
   }
   final nLocal = out.length;
   for (final p in remote) {

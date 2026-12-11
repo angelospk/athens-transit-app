@@ -3118,6 +3118,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get plannerTapBar => 'Tap a bar to pick it.';
 
   @override
+  String get plannerLaterPassed =>
+      'That time has already passed today — timed trips show today\'s schedule only.';
+
+  @override
   String plannerGoAt(String clock) {
     return 'Leave $clock';
   }
@@ -3357,6 +3361,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String tripStepOf(int n, int total) {
     return 'Step $n of $total';
+  }
+
+  @override
+  String tripSuburbanLine(String name) {
+    return 'suburban rail $name';
   }
 
   @override

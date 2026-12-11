@@ -8,6 +8,7 @@ import 'eta.dart' show Arrival;
 import 'geo.dart';
 import 'leave.dart' show walkMinutes;
 import 'models.dart';
+import 'rail.dart' show suburbanCorridorName;
 import 'trip.dart';
 
 enum StepKind { walk, bus, metro }
@@ -20,6 +21,7 @@ const suburbanMpm = 750.0; // a suburban train, stops included: 45 km/h
 class RouteStep {
   final StepKind kind;
   final String? line, variant; // bus or metro line; the bus's variant
+  final String? lineName; // the line as a rider reads it, when not [line]: a Προαστιακός corridor («Πειραιάς – Αεροδρόμιο»)
   final String from, to; // stop or station names; '' for the trip's own start or end
   final String? toward; // the bus's last stop (where it goes)
   final Pt? fromAt, toAt; // null: the trip's own start or end
@@ -36,6 +38,7 @@ class RouteStep {
   const RouteStep({
     required this.kind,
     this.line,
+    this.lineName,
     this.variant,
     required this.from,
     required this.to,
@@ -57,6 +60,14 @@ class RouteStep {
     this.run,
   });
 }
+
+/// A step's line as a rider reads it: [RouteStep.lineName], else a Προαστιακός corridor's name by its code
+/// («PIRAIR» → «Πειραιάς – Αεροδρόμιο»: a trip planned offline or saved before names), else [RouteStep.line]. Never
+/// for matching: [RouteStep.line] stays the id (a station's focus line, a bus's live data).
+String stepLineName(RouteStep s) => s.lineName ?? suburbanCorridorName(s.line) ?? s.line ?? '';
+
+/// A Προαστιακός ride, or a change to one.
+bool stepSuburban(RouteStep s) => s.suburban || suburbanCorridorName(s.line) != null;
 
 /// The bus a step's live box follows, of [xs] (soonest first, eta in s from now): with no plan time the first
 /// there is time to reach ([reachS]); with one ([plannedInS], s from now) the reachable bus nearest to it, at most

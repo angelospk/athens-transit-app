@@ -253,7 +253,8 @@ class RouteScreen extends StatelessWidget {
   }
 }
 
-/// A step's title: «Περπάτα ως Σύνταγμα», «Ανέβα στο 040 προς Χ», «Μετρό M1: Α → Β», the station's own steps.
+/// A step's title: «Περπάτα ως Σύνταγμα», «Ανέβα στο 040 προς Χ», «Μετρό M1: Α → Β», «Προαστιακός Πειραιάς –
+/// Αεροδρόμιο: Α → Β» (a corridor by its name, never its code), the station's own steps.
 /// [toStation]: the walk ends at a metro or tram station.
 String routeStepTitle(BuildContext context, RouteStep s, {bool toStation = false}) {
   final l = context.l10n;
@@ -261,7 +262,7 @@ String routeStepTitle(BuildContext context, RouteStep s, {bool toStation = false
     StepKind.walk => s.entry
         ? l.routeStationEntry(titleCase(s.from))
         : s.change
-            ? l.routeStationChange(s.line ?? '', titleCase(s.from))
+            ? l.routeStationChange(stepLineName(s), titleCase(s.from))
             : s.exit
                 ? l.routeStationExit(titleCase(s.from))
                 : s.to.isEmpty
@@ -271,8 +272,15 @@ String routeStepTitle(BuildContext context, RouteStep s, {bool toStation = false
                         : l.routeWalkTo(titleCase(s.to)),
     StepKind.bus => s.toward == null ? l.routeBoard('${s.line}') : l.routeBoardToward('${s.line}', titleCase(s.toward!)),
     StepKind.metro =>
-      '${s.suburban ? l.commonSuburban : (s.line ?? '').startsWith('T') ? l.commonTram : l.commonMetro} ${s.line}: ${titleCase(s.from)} → ${titleCase(s.to)}',
+      '${s.suburban ? l.commonSuburban : (s.line ?? '').startsWith('T') ? l.commonTram : l.commonMetro} ${stepLineName(s)}: ${titleCase(s.from)} → ${titleCase(s.to)}',
   };
+}
+
+/// A line inside a trip sentence («Περιμένεις το …», «μετά το … στις 10:10»): a Προαστιακός corridor as «Προαστιακό
+/// Πειραιάς – Αεροδρόμιο» (its name from step [s] when it rides that line, else by its code), else [line] itself.
+String tripLine(AppLocalizations l, String line, [RouteStep? s]) {
+  final name = (s != null && s.line == line ? s.lineName : null) ?? suburbanCorridorName(line);
+  return name == null ? line : l.tripSuburbanLine(name);
 }
 
 /// The walk at [k] ends at a metro, tram or suburban station: the train or the way into its station is next.

@@ -5,6 +5,7 @@ import 'dart:math';
 
 import 'geo.dart';
 import 'models.dart';
+import 'rail.dart' show suburbanCorridorName;
 import 'route_steps.dart';
 
 const _walkStepM = 40; // a walk under this is the same place: no step, its time joins the next wait
@@ -69,6 +70,14 @@ class PlanResponse {
   String lineLabel(String id) {
     final label = lines[id]?['label'];
     return label is String && label.isNotEmpty ? label : id.substring(id.indexOf(':') + 1);
+  }
+
+  /// The line as a rider reads it: its label («M3», «040»), else its name (the planner sends a Προαστιακός
+  /// corridor with no label: «Πειραιάς – Αεροδρόμιο»), else a known corridor's name by its code, else the code.
+  /// [lineLabel] stays the short id that matching uses (a corridor of assets/suburban.json, the STASY line).
+  String lineDisplay(String id) {
+    final code = id.substring(id.indexOf(':') + 1);
+    return _lineString(id, 'label') ?? _lineString(id, 'name') ?? suburbanCorridorName(code) ?? code;
   }
 
   String? _lineString(String id, String key) {
@@ -211,7 +220,7 @@ List<RouteStep> planSteps(Itinerary it, PlanResponse r, TripIndex? ix) {
       // A change from train to train inside one station: its minutes are the station's.
       if (afterRail && railRide(next) && l.fromStop != null && (l.distanceM ?? 0) < _walkStepM) {
         steps.add(RouteStep(
-            kind: StepKind.walk, from: from, to: from, fromAt: l.fromAt, toAt: l.fromAt, line: r.lineLabel(next!.line ?? ''), min: max(0, (l.arriveAt - l.departAt + 59) ~/ 60), change: true));
+            kind: StepKind.walk, from: from, to: from, fromAt: l.fromAt, toAt: l.fromAt, line: r.lineLabel(next!.line ?? ''), lineName: _nameOf(r, next.line), min: max(0, (l.arriveAt - l.departAt + 59) ~/ 60), change: true));
         prevEnd = l.arriveAt;
         continue;
       }
@@ -256,6 +265,7 @@ List<RouteStep> planSteps(Itinerary it, PlanResponse r, TripIndex? ix) {
       steps.add(RouteStep(
         kind: rail ? StepKind.metro : StepKind.bus,
         line: label,
+        lineName: rail ? _nameOf(r, id) : null,
         variant: v?.variant,
         from: l.fromStop == null ? '' : r.stopName(l.fromStop!),
         to: l.toStop == null ? '' : r.stopName(l.toStop!),
@@ -278,6 +288,12 @@ List<RouteStep> planSteps(Itinerary it, PlanResponse r, TripIndex? ix) {
     prevEnd = l.arriveAt;
   }
   return steps;
+}
+
+// The rider's name of a train's line when it is not its label (a Προαστιακός corridor): null otherwise.
+String? _nameOf(PlanResponse r, String? id) {
+  final shown = r.lineDisplay(id ?? '');
+  return shown == r.lineLabel(id ?? '') ? null : shown;
 }
 
 /// The minutes of the walk at each end of [it] (0: it starts or ends with a ride), station minutes included.

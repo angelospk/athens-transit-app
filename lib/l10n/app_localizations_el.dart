@@ -3116,6 +3116,10 @@ class AppLocalizationsEl extends AppLocalizations {
   String get plannerTapBar => 'Πάτα μια μπάρα για να διαλέξεις.';
 
   @override
+  String get plannerLaterPassed =>
+      'Η ώρα που διάλεξες έχει περάσει για σήμερα — οι προγραμματισμένες διαδρομές δείχνουν μόνο το σημερινό πρόγραμμα.';
+
+  @override
   String plannerGoAt(String clock) {
     return 'Φύγε $clock';
   }
@@ -3355,6 +3359,11 @@ class AppLocalizationsEl extends AppLocalizations {
   @override
   String tripStepOf(int n, int total) {
     return 'Βήμα $n από $total';
+  }
+
+  @override
+  String tripSuburbanLine(String name) {
+    return 'Προαστιακό $name';
   }
 
   @override

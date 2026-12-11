@@ -89,23 +89,42 @@ class IosPushDevice implements PushDevice {
 
 /// One alert on the server.
 class PushRecord {
-  const PushRecord({required this.id, this.until, this.sent = '', this.la, this.laAt});
+  const PushRecord({required this.id, this.until, this.sent = '', this.la, this.laAt, this.recurring = false});
   final String id; // the server's
   final int? until; // Unix s, the server's end of the alert
   final String sent; // what was sent: a change sends it again
   final String? la; // the Live Activity's push token sent with it
   final int? laAt; // when that Live Activity started
+  final bool recurring; // weekly alert: never expires on its own even if an older server record carried a window-end `until`
 
-  bool expired(int nowS) => until != null && until! <= nowS;
+  bool expired(int nowS) => !recurring && until != null && until! <= nowS;
 
-  Map<String, dynamic> toJson() => {'id': id, 'until': ?until, 'sent': sent, 'la': ?la, 'laAt': ?laAt};
-  factory PushRecord.fromJson(Map<String, dynamic> j) => PushRecord(
+  Map<String, dynamic> toJson() => {'id': id, 'until': ?until, 'sent': sent, 'la': ?la, 'laAt': ?laAt, if (recurring) 'recurring': true};
+  factory PushRecord.fromJson(Map<String, dynamic> j) {
+    final sent = j['sent'] as String? ?? '';
+    // Legacy recurring records (before server returned until: null) started their `sent` key with a `2...` link.
+    final rec = j['recurring'] is bool ? j['recurring'] as bool : sent.startsWith('2');
+    return PushRecord(
       id: j['id'] as String,
       until: (j['until'] as num?)?.toInt(),
-      sent: j['sent'] as String? ?? '',
+      sent: sent,
       la: j['la'] as String?,
-      laAt: (j['laAt'] as num?)?.toInt());
+      laAt: (j['laAt'] as num?)?.toInt(),
+      recurring: rec,
+    );
+  }
 }
+
+/// The v3 `rule` object sent to push.staseis.gr so iOS evaluates the exact same rule as Android:
+/// live ETA minutes or stops, leave vs arrive wording, delay warnings (`lateMin`), and exact weekly window.
+Map<String, dynamic> ruleSpecOf(Rule r) => {
+      'mode': r.mode.name,
+      'n': r.mode == AlertMode.minutes ? r.n.clamp(1, 60) : r.n.clamp(1, 30),
+      'kind': r.kind == RuleKind.leave ? 'leave' : 'arrive',
+      if (r.lateMin case final lm? when lm >= 1 && lm <= 60) 'lateMin': lm,
+      if (r.untilS == null && r.days & 0x7F != 0 && r.startMin >= 0 && r.endMin > r.startMin && r.endMin <= 1440)
+        'window': {'days': r.days & 0x7F, 'startMin': r.startMin, 'endMin': r.endMin},
+    };
 
 class PushAlerts {
   PushAlerts({
@@ -185,9 +204,10 @@ class PushAlerts {
       if (p == null) continue; // not in the city's index (yet): the next sync tries again
       final dev = _token ??= await device.register();
       if (dev == null) return; // no permission or no token: nothing can come by push
-      // The server's lifecycle (one alert, then the card follows that bus; or every bus) and the one-off's end
-      // are not in the payload: a change to them is a change of the alert.
-      final shape = '${r.everyBus}|${r.untilS ?? ''}';
+      // The server's lifecycle (one alert, then the card follows that bus; or every bus), the one-off's end,
+      // and the v3 rule spec (minutes/stops, leave/arrive, delay warning, exact window) are outside the link payload.
+      final ruleSpec = ruleSpecOf(r);
+      final shape = '${r.everyBus}|${r.untilS ?? ''}|${jsonEncode(ruleSpec)}';
       final refuseKey = [p, r.city, dev.token, dev.env, shape].join('|');
       if (_refused[r.id] == refuseKey) continue; // server already rejected this exact payload (#66)
       // A Live Activity while the alert watches now, once per window (a weekly rule's next one needs a new one).
@@ -210,6 +230,7 @@ class PushAlerts {
         'city': r.city,
         'everyBus': r.everyBus,
         'until': ?r.untilS,
+        'rule': ruleSpec,
         'apns': {'token': dev.token, 'env': dev.env, 'la': ?la, 'lang': l},
       });
       // #66: stale-while-revalidate trips.json can encode an old index version on the first open;
@@ -224,6 +245,7 @@ class PushAlerts {
             'city': r.city,
             'everyBus': r.everyBus,
             'until': ?r.untilS,
+            'rule': ruleSpec,
             'apns': {'token': dev.token, 'env': dev.env, 'la': ?la, 'lang': l},
           });
         }
@@ -237,10 +259,11 @@ class PushAlerts {
       }
       _refused.remove(r.id);
       // The old one after the new one is on; a failed delete is kept so the next sync tries it again.
+      final isRecurring = r.untilS == null;
       if (rec != null && rec.id != got.id && !await _delete(rec.id)) {
-        recs['$_gonePrefix${rec.id}'] = PushRecord(id: rec.id, until: r.untilS == null ? null : rec.until);
+        recs['$_gonePrefix${rec.id}'] = PushRecord(id: rec.id, until: isRecurring || rec.recurring ? null : rec.until, recurring: isRecurring || rec.recurring);
       }
-      recs[r.id] = PushRecord(id: got.id, until: got.until, sent: sent, la: la, laAt: laAt);
+      recs[r.id] = PushRecord(id: got.id, until: isRecurring ? null : got.until, sent: sent, la: la, laAt: laAt, recurring: isRecurring);
       await _save(recs);
     }
   }
@@ -276,7 +299,7 @@ class PushAlerts {
         final recs = _load();
         final rec = recs[ruleId];
         if (rec == null || rec.la == token) return;
-        recs[ruleId] = PushRecord(id: rec.id, until: rec.until, sent: '', la: token, laAt: rec.laAt);
+        recs[ruleId] = PushRecord(id: rec.id, until: rec.until, sent: '', la: token, laAt: rec.laAt, recurring: rec.recurring);
         await _save(recs);
       }).catchError((Object _) {});
 
@@ -285,7 +308,7 @@ class PushAlerts {
       final ix = fresh && refreshIndex != null ? await refreshIndex!(r.city) : await index(r.city);
       if (ix == null) return null;
       final offs = r.mode == AlertMode.minutes && offsets != null ? await offsets!(r) : null;
-      return encodeRule(ix, r, offsets: offs);
+      return encodeRule(ix, r, offsets: offs, allowExactWindow: true);
     } catch (_) {
       return null;
     }

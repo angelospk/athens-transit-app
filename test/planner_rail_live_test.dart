@@ -376,7 +376,8 @@ void main() {
       expect(find.text('live από railway.gov.gr'), findsOneWidget);
 
       mapSel.value = null;
-      await t.tap(find.text('Προαστιακός PIRAIR: Αθήνα → Αεροδρόμιο'));
+      expect(find.textContaining('PIRAIR'), findsNothing); // the corridor by its name, never its code
+      await t.tap(find.text('Προαστιακός Πειραιάς – Αεροδρόμιο: Αθήνα → Αεροδρόμιο'));
       await _settle(t);
       final sel = mapSel.value;
       expect(sel, isA<StationSel>());
@@ -466,7 +467,8 @@ void main() {
       await t.enterText(find.byType(TextField), 'Κορωπί');
       await t.pump();
       final row = find.widgetWithText(ListTile, 'Κορωπί');
-      expect(row, findsOneWidget);
+      // Both the Προαστιακός station and the Κορωπί area (~2.5 km away) show; the station carries the train icon.
+      expect(row, findsAtLeastNWidgets(1));
       expect(find.descendant(of: row, matching: find.byIcon(Icons.train_outlined)), findsOneWidget);
     });
   });

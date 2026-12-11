@@ -178,10 +178,14 @@ void main() {
 
     test('stops near a point, nearest first, with the lines that stop there', () {
       final got = nearbyStops(ix, (37.9801, 23.7331), radiusM: 500);
-      expect(got.map((s) => s.name), ['ΠΑΝΕΠΙΣΤΗΜΙΟ', 'ΑΚΑΔΗΜΙΑΣ'], reason: 'same-name stops within 150 m merge');
-      expect(got.first.lines, ['040', '550']);
-      expect(got.first.stopIndexes, unorderedEquals([0, 1]));
-      expect(got.first.distM, lessThan(30));
+      // Stop 0 heads to ΑΚΑΔΗΜΙΑΣ and stop 1 (42 m away, other side of the street) heads to ΜΑΚΡΙΑ:
+      // opposite platforms with disjoint directions stay separate so each has its own arrow and boarding side.
+      expect(got.map((s) => s.name), ['ΠΑΝΕΠΙΣΤΗΜΙΟ', 'ΠΑΝΕΠΙΣΤΗΜΙΟ', 'ΑΚΑΔΗΜΙΑΣ']);
+      expect(got[0].lines, ['040']);
+      expect(got[0].stopIndexes, [0]);
+      expect(got[0].distM, lessThan(30));
+      expect(got[1].lines, ['040', '550']);
+      expect(got[1].stopIndexes, [1]);
     });
 
     test('linesAt: every line at stops of that name within 200 m', () {

@@ -154,7 +154,9 @@ int stopsAhead(Rule r, {List<double>? offsets}) {
 /// trip index, the stops ahead, and the weekly window of a weekly rule. The stop is the rule's index
 /// when the index's stop id there agrees (or the index has no ids), else the first place of that stop id.
 /// Null when the index lacks the line, the variant or the stop (also when its ids no longer have the stop there).
-String? encodeRule(TripIndex ix, Rule r, {List<double>? offsets}) {
+/// When [allowExactWindow] is true (iOS push v3, which sends the exact weekly window in `rule.window`),
+/// a weekly window that does not fit the quantized `2...` format (e.g. 23:55–23:59) falls back to a `1...` link.
+String? encodeRule(TripIndex ix, Rule r, {List<double>? offsets, bool allowExactWindow = false}) {
   final seq = ix.l[r.line]?[r.variant];
   if (seq == null) return null;
   var i = r.stopIndex;
@@ -167,6 +169,9 @@ String? encodeRule(TripIndex ix, Rule r, {List<double>? offsets}) {
   }
   if (i < 0 || i >= seq.length) return null;
   final rep = repOf(r);
-  if (r.untilS == null && rep == null) return null;
+  if (r.untilS == null && rep == null) {
+    final validExact = allowExactWindow && r.days & 0x7F != 0 && r.startMin >= 0 && r.endMin > r.startMin && r.endMin <= 1440;
+    if (!validExact) return null;
+  }
   return encodeAlert(ix, stopsAhead(r, offsets: offsets), [AlertLines(r.line, [(id: r.variant, i: i)])], rep: rep);
 }

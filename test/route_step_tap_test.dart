@@ -177,7 +177,9 @@ void main() {
       final st = _station(await tap(f));
       expect((st.focusLine, st.focusExit), ('M3', 'Μεγάλη Βρεταννία'));
     }
-    for (final f in [find.textContaining('Αλλαγή στη PIRAIR'), find.textContaining('Προαστιακός PIRAIR')]) {
+    // A rider reads the corridor's name, never its code; the station still opens on the code's corridor.
+    expect(find.textContaining('PIRAIR'), findsNothing);
+    for (final f in [find.textContaining('Αλλαγή στη Πειραιάς – Αεροδρόμιο'), find.text('Προαστιακός Πειραιάς – Αεροδρόμιο: Δουκίσσης Πλακεντίας → Αεροδρόμιο')]) {
       final st = _station(await tap(f));
       expect((st.railId, st.focusLine), (_plakentias, 'PIRAIR'));
     }

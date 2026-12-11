@@ -3291,6 +3291,10 @@
   },
   "plannerTapBar": "Πάτα μια μπάρα για να διαλέξεις.",
   "@plannerTapBar": {},
+  "plannerLaterPassed": "Η ώρα που διάλεξες έχει περάσει για σήμερα — το πρόγραμμα δείχνει μόνο τις σημερινές αναχωρήσεις.",
+  "@plannerLaterPassed": {
+    "description": "Planner, «Αργότερα» set to a time already gone today: why no timed trips show."
+  },
   "plannerGoAt": "Φύγε {clock}",
   "@plannerGoAt": {
     "placeholders": {
@@ -3647,6 +3651,15 @@
       },
       "total": {
         "type": "int"
+      }
+    }
+  },
+  "tripSuburbanLine": "Προαστιακό {name}",
+  "@tripSuburbanLine": {
+    "description": "A Προαστιακός corridor inside a trip sentence («Περιμένεις το …», «Στο …»), in place of its code.",
+    "placeholders": {
+      "name": {
+        "type": "String"
       }
     }
   },
@@ -4036,5 +4049,9 @@
   "tripPreviewBack": "Προεπισκόπηση · Επιστροφή στο τρέχον",
   "@tripPreviewBack": {
     "description": "Trip focus: the card shows another step than the current one; a tap goes back to the current step"
+  },
+  "plannerLaterPassed": "Η ώρα που διάλεξες έχει περάσει για σήμερα — οι προγραμματισμένες διαδρομές δείχνουν μόνο το σημερινό πρόγραμμα.",
+  "@plannerLaterPassed": {
+    "description": "Planner: shown when the user picks a 'Leave at' time that already passed on today's Athens service day"
   }
 }

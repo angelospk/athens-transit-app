@@ -262,6 +262,17 @@ void main() {
       expect(mergePlaces([], [p('Lidl', 37.97, 23.72), p('Lidl', 37.9701, 23.7201)]), hasLength(2));
     });
 
+    test('distinct same-name campuses ~1.7 km apart in the gazetteer stay two rows (Volos UTH)', () {
+      final out = mergePlaces(
+        [
+          p('Πανεπιστήμιο Θεσσαλίας', 39.35764, 22.95072, 'Πανεπιστήμιο'),
+          p('Πανεπιστήμιο Θεσσαλίας', 39.35975, 22.93087, 'Πανεπιστήμιο'),
+        ],
+        const [],
+      );
+      expect(out, hasLength(2));
+    });
+
     test('at most max', () {
       final out = mergePlaces([for (var i = 0; i < 4; i++) p('L$i', 37 + i / 10, 23)], [for (var i = 0; i < 4; i++) p('R$i', 38 + i / 10, 23)], max: 6);
       expect(out.map((x) => x.name), ['L0', 'L1', 'L2', 'L3', 'R0', 'R1']);

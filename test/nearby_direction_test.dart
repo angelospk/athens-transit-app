@@ -206,6 +206,45 @@ void main() {
       });
       expect(nearbyStops(x, me).single.bearingDeg, isNull);
     });
+
+    test('opposite-side platforms with same name stay distinct with their own arrows and directions', () {
+      final x = ix([
+        ('ΑΓΟΡΑ', at(40, 0)), // north side: goes east to ΣΥΝΤΑΓΜΑ
+        ('ΑΓΟΡΑ', at(-40, 0)), // south side (80 m apart): goes west to ΠΕΙΡΑΙΑΣ
+        ('ΣΥΝΤΑΓΜΑ', at(0, 3000)),
+        ('ΠΕΙΡΑΙΑΣ', at(0, -3000)),
+      ], {
+        '040': [
+          [0, 2],
+          [1, 3],
+        ],
+      });
+      final got = nearbyStops(x, me, radiusM: 600);
+      expect(got, hasLength(2));
+      expect(got[0].towards, ['ΣΥΝΤΑΓΜΑ']);
+      expect(got[0].bearingDeg, closeTo(0, 1));
+      expect(got[1].towards, ['ΠΕΙΡΑΙΑΣ']);
+      expect(got[1].bearingDeg, closeTo(180, 1));
+    });
+
+    test('same-side bays within 150 m sharing a direction still merge', () {
+      final x = ix([
+        ('ΑΓΟΡΑ', at(40, 0)),
+        ('ΑΓΟΡΑ', at(40, 35)), // 35 m along the same side, same destination
+        ('ΣΥΝΤΑΓΜΑ', at(0, 3000)),
+      ], {
+        '040': [
+          [0, 2],
+        ],
+        '550': [
+          [1, 2],
+        ],
+      });
+      final got = nearbyStops(x, me, radiusM: 600);
+      expect(got, hasLength(1));
+      expect(got.single.lines, ['040', '550']);
+      expect(got.single.stopIndexes, unorderedEquals([0, 1]));
+    });
   });
 
   group('nearPlaces', () {

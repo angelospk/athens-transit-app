@@ -104,7 +104,7 @@ void main() {
     push = PushAlerts(prefs: prefs, device: device, index: (_) async => ix, client: server.client, url: 'https://push.test/');
   });
 
-  test('a new stop alert goes to the server once: payload, city, device token, Live Activity, language', () async {
+  test('a new stop alert goes to the server once: payload, city, rule, device token, Live Activity, language', () async {
     final r = stopRule('a');
     await push.sync([r], now: now, lang: 'en');
     expect(server.posts, [
@@ -113,6 +113,7 @@ void main() {
         'city': 'athens',
         'everyBus': false,
         'until': nowS + 5400,
+        'rule': {'mode': 'stops', 'n': 3, 'kind': 'arrive'},
         'apns': {'token': 'abcd01', 'env': 'sandbox', 'la': 'la01', 'lang': 'en'},
       }
     ]);
@@ -435,6 +436,50 @@ void main() {
   test('non-Greek locales fall back to en for the push server', () async {
     await push.sync([stopRule('a')], now: now, lang: 'de');
     expect((server.posts.single['apns'] as Map)['lang'], 'en');
+  });
+
+  test('v3 rule: minutes mode, leave kind, lateMin and exact windows (>4h and 23:55-23:59) go to the server', () async {
+    final leaveMin = stopRule('l', kind: RuleKind.leave).copyWith(mode: AlertMode.minutes, n: 12, lateMin: 5);
+    final longWin = stopRule('w', days: 0x1F, start: 360, end: 1320); // 06:00–22:00 (16 h)
+    final lateNight = stopRule('n', days: 0x01, start: 1435, end: 1439); // 23:55–23:59 (4 min)
+    await push.sync([leaveMin, longWin, lateNight], now: now);
+    expect(server.posts, hasLength(3));
+    expect(server.posts[0]['rule'], {'mode': 'minutes', 'n': 12, 'kind': 'leave', 'lateMin': 5});
+    expect(server.posts[1]['rule'], {
+      'mode': 'stops',
+      'n': 3,
+      'kind': 'arrive',
+      'window': {'days': 0x1F, 'startMin': 360, 'endMin': 1320},
+    });
+    // 23:55–23:59 does not fit the quantized `2...` link format, so it falls back to a `1...` link + exact rule.window.
+    expect((server.posts[2]['p'] as String).startsWith('1'), isTrue);
+    expect(server.posts[2]['rule'], {
+      'mode': 'stops',
+      'n': 3,
+      'kind': 'arrive',
+      'window': {'days': 0x01, 'startMin': 1435, 'endMin': 1439},
+    });
+    // Changing lateMin or kind triggers a re-post.
+    await push.sync([leaveMin.copyWith(lateMin: 10), longWin, lateNight], now: now);
+    expect(server.posts, hasLength(4));
+    expect((server.posts.last['rule'] as Map)['lateMin'], 10);
+  });
+
+  test('offline deletion of a legacy recurring record (past until, sent starting with 2) is retried when back online', () async {
+    await prefs.setString(
+      pushKey,
+      jsonEncode({
+        'old_weekly': {'id': 'legacy1', 'until': nowS - 3600, 'sent': '2abc31f000400001|athens|el|abcd01|sandbox||false|'},
+      }),
+    );
+    server.offline = true;
+    await push.sync(const [], now: now);
+    // Must NOT drop the record as expired: it is recurring and still lives on the server.
+    expect(prefs.getString(pushKey), contains('legacy1'));
+    server.offline = false;
+    await push.sync(const [], now: now);
+    expect(server.deletes, ['legacy1']);
+    expect(prefs.getString(pushKey), isNull);
   });
 
   group('the foreground task', () {

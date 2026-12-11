@@ -25,7 +25,7 @@ import '../data/locate.dart' show quietPosition;
 import '../l10n/l10n.dart';
 import 'map_sel.dart' show PlanEnd;
 import 'plan_rows.dart' show planClock;
-import 'route_screen.dart' show StepExitLine, routeStepTitle, walkToStation;
+import 'route_screen.dart' show StepExitLine, routeStepTitle, tripLine, walkToStation;
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -69,9 +69,17 @@ Color rideColor(BuildContext context, RouteStep s, {PlanResponse? plan}) {
   return operatorColors.value[line]?.bg ?? _railColors[line] ?? t.accent;
 }
 
-/// A ride's badge: a bus as the app's badge; a metro, tram or train with its icon, in the line's colour.
+/// A ride's badge: a bus as the app's badge; a metro, tram or train with its icon, in the line's colour. A
+/// Προαστιακός corridor shows its train alone: its name is in the words beside it, its code is no word for a rider.
 Widget rideChip(BuildContext context, RouteStep s, {PlanResponse? plan}) {
   if (s.kind == StepKind.bus) return LineBadge(s.line ?? '');
+  if (stepSuburban(s)) {
+    return Container(
+      constraints: const BoxConstraints(minHeight: 30, minWidth: 30),
+      decoration: BoxDecoration(color: rideColor(context, s, plan: plan), borderRadius: BorderRadius.circular(Ds.rSm)),
+      child: Icon(Icons.train_outlined, size: 18, color: Colors.white, semanticLabel: stepLineName(s)),
+    );
+  }
   return Container(
     constraints: const BoxConstraints(minHeight: 30),
     padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -440,21 +448,21 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
           secs = walkS;
           final ride = trip.plan.legs.skip(run.leg + 1).where((x) => x.kind == 'ride').firstOrNull;
           if (ride != null && ride.line != null && run.leg + 1 < n && trip.steps[run.leg + 1].kind != StepKind.walk) {
-            detail = l.tripThenLine(ride.line!, planClock(ride.departAt));
+            detail = l.tripThenLine(tripLine(l, ride.line!, trip.steps[run.leg + 1]), planClock(ride.departAt));
           } else if (s != null && outdoorWalk(s) && walkStart(s, trip.from) != null && walkTarget(s, trip.to) != null) {
             final m = roundWalkM(distM(walkStart(s, trip.from)!, walkTarget(s, trip.to)!));
             if (m >= 20) detail = l.routeWalkDist(m);
           }
         case TripWait(:final line, :final etaS):
-          headline = l.tripWaitFor(line);
+          headline = l.tripWaitFor(tripLine(l, line, s));
           secs = etaS;
           if (s != null && s.from.isNotEmpty) detail = l.tripFrom(titleCase(s.from), planClock(leg!.departAt));
         case TripMissed(:final line, :final nextS):
-          headline = l.tripMissed(line);
+          headline = l.tripMissed(tripLine(l, line, s));
           secs = nextS;
           if (s != null && s.from.isNotEmpty) detail = titleCase(s.from);
         case TripRide(:final line, :final alight, :final etaS):
-          headline = alight == null || alight.isEmpty ? l.tripRideOn(line) : l.routeGetOff(titleCase(alight));
+          headline = alight == null || alight.isEmpty ? l.tripRideOn(tripLine(l, line, s)) : l.routeGetOff(titleCase(alight));
           secs = etaS;
           detail = [l.tripOffAt(planClock(leg!.arriveAt)), if (s != null && s.stops > 0) l.stopsCount(s.stops)].join(' · ');
         case TripArrived():

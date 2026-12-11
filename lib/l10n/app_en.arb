@@ -939,6 +939,7 @@
   "plannerAsTimeline": "Timeline",
   "plannerAsList": "List",
   "plannerTapBar": "Tap a bar to pick it.",
+  "plannerLaterPassed": "That time has already passed today — timed trips show today's schedule only.",
   "plannerGoAt": "Leave {clock}",
   "@plannerGoAt": {
     "placeholders": {
@@ -1004,6 +1005,7 @@
   "routeWalkMapsTip": "Walking directions in Google Maps",
   "routeWalkDist": "~{m} m",
   "tripStepOf": "Step {n} of {total}",
+  "tripSuburbanLine": "suburban rail {name}",
   "tripWaitFor": "Wait for the {line}",
   "tripRideOn": "On the {line}",
   "tripMissed": "Missed it · wait for the next {line}",
@@ -1062,5 +1064,6 @@
   "stationTripShowLess": "Only what your trip needs",
   "tripPrevStep": "‹ Prev",
   "tripNextStep": "Next ›",
-  "tripPreviewBack": "Preview · Back to the current step"
+  "tripPreviewBack": "Preview · Back to the current step",
+  "plannerLaterPassed": "That time has already passed today — timed trips show today's schedule only."
 }

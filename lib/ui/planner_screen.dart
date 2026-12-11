@@ -43,6 +43,16 @@ import 'widgets.dart';
 // An end of the trip: its name and the points to walk from or to.
 typedef _End = ({String label, List<Pt> pts});
 
+/// Unix seconds for a planner "leave at" [at] on today's Athens service day (03:00–03:00), or null when that
+/// time has already passed today. 01:00 asked at 23:00 is tonight's; 08:00 asked at 15:00 has passed.
+int? laterAfterS(TimeOfDay at, DateTime nowUtc) {
+  final w = athensWall(nowUtc);
+  var ahead = at.hour * 60 + at.minute - (w.hour * 60 + w.minute);
+  if (ahead < 0 && at.hour < 3 && w.hour >= 3) ahead += 24 * 60;
+  if (ahead < 0) return null;
+  return nowUtc.millisecondsSinceEpoch ~/ 1000 + ahead * 60;
+}
+
 class PlannerScreen extends StatefulWidget {
   const PlannerScreen({super.key});
 
@@ -231,7 +241,8 @@ class _PlannerScreenState extends State<PlannerScreen> {
                 label: Text(_at == null ? context.l10n.plannerLater : context.l10n.plannerLeaveAt(_at!.format(context))),
                 selected: _at != null,
                 onSelected: (_) async {
-                  final got = await showTimePicker(context: context, initialTime: _at ?? TimeOfDay.now());
+                  final w = athensWall(DateTime.now().toUtc());
+                  final got = await showTimePicker(context: context, initialTime: _at ?? TimeOfDay(hour: w.hour, minute: w.minute));
                   if (got != null && mounted) setState(() => _at = got);
                 },
               ),
@@ -342,13 +353,8 @@ class _PlannerScreenState extends State<PlannerScreen> {
     final seq = ++_planSeq; // a request still waiting for another key stops (also when this one asks nothing)
     int? after;
     if (_at case final at?) {
-      // A later time of this service day (03:00 to 03:00 Athens time, as the backend plans): 01:00 asked
-      // at 23:00 is tonight's. One already gone asks nothing.
-      final w = athensWall(DateTime.now().toUtc());
-      var ahead = at.hour * 60 + at.minute - (w.hour * 60 + w.minute);
-      if (ahead < 0 && at.hour < 3 && w.hour >= 3) ahead += 24 * 60;
-      if (ahead < 0) return _timed = null;
-      after = DateTime.now().millisecondsSinceEpoch ~/ 1000 + ahead * 60;
+      after = laterAfterS(at, DateTime.now().toUtc());
+      if (after == null) return _timed = null;
     }
     // Privacy (staseis.gr/privacy: the exact position never leaves the phone): both ends go as the middle of
     // their ~250 m grid cell (approxPoint, as a saved place), so «my location» is never sent exactly.
@@ -370,7 +376,17 @@ class _PlannerScreenState extends State<PlannerScreen> {
   // goes (the trips hold the metro already) and the bus lines follow as «Γραμμές κοντά, χωρίς ώρες».
   Widget _timedTrips(Tones t, TripIndex ix, _End from, _End to, List<Widget> Function(bool timed) rest) {
     final f = _timedFor(from, to);
-    if (f == null) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rest(false));
+    if (f == null) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (_at != null)
+          Padding(
+            key: const ValueKey('plannerLaterPassed'),
+            padding: const EdgeInsets.fromLTRB(4, 10, 4, 4),
+            child: Text(context.l10n.plannerLaterPassed, style: TextStyle(fontSize: 13, color: t.muted)),
+          ),
+        ...rest(false),
+      ]);
+    }
     return FutureBuilder<PlanResponse?>(
       future: f,
       builder: (context, snap) {
@@ -838,10 +854,16 @@ class _PlacePickerState extends State<_PlacePicker> {
     }
   }
 
-  // The gazetteer's places and Photon's, without a place the network's own rows already have by name.
+  // The gazetteer's places and Photon's, without a place the network's own rows already have nearby by name
+  // (< 400 m: the suburban station Κορωπί and the town 2.5 km away stay two distinct destinations).
   List<api.Place> _merged(String q) {
-    final own = {for (final h in _hits) fold(h.label)};
-    bool fresh(api.Place p) => !own.contains(fold(p.name));
+    bool fresh(api.Place p) {
+      final name = fold(p.name);
+      for (final h in _hits) {
+        if (fold(h.label) == name && h.pts.any((pt) => distM(pt, (p.lat, p.lon)) < 400)) return false;
+      }
+      return true;
+    }
     return api.mergePlaces(searchLocalPlaces(Deps.of(context).api.city.id, q, max: 4).where(fresh).toList(), _remote.where(fresh).toList(), max: 5);
   }
 

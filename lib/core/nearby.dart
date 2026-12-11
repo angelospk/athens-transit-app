@@ -99,7 +99,9 @@ List<Set<String>> _linesPerStop(TripIndex ix) {
   return m;
 }
 
-/// Stops within [radiusM] of [p], nearest first. Stops of one name within 150 m merge into one entry.
+/// Stops within [radiusM] of [p], nearest first. Same-name stops within 150 m merge when on the same side
+/// (within 25 m, or sharing a direction); opposite platforms with disjoint directions stay separate so each
+/// keeps its own compass arrow, distance and boarding side.
 List<NearbyStop> nearbyStops(TripIndex ix, Pt p, {double radiusM = 600, int max = 8}) {
   final dLat = radiusM / 110574.0 + 1e-5;
   final dLon = radiusM / (111320.0 * cos(p.$1 * pi / 180).abs().clamp(0.1, 1.0)) + 1e-5;
@@ -112,28 +114,35 @@ List<NearbyStop> nearbyStops(TripIndex ix, Pt p, {double radiusM = 600, int max 
   }
   found.sort((a, b) => a.$2.compareTo(b.$2));
 
-  final groups = <({String name, int seed, double dist, List<int> members})>[];
-  final byName = <String, List<({String name, int seed, double dist, List<int> members})>>{};
+  final dirsCache = <int, Set<String>>{};
+  Set<String> dirsOf(int k) => dirsCache.putIfAbsent(k, () => {for (final n in _towardsOf(ix, [k], max: 4)) fold(n)});
+
+  final groups = <({String name, int seed, double dist, List<int> members, Set<String> dirs})>[];
+  final byName = <String, List<({String name, int seed, double dist, List<int> members, Set<String> dirs})>>{};
   for (final (k, d) in found) {
     final s = ix.s[k];
     final name = s.$1;
     final here = (s.$2, s.$3);
+    final kd = dirsOf(k);
     final list = byName[name];
-    ({String name, int seed, double dist, List<int> members})? hit;
+    ({String name, int seed, double dist, List<int> members, Set<String> dirs})? hit;
     if (list != null) {
       for (final g in list) {
-        if (distM((ix.s[g.seed].$2, ix.s[g.seed].$3), here) <= _mergeM) {
-          hit = g;
-          break;
-        }
+        final sep = distM((ix.s[g.seed].$2, ix.s[g.seed].$3), here);
+        if (sep > _mergeM) continue;
+        // Opposite sides of a road (> 25 m apart) serving disjoint destinations stay separate.
+        if (sep > 25 && g.dirs.isNotEmpty && kd.isNotEmpty && g.dirs.intersection(kd).isEmpty) continue;
+        hit = g;
+        break;
       }
     }
     if (hit == null) {
-      final g = (name: name, seed: k, dist: d, members: [k]);
+      final g = (name: name, seed: k, dist: d, members: [k], dirs: Set<String>.of(kd));
       groups.add(g);
       (byName[name] ??= []).add(g);
     } else {
       hit.members.add(k);
+      hit.dirs.addAll(kd);
     }
   }
 

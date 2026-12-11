@@ -19,6 +19,12 @@ class Corridor {
   final List<String> stations; // in line order, from the start of `name`
 }
 
+/// A Προαστιακός corridor's name by its code (railway.gov.gr's, as assets/suburban.json and the planner's line ids
+/// carry it): «PIRAIR» → «Πειραιάς – Αεροδρόμιο». Null for any other code: a rider never reads the code itself.
+String? suburbanCorridorName(String? code) => _corridorNames[code];
+
+const _corridorNames = {'PIRAIR': 'Πειραιάς – Αεροδρόμιο', 'KIATO': 'Πειραιάς – Κιάτο', 'CHALKIDA': 'Αθήνα – Χαλκίδα'};
+
 class Suburban {
   Suburban({required this.corridors, required this.stations});
   final Map<String, Corridor> corridors;

@@ -4909,6 +4909,12 @@ abstract class AppLocalizations {
   /// **'Πάτα μια μπάρα για να διαλέξεις.'**
   String get plannerTapBar;
 
+  /// Planner: shown when the user picks a 'Leave at' time that already passed on today's Athens service day
+  ///
+  /// In el, this message translates to:
+  /// **'Η ώρα που διάλεξες έχει περάσει για σήμερα — οι προγραμματισμένες διαδρομές δείχνουν μόνο το σημερινό πρόγραμμα.'**
+  String get plannerLaterPassed;
+
   /// No description provided for @plannerGoAt.
   ///
   /// In el, this message translates to:
@@ -5262,6 +5268,12 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Βήμα {n} από {total}'**
   String tripStepOf(int n, int total);
+
+  /// A Προαστιακός corridor inside a trip sentence («Περιμένεις το …», «Στο …»), in place of its code.
+  ///
+  /// In el, this message translates to:
+  /// **'Προαστιακό {name}'**
+  String tripSuburbanLine(String name);
 
   /// Trip focus card: waiting at the stop or platform.
   ///

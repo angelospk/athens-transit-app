@@ -27,7 +27,7 @@ import '../core/route_steps.dart';
 import '../core/trip_run.dart';
 import '../l10n/l10n.dart';
 import '../ui/map_sel.dart';
-import '../ui/route_screen.dart' show stepExit;
+import '../ui/route_screen.dart' show stepExit, tripLine;
 import '../ui/trip_focus.dart';
 
 const tripKey = 'trip_bg_v1';
@@ -137,6 +137,7 @@ PlanEnd _endOf(Object? j) => (label: (j as Map)['label'] as String? ?? '', pts: 
 Map<String, dynamic> stepToJson(RouteStep s) => {
       'k': s.kind.name,
       'line': ?s.line,
+      'ln': ?s.lineName,
       'var': ?s.variant,
       'from': s.from,
       'to': s.to,
@@ -158,6 +159,7 @@ Map<String, dynamic> stepToJson(RouteStep s) => {
 RouteStep stepFromJson(Map j) => RouteStep(
       kind: StepKind.values.byName(j['k'] as String),
       line: j['line'] as String?,
+      lineName: j['ln'] as String?,
       variant: j['var'] as String?,
       from: j['from'] as String? ?? '',
       to: j['to'] as String? ?? '',
@@ -217,29 +219,35 @@ TripCardText tripCardText(AppLocalizations l, SavedTrip trip, TripRun run, TripT
   final s = trip.steps[run.leg];
   final exit = run.leg < trip.exits.length ? trip.exits[run.leg] : null;
   String join(Iterable<String?> xs) => xs.whereType<String>().where((x) => x.isNotEmpty).join(' · ');
+  // A Προαστιακός corridor by its name, never its code.
+  final next = trip.steps.skip(run.leg + 1).where((x) => x.kind != StepKind.walk).firstOrNull;
   switch (card) {
-    case TripWalk(:final walkS, :final line, :final busS, :final transfer):
+    case TripWalk(:final walkS, line: final code, :final busS, :final transfer):
+      final line = code == null ? null : tripLine(l, code, next);
       final m = _m(l, walkS);
       final busIn = line == null || busS == null ? null : l.tripCardBusIn(line, _m(l, busS));
       if (s.entry) return (title: _fit(m, l.tripCardEntry), text: join([exit == null ? titleCase(s.from) : l.routeEntryVia(exit), busIn]), chip: m);
       if (s.exit) return (title: _fit(m, l.tripCardExit), text: exit == null ? titleCase(s.from) : l.routeExitVia(exit), chip: m);
-      if (s.change) return (title: _fit(m, l.tripCardChange(s.line ?? line ?? '')), text: join([titleCase(s.from), busIn]), chip: m);
+      if (s.change) return (title: _fit(m, l.tripCardChange(s.line == null ? line ?? '' : tripLine(l, s.line!, s))), text: join([titleCase(s.from), busIn]), chip: m);
       final to = s.to.isEmpty ? null : titleCase(s.to);
       if (transfer && line != null) return (title: _fit(m, l.tripCardChange(line)), text: join([to == null ? null : l.routeWalkTo(to), busIn]), chip: m);
       final full = _fit(m, to == null ? l.routeWalkToDest : l.routeWalkTo(to));
       if (full.length <= _titleMax) return (title: full, text: busIn ?? '', chip: m);
       return (title: _fit(m, to == null ? l.routeWalkToDest : l.tripCardWalkStop), text: join([to, busIn]), chip: m);
-    case TripWait(:final line, :final etaS):
+    case TripWait(line: final code, :final etaS):
+      final line = tripLine(l, code, s);
       final m = _m(l, etaS);
       final toward = s.toward == null ? null : l.tripCardToward(titleCase(headsignTo(s.toward!).to));
       return (title: _fit(m, l.tripWaitFor(line)), text: join([toward, s.from.isEmpty ? null : titleCase(s.from)]), chip: m);
-    case TripMissed(:final line, :final nextS):
+    case TripMissed(line: final code, :final nextS):
+      final line = tripLine(l, code, s);
       return (
         title: nextS == null ? l.tripCardMissed(line) : l.tripCardMissedNext(line, _m(l, nextS)),
         text: s.from.isEmpty ? '' : titleCase(s.from),
         chip: nextS == null ? null : _m(l, nextS),
       );
-    case TripRide(:final line, :final alight, :final etaS):
+    case TripRide(line: final code, :final alight, :final etaS):
+      final line = tripLine(l, code, s);
       final m = _m(l, etaS);
       final off = alight == null || alight.isEmpty ? null : l.tripCardGetOff(titleCase(alight));
       final to = s.toward == null ? null : titleCase(headsignTo(s.toward!).to);
@@ -257,7 +265,7 @@ TripCardText tripCardText(AppLocalizations l, SavedTrip trip, TripRun run, TripT
   final legLine = run.phase == TripPhase.arrived ? null : trip.steps[run.leg].line;
   final title = switch (m) {
     TripMoment.leaveNow => l.tripMomentLeave,
-    TripMoment.busComing => l.tripMomentBus(legLine ?? ''),
+    TripMoment.busComing => l.tripMomentBus(legLine == null ? '' : tripLine(l, legLine, trip.steps[run.leg])),
     TripMoment.getOffNext => l.tripMomentOff,
     TripMoment.transfer => l.tripMomentTransfer,
     TripMoment.missed => l.tripMomentMissed,

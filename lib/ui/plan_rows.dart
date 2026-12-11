@@ -27,20 +27,22 @@ String planClock(int s) {
 Color? _hex(String? s) => s == null || !RegExp(r'^#?[0-9a-fA-F]{6}$').hasMatch(s) ? null : Color(0xFF000000 | int.parse(s.replaceFirst('#', ''), radix: 16));
 
 /// A ride as its badge: a bus as the app's badge; a metro, tram or train with its icon, in the line's colour.
+/// A train's line reads as the rider knows it: a Προαστιακός corridor by its name («Πειραιάς – Αεροδρόμιο»), cut
+/// short with an ellipsis where the row is narrow, never its code.
 Widget planRideChip(BuildContext context, PlanResponse r, PlanLeg l) {
   final t = context.tones;
-  final label = r.lineLabel(l.line ?? '');
   final mode = l.mode ?? r.lineMode(l.line ?? '') ?? 'bus';
-  if (mode == 'bus' || mode == 'trolley') return LineBadge(label);
+  if (mode == 'bus' || mode == 'trolley') return LineBadge(r.lineLabel(l.line ?? ''));
   final bg = _hex(r.lineColor(l.line ?? '')) ?? t.card, fg = _hex(r.lineTextColor(l.line ?? '')) ?? t.ink;
   return Container(
-    constraints: const BoxConstraints(minHeight: 30),
+    // A narrower row takes its own width (the parent's limit wins): the name ends in an ellipsis.
+    constraints: const BoxConstraints(minHeight: 30, maxWidth: 260),
     padding: const EdgeInsets.symmetric(horizontal: 8),
     decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(Ds.rSm)),
     child: Row(mainAxisSize: MainAxisSize.min, children: [
       Icon(mode == 'tram' ? Icons.tram_outlined : mode == 'metro' ? Icons.subway_outlined : Icons.train_outlined, size: 16, color: fg),
       const SizedBox(width: 4),
-      Text(label, style: Ds.badge.copyWith(color: fg)),
+      Flexible(child: Text(r.lineDisplay(l.line ?? ''), maxLines: 1, overflow: TextOverflow.ellipsis, style: Ds.badge.copyWith(color: fg))),
     ]),
   );
 }
@@ -357,7 +359,7 @@ class _PlanTimelineState extends State<PlanTimeline> {
                     SizedBox(
                       height: 22,
                       width: w,
-                      child: CustomPaint(painter: _BarPainter(it: its[i], r: widget.r, t0: t0, t1: t1, ticks: ticks, tones: t, accent: t.accent)),
+                      child: CustomPaint(painter: _BarPainter(it: its[i], r: widget.r, t0: t0, t1: t1, ticks: ticks, tones: t, accent: t.accent, suburban: l.commonSuburban)),
                     ),
                   ]),
                 ),
@@ -417,14 +419,25 @@ List<(double, double)> fitRideSpans(List<(double, double, double)> want, double 
   return out;
 }
 
+/// The name on a ride's bar of the timeline (7C): its line as the rider reads it ([PlanResponse.lineDisplay]); a
+/// Προαστιακός corridor's name that does not [fits] its bar gives way to [short] («Προαστιακός»), never the code.
+String planBarLabel(PlanResponse r, PlanLeg l, String short, bool Function(String) fits) {
+  final mode = l.mode ?? r.lineMode(l.line ?? '') ?? 'bus';
+  if (mode == 'bus' || mode == 'trolley') return r.lineLabel(l.line ?? ''); // as its badge
+  final name = r.lineDisplay(l.line ?? '');
+  return (mode == 'suburban' || mode == 'rail') && !fits(name) ? short : name;
+}
+
 class _BarPainter extends CustomPainter {
-  _BarPainter({required this.it, required this.r, required this.t0, required this.t1, required this.ticks, required this.tones, required this.accent});
+  _BarPainter(
+      {required this.it, required this.r, required this.t0, required this.t1, required this.ticks, required this.tones, required this.accent, required this.suburban});
   final Itinerary it;
   final PlanResponse r;
   final int t0, t1;
   final List<int> ticks;
   final Tones tones;
   final Color accent;
+  final String suburban; // a Προαστιακός bar too short for its corridor's name says this («Προαστιακός»), never the code
 
   static const minRide = 28.0; // a ride's bar is never narrower than this (room permitting): «M2» stays readable
 
@@ -461,13 +474,19 @@ class _BarPainter extends CustomPainter {
         final mode = l.mode ?? r.lineMode(l.line ?? '') ?? 'bus';
         final bus = mode == 'bus' || mode == 'trolley';
         final fg = (bus ? null : _hex(r.lineTextColor(l.line ?? ''))) ?? Colors.white;
-        rides.add((
-          l,
-          TextPainter(
-            text: TextSpan(text: r.lineLabel(l.line ?? ''), style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: fg)),
-            textDirection: TextDirection.ltr,
-          )..layout(),
-        ));
+        TextPainter label(String s) => TextPainter(
+              text: TextSpan(text: s, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: fg)),
+              textDirection: TextDirection.ltr,
+            )..layout();
+        final room = max(minRide, x(l.arriveAt) - x(l.departAt));
+        bool fits(String s) {
+          final p = label(s);
+          final ok = p.width + 8 <= room;
+          p.dispose();
+          return ok;
+        }
+
+        rides.add((l, label(planBarLabel(r, l, suburban, fits))));
       }
       end = max(end, l.arriveAt);
     }
@@ -484,5 +503,5 @@ class _BarPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_BarPainter o) => o.it != it || o.t0 != t0 || o.t1 != t1 || o.tones != tones;
+  bool shouldRepaint(_BarPainter o) => o.it != it || o.t0 != t0 || o.t1 != t1 || o.tones != tones || o.suburban != suburban;
 }
