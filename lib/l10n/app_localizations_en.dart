@@ -2919,6 +2919,35 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get compassN => 'N';
+
+  @override
+  String get compassNE => 'NE';
+
+  @override
+  String get compassE => 'E';
+
+  @override
+  String get compassSE => 'SE';
+
+  @override
+  String get compassS => 'S';
+
+  @override
+  String get compassSW => 'SW';
+
+  @override
+  String get compassW => 'W';
+
+  @override
+  String get compassNW => 'NW';
+
+  @override
+  String mapStopTowards(String dest) {
+    return 'towards $dest';
+  }
+
+  @override
   String get mapNorthUp => 'North up';
 
   @override

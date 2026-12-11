@@ -2917,6 +2917,35 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
+  String get compassN => 'Β';
+
+  @override
+  String get compassNE => 'ΒΑ';
+
+  @override
+  String get compassE => 'Α';
+
+  @override
+  String get compassSE => 'ΝΑ';
+
+  @override
+  String get compassS => 'Ν';
+
+  @override
+  String get compassSW => 'ΝΔ';
+
+  @override
+  String get compassW => 'Δ';
+
+  @override
+  String get compassNW => 'ΒΔ';
+
+  @override
+  String mapStopTowards(String dest) {
+    return 'προς $dest';
+  }
+
+  @override
   String get mapNorthUp => 'Βόρειος πάνω';
 
   @override

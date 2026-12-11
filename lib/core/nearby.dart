@@ -9,6 +9,10 @@ class NearbyStop {
   final double lat, lon, distM;
   final List<int> stopIndexes;
   final List<String> lines;
+  /// Where the stop is from the searched point, degrees clockwise from north; null when the point is at the stop.
+  final double? bearingDeg;
+  /// Where the buses from this stop go: up to two terminus names (as OASA writes them), most lines first.
+  final List<String> towards;
   const NearbyStop({
     required this.name,
     required this.lat,
@@ -16,8 +20,28 @@ class NearbyStop {
     required this.distM,
     required this.stopIndexes,
     required this.lines,
+    this.bearingDeg,
+    this.towards = const [],
   });
 }
+
+/// Closer than this, an arrow from the point to the stop says nothing: the user is at the stop.
+const atStopM = 10.0;
+
+/// The bearing from [from] to [to], or null when they are less than [atStopM] apart.
+double? bearingOrNull(Pt from, Pt to, double m) => m < atStopM ? null : bearingDeg(from, to);
+
+/// The 8-point compass name of a bearing: Β, ΒΑ, Α … in Greek, N, NE, E … in English.
+String compassLabel(double deg, AppLocalizations l) => switch (((deg % 360 + 360) % 360 + 22.5) ~/ 45 % 8) {
+      0 => l.compassN,
+      1 => l.compassNE,
+      2 => l.compassE,
+      3 => l.compassSE,
+      4 => l.compassS,
+      5 => l.compassSW,
+      6 => l.compassW,
+      _ => l.compassNW,
+    };
 
 const _mergeM = 150.0;
 
@@ -123,8 +147,83 @@ List<NearbyStop> nearbyStops(TripIndex ix, Pt p, {double radiusM = 600, int max 
         distM: g.dist,
         stopIndexes: g.members,
         lines: sortLines({for (final k in g.members) ...perStop[k]}),
+        bearingDeg: bearingOrNull(p, (ix.s[g.seed].$2, ix.s[g.seed].$3), g.dist),
+        towards: _towardsOf(ix, g.members),
       ),
   ];
+}
+
+// The names a group of stops heads to: the backend's (trips.json `d`, as the stop card and the web show)
+// when it has them, else from the line variants (stopDirections).
+List<String> _towardsOf(TripIndex ix, List<int> members, {int max = 2}) {
+  final out = <String>[];
+  final seen = <String>{};
+  for (final k in members) {
+    for (final n in towardOf(ix, k)?.names ?? const <String>[]) {
+      if (out.length < max && seen.add(fold(n))) out.add(n);
+    }
+  }
+  return out.isNotEmpty ? out : stopDirections(ix, members, max: max);
+}
+
+// Per stop, the termini of the variants that leave it: folded name -> (name, lines, variants).
+typedef _End = ({String name, Set<String> lines, int runs});
+
+List<Map<String, _End>> _endsOf(TripIndex ix) {
+  final meta = _metaOf(ix);
+  final cached = meta.ends;
+  if (cached != null) return cached;
+  final n = ix.s.length;
+  final ends = [for (var i = 0; i < n; i++) <String, _End>{}];
+  for (final e in ix.l.entries) {
+    for (final seq in e.value.values) {
+      if (seq.length < 2) continue;
+      final last = seq.last;
+      if (last < 0 || last >= n) continue;
+      final name = ix.s[last].$1;
+      final key = meta.folded[last];
+      final done = <int>{};
+      for (var p = 0; p < seq.length - 1; p++) {
+        final k = seq[p];
+        if (k < 0 || k >= n || !done.add(k) || meta.folded[k] == key) continue; // a stop of the terminus's name: no direction
+        final m = ends[k];
+        final o = m[key];
+        if (o == null) {
+          m[key] = (name: name, lines: {e.key}, runs: 1);
+        } else {
+          o.lines.add(e.key);
+          m[key] = (name: o.name, lines: o.lines, runs: o.runs + 1);
+        }
+      }
+    }
+  }
+  return meta.ends = ends;
+}
+
+/// Where the buses leaving the stops [stopIndexes] go: the last stop of each variant that passes them (a variant
+/// that ends there leaves nobody), one entry per name (accents and case aside), the terminus named as the stop
+/// itself left out, ranked by how many lines go there, then by variants. At most [max] names, as in ix.s.
+List<String> stopDirections(TripIndex ix, List<int> stopIndexes, {int max = 2}) {
+  final ends = _endsOf(ix);
+  final merged = <String, _End>{};
+  for (final k in stopIndexes) {
+    if (k < 0 || k >= ends.length) continue;
+    for (final e in ends[k].entries) {
+      final o = merged[e.key];
+      merged[e.key] = o == null
+          ? (name: e.value.name, lines: {...e.value.lines}, runs: e.value.runs)
+          : (name: o.name, lines: o.lines..addAll(e.value.lines), runs: o.runs + e.value.runs);
+    }
+  }
+  final ranked = merged.values.toList();
+  // List.sort is not stable: the first-met order breaks ties.
+  final order = {for (final (i, e) in ranked.indexed) e.name: i};
+  ranked.sort((a, b) => a.lines.length != b.lines.length
+      ? b.lines.length.compareTo(a.lines.length)
+      : a.runs != b.runs
+          ? b.runs.compareTo(a.runs)
+          : order[a.name]!.compareTo(order[b.name]!));
+  return [for (final e in ranked.take(max)) e.name];
 }
 
 final _foldCache = <String, String>{};
@@ -273,6 +372,7 @@ class _StopMeta {
   final List<String> folded;
   final Map<int, Set<int>> adj;
   final Map<int, List<(String, int, int)>> passes;
+  List<Map<String, _End>>? ends; // built on first use (stopDirections)
   _StopMeta(this.byName, this.folded, this.adj, this.passes);
 }
 
@@ -325,19 +425,13 @@ List<String> linesAt(TripIndex ix, String name, double lat, double lon) {
 
 Pt _at(TripIndex ix, int k) => (ix.s[k].$2, ix.s[k].$3);
 
-// Degrees clockwise from north. marker.dart has this, but nearby -> marker -> models -> nearby is a cycle.
-double _bearing(Pt a, Pt b) {
-  final dx = (b.$2 - a.$2) * cos(a.$1 * pi / 180), dy = b.$1 - a.$1;
-  return (atan2(dx, dy) * 180 / pi + 360) % 360;
-}
-
 double _angleDiff(double a, double b) => ((a - b + 540) % 360 - 180).abs();
 
 // Which way each line runs at stop [k]: per line, the bearing from the stop before to the stop after, per pass.
 Map<String, List<double>> _headingsAt(TripIndex ix, int k) {
   final out = <String, List<double>>{};
   for (final (line, a, b) in _metaOf(ix).passes[k] ?? const <(String, int, int)>[]) {
-    (out[line] ??= <double>[]).add(_bearing(_at(ix, a), _at(ix, b)));
+    (out[line] ??= <double>[]).add(bearingDeg(_at(ix, a), _at(ix, b)));
   }
   return out;
 }

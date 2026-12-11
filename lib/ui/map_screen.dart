@@ -167,6 +167,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   final _bearing = ValueNotifier<double>(0); // the map's rotation, degrees; a needle shows when it is not north-up
   bool _located = false; // the first position request has answered (with a place or without)
   List<Station> _metroSt = const [], _railSt = const []; // for the nearest stops
+  Map<String, String> _corridorNames = const {}; // a suburban corridor's id → «Πειραιάς – Αεροδρόμιο»
   TripIndex? _ix;
   String? _styleFor;
   final _sheet = DraggableScrollableController();
@@ -748,7 +749,12 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       },
       'rail': () async {
         final sub = await api.suburban();
-        if (mounted) setState(() => _railSt = suburbanStations(sub));
+        if (mounted) {
+          setState(() {
+            _railSt = suburbanStations(sub);
+            _corridorNames = {for (final c in sub.corridors.values) c.id: c.name};
+          });
+        }
         await m.setGeoJsonSource('rail', railGeo(sub, name: titleCase));
       },
       'stops': () async {
@@ -1439,7 +1445,14 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                     BusSel(:final line, :final vehicleId, :final stop) =>
                       VehiclePanel(key: ValueKey('$line|$vehicleId'), line: line, vehicleId: vehicleId, stop: stop, scroll: scroll),
                     LineSel(:final line, :final variants, :final stop) => LinePanel(key: ValueKey(line), line: line, variants: variants, from: stop, scroll: scroll),
-                    PlaceSel(:final name, :final at) => _PlacePanel(name: name, at: at, me: _me, ix: _ix, scroll: scroll),
+                    PlaceSel(:final name, :final at) => _PlacePanel(
+                        name: name,
+                        at: at,
+                        me: _me,
+                        ix: _ix,
+                        stations: d.store.city.rail ? [..._metroSt, ..._railSt] : const <Station>[],
+                        corridorNames: _corridorNames,
+                        scroll: scroll),
                     StationSel() => StationPanel(key: ObjectKey(sel), sel: sel, ix: _ix, scroll: scroll),
                     MuniSel(:final card) => MuniPanel(key: ValueKey(card.id), card: card, scroll: scroll),
                     MuniStopSel(:final id, :final stop) => MuniStopPanel(key: ValueKey('ms|$id'), id: id, stop: stop, scroll: scroll),
@@ -1844,7 +1857,28 @@ class _StopGroup extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(titleCase(p.name), maxLines: 1, overflow: TextOverflow.ellipsis, style: Ds.title),
                 const SizedBox(height: 2),
-                Text([kindLabel(p.kind), if (p.distM >= 0) distLabel(p.distM)].join(' · '), style: Ds.meta.copyWith(color: t.muted)),
+                // Kind, then the way to it: an arrow (north up), the distance and the compass point.
+                Text.rich(
+                  TextSpan(children: [
+                    TextSpan(text: kindLabel(p.kind)),
+                    if (p.distM >= 0) ...[
+                      const TextSpan(text: ' · '),
+                      if (p.bearingDeg case final b?) ...[
+                        WidgetSpan(alignment: PlaceholderAlignment.middle, child: WayArrow(b, size: 14, color: t.muted)),
+                        const TextSpan(text: ' '),
+                      ],
+                      TextSpan(text: distLabel(p.distM)),
+                      if (p.bearingDeg case final b?) TextSpan(text: ' ${compassLabel(b, context.l10n)}'),
+                    ],
+                  ]),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Ds.meta.copyWith(color: t.muted),
+                ),
+                if (p.kind == NearKind.bus && p.towards.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  TowardsLine(p.towards, style: Ds.meta.copyWith(color: t.muted)),
+                ],
               ]),
             ),
             const SizedBox(width: 8),
@@ -1881,6 +1915,40 @@ class _StopGroup extends StatelessWidget {
       decoration: Ds.card(t),
       clipBehavior: Clip.antiAlias,
       child: Material(type: MaterialType.transparency, child: body),
+    );
+  }
+}
+
+// The way to a place, north up: a navigation arrow turned to [deg] (clockwise from north). The compass
+// point next to it says the same in words, so the arrow itself is left out of the semantics.
+class WayArrow extends StatelessWidget {
+  const WayArrow(this.deg, {super.key, this.size = 14, this.color});
+  final double deg, size;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+        child: Transform.rotate(angle: deg * pi / 180, child: Icon(Icons.navigation_rounded, size: size, color: color)),
+      );
+}
+
+// Where the buses of a nearby stop go: «→ προς Σύνταγμα, Γλυφάδα», one line, cut with an ellipsis.
+class TowardsLine extends StatelessWidget {
+  const TowardsLine(this.towards, {super.key, required this.style});
+  final List<String> towards;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = context.l10n.mapStopTowards(towards.map(titleCase).join(', '));
+    return Semantics(
+      label: text,
+      excludeSemantics: true,
+      child: Row(children: [
+        Icon(Icons.arrow_forward_rounded, size: (style.fontSize ?? 13) + 1, color: style.color),
+        const SizedBox(width: 3),
+        Expanded(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style)),
+      ]),
     );
   }
 }
@@ -2112,13 +2180,17 @@ class _StationNextState extends State<_StationNext> {
   }
 }
 
-// A place or an address from the search: default «Διαδρομή προς εδώ» CTA and the stops around it, nearest first.
+// A place or an address from the search: default «Διαδρομή προς εδώ» CTA and the stops and stations around
+// it (bus, metro, tram, suburban), nearest first.
 class _PlacePanel extends StatelessWidget {
-  const _PlacePanel({required this.name, required this.at, required this.me, required this.ix, required this.scroll});
+  const _PlacePanel(
+      {required this.name, required this.at, required this.me, required this.ix, required this.stations, required this.corridorNames, required this.scroll});
   final String name;
   final Pt at;
   final Pt? me;
   final TripIndex? ix;
+  final List<Station> stations;
+  final Map<String, String> corridorNames;
   final ScrollController scroll;
 
   @override
@@ -2126,7 +2198,7 @@ class _PlacePanel extends StatelessWidget {
     final d = Deps.of(context);
     final t = context.tones;
     final tx = context.l10n;
-    final stops = ix == null ? const <NearbyStop>[] : nearbyStops(ix!, at, radiusM: 600, max: 6);
+    final near = nearbyForPlace(ix, stations, at);
     return ListView(controller: scroll, padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
       const SheetHandle(),
       Row(children: [
@@ -2161,17 +2233,73 @@ class _PlacePanel extends StatelessWidget {
       const SizedBox(height: 14),
       Text(tx.mapStopsNear, style: TextStyle(fontSize: 13, color: t.muted, fontWeight: FontWeight.w600)),
       const SizedBox(height: 4),
-      if (stops.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(tx.mapNoStopWithin600, style: TextStyle(color: t.muted))),
-      for (final s in stops)
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.directions_bus_outlined),
-          title: Text(titleCase(s.name)),
-          subtitle: Text(tx.mapStopDistLines(s.distM.round(), s.lines.take(8).join(', ')), maxLines: 1, overflow: TextOverflow.ellipsis),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => mapSel.value = StopSel(StopRef(name: s.name, lat: s.lat, lon: s.lon, lines: linesAt(ix!, s.name, s.lat, s.lon))),
-        ),
+      if (near.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(tx.mapNoStopWithin600, style: TextStyle(color: t.muted))),
+      for (final p in near) NearPlaceTile(key: ValueKey('placeStop|${p.kind.name}|${p.name}|${p.lat},${p.lon}'), place: p, ix: ix, corridorNames: corridorNames),
     ]);
+  }
+}
+
+// One row of «Στάσεις κοντά»: the mode's icon, the name, the way from the place (arrow, distance, compass
+// point). A bus stop: its lines, then where its buses go. A station: its kind, then its lines (a suburban
+// station: its corridors by name). A tap opens the stop, or the station's board.
+class NearPlaceTile extends StatelessWidget {
+  const NearPlaceTile({super.key, required this.place, required this.ix, this.corridorNames = const {}});
+  final NearPlace place;
+  final TripIndex? ix;
+  final Map<String, String> corridorNames;
+
+  static IconData iconOf(NearKind k) => switch (k) {
+        NearKind.bus => Icons.directions_bus_outlined,
+        NearKind.metro => Icons.subway_outlined,
+        NearKind.tram => Icons.tram_outlined,
+        NearKind.rail => Icons.train_outlined,
+      };
+
+  void _open() {
+    final p = place;
+    if (p.kind == NearKind.bus) {
+      final all = ix == null ? const <String>[] : linesAt(ix!, p.name, p.lat, p.lon);
+      mapSel.value = StopSel(StopRef(name: p.name, lat: p.lat, lon: p.lon, lines: all.isEmpty ? p.lines : all));
+    } else {
+      mapSel.value = StationSel(p.name, (p.lat, p.lon), lines: p.lines, railId: p.railId);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tones;
+    final tx = context.l10n;
+    final p = place;
+    final bus = p.kind == NearKind.bus;
+    final lines = [for (final l in p.lines) p.kind == NearKind.rail ? corridorNames[l] ?? l : l];
+    final meta = TextStyle(fontSize: 13, color: t.muted);
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(iconOf(p.kind)),
+      title: Text(titleCase(p.name)),
+      // The way from the place (arrow, distance, compass point), then the lines; a bus stop's lines on the
+      // first row and where its buses go under it, a station's kind on the first row and its lines under it.
+      subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text.rich(
+          TextSpan(children: [
+            if (p.bearingDeg case final b?) ...[
+              WidgetSpan(alignment: PlaceholderAlignment.middle, child: WayArrow(b, size: 15, color: t.accent)),
+              const TextSpan(text: ' '),
+            ],
+            TextSpan(text: distLabel(p.distM)),
+            if (p.bearingDeg case final b?) TextSpan(text: ' ${compassLabel(b, tx)}'),
+            if (!bus) TextSpan(text: ' · ${kindLabel(p.kind)}'),
+            if (bus && lines.isNotEmpty) TextSpan(text: ' · ${lines.take(8).join(', ')}'),
+          ]),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        if (bus && p.towards.isNotEmpty) TowardsLine(p.towards, style: meta),
+        if (!bus && lines.isNotEmpty) Text(lines.join(', '), maxLines: 1, overflow: TextOverflow.ellipsis, style: meta),
+      ]),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: _open,
+    );
   }
 }
 

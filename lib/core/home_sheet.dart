@@ -8,13 +8,15 @@ import 'near_home.dart';
 
 /// The near places in the sheet's order: first the nearest bus stop that serves one of [myLines] (else
 /// the nearest bus stop), then the nearest rail station (metro, tram or suburban), then the rest by
-/// distance; at most [max]. A bus stop and a station never merge, even with one name.
-List<NearPlace> homeGroups(List<NearPlace> near, Iterable<String> myLines, {int max = 8}) {
+/// distance; at most [max]. The nearest metro station, tram stop and suburban station within [keepM] stay
+/// even when closer bus stops fill the list. A bus stop and a station never merge, even with one name.
+List<NearPlace> homeGroups(List<NearPlace> near, Iterable<String> myLines, {int max = 8, double keepM = 1000}) {
   final mine = myLines.toSet();
   final bus = near.where((p) => p.kind == NearKind.bus);
   final first = bus.where((p) => p.lines.any(mine.contains)).firstOrNull ?? bus.firstOrNull;
   final rail = near.where((p) => p.kind != NearKind.bus).firstOrNull;
-  return [?first, ?rail, for (final p in near) if (!identical(p, first) && !identical(p, rail)) p].take(max).toList();
+  final keep = nearestStationPerKind(near, withinM: keepM)..addAll([?first, ?rail]);
+  return takeKeeping([?first, ?rail, for (final p in near) if (!identical(p, first) && !identical(p, rail)) p], keep, max);
 }
 
 String kindLabel(NearKind k) => switch (k) {

@@ -32,11 +32,6 @@ double? headingOf(Vehicle v, Pt at) {
   return bearingDeg(pointAt(path, s), pointAt(path, min(len, s + 15)));
 }
 
-double bearingDeg(Pt a, Pt b) {
-  final dx = (b.$2 - a.$2) * cos(a.$1 * pi / 180), dy = b.$1 - a.$1;
-  return (atan2(dx, dy) * 180 / pi + 360) % 360;
-}
-
 /// The map's filters: "Μόνο με πρόσφατη θέση" (≤ 1½′) and "Μόνο στην ώρα τους" (≤ 5′ late).
 bool keptBy(Vehicle v, int nowS, {required bool fresh, required bool onTime}) =>
     (!fresh || nowS - v.positionAt <= staleS) && (!onTime || (v.delayS != null && v.delayS! <= 300));
