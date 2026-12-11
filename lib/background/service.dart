@@ -566,6 +566,7 @@ class RuleTask extends TaskHandler {
   bool _busy = false;
   String? _lastWatcherJson;
   String? _lastLiveCardKey;
+  String? _lastLiveRule; // the rule the live card last showed
   StreamSubscription<Position>? _trip; // iOS, while the user rides: keeps the app running when the phone locks
   Position? _fix; // the trip stream's last fix
   bool _ended = false; // onDestroy ran
@@ -724,6 +725,15 @@ class RuleTask extends TaskHandler {
       final lives = {for (final l in lines) l: ?_lives[l]};
       final offline = lines.any(_offline.contains);
       await _look(p, looking, lives, nowS);
+      // A rule that alerted once and follows its bus: past the stop, lost for 3′ or 20′ after the alert, it
+      // stops as «Σταμάτα» does (the card goes with it).
+      for (final MapEntry(key: id, value: lock) in _watcher.follow(active, _statics, lives, nowS).entries) {
+        final until = lockStopUntilS(active.firstWhere((x) => x.id == id), lock);
+        if (until <= nowS) continue; // left over from a past day: today's run is not stopped
+        await p.setInt('$_stoppedPrefix$id', until);
+        all.removeWhere((x) => x.id == id);
+        active.removeWhere((x) => x.id == id);
+      }
       final found = _watcher.check(active, _statics, lives, nowS);
       final hits = firstHits(found, active);
       for (final h in found) {
@@ -741,9 +751,17 @@ class RuleTask extends TaskHandler {
           notificationDetails: NotificationDetails(android: _hitChannel),
           payload: _openPayload(r, h.vehicleId, _statics[r.lineKey]?.stops[r.stopId], lives[r.lineKey]),
         );
-        // A stop alert without «Για κάθε λεωφορείο»: the first bus only, then it stops as «Σταμάτα» does
-        // (after the notification is out, so a failed one is not lost with the rule).
-        if (endsRule(r, h)) await p.setInt('$_stoppedPrefix${r.id}', stopUntilS(r, now));
+        // A stop alert without «Για κάθε λεωφορείο»: the first bus only (after the notification is out, so a
+        // failed one is not lost with the rule). Without a card it stops now as «Σταμάτα» does; with one, the card
+        // follows that bus to the stop first (follow above ends it).
+        switch (afterHit(r, h)) {
+          case AfterHit.stop:
+            await p.setInt('$_stoppedPrefix${r.id}', stopUntilS(r, now));
+          case AfterHit.lock:
+            _watcher.lock(h, nowS);
+          case AfterHit.keep:
+            break;
+        }
       }
       final watcherJson = jsonEncode(_watcher.toJson());
       if (watcherJson != _lastWatcherJson) {
@@ -758,7 +776,7 @@ class RuleTask extends TaskHandler {
       }
       // iOS: the card is the trip's (a ride first); a stop alert's card would freeze after the lock.
       final cards = active.where((r) => r.live && (!Platform.isIOS || ridesAlong([r]))).toList();
-      await _updateLive(cards, lives, nowS, offline, looking: looking);
+      await _updateLive(cards, lives, nowS, offline, looking: looking, locks: _watcher.locks);
     } finally {
       _busy = false;
       if (_again && !_ended) {
@@ -936,8 +954,9 @@ class RuleTask extends TaskHandler {
 
   // The live card: the nearest bus of the first live rule — "040 · Πανεπιστήμιο σε 3′", "φτάνει 8:56 ·
   // 2 στάσεις · στην ώρα του", and a bar from where it was when the card first showed it. The minutes
-  // round as in the app (`mins`).
-  Future<void> _updateLive(List<Rule> rules, Map<String, LineLive> lives, int nowS, bool offline, {List<Rule> looking = const []}) async {
+  // round as in the app (`mins`). A rule that alerted once ([locks]) shows only the bus that fired it.
+  Future<void> _updateLive(List<Rule> rules, Map<String, LineLive> lives, int nowS, bool offline,
+      {List<Rule> looking = const [], Map<String, HitLock> locks = const {}}) async {
     // iOS: a Live Activity only while the trip stream keeps the app running; otherwise it would freeze
     // on the lock screen once iOS suspends the app (#37).
     if (_ended) return;
@@ -964,11 +983,24 @@ class RuleTask extends TaskHandler {
     var ruleId = rules.first.id;
     for (final r in rules) {
       final st = _statics[r.lineKey], live = lives[r.lineKey];
-      if (st == null || live == null) continue;
-      final arr = arrivalsAt(r.stopId, {r.line: st}, {r.line: live}, nowS)
-          .where((a) => a.variant == r.variant && (r.vehicle == null || a.vehicleId == r.vehicle))
-          .toList();
-      if (arr.isEmpty) continue;
+      final lock = locks[r.id];
+      final arr = st == null || live == null
+          ? const <Arrival>[]
+          : arrivalsAt(r.stopId, {r.line: st}, {r.line: live}, nowS)
+              .where((a) => a.variant == r.variant && (r.vehicle == null || a.vehicleId == r.vehicle))
+              .where((a) => lock == null || a.vehicleId == lock.vehicleId)
+              .toList();
+      if (arr.isEmpty && lock == null) continue;
+      if (arr.isEmpty) {
+        // The bus it alerted for is not listed now (a GPS gap, or at the stop): the card stays on that bus,
+        // never another one and never «no bus yet». A card it shows already stays as it is; else line and stop.
+        if (_lastLiveRule == r.id) return;
+        title = '${r.line} · ${titleCase(r.stopName)}';
+        text = '';
+        ruleId = r.id;
+        open = _openPayload(r, lock!.vehicleId, st?.stops[r.stopId], live);
+        break;
+      }
       final a = arr.first;
       final left = a.stopsLeft;
       final late = (a.delayS ?? 0) >= 90 ? '+${(a.delayS! / 60).round()}′' : l10n.commonOnTime;
@@ -983,7 +1015,7 @@ class RuleTask extends TaskHandler {
       ].join(' · ');
       chip = mins(a.etaS);
       ruleId = r.id;
-      open = _openPayload(r, a.vehicleId, st.stops[r.stopId], live);
+      open = _openPayload(r, a.vehicleId, st?.stops[r.stopId], live);
       if (left != null) {
         final start = _startLeft[a.vehicleId] ??= left + 1;
         progress = (100 * (start - left) / start).round();
@@ -994,6 +1026,7 @@ class RuleTask extends TaskHandler {
     final cardKey = '$title|$text|$sub|$progress|$chip|$ruleId|$open';
     if (cardKey == _lastLiveCardKey) return;
     _lastLiveCardKey = cardKey;
+    _lastLiveRule = ruleId;
     await LiveCard.show(
         id: _serviceId, title: title, text: text, sub: sub, progress: progress, chip: chip, endLabel: l10n.serviceStop, stale: l10n.serviceLiveStale, ruleId: ruleId, open: open);
   }

@@ -233,29 +233,131 @@ class RuleHit {
   });
 }
 
+/// The one alert of a rule without «Για κάθε λεωφορείο» that has a live card: the rule holds on the bus
+/// that fired it ([vehicleId]) so the card follows that bus to the stop, never a later one. [hitAtS]: when
+/// it fired; [seenAtS]: when that bus was last seen still coming (a fresh fix before the stop).
+class HitLock {
+  final String vehicleId;
+  final int hitAtS, seenAtS;
+  const HitLock({required this.vehicleId, required this.hitAtS, required this.seenAtS});
+
+  HitLock seen(int nowS) => HitLock(vehicleId: vehicleId, hitAtS: hitAtS, seenAtS: nowS);
+
+  Map<String, dynamic> toJson() => {'v': vehicleId, 'hit': hitAtS, 'seen': seenAtS};
+  factory HitLock.fromJson(Map<String, dynamic> j) =>
+      HitLock(vehicleId: j['v'] as String, hitAtS: (j['hit'] as num).toInt(), seenAtS: (j['seen'] as num).toInt());
+
+  @override
+  bool operator ==(Object other) =>
+      other is HitLock && other.vehicleId == vehicleId && other.hitAtS == hitAtS && other.seenAtS == seenAtS;
+
+  @override
+  int get hashCode => Object.hash(vehicleId, hitAtS, seenAtS);
+}
+
+/// A locked rule ends this long after its bus was last seen coming (its GPS dropped at the stop)...
+const lostAfterHitS = 180;
+
+/// ...and at the latest this long after its alert (a bus stuck before the stop). The push server (iOS) keeps
+/// the same times.
+const maxPostHitS = 20 * 60;
+
+enum LockStatus {
+  /// A fresh fix of the bus, on the rule's variant, before the stop: the card shows that bus.
+  approaching,
+
+  /// The bus is missing or its fix is old, for less than [lostAfterHitS]: the card waits for it.
+  grace,
+
+  /// Past the stop, on another variant, lost for [lostAfterHitS], or [maxPostHitS] after the alert: the rule
+  /// stops as «Σταμάτα» does.
+  passed,
+}
+
+/// Where the locked bus of [r] stands at [nowS] (pure: the caller keeps [HitLock.seenAtS]).
+LockStatus lockStatus(Rule r, HitLock lock, LineStatic? st, LineLive? live, int nowS) {
+  if (nowS - lock.hitAtS >= maxPostHitS) return LockStatus.passed;
+  final stops = st?.variants[r.variant]?.stops;
+  final v = live?.vehicles.where((v) => v.id == lock.vehicleId).firstOrNull;
+  // A fix of unknown variant says nothing about the run: as a missing bus.
+  if (st != null && stops != null && v != null && v.variant != null && nowS - v.positionAt <= maxFixAgeS) {
+    if (v.variant != r.variant || _pastStop(st, stops, r.stopIndex, v)) return LockStatus.passed;
+    return LockStatus.approaching;
+  }
+  return nowS - lock.seenAtS >= lostAfterHitS ? LockStatus.passed : LockStatus.grace;
+}
+
+/// What a sent hit does to its rule: nothing ([AfterHit.keep]: every bus, a delay alert, a ride), stop it now
+/// ([AfterHit.stop]: no live card), or lock it on its bus ([AfterHit.lock]: the card follows that bus until
+/// [RuleWatcher.follow] says it passed).
+enum AfterHit { keep, stop, lock }
+
+AfterHit afterHit(Rule r, RuleHit h) => !endsRule(r, h) ? AfterHit.keep : (r.live ? AfterHit.lock : AfterHit.stop);
+
 /// Fires once per rule for each run of a bus to the stop. The bus (vehicle id) is the identity, so a
 /// trip id that shows up mid-trip changes nothing; seeing the bus past the stop or on another variant
 /// ends the run, so its next one alerts again. A bus missing from a poll keeps its run.
+/// It also keeps the locks of rules that alerted once and follow their bus ([lock], [follow]).
 class RuleWatcher {
   static const _keepS = 2 * 3600;
   final Map<String, int> _fired; // key -> when fired (s)
+  final Map<String, HitLock> _locks; // rule id -> its bus after its one alert
 
-  RuleWatcher([Map<String, int>? fired]) : _fired = fired ?? {};
+  RuleWatcher([Map<String, int>? fired, Map<String, HitLock>? locks])
+      : _fired = fired ?? {},
+        _locks = locks ?? {};
 
   factory RuleWatcher.fromJson(Map<String, dynamic> j) => RuleWatcher({
         for (final e in (j['fired'] as Map? ?? const {}).entries) e.key as String: (e.value as num).toInt(),
+      }, {
+        for (final e in (j['locks'] as Map? ?? const {}).entries)
+          e.key as String: HitLock.fromJson((e.value as Map).cast<String, dynamic>()),
       });
 
-  Map<String, dynamic> toJson() => {'fired': Map<String, int>.of(_fired)};
+  // No 'locks' key without locks: the snapshot of a watcher without them is as before.
+  Map<String, dynamic> toJson() => {
+        'fired': Map<String, int>.of(_fired),
+        if (_locks.isNotEmpty) 'locks': {for (final e in _locks.entries) e.key: e.value.toJson()},
+      };
+
+  /// Rule id → the bus it follows after its one alert.
+  Map<String, HitLock> get locks => Map.unmodifiable(_locks);
 
   /// A hit that was not sent (firstHits left it out): its bus may still alert later.
   void unfire(RuleHit h) => _fired.remove('${h.late ? 'late|' : ''}${h.ruleId}|${h.vehicleId}');
 
-  /// [rules] are the ones active now (the caller filters).
+  /// [h] was sent and locks its rule ([afterHit]): no more alerts for the rule, the card follows this bus.
+  void lock(RuleHit h, int nowS) => _locks[h.ruleId] = HitLock(vehicleId: h.vehicleId, hitAtS: nowS, seenAtS: nowS);
+
+  /// Moves each lock on to [nowS] and returns the rules whose bus [LockStatus.passed], each with the lock it
+  /// had: the caller stops them ([lockStopUntilS]). Their locks go, and so do the locks of rules not in [rules]
+  /// (deleted, stopped, off, out of their window).
+  Map<String, HitLock> follow(List<Rule> rules, Map<String, LineStatic> statics, Map<String, LineLive> lives, int nowS) {
+    final byId = {for (final r in rules) r.id: r};
+    _locks.removeWhere((id, _) => !byId.containsKey(id));
+    final passed = <String, HitLock>{};
+    for (final id in _locks.keys.toList()) {
+      final r = byId[id]!, lock = _locks[id]!;
+      switch (lockStatus(r, lock, statics[r.lineKey], lives[r.lineKey], nowS)) {
+        case LockStatus.approaching:
+          _locks[id] = lock.seen(nowS);
+        case LockStatus.grace:
+          break;
+        case LockStatus.passed:
+          _locks.remove(id);
+          passed[id] = lock;
+      }
+    }
+    return passed;
+  }
+
+  /// [rules] are the ones active now (the caller filters). A locked rule gives no hit at all: it alerted
+  /// once, its card follows that bus.
   List<RuleHit> check(List<Rule> rules, Map<String, LineStatic> statics, Map<String, LineLive> lives, int nowS) {
     _fired.removeWhere((_, at) => nowS - at > _keepS);
     final hits = <RuleHit>[];
     for (final r in rules) {
+      if (_locks.containsKey(r.id)) continue;
       final st = statics[r.lineKey];
       final stops = st?.variants[r.variant]?.stops;
       if (st == null || stops == null) continue;
@@ -335,8 +437,9 @@ String hitText(RuleHit h, String stop) {
 // as a contradiction; the stops are the surer number).
 int? _etaShown(RuleHit h) => h.etaS != null && (h.etaS! / 60).round() > 0 ? h.etaS : null;
 
-/// True when [h] ends its rule: the first arrival (or "leave now") of a rule without «Για κάθε
-/// λεωφορείο». A delay alert is a warning on the way, and a ride follows one bus anyway.
+/// True when [h] is its rule's one alert: the first arrival (or "leave now") of a rule without «Για κάθε
+/// λεωφορείο». A delay alert is a warning on the way, and a ride follows one bus anyway. No more alerts
+/// come for the rule; [afterHit] says whether it stops now or its card follows the bus first.
 bool endsRule(Rule r, RuleHit h) => !h.late && !r.everyBus && (r.kind == RuleKind.arrive || r.kind == RuleKind.leave);
 
 /// The hits to send: a rule that alerts once keeps only its nearest arrival of this poll (two buses may
@@ -391,6 +494,11 @@ int stopUntilS(Rule r, DateTime utc) {
   if (athensOffsetHours(at) == 3) at = wall.subtract(const Duration(hours: 3));
   return at.millisecondsSinceEpoch ~/ 1000;
 }
+
+/// Until when a locked rule stops once its bus passed: as «Σταμάτα» at the moment of the alert. A weekly rule
+/// stops for the rest of that day, so a lock left over from yesterday (the service stopped at the end of the
+/// window) does not stop today's run.
+int lockStopUntilS(Rule r, HitLock lock) => stopUntilS(r, DateTime.fromMillisecondsSinceEpoch(lock.hitAtS * 1000, isUtc: true));
 
 /// The rule ids of stop entries ("id|untilS") still in force at [nowS].
 Set<String> stoppedIds(Iterable<String> entries, int nowS) => {

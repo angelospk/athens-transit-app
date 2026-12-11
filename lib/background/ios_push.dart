@@ -5,6 +5,10 @@
 // notification (its "open" object is what a tap opens, as parseOpen reads it) and updates the Live Activity.
 // Deleting, stopping or turning off the rule, and «Διαγραφή όλων», delete it there.
 //
+// A stop alert without «Για κάθε λεωφορείο» (everyBus false) alerts once on the server too: it locks on that
+// bus, its Live Activity follows it to the stop (at most 3′ lost, 20′ in all), then the server ends the alert
+// (rules.dart HitLock is the phone's copy, for Android). A one-off's end goes as `until`.
+//
 // What the phone registered stays in the preferences: rule id → the server's id, until when, and what was
 // sent. AlertService.sync reconciles: new and changed rules are sent, the gone ones deleted, the rest stay.
 
@@ -181,7 +185,10 @@ class PushAlerts {
       if (p == null) continue; // not in the city's index (yet): the next sync tries again
       final dev = _token ??= await device.register();
       if (dev == null) return; // no permission or no token: nothing can come by push
-      final refuseKey = [p, r.city, dev.token, dev.env].join('|');
+      // The server's lifecycle (one alert, then the card follows that bus; or every bus) and the one-off's end
+      // are not in the payload: a change to them is a change of the alert.
+      final shape = '${r.everyBus}|${r.untilS ?? ''}';
+      final refuseKey = [p, r.city, dev.token, dev.env, shape].join('|');
       if (_refused[r.id] == refuseKey) continue; // server already rejected this exact payload (#66)
       // A Live Activity while the alert watches now, once per window (a weekly rule's next one needs a new one).
       var la = rec?.la, laAt = rec?.laAt;
@@ -195,11 +202,13 @@ class PushAlerts {
       }
       final l = lang == 'el' ? 'el' : 'en'; // the push server knows only el and en
       var currentP = p;
-      var sent = [currentP, r.city, l, dev.token, dev.env, la ?? ''].join('|');
+      var sent = [currentP, r.city, l, dev.token, dev.env, la ?? '', shape].join('|');
       if (rec != null && rec.sent == sent && !rec.expired(nowS)) continue;
       var res = await _post({
         'p': currentP,
         'city': r.city,
+        'everyBus': r.everyBus,
+        'until': ?r.untilS,
         'apns': {'token': dev.token, 'env': dev.env, 'la': ?la, 'lang': l},
       });
       // #66: stale-while-revalidate trips.json can encode an old index version on the first open;
@@ -208,10 +217,12 @@ class PushAlerts {
         final p2 = await _payload(r, fresh: true);
         if (p2 != null && p2 != currentP) {
           currentP = p2;
-          sent = [currentP, r.city, l, dev.token, dev.env, la ?? ''].join('|');
+          sent = [currentP, r.city, l, dev.token, dev.env, la ?? '', shape].join('|');
           res = await _post({
             'p': currentP,
             'city': r.city,
+            'everyBus': r.everyBus,
+            'until': ?r.untilS,
             'apns': {'token': dev.token, 'env': dev.env, 'la': ?la, 'lang': l},
           });
         }
@@ -220,7 +231,7 @@ class PushAlerts {
       if (got == null) {
         // #66: end any Live Activity we just started so the lock screen never shows a dead card.
         if (startedLa) await device.endActivity(r.id);
-        if (res.permanent) _refused[r.id] = [currentP, r.city, dev.token, dev.env].join('|');
+        if (res.permanent) _refused[r.id] = [currentP, r.city, dev.token, dev.env, shape].join('|');
         continue; // transient errors are retried on the next sync; permanent ones wait for payload/index to change
       }
       _refused.remove(r.id);

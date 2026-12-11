@@ -21,7 +21,7 @@ final ix = TripIndex(v: '2026-07-08', s: [for (var k = 0; k < 10; k++) ('S$k', 3
 final now = DateTime.utc(2026, 12, 7, 7, 40); // Monday 09:40 Athens
 final nowS = now.millisecondsSinceEpoch ~/ 1000;
 
-Rule stopRule(String id, {int n = 3, bool enabled = true, RuleKind kind = RuleKind.arrive, int? untilS, int days = 0, int start = 0, int end = 0, String city = 'athens', bool live = true}) => Rule(
+Rule stopRule(String id, {int n = 3, bool enabled = true, RuleKind kind = RuleKind.arrive, int? untilS, int days = 0, int start = 0, int end = 0, String city = 'athens', bool live = true, bool everyBus = false}) => Rule(
       id: id,
       line: '622',
       variant: '5433',
@@ -38,6 +38,7 @@ Rule stopRule(String id, {int n = 3, bool enabled = true, RuleKind kind = RuleKi
       kind: kind,
       city: city,
       live: live,
+      everyBus: everyBus,
     );
 
 class FakeDevice implements PushDevice {
@@ -109,6 +110,8 @@ void main() {
       {
         'p': encodeRule(ix, r),
         'city': 'athens',
+        'everyBus': false,
+        'until': nowS + 5400,
         'apns': {'token': 'abcd01', 'env': 'sandbox', 'la': 'la01', 'lang': 'en'},
       }
     ]);
@@ -119,6 +122,57 @@ void main() {
     expect(server.posts, hasLength(1));
     expect(device.started, ['a']);
     expect(server.deletes, isEmpty);
+  });
+
+  test('the server knows the lifecycle: everyBus always, until only for a one-off', () async {
+    await push.sync([stopRule('a', everyBus: true, untilS: nowS + 600), stopRule('w', days: 0x1F, start: 420, end: 480)], now: now);
+    expect(server.posts[0]['everyBus'], isTrue);
+    expect(server.posts[0]['until'], nowS + 600);
+    expect(server.posts[1]['everyBus'], isFalse);
+    expect(server.posts[1].containsKey('until'), isFalse);
+  });
+
+  test('«Για κάθε λεωφορείο» turned on or off, or a new end: sent again, the old alert deleted', () async {
+    await push.sync([stopRule('a')], now: now);
+    await push.sync([stopRule('a', everyBus: true)], now: now);
+    expect(server.posts, hasLength(2));
+    expect(server.posts.last['everyBus'], isTrue);
+    expect(server.deletes, ['remote1']);
+    await push.sync([stopRule('a')], now: now);
+    expect(server.posts, hasLength(3));
+    expect(server.posts.last['everyBus'], isFalse);
+    expect(server.deletes, ['remote1', 'remote2']);
+    await push.sync([stopRule('a', untilS: nowS + 7200)], now: now);
+    expect(server.posts, hasLength(4));
+    expect(server.posts.last['until'], nowS + 7200);
+    expect(server.deletes, ['remote1', 'remote2', 'remote3']);
+    expect(push.registered, {'a'});
+    expect(device.started, ['a'], reason: 'one Live Activity for the window');
+  });
+
+  test('a once alert the server ended after its bus is not sent again when the app opens', () async {
+    final r = stopRule('a');
+    await push.sync([r], now: now);
+    // The bus came and went; the server ended the alert and its Live Activity. The app opens later, twice.
+    for (final m in [25, 40]) {
+      await push.sync([r], now: now.add(Duration(minutes: m)));
+    }
+    expect(server.posts, hasLength(1));
+    expect(server.deletes, isEmpty);
+    expect(device.started, ['a'], reason: 'no second Live Activity within its 8 h');
+  });
+
+  test('a refused alert is tried again once «Για κάθε λεωφορείο» changes', () async {
+    server.postStatus = 400;
+    server.postError = 'bad';
+    await push.sync([stopRule('a')], now: now);
+    await push.sync([stopRule('a')], now: now);
+    expect(server.posts, hasLength(1));
+    server.postStatus = 201;
+    server.postError = '';
+    await push.sync([stopRule('a', everyBus: true)], now: now);
+    expect(server.posts, hasLength(2));
+    expect(push.registered, {'a'});
   });
 
   test('a changed rule is sent again, then the old one deleted', () async {
