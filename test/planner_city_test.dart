@@ -35,13 +35,13 @@ Future<void> _planner(WidgetTester tester, City city) async {
 }
 
 void main() {
-  // The app's metro data (metro.json) is Athens' only: in Thessaloniki no «Με μετρό» chip and no copy
+  // The app's metro data (metro.json) is Athens' only: in Thessaloniki no «Μετρό, τραμ, προαστιακός» chip and no copy
   // that sends the rider to the metro.
-  testWidgets('«Με μετρό» only in a city with a metro', (tester) async {
+  testWidgets('«Μετρό, τραμ, προαστιακός» only in a city with a metro', (tester) async {
     await _planner(tester, City.athens);
-    expect(find.text('Με μετρό'), findsOneWidget);
+    expect(find.text('Μετρό, τραμ, προαστιακός'), findsOneWidget);
     await _planner(tester, City.thessaloniki);
-    expect(find.text('Με μετρό'), findsNothing);
+    expect(find.text('Μετρό, τραμ, προαστιακός'), findsNothing);
     expect(find.textContaining('μετρό'), findsNothing);
   });
 }

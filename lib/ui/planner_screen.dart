@@ -1,7 +1,8 @@
 // The middle tab · Διαδρομή: from here (or a picked place) to a stop, area, shop or address. The
 // planner (core/tp.dart, the web's planner) finds the bus lines with no change or one; each result
 // shows walking, riding and, when leaving now, the next bus live at the stop to board, so "leave in N′"
-// is real. With "Με μετρό" a metro or tram line between the two ends comes first. Above them all,
+// is real. With «Μετρό, τραμ, προαστιακός» a metro, tram or Προαστιακός line between the two ends comes first
+// (also offline: the estimates need no network). Above them all,
 // «Επόμενες διαδρομές»: the backend's planner (core/plan.dart, /v2/plan, as the web) with up to three
 // timed trips of any mode and up to three changes; a result opens as the others do. When they come, the
 // metro estimates go and the bus lines follow as «Γραμμές κοντά, χωρίς ώρες» (as the web). A result opens the
@@ -19,6 +20,7 @@ import '../core/models.dart';
 import '../core/nearby.dart';
 import '../core/plan.dart';
 import '../core/plan_retry.dart';
+import '../core/rail.dart' show Suburban;
 import '../core/route_steps.dart';
 import '../core/trip.dart' as tp;
 import '../core/athens_time.dart';
@@ -55,6 +57,8 @@ class _PlannerScreenState extends State<PlannerScreen> {
   TripIndex? _ix;
   Set<String>? _known;
   List<tp.MetroStation> _stations = [];
+  Suburban? _sub; // the Προαστιακός stations (assets/suburban.json), Athens only
+  List<tp.MetroStation> _railSt = []; // the same as the offline planner takes them
 
   Timer? _tick; // «Now»: the timed trips leave; a rebuild each minute drops the gone ones and re-asks
 
@@ -140,6 +144,17 @@ class _PlannerScreenState extends State<PlannerScreen> {
       } catch (_) {
         /* no metro suggestion */
       }
+      try {
+        final sub = await api.suburban();
+        if (mounted) {
+          setState(() {
+            _sub = sub;
+            _railSt = tp.railStations(sub);
+          });
+        }
+      } catch (_) {
+        /* no suburban suggestion */
+      }
     }
     if (mounted && _from == null) _here();
   }
@@ -161,7 +176,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
       isScrollControlled: true,
       useSafeArea: true, // with the keyboard up the sheet reached under the status bar and the island
       showDragHandle: true,
-      builder: (_) => _PlacePicker(ix: _ix, stations: _stations, from: from),
+      builder: (_) => _PlacePicker(ix: _ix, stations: _stations, sub: _sub, from: from),
     );
     if (got == null || !mounted) return;
     setState(() => from ? _from = got : _to = got);
@@ -258,7 +273,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
   // It stays with no timed trips (offline, another city, a failed request).
   Widget _metroChip(TripIndex? ix, _End? from, _End? to) {
     final chip = FilterChip(
-      avatar: const Icon(Icons.subway_outlined, size: 18),
+      avatar: const Icon(Icons.train_outlined, size: 18),
       label: Text(context.l10n.plannerWithMetro),
       selected: _metro,
       showCheckmark: false,
@@ -416,22 +431,28 @@ class _PlannerScreenState extends State<PlannerScreen> {
   late _Plan _plan;
 
   _Plan _planFor(TripIndex ix, _End from, _End to) {
-    final key = (ix, from, to, _metro, _known, _stations);
+    final key = (ix, from, to, _metro, _known, _stations, _railSt);
     if (key == _planKey) return _plan;
     final direct = tp.findTrips(ix, from.pts, to.pts, tp.walkM, _known).take(5).toList();
     final changes = direct.length >= 3 ? const <tp.TripTransfer>[] : tp.findTransfers(ix, from.pts, to.pts, tp.walkM, _known);
     final metro = _metro && _stations.isNotEmpty ? tp.metroDirect(_stations, from.pts, to.pts, 900) : null;
     final combo = _metro && metro == null && _stations.isNotEmpty ? tp.busMetro(ix, _stations, from.pts, to.pts, known: _known) : null;
+    final sub = _sub;
+    final rail = _metro && sub != null ? tp.suburbanDirect(sub, from.pts, to.pts, 900) : null;
+    // A bus and the train only where neither the metro nor a train alone goes.
+    final railCombo = _metro && sub != null && rail == null && metro == null && combo == null
+        ? tp.busSuburban(ix, sub, from.pts, to.pts, known: _known)
+        : null;
     _planKey = key;
-    return _plan = (direct: direct, changes: changes, metro: metro, combo: combo);
+    return _plan = (direct: direct, changes: changes, metro: metro, combo: combo, rail: rail, railCombo: railCombo);
   }
 
   List<Widget> _results(Tones t, TripIndex ix, _End from, _End to) {
-    final (:direct, :changes, :metro, :combo) = _planFor(ix, from, to);
+    final (:direct, :changes, :metro, :combo, :rail, :railCombo) = _planFor(ix, from, to);
     final now = _at == null;
     return [
       _timedTrips(t, ix, from, to, (timed) {
-        if (direct.isEmpty && changes.isEmpty && (timed || (metro == null && combo == null))) {
+        if (direct.isEmpty && changes.isEmpty && (timed || (metro == null && combo == null && rail == null && railCombo == null))) {
           return [
             if (!timed)
               Padding(
@@ -442,7 +463,9 @@ class _PlannerScreenState extends State<PlannerScreen> {
         }
         return [
           if (!timed && metro != null) _metroCard(t, metro),
+          if (!timed && rail != null) _metroCard(t, rail, suburban: true),
           if (!timed && combo != null) _comboCard(t, ix, combo),
+          if (!timed && railCombo != null) _comboCard(t, ix, railCombo, suburban: true),
           if (direct.isNotEmpty || timed) _head(t, timed ? context.l10n.plannerNoTimes : context.l10n.plannerDirect),
           for (final r in direct)
             _DirectCard(
@@ -475,18 +498,25 @@ class _PlannerScreenState extends State<PlannerScreen> {
     ),
   );
 
-  Widget _metroCard(Tones t, ({String line, String from, String to, double walk}) m) => Card(
+  // A metro, tram or (with [suburban]) Προαστιακός line between the two ends, as the timetable estimates it.
+  Widget _metroCard(Tones t, ({String line, String from, String to, double walk}) m, {bool suburban = false}) => Card(
+    key: suburban ? const ValueKey('plannerRailCard') : null,
     elevation: 0,
     color: t.surface,
     margin: const EdgeInsets.only(top: 8),
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
     child: ListTile(
-      leading: Icon(m.line.startsWith('T') ? Icons.tram_outlined : Icons.subway_outlined),
-      title: Text('${m.line.startsWith('T') ? context.l10n.commonTram : context.l10n.commonMetro} ${m.line}: ${titleCase(m.from)} → ${titleCase(m.to)}'),
-      subtitle: Text(context.l10n.plannerMetroWalk(walkMinutes(m.walk))),
-      onTap: () => _open(metroSteps(_stations, m, from: _from!.pts, to: _to!.pts)),
+      leading: Icon(suburban ? Icons.train_outlined : m.line.startsWith('T') ? Icons.tram_outlined : Icons.subway_outlined),
+      title: Text('${_railName(m.line, suburban)}: ${titleCase(m.from)} → ${titleCase(m.to)}'),
+      subtitle: Text(suburban ? context.l10n.plannerRailWalk(walkMinutes(m.walk)) : context.l10n.plannerMetroWalk(walkMinutes(m.walk))),
+      onTap: () => _open(metroSteps(suburban ? _railSt : _stations, m, from: _from!.pts, to: _to!.pts, suburban: suburban)),
     ),
   );
+
+  // «Μετρό M2», «Τραμ T6», «Προαστιακός Πειραιάς – Αεροδρόμιο» (a corridor by its name).
+  String _railName(String line, bool suburban) => suburban
+      ? '${context.l10n.commonSuburban} ${_sub?.corridors[line]?.name ?? line}'
+      : '${line.startsWith('T') ? context.l10n.commonTram : context.l10n.commonMetro} $line';
 
   void _open(List<RouteStep> steps) {
     final ix = _ix, from = _from, to = _to;
@@ -494,11 +524,13 @@ class _PlannerScreenState extends State<PlannerScreen> {
     openRoute(context, ix: ix, steps: steps, from: from, to: to, live: _at == null, stations: _stations);
   }
 
-  // A bus and the metro: the bus leg as on the other cards, then (or before it) the metro.
-  Widget _comboCard(Tones t, TripIndex ix, _Combo c) {
+  // A bus and the metro (or with [suburban] the Προαστιακός): the bus leg as on the other cards, then (or before
+  // it) the train.
+  Widget _comboCard(Tones t, TripIndex ix, _Combo c, {bool suburban = false}) {
     final v = c.bus.variants.first;
     final board = ix.s[v.from];
-    final metro = '${c.metroLine.startsWith('T') ? context.l10n.commonTram : context.l10n.commonMetro} ${c.metroLine}: ${titleCase(c.station)} → ${titleCase(c.metroTo)}';
+    final metro = '${_railName(c.metroLine, suburban)}: ${titleCase(c.station)} → ${titleCase(c.metroTo)}';
+    final train = suburban ? Icons.train_outlined : Icons.subway_outlined;
     final bus = '${c.bus.line}: ${titleCase(board.$1)} → ${titleCase(ix.s[v.to].$1)}';
     return Card(
       elevation: 0,
@@ -507,21 +539,21 @@ class _PlannerScreenState extends State<PlannerScreen> {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
-        onTap: () => _open(comboSteps(ix, _stations, c, from: _from!.pts, to: _to!.pts)),
+        onTap: () => _open(comboSteps(ix, suburban ? _railSt : _stations, c, from: _from!.pts, to: _to!.pts, suburban: suburban)),
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              Icon(c.busFirst ? Icons.directions_bus_outlined : Icons.subway_outlined, size: 20, color: t.muted),
+              Icon(c.busFirst ? Icons.directions_bus_outlined : train, size: 20, color: t.muted),
               Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: Icon(Icons.arrow_forward, size: 16, color: t.muted)),
-              Icon(c.busFirst ? Icons.subway_outlined : Icons.directions_bus_outlined, size: 20, color: t.muted),
+              Icon(c.busFirst ? train : Icons.directions_bus_outlined, size: 20, color: t.muted),
               const Spacer(),
               Text('~${c.min.round()}′', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
             ]),
             const SizedBox(height: 6),
             Text(c.busFirst ? bus : metro, style: const TextStyle(fontSize: 15)),
             Text(c.busFirst ? metro : bus, style: const TextStyle(fontSize: 15)),
-            Text(context.l10n.plannerMetroWait, style: TextStyle(fontSize: 12, color: t.muted)),
+            Text(suburban ? context.l10n.plannerRailWait(suburbanWaitMin) : context.l10n.plannerMetroWait, style: TextStyle(fontSize: 12, color: t.muted)),
           ]),
         ),
       ),
@@ -770,9 +802,10 @@ Future<SavedPlace?> askPlace(BuildContext context, String name) async {
 String get _nearMe => l10n.plannerNearMeApprox;
 
 class _PlacePicker extends StatefulWidget {
-  const _PlacePicker({required this.ix, required this.stations, required this.from, this.home = false, this.name = homeName});
+  const _PlacePicker({required this.ix, required this.stations, this.sub, required this.from, this.home = false, this.name = homeName});
   final TripIndex? ix;
   final List<tp.MetroStation> stations;
+  final Suburban? sub; // the Προαστιακός stations, Athens only
   final bool from;
   final bool home; // a place of «Μέρη»: an area is enough; the position is snapped, not exact
   final String name; // which place
@@ -792,7 +825,7 @@ class _PlacePickerState extends State<_PlacePicker> {
   void initState() {
     super.initState();
     final ix = widget.ix;
-    _all = [if (ix != null) ...tp.places(ix), ...tp.metroPlaces(widget.stations)];
+    _all = [if (ix != null) ...tp.places(ix), ...tp.metroPlaces(widget.stations), if (widget.sub case final sub?) ...tp.suburbanPlaces(sub)];
   }
 
   @override
@@ -874,6 +907,7 @@ class _PlacePickerState extends State<_PlacePicker> {
                     ListTile(
                       leading: Icon(switch (p.kind) {
                         tp.PlaceKind.metro || tp.PlaceKind.metroAny => Icons.subway_outlined,
+                        tp.PlaceKind.suburban => Icons.train_outlined,
                         tp.PlaceKind.stop => Icons.directions_bus_outlined,
                         _ => Icons.location_city_outlined,
                       }),
@@ -911,4 +945,6 @@ typedef _Plan = ({
   List<tp.TripTransfer> changes,
   ({String line, String from, String to, double walk})? metro,
   _Combo? combo,
+  ({String line, String from, String to, double walk})? rail, // the Προαστιακός alone (offline estimate)
+  _Combo? railCombo, // a bus and the Προαστιακός
 });

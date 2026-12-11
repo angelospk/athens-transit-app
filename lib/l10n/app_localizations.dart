@@ -611,7 +611,7 @@ abstract class AppLocalizations {
   /// No description provided for @plannerWithMetro.
   ///
   /// In el, this message translates to:
-  /// **'Με μετρό'**
+  /// **'Μετρό, τραμ, προαστιακός'**
   String get plannerWithMetro;
 
   /// No description provided for @plannerLinesFailed.
@@ -629,13 +629,13 @@ abstract class AppLocalizations {
   /// No description provided for @plannerPickTo.
   ///
   /// In el, this message translates to:
-  /// **'Διάλεξε πού πας. Θα δεις λεωφορεία χωρίς αλλαγή ή με μία, και το μετρό όταν σε βολεύει.'**
+  /// **'Διάλεξε πού πας. Θα δεις λεωφορεία χωρίς αλλαγή ή με μία, και μετρό, τραμ ή προαστιακό όταν σε βολεύει.'**
   String get plannerPickTo;
 
   /// No description provided for @plannerNoBus.
   ///
   /// In el, this message translates to:
-  /// **'Δεν βρέθηκε λεωφορείο σε 500 μ. από την αφετηρία και τον προορισμό σου, ούτε με μία αλλαγή. Δοκίμασε μια κοντινή στάση ή το μετρό.'**
+  /// **'Δεν βρέθηκε λεωφορείο σε 500 μ. από την αφετηρία και τον προορισμό σου, ούτε με μία αλλαγή. Δοκίμασε μια κοντινή στάση, το μετρό, το τραμ ή τον προαστιακό.'**
   String get plannerNoBus;
 
   /// No description provided for @plannerPickToBus.
@@ -5328,6 +5328,54 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Ακολουθείς τη διαδρομή'**
   String get tripServiceTitle;
+
+  /// Planner: after «~4′», a metro or tram time estimated from the STASY timetable, not live
+  ///
+  /// In el, this message translates to:
+  /// **'εκτ.'**
+  String get plannerEstShort;
+
+  /// Planner offline card: suburban rail between two stations
+  ///
+  /// In el, this message translates to:
+  /// **'Περπάτημα {walk}′ συνολικά · τρένο κάθε 15–60′ (πρόγραμμα, όχι live)'**
+  String plannerRailWalk(int walk);
+
+  /// Planner offline card: a bus and the suburban rail
+  ///
+  /// In el, this message translates to:
+  /// **'Προαστιακός κατά προσέγγιση, αναμονή ~{wait}′· live τρένα στον σταθμό.'**
+  String plannerRailWait(int wait);
+
+  /// Route step: the suburban board is loading
+  ///
+  /// In el, this message translates to:
+  /// **'Αναζήτηση τρένου…'**
+  String get routeSearchingTrain;
+
+  /// Route step: the suburban train, live from railway.gov.gr
+  ///
+  /// In el, this message translates to:
+  /// **'Το τρένο σε {eta} ({clock})'**
+  String routeTrainLive(String eta, String clock);
+
+  /// Route step: the planned suburban train is cancelled
+  ///
+  /// In el, this message translates to:
+  /// **'Το τρένο των {clock} ακυρώθηκε'**
+  String routeTrainCancelled(String clock);
+
+  /// Route step: the planned suburban train is not on the live board
+  ///
+  /// In el, this message translates to:
+  /// **'Το τρένο του σχεδίου ({clock}) δεν φαίνεται στον πίνακα'**
+  String routeTrainNotOnBoard(String clock);
+
+  /// Route step: the next metro or tram by the STASY timetable (an estimate, not live)
+  ///
+  /// In el, this message translates to:
+  /// **'Επόμενο σε ~{eta} ({clock})'**
+  String routeStasyNext(String eta, String clock);
 }
 
 class _AppLocalizationsDelegate

@@ -1,0 +1,389 @@
+// The Προαστιακός and the tram in the planner: a planned train found on railway.gov.gr's live board (its station
+// by the plan's stop id, name or place; the train by its number or the planned time; late or cancelled), a tram
+// or metro departure of the STASY timetable as an estimate (never live), the suburban stations as places, and
+// the Προαστιακός in the offline estimates. Then the rows and the route screen that show them.
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:athens_transit/core/models.dart';
+import 'package:athens_transit/core/plan.dart';
+import 'package:athens_transit/core/rail.dart';
+import 'package:athens_transit/core/rail_live.dart';
+import 'package:athens_transit/core/route_steps.dart';
+import 'package:athens_transit/core/trip.dart';
+import 'package:athens_transit/data/api.dart' show Api;
+import 'package:athens_transit/data/cache.dart';
+import 'package:athens_transit/data/live.dart';
+import 'package:athens_transit/data/store.dart' show AppStore;
+import 'package:athens_transit/l10n/l10n.dart';
+import 'package:athens_transit/ui/map_sel.dart';
+import 'package:athens_transit/ui/plan_rows.dart';
+import 'package:athens_transit/ui/planner_screen.dart';
+import 'package:athens_transit/ui/route_screen.dart';
+import 'package:athens_transit/ui/theme.dart';
+import 'package:athens_transit/ui/widgets.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+final _sub = Suburban.fromJson(jsonDecode(File('assets/suburban.json').readAsStringSync()) as Map<String, dynamic>);
+
+// railway.gov.gr ids of assets/suburban.json.
+const _athens = '6928c3c150ab5bc72b39d076', _airport = '6928c3c150ab5bc72b39ced8', _koropi = '6928c3c150ab5bc72b39d006';
+const _athensAt = (37.992907, 23.720079), _airportAt = (37.936816, 23.944847);
+const _synAt = (37.9750, 23.7355), _pikAt = (37.9330, 23.6950);
+
+DateTime _utc(int s) => DateTime.fromMillisecondsSinceEpoch(s * 1000, isUtc: true);
+
+RailDeparture _dep(String train, int at, {int delay = 0, String status = 'scheduled', String next = 'Αγ. Ανάργυροι'}) => RailDeparture(
+    train: train, next: next, scheduled: _utc(at), expected: _utc(at + delay * 60), platform: null, status: status, delayMin: delay);
+
+Map<String, dynamic> _leg(String kind, String? a, String? b, (double, double) p, (double, double) q, int dep, int arr,
+        {String? line, String? mode, String? head, String? run, int? dist}) =>
+    {
+      'kind': kind,
+      'from': {'stop': a, 'lat': p.$1, 'lon': p.$2},
+      'to': {'stop': b, 'lat': q.$1, 'lon': q.$2},
+      'depart_at': dep,
+      'arrive_at': arr,
+      'line': ?line,
+      'mode': ?mode,
+      'headsign': ?head,
+      'run': ?run,
+      'distance_m': ?dist,
+    };
+
+// Leaving at [n]: Αθήνα (Λαρίσης) → Αεροδρόμιο on train 1520 (10′ from now), then the tram T6 from Σύνταγμα (7′).
+PlanResponse _plan(int n) => parsePlan({
+      'lines': {
+        'proastiakos:PIRAIR': {'id': 'proastiakos:PIRAIR', 'mode': 'suburban', 'color': '#7E57C2', 'text_color': '#FFFFFF'},
+        'stasy:T6': {'id': 'stasy:T6', 'label': 'T6', 'mode': 'tram', 'color': '#00A651', 'text_color': '#FFFFFF'},
+      },
+      'stops': {
+        'proastiakos:$_athens': {'id': 'proastiakos:$_athens', 'name': 'Αθήνα'},
+        'proastiakos:$_airport': {'id': 'proastiakos:$_airport', 'name': 'Αεροδρόμιο'},
+        'stasy:syn': {'id': 'stasy:syn', 'name': 'ΣΥΝΤΑΓΜΑ'},
+        'stasy:pik': {'id': 'stasy:pik', 'name': 'ΠΙΚΡΟΔΑΦΝΗ'},
+      },
+      'itineraries': [
+        {
+          'depart_at': n,
+          'arrive_at': n + 3600,
+          'duration_s': 3600,
+          'legs': [
+            _leg('walk', null, 'proastiakos:$_athens', (37.9900, 23.7200), _athensAt, n, n + 300, dist: 300),
+            _leg('ride', 'proastiakos:$_athens', 'proastiakos:$_airport', _athensAt, _airportAt, n + 600, n + 3600,
+                line: 'proastiakos:PIRAIR', mode: 'suburban', head: 'Αεροδρόμιο', run: 'proastiakos:run:1520:2026-12-11'),
+          ],
+        },
+        {
+          'depart_at': n + 420,
+          'arrive_at': n + 1800,
+          'duration_s': 1380,
+          'legs': [
+            _leg('ride', 'stasy:syn', 'stasy:pik', _synAt, _pikAt, n + 420, n + 1800, line: 'stasy:T6', mode: 'tram', head: 'ΠΙΚΡΟΔΑΦΝΗ'),
+          ],
+        },
+      ],
+    })!;
+
+http.Response _json(Object body) => http.Response.bytes(utf8.encode(jsonEncode(body)), 200, headers: {'content-type': 'application/json; charset=utf-8'});
+
+// The board of Αθήνα: train 1520 3′ late (or cancelled), and the next one. STASY at ΣΥΝΤΑΓΜΑ: T6 both ways.
+MockClient _net(int n, {bool cancelled = false}) => MockClient((r) async {
+      final u = r.url.toString();
+      if (u.contains('railway.gov.gr') && u.contains(_athens)) {
+        return _json({
+          'departures': [
+            {
+              'trainNumber': '1520',
+              'to': 'Αγ. Ανάργυροι',
+              'scheduledTime': _utc(n + 600).toIso8601String(),
+              'actualTime': _utc(n + 780).toIso8601String(),
+              'status': cancelled ? 'cancelled' : 'delayed',
+              'delay': 3,
+            },
+            {'trainNumber': '1522', 'to': 'Αγ. Ανάργυροι', 'scheduledTime': _utc(n + 2400).toIso8601String(), 'status': 'scheduled', 'delay': 0},
+          ],
+        });
+      }
+      if (u.contains('/v1/rail/stasy/departures')) {
+        return _json({
+          'stop': 'ΣΥΝΤΑΓΜΑ',
+          'indicative': false,
+          'departures': [
+            {'line': 'T6', 'headsign': 'ΠΙΚΡΟΔΑΦΝΗ', 't': '10:07', 'in_s': 400},
+            {'line': 'T6', 'headsign': 'ΣΥΝΤΑΓΜΑ', 't': '10:02', 'in_s': 100},
+          ],
+        });
+      }
+      return http.Response('', 404);
+    });
+
+Future<void> _settle(WidgetTester t) async {
+  for (var i = 0; i < 25; i++) {
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+    await t.pump();
+  }
+}
+
+Future<void> _pump(WidgetTester t, Widget child, http.Client client, {bool scroll = true}) async {
+  debugLocale = greek;
+  SharedPreferences.setMockInitialValues({});
+  final store = AppStore(await SharedPreferences.getInstance());
+  final api = Api(client: client, cache: DiskCache(dir: Directory.systemTemp.createTempSync()));
+  t.view.physicalSize = const Size(1080, 2400);
+  t.view.devicePixelRatio = 2.75;
+  addTearDown(t.view.reset);
+  await t.pumpWidget(Deps(
+    store: store,
+    live: LiveHub(api),
+    api: api,
+    child: MaterialApp(
+      theme: buildTheme(Brightness.light),
+      locale: greek,
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      home: scroll ? Scaffold(body: SingleChildScrollView(padding: const EdgeInsets.all(16), child: child)) : child,
+    ),
+  ));
+  await _settle(t);
+}
+
+const _ix = TripIndex(v: '', s: [], l: {});
+
+int _now() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
+
+void main() {
+  tearDown(() {
+    debugLocale = null;
+    rootBundle.clear(); // a string cached in one test's fake time never completes in the next
+  });
+
+  group('the suburban station of a plan stop', () {
+    test('by its id, its name (accents and «Άγιοι» as the board writes them) or within 400 m', () {
+      expect(railStationFor(_sub, stopId: 'proastiakos:$_athens')?.name, 'Αθήνα');
+      expect(railStationFor(_sub, name: 'Άγιοι Ανάργυροι')?.name, 'Αγ. Ανάργυροι');
+      expect(railStationFor(_sub, stopId: 'proastiakos:nope', name: 'ΚΟΡΩΠΙ')?.id, _koropi);
+      expect(railStationFor(_sub, at: (37.9150, 23.8960))?.id, _koropi); // ~200 m off
+      expect(railStationFor(_sub, at: (37.9300, 23.8800)), isNull); // 1.5 km off
+    });
+
+    test('the train number of a planned run', () {
+      expect(railTrainOf('proastiakos:run:2539:2026-10-28'), '2539');
+      expect(railTrainOf('stasy:run:x'), isNull);
+      expect(railTrainOf(null), isNull);
+    });
+  });
+
+  group('the planned train on the live board', () {
+    final now = DateTime.utc(2026, 12, 11, 8);
+    final n = now.millisecondsSinceEpoch ~/ 1000;
+
+    test('by its number, late; cancelled, it is still the planned one', () {
+      final deps = [_dep('1518', n - 600, status: 'completed'), _dep('1520', n + 600, delay: 3, status: 'delayed'), _dep('1522', n + 2400)];
+      final got = pickTrain(deps, now: now, train: '1520', plannedAtS: n + 2400)!;
+      expect(got.train, '1520');
+      expect(railDelayMin(got), 3);
+      final off = pickTrain([_dep('1520', n + 600, status: 'cancelled'), _dep('1522', n + 2400)], now: now, train: '1520')!;
+      expect((off.train, off.cancelled), ('1520', true));
+      // A completed train is never the one to catch.
+      expect(pickTrain([_dep('1518', n + 60, status: 'completed')], now: now, train: '1518'), isNull);
+    });
+
+    test('no number: the train nearest the planned time, at most 10′ off; none further', () {
+      final deps = [_dep('A', n + 300), _dep('B', n + 900), _dep('C', n + 2400)];
+      expect(pickTrain(deps, now: now, plannedAtS: n + 840)?.train, 'B');
+      expect(pickTrain(deps, now: now, plannedAtS: n + 1600), isNull);
+    });
+
+    test('no plan time: the first not cancelled there is time to reach, the right way', () {
+      final deps = [
+        _dep('A', n + 120),
+        _dep('B', n + 600, status: 'cancelled'),
+        _dep('R', n + 700, next: 'Ρουφ'), // towards Πειραιάς
+        _dep('C', n + 900),
+      ];
+      final way = railWay(_sub, _athens, _airport)!;
+      expect(way(deps[3]), isTrue);
+      expect(way(deps[2]), isFalse);
+      expect(pickTrain(deps, now: now, reachS: 300, way: way)?.train, 'C');
+      expect(pickTrain(deps, now: now, reachS: 300)?.train, 'R');
+      expect(railWay(_sub, _athens, null), isNull);
+    });
+  });
+
+  group('the metro and tram timetable (STASY)', () {
+    final body = {
+      'indicative': true,
+      'departures': [
+        {'line': 'Τ6', 'headsign': 'ΠΙΚΡΟΔΑΦΝΗ', 't': '10:07', 'in_s': 400}, // a Greek Τ
+        {'line': 'T6', 'headsign': 'ΣΥΝΤΑΓΜΑ', 't': '10:02', 'in_s': 100},
+        {'line': 'T6', 'headsign': 'ΠΙΚΡΟΔΑΦΝΗ', 't': '10:17', 'in_s': 1000},
+        {'line': 'T7', 'headsign': 'ΠΙΚΡΟΔΑΦΝΗ', 't': '10:01', 'in_s': 50},
+      ],
+    };
+
+    test('its line and way, nearest the planned time; else the first there is time to reach', () {
+      expect(pickStasy(body, line: 'T6', headsign: 'Πικροδάφνη', plannedInS: 420), (inS: 400, t: '10:07', indicative: true));
+      expect(pickStasy(body, line: 'T6', headsign: 'ΠΙΚΡΟΔΑΦΝΗ', reachS: 500)?.inS, 1000);
+      expect(pickStasy(body, line: 'T6', reachS: 0)?.inS, 100); // no way given: both
+      expect(pickStasy(body, line: 'T6', headsign: 'ΠΙΚΡΟΔΑΦΝΗ', plannedInS: 2000), isNull); // 16′ off
+      expect(pickStasy(body, line: 'M1'), isNull);
+      expect(pickStasy(null, line: 'T6'), isNull);
+    });
+  });
+
+  group('the Προαστιακός as places and offline estimates', () {
+    test('its stations are places with a train, Λαρίσης by name, before a bus stop of the same name', () {
+      final ps = suburbanPlaces(_sub);
+      final airport = ps.where((p) => p.label == 'Αεροδρόμιο').single;
+      expect(airport.kind, PlaceKind.suburban);
+      expect(airport.hint, 'Πειραιάς – Αεροδρόμιο');
+      expect(searchPlaces(ps, 'λαρισ').first.label, 'Αθήνα (Σταθμός Λαρίσης)');
+      const stop = Place(label: 'ΚΟΡΩΠΙ', pts: [(37.9, 23.9)], lines: ['308'], kind: PlaceKind.stop);
+      expect(searchPlaces([stop, ...ps], 'Κορωπί').first.kind, PlaceKind.suburban);
+    });
+
+    test('a corridor between the two ends, with the train at 45 km/h and a 15′ wait', () {
+      final m = suburbanDirect(_sub, [(37.9910, 23.7210)], [(37.9370, 23.9440)], 900)!;
+      expect((m.line, m.from, m.to), ('PIRAIR', 'Αθήνα', 'Αεροδρόμιο'));
+      final steps = metroSteps(railStations(_sub), m, from: [(37.9910, 23.7210)], to: [(37.9370, 23.9440)], suburban: true);
+      final ride = steps.where((s) => s.kind == StepKind.metro).single;
+      expect((ride.suburban, ride.wait), (true, suburbanWaitMin));
+      expect(ride.min, closeTo(26, 2)); // ~19.6 km
+      expect(suburbanDirect(_sub, [(37.9910, 23.7210)], [(37.9800, 23.7300)], 900), isNull); // no station at the end
+    });
+
+    test('a bus to the station, then the train', () {
+      final ix = TripIndex(v: '', s: [('ΑΡΧΗ', 37.9801, 23.7301), ('ΣΤΑΘΜΟΣ', 37.9925, 23.7205)], l: {
+        '999': {'1': [0, 1]},
+      });
+      final c = busSuburban(ix, _sub, [(37.9800, 23.7300)], [(37.9370, 23.9440)])!;
+      expect((c.bus.line, c.station, c.metroLine, c.metroTo, c.busFirst), ('999', 'Αθήνα', 'PIRAIR', 'Αεροδρόμιο', true));
+      final steps = comboSteps(ix, railStations(_sub), c, from: [(37.9800, 23.7300)], to: [(37.9370, 23.9440)], suburban: true);
+      expect([for (final s in steps) s.kind], [StepKind.bus, StepKind.walk, StepKind.metro, StepKind.walk]);
+      expect(steps[2].suburban, isTrue);
+    });
+  });
+
+  group('the rows, leaving now', () {
+    testWidgets('a Προαστιακός row: the live train with its delay', (t) async {
+      final n = _now();
+      final r = _plan(n);
+      await _pump(t, PlanRow(it: r.itineraries[0], r: r, ix: _ix, now: true, onTap: () {}), _net(n));
+      expect(find.byKey(const ValueKey('planTrainLive')), findsOneWidget);
+      expect(find.byType(EtaChip), findsOneWidget);
+      expect(find.text('+3′'), findsOneWidget);
+    });
+
+    testWidgets('a cancelled train says so, its time struck through', (t) async {
+      final n = _now();
+      final r = _plan(n);
+      await _pump(t, PlanRow(it: r.itineraries[0], r: r, ix: _ix, now: true, onTap: () {}), _net(n, cancelled: true));
+      expect(find.byKey(const ValueKey('planTrainCancelled')), findsOneWidget);
+      expect(find.text('ακυρώθηκε'), findsOneWidget);
+      expect(find.byType(EtaChip), findsNothing);
+    });
+
+    testWidgets('a tram row: «~7′ εκτ.» from the STASY timetable, never a live plate', (t) async {
+      final n = _now();
+      final r = _plan(n);
+      await _pump(t, PlanRow(it: r.itineraries[1], r: r, ix: _ix, now: true, onTap: () {}), _net(n));
+      expect(find.byKey(const ValueKey('planStasyEstimate')), findsOneWidget);
+      expect(find.text('~7′'), findsOneWidget);
+      expect(find.text('εκτ.'), findsOneWidget);
+      expect(find.byType(EtaChip), findsNothing);
+    });
+
+    testWidgets('at a later time: the timetable clock, nothing asked', (t) async {
+      final n = _now();
+      final r = _plan(n);
+      var asked = 0;
+      await _pump(t, PlanRow(it: r.itineraries[0], r: r, ix: _ix, now: false, onTap: () {}), MockClient((_) async {
+        asked++;
+        return http.Response('', 404);
+      }));
+      expect(find.text(planClock(n + 600)), findsOneWidget);
+      expect(asked, 0);
+    });
+  });
+
+  group('the route screen, leaving now', () {
+    Widget screen(PlanResponse r, int k) {
+      final it = r.itineraries[k];
+      return RouteScreen(
+        ix: _ix,
+        steps: planSteps(it, r, null),
+        from: (label: 'Α', pts: const [(37.9900, 23.7200)]),
+        to: (label: 'Β', pts: const [_airportAt]),
+        live: true,
+        itinerary: it,
+        planResponse: r,
+        timed: (depart: _utc(it.departAt), arrive: _utc(it.arriveAt)),
+      );
+    }
+
+    testWidgets('a Προαστιακός step: the planned train live, its delay, when to leave; a tap opens its board', (t) async {
+      final n = _now();
+      final r = _plan(n);
+      await _pump(t, screen(r, 0), _net(n), scroll: false);
+      expect(find.textContaining('Το τρένο σε '), findsOneWidget);
+      expect(find.textContaining('+3′ καθυστέρηση'), findsOneWidget);
+      expect(find.textContaining('φύγε σε'), findsOneWidget);
+      expect(find.text('live από railway.gov.gr'), findsOneWidget);
+
+      mapSel.value = null;
+      await t.tap(find.text('Προαστιακός PIRAIR: Αθήνα → Αεροδρόμιο'));
+      await _settle(t);
+      final sel = mapSel.value;
+      expect(sel, isA<StationSel>());
+      expect((sel! as StationSel).railId, _athens);
+      expect((sel as StationSel).lines, containsAll(['PIRAIR']));
+    });
+
+    testWidgets('a cancelled planned train is said in the step', (t) async {
+      final n = _now();
+      await _pump(t, screen(_plan(n), 0), _net(n, cancelled: true), scroll: false);
+      expect(find.textContaining('ακυρώθηκε'), findsOneWidget);
+      expect(find.textContaining('Το τρένο σε '), findsNothing);
+    });
+
+    testWidgets('a tram step: the next one by the timetable, marked not live', (t) async {
+      final n = _now();
+      await _pump(t, screen(_plan(n), 1), _net(n), scroll: false);
+      expect(find.textContaining('Επόμενο σε ~7′'), findsOneWidget);
+      expect(find.text('πρόγραμμα ΣΤΑΣΥ, όχι live'), findsOneWidget);
+      expect(find.text('live από railway.gov.gr'), findsNothing);
+    });
+  });
+
+  group('the planner screen', () {
+    // Λαρίσης to the airport with no backend planner, no bus and no metro data: the Προαστιακός estimate.
+    testWidgets('offline: the Προαστιακός card; a station in the picker with a train', (t) async {
+      final client = MockClient((r) async {
+        final u = r.url.toString();
+        if (u.endsWith('trips.json')) return _json({'v': '1', 's': [], 'l': {}});
+        if (u.endsWith('lines.json')) return http.Response('[]', 200);
+        if (u.endsWith('metro.json')) return _json({'stations': []});
+        return http.Response('', 404);
+      });
+      planRequest.value = (from: (label: 'Α', pts: [(37.9910, 23.7210)]), to: (label: 'Β', pts: [(37.9370, 23.9440)]));
+      await _pump(t, const Scaffold(body: PlannerScreen()), client, scroll: false);
+      expect(find.text('Μετρό, τραμ, προαστιακός'), findsOneWidget);
+      expect(find.byKey(const ValueKey('plannerRailCard')), findsOneWidget);
+      expect(find.text('Προαστιακός Πειραιάς – Αεροδρόμιο: Αθήνα → Αεροδρόμιο'), findsOneWidget);
+
+      await t.tap(find.text('Β'));
+      await _settle(t);
+      await t.enterText(find.byType(TextField), 'Κορωπί');
+      await t.pump();
+      final row = find.widgetWithText(ListTile, 'Κορωπί');
+      expect(row, findsOneWidget);
+      expect(find.descendant(of: row, matching: find.byIcon(Icons.train_outlined)), findsOneWidget);
+    });
+  });
+}

@@ -8,6 +8,7 @@ import '../l10n/l10n.dart';
 import 'geo.dart';
 import 'models.dart';
 import 'nearby.dart' show fold, latinMatches;
+import 'rail.dart';
 
 /// Metres from the start to the first stop, and from the last stop to the end.
 const double walkM = 500;
@@ -21,8 +22,8 @@ const double _rideMpm = 250; // 15 km/h, stops included
 const double _clusterM = 800;
 
 /// A place to start or end at: stops of one name close together, an area or street (geocoder), the
-/// user's location, or a metro station.
-enum PlaceKind { stop, area, street, poi, me, metro, metroAny }
+/// user's location, a metro station, or a suburban rail (Προαστιακός) station.
+enum PlaceKind { stop, area, street, poi, me, metro, metroAny, suburban }
 
 class Place {
   final String label;
@@ -261,7 +262,7 @@ List<Place> searchPlaces(List<Place> list, String query, [int max = 6]) {
   return [for (final r in ranked.take(max)) r.$2];
 }
 
-int _metroScore(Place p) => p.kind == PlaceKind.metro ? 1 : 0;
+int _metroScore(Place p) => p.kind == PlaceKind.metro || p.kind == PlaceKind.suburban ? 1 : 0;
 
 double _walkMin(double m) => m * _detour / _walkMpm;
 
@@ -613,6 +614,37 @@ List<Place> metroPlaces(List<MetroStation> stations) => [
         ),
     ];
 
+// The suburban stations the rider knows by another name: Αθήνα is «Σταθμός Λαρίσης».
+const _railLabels = {'Αθήνα': 'Αθήνα (Σταθμός Λαρίσης)'};
+
+/// The Προαστιακός stations as places to start or end at: a train icon, their lines by name.
+List<Place> suburbanPlaces(Suburban sub) => [
+      for (final s in sub.stations.values)
+        Place(
+          label: _railLabels[s.name] ?? s.name,
+          hint: [for (final c in s.corridors.toSet()) sub.corridors[c]?.name ?? c].join(', '),
+          pts: [(s.lat, s.lon)],
+          lines: s.corridors.toSet().toList(),
+          kind: PlaceKind.suburban,
+        ),
+    ];
+
+/// The Προαστιακός stations as the offline planner takes them (as the metro's): their lines are the corridors.
+List<MetroStation> railStations(Suburban sub) => [
+      for (final s in sub.stations.values) (name: s.name, lat: s.lat, lon: s.lon, lines: s.corridors.toSet().toList()),
+    ];
+
+/// A Προαστιακός corridor with a station near the start and another near the end (the least walking), offline.
+({String line, String from, String to, double walk})? suburbanDirect(Suburban sub, List<Pt> from, List<Pt> to, double radius) =>
+    metroDirect(railStations(sub), from, to, radius);
+
+/// A bus to a Προαστιακός station and the train on, or the train first and a bus after it (as [busMetro], the
+/// train at 45 km/h with a 15′ wait).
+({TripLine bus, String station, String metroLine, String metroTo, bool busFirst, double min})? busSuburban(
+        TripIndex ix, Suburban sub, List<Pt> from, List<Pt> to,
+        {double radius = 900, Set<String>? known, int tries = 3}) =>
+    busMetro(ix, railStations(sub), from, to, radius: radius, known: known, tries: tries, mpm: 750, waitMin: 15);
+
 bool _isMetro(MetroStation s) => s.lines.any((l) => l.startsWith('M'));
 
 /// One place for the nearest metro or ISAP station of all (the caller picks by the point it compares).
@@ -671,10 +703,11 @@ Place anyMetro(List<MetroStation> stations) => Place(
 
 /// A bus to a metro (or tram) station and the metro on to a station near the end, or the metro
 /// first and a bus after it. Only the [tries] stations of the shared line nearest the other end
-/// are tried, so it stays cheap. The quickest of both orders, or null.
+/// are tried, so it stays cheap. The quickest of both orders, or null. The train runs [mpm] metres a minute
+/// with its stops, after [waitMin] minutes of waiting.
 ({TripLine bus, String station, String metroLine, String metroTo, bool busFirst, double min})? busMetro(
     TripIndex ix, List<MetroStation> stations, List<Pt> from, List<Pt> to,
-    {double radius = 900, Set<String>? known, int tries = 3}) {
+    {double radius = 900, Set<String>? known, int tries = 3, double mpm = 500, double waitMin = 5}) {
   if (_closeEnough(from, to, radius)) return null;
   ({TripLine bus, String station, String metroLine, String metroTo, bool busFirst, double min})? best;
   final legs = <String, TripLine?>{}; // one bus search per station and order
@@ -695,7 +728,7 @@ Place anyMetro(List<MetroStation> stations) => Place(
         if (bus == null) continue;
         final line = r.lines.firstWhere(s.lines.contains);
         // Metro at 30 km/h with the stops, five minutes to wait, and the walk at the metro end.
-        final min = bus.min + distM((r.lat, r.lon), (s.lat, s.lon)) / 500 + 5 + _walkMin(walk);
+        final min = bus.min + distM((r.lat, r.lon), (s.lat, s.lon)) / mpm + waitMin + _walkMin(walk);
         if (best == null || min < best.min) {
           best = busFirst
               ? (bus: bus, station: r.name, metroLine: line, metroTo: s.name, busFirst: true, min: min)

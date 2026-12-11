@@ -317,7 +317,7 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
-  String get plannerWithMetro => 'Με μετρό';
+  String get plannerWithMetro => 'Μετρό, τραμ, προαστιακός';
 
   @override
   String get plannerLinesFailed =>
@@ -329,11 +329,11 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get plannerPickTo =>
-      'Διάλεξε πού πας. Θα δεις λεωφορεία χωρίς αλλαγή ή με μία, και το μετρό όταν σε βολεύει.';
+      'Διάλεξε πού πας. Θα δεις λεωφορεία χωρίς αλλαγή ή με μία, και μετρό, τραμ ή προαστιακό όταν σε βολεύει.';
 
   @override
   String get plannerNoBus =>
-      'Δεν βρέθηκε λεωφορείο σε 500 μ. από την αφετηρία και τον προορισμό σου, ούτε με μία αλλαγή. Δοκίμασε μια κοντινή στάση ή το μετρό.';
+      'Δεν βρέθηκε λεωφορείο σε 500 μ. από την αφετηρία και τον προορισμό σου, ούτε με μία αλλαγή. Δοκίμασε μια κοντινή στάση, το μετρό, το τραμ ή τον προαστιακό.';
 
   @override
   String get plannerPickToBus =>
@@ -3412,4 +3412,40 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get tripServiceTitle => 'Ακολουθείς τη διαδρομή';
+
+  @override
+  String get plannerEstShort => 'εκτ.';
+
+  @override
+  String plannerRailWalk(int walk) {
+    return 'Περπάτημα $walk′ συνολικά · τρένο κάθε 15–60′ (πρόγραμμα, όχι live)';
+  }
+
+  @override
+  String plannerRailWait(int wait) {
+    return 'Προαστιακός κατά προσέγγιση, αναμονή ~$wait′· live τρένα στον σταθμό.';
+  }
+
+  @override
+  String get routeSearchingTrain => 'Αναζήτηση τρένου…';
+
+  @override
+  String routeTrainLive(String eta, String clock) {
+    return 'Το τρένο σε $eta ($clock)';
+  }
+
+  @override
+  String routeTrainCancelled(String clock) {
+    return 'Το τρένο των $clock ακυρώθηκε';
+  }
+
+  @override
+  String routeTrainNotOnBoard(String clock) {
+    return 'Το τρένο του σχεδίου ($clock) δεν φαίνεται στον πίνακα';
+  }
+
+  @override
+  String routeStasyNext(String eta, String clock) {
+    return 'Επόμενο σε ~$eta ($clock)';
+  }
 }

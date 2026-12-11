@@ -198,11 +198,11 @@
       }
     }
   },
-  "plannerWithMetro": "Με μετρό",
+  "plannerWithMetro": "Μετρό, τραμ, προαστιακός",
   "plannerLinesFailed": "Δεν φόρτωσαν οι γραμμές. Χρειάζεται σύνδεση την πρώτη φορά.",
   "plannerPickFrom": "Διάλεξε από πού φεύγεις ή δώσε άδεια τοποθεσίας: έτσι υπολογίζεται πόσο περπατάς ως τη στάση.",
-  "plannerPickTo": "Διάλεξε πού πας. Θα δεις λεωφορεία χωρίς αλλαγή ή με μία, και το μετρό όταν σε βολεύει.",
-  "plannerNoBus": "Δεν βρέθηκε λεωφορείο σε 500 μ. από την αφετηρία και τον προορισμό σου, ούτε με μία αλλαγή. Δοκίμασε μια κοντινή στάση ή το μετρό.",
+  "plannerPickTo": "Διάλεξε πού πας. Θα δεις λεωφορεία χωρίς αλλαγή ή με μία, και μετρό, τραμ ή προαστιακό όταν σε βολεύει.",
+  "plannerNoBus": "Δεν βρέθηκε λεωφορείο σε 500 μ. από την αφετηρία και τον προορισμό σου, ούτε με μία αλλαγή. Δοκίμασε μια κοντινή στάση, το μετρό, το τραμ ή τον προαστιακό.",
   "plannerPickToBus": "Διάλεξε πού πας. Θα δεις λεωφορεία χωρίς αλλαγή ή με μία.",
   "plannerNoBusOnly": "Δεν βρέθηκε λεωφορείο σε 500 μ. από την αφετηρία και τον προορισμό σου, ούτε με μία αλλαγή. Δοκίμασε μια κοντινή στάση.",
   "plannerDirect": "Χωρίς αλλαγή",
@@ -3781,5 +3781,73 @@
   "tripServiceTitle": "Ακολουθείς τη διαδρομή",
   "@tripServiceTitle": {
     "description": "Trip mode: the foreground service's notification before the first card."
+  },
+  "plannerEstShort": "εκτ.",
+  "@plannerEstShort": {
+    "description": "Planner: after «~4′», a metro or tram time estimated from the STASY timetable, not live"
+  },
+  "plannerRailWalk": "Περπάτημα {walk}′ συνολικά · τρένο κάθε 15–60′ (πρόγραμμα, όχι live)",
+  "@plannerRailWalk": {
+    "description": "Planner offline card: suburban rail between two stations",
+    "placeholders": {
+      "walk": {
+        "type": "int"
+      }
+    }
+  },
+  "plannerRailWait": "Προαστιακός κατά προσέγγιση, αναμονή ~{wait}′· live τρένα στον σταθμό.",
+  "@plannerRailWait": {
+    "description": "Planner offline card: a bus and the suburban rail",
+    "placeholders": {
+      "wait": {
+        "type": "int"
+      }
+    }
+  },
+  "routeSearchingTrain": "Αναζήτηση τρένου…",
+  "@routeSearchingTrain": {
+    "description": "Route step: the suburban board is loading"
+  },
+  "routeTrainLive": "Το τρένο σε {eta} ({clock})",
+  "@routeTrainLive": {
+    "description": "Route step: the suburban train, live from railway.gov.gr",
+    "placeholders": {
+      "eta": {
+        "type": "String"
+      },
+      "clock": {
+        "type": "String"
+      }
+    }
+  },
+  "routeTrainCancelled": "Το τρένο των {clock} ακυρώθηκε",
+  "@routeTrainCancelled": {
+    "description": "Route step: the planned suburban train is cancelled",
+    "placeholders": {
+      "clock": {
+        "type": "String"
+      }
+    }
+  },
+  "routeTrainNotOnBoard": "Το τρένο του σχεδίου ({clock}) δεν φαίνεται στον πίνακα",
+  "@routeTrainNotOnBoard": {
+    "description": "Route step: the planned suburban train is not on the live board",
+    "placeholders": {
+      "clock": {
+        "type": "String"
+      }
+    }
+  },
+  "routeStasyNext": "Επόμενο σε ~{eta} ({clock})",
+  "@routeStasyNext": {
+    "description": "Route step: the next metro or tram by the STASY timetable (an estimate, not live)",
+    "placeholders": {
+      "eta": {
+        "type": "String"
+      },
+      "clock": {
+        "type": "String"
+      }
+    }
   }
 }

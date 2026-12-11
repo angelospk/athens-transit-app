@@ -269,6 +269,9 @@ List<RouteStep> planSteps(Itinerary it, PlanResponse r, TripIndex? ix) {
         wait: max(0, ((l.departAt - prevEnd) / 60).round()),
         suburban: mode == 'suburban' || mode == 'rail',
         departAt: l.departAt,
+        fromStop: l.fromStop,
+        toStop: l.toStop,
+        run: l.run,
       ));
       afterRail = rail;
     }

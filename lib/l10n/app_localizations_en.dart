@@ -308,7 +308,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get plannerWithMetro => 'With metro';
+  String get plannerWithMetro => 'Metro, tram, suburban rail';
 
   @override
   String get plannerLinesFailed =>
@@ -320,11 +320,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get plannerPickTo =>
-      'Pick where you’re going. You’ll see buses with no change or one, and the metro when it suits you.';
+      'Pick where you’re going. You’ll see buses with no change or one, and the metro, tram or suburban rail when it suits you.';
 
   @override
   String get plannerNoBus =>
-      'No bus within 500 m of your start and destination, not even with one change. Try a nearby stop or the metro.';
+      'No bus within 500 m of your start and destination, not even with one change. Try a nearby stop, the metro, the tram or suburban rail.';
 
   @override
   String get plannerPickToBus =>
@@ -3414,4 +3414,40 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tripServiceTitle => 'Following your trip';
+
+  @override
+  String get plannerEstShort => 'est.';
+
+  @override
+  String plannerRailWalk(int walk) {
+    return '$walk′ walk in total · a train every 15–60′ (timetable, not live)';
+  }
+
+  @override
+  String plannerRailWait(int wait) {
+    return 'Suburban rail estimated, ~$wait′ wait; live trains at the station.';
+  }
+
+  @override
+  String get routeSearchingTrain => 'Looking for the train…';
+
+  @override
+  String routeTrainLive(String eta, String clock) {
+    return 'Your train in $eta ($clock)';
+  }
+
+  @override
+  String routeTrainCancelled(String clock) {
+    return 'The $clock train is cancelled';
+  }
+
+  @override
+  String routeTrainNotOnBoard(String clock) {
+    return 'Your planned train ($clock) is not on the board';
+  }
+
+  @override
+  String routeStasyNext(String eta, String clock) {
+    return 'Next one in ~$eta ($clock)';
+  }
 }
