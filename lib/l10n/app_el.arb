@@ -136,6 +136,10 @@
   "mapStopsNear": "Στάσεις κοντά",
   "mapPlanToPlace": "Διαδρομή προς εδώ",
   "mapPlanFromPlace": "Από εδώ",
+  "shareNoPlace": "Δεν βρήκαμε το μέρος που κοινοποίησες.",
+  "@shareNoPlace": {
+    "description": "Snack bar: a place shared from Google Maps or another map app could not be found (no coordinates, no network)"
+  },
   "mapNoStopWithin600": "Καμία στάση σε 600 μ.",
   "mapStopDistLines": "{dist} μ. · {lines}",
   "@mapStopDistLines": {

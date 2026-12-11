@@ -167,6 +167,19 @@
                 <data android:pathPrefix="/skiathos/stop/" />
                 <data android:pathPrefix="/skiathos/line/" />
             </intent-filter>
+            <!-- A place shared from Google Maps or another map app (lib/core/shared_place.dart): the share sheet's
+                 text, and a geo: link. Separate filters: the staseis.gr one above stays verified and path-bound. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="geo" />
+            </intent-filter>
             <!-- The links go to the app's own channel (gr.staseis.app/links), not to Flutter's router: the app has no
                  routes for the URL's path. -->
             <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />

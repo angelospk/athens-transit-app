@@ -10,7 +10,16 @@ class SceneDelegate: FlutterSceneDelegate {
     for activity in connectionOptions.userActivities {
       LinksBridge.shared.received(activity)
     }
+    for context in connectionOptions.urlContexts {
+      LinksBridge.shared.received(context.url)
+    }
     super.scene(scene, willConnectTo: session, options: connectionOptions)
+  }
+
+  // A geo: link (a place from a map app, lib/core/shared_place.dart) while the app runs or is suspended.
+  override func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+    let geo = URLContexts.filter { LinksBridge.shared.received($0.url) }
+    if geo.count < URLContexts.count { super.scene(scene, openURLContexts: URLContexts.subtracting(geo)) }
   }
 
   override func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {

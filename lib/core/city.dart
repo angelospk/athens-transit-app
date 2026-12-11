@@ -228,6 +228,25 @@ City? nearestCity(double lat, double lon) {
   return best;
 }
 
+/// The city a place belongs to (a shared map pin): the nearest centre within its radius, else the smallest box of
+/// stops that holds it; null outside every city.
+City? cityForPoint(Pt p) {
+  final near = nearestCity(p.$1, p.$2);
+  if (near != null) return near;
+  City? best;
+  var bestArea = double.infinity;
+  for (final c in City.values) {
+    final b = c.box;
+    if (p.$1 < b.s || p.$1 > b.n || p.$2 < b.w || p.$2 > b.e) continue;
+    final area = (b.n - b.s) * (b.e - b.w);
+    if (area < bestArea) {
+      best = c;
+      bestArea = area;
+    }
+  }
+  return best;
+}
+
 /// A location inside one of the cities: elsewhere (an emulator's default, abroad) it says nothing useful.
 bool inAnyCity(double lat, double lon) =>
     nearestCity(lat, lon) != null ||
