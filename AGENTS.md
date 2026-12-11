@@ -20,10 +20,10 @@ Backend (`athens-transit-rt`): every change goes through an issue, a PR and a re
 the data source for the app and the web, and a merge to `main` deploys it (about 10 minutes,
 with a restart). Ask Harold before a merge. Raise the load on OASA in small steps only.
 
-App and web (`athens-transit-app`, `athens-transit-map`): the UI still changes often, so
-commit straight to `main` after the tests, the typecheck and the build pass. In the web, a
-push to `main` deploys bus.haroldpoi.dev. A new feature users will see is the exception: it waits on a
-branch for Harold's OK on a film (see «Films of new features»). Open an issue only when:
+App and web (`athens-transit-app`, `athens-transit-map`): move fast and commit straight to `main`
+once `flutter analyze` / typecheck, unit & widget tests, and relevant E2E scenarios pass — no
+feature branches or PRs needed for regular features, fixes, or UI iterations. In the web, a push to
+`main` deploys `staseis.gr`. Open an issue only when:
 
 - the work will not be finished in this session (a bug or an idea to keep);
 - a person must act (a deploy, a test on a phone, a decision);
@@ -72,12 +72,17 @@ does not go stale.
 - Ask Harold for a phone test only for what the emulator cannot show: push and alarms in the
   background, the home widget, the watch, real GPS on the move, iOS.
 
-### Films of new features
+### UI craft & anti-slop
 
-Harold decides on a new feature from a short film of it, not from a phone test. A new feature users will
-see (a new screen, card, flow or control) goes on a branch `feat/<name>`, with its E2E scenario. Film
-the scenario (`E2E_VIDEO=1 tool/e2e.sh integration_test/<scenario>_test.dart` → `build/e2e-video/<scenario>_test.mp4`) and look at frames of it yourself before you show it
-(`ffmpeg -ss <s> -i <mp4> -frames:v 1 <png>`). Then show it in the
-reply as a Markdown image with the absolute path (T3 plays it inline), one line on what it shows.
-Merge to `main` only after Harold's OK. Fixes and small UI tweaks need no film and go straight to `main`
-as above.
+Before making any UI change, apply the `impeccable` skill (`~/.claude/skills/impeccable/reference/craft-floor.md`,
+`distill` / `polish`). Stick strictly to the app's existing native design system (`theme.dart`,
+`Ds.*`, `BoardPlate`, `EtaText`, `EtaChip`, `LineBadge`). Never add AI-slop ornamentation: no
+decorative colored dots inside pills (e.g. `● 3′`), no dashed or glowing capsules, no nested cards,
+no eyebrow kickers, and no emoji standing in for icons.
+
+### Films (when requested)
+
+When Harold asks to see a visual preview or film of a flow, run `E2E_VIDEO=1 tool/e2e.sh integration_test/<scenario>_test.dart`
+(→ `build/e2e-video/<scenario>_test.mp4`), inspect frames with `ffmpeg -ss <s> -i <mp4> -frames:v 1 <png>`,
+and embed the absolute `.mp4` path as a Markdown image. Otherwise, passing tests + E2E go straight
+to `main` without waiting on a branch.

@@ -65,6 +65,7 @@ const _peek = .24, _home = .38, _half = .5, _high = .78, _full = .92;
 /// the line's rail, its buses): it opens high, and a swipe down shows the map. A bus and a place keep the map in view;
 /// the home sheet opens lower still, with its nearest stop on top.
 double sheetExtentFor(MapSel? sel) => switch (sel) {
+      StationSel(fromTrip: true) => _half,
       StopSel() || LineSel() || StationSel() || MuniSel() => _high,
       BusSel() || PlaceSel() || MuniStopSel() => _half,
       null => _home,
@@ -218,6 +219,11 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       if (mounted && j != null) setState(() => _dark = j);
     });
     mapSel.addListener(_onSel);
+    if (mapSel.value != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && mapSel.value != null) _onSel();
+      });
+    }
     tripDraw.addListener(_drawTrip);
     activeTrip.addListener(_onActiveTrip);
     _trip = activeTrip.value?..currentLegIndex.addListener(_onLeg);
