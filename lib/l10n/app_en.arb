@@ -1034,5 +1034,14 @@
   "routeTrainLive": "Your train in {eta} ({clock})",
   "routeTrainCancelled": "The {clock} train is cancelled",
   "routeTrainNotOnBoard": "Your planned train ({clock}) is not on the board",
-  "routeStasyNext": "Next one in ~{eta} ({clock})"
+  "routeStasyNext": "Next one in ~{eta} ({clock})",
+  "stationTripTitle": "For your trip",
+  "stationTripLine": "For your trip: {line}",
+  "stationTripLineToward": "For your trip: {line} to {toward}",
+  "stationTripGate": "Entrance/exit: {name}",
+  "stationTripShowAll": "Show the whole station (exits & stops)",
+  "stationTripShowLess": "Only what your trip needs",
+  "tripPrevStep": "‹ Prev",
+  "tripNextStep": "Next ›",
+  "tripPreviewBack": "Preview · Back to the current step"
 }

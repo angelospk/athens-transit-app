@@ -41,12 +41,20 @@ class LineSel extends MapSel {
 }
 
 // A metro, ISAP or tram station (railId null), or a suburban rail station (railId: railway.gov.gr id).
+// Opened from a step of a planned trip ([fromTrip]): the panel puts the trip's line and way first, and the
+// entrance or exit of that step, and keeps the rest of the station one tap away.
 class StationSel extends MapSel {
-  const StationSel(this.name, this.at, {this.lines = const [], this.railId});
+  const StationSel(this.name, this.at,
+      {this.lines = const [], this.railId, this.focusLine, this.focusToward, this.focusExit, this.focusExitAt, this.fromTrip = false});
   final String name;
   final Pt at;
   final List<String> lines; // metro/tram line ids, or suburban corridor ids
   final String? railId;
+  final String? focusLine; // the trip's line here: a metro/tram line ('M3') or a suburban corridor id ('PIRAIR')
+  final String? focusToward; // the trip's way on it: the line's end ('ΑΕΡΟΔΡΟΜΙΟ')
+  final String? focusExit; // the named entrance or exit the trip uses here
+  final Pt? focusExitAt; // where it is: Google Maps walking to it
+  final bool fromTrip;
 }
 
 class PlaceSel extends MapSel {

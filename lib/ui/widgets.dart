@@ -596,3 +596,75 @@ class _TowardRowState extends State<TowardRow> {
     ]);
   }
 }
+
+/// A time from a timetable, not live (a metro or tram of STASY): a clock icon and the text in a dashed, muted
+/// capsule, never a plate. Live times are amber on the dark plate ([EtaChip], [BoardPlate]); a cancelled run is
+/// the error pill ([CancelledChip]).
+class EstimateChip extends StatelessWidget {
+  const EstimateChip(this.text, {super.key, this.suffix, this.size = 14.5});
+  final String text;
+  final String? suffix; // «εκτ.» after the minutes
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tones;
+    return CustomPaint(
+      painter: _DashedPill(t.muted.withValues(alpha: .6)),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.schedule, size: size - 1, color: t.muted),
+          const SizedBox(width: 3),
+          Flexible(child: Text(text, style: TextStyle(fontSize: size, fontWeight: FontWeight.w700, color: t.muted, fontFeatures: Ds.tabular))),
+          if (suffix case final s?) ...[
+            const SizedBox(width: 3),
+            Text(s, style: TextStyle(fontSize: size - 2.5, color: t.muted)),
+          ],
+        ]),
+      ),
+    );
+  }
+}
+
+class _DashedPill extends CustomPainter {
+  const _DashedPill(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(size.height / 2)).deflate(.5);
+    final p = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    for (final m in (Path()..addRRect(r)).computeMetrics()) {
+      for (var d = 0.0; d < m.length; d += 6) {
+        canvas.drawPath(m.extractPath(d, min(d + 3.5, m.length)), p);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedPill old) => old.color != color;
+}
+
+/// A cancelled run: the theme's error pill («ακυρώθηκε»), not the orange of a delay.
+class CancelledChip extends StatelessWidget {
+  const CancelledChip({super.key, this.text});
+  final String? text; // the theme's «ακυρώθηκε» when null
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tones;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(color: t.problemBg, borderRadius: BorderRadius.circular(Ds.rPill)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(Icons.cancel_outlined, size: 14, color: t.problemFg),
+        const SizedBox(width: 4),
+        Flexible(child: Text(text ?? context.l10n.mapCancelled, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: t.problemFg))),
+      ]),
+    );
+  }
+}

@@ -106,6 +106,9 @@ String _lineKey(String s) {
   return [for (final c in f.split('')) look[c] ?? c].join();
 }
 
+/// The same metro or tram line, however STASY or the plan writes it ('T6', 'Τ6').
+bool sameRailLine(String a, String b) => _lineKey(a) == _lineKey(b);
+
 /// One departure of the STASY timetable picked for a ride: seconds from the fetch, its clock ("HH:MM", GTFS)
 /// and whether the timetable is only indicative.
 typedef StasyPick = ({int inS, String? t, bool indicative});

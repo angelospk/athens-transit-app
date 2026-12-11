@@ -3878,5 +3878,59 @@
         "type": "String"
       }
     }
+  },
+  "stationTripTitle": "Για τη διαδρομή σου",
+  "@stationTripTitle": {
+    "description": "Station card opened from a planned trip's step: the banner over what the trip needs here"
+  },
+  "stationTripLine": "Για τη διαδρομή σου: {line}",
+  "@stationTripLine": {
+    "description": "Station card from a trip: the trip's line here",
+    "placeholders": {
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "stationTripLineToward": "Για τη διαδρομή σου: {line} προς {toward}",
+  "@stationTripLineToward": {
+    "description": "Station card from a trip: the trip's line and its way here",
+    "placeholders": {
+      "line": {
+        "type": "String"
+      },
+      "toward": {
+        "type": "String"
+      }
+    }
+  },
+  "stationTripGate": "Είσοδος/έξοδος: {name}",
+  "@stationTripGate": {
+    "description": "Station card from a trip: the named entrance or exit the trip uses",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "stationTripShowAll": "Εμφάνιση όλου του σταθμού (έξοδοι & στάσεις)",
+  "@stationTripShowAll": {
+    "description": "Station card from a trip: show every departure, exit and nearby bus stop"
+  },
+  "stationTripShowLess": "Μόνο ό,τι χρειάζεται η διαδρομή",
+  "@stationTripShowLess": {
+    "description": "Station card from a trip: back to the trip's line, way and exit only"
+  },
+  "tripPrevStep": "‹ Προηγ.",
+  "@tripPrevStep": {
+    "description": "Trip focus: look at the step before (the trip keeps running)"
+  },
+  "tripNextStep": "Επόμ. ›",
+  "@tripNextStep": {
+    "description": "Trip focus: look at the step after (the trip keeps running)"
+  },
+  "tripPreviewBack": "Προεπισκόπηση · Επιστροφή στο τρέχον",
+  "@tripPreviewBack": {
+    "description": "Trip focus: the card shows another step than the current one; a tap goes back to the current step"
   }
 }

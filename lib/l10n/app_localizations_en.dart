@@ -3488,4 +3488,37 @@ class AppLocalizationsEn extends AppLocalizations {
   String routeStasyNext(String eta, String clock) {
     return 'Next one in ~$eta ($clock)';
   }
+
+  @override
+  String get stationTripTitle => 'For your trip';
+
+  @override
+  String stationTripLine(String line) {
+    return 'For your trip: $line';
+  }
+
+  @override
+  String stationTripLineToward(String line, String toward) {
+    return 'For your trip: $line to $toward';
+  }
+
+  @override
+  String stationTripGate(String name) {
+    return 'Entrance/exit: $name';
+  }
+
+  @override
+  String get stationTripShowAll => 'Show the whole station (exits & stops)';
+
+  @override
+  String get stationTripShowLess => 'Only what your trip needs';
+
+  @override
+  String get tripPrevStep => '‹ Prev';
+
+  @override
+  String get tripNextStep => 'Next ›';
+
+  @override
+  String get tripPreviewBack => 'Preview · Back to the current step';
 }

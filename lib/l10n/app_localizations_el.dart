@@ -3486,4 +3486,38 @@ class AppLocalizationsEl extends AppLocalizations {
   String routeStasyNext(String eta, String clock) {
     return 'Επόμενο σε ~$eta ($clock)';
   }
+
+  @override
+  String get stationTripTitle => 'Για τη διαδρομή σου';
+
+  @override
+  String stationTripLine(String line) {
+    return 'Για τη διαδρομή σου: $line';
+  }
+
+  @override
+  String stationTripLineToward(String line, String toward) {
+    return 'Για τη διαδρομή σου: $line προς $toward';
+  }
+
+  @override
+  String stationTripGate(String name) {
+    return 'Είσοδος/έξοδος: $name';
+  }
+
+  @override
+  String get stationTripShowAll =>
+      'Εμφάνιση όλου του σταθμού (έξοδοι & στάσεις)';
+
+  @override
+  String get stationTripShowLess => 'Μόνο ό,τι χρειάζεται η διαδρομή';
+
+  @override
+  String get tripPrevStep => '‹ Προηγ.';
+
+  @override
+  String get tripNextStep => 'Επόμ. ›';
+
+  @override
+  String get tripPreviewBack => 'Προεπισκόπηση · Επιστροφή στο τρέχον';
 }

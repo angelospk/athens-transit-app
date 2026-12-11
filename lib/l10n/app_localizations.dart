@@ -5448,6 +5448,60 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Επόμενο σε ~{eta} ({clock})'**
   String routeStasyNext(String eta, String clock);
+
+  /// Station card opened from a planned trip's step: the banner over what the trip needs here
+  ///
+  /// In el, this message translates to:
+  /// **'Για τη διαδρομή σου'**
+  String get stationTripTitle;
+
+  /// Station card from a trip: the trip's line here
+  ///
+  /// In el, this message translates to:
+  /// **'Για τη διαδρομή σου: {line}'**
+  String stationTripLine(String line);
+
+  /// Station card from a trip: the trip's line and its way here
+  ///
+  /// In el, this message translates to:
+  /// **'Για τη διαδρομή σου: {line} προς {toward}'**
+  String stationTripLineToward(String line, String toward);
+
+  /// Station card from a trip: the named entrance or exit the trip uses
+  ///
+  /// In el, this message translates to:
+  /// **'Είσοδος/έξοδος: {name}'**
+  String stationTripGate(String name);
+
+  /// Station card from a trip: show every departure, exit and nearby bus stop
+  ///
+  /// In el, this message translates to:
+  /// **'Εμφάνιση όλου του σταθμού (έξοδοι & στάσεις)'**
+  String get stationTripShowAll;
+
+  /// Station card from a trip: back to the trip's line, way and exit only
+  ///
+  /// In el, this message translates to:
+  /// **'Μόνο ό,τι χρειάζεται η διαδρομή'**
+  String get stationTripShowLess;
+
+  /// Trip focus: look at the step before (the trip keeps running)
+  ///
+  /// In el, this message translates to:
+  /// **'‹ Προηγ.'**
+  String get tripPrevStep;
+
+  /// Trip focus: look at the step after (the trip keeps running)
+  ///
+  /// In el, this message translates to:
+  /// **'Επόμ. ›'**
+  String get tripNextStep;
+
+  /// Trip focus: the card shows another step than the current one; a tap goes back to the current step
+  ///
+  /// In el, this message translates to:
+  /// **'Προεπισκόπηση · Επιστροφή στο τρέχον'**
+  String get tripPreviewBack;
 }
 
 class _AppLocalizationsDelegate
