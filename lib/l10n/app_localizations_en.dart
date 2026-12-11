@@ -224,6 +224,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mapMetroSchedule => 'STASY timetable, not live';
 
   @override
+  String get mapModeAll => 'All';
+
+  @override
+  String get mapSheetCollapse => 'Collapse';
+
+  @override
+  String get mapSheetExpand => 'Expand';
+
+  @override
   String get mapStopsNear => 'Stops nearby';
 
   @override

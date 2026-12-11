@@ -6,20 +6,42 @@ import 'dart:math';
 import 'package:athens_transit/core/names.dart';
 import 'package:athens_transit/core/near_home.dart';
 import 'package:athens_transit/l10n/l10n.dart';
-import 'package:athens_transit/ui/map_screen.dart' show NearPlaceTile, TowardsLine, WayArrow;
+import 'package:athens_transit/core/geo.dart';
+import 'package:athens_transit/core/models.dart';
+import 'package:athens_transit/data/api.dart';
+import 'package:athens_transit/data/cache.dart';
+import 'package:athens_transit/data/live.dart';
+import 'package:athens_transit/data/store.dart';
+import 'package:athens_transit/ui/map_screen.dart' show NearPlaceTile, PlacePanel, TowardsLine, WayArrow;
 import 'package:athens_transit/ui/map_sel.dart';
 import 'package:athens_transit/ui/theme.dart';
+import 'package:athens_transit/ui/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+// The app's Deps (a line badge reads the store's colours), offline.
+Future<Widget> _deps(Widget home) async {
+  SharedPreferences.setMockInitialValues({});
+  final prefs = await SharedPreferences.getInstance();
+  final api = Api(client: MockClient((_) async => throw const SocketException('offline')), cache: DiskCache(dir: Directory.systemTemp.createTempSync()));
+  return Deps(
+    store: AppStore(prefs),
+    live: LiveHub(api),
+    api: api,
+    child: MaterialApp(
+      theme: buildTheme(Brightness.light),
+      locale: greek,
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      home: Scaffold(body: home),
+    ),
+  );
+}
 
 Future<void> _pump(WidgetTester t, Widget child, {double width = 360}) async {
-  await t.pumpWidget(MaterialApp(
-    theme: buildTheme(Brightness.light),
-    locale: greek,
-    supportedLocales: AppLocalizations.supportedLocales,
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
-    home: Scaffold(body: Align(alignment: Alignment.topLeft, child: SizedBox(width: width, child: child))),
-  ));
+  await t.pumpWidget(await _deps(Align(alignment: Alignment.topLeft, child: SizedBox(width: width, child: child))));
   await t.pumpAndSettle();
 }
 
@@ -76,7 +98,10 @@ void main() {
         expect(find.byIcon(i), findsOneWidget);
       }
       expect(find.byType(WayArrow), findsNWidgets(4));
-      expect(find.textContaining('50 μ. ΒΑ · 060, 025'), findsOneWidget);
+      expect(find.textContaining('50 μ. ΒΑ'), findsOneWidget);
+      expect(find.textContaining('060, 025'), findsNothing); // badges now, not a comma list
+      expect(find.text('060'), findsOneWidget);
+      expect(find.text('025'), findsOneWidget);
       expect(find.textContaining('520 μ. ΝΑ · σταθμός μετρό'), findsOneWidget);
       expect(find.textContaining('760 μ. ΝΔ · στάση τραμ'), findsOneWidget);
       expect(find.textContaining('870 μ. Δ · σταθμός προαστιακού'), findsOneWidget);
@@ -101,6 +126,108 @@ void main() {
       final r = mapSel.value as StationSel;
       expect((r.name, r.at, r.railId), ('Ρουφ', (37.9736, 23.704), 'r1'));
       expect(r.lines, ['PIRAIR']);
+    });
+  });
+
+  group('a bus stop\'s lines as badges', () {
+    const many = NearPlace(
+        kind: NearKind.bus,
+        name: 'ΠΛΑΤΕΙΑ ΑΜΕΡΙΚΗΣ ΚΑΙ ΠΟΛΥ ΜΑΚΡΥ ΟΝΟΜΑ ΣΤΑΣΗΣ',
+        lat: 37.99,
+        lon: 23.74,
+        distM: 1250,
+        lines: ['A10', '054', '608', 'B9', '022', 'X14', '224'],
+        bearingDeg: 300,
+        towards: ['ΑΓΙΟΣ ΙΩΑΝΝΗΣ ΡΕΝΤΗΣ ΠΛΑΤΕΙΑ ΕΙΡΗΝΗΣ', 'ΓΑΛΑΤΣΙ']);
+
+    for (final w in [200.0, 280.0, 360.0]) {
+      testWidgets('four badges and «+3», no overflow at $w dp', (t) async {
+        await _pump(t, const NearPlaceTile(place: many, ix: null), width: w);
+        expect(t.takeException(), isNull);
+        for (final l in ['A10', '054', '608', 'B9']) {
+          expect(find.text(l), findsOneWidget, reason: l);
+        }
+        for (final l in ['022', 'X14', '224']) {
+          expect(find.text(l), findsNothing, reason: l);
+        }
+        expect(find.text('+3'), findsOneWidget);
+        expect(find.byType(WayArrow), findsOneWidget);
+        expect(find.byType(TowardsLine), findsOneWidget);
+      });
+    }
+
+    testWidgets('four lines or fewer: no «+N»', (t) async {
+      const four = NearPlace(kind: NearKind.bus, name: 'Α', lat: 37.99, lon: 23.74, distM: 80, lines: ['A10', '054', '608', 'B9']);
+      await _pump(t, const NearPlaceTile(place: four, ix: null), width: 200);
+      expect(t.takeException(), isNull);
+      expect(find.textContaining('+'), findsNothing);
+    });
+  });
+
+  group('«Στάσεις κοντά» mode filter', () {
+    Pt north(double m) => (37.98 + m / 111195, 23.73);
+    const at = (37.98, 23.73);
+    final ix = TripIndex(v: 't', s: [('ΣΤΑΣΗ Α', north(50).$1, north(50).$2), ('ΣΤΑΣΗ Β', north(150).$1, north(150).$2)], l: {
+      '040': {'v': [0, 1]},
+    });
+    final metro = Station(name: 'ΣΥΝΤΑΓΜΑ', lat: north(300).$1, lon: north(300).$2, lines: const ['M2']);
+    final rail = Station(name: 'ΡΟΥΦ', lat: north(700).$1, lon: north(700).$2, lines: const ['PIRAIR'], railId: 'r1');
+
+    Future<void> panel(WidgetTester t, List<Station> stations) async {
+      await t.pumpWidget(await _deps(SizedBox(
+        width: 360,
+        child: PlacePanel(name: 'Πλατεία', at: at, me: null, ix: ix, stations: stations, corridorNames: const {}, scroll: ScrollController()),
+      )));
+      await t.pumpAndSettle();
+    }
+
+    Finder row(String kind) => find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('placeStop|$kind|'));
+
+    testWidgets('chips for the modes there only; a chip shows its mode, «Όλα» all again', (t) async {
+      await panel(t, [metro, rail]);
+      expect(t.takeException(), isNull);
+      expect(find.byKey(const ValueKey('placeModes')), findsOneWidget);
+      expect(find.text('Όλα'), findsOneWidget);
+      expect(find.text('Λεωφορεία'), findsOneWidget);
+      expect(find.text('Μετρό'), findsOneWidget);
+      expect(find.text('Προαστιακός'), findsOneWidget);
+      expect(find.text('Τραμ'), findsNothing); // no tram here
+      expect(row('bus'), findsNWidgets(2));
+      expect(row('metro'), findsOneWidget);
+      expect(row('rail'), findsOneWidget);
+
+      await t.ensureVisible(find.byKey(const ValueKey('placeMode|metro')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('placeMode|metro')));
+      await t.pumpAndSettle();
+      expect(row('bus'), findsNothing);
+      expect(row('metro'), findsOneWidget);
+      expect(row('rail'), findsNothing);
+      expect(t.widget<ChoiceChip>(find.byKey(const ValueKey('placeMode|metro'))).selected, isTrue);
+
+      await t.ensureVisible(find.byKey(const ValueKey('placeMode|bus')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('placeMode|bus')));
+      await t.pumpAndSettle();
+      expect(row('bus'), findsNWidgets(2));
+      expect(row('metro'), findsNothing);
+
+      await t.ensureVisible(find.byKey(const ValueKey('placeMode|all')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('placeMode|all')));
+      await t.pumpAndSettle();
+      expect(row('bus'), findsNWidgets(2));
+      expect(row('metro'), findsOneWidget);
+      expect(row('rail'), findsOneWidget);
+      expect(find.byKey(const ValueKey('placePlanTo')), findsOneWidget);
+    });
+
+    testWidgets('one mode only: no chips', (t) async {
+      await panel(t, const []);
+      expect(t.takeException(), isNull);
+      expect(find.byKey(const ValueKey('placeModes')), findsNothing);
+      expect(find.byType(ChoiceChip), findsNothing);
+      expect(row('bus'), findsNWidgets(2));
     });
   });
 }

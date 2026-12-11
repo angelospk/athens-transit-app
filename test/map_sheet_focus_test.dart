@@ -67,10 +67,13 @@ void main() {
       }
     });
 
-    test('a bus, a place and the home sheet keep the map in view: half', () {
+    test('a bus and a place keep the map in view: half', () {
       expect(sheetExtentFor(const BusSel('12', 'v1')), .5);
       expect(sheetExtentFor(const PlaceSel('Πλατεία', (35.33, 25.13))), .5);
-      expect(sheetExtentFor(null), .5);
+    });
+
+    test('the home sheet opens lower: the nearest stop shows, over 60% of the map stays free', () {
+      expect(sheetExtentFor(null), .38);
     });
   });
 

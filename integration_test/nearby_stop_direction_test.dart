@@ -115,8 +115,13 @@ void main() {
       expect(find.descendant(of: rows, matching: find.byType(WayArrow)), findsNWidgets(4));
       expect(find.descendant(of: rows, matching: find.byIcon(Icons.directions_bus_outlined)), findsNWidgets(2));
       expect(find.descendant(of: rows, matching: find.byIcon(Icons.subway_outlined)), findsOneWidget);
-      expect(find.descendant(of: rows, matching: find.textContaining(RegExp(r'μ\. ΒΑ · 025, 060'))), findsOneWidget);
-      expect(find.descendant(of: rows, matching: find.textContaining(RegExp(r'μ\. ΝΔ · 025, 060'))), findsOneWidget);
+      // A bus stop's lines are badges under the way now, not a comma list after it.
+      expect(find.descendant(of: rows, matching: find.textContaining(RegExp(r'μ\. ΒΑ$'))), findsOneWidget);
+      expect(find.descendant(of: rows, matching: find.textContaining(RegExp(r'μ\. ΝΔ$'))), findsOneWidget);
+      expect(find.descendant(of: rows, matching: find.text('025')), findsNWidgets(2));
+      expect(find.descendant(of: rows, matching: find.text('060')), findsNWidgets(2));
+      // Bus, metro and tram here: the mode chips show.
+      expect(find.byKey(const ValueKey('placeModes')), findsOneWidget);
       expect(find.descendant(of: rows, matching: find.textContaining('προς Σύνταγμα')), findsNWidgets(2));
       // The metro and the tram, nearest after the bus stops: their kind, the way and their lines.
       expect(find.descendant(of: rows, matching: find.textContaining(RegExp(r'μ\. Α · σταθμός μετρό'))), findsOneWidget);

@@ -57,14 +57,17 @@ import 'widgets.dart';
 
 const _style = 'https://tiles.openfreemap.org/styles/';
 const _lanePx = 3.0; // each direction drawn to the right of its travel direction (two lanes), as on the web
-const _peek = .24, _half = .5, _high = .78, _full = .92; // _peek: the sheet down, its smart card still shows
+// _peek: the sheet down, its smart card still shows. _home: the home sheet («Κοντά σου», «Αγαπημένα»): the nearest
+// stop shows and most of the map stays free.
+const _peek = .24, _home = .38, _half = .5, _high = .78, _full = .92;
 
 /// How far the sheet opens for a selection. A stop, a line, a station or a municipal line has much to read (arrivals,
-/// the line's rail, its buses): it opens high, and a swipe down shows the map. A bus, a place and the home sheet keep
-/// the map in view.
+/// the line's rail, its buses): it opens high, and a swipe down shows the map. A bus and a place keep the map in view;
+/// the home sheet opens lower still, with its nearest stop on top.
 double sheetExtentFor(MapSel? sel) => switch (sel) {
       StopSel() || LineSel() || StationSel() || MuniSel() => _high,
-      BusSel() || PlaceSel() || MuniStopSel() || null => _half,
+      BusSel() || PlaceSel() || MuniStopSel() => _half,
+      null => _home,
     };
 
 /// A camera fit's top and bottom padding on a map [h] high: together at most 65% of it, or the fit has no room left
@@ -173,7 +176,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   final _sheet = DraggableScrollableController();
   // The sheet's size, set while it is dragged: only the map buttons and the search listen, so a drag never
   // rebuilds the map.
-  final _extent = ValueNotifier<double>(_half);
+  final _extent = ValueNotifier<double>(_home);
   AppStore? _store; // drawn again when they change (didChangeDependencies)
   LiveHub? _live;
   ActiveTrip? _trip; // the followed trip whose steps are listened to
@@ -1286,7 +1289,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           return LayoutBuilder(builder: (context, box) {
           final h = _h = box.maxHeight;
           // Down, the sheet's smart card shows above the navigation bar (3 buttons, gestures) or home indicator too.
-          final peek = (_peek + MediaQuery.viewPaddingOf(context).bottom / h).clamp(_peek, _half - .05);
+          final peek = (_peek + MediaQuery.viewPaddingOf(context).bottom / h).clamp(_peek, _home - .05);
           return Stack(children: [
             // A drag or pinch on the map stops following the bus, as in every map app.
             RepaintBoundary(
@@ -1323,8 +1326,8 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                 if (_fixTap(at) || activeTrip.value != null) return;
                 if (mapSel.value != null) {
                   mapSel.value = null;
-                } else if (_sheet.isAttached && _sheet.size > _half + .05) {
-                  _sheet.animateTo(_half, duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
+                } else if (_sheet.isAttached && _sheet.size > _home + .05) {
+                  _sheet.animateTo(_home, duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
                 }
               },
               onStyleLoadedCallback: _onStyle,
@@ -1428,11 +1431,11 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
               child: RepaintBoundary(
                 child: DraggableScrollableSheet(
                 controller: _sheet,
-                initialChildSize: _half,
+                initialChildSize: _home,
                 minChildSize: peek,
                 maxChildSize: _full,
                 snap: true,
-                snapSizes: const [_half, _high],
+                snapSizes: const [_home, _half, _high],
                 builder: (context, scroll) => Material(
                   color: t.ground,
                   elevation: 8,
@@ -1445,7 +1448,8 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                     BusSel(:final line, :final vehicleId, :final stop) =>
                       VehiclePanel(key: ValueKey('$line|$vehicleId'), line: line, vehicleId: vehicleId, stop: stop, scroll: scroll),
                     LineSel(:final line, :final variants, :final stop) => LinePanel(key: ValueKey(line), line: line, variants: variants, from: stop, scroll: scroll),
-                    PlaceSel(:final name, :final at) => _PlacePanel(
+                    PlaceSel(:final name, :final at) => PlacePanel(
+                        key: ValueKey('place|$name|$at'), // another place: its own mode filter
                         name: name,
                         at: at,
                         me: _me,
@@ -1465,6 +1469,14 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                           ix: _ix,
                           stations: [..._metroSt, ..._railSt],
                           scroll: scroll,
+                          extent: _extent,
+                          peek: peek,
+                          onToggle: () {
+                            if (!_sheet.isAttached) return;
+                            final to = _extent.value <= peek + .03 ? _home : peek;
+                            if (MediaQuery.disableAnimationsOf(context)) return _sheet.jumpTo(to);
+                            _sheet.animateTo(to, duration: const Duration(milliseconds: 220), curve: Curves.easeOutCubic);
+                          },
                           onLocate: () async {
                             final p = await askPosition(anywhere: true);
                             if (!mounted || p == null) return;
@@ -1655,35 +1667,82 @@ bool mapShown(BuildContext context) =>
 // Nothing open: two tabs, «Κοντά σου» and «Αγαπημένα», then the smart card. «Κοντά σου»: the nearest
 // bus stop with my lines, the nearest rail station, then the rest, each grouped by stop (or, with "only
 // my lines", where those lines are now). Without the user's position (no permission, location off,
-// still looking) a way to allow it.
+// still looking) a way to allow it. Down (at its peek) the tabs give way to one line: the nearest stop and its
+// next bus; a tap on it, or on the chevron, opens the sheet again.
 class _HomeSheet extends StatelessWidget {
-  const _HomeSheet({required this.me, required this.memo, required this.located, required this.ix, required this.stations, required this.scroll, required this.onLocate});
+  const _HomeSheet(
+      {required this.me,
+      required this.memo,
+      required this.located,
+      required this.ix,
+      required this.stations,
+      required this.scroll,
+      required this.extent,
+      required this.peek,
+      required this.onToggle,
+      required this.onLocate});
   final Pt? me;
   final NearMemo memo;
   final bool located;
   final TripIndex? ix;
   final List<Station> stations;
   final ScrollController scroll;
+  final ValueNotifier<double> extent;
+  final double peek;
+  final VoidCallback onToggle;
   final VoidCallback onLocate;
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
         valueListenable: homeTab,
-        builder: (context, tab, _) => ListView(controller: scroll, padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), children: [
-          const SheetHandle(),
-          _Tabs(tab: tab),
-          const SizedBox(height: 8),
-          SmartCard(me: me, ix: ix),
-          ...tab == 0 ? _near(context) : _favs(context),
-        ]),
+        builder: (context, tab, _) {
+          final groups = _groups(context);
+          final summary = _summary(context, groups);
+          return ListView(controller: scroll, padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), children: [
+            const SheetHandle(),
+            ValueListenableBuilder<double>(
+              valueListenable: extent,
+              builder: (context, e, _) => HomeHeader(tab: tab, collapsed: e <= peek + .03, summary: summary, onToggle: onToggle),
+            ),
+            const SizedBox(height: 8),
+            SmartCard(me: me, ix: ix),
+            ...tab == 0 ? _near(context, groups) : _favs(context),
+          ]);
+        },
       );
 
-  List<Widget> _near(BuildContext context) {
+  // The «Κοντά σου» groups; null with "only my lines" or without the user's position.
+  List<NearPlace>? _groups(BuildContext context) {
+    final d = Deps.of(context);
+    final here = me;
+    if (d.store.onlyMine || here == null) return null;
+    final shown = [
+      for (final s in stations)
+        if (d.store.city.rail && (s.railId != null ? d.store.showRail : s.lines.every((l) => l.startsWith('T')) ? d.store.showTram : d.store.showMetro)) s,
+    ];
+    return homeGroups(memo.places(ix, shown, here), d.store.myLines);
+  }
+
+  // The folded sheet's line: the nearest stop and, for a bus stop, its soonest bus.
+  HomeSummary? _summary(BuildContext context, List<NearPlace>? groups) {
+    final p = groups?.firstOrNull;
+    if (p == null) return null;
+    final live = Deps.of(context).live;
+    final a = p.kind == NearKind.bus ? live.arrivalsNear(p.name, p.lat, p.lon, only: p.lines).firstOrNull : null;
+    return HomeSummary(
+      kind: p.kind,
+      name: p.name,
+      line: a?.line,
+      when: a == null ? null : '${live.isOffline ? '~' : ''}${mins(a.etaS)}',
+      live: !live.isOffline,
+    );
+  }
+
+  List<Widget> _near(BuildContext context, List<NearPlace>? groups) {
     final d = Deps.of(context);
     final t = context.tones;
     if (d.store.onlyMine) return [const _MyLines()];
-    final here = me;
-    if (here == null) {
+    if (groups == null) {
       return [
         if (!located)
           Padding(
@@ -1713,11 +1772,6 @@ class _HomeSheet extends StatelessWidget {
           ),
       ];
     }
-    final shown = [
-      for (final s in stations)
-        if (d.store.city.rail && (s.railId != null ? d.store.showRail : s.lines.every((l) => l.startsWith('T')) ? d.store.showTram : d.store.showMetro)) s,
-    ];
-    final groups = homeGroups(memo.places(ix, shown, here), d.store.myLines);
     if (groups.isEmpty) {
       return [
         Padding(
@@ -1735,7 +1789,6 @@ class _HomeSheet extends StatelessWidget {
             child: Center(child: Text(context.l10n.mapDragForMore, style: TextStyle(fontSize: 12.5, color: t.muted))),
           ),
       ],
-      const Padding(padding: EdgeInsets.only(top: 8), child: LiveNote()),
     ];
   }
 
@@ -1779,6 +1832,123 @@ class _HomeSheet extends StatelessWidget {
         ),
       ),
     ];
+  }
+}
+
+/// The folded home sheet's line: the nearest stop, and for a bus stop its soonest bus.
+class HomeSummary {
+  const HomeSummary({required this.kind, required this.name, this.line, this.when, this.live = false});
+  final NearKind kind;
+  final String name;
+  final String? line, when;
+  final bool live;
+}
+
+/// The home sheet's top row. Open: the two tabs, when the arrivals last came (or «offline») and a chevron that folds
+/// the sheet. Folded ([collapsed]): one line with the nearest stop and its next bus ([summary]); a tap on it or on
+/// the chevron opens the sheet again. The two cross-fade; the chevron turns.
+class HomeHeader extends StatelessWidget {
+  const HomeHeader({super.key, required this.tab, required this.collapsed, required this.onToggle, this.summary});
+  final int tab;
+  final bool collapsed;
+  final VoidCallback onToggle;
+  final HomeSummary? summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tones;
+    final l = context.l10n;
+    final calm = MediaQuery.disableAnimationsOf(context);
+    const fade = Duration(milliseconds: 180);
+    final s = summary;
+    final Widget body = collapsed
+        ? InkWell(
+            key: const ValueKey('homeSummary'),
+            onTap: onToggle,
+            borderRadius: BorderRadius.circular(Ds.rXs),
+            child: Row(children: [
+              Icon(s == null ? Icons.near_me_outlined : NearPlaceTile.iconOf(s.kind), size: 18, color: t.muted),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(s == null ? l.mapNearYou : titleCase(s.name),
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: t.ink)),
+              ),
+              if (s?.line case final line?) ...[
+                const SizedBox(width: 8),
+                _PillBadge(line: line),
+                if (s?.when case final w?) ...[const SizedBox(width: 6), EtaChip(w, live: s!.live)],
+              ],
+            ]),
+          )
+        : Row(key: const ValueKey('homeTabs'), children: [
+            Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: _Tabs(tab: tab))),
+            const SizedBox(width: 4),
+            const LiveStamp(),
+          ]);
+    return SizedBox(
+      height: 48,
+      child: Row(children: [
+        Expanded(
+          child: AnimatedSwitcher(
+            duration: calm ? Duration.zero : fade,
+            switchInCurve: Curves.easeOut,
+            switchOutCurve: Curves.easeIn,
+            layoutBuilder: (current, previous) => Stack(alignment: Alignment.centerLeft, children: [...previous, ?current]),
+            child: body,
+          ),
+        ),
+        IconButton(
+          key: const ValueKey('homeCollapseBtn'),
+          tooltip: collapsed ? l.mapSheetExpand : l.mapSheetCollapse,
+          onPressed: onToggle,
+          icon: AnimatedRotation(
+            turns: collapsed ? .5 : 0,
+            duration: calm ? Duration.zero : fade,
+            child: Icon(Icons.keyboard_arrow_down, color: t.muted),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+/// When the arrivals last came, small enough for the home sheet's top row: «⟳ 14:32», or a red dot and «offline».
+/// A screen reader hears the whole note (LiveNote's words).
+class LiveStamp extends StatelessWidget {
+  const LiveStamp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final live = Deps.of(context).live;
+    final t = context.tones;
+    return ListenableBuilder(
+      listenable: live,
+      builder: (context, _) {
+        final l = context.l10n;
+        final style = TextStyle(fontSize: 12, color: t.muted, fontFeatures: Ds.tabular);
+        if (live.isOffline) {
+          final dataAt = live.dataAt;
+          final when = dataAt == null ? '' : ' · ${l.widgetsLastData(dataClock(dataAt, live.nowS))}';
+          return Semantics(
+            label: '${l.widgetsOffline}$when',
+            excludeSemantics: true,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [Dot(t.late), const SizedBox(width: 5), Text(l.widgetsOffline, style: style)]),
+          );
+        }
+        final at = live.lastOkAt;
+        if (at == null) return const SizedBox.shrink();
+        final full = clockAt(at);
+        return Semantics(
+          label: l.widgetsLastUpdate(full),
+          excludeSemantics: true,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.update, size: 14, color: t.muted),
+            const SizedBox(width: 3),
+            Text(full.substring(0, 5), style: style),
+          ]),
+        );
+      },
+    );
   }
 }
 
@@ -2145,6 +2315,7 @@ class _StationNextState extends State<_StationNext> {
           towards: ends.isNotEmpty ? ends.map(titleCase).join(' / ') : titleCase(d.next),
           when: d.cancelled ? context.l10n.mapCancelled : mins(d.expected.difference(now).inSeconds),
           note: late ? '+${d.delayMin}′' : null,
+          live: !d.cancelled, // railway.gov.gr is live, as a bus's GPS; metro and tram are a timetable
         ));
       }
     } else {
@@ -2181,10 +2352,10 @@ class _StationNextState extends State<_StationNext> {
 }
 
 // A place or an address from the search: default «Διαδρομή προς εδώ» CTA and the stops and stations around
-// it (bus, metro, tram, suburban), nearest first.
-class _PlacePanel extends StatelessWidget {
-  const _PlacePanel(
-      {required this.name, required this.at, required this.me, required this.ix, required this.stations, required this.corridorNames, required this.scroll});
+// it (bus, metro, tram, suburban), nearest first. With two modes or more, chips above the list show one mode.
+class PlacePanel extends StatefulWidget {
+  const PlacePanel(
+      {super.key, required this.name, required this.at, required this.me, required this.ix, required this.stations, required this.corridorNames, required this.scroll});
   final String name;
   final Pt at;
   final Pt? me;
@@ -2194,11 +2365,40 @@ class _PlacePanel extends StatelessWidget {
   final ScrollController scroll;
 
   @override
+  State<PlacePanel> createState() => _PlacePanelState();
+}
+
+class _PlacePanelState extends State<PlacePanel> {
+  NearKind? _mode; // null: every mode
+
+  @override
   Widget build(BuildContext context) {
     final d = Deps.of(context);
     final t = context.tones;
     final tx = context.l10n;
-    final near = nearbyForPlace(ix, stations, at);
+    final PlacePanel(:name, :at, :me, :ix, :corridorNames, :scroll) = widget;
+    final near = nearbyForPlace(ix, widget.stations, at);
+    final modes = [for (final k in NearKind.values) if (near.any((p) => p.kind == k)) k];
+    final mode = modes.length > 1 && modes.contains(_mode) ? _mode : null;
+    final shown = mode == null ? near : [for (final p in near) if (p.kind == mode) p];
+    Widget chip(NearKind? k) => Padding(
+          padding: const EdgeInsets.only(right: 6),
+          child: ChoiceChip(
+            key: ValueKey('placeMode|${k?.name ?? 'all'}'),
+            label: Text(switch (k) {
+              null => tx.mapModeAll,
+              NearKind.bus => tx.commonBuses,
+              NearKind.metro => tx.commonMetro,
+              NearKind.tram => tx.commonTram,
+              NearKind.rail => tx.commonSuburban,
+            }),
+            avatar: k == null ? null : Icon(NearPlaceTile.iconOf(k), size: 16),
+            selected: mode == k,
+            showCheckmark: false,
+            visualDensity: VisualDensity.compact,
+            onSelected: (_) => setState(() => _mode = k),
+          ),
+        );
     return ListView(controller: scroll, padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
       const SheetHandle(),
       Row(children: [
@@ -2215,7 +2415,7 @@ class _PlacePanel extends StatelessWidget {
             child: FilledButton.icon(
               key: const ValueKey('placePlanTo'),
               onPressed: () => showPlanner(
-                from: me == null ? null : (label: tx.plannerMyLocation, pts: [me!]),
+                from: me == null ? null : (label: tx.plannerMyLocation, pts: [me]),
                 to: (label: name, pts: [at]),
               ),
               icon: const Icon(Icons.directions, size: 18),
@@ -2233,14 +2433,21 @@ class _PlacePanel extends StatelessWidget {
       const SizedBox(height: 14),
       Text(tx.mapStopsNear, style: TextStyle(fontSize: 13, color: t.muted, fontWeight: FontWeight.w600)),
       const SizedBox(height: 4),
+      if (modes.length > 1)
+        SingleChildScrollView(
+          key: const ValueKey('placeModes'),
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Row(children: [chip(null), for (final k in modes) chip(k)]),
+        ),
       if (near.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(tx.mapNoStopWithin600, style: TextStyle(color: t.muted))),
-      for (final p in near) NearPlaceTile(key: ValueKey('placeStop|${p.kind.name}|${p.name}|${p.lat},${p.lon}'), place: p, ix: ix, corridorNames: corridorNames),
+      for (final p in shown) NearPlaceTile(key: ValueKey('placeStop|${p.kind.name}|${p.name}|${p.lat},${p.lon}'), place: p, ix: ix, corridorNames: corridorNames),
     ]);
   }
 }
 
 // One row of «Στάσεις κοντά»: the mode's icon, the name, the way from the place (arrow, distance, compass
-// point). A bus stop: its lines, then where its buses go. A station: its kind, then its lines (a suburban
+// point). A bus stop: its lines as badges (four, then «+N»), then where its buses go. A station: its kind, then its lines (a suburban
 // station: its corridors by name). A tap opens the stop, or the station's board.
 class NearPlaceTile extends StatelessWidget {
   const NearPlaceTile({super.key, required this.place, required this.ix, this.corridorNames = const {}});
@@ -2289,11 +2496,28 @@ class NearPlaceTile extends StatelessWidget {
             TextSpan(text: distLabel(p.distM)),
             if (p.bearingDeg case final b?) TextSpan(text: ' ${compassLabel(b, tx)}'),
             if (!bus) TextSpan(text: ' · ${kindLabel(p.kind)}'),
-            if (bus && lines.isNotEmpty) TextSpan(text: ' · ${lines.take(8).join(', ')}'),
           ]),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
+        if (bus && lines.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Wrap(spacing: 4, runSpacing: 4, children: [
+              for (final l in lines.take(4)) _PillBadge(line: l),
+              if (lines.length > 4)
+                Container(
+                  constraints: const BoxConstraints(minHeight: 24),
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  decoration: BoxDecoration(color: t.surface, borderRadius: BorderRadius.circular(Ds.rXs)),
+                  child: Center(
+                    widthFactor: 1,
+                    heightFactor: 1,
+                    child: Text('+${lines.length - 4}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: t.muted)),
+                  ),
+                ),
+            ]),
+          ),
         if (bus && p.towards.isNotEmpty) TowardsLine(p.towards, style: meta),
         if (!bus && lines.isNotEmpty) Text(lines.join(', '), maxLines: 1, overflow: TextOverflow.ellipsis, style: meta),
       ]),

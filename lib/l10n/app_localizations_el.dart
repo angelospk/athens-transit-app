@@ -232,6 +232,15 @@ class AppLocalizationsEl extends AppLocalizations {
   String get mapMetroSchedule => 'πρόγραμμα ΣΤΑΣΥ, όχι live';
 
   @override
+  String get mapModeAll => 'Όλα';
+
+  @override
+  String get mapSheetCollapse => 'Μάζεμα';
+
+  @override
+  String get mapSheetExpand => 'Άνοιγμα';
+
+  @override
   String get mapStopsNear => 'Στάσεις κοντά';
 
   @override

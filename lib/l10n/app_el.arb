@@ -133,6 +133,15 @@
   },
   "mapRailLive": "live από railway.gov.gr",
   "mapMetroSchedule": "πρόγραμμα ΣΤΑΣΥ, όχι live",
+  "mapModeAll": "Όλα",
+  "@mapModeAll": {
+    "description": "«Στάσεις κοντά»: the filter chip that shows every mode (bus, metro, tram, suburban)."
+  },
+  "mapSheetCollapse": "Μάζεμα",
+  "mapSheetExpand": "Άνοιγμα",
+  "@mapSheetExpand": {
+    "description": "Tooltip of the chevron that opens the folded home sheet again."
+  },
   "mapStopsNear": "Στάσεις κοντά",
   "mapPlanToPlace": "Διαδρομή προς εδώ",
   "mapPlanFromPlace": "Από εδώ",
