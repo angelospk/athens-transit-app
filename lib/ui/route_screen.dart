@@ -81,25 +81,23 @@ class RouteScreen extends StatelessWidget {
   // A timed trip (the backend's planner): its own times from the timetable, not now plus the estimates.
   final ({DateTime depart, DateTime arrive})? timed;
 
-  // The map with the step's stop or station open; back from there reopens the planner and this trip. A
-  // Προαστιακός station opens with its railway.gov.gr id: its live board.
-  Future<void> _show(BuildContext context, RouteStep s) async {
-    final at = s.fromAt ?? s.toAt;
-    final name = s.fromAt != null ? s.from : s.to;
-    if (at == null) return;
-    if (s.kind == StepKind.metro && s.suburban) {
-      RailStation? st;
-      try {
-        final sub = await Deps.of(context).api.suburban();
-        st = railStationFor(sub, stopId: s.fromAt != null ? s.fromStop : s.toStop, name: name, at: at);
-      } catch (_) {/* the station without its board */}
-      showOnMap(st == null ? StationSel(name, at) : StationSel(st.name, (st.lat, st.lon), lines: st.corridors.toSet().toList(), railId: st.id));
-    } else if (s.kind == StepKind.metro) {
-      final st = stations.where((x) => x.name == name).firstOrNull;
-      showOnMap(StationSel(name, at, lines: st?.lines ?? const []));
-    } else {
-      showOnMap(StopSel(StopRef(name: name, lat: at.$1, lon: at.$2, lines: linesAt(ix, name, at.$1, at.$2))));
+  // The map with the step's stop, station or place open; back from there reopens the planner and this trip.
+  // A station's step opens the station for this trip (its line, way, entrance or exit), never a bus stop.
+  Future<void> _show(BuildContext context, int k) async {
+    final ride = stationRide(steps, k);
+    Suburban? sub;
+    var exits = cachedMetroExits;
+    if (ride != null) {
+      final api = Deps.of(context).api;
+      if (ride.suburban) {
+        try {
+          sub = await api.suburban();
+        } catch (_) {/* the station without its board */}
+      }
+      exits ??= await loadMetroExits();
     }
+    final sel = routeStepSel(steps, k, ix: ix, from: from, to: to, stations: stations, exits: exits, sub: sub);
+    if (sel != null) showOnMap(sel);
   }
 
   static String hm(DateTime d) {
@@ -139,8 +137,8 @@ class RouteScreen extends StatelessWidget {
         reachMin: before, // at the stop: the wait for this bus starts there
         first: k == firstBus,
         firstRide: k == firstRide,
-        toStation: k + 1 < steps.length && steps[k + 1].kind == StepKind.metro,
-        onMap: () => _show(context, s),
+        toStation: walkToStation(steps, k),
+        onMap: () => _show(context, k),
         below: s.entry || s.exit ? StepExitLine(key: ValueKey('routeStepExit$k'), steps: steps, index: k, from: from, to: to) : null,
         clock: tm == null ? null : hm(s.departAt != null ? DateTime.fromMillisecondsSinceEpoch(s.departAt! * 1000) : tm.depart.add(Duration(minutes: before + s.wait))),
       ));
@@ -275,6 +273,98 @@ String routeStepTitle(BuildContext context, RouteStep s, {bool toStation = false
     StepKind.metro =>
       '${s.suburban ? l.commonSuburban : (s.line ?? '').startsWith('T') ? l.commonTram : l.commonMetro} ${s.line}: ${titleCase(s.from)} → ${titleCase(s.to)}',
   };
+}
+
+/// The walk at [k] ends at a metro, tram or suburban station: the train or the way into its station is next.
+bool walkToStation(List<RouteStep> steps, int k) =>
+    k + 1 < steps.length && steps[k].kind == StepKind.walk && (steps[k + 1].kind == StepKind.metro || steps[k + 1].entry);
+
+/// The train a station's step belongs to: the step itself, the train after the way in, a change or the street
+/// walk to the station, the train before the way out. Null: a bus, or a walk that ends at no station.
+RouteStep? stationRide(List<RouteStep> steps, int k) {
+  if (k < 0 || k >= steps.length) return null;
+  final s = steps[k];
+  RouteStep? train(RouteStep? x) => x?.kind == StepKind.metro ? x : null;
+  if (s.kind == StepKind.metro) return s;
+  if (s.kind == StepKind.bus) return null;
+  if (s.exit) return train(steps.take(k).where((x) => x.kind != StepKind.walk).lastOrNull);
+  if (s.entry || s.change || walkToStation(steps, k)) return train(steps.skip(k + 1).where((x) => x.kind != StepKind.walk).firstOrNull);
+  return null;
+}
+
+/// What a tap on step [k] opens on the map. A station's step (a train, the way in, a change, the way out, the
+/// street walk to it) opens that station for the trip ([StationSel.fromTrip]): its line and way, the entrance or
+/// exit of the step; a Προαστιακός station by its railway.gov.gr id ([sub]) for its live board. A bus step opens
+/// its stop, a walk to a bus its stop, and the walk to the trip's end the place itself. Null: nothing to show.
+MapSel? routeStepSel(List<RouteStep> steps, int k,
+    {required TripIndex ix,
+    required PlanEnd from,
+    required PlanEnd to,
+    List<MetroStation> stations = const [],
+    MetroExits? exits,
+    Suburban? sub}) {
+  if (k < 0 || k >= steps.length) return null;
+  final s = steps[k];
+  final ride = stationRide(steps, k);
+  if (ride != null) {
+    final out = s.exit; // the way out: the station where the train ends
+    final atStation = s.kind == StepKind.walk && !s.entry && !s.change && !s.exit; // the street walk to it
+    final name = atStation ? s.to : s.kind == StepKind.metro ? s.from : s.from.isNotEmpty ? s.from : ride.from;
+    final at = (atStation ? s.toAt : s.fromAt) ?? (out ? ride.toAt : ride.fromAt);
+    if (at == null) return null;
+    // The step that names an entrance or exit: this one, or the way in after the walk, or before the train.
+    final exitStep = s.entry || s.exit
+        ? k
+        : atStation && k + 1 < steps.length && steps[k + 1].entry
+            ? k + 1
+            : s.kind == StepKind.metro && k > 0 && steps[k - 1].entry
+                ? k - 1
+                : null;
+    final e = exitStep == null ? null : stepExit(exits, steps, exitStep, from: from, to: to)?.exit;
+    final toward = out ? null : ride.toward;
+    if (ride.suburban && sub != null) {
+      final st = railStationFor(sub, stopId: out ? ride.toStop : ride.fromStop, name: name, at: at);
+      if (st != null) {
+        final other = out ? null : railStationFor(sub, stopId: ride.toStop, name: ride.to, at: ride.toAt);
+        return StationSel(st.name, (st.lat, st.lon),
+            lines: st.corridors.toSet().toList(),
+            railId: st.id,
+            focusLine: out ? null : railCorridorOf(sub, st, other),
+            focusToward: toward,
+            focusExit: e?.name,
+            focusExitAt: e?.at,
+            fromTrip: true);
+      }
+    }
+    final known = stations.where((x) => x.name == name).firstOrNull;
+    return StationSel(name, at,
+        lines: known?.lines ?? [if (ride.line case final l? when !ride.suburban) l],
+        focusLine: out ? null : ride.line,
+        focusToward: toward,
+        focusExit: e?.name,
+        focusExitAt: e?.at,
+        fromTrip: true);
+  }
+  StopSel stop(String name, Pt at) => StopSel(StopRef(name: name, lat: at.$1, lon: at.$2, lines: linesAt(ix, name, at.$1, at.$2)));
+  if (s.kind == StepKind.bus) {
+    final at = s.fromAt ?? s.toAt;
+    return at == null ? null : stop(s.fromAt != null ? s.from : s.to, at);
+  }
+  // A street walk: to the stop of the bus after it, else to where it ends (the trip's end, a place).
+  if (k + 1 < steps.length && steps[k + 1].kind == StepKind.bus && s.toAt != null && s.to.isNotEmpty) return stop(s.to, s.toAt!);
+  final target = walkTarget(s, to);
+  if (s.to.isEmpty || s.toAt == null) return target == null ? null : PlaceSel(titleCase(s.to.isEmpty ? to.label : s.to), target);
+  return stop(s.to, s.toAt!);
+}
+
+/// The suburban corridor a ride from [st] to [other] runs on: the one through both; without [other], the
+/// station's only one. Null when that is not known.
+String? railCorridorOf(Suburban sub, RailStation st, RailStation? other) {
+  if (other == null) return st.corridors.toSet().length == 1 ? st.corridors.first : null;
+  for (final e in sub.corridors.entries) {
+    if (e.value.stations.contains(st.id) && e.value.stations.contains(other.id)) return e.key;
+  }
+  return null;
 }
 
 /// The entrance or exit a station step ([index] in [steps], the way in or out) names: the station's named exit
@@ -775,17 +865,20 @@ class _NextSuburbanState extends State<_NextSuburban> {
         style: TextStyle(fontSize: 13, color: t.muted),
       );
     } else if (d.cancelled) {
-      line = Row(
-        children: [
-          Icon(Icons.cancel_outlined, size: 16, color: t.late),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              l.routeTrainCancelled(_clock(d.scheduled.millisecondsSinceEpoch ~/ 1000)),
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: t.late),
-            ),
-          ),
-        ],
+      // The error pill and the train's time struck through: not the orange of a delay.
+      final clock = _clock(d.scheduled.millisecondsSinceEpoch ~/ 1000);
+      line = Semantics(
+        label: l.routeTrainCancelled(clock),
+        excludeSemantics: true,
+        child: Row(
+          key: const ValueKey('routeTrainCancelled'),
+          children: [
+            const CancelledChip(),
+            const SizedBox(width: 8),
+            Text(clock,
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: t.muted, decoration: TextDecoration.lineThrough, fontFeatures: Ds.tabular)),
+          ],
+        ),
       );
     } else {
       final eta = max(0, d.expected.millisecondsSinceEpoch ~/ 1000 - nowS);
@@ -894,16 +987,13 @@ class _NextStasyState extends State<_NextStasy> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: 6),
-        Row(
+        // A timetable time: the dashed capsule, never the live plate.
+        Wrap(
+          spacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Icon(Icons.schedule, size: 16, color: t.muted),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                '${l.routeStasyNext(mins(max(0, eta)), clock)}$leave',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: t.ink),
-              ),
-            ),
+            EstimateChip(l.routeStasyNext(mins(max(0, eta)), clock), key: const ValueKey('routeStasyEstimate'), size: 14),
+            if (leave.isNotEmpty) Text(leave.substring(3), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: t.ink)),
           ],
         ),
         Text(l.mapMetroSchedule, style: TextStyle(fontSize: 12, color: t.muted)),

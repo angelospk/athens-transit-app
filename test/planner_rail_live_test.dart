@@ -155,6 +155,15 @@ Future<void> _pump(WidgetTester t, Widget child, http.Client client, {bool scrol
 
 const _ix = TripIndex(v: '', s: [], l: {});
 
+// A cancelled train: the theme's error pill (problemBg / problemFg), never the orange of a delay.
+void _expectErrorPill(WidgetTester t) {
+  final chip = find.byType(CancelledChip);
+  expect(chip, findsOneWidget);
+  final box = t.widget<Container>(find.descendant(of: chip, matching: find.byType(Container)).first);
+  expect((box.decoration! as BoxDecoration).color, Tones.light.problemBg);
+  expect(t.widget<Text>(find.descendant(of: chip, matching: find.text('ακυρώθηκε'))).style?.color, Tones.light.problemFg);
+}
+
 int _now() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
 void main() {
@@ -314,6 +323,7 @@ void main() {
       expect(find.byKey(const ValueKey('planTrainCancelled')), findsOneWidget);
       expect(find.text('ακυρώθηκε'), findsOneWidget);
       expect(find.byType(EtaChip), findsNothing);
+      _expectErrorPill(t); // the error pill, not the orange of a delay
     });
 
     testWidgets('a tram row: «~7′ εκτ.» from the STASY timetable, never a live plate', (t) async {
@@ -324,6 +334,8 @@ void main() {
       expect(find.text('~7′'), findsOneWidget);
       expect(find.text('εκτ.'), findsOneWidget);
       expect(find.byType(EtaChip), findsNothing);
+      expect(find.byType(EstimateChip), findsOneWidget); // the dashed capsule, muted
+      expect(t.widget<Text>(find.text('~7′')).style?.color, Tones.light.muted);
     });
 
     testWidgets('at a later time: the timetable clock, nothing asked', (t) async {
@@ -377,6 +389,8 @@ void main() {
       await _pump(t, screen(_plan(n), 0), _net(n, cancelled: true), scroll: false);
       expect(find.textContaining('ακυρώθηκε'), findsOneWidget);
       expect(find.textContaining('Το τρένο σε '), findsNothing);
+      expect(find.byKey(const ValueKey('routeTrainCancelled')), findsOneWidget);
+      _expectErrorPill(t);
     });
 
     testWidgets('a train that left over 2′ ago is not «σε 0′»: the plan\'s train, not on the board', (t) async {
@@ -424,6 +438,8 @@ void main() {
       final n = _now();
       await _pump(t, screen(_plan(n), 1), _net(n), scroll: false);
       expect(find.textContaining('Επόμενο σε ~7′'), findsOneWidget);
+      expect(find.byKey(const ValueKey('routeStasyEstimate')), findsOneWidget);
+      expect(find.byType(EtaChip), findsNothing);
       expect(find.text('πρόγραμμα ΣΤΑΣΥ, όχι live'), findsOneWidget);
       expect(find.text('live από railway.gov.gr'), findsNothing);
     });

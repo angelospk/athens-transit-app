@@ -3553,4 +3553,42 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get languageEnglish => 'English';
+
+  @override
+  String get alertIosPushNote =>
+      'Στο iPhone έρχεται ως ειδοποίηση και φαίνεται στην οθόνη κλειδώματος, και με την εφαρμογή κλειστή.';
+
+  @override
+  String get stationTripTitle => 'Για τη διαδρομή σου';
+
+  @override
+  String stationTripLine(String line) {
+    return 'Για τη διαδρομή σου: $line';
+  }
+
+  @override
+  String stationTripLineToward(String line, String toward) {
+    return 'Για τη διαδρομή σου: $line προς $toward';
+  }
+
+  @override
+  String stationTripGate(String name) {
+    return 'Είσοδος/έξοδος: $name';
+  }
+
+  @override
+  String get stationTripShowAll =>
+      'Εμφάνιση όλου του σταθμού (έξοδοι & στάσεις)';
+
+  @override
+  String get stationTripShowLess => 'Μόνο ό,τι χρειάζεται η διαδρομή';
+
+  @override
+  String get tripPrevStep => '‹ Προηγ.';
+
+  @override
+  String get tripNextStep => 'Επόμ. ›';
+
+  @override
+  String get tripPreviewBack => 'Προεπισκόπηση · Επιστροφή στο τρέχον';
 }

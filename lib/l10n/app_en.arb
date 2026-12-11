@@ -1052,5 +1052,15 @@
   "settingsLanguage": "Language",
   "settingsLanguageSystem": "System",
   "languageGreek": "Ελληνικά",
-  "languageEnglish": "English"
+  "languageEnglish": "English",
+  "alertIosPushNote": "On iPhone it comes as a notification and shows on the lock screen, also with the app closed.",
+  "stationTripTitle": "For your trip",
+  "stationTripLine": "For your trip: {line}",
+  "stationTripLineToward": "For your trip: {line} to {toward}",
+  "stationTripGate": "Entrance/exit: {name}",
+  "stationTripShowAll": "Show the whole station (exits & stops)",
+  "stationTripShowLess": "Only what your trip needs",
+  "tripPrevStep": "‹ Prev",
+  "tripNextStep": "Next ›",
+  "tripPreviewBack": "Preview · Back to the current step"
 }

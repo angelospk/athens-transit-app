@@ -2,6 +2,9 @@
 // platform, the end of the line from the next stop). Metro and tram: the timetable from our backend
 // (STASY GTFS), or a note while the backend does not serve it. A metro station lists its exits (OSM, offline:
 // name, lift, Google Maps to it). Below, the bus stops near the station.
+// Opened from a step of a planned trip (StationSel.fromTrip): what the trip needs first (its line and way, the
+// entrance or exit of the step with Google Maps to it), the rest of the station (every train, every exit, the
+// bus stops) one tap away.
 
 import 'dart:async';
 
@@ -13,6 +16,7 @@ import '../core/near_home.dart' show departureClock;
 import '../core/models.dart';
 import '../core/nearby.dart';
 import '../core/rail.dart';
+import '../core/rail_live.dart' show sameRailLine;
 import '../l10n/l10n.dart';
 import 'map_sel.dart';
 import 'stop_screen.dart';
@@ -38,6 +42,7 @@ class _StationPanelState extends State<StationPanel> {
   Timer? _timer;
   MetroExits? _exits = cachedMetroExits; // the stations' exits (offline asset); null: not read yet
   bool _allExits = false;
+  bool _fullStation = false; // opened from a trip: the whole station shown too
 
   @override
   void didChangeDependencies() {
@@ -86,7 +91,8 @@ class _StationPanelState extends State<StationPanel> {
     final sel = widget.sel;
     final rail = sel.railId != null;
     final ix = widget.ix;
-    final stops = ix == null ? const <NearbyStop>[] : nearbyStops(ix, sel.at, radiusM: 400, max: 4);
+    final trip = sel.fromTrip && !_fullStation; // only what the trip needs here
+    final stops = ix == null || trip ? const <NearbyStop>[] : nearbyStops(ix, sel.at, radiusM: 400, max: 4);
     return ListView(
       controller: widget.scroll,
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
@@ -119,14 +125,15 @@ class _StationPanelState extends State<StationPanel> {
               children: [for (final l in sel.lines) Chip(label: Text(rail ? (_sub?.corridors[l]?.name ?? l) : l), visualDensity: VisualDensity.compact)],
             ),
           ),
+        if (sel.fromTrip) _tripBanner(t),
         if (!_loaded)
           const Padding(
             padding: EdgeInsets.all(20),
             child: Center(child: CircularProgressIndicator()),
           ),
         if (_loaded && _failed) _note(t, context.l10n.stationDeparturesFailed),
-        if (_loaded && !_failed) ...(rail ? _trainRows(t) : _metroRows(t)),
-        if (!rail) ..._exitRows(t),
+        if (_loaded && !_failed) ...(rail ? _trainRows(t, trip: trip) : _metroRows(t, trip: trip)),
+        if (!rail && !trip) ..._exitRows(t),
         if (stops.isNotEmpty) ...[
           const SizedBox(height: 12),
           Text(
@@ -145,6 +152,58 @@ class _StationPanelState extends State<StationPanel> {
             ),
         ],
       ],
+    );
+  }
+
+  // From a trip: the trip's line and way here, the entrance or exit of its step (Google Maps walking to it), and
+  // the switch to the whole station.
+  Widget _tripBanner(Tones t) {
+    final sel = widget.sel;
+    final l = context.l10n;
+    final rail = sel.railId != null;
+    final line = sel.focusLine == null ? null : rail ? (_sub?.corridors[sel.focusLine]?.name ?? sel.focusLine!) : sel.focusLine!;
+    final title = line == null
+        ? l.stationTripTitle
+        : sel.focusToward == null || sel.focusToward!.isEmpty
+            ? l.stationTripLine(line)
+            : l.stationTripLineToward(line, titleCase(sel.focusToward!));
+    return Container(
+      key: const ValueKey('stationTripBanner'),
+      margin: const EdgeInsets.only(top: 4, bottom: 8),
+      padding: const EdgeInsets.fromLTRB(12, 10, 4, 4),
+      decoration: BoxDecoration(color: t.accentSoft, borderRadius: BorderRadius.circular(Ds.rMd)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(Icons.route, size: 18, color: t.accent),
+          const SizedBox(width: 8),
+          Expanded(child: Text(title, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: t.ink))),
+        ]),
+        if (sel.focusExit case final exit?)
+          Row(key: const ValueKey('stationTripExit'), children: [
+            Icon(Icons.exit_to_app, size: 18, color: t.muted),
+            const SizedBox(width: 8),
+            Expanded(child: Text(l.stationTripGate(exit), maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: t.ink))),
+            if (sel.focusExitAt case final at?)
+              IconButton(
+                key: const ValueKey('stationTripExitWalk'),
+                tooltip: l.routeWalkMapsTip,
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.directions_walk),
+                onPressed: () => openWalk(at),
+              ),
+          ])
+        else
+          const SizedBox(height: 4),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            key: const ValueKey('stationTripShowAll'),
+            style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 4)),
+            onPressed: () => setState(() => _fullStation = !_fullStation),
+            child: Text(_fullStation ? l.stationTripShowLess : l.stationTripShowAll),
+          ),
+        ),
+      ]),
     );
   }
 
@@ -197,13 +256,14 @@ class _StationPanelState extends State<StationPanel> {
   );
 
   // The next trains: expected time (the timetable's crossed out when late), the end of the line, platform.
-  List<Widget> _trainRows(Tones t) {
+  List<Widget> _trainRows(Tones t, {bool trip = false}) {
     final now = DateTime.now().toUtc();
-    final list = (_trains ?? const <RailDeparture>[])
+    final all = (_trains ?? const <RailDeparture>[])
         .where((d) => d.status != 'completed' && d.expected.isAfter(now.subtract(const Duration(minutes: 1))))
         .toList();
-    if (list.isEmpty) return [_note(t, context.l10n.stationNoTrain)];
+    if (all.isEmpty) return [_note(t, context.l10n.stationNoTrain)];
     final sub = _sub;
+    final list = trip ? _tripTrains(sub, all) : all;
     return [
       for (final d in list)
         DecoratedBox(
@@ -246,13 +306,25 @@ class _StationPanelState extends State<StationPanel> {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                       ),
-                      Text(
-                        [
-                          if (d.train.isNotEmpty) context.l10n.stationTrain(d.train),
-                          if (d.cancelled) context.l10n.mapCancelled else if ((d.delayMin ?? 0) > 0) context.l10n.stationDelay(d.delayMin!) else context.l10n.commonOnTime,
-                        ].join(' · '),
-                        style: TextStyle(fontSize: 13, color: d.cancelled || (d.delayMin ?? 0) >= 3 ? t.late : t.muted),
-                      ),
+                      if (d.cancelled)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Row(children: [
+                            const CancelledChip(),
+                            if (d.train.isNotEmpty) ...[
+                              const SizedBox(width: 6),
+                              Flexible(child: Text(context.l10n.stationTrain(d.train), style: TextStyle(fontSize: 13, color: t.muted))),
+                            ],
+                          ]),
+                        )
+                      else
+                        Text(
+                          [
+                            if (d.train.isNotEmpty) context.l10n.stationTrain(d.train),
+                            if ((d.delayMin ?? 0) > 0) context.l10n.stationDelay(d.delayMin!) else context.l10n.commonOnTime,
+                          ].join(' · '),
+                          style: TextStyle(fontSize: 13, color: (d.delayMin ?? 0) >= 3 ? t.late : t.muted),
+                        ),
                     ],
                   ),
                 ),
@@ -277,17 +349,37 @@ class _StationPanelState extends State<StationPanel> {
     ];
   }
 
+  // From a trip: the trains of its way (their line's end is the ride's), else those of its corridor, else all:
+  // never an empty board while trains run.
+  List<RailDeparture> _tripTrains(Suburban? sub, List<RailDeparture> all) {
+    final sel = widget.sel;
+    if (sub == null) return all;
+    final id = sel.railId!;
+    final toward = sel.focusToward;
+    if (toward != null && toward.isNotEmpty) {
+      final way = [for (final d in all) if (sub.towards(id, d.next).any((e) => fold(e) == fold(toward))) d];
+      if (way.isNotEmpty) return way;
+    }
+    final c = sub.corridors[sel.focusLine];
+    if (c != null) {
+      final on = [for (final d in all) if (c.stations.contains(sub.byName(d.next)?.id)) d];
+      if (on.isNotEmpty) return on;
+    }
+    return all;
+  }
+
   String _towards(Suburban? sub, RailDeparture d) {
     final ends = sub?.towards(widget.sel.railId!, d.next) ?? const <String>{};
     return ends.isNotEmpty ? context.l10n.stationToward(ends.map(titleCase).join(' / ')) : context.l10n.stationNextStop(titleCase(d.next));
   }
 
   // Metro/tram: the backend's timetable rows (line, headsign, minutes), or why there are none.
-  List<Widget> _metroRows(Tones t) {
+  List<Widget> _metroRows(Tones t, {bool trip = false}) {
     final j = _metro;
     if (j == null) return [_note(t, context.l10n.stationNoMetroTimes)];
-    final deps = [for (final d in j['departures'] as List? ?? const []) d as Map<String, dynamic>];
-    if (deps.isEmpty) return [_note(t, context.l10n.stationNoDeparture)];
+    final all = [for (final d in j['departures'] as List? ?? const []) d as Map<String, dynamic>];
+    if (all.isEmpty) return [_note(t, context.l10n.stationNoDeparture)];
+    final deps = trip ? _tripDepartures(all) : all;
     return [
       for (final d in deps)
         DecoratedBox(
@@ -339,6 +431,19 @@ class _StationPanelState extends State<StationPanel> {
         ),
       ),
     ];
+  }
+
+  // From a trip: the departures of its line and way, else of its line, else all: never empty while trains run.
+  List<Map<String, dynamic>> _tripDepartures(List<Map<String, dynamic>> all) {
+    final line = widget.sel.focusLine, toward = widget.sel.focusToward;
+    if (line == null || line.isEmpty) return all;
+    final on = [for (final d in all) if (sameRailLine('${d['line'] ?? ''}', line)) d];
+    if (on.isEmpty) return all;
+    if (toward != null && toward.isNotEmpty) {
+      final way = [for (final d in on) if (fold('${d['headsign'] ?? ''}') == fold(toward)) d];
+      if (way.isNotEmpty) return way;
+    }
+    return on;
   }
 
   String _hm(DateTime utc) {

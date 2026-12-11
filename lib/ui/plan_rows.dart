@@ -124,9 +124,9 @@ class PlanRow extends StatelessWidget {
 }
 
 // How the first ride leaves, leaving now: a bus as a plate when a live bus fits the planned run; a Προαστιακός
-// train as a plate from railway.gov.gr's live board, with its delay or «ακυρώθηκε»; a metro or tram as «~4′ εκτ.»
-// from the STASY timetable (never a plate: no live data exists). Else, and at a later time, its timetable clock
-// beside a small clock icon.
+// train as a plate from railway.gov.gr's live board, with its delay or «ακυρώθηκε» (the error pill); a metro or tram
+// as «~4′ εκτ.» in a dashed capsule from the STASY timetable (never a plate: no live data exists). Else, and at a
+// later time, its timetable clock beside a small clock icon.
 class _FirstRide extends StatefulWidget {
   const _FirstRide({required this.it, required this.r, required this.ix, required this.now});
   final Itinerary it;
@@ -248,7 +248,7 @@ class _FirstRideState extends State<_FirstRide> {
           Text(planClock(ride.departAt),
               style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: t.muted, decoration: TextDecoration.lineThrough, fontFeatures: Ds.tabular)),
           const SizedBox(width: 6),
-          Text(l.mapCancelled, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: t.late)),
+          const CancelledChip(),
         ]);
       }
       final inS = d.expected.millisecondsSinceEpoch ~/ 1000 - nowS;
@@ -271,13 +271,7 @@ class _FirstRideState extends State<_FirstRide> {
         return Semantics(
           label: '$text ${l.mapMetroSchedule}',
           excludeSemantics: true,
-          child: Row(key: const ValueKey('planStasyEstimate'), mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.schedule, size: 14, color: t.muted),
-            const SizedBox(width: 3),
-            Text(text, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: t.ink, fontFeatures: Ds.tabular)),
-            const SizedBox(width: 3),
-            Text(l.plannerEstShort, style: TextStyle(fontSize: 12, color: t.muted)),
-          ]),
+          child: EstimateChip(text, key: const ValueKey('planStasyEstimate'), suffix: l.plannerEstShort),
         );
       }
     }
