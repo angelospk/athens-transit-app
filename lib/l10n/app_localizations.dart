@@ -956,6 +956,12 @@ abstract class AppLocalizations {
   /// **'Καθαρισμός'**
   String get searchClear;
 
+  /// No description provided for @searchComplete.
+  ///
+  /// In el, this message translates to:
+  /// **'Συμπλήρωση'**
+  String get searchComplete;
+
   /// No description provided for @searchHint.
   ///
   /// In el, this message translates to:

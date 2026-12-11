@@ -547,6 +547,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchClear => 'Clear';
 
   @override
+  String get searchComplete => 'Fill in';
+
+  @override
   String get searchHint => 'Stop, line or place';
 
   @override

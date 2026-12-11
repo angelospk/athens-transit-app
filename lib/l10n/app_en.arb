@@ -160,6 +160,7 @@
   "mapSelLine": "Line {line}",
   "mapSelStop": "Stop",
   "searchClear": "Clear",
+  "searchComplete": "Fill in",
   "searchHint": "Stop, line or place",
   "searchRecent": "Recent",
   "searchBackLabel": "Search",

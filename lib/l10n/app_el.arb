@@ -483,6 +483,7 @@
     "description": "A stop without a name"
   },
   "searchClear": "Καθαρισμός",
+  "searchComplete": "Συμπλήρωση",
   "searchHint": "Στάση, γραμμή ή μέρος",
   "searchRecent": "Πρόσφατα",
   "searchBackLabel": "Αναζήτηση",
