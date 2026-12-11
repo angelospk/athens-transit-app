@@ -203,7 +203,8 @@ class PushAlerts {
       final l = lang == 'el' ? 'el' : 'en'; // the push server knows only el and en
       var currentP = p;
       var sent = [currentP, r.city, l, dev.token, dev.env, la ?? '', shape].join('|');
-      if (rec != null && rec.sent == sent && !rec.expired(nowS)) continue;
+      // A recurring rule has no end: the server's `until` there is not the alert's end, so it never runs out.
+      if (rec != null && rec.sent == sent && !(r.untilS != null && rec.expired(nowS))) continue;
       var res = await _post({
         'p': currentP,
         'city': r.city,
@@ -235,7 +236,10 @@ class PushAlerts {
         continue; // transient errors are retried on the next sync; permanent ones wait for payload/index to change
       }
       _refused.remove(r.id);
-      if (rec != null && rec.id != got.id) await _delete(rec.id); // the old one after the new one is on
+      // The old one after the new one is on; a failed delete is kept so the next sync tries it again.
+      if (rec != null && rec.id != got.id && !await _delete(rec.id)) {
+        recs['$_gonePrefix${rec.id}'] = PushRecord(id: rec.id, until: r.untilS == null ? null : rec.until);
+      }
       recs[r.id] = PushRecord(id: got.id, until: got.until, sent: sent, la: la, laAt: laAt);
       await _save(recs);
     }
@@ -267,13 +271,14 @@ class PushAlerts {
   }
 
   /// A Live Activity's push token changed (ActivityKit rotates it): the rule is sent again on the next sync.
-  Future<void> laRotated(String ruleId, String token) async {
-    final recs = _load();
-    final rec = recs[ruleId];
-    if (rec == null || rec.la == token) return;
-    recs[ruleId] = PushRecord(id: rec.id, until: rec.until, sent: '', la: token, laAt: rec.laAt);
-    await _save(recs);
-  }
+  /// In the queue: a sync in flight must not save its old copy of the records over the new token.
+  Future<void> laRotated(String ruleId, String token) => _queue = _queue.then((_) async {
+        final recs = _load();
+        final rec = recs[ruleId];
+        if (rec == null || rec.la == token) return;
+        recs[ruleId] = PushRecord(id: rec.id, until: rec.until, sent: '', la: token, laAt: rec.laAt);
+        await _save(recs);
+      }).catchError((Object _) {});
 
   Future<String?> _payload(Rule r, {bool fresh = false}) async {
     try {

@@ -9,6 +9,7 @@ import 'rail.dart';
 
 const _nearStationM = 400.0; // a plan's stop this close to a station is that station
 const _runSlackS = 600; // a train more than 10′ off the planned time is not the planned one
+const _sameRunS = 4 * 3600; // the planned train by its number: at most 4 h off its planned time (else another day's)
 
 /// The suburban station of a plan stop: by its id (`proastiakos:<railway.gov.gr id>`), else its name, else the
 /// nearest station within 400 m of [at]. Null when none fits.
@@ -63,16 +64,19 @@ bool Function(RailDeparture)? railWay(Suburban sub, String fromId, String? toId)
   };
 }
 
-/// The train of the board ([deps]) that stands for a ride: the planned train by its number ([train]); else
-/// with a planned time ([plannedAtS], unix s) the train of [way] nearest it by the timetable, at most 10′ off;
+/// The train of the board ([deps]) that stands for a ride: the planned train by its number ([train]) and only
+/// that one (at most 4 h off [plannedAtS]); else with a planned time ([plannedAtS], unix s) the train of [way] nearest it by the timetable, at most 10′ off;
 /// else the first train of [way] not cancelled that leaves after [reachS] from [now]. A completed train never;
 /// a cancelled one only as the planned one (the rider must know).
 RailDeparture? pickTrain(List<RailDeparture> deps,
     {required DateTime now, String? train, int? plannedAtS, int reachS = 0, bool Function(RailDeparture)? way}) {
   final open = [for (final d in deps) if (d.status != 'completed') d];
   if (train != null && train.isNotEmpty) {
-    final hit = open.where((d) => d.train == train).firstOrNull;
-    if (hit != null) return hit;
+    // The plan named its train: that one or none, never another near the time. With a planned time, only
+    // within 4 h of it: the same number on another day (around midnight) is another run.
+    return open
+        .where((d) => d.train == train && (plannedAtS == null || (d.scheduled.millisecondsSinceEpoch ~/ 1000 - plannedAtS).abs() <= _sameRunS))
+        .firstOrNull;
   }
   final ok = [for (final d in open) if (way == null || way(d)) d];
   if (plannedAtS != null) {
@@ -107,7 +111,8 @@ String _lineKey(String s) {
 typedef StasyPick = ({int inS, String? t, bool indicative});
 
 /// The departure of the STASY answer ([body], /v1/rail/stasy/departures) that stands for a metro or tram ride:
-/// its line ([line], as the plan labels it), its way ([headsign], when the answer has it for that line), and
+/// its line ([line], as the plan labels it), its way ([headsign], when the answer has it for that line: none of
+/// that way is null, never the other way), and
 /// with a planned time ([plannedInS], s from the fetch) the one nearest it, at most 10′ off; else the first
 /// after [reachS]. Null when nothing fits: the plan's own time stays.
 StasyPick? pickStasy(Map<String, dynamic>? body, {required String line, String? headsign, int? plannedInS, int reachS = 0}) {
@@ -120,7 +125,11 @@ StasyPick? pickStasy(Map<String, dynamic>? body, {required String line, String? 
   var deps = all;
   if (headsign != null && headsign.isNotEmpty) {
     final way = [for (final d in all) if (fold('${d['headsign'] ?? ''}') == fold(headsign)) d];
-    if (way.isNotEmpty) deps = way;
+    if (way.isNotEmpty) {
+      deps = way;
+    } else if (all.any((d) => '${d['headsign'] ?? ''}'.trim().isNotEmpty)) {
+      return null; // the line runs only the other way here now: never its departures
+    }
   }
   final indicative = body['indicative'] == true;
   StasyPick pick(Map d) => (inS: (d['in_s'] as num).toInt(), t: d['t'] as String?, indicative: indicative);

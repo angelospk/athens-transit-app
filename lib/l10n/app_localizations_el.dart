@@ -554,6 +554,9 @@ class AppLocalizationsEl extends AppLocalizations {
   String get mapSelStop => 'Στάση';
 
   @override
+  String get plannerPlaceNotFound => 'Δεν βρέθηκε μέρος με αυτό το όνομα.';
+
+  @override
   String get searchClear => 'Καθαρισμός';
 
   @override

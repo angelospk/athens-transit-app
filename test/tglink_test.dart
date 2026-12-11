@@ -193,8 +193,11 @@ void main() {
       // The rule says index 1 of 5432 but stop S1 is at index 2 there ([3, 2, 1, 0]).
       final p = encodeRule(withIds, rule(variant: '5432', stopIndex: 1, stopId: 'S1'))!;
       expect(decodeAlert(withIds, p).lines.single.variants.single.i, 2);
-      // An id the index does not have: the rule's index.
-      expect(decodeAlert(withIds, encodeRule(withIds, rule(variant: '5432', stopIndex: 1, stopId: 'X'))!).lines.single.variants.single.i, 1);
+      // A stop the variant no longer has (a GTFS update): null, never the stop now at the rule's old index.
+      expect(encodeRule(withIds, rule(variant: '5432', stopIndex: 1, stopId: 'X')), isNull);
+      // The index has no id there: the rule's index stands.
+      final noIds = TripIndex(v: ix.v, s: ix.s, l: ix.l, ids: [for (var k = 0; k < 60; k++) '']);
+      expect(decodeAlert(noIds, encodeRule(noIds, rule(variant: '5432', stopIndex: 1, stopId: 'X'))!).lines.single.variants.single.i, 1);
     });
 
     test('null when the index lacks the line, the variant or the stop', () {

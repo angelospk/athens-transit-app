@@ -153,7 +153,7 @@ int stopsAhead(Rule r, {List<double>? offsets}) {
 /// The payload for a stop rule ([Rule.kind] arrive or leave): its line, variant and stop in the city's
 /// trip index, the stops ahead, and the weekly window of a weekly rule. The stop is the rule's index
 /// when the index's stop id there agrees (or the index has no ids), else the first place of that stop id.
-/// Null when the index lacks the line, the variant or the stop.
+/// Null when the index lacks the line, the variant or the stop (also when its ids no longer have the stop there).
 String? encodeRule(TripIndex ix, Rule r, {List<double>? offsets}) {
   final seq = ix.l[r.line]?[r.variant];
   if (seq == null) return null;
@@ -162,7 +162,8 @@ String? encodeRule(TripIndex ix, Rule r, {List<double>? offsets}) {
   final here = idAt(i);
   if (here != null && here.isNotEmpty && here != r.stopId) {
     final k = [for (var k = 0; k < seq.length; k++) k].where((k) => idAt(k) == r.stopId).firstOrNull;
-    if (k != null) i = k;
+    if (k == null) return null; // the stop left the variant: index i is another stop now, never alert there
+    i = k;
   }
   if (i < 0 || i >= seq.length) return null;
   final rep = repOf(r);

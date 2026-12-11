@@ -144,12 +144,13 @@ List<LocalPlace> searchLocalPlaces(String cityId, String query, {int max = 6}) =
 String? autocompleteSuggestion(String query, Iterable<String> candidates) {
   final q = query.trimLeft();
   if (q.trim().isEmpty) return null;
+  // The cut falls after the folded query: a decomposed accent in the query (α + U+0301) is one letter less.
   final f = fold(q);
   for (final c in candidates) {
-    if (c.length <= q.length) continue;
+    if (c.length <= f.length) continue;
     final fc = fold(c);
-    if (fc.length != c.length) continue; // a letter that folds to two: the cut would fall in the wrong place
-    if (fc.startsWith(f)) return c.substring(q.length);
+    if (fc.length != c.length) continue; // a letter that folds to two (or a decomposed accent): the cut would fall in the wrong place
+    if (fc.startsWith(f)) return c.substring(f.length);
   }
   return null;
 }

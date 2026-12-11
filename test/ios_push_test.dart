@@ -1,6 +1,7 @@
 // #37: an iPhone's stop alerts live on the push server. The phone sends each wanted rule once, sends it
 // again when it changes, deletes it when it is gone, and never runs the foreground task for it.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -367,6 +368,58 @@ void main() {
     expect(server.posts, hasLength(2));
     expect((server.posts.last['apns'] as Map)['la'], 'la02');
     expect(device.started, ['a']); // the same Live Activity
+  });
+
+  test('a rotation during a sync in flight is not overwritten by that sync', () async {
+    await push.sync([stopRule('a')], now: now);
+    // A slow server: the sync is still waiting on its post when ActivityKit rotates the token.
+    var hold = Completer<void>();
+    final slow = PushAlerts(
+      prefs: prefs,
+      device: device,
+      index: (_) async => ix,
+      client: MockClient((req) async {
+        await hold.future;
+        return server.client.send(http.Request(req.method, req.url)..body = req.body).then(http.Response.fromStream);
+      }),
+      url: 'https://push.test/',
+    );
+    final syncing = slow.sync([stopRule('a', n: 5)], now: now); // a change: posts, then saves its copy of the records
+    await Future<void>.delayed(Duration.zero);
+    final rotating = slow.laRotated('a', 'la02');
+    hold.complete();
+    await Future.wait([syncing, rotating]);
+    final saved = jsonDecode(prefs.getString(pushKey)!) as Map<String, dynamic>;
+    expect((saved['a'] as Map)['la'], 'la02');
+    expect((saved['a'] as Map)['sent'], '', reason: 'the rotated token is sent on the next sync');
+    hold = Completer()..complete();
+    await slow.sync([stopRule('a', n: 5)], now: now);
+    expect((server.posts.last['apns'] as Map)['la'], 'la02');
+  });
+
+  test('a weekly rule is not sent again when the server\'s until passes between windows', () async {
+    final r = stopRule('w', days: 0x1F, start: 420, end: 480);
+    await push.sync([r], now: now); // the server answers until = now + 1.5 h
+    await push.sync([r], now: now.add(const Duration(hours: 3)));
+    await push.sync([r], now: now.add(const Duration(hours: 6)));
+    expect(server.posts, hasLength(1));
+    expect(server.deletes, isEmpty);
+  });
+
+  test('a replaced alert whose old delete fails is kept and deleted on the next sync', () async {
+    await push.sync([stopRule('a', n: 3)], now: now);
+    server.deleteStatus = 503;
+    await push.sync([stopRule('a', n: 5)], now: now);
+    expect(server.posts, hasLength(2));
+    expect(server.deletes, ['remote1']);
+    expect(push.registered, {'a'});
+    server.deleteStatus = 204;
+    await push.sync([stopRule('a', n: 5)], now: now);
+    expect(server.deletes, ['remote1', 'remote1']);
+    expect(server.posts, hasLength(2), reason: 'the new alert stays');
+    final saved = jsonDecode(prefs.getString(pushKey)!) as Map<String, dynamic>;
+    expect(saved.keys, ['a']);
+    expect((saved['a'] as Map)['id'], 'remote2');
   });
 
   test('a rule the index does not know is not sent', () async {

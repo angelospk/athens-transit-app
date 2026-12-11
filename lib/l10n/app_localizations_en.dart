@@ -544,6 +544,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mapSelStop => 'Stop';
 
   @override
+  String get plannerPlaceNotFound => 'No place by that name.';
+
+  @override
   String get searchClear => 'Clear';
 
   @override

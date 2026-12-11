@@ -482,6 +482,10 @@
   "@mapSelStop": {
     "description": "A stop without a name"
   },
+  "plannerPlaceNotFound": "Δεν βρέθηκε μέρος με αυτό το όνομα.",
+  "@plannerPlaceNotFound": {
+    "description": "The planner's place picker after the search answered: nothing matches the text."
+  },
   "searchClear": "Καθαρισμός",
   "searchComplete": "Συμπλήρωση",
   "searchHint": "Στάση, γραμμή ή μέρος",

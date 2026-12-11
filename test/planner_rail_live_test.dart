@@ -130,7 +130,7 @@ Future<void> _settle(WidgetTester t) async {
   }
 }
 
-Future<void> _pump(WidgetTester t, Widget child, http.Client client, {bool scroll = true}) async {
+Future<void> _pump(WidgetTester t, Widget child, http.Client client, {bool scroll = true, int Function()? clockMs}) async {
   debugLocale = greek;
   SharedPreferences.setMockInitialValues({});
   final store = AppStore(await SharedPreferences.getInstance());
@@ -140,7 +140,7 @@ Future<void> _pump(WidgetTester t, Widget child, http.Client client, {bool scrol
   addTearDown(t.view.reset);
   await t.pumpWidget(Deps(
     store: store,
-    live: LiveHub(api),
+    live: LiveHub(api, clockMs: clockMs),
     api: api,
     child: MaterialApp(
       theme: buildTheme(Brightness.light),
@@ -194,6 +194,15 @@ void main() {
       expect(pickTrain([_dep('1518', n + 60, status: 'completed')], now: now, train: '1518'), isNull);
     });
 
+    test('a planned number is that train or none: never another near the time, never another day\'s', () {
+      // 1520 is not on the board; 1522 leaves 1′ after the planned time: still not the planned train.
+      expect(pickTrain([_dep('1522', n + 660)], now: now, train: '1520', plannedAtS: n + 600), isNull);
+      // Yesterday's 1520 (a board around midnight): 24 h off the planned time, not this run.
+      expect(pickTrain([_dep('1520', n + 600 - 86400)], now: now, train: '1520', plannedAtS: n + 600), isNull);
+      expect(pickTrain([_dep('1520', n + 600 + 3600)], now: now, train: '1520', plannedAtS: n + 600)?.train, '1520'); // 1 h late
+      expect(pickTrain([_dep('1520', n + 600)], now: now, train: '1520')?.train, '1520'); // no planned time
+    });
+
     test('no number: the train nearest the planned time, at most 10′ off; none further', () {
       final deps = [_dep('A', n + 300), _dep('B', n + 900), _dep('C', n + 2400)];
       expect(pickTrain(deps, now: now, plannedAtS: n + 840)?.train, 'B');
@@ -234,6 +243,24 @@ void main() {
       expect(pickStasy(body, line: 'T6', headsign: 'ΠΙΚΡΟΔΑΦΝΗ', plannedInS: 2000), isNull); // 16′ off
       expect(pickStasy(body, line: 'M1'), isNull);
       expect(pickStasy(null, line: 'T6'), isNull);
+    });
+
+    test('a way the line does not run now: none, never the other way', () {
+      final oneWay = {
+        'departures': [
+          {'line': 'T6', 'headsign': 'ΣΥΝΤΑΓΜΑ', 't': '10:02', 'in_s': 100},
+          {'line': 'T7', 'headsign': 'ΠΙΚΡΟΔΑΦΝΗ', 't': '10:01', 'in_s': 50},
+        ],
+      };
+      expect(pickStasy(oneWay, line: 'T6', headsign: 'ΠΙΚΡΟΔΑΦΝΗ', reachS: 0), isNull);
+      expect(pickStasy(oneWay, line: 'T6', headsign: 'ΠΙΚΡΟΔΑΦΝΗ', plannedInS: 120), isNull);
+      // An answer without ways for the line: its departures stand.
+      final noWays = {
+        'departures': [
+          {'line': 'T6', 't': '10:02', 'in_s': 100},
+        ],
+      };
+      expect(pickStasy(noWays, line: 'T6', headsign: 'ΠΙΚΡΟΔΑΦΝΗ', reachS: 0)?.inS, 100);
     });
   });
 
@@ -350,6 +377,47 @@ void main() {
       await _pump(t, screen(_plan(n), 0), _net(n, cancelled: true), scroll: false);
       expect(find.textContaining('ακυρώθηκε'), findsOneWidget);
       expect(find.textContaining('Το τρένο σε '), findsNothing);
+    });
+
+    testWidgets('a train that left over 2′ ago is not «σε 0′»: the plan\'s train, not on the board', (t) async {
+      final n = _now();
+      final left = MockClient((r) async {
+        if (r.url.toString().contains('railway.gov.gr')) {
+          return _json({
+            'departures': [
+              {'trainNumber': '1520', 'to': 'Αγ. Ανάργυροι', 'scheduledTime': _utc(n - 300).toIso8601String(), 'status': 'scheduled', 'delay': 0},
+            ],
+          });
+        }
+        return http.Response('', 404);
+      });
+      await _pump(t, screen(_plan(n), 0), left, scroll: false);
+      expect(find.textContaining('Το τρένο σε '), findsNothing);
+      expect(find.textContaining('δεν φαίνεται στον πίνακα'), findsOneWidget);
+      expect(find.text('live από railway.gov.gr'), findsNothing);
+    });
+
+    testWidgets('the board fails for over 3′: the last train is no longer shown live', (t) async {
+      final n = _now();
+      var clock = n * 1000;
+      var down = false;
+      final net = _net(n);
+      final client = MockClient((r) async {
+        if (down) throw http.ClientException('offline');
+        return net.send(http.Request(r.method, r.url)).then(http.Response.fromStream);
+      });
+      await _pump(t, screen(_plan(n), 0), client, scroll: false, clockMs: () => clock);
+      expect(find.textContaining('Το τρένο σε '), findsOneWidget);
+      down = true;
+      clock += 60 * 1000; // one failed poll a minute later: the last train stays
+      await t.pump(const Duration(seconds: 31));
+      await _settle(t);
+      expect(find.textContaining('Το τρένο σε '), findsOneWidget);
+      clock += 3 * 60 * 1000; // 4′ since the last good answer
+      await t.pump(const Duration(seconds: 31));
+      await _settle(t);
+      expect(find.textContaining('Το τρένο σε '), findsNothing);
+      expect(find.text('Δεν φόρτωσαν οι αναχωρήσεις. Νέα προσπάθεια σε λίγο.'), findsOneWidget);
     });
 
     testWidgets('a tram step: the next one by the timetable, marked not live', (t) async {

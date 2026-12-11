@@ -164,7 +164,10 @@ SharedPlace? _google(Uri u, Map<String, String> q) {
     }
   }
   at ??= _pair(q['ll']) ?? _pair(q['center']);
-  if (at == null) {
+  // Directions to a named place: @lat,lon is where the map looks (often the start or the whole route), not the
+  // destination. Its name is geocoded instead.
+  final namedDest = dest != null && _pair(_clean(dest)) == null && _clean(dest) != null;
+  if (at == null && !namedDest) {
     final view = RegExp(r'@([-\d.]+),([-\d.]+)').firstMatch(full);
     if (view != null) at = _valid(double.tryParse(view[1]!) ?? 0, double.tryParse(view[2]!) ?? 0);
   }

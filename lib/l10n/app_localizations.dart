@@ -950,6 +950,12 @@ abstract class AppLocalizations {
   /// **'Στάση'**
   String get mapSelStop;
 
+  /// The planner's place picker after the search answered: nothing matches the text.
+  ///
+  /// In el, this message translates to:
+  /// **'Δεν βρέθηκε μέρος με αυτό το όνομα.'**
+  String get plannerPlaceNotFound;
+
   /// No description provided for @searchClear.
   ///
   /// In el, this message translates to:

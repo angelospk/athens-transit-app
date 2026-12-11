@@ -1,5 +1,6 @@
 // A place shared from Google Maps or another map app (share sheet, geo:) opens on the map as a destination.
 // The parser reads each app's link; openSharedPlace follows a short link, geocodes a name, and switches city.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -70,6 +71,15 @@ void main() {
     test('/maps/search/<text>/ and /maps/dir/ to a place', () {
       expect(p('https://www.google.com/maps/search/Kolonaki/@37.97,23.74,15z'), const SharedPlace(lat: 37.97, lon: 23.74, name: 'Kolonaki'));
       expect(p('https://www.google.gr/maps/dir//Syntagma+Square'), const SharedPlace(query: 'Syntagma Square'));
+    });
+    test('/maps/dir/ to a named place: the view (@) is not the destination, the name is geocoded', () {
+      expect(p('https://www.google.com/maps/dir/Piraeus/Syntagma+Square/@37.95,23.68,13z'), const SharedPlace(query: 'Syntagma Square'));
+      expect(p('https://www.google.com/maps/dir//Syntagma+Square/@37.95,23.68,13z/data=!4m2!4m1!3e3'), const SharedPlace(query: 'Syntagma Square'));
+      // Its pin (!3d !4d) or coordinates as the destination: those.
+      expect(p('https://www.google.com/maps/dir//Syntagma/@37.95,23.68,13z/data=!4m5!1m0!1m3!2m2!1d23.7348!2d37.9755!3d37.9755!4d23.7348')?.at, (37.9755, 23.7348));
+      expect(p('https://www.google.com/maps/dir/Piraeus/37.9755,23.7348/@37.95,23.68,13z')?.at, (37.9755, 23.7348));
+      // No destination named: the view is all there is.
+      expect(p('https://www.google.com/maps/dir/@37.95,23.68,13z')?.at, (37.95, 23.68));
     });
     test('short links: followed later', () {
       for (final u in ['https://maps.app.goo.gl/xyz123', 'https://goo.gl/maps/AbC', 'https://g.co/kgs/q1w2']) {
@@ -302,6 +312,27 @@ void main() {
     test('a short link that leads nowhere: the title is geocoded', () async {
       await openSharedPlace(store, 'Αγνωστο Μέρος\nhttps://maps.app.goo.gl/nothing', api: api);
       expect((sel().name, sel().at), ('Αγνωστο Μέρος', (37.9790, 23.7395)));
+    });
+
+    test('a newer share while an older one still resolves: the newer one opens, the older nothing', () async {
+      final hold = Completer<void>();
+      Api slow(City c) => Api(
+            city: c,
+            cache: DiskCache(dir: Directory.systemTemp.createTempSync()),
+            client: MockClient((r) async {
+              if (r.url.toString() == 'https://maps.app.goo.gl/kolonaki') {
+                await hold.future;
+                return http.Response('', 302, headers: {'location': _kolonaki});
+              }
+              return http.Response('{}', 404);
+            }),
+          );
+      final older = openSharedPlace(store, 'Πλατεία Κολωνακίου\nhttps://maps.app.goo.gl/kolonaki', api: slow);
+      expect(await openSharedPlace(store, 'Λευκός Πύργος\nhttps://www.google.com/maps/place/White+Tower/@40.62,22.94,17z/data=!3d40.6264!4d22.9484', api: slow), isTrue);
+      hold.complete();
+      expect(await older, isFalse);
+      expect((sel().name, sel().at), ('Λευκός Πύργος', (40.6264, 22.9484)));
+      expect(store.city, City.thessaloniki);
     });
 
     test('offline with a short link and no name: nothing opens, no throw', () async {

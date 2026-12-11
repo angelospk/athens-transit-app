@@ -690,6 +690,7 @@ class _NextSuburban extends StatefulWidget {
 
 class _NextSuburbanState extends State<_NextSuburban> {
   RailDeparture? _train;
+  int? _trainAtS; // when [_train] was read from the board
   bool _asked = false, _failed = false, _noStation = false;
   Timer? _timer;
 
@@ -732,6 +733,7 @@ class _NextSuburbanState extends State<_NextSuburban> {
       if (mounted) {
         setState(() {
           _train = pick;
+          _trainAtS = live.nowS;
           _asked = true;
           _failed = false;
         });
@@ -740,7 +742,7 @@ class _NextSuburbanState extends State<_NextSuburban> {
       if (mounted) {
         setState(() {
           _asked = true;
-          _failed = _train == null; // the last good train stays
+          _failed = true; // the last good train stays while it is fresh (build)
         });
       }
     }
@@ -753,7 +755,13 @@ class _NextSuburbanState extends State<_NextSuburban> {
     final s = widget.step;
     if (_noStation) return const SizedBox.shrink();
     final nowS = Deps.of(context).live.nowS;
-    final d = _train;
+    // A train read over 3′ ago (the board fails to load) or one that left over 2′ ago is not live any more: the
+    // plan's time (or the failure) instead of «σε 0′».
+    final last = _train;
+    final stale = last != null &&
+        !last.cancelled &&
+        (nowS - (_trainAtS ?? nowS) > _staleS || last.expected.millisecondsSinceEpoch ~/ 1000 < nowS - _goneS);
+    final d = stale ? null : last;
     final Widget line;
     if (!_asked) {
       line = Text(l.routeSearchingTrain, style: TextStyle(fontSize: 13, color: t.muted));
@@ -809,6 +817,8 @@ class _NextSuburbanState extends State<_NextSuburban> {
       ],
     );
   }
+
+  static const _staleS = 180, _goneS = 120;
 
   static String _clock(int s) => RouteScreen.hm(DateTime.fromMillisecondsSinceEpoch(s * 1000, isUtc: true));
 }

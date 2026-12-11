@@ -228,7 +228,8 @@ List<String> stopDirections(TripIndex ix, List<int> stopIndexes, {int max = 2}) 
 
 final _foldCache = <String, String>{};
 
-/// For search: lower case, no Greek accents, final sigma as σ.
+/// For search: lower case, no Greek accents, final sigma as σ. A decomposed accent (α + U+0301, as some
+/// keyboards and pasted text give) is dropped too, so it folds as the precomposed «ά».
 String fold(String s) {
   if (s.isEmpty) return '';
   final hit = _foldCache[s];
@@ -237,6 +238,7 @@ String fold(String s) {
   final sb = StringBuffer();
   for (var i = 0; i < low.length; i++) {
     final cu = low.codeUnitAt(i);
+    if (cu >= 0x0300 && cu <= 0x036F) continue; // a combining mark
     final mapped = switch (cu) {
       0x03AC => 0x03B1, // ά → α
       0x03AD => 0x03B5, // έ → ε

@@ -824,6 +824,7 @@ class _PlacePickerState extends State<_PlacePicker> {
   List<api.Place> _remote = []; // Photon's places for the query as typed: cached, or still matching from an earlier one
   Timer? _wait;
   int _asked = 0;
+  bool _searching = false; // Photon's answer for the query as typed still on the way
 
   @override
   void initState() {
@@ -863,6 +864,7 @@ class _PlacePickerState extends State<_PlacePicker> {
           ? []
           : net.cachedPlaces(query) ?? [for (final p in _remote) if (nameMatches(p.name, query) || nameMatches(p.detail, query)) p];
       _osm = query.length < 2 ? [] : _merged(query);
+      _searching = query.length >= 2;
     });
     if (query.length >= 2) {
       _wait = Timer(const Duration(milliseconds: 150), () async {
@@ -872,10 +874,12 @@ class _PlacePickerState extends State<_PlacePicker> {
             setState(() {
               _remote = got;
               _osm = _merged(query);
+              _searching = false;
             });
           }
         } catch (_) {
-          /* offline: the network's own places and the gazetteer still work */
+          // Offline: the network's own places and the gazetteer still work; nothing more is coming.
+          if (mounted && n == _asked) setState(() => _searching = false);
         }
       });
     }
@@ -963,7 +967,8 @@ class _PlacePickerState extends State<_PlacePicker> {
                   if (_c.text.trim().length >= 2 && _hits.isEmpty && _osm.isEmpty)
                     Padding(
                       padding: const EdgeInsets.all(16),
-                      child: Text(context.l10n.commonSearching, style: TextStyle(color: t.muted)),
+                      child: Text(_searching ? context.l10n.commonSearching : context.l10n.plannerPlaceNotFound,
+                          key: const ValueKey('plannerPickerEmpty'), style: TextStyle(color: t.muted)),
                     ),
                 ],
               ),

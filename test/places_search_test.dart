@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:athens_transit/core/city.dart';
+import 'package:athens_transit/core/nearby.dart' show fold;
 import 'package:athens_transit/core/places_index.dart';
 import 'package:athens_transit/data/api.dart';
 import 'package:athens_transit/data/cache.dart';
@@ -143,6 +144,20 @@ void main() {
       expect(autocompleteSuggestion('κολω', ['Κολωνός', 'Κολωνάκι']), 'νός');
       expect(autocompleteSuggestion('ΕΞΑΡ', ['Εξάρχεια']), 'χεια');
       expect(autocompleteSuggestion('εξαρ', ['Πλατεία Εξαρχείων', 'Εξάρχεια']), 'χεια');
+    });
+
+    test('a query with decomposed accents (α + U+0301) cuts after its letters', () {
+      expect(autocompleteSuggestion('Κολωνα\u0301', ['Κολωνάκι']), 'κι');
+      expect(autocompleteSuggestion('Εξα\u0301ρ', ['Εξάρχεια']), 'χεια');
+      expect(autocompleteSuggestion('Πλα\u0301κα', ['Πλάκα']), isNull); // the whole name
+      // A name with a decomposed accent: no cut (it would fall inside a letter).
+      expect(autocompleteSuggestion('Κολω', ['Κολωνα\u0301κι']), isNull);
+    });
+
+    test('fold: a decomposed accent folds as the precomposed one', () {
+      expect(fold('Κολωνα\u0301κι'), fold('Κολωνάκι'));
+      expect(fold('Κολωνα\u0301κι'), 'κολωνακι');
+      expect(fold('ι\u0308\u0301'), 'ι');
     });
 
     test('none: no candidate starts with it, the whole name, or an empty query', () {
@@ -354,6 +369,50 @@ void main() {
       await t.pump(const Duration(milliseconds: 200));
       await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
       await t.pump();
+    });
+
+    testWidgets('the planner\'s place picker: «Αναζήτηση…» while Photon answers, then «not found»', (t) async {
+      var offline = false;
+      final api = _api(MockClient((r) async {
+        if (r.url.host == 'photon.komoot.io') {
+          if (offline) throw const SocketException('offline');
+          return _photon([]);
+        }
+        throw const SocketException('offline');
+      }));
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      await t.runAsync(loadPlacesIndex);
+      await t.pumpWidget(Deps(
+        store: AppStore(prefs),
+        live: LiveHub(api),
+        api: api,
+        child: MaterialApp(
+            theme: buildTheme(Brightness.light),
+            home: Scaffold(body: Builder(builder: (c) => TextButton(onPressed: () => askPlace(c, 'Δουλειά'), child: const Text('ask'))))),
+      ));
+      await t.tap(find.text('ask'));
+      for (var i = 0; i < 50 && find.byType(TextField).evaluate().isEmpty; i++) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await t.pump(const Duration(milliseconds: 50));
+      }
+      await t.pumpAndSettle();
+      Future<void> type(String q) async {
+        await t.enterText(find.byType(TextField), q);
+        await t.pump();
+        expect(find.text('Αναζήτηση…'), findsOneWidget);
+        await t.pump(const Duration(milliseconds: 150));
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+        await t.pump();
+      }
+
+      await type('ζζξξψψ'); // Photon finds nothing
+      expect(find.text('Αναζήτηση…'), findsNothing);
+      expect(find.text('Δεν βρέθηκε μέρος με αυτό το όνομα.'), findsOneWidget);
+      offline = true;
+      await type('ψψξξζζ'); // Photon cannot be reached
+      expect(find.text('Αναζήτηση…'), findsNothing);
+      expect(find.text('Δεν βρέθηκε μέρος με αυτό το όνομα.'), findsOneWidget);
     });
 
     testWidgets('the complete arrow puts the name in the field and searches it', (t) async {

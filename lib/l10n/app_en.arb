@@ -159,6 +159,7 @@
   "mapSelBack": "Back",
   "mapSelLine": "Line {line}",
   "mapSelStop": "Stop",
+  "plannerPlaceNotFound": "No place by that name.",
   "searchClear": "Clear",
   "searchComplete": "Fill in",
   "searchHint": "Stop, line or place",

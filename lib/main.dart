@@ -161,6 +161,8 @@ Future<void> openLink(AppStore store, String url, {Api Function(City) api = apiO
 /// is geocoded. A place in another city switches to that city first. Nothing found: a snack bar, the map as it
 /// is. True when the place opened.
 Future<bool> openSharedPlace(AppStore store, String raw, {String? subject, Api Function(City) api = apiOf}) async {
+  // A newer share while this one still resolves (a short link, a geocode) wins: this one then opens nothing.
+  final gen = ++_shareGen;
   var p = parseSharedPlace(raw, subject: subject);
   if (p == null) {
     // A staseis.gr link shared to the app opens as the link; anything else is no place.
@@ -174,6 +176,7 @@ Future<bool> openSharedPlace(AppStore store, String raw, {String? subject, Api F
   }
   if (p.at == null && p.shortUrl != null) {
     final long = await api(store.city).resolveRedirect(p.shortUrl!);
+    if (gen != _shareGen) return false;
     final q = long == null ? null : parseSharedPlace(long.toString());
     // The share's own title wins over the link's (Google's /place/ name is the same, a dropped pin has none).
     p = SharedPlace(lat: q?.lat, lon: q?.lon, name: p.name ?? q?.name, query: q?.query);
@@ -185,11 +188,13 @@ Future<bool> openSharedPlace(AppStore store, String raw, {String? subject, Api F
     if (q != null) {
       try {
         final found = (await api(store.city).places(q)).firstOrNull;
+        if (gen != _shareGen) return false;
         if (found != null) {
           at = (found.lat, found.lon);
           name ??= found.name;
         }
       } catch (_) {/* offline: no place */}
+      if (gen != _shareGen) return false;
     }
   }
   if (at == null) {
@@ -200,10 +205,13 @@ Future<bool> openSharedPlace(AppStore store, String raw, {String? subject, Api F
   if (store.city != city) {
     store.setCity(city);
     if (WidgetsBinding.instance.hasScheduledFrame) await WidgetsBinding.instance.endOfFrame; // as openDeepLink
+    if (gen != _shareGen) return false;
   }
   showOnMap(PlaceSel(name ?? pointLabel(at), at));
   return true;
 }
+
+int _shareGen = 0; // openSharedPlace's calls, counted: only the latest may open its place
 
 void _snack(String text) {
   final c = navKey.currentContext;
