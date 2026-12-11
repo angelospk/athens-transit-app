@@ -1006,10 +1006,6 @@
   "@alertModeLeave": {
     "description": "A segmented button."
   },
-  "alertIosPushNote": "Στο iPhone έρχεται ως ειδοποίηση και φαίνεται στην οθόνη κλειδώματος, και με την εφαρμογή κλειστή.",
-  "@alertIosPushNote": {
-    "description": "Alert sheet, iPhone only, under the main button: the push server sends the alert (#37)"
-  },
   "alertLiveLockScreen": "Live στην οθόνη κλειδώματος",
   "alertLiveLockScreenSub": "Δείχνει την πορεία ως τη στάση σου",
   "alertEveryBus": "Για κάθε λεωφορείο",
@@ -3887,5 +3883,17 @@
         "type": "String"
       }
     }
-  }
+  },
+  "vehicleSeeStop": "Δες τη στάση {stop}",
+  "@vehicleSeeStop": {
+    "placeholders": {
+      "stop": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsLanguage": "Γλώσσα",
+  "settingsLanguageSystem": "Συστήματος",
+  "languageGreek": "Ελληνικά",
+  "languageEnglish": "English"
 }

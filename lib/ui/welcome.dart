@@ -9,6 +9,7 @@ import '../data/locate.dart';
 import '../data/store.dart';
 import '../l10n/l10n.dart';
 import 'theme.dart';
+import 'widgets.dart' show Deps;
 
 const welcomeKey = 'welcome_v1';
 
@@ -69,10 +70,11 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         child: Column(children: [
           SizedBox(
             height: 48,
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: _at < _last ? TextButton(onPressed: () => _go(_last), child: Text(l.welcomeSkip)) : null,
-            ),
+            child: Row(children: [
+              _language(context, l),
+              const Spacer(),
+              if (_at < _last) TextButton(onPressed: () => _go(_last), child: Text(l.welcomeSkip)),
+            ]),
           ),
           Expanded(
             child: PageView(
@@ -104,6 +106,22 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
           ),
         ]),
       ),
+    );
+  }
+
+  // The globe: Ελληνικά or English, each in its own language, the one shown checked. The whole app follows.
+  Widget _language(BuildContext context, AppLocalizations l) {
+    final now = Localizations.localeOf(context).languageCode;
+    final store = Deps.maybeOf(context)?.store;
+    return PopupMenuButton<String>(
+      key: const ValueKey('welcomeLanguageBtn'),
+      tooltip: 'Γλώσσα / Language',
+      icon: const Icon(Icons.language),
+      onSelected: (code) => store?.setLocaleCode(code),
+      itemBuilder: (_) => [
+        CheckedPopupMenuItem(value: 'el', checked: now == 'el', child: Text(l.languageGreek)),
+        CheckedPopupMenuItem(value: 'en', checked: now == 'en', child: Text(l.languageEnglish)),
+      ],
     );
   }
 

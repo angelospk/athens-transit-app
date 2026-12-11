@@ -65,26 +65,28 @@ void main() {
     expect(find.text('Πες μου πότε να φύγω'), findsOneWidget);
   });
 
-  // #37: the push server sends an iPhone's alert; the sheet says how it comes.
-  const iosNote = 'Στο iPhone έρχεται ως ειδοποίηση και φαίνεται στην οθόνη κλειδώματος, και με την εφαρμογή κλειστή.';
-
-  testWidgets('iPhone: the sheet says the alert comes as a notification and on the lock screen', (t) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-    try {
-      await pump(t);
-      expect(find.text(iosNote), findsOneWidget);
-    } finally {
-      debugDefaultTargetPlatformOverride = null;
-    }
-  });
-
-  testWidgets('Android: no such note', (t) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.android;
-    try {
-      await pump(t);
-      expect(find.text(iosNote), findsNothing);
-    } finally {
-      debugDefaultTargetPlatformOverride = null;
-    }
-  });
+  // The live card on the lock screen is in sight on both platforms, without «Περισσότερες επιλογές»:
+  // Android's card, iPhone's Live Activity from the push server (#37).
+  for (final platform in [TargetPlatform.iOS, TargetPlatform.android]) {
+    testWidgets('${platform.name}: «Live στην οθόνη κλειδώματος» shows under the button, folded options closed', (t) async {
+      debugDefaultTargetPlatformOverride = platform;
+      try {
+        await pump(t);
+        final live = find.byKey(const ValueKey('alertLive'));
+        expect(live.hitTestable(), findsOneWidget);
+        expect(find.text('Live στην οθόνη κλειδώματος'), findsOneWidget);
+        expect(find.text('Πες μου και αν αργεί'), findsNothing); // the folded options stay closed
+        expect(t.widget<SwitchListTile>(live).value, isTrue); // the settings' default
+        await t.tap(live);
+        await t.pump();
+        expect(t.widget<SwitchListTile>(live).value, isFalse);
+        // Opened, the folded options do not show it twice.
+        await t.tap(find.text('Περισσότερες επιλογές'));
+        await t.pumpAndSettle();
+        expect(find.text('Live στην οθόνη κλειδώματος'), findsOneWidget);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+  }
 }

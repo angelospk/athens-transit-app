@@ -29,6 +29,9 @@ class Deps extends InheritedWidget {
 
   static Deps of(BuildContext c) => c.dependOnInheritedWidgetOfExactType<Deps>()!;
 
+  /// Null outside the app's tree (a screen tested alone).
+  static Deps? maybeOf(BuildContext c) => c.dependOnInheritedWidgetOfExactType<Deps>();
+
   @override
   bool updateShouldNotify(Deps old) => old.api != api || old.live != live; // a city switch
 }

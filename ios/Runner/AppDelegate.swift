@@ -77,7 +77,7 @@ import live_card
     withCompletionHandler completionHandler: @escaping () -> Void
   ) {
     if let json = ApnsBridge.openJson(response.notification.request.content.userInfo) {
-      apns.tapped(json, front: UIApplication.shared.applicationState == .active)
+      apns.tapped(json)
       return completionHandler()
     }
     super.userNotificationCenter(center, didReceive: response, withCompletionHandler: completionHandler)
@@ -108,8 +108,8 @@ import live_card
 
 /// #37: APNs for stop alerts. "register" asks iOS for the device token (after the notification permission,
 /// which the Dart side asks first) and answers {"token": hex, "env": "sandbox" | "prod"}, or nil without
-/// permission or token. "takeOpen" answers, once, the bus of a push alert whose tap opened the app; a tap
-/// while the app is in front goes to the Dart side at once as "open". All on the main thread.
+/// permission or token. "takeOpen" answers, once, the bus of a push alert whose tap the Dart side has not
+/// taken yet; every tap also goes to the Dart side at once as "open". All on the main thread.
 final class ApnsBridge {
   private var channel: FlutterMethodChannel?
   private var waiting: [FlutterResult] = []
@@ -156,11 +156,15 @@ final class ApnsBridge {
     for r in all { r(value) }
   }
 
-  func tapped(_ json: String, front: Bool) {
-    if front, let ch = channel {
-      ch.invokeMethod("open", arguments: json)
-    } else {
-      pendingOpen = json // the app opens or resumes now, and takes it then
+  /// A tap on a push alert, in front, from the lock screen, on resume or at a cold start: kept for "takeOpen",
+  /// and sent as "open" at once. Only a Dart side that took it (no FlutterMethodNotImplemented, no FlutterError)
+  /// clears it, as LinksBridge does; else "takeOpen" answers it when the Dart side comes up.
+  func tapped(_ json: String) {
+    pendingOpen = json
+    channel?.invokeMethod("open", arguments: json) { [weak self] result in
+      if let r = result as? NSObject, r === FlutterMethodNotImplemented { return }
+      if result is FlutterError { return }
+      if self?.pendingOpen == json { self?.pendingOpen = nil }
     }
   }
 

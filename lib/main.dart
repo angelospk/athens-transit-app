@@ -131,7 +131,8 @@ Future<void> openBus(AppStore store, OpenBus o) async {
   final city = City.byId(o.city);
   if (store.city != city) {
     store.setCity(city);
-    await WidgetsBinding.instance.endOfFrame;
+    // As openDeepLink: no frame on the way (a cold start before the first frame) has no old map to wait for.
+    if (WidgetsBinding.instance.hasScheduledFrame) await WidgetsBinding.instance.endOfFrame;
   }
   final api = apiOf(city);
   var lines = [o.line];
@@ -292,8 +293,8 @@ Future<MapSel?> deepLinkSel(Api api, DeepLink link) async {
   return LineSel(id, variants: variants);
 }
 
-// The app rebuilds only for what it shows: the theme and the city. Any other store change (a starred line, a
-// filter) is for the screens that listen to the store themselves.
+// The app rebuilds only for what it shows: the theme, the language and the city. Any other store change (a
+// starred line, a filter) is for the screens that listen to the store themselves.
 class TransitApp extends StatefulWidget {
   const TransitApp({super.key, required this.prefs});
   final SharedPreferences prefs;
@@ -304,7 +305,7 @@ class TransitApp extends StatefulWidget {
 
 class _TransitAppState extends State<TransitApp> {
   AppStore? _store;
-  (ThemeMode, City)? _shown;
+  (ThemeMode, Locale?, City)? _shown;
 
   @override
   void didChangeDependencies() {
@@ -324,13 +325,13 @@ class _TransitAppState extends State<TransitApp> {
 
   void _onStore() {
     final s = _store!;
-    if ((s.theme, s.city) != _shown) setState(() {});
+    if ((s.theme, s.locale, s.city) != _shown) setState(() {});
   }
 
   @override
   Widget build(BuildContext context) {
     final store = Deps.of(context).store;
-    _shown = (store.theme, store.city);
+    _shown = (store.theme, store.locale, store.city);
     return MaterialApp(
       onGenerateTitle: (c) => c.l10n.appName,
       navigatorKey: navKey,
@@ -340,7 +341,9 @@ class _TransitAppState extends State<TransitApp> {
       darkTheme: buildTheme(Brightness.dark),
       themeMode: store.theme,
       supportedLocales: AppLocalizations.supportedLocales,
-      localeListResolutionCallback: (locales, _) => debugLocale ?? resolveLocale(locales), // the device; else Greek
+      locale: store.locale, // the user's choice in the app; null: the device's
+      // The user's choice; else the device's (debugLocale in tests); else Greek.
+      localeListResolutionCallback: (locales, _) => store.locale ?? debugLocale ?? resolveLocale(locales),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       builder: (context, child) => NetBar(child: child!),
       home: _Start(widget.prefs, key: ValueKey(store.city)), // a new city: a new map

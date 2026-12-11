@@ -143,6 +143,15 @@ class _VehiclePanelState extends State<VehiclePanel> {
                     style: TextStyle(fontSize: 15, color: t.muted)),
               ),
               FilledButton.tonal(onPressed: () => mapSel.value = LineSel(widget.line, stop: widget.stop), child: Text(context.l10n.vehicleSeeLine(widget.line))),
+              // An alert's bus that ended its run (citybus: a new id each run): its stop, one tap away.
+              if (widget.stop case final stop?) ...[
+                const SizedBox(height: 8),
+                FilledButton.tonal(
+                  key: const ValueKey('vehicleSeeStop'),
+                  onPressed: () => mapSel.value = StopSel(stop),
+                  child: Text(context.l10n.vehicleSeeStop(titleCase(stop.name))),
+                ),
+              ],
             ],
           ]);
         }

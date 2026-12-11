@@ -460,6 +460,7 @@ class _TripOps implements TripBgOps {
 Future<void> alarmFired() async {
   WidgetsFlutterBinding.ensureInitialized();
   final prefs = await SharedPreferences.getInstance();
+  useSavedLocale(prefs);
   final now = DateTime.now().toUtc();
   final rules = _rulesFrom(prefs);
   // The alarm is one-shot: set the next start now, so the rule keeps running with the app closed.
@@ -662,6 +663,7 @@ class RuleTask extends TaskHandler {
     try {
       final p = _prefs!;
       await p.reload(); // the app may have changed the rules
+      useSavedLocale(p); // or the language
       final now = DateTime.now().toUtc();
       final nowS = now.millisecondsSinceEpoch ~/ 1000;
       // "Σταμάτα" pressed on the card since the last tick: that rule stops until later today.

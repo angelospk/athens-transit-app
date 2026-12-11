@@ -29,4 +29,17 @@ void main() {
     await open;
     expect(mapSel.value, isNull);
   });
+
+  // A cold start: the tap of an alert from another city comes before the app's first frame. No frame is on the
+  // way, so openBus must not wait for one (it hung there) and the bus opens in the alert's city.
+  test('an alert from another city at a cold start: the city switches and the bus opens, no wait for a frame', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = AppStore(await SharedPreferences.getInstance());
+    expect(store.city, City.athens);
+    const axd = (line: '1', vehicleId: 'trip-9', stop: 'ΣΤΑΣΗ', lat: 40.85, lon: 25.87, busLat: null, busLon: null, variant: null, city: 'alexandroupoli');
+    await openBus(store, axd).timeout(const Duration(seconds: 5));
+    expect(store.city, City.alexandroupoli);
+    expect(mapSel.value, isA<BusSel>());
+    expect((mapSel.value as BusSel).vehicleId, 'trip-9');
+  });
 }

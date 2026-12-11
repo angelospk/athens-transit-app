@@ -1093,10 +1093,6 @@ class AppLocalizationsEl extends AppLocalizations {
   String get alertModeLeave => 'Φύγε εγκαίρως';
 
   @override
-  String get alertIosPushNote =>
-      'Στο iPhone έρχεται ως ειδοποίηση και φαίνεται στην οθόνη κλειδώματος, και με την εφαρμογή κλειστή.';
-
-  @override
   String get alertLiveLockScreen => 'Live στην οθόνη κλειδώματος';
 
   @override
@@ -3495,4 +3491,21 @@ class AppLocalizationsEl extends AppLocalizations {
   String routeStasyNext(String eta, String clock) {
     return 'Επόμενο σε ~$eta ($clock)';
   }
+
+  @override
+  String vehicleSeeStop(String stop) {
+    return 'Δες τη στάση $stop';
+  }
+
+  @override
+  String get settingsLanguage => 'Γλώσσα';
+
+  @override
+  String get settingsLanguageSystem => 'Συστήματος';
+
+  @override
+  String get languageGreek => 'Ελληνικά';
+
+  @override
+  String get languageEnglish => 'English';
 }

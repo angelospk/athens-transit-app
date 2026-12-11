@@ -1083,10 +1083,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get alertModeLeave => 'Leave on time';
 
   @override
-  String get alertIosPushNote =>
-      'On iPhone it comes as a notification and shows on the lock screen, also with the app closed.';
-
-  @override
   String get alertLiveLockScreen => 'Live on the lock screen';
 
   @override
@@ -3497,4 +3493,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String routeStasyNext(String eta, String clock) {
     return 'Next one in ~$eta ($clock)';
   }
+
+  @override
+  String vehicleSeeStop(String stop) {
+    return 'Open stop $stop';
+  }
+
+  @override
+  String get settingsLanguage => 'Language';
+
+  @override
+  String get settingsLanguageSystem => 'System';
+
+  @override
+  String get languageGreek => 'Ελληνικά';
+
+  @override
+  String get languageEnglish => 'English';
 }
