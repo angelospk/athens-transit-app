@@ -14,8 +14,8 @@ import 'package:integration_test/integration_test.dart';
 import 'backends.dart';
 import 'harness.dart';
 
-// The user at Πλατεία Κολωνακίου, location allowed: the emulator's own GPS is not in Athens.
-const _lat = 37.9773, _lon = 23.7414;
+// The user at Πλατεία Κολωνακίου (matching assets/places_el.json), location allowed: the emulator's own GPS is not in Athens.
+const _lat = 37.97745, _lon = 23.74125;
 // A second searched place on Ιερά Οδός: Ρουφ (suburban, assets/suburban.json) ~300 m south-west, Κεραμεικός
 // (metro) ~550 m north-east, no bus stop.
 const _iLat = 37.9750, _iLon = 23.7070;
@@ -65,8 +65,8 @@ void main() {
       ..on(r'trips\.json$', (_) => json({
             'v': 'e2e',
             's': [
-              ['ΚΟΛΩΝΑΚΙ', 37.9776, 23.7418, '060101'], // ~45 m north-east of the user
-              ['ΠΛ. ΚΟΛΩΝΑΚΙΟΥ', 37.9769, 23.7409, '060102'], // ~60 m south-west
+              ['ΚΟΛΩΝΑΚΙ', 37.9778, 23.7418, '060101'], // ~62 m north-east (51°) of Πλατεία Κολωνακίου
+              ['ΠΛ. ΚΟΛΩΝΑΚΙΟΥ', 37.9768, 23.7406, '060102'], // ~92 m south-west (218°)
               ['ΣΥΝΤΑΓΜΑ', 37.9755, 23.7300, '060103'],
               ['ΓΛΥΦΑΔΑ', 37.8650, 23.7530, '025104'],
             ],
@@ -110,6 +110,9 @@ void main() {
       await waitFor(t, find.text('Πλατεία Κολωνακίου'));
       await t.tap(find.text('Πλατεία Κολωνακίου').first);
       await waitFor(t, find.text('Στάσεις κοντά'));
+      // Expand the place sheet to full height so all four nearby rows (bus, bus, metro, tram) are built and visible.
+      await t.fling(find.text('Στάσεις κοντά'), const Offset(0, -600), 1200);
+      await t.pumpAndSettle();
       final rows = find.byType(NearPlaceTile);
       await waitFor(t, find.descendant(of: rows, matching: find.byIcon(Icons.tram_outlined)));
       expect(find.descendant(of: rows, matching: find.byType(WayArrow)), findsNWidgets(4));
@@ -132,6 +135,9 @@ void main() {
       await idle(t, const Duration(seconds: 1));
 
       // Another place, by the suburban railway: Ρουφ and Κεραμεικός, no bus stop. A tap on Ρουφ opens its live board.
+      await t.fling(find.byType(NearPlaceTile).first, const Offset(0, 500), 1000);
+      await t.pumpAndSettle();
+      await waitFor(t, find.byType(CloseSel));
       await t.tap(find.byType(CloseSel).first);
       await beat(t);
       final again = find.byType(TextField).first;
