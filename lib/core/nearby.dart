@@ -375,6 +375,7 @@ class _StopMeta {
   final Map<int, Set<int>> adj;
   final Map<int, List<(String, int, int)>> passes;
   List<Map<String, _End>>? ends; // built on first use (stopDirections)
+  late final List<List<String>> words = [for (final f in folded) _words(f)]; // built on first use (stopHits)
   _StopMeta(this.byName, this.folded, this.adj, this.passes);
 }
 
@@ -615,21 +616,71 @@ List<LineInfo> lineHits(List<LineInfo> lines, String q) {
   return _rankSort(lines, rank);
 }
 
-/// Search: the stops whose name matches [q], best first: the name starts with it, a word starts with it, then
-/// the name has it (a Latin query is matched as Greeklish). Each side of the road its own hit: each hit pulls
-/// in the same-name stops within 150 m of it. At most [max], cut after the ranking.
+// The words OASA and OSETH write short in stop names, folded: each full form and the short one read as one
+// word («Πλατεία Κολωνακίου» = «ΠΛ. ΚΟΛΩΝΑΚΙΟΥ», «Σταθμός» = «ΣΤ.», «Άγιος» = «ΑΓ.», «Λεωφόρος» = «Λ.»).
+const _abbrevs = {
+  'πλ': ['πλατεια', 'πλατειασ', 'πλατ'],
+  'στ': ['σταθμοσ', 'σταθμου', 'σταθ'],
+  'αγ': ['αγιοσ', 'αγιου', 'αγια', 'αγιασ', 'αγιοι', 'αγιων'],
+  'λ': ['λεωφοροσ', 'λεωφορου', 'λεωφ'],
+  'οδ': ['οδοσ', 'οδου'],
+};
+final _abbrevOf = {
+  for (final e in _abbrevs.entries) ...{e.key: e.key, for (final w in e.value) w: e.key},
+};
+final _wordSplitRe = RegExp(r'[^\p{L}\p{N}]+', unicode: true);
+final _endingRe = RegExp('[αεηιουωσ]+\$');
+
+List<String> _words(String folded) => [for (final w in folded.split(_wordSplitRe)) if (w.isNotEmpty) w];
+
+// The short form a query word stands for: one of the table, or (from 3 letters) the start of a full form
+// still being typed («πλατ», «λεωφ»).
+String? _abbrevQuery(String w) {
+  final hit = _abbrevOf[w];
+  if (hit != null || w.length < 3) return hit;
+  for (final e in _abbrevs.entries) {
+    if (e.value.any((f) => f.startsWith(w))) return e.key;
+  }
+  return null;
+}
+
+// A query word in a name word: the same short form, or the name word starts with it, or with its stem (the
+// word without its ending: «ευαγγελισμοσ» and «ευαγγελισμου» are «ευαγγελισμ»). A lone letter only as a
+// short form.
+bool _wordMatches(String q, String stem, String? qa, String n) {
+  if (qa != null && qa == _abbrevOf[n]) return true;
+  if (q.length < 2) return false;
+  return n.startsWith(q) || (stem.length >= 4 && n.startsWith(stem));
+}
+
+/// Search: the stops whose name matches [q], best first: the name starts with it, a word starts with it, the
+/// name has it, then every word of it is in the name in a full or short form or another ending («Πλατεία
+/// Κολωνακίου» finds «ΠΛ. ΚΟΛΩΝΑΚΙΟΥ»). A Latin query is matched as Greeklish. Each side of the road its own
+/// hit: each hit pulls in the same-name stops within 150 m of it. At most [max], cut after the ranking.
 List<int> stopHits(TripIndex ix, String q, {int max = 6}) {
   final raw = fold(q.trim());
   if (raw.length < 2) return [];
   final latin = _hasLatin(raw);
   final meta = _metaOf(ix);
-  final b0 = <int>[], b2 = <int>[], b4 = <int>[];
+  final b0 = <int>[], b2 = <int>[], b4 = <int>[], b6 = <int>[];
   if (!latin) {
     final folded = meta.folded;
+    final qw = _words(raw);
+    final qa = [for (final w in qw) _abbrevQuery(w)];
+    final stems = [for (final w in qw) w.replaceFirst(_endingRe, '')];
     for (var i = 0; i < folded.length; i++) {
       final name = folded[i];
       final idx = name.indexOf(raw);
-      if (idx < 0) continue;
+      if (idx < 0) {
+        if (qw.isEmpty) continue;
+        final nw = meta.words[i];
+        var all = true;
+        for (var k = 0; k < qw.length && all; k++) {
+          all = nw.any((n) => _wordMatches(qw[k], stems[k], qa[k], n));
+        }
+        if (all) b6.add(i);
+        continue;
+      }
       if (idx == 0) {
         b0.add(i);
       } else if (!_letterOrDigit.hasMatch(name[idx - 1]) || _wordStarts(name, raw)) {
@@ -684,5 +735,6 @@ List<int> stopHits(TripIndex ix, String q, {int max = 6}) {
   takeFrom(b0);
   if (out.length < max) takeFrom(b2);
   if (out.length < max) takeFrom(b4);
+  if (out.length < max) takeFrom(b6);
   return out;
 }

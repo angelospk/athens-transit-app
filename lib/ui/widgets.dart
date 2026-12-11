@@ -323,7 +323,9 @@ class ArrivalRow extends StatelessWidget {
           ),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
             EtaText('$tilde${mins(first.etaS)}', live: live, big: big),
-            if (then.isNotEmpty && !minutesOnly)
+            // The next buses of the same line and way, muted under the first: also on the stop card, so a busy
+            // stop shows them on this one row.
+            if (then.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 2),
                 child: Text(l.widgetsThen(then.take(2).map((a) => mins(a.etaS)).join(', ')), style: TextStyle(fontSize: 12, color: t.muted)),
@@ -347,17 +349,21 @@ class ArrivalRow extends StatelessWidget {
   return (mine: mine, others: rest.take(room).toList(), hidden: rest.length - room);
 }
 
-// Groups arrivals by line and direction: first, then the next ones. The way back of a loop is its own
-// direction: the bus runs the other way along the same headsign.
+// Groups arrivals by line and where they go (the headsign's end, case, accents and punctuation aside): first,
+// then the next ones. The way back of a loop is its own direction: the bus runs the other way along the same
+// headsign.
 List<(Arrival, List<Arrival>)> groupArrivals(List<Arrival> all) {
   final by = <String, List<Arrival>>{};
   for (final a in all) {
-    (by['${a.line}|${a.headsign}|${a.back}'] ??= []).add(a);
+    (by['${a.line}|${_wayKey(headsignTo(a.headsign).to)}|${a.back == null ? '' : _wayKey(a.back!)}'] ??= []).add(a);
   }
   final out = [for (final g in by.values) (g.first, g.sublist(1))];
   out.sort((a, b) => a.$1.etaS.compareTo(b.$1.etaS));
   return out;
 }
+
+final _notLetterRe = RegExp(r'[^\p{L}\p{N}]+', unicode: true);
+String _wayKey(String s) => fold(s).replaceAll(_notLetterRe, ' ').trim();
 
 // Where the bus goes: the headsign's last place (no brackets), or on a loop after the turn, the way back.
 String towards(Arrival a) => a.back == null ? titleCase(headsignTo(a.headsign).to) : l10n.widgetsReturn(titleCase(a.back!));

@@ -86,7 +86,8 @@ class LineStatic {
         },
       );
 
-  /// Metres along the variant's shape of each of its stops (cached).
+  /// Metres along the variant's shape of each of its stops (cached). A variant with no shape: the straight
+  /// lines from stop to stop, so a stop's planned time is when the bus passes it, never the start's departure.
   List<double> offsetsFor(String variantId) {
     final cached = _offsets[variantId];
     if (cached != null) return cached;
@@ -97,7 +98,16 @@ class LineStatic {
       final s = stops[id];
       pts.add(s != null ? (s.lat, s.lon) : (pts.isNotEmpty ? pts.last : (v.shape.isNotEmpty ? v.shape.first : (0.0, 0.0))));
     }
-    return _offsets[variantId] = v.shape.length < 2 ? List.filled(pts.length, 0.0) : stopOffsets(v.shape, pts);
+    if (v.shape.length >= 2) return _offsets[variantId] = stopOffsets(v.shape, pts);
+    final out = <double>[];
+    Pt? last; // the last stop with a position: an unknown one adds no distance
+    for (final id in v.stops) {
+      final s = stops[id];
+      final here = s == null ? null : (s.lat, s.lon);
+      out.add((out.isEmpty ? 0.0 : out.last) + (last != null && here != null ? distM(last, here) : 0.0));
+      last = here ?? last;
+    }
+    return _offsets[variantId] = out;
   }
 
   /// On a loop (a variant whose first and last stop are one stop, with one headsign for both ways), the

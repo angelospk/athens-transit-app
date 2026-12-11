@@ -569,6 +569,21 @@ class AppLocalizationsEl extends AppLocalizations {
   String get searchRecent => 'Πρόσφατα';
 
   @override
+  String get searchSectionLines => 'Γραμμές';
+
+  @override
+  String get searchSectionStations => 'Σταθμοί';
+
+  @override
+  String get searchSectionStops => 'Στάσεις';
+
+  @override
+  String get searchSectionPlaces => 'Μέρη';
+
+  @override
+  String get searchRecentRemove => 'Αφαίρεση από τα πρόσφατα';
+
+  @override
   String get searchBackLabel => 'Αναζήτηση';
 
   @override
@@ -1559,6 +1574,36 @@ class AppLocalizationsEl extends AppLocalizations {
   @override
   String get stopPlannedNote =>
       'Ώρα αναχώρησης από την αφετηρία + η διαδρομή ως εδώ με μέση ταχύτητα. Όχι live.';
+
+  @override
+  String stopPlannedMore(int n) {
+    return 'Περισσότερα (+$n)';
+  }
+
+  @override
+  String stopPlannedBell(String line) {
+    return 'Ειδοποίησέ με για το $line (από το πρόγραμμα)';
+  }
+
+  @override
+  String stopPlannedNoteTitle(String line, String to) {
+    return '$line → $to · από το πρόγραμμα';
+  }
+
+  @override
+  String stopPlannedNoteBody(String stop, int min, String time) {
+    return '$stop: προγραμματισμένο πέρασμα σε ~$min′ ($time) — χωρίς GPS';
+  }
+
+  @override
+  String stopPlannedNoteSet(String at, String line, String time) {
+    return 'Θα σε ειδοποιήσουμε στις $at: το $line περνά ~$time (από το πρόγραμμα).';
+  }
+
+  @override
+  String stopPlannedNoteNow(String line) {
+    return 'Το $line περνά τώρα, σύμφωνα με το πρόγραμμα.';
+  }
 
   @override
   String stopQuiet(String lines) {

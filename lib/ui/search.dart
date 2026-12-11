@@ -75,8 +75,25 @@ class _SearchFieldState extends State<SearchField> {
         if (mounted && !_picked && _c.text.trim().length >= 2) setState(() => _placeHits = _mergedPlaces(_c.text.trim()));
       }).ignore();
     }
-    if (_lines.isEmpty) api.lines().then((l) => mounted ? setState(() => _lines = l) : null).ignore();
-    if (_muni.isEmpty && api.city.muni) api.muni().then((m) => mounted && m != null ? setState(() => _muni = m.cards) : null, onError: (_) => null).ignore();
+    // What loads after the user typed joins the results at once (lines, municipal lines, stations).
+    if (_lines.isEmpty) {
+      api.lines().then((l) {
+        if (!mounted) return;
+        setState(() {
+          _lines = l;
+          _local();
+        });
+      }).ignore();
+    }
+    if (_muni.isEmpty && api.city.muni) {
+      api.muni().then((m) {
+        if (!mounted || m == null) return;
+        setState(() {
+          _muni = m.cards;
+          _local();
+        });
+      }, onError: (_) => null).ignore();
+    }
     if (_stations.isEmpty && api.city.rail) {
       Future.wait([
         api.metro().then((j) => [
@@ -88,9 +105,20 @@ class _SearchFieldState extends State<SearchField> {
             ]),
         api.suburban().then((sub) => [for (final st in sub.stations.values) _Station(st.name, st.lat, st.lon, st.corridors, _Mode.rail, railId: st.id)]),
       ]).then((all) {
-        if (mounted) setState(() => _stations = [for (final l in all) ...l]);
+        if (!mounted) return;
+        setState(() {
+          _stations = [for (final l in all) ...l];
+          _local();
+        });
       }).catchError((_) {});
     }
+  }
+
+  // The stop index (trips.json) came in while the user had typed: its stops join the results at once.
+  @override
+  void didUpdateWidget(SearchField old) {
+    super.didUpdateWidget(old);
+    if (old.ix != widget.ix) _local();
   }
 
   @override
@@ -135,6 +163,13 @@ class _SearchFieldState extends State<SearchField> {
     } catch (_) {
       return []; // an unreadable list is no list
     }
+  }
+
+  // × on a recent pick: it leaves the list.
+  void _forget(_Recent r) {
+    final list = [for (final x in _loadRecent()) if (x.key != r.key) x];
+    Deps.of(context).store.prefs.setString(_recentKey, jsonEncode([for (final x in list) x.toJson()])).ignore();
+    setState(() => _recent = list);
   }
 
   void _remember(_Recent r) {
@@ -212,7 +247,6 @@ class _SearchFieldState extends State<SearchField> {
 
   void _search(String q) {
     final f = fold(q.trim());
-    final ix = widget.ix;
     _sync();
     _wait?.cancel();
     final n = ++_asked;
@@ -247,18 +281,25 @@ class _SearchFieldState extends State<SearchField> {
         } catch (_) {/* offline: the gazetteer, lines and stops still work */}
       });
     }
+    setState(() => _local(query));
+  }
+
+  // Lines, municipal lines, stations and stops of [query] (the field's text when null): no network, so it
+  // runs again whenever one of their lists loads. Nothing while the field shows a pick or no query.
+  void _local([String? query]) {
+    final q = query ?? _c.text, ix = widget.ix;
+    final f = fold(q.trim());
+    if (_picked || f.isEmpty) return;
     final lines = lineHits(_lines, q).take(5).toList();
     final muni = f.length > 1 ? findMuniCards(_muni, q).take(4).toList() : <MuniCard>[];
     final stations = f.length > 1 ? _stations.where((st) => nameMatches(st.name, q)).toList() : <_Station>[];
     final stops = ix != null && f.length > 1 ? stopHits(ix, q) : <int>[];
     final shownStations = [for (final st in stations) if (_on(st.mode)) st];
-    setState(() {
-      _lineHits = _buses ? lines : [];
-      _muniHits = _buses ? muni : [];
-      _stopHits = _buses ? stops : [];
-      _stationHits = shownStations.take(5).toList();
-      _hidden = (_buses ? 0 : lines.length + muni.length + stops.length) + stations.length - shownStations.length;
-    });
+    _lineHits = _buses ? lines : [];
+    _muniHits = _buses ? muni : [];
+    _stopHits = _buses ? stops : [];
+    _stationHits = shownStations.take(5).toList();
+    _hidden = (_buses ? 0 : lines.length + muni.length + stops.length) + stations.length - shownStations.length;
   }
 
   // Tap-to-complete: the field takes [name] and searches it, the keyboard stays.
@@ -285,6 +326,15 @@ class _SearchFieldState extends State<SearchField> {
   Widget build(BuildContext context) {
     final t = context.tones;
     final store = Deps.of(context).store;
+    final tx = context.l10n;
+    // A heading over each kind of result when more than one kind has hits: stops, lines and places never blend.
+    final kinds = [_lineHits.isNotEmpty || _muniHits.isNotEmpty, _stationHits.isNotEmpty, _stopHits.isNotEmpty, _placeHits.isNotEmpty]
+        .where((x) => x)
+        .length;
+    Widget head(String x) => Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
+          child: Text(x, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: t.muted)),
+        );
     final field = Material(
         color: t.ground,
         elevation: 3,
@@ -352,6 +402,11 @@ class _SearchFieldState extends State<SearchField> {
                 leading: r.line != null ? LineBadge(r.line!) : Icon(r.icon),
                 title: Text(r.shown, maxLines: 1, overflow: TextOverflow.ellipsis),
                 subtitle: r.detail.isEmpty ? null : Text(r.detail, maxLines: 1, overflow: TextOverflow.ellipsis),
+                trailing: IconButton(
+                  tooltip: tx.searchRecentRemove,
+                  icon: Icon(Icons.close, size: 18, color: t.muted),
+                  onPressed: () => _forget(r),
+                ),
                 onTap: () => _pick(r),
               ),
           ]),
@@ -377,11 +432,21 @@ class _SearchFieldState extends State<SearchField> {
           borderRadius: BorderRadius.circular(20),
           clipBehavior: Clip.antiAlias,
           child: ListView(shrinkWrap: true, padding: const EdgeInsets.symmetric(vertical: 6), children: [
+              if (kinds > 1 && (_lineHits.isNotEmpty || _muniHits.isNotEmpty)) head(tx.searchSectionLines),
               for (final l in _lineHits)
                 ListTile(
                   leading: LineBadge(l.id),
                   title: Text(titleCase(l.name), maxLines: 1, overflow: TextOverflow.ellipsis),
-                  trailing: Icon(store.myLines.contains(l.id) ? Icons.star : Icons.star_outline),
+                  trailing: IconButton(
+                    tooltip: store.myLines.contains(l.id) ? tx.lineRemoveMine : tx.lineAddMine,
+                    icon: Icon(store.myLines.contains(l.id) ? Icons.star : Icons.star_outline),
+                    onPressed: () {
+                      if (!store.toggleMyLine(l.id)) {
+                        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(tx.lineMaxMine)));
+                      }
+                      setState(() {});
+                    },
+                  ),
                   onTap: () => _pick(_Recent.line(l.id, titleCase(l.name))),
                 ),
               for (final c in _muniHits)
@@ -400,6 +465,7 @@ class _SearchFieldState extends State<SearchField> {
                     searchReturn = _restore; // a municipal card is not kept among the recent picks
                   },
                 ),
+              if (kinds > 1 && _stationHits.isNotEmpty) head(tx.searchSectionStations),
               for (final st in _stationHits)
                 ListTile(
                   leading: Icon(st.mode.icon),
@@ -407,6 +473,7 @@ class _SearchFieldState extends State<SearchField> {
                   subtitle: Text('${st.mode.label} · ${st.lines.join(', ')}', maxLines: 1, overflow: TextOverflow.ellipsis),
                   onTap: () => _pick(_Recent.station(titleCase(st.name), st.lat, st.lon, st.lines, st.railId, '${st.mode.label} · ${st.lines.join(', ')}')),
                 ),
+              if (kinds > 1 && _stopHits.isNotEmpty) head(tx.searchSectionStops),
               for (final k in _stopHits)
                 if (widget.ix case final ix? when k < ix.s.length)
                   ListTile(
@@ -421,6 +488,7 @@ class _SearchFieldState extends State<SearchField> {
                       _pick(_Recent.stop(name, lat, lon, linesAt(ix, name, lat, lon)));
                     },
                   ),
+              if (kinds > 1 && _placeHits.isNotEmpty) head(tx.searchSectionPlaces),
               for (final p in _placeHits)
                 ListTile(
                   leading: const Icon(Icons.place_outlined),

@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../background/service.dart' show AlertService;
 import '../core/city.dart';
 import '../core/athens_time.dart';
 import '../core/eta.dart';
@@ -38,8 +39,23 @@ class StopPanel extends StatefulWidget {
   State<StopPanel> createState() => _StopPanelState();
 }
 
+/// The timetable bell's note (a city whose buses send no position): asks for the notification permission,
+/// then sets one note at [utc]. False: no permission. Tests put a fake here (the platform plugins are absent).
+@visibleForTesting
+Future<bool> Function(BuildContext context, DateTime utc, String title, String body) setTimetableNote = _setNote;
+
+Future<bool> _setNote(BuildContext context, DateTime utc, String title, String body) async {
+  if (!await AlertService.ensurePermissions(context)) return false;
+  await AlertService.noteAt(utc, title, body);
+  return true;
+}
+
+/// Planned rows shown before «Περισσότερα»: a busy stop never grows long.
+const plannedCap = 4;
+
 class _StopPanelState extends State<StopPanel> {
   bool all = false;
+  bool _allPlanned = false;
   Map<String, LineLive> others = {};
   Map<String, Map<String, dynamic>> _schedules = {}; // line -> today's timetable, when the backend has it
   Timer? _timer;
@@ -114,13 +130,14 @@ class _StopPanelState extends State<StopPanel> {
   }
 
   // Runs not started yet, from today's timetable: one direction per headsign, after the last live bus
-  // of that direction. (line, headsign, eta s), soonest first. Into [missed]: the runs that did not
-  // start and would be here about now (line, headsign, departure, the line's end).
-  List<(String, String, int)> _planned(List<String> lines, List<Arrival> live, [List<_Missed>? missed]) {
+  // of that direction. One entry per line and place it heads to, with its next runs at this stop (eta s, up
+  // to 3), the soonest first. Into [missed]: the runs that did not start and would be here about now (line,
+  // headsign, their time at this stop, the line's end).
+  List<_Planned> _planned(List<String> lines, List<Arrival> live, [List<_Missed>? missed]) {
     final d = Deps.of(context);
     final w = athensWall(DateTime.now().toUtc());
     final nowWall = w.hour * 3600 + w.minute * 60 + w.second;
-    final out = <(String, String, int)>[];
+    final by = <String, _Planned>{}; // line|folded headsign -> its runs
     final offline = d.live.isOffline || !d.api.net.value;
     for (final l in lines) {
       final j = _schedules[l], st = d.live.statics[l];
@@ -142,7 +159,7 @@ class _StopPanelState extends State<StopPanel> {
         if (missed != null) {
           final end = st.stops[st.variants[vid]!.stops.last];
           for (final m in missedRuns(j, st, vid, i, nowWall)) {
-            if (end != null) missed.add((line: l, headsign: h, t: m.t, end: (label: end.name, pts: [(end.lat, end.lon)])));
+            if (end != null) missed.add((line: l, headsign: h, t: m.atStop, end: (label: end.name, pts: [(end.lat, end.lon)])));
           }
         }
         final after = live.where((a) => a.line == l && a.headsign == h).fold<int?>(null, (m, a) => m == null || a.etaS > m ? a.etaS : m);
@@ -152,12 +169,38 @@ class _StopPanelState extends State<StopPanel> {
         // Offline: as late as the line's buses were last. The clock is set back by the delay, so a run due
         // a minute ago that runs late still shows, and its time includes the delay.
         final late = offline ? _lastDelay(l, h) : 0;
-        for (final eta in plannedEtas(deps, st, vid, i, nowWall - late, afterS: after, byStop: d.store.city.service == Service.timetable).take(2)) {
-          out.add((l, shown, eta));
-        }
+        final etas = plannedEtas(deps, st, vid, i, nowWall - late, afterS: after, byStop: d.store.city.service == Service.timetable).take(3);
+        if (etas.isEmpty) continue;
+        final key = '$l|${fold(shown)}';
+        final had = by[key];
+        // Two variants that end at one place (a detour) are one row: their runs in time order.
+        by[key] = (line: l, head: shown, etas: ([...?had?.etas, ...etas]..sort()).take(3).toList());
       }
     }
-    return out..sort((a, b) => a.$3.compareTo(b.$3));
+    return by.values.toList()..sort((a, b) => a.etas.first.compareTo(b.etas.first));
+  }
+
+  // The timetable bell (a city whose buses send no position): a note 5′ before the run is due here, from the
+  // timetable, never live. Under 6′ away, a minute from now; a run about to pass needs none.
+  Future<void> _remindPlanned(_Planned p) async {
+    final tx = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
+    final eta = p.etas.first;
+    if (eta <= 60) {
+      messenger.showSnackBar(SnackBar(content: Text(tx.stopPlannedNoteNow(p.line))));
+      return;
+    }
+    final now = DateTime.now().toUtc();
+    final fireIn = eta - 300 >= 60 ? eta - 300 : 60;
+    final at = clockIn(eta);
+    final ok = await setTimetableNote(
+      context,
+      now.add(Duration(seconds: fireIn)),
+      tx.stopPlannedNoteTitle(p.line, titleCase(p.head)),
+      tx.stopPlannedNoteBody(titleCase(s.name), ((eta - fireIn) / 60).round(), at),
+    );
+    if (!mounted) return;
+    messenger.showSnackBar(SnackBar(content: Text(ok ? tx.stopPlannedNoteSet(clockIn(fireIn), p.line, at) : tx.commonNoNotificationPermission)));
   }
 
   // Offline: the timetable runs as late as the line's buses did last (median delay of that direction,
@@ -186,6 +229,7 @@ class _StopPanelState extends State<StopPanel> {
     super.didUpdateWidget(old);
     if (old.stop != widget.stop) {
       all = false;
+      _allPlanned = false;
       others = {};
       _schedules = {};
       _ix = null;
@@ -259,7 +303,9 @@ class _StopPanelState extends State<StopPanel> {
         final estimate = d.live.isOffline;
         final quiet = s.lines.where((l) => !groups.any((g) => g.$1.line == l)).toList();
         final missed = <_Missed>[];
-        final planned = _planned(s.lines, arrivals, missed).take(6).toList();
+        final planned = _planned(s.lines, arrivals, missed);
+        final timetable = d.store.city.service == Service.timetable;
+        final shownPlanned = _allPlanned ? planned : planned.take(plannedCap).toList();
         Widget row((Arrival, List<Arrival>) g) => DecoratedBox(
               decoration: BoxDecoration(border: Border(bottom: BorderSide(color: t.rule))),
               child: ArrivalRow(
@@ -374,22 +420,44 @@ class _StopPanelState extends State<StopPanel> {
             if (planned.isNotEmpty) ...[
               Padding(
                 padding: const EdgeInsets.only(top: 16, bottom: 4),
-                child: Text(d.store.city.service == Service.timetable ? tx.stopPlannedTimetable : tx.stopPlanned, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.muted)),
+                child: Text(timetable ? tx.stopPlannedTimetable : tx.stopPlanned, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.muted)),
               ),
-              for (final (line, h, eta) in planned)
+              // One row per line and place: the next run's minutes and clock, the ones after it muted under it.
+              for (final p in shownPlanned)
                 InkWell(
-                  onTap: () => mapSel.value = LineSel(line, stop: s),
+                  onTap: () => mapSel.value = LineSel(p.line, stop: s),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 6),
                     child: Row(children: [
-                      LineBadge(line),
+                      LineBadge(p.line),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: Text('→ ${titleCase(h)}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: t.muted)),
+                        child: Text('→ ${titleCase(p.head)}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: t.muted)),
                       ),
                       const SizedBox(width: 8),
-                      Text('~${mins(eta)} · ${clockIn(eta)}', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: t.muted)),
+                      Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                        Text('~${mins(p.etas.first)} · ${clockIn(p.etas.first)}', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: t.muted)),
+                        if (p.etas.length > 1)
+                          Text(tx.widgetsThen(p.etas.skip(1).take(2).map((e) => '~${mins(e)}').join(', ')), style: TextStyle(fontSize: 12, color: t.muted)),
+                      ]),
+                      if (timetable)
+                        IconButton(
+                          tooltip: tx.stopPlannedBell(p.line),
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                          icon: Icon(Icons.notifications_outlined, size: 22, color: t.muted),
+                          onPressed: () => _remindPlanned(p),
+                        ),
                     ]),
+                  ),
+                ),
+              if (planned.length > shownPlanned.length)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: () => setState(() => _allPlanned = true),
+                    child: Text(tx.stopPlannedMore(planned.length - shownPlanned.length)),
                   ),
                 ),
               Text(tx.stopPlannedNote, style: TextStyle(fontSize: 12, color: t.muted)),
@@ -432,4 +500,5 @@ class _StopPanelState extends State<StopPanel> {
   }
 }
 
-typedef _Missed = ({String line, String headsign, String t, PlanEnd end});
+typedef _Missed = ({String line, String headsign, String t, PlanEnd end}); // t: the run's time at this stop
+typedef _Planned = ({String line, String head, List<int> etas});

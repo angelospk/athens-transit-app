@@ -980,6 +980,36 @@ abstract class AppLocalizations {
   /// **'Πρόσφατα'**
   String get searchRecent;
 
+  /// Search results section heading.
+  ///
+  /// In el, this message translates to:
+  /// **'Γραμμές'**
+  String get searchSectionLines;
+
+  /// Search results section heading.
+  ///
+  /// In el, this message translates to:
+  /// **'Σταθμοί'**
+  String get searchSectionStations;
+
+  /// Search results section heading.
+  ///
+  /// In el, this message translates to:
+  /// **'Στάσεις'**
+  String get searchSectionStops;
+
+  /// Search results section heading.
+  ///
+  /// In el, this message translates to:
+  /// **'Μέρη'**
+  String get searchSectionPlaces;
+
+  /// Tooltip of the × on a recent search.
+  ///
+  /// In el, this message translates to:
+  /// **'Αφαίρεση από τα πρόσφατα'**
+  String get searchRecentRemove;
+
   /// The sheet back button label when the card came from a search result: back to the results.
   ///
   /// In el, this message translates to:
@@ -2514,6 +2544,42 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Ώρα αναχώρησης από την αφετηρία + η διαδρομή ως εδώ με μέση ταχύτητα. Όχι live.'**
   String get stopPlannedNote;
+
+  /// No description provided for @stopPlannedMore.
+  ///
+  /// In el, this message translates to:
+  /// **'Περισσότερα (+{n})'**
+  String stopPlannedMore(int n);
+
+  /// No description provided for @stopPlannedBell.
+  ///
+  /// In el, this message translates to:
+  /// **'Ειδοποίησέ με για το {line} (από το πρόγραμμα)'**
+  String stopPlannedBell(String line);
+
+  /// No description provided for @stopPlannedNoteTitle.
+  ///
+  /// In el, this message translates to:
+  /// **'{line} → {to} · από το πρόγραμμα'**
+  String stopPlannedNoteTitle(String line, String to);
+
+  /// No description provided for @stopPlannedNoteBody.
+  ///
+  /// In el, this message translates to:
+  /// **'{stop}: προγραμματισμένο πέρασμα σε ~{min}′ ({time}) — χωρίς GPS'**
+  String stopPlannedNoteBody(String stop, int min, String time);
+
+  /// No description provided for @stopPlannedNoteSet.
+  ///
+  /// In el, this message translates to:
+  /// **'Θα σε ειδοποιήσουμε στις {at}: το {line} περνά ~{time} (από το πρόγραμμα).'**
+  String stopPlannedNoteSet(String at, String line, String time);
+
+  /// No description provided for @stopPlannedNoteNow.
+  ///
+  /// In el, this message translates to:
+  /// **'Το {line} περνά τώρα, σύμφωνα με το πρόγραμμα.'**
+  String stopPlannedNoteNow(String line);
 
   /// No description provided for @stopQuiet.
   ///

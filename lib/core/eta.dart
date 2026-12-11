@@ -228,16 +228,17 @@ List<String>? departuresFor(Map<String, dynamic> schedule, Variant v) {
 
 /// Runs of the variant's timetable direction that did not start (the server saw no bus leave for
 /// them: seen false) and would reach stop [i] of [variantId] from [pastS] ago to [horizonS] ahead of
-/// [nowWallS] (seconds since Athens midnight): their departure ("HH:MM") and the seconds until they
-/// would have been at the stop (negative: already). Same run time as [plannedEtas].
-List<({String t, int etaS})> missedRuns(Map<String, dynamic> schedule, LineStatic st, String variantId, int i, int nowWallS,
+/// [nowWallS] (seconds since Athens midnight): their departure ("HH:MM"), the seconds until they
+/// would have been at the stop (negative: already) and that time at the stop ([atStop], "HH:MM", what the
+/// stop shows). Same run time as [plannedEtas].
+List<({String t, int etaS, String atStop})> missedRuns(Map<String, dynamic> schedule, LineStatic st, String variantId, int i, int nowWallS,
     {double speedMps = 4.2, int pastS = 900, int horizonS = 1800}) {
   final v = st.variants[variantId];
   final dir = v == null ? null : directionFor(schedule, v);
   final offs = st.offsetsFor(variantId);
   if (dir == null || i < 0 || i >= offs.length) return const [];
   final run = (offs[i] - offs.first) / speedMps;
-  final out = <({String t, int etaS})>[];
+  final out = <({String t, int etaS, String atStop})>[];
   for (final x in dir['departures'] as List? ?? const []) {
     final m = x as Map;
     if (m['seen'] != false) continue;
@@ -246,9 +247,15 @@ List<({String t, int etaS})> missedRuns(Map<String, dynamic> schedule, LineStati
     final h = p.length >= 2 ? int.tryParse(p[0]) : null, mm = p.length >= 2 ? int.tryParse(p[1]) : null;
     if (h == null || mm == null) continue;
     final eta = (h * 3600 + mm * 60 + run - nowWallS).round();
-    if (eta >= -pastS && eta <= horizonS) out.add((t: t, etaS: eta));
+    if (eta >= -pastS && eta <= horizonS) out.add((t: t, etaS: eta, atStop: wallClock(h * 3600 + mm * 60 + run.round())));
   }
   return out;
+}
+
+/// "HH:MM" of [s] seconds after an Athens midnight (past 24:00 too), to the nearest minute.
+String wallClock(int s) {
+  final m = (s / 60).round();
+  return '${(m ~/ 60 % 24).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
 }
 
 /// Seconds until runs that have not started yet reach stop [i] of [variantId]: each departure from the
