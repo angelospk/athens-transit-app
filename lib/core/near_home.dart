@@ -25,13 +25,24 @@ class Station {
 
 class NearPlace {
   const NearPlace(
-      {required this.kind, required this.name, required this.lat, required this.lon, required this.distM, required this.lines, this.railId, this.names = const []});
+      {required this.kind,
+      required this.name,
+      required this.lat,
+      required this.lon,
+      required this.distM,
+      required this.lines,
+      this.railId,
+      this.names = const [],
+      this.bearingDeg,
+      this.towards = const []});
   final NearKind kind;
   final String name;
   final List<String> names; // a station's names (see Station.names); empty for a bus stop
   final double lat, lon, distM;
   final List<String> lines;
   final String? railId;
+  final double? bearingDeg; // from the user to the place, clockwise from north; null when unknown or at it
+  final List<String> towards; // a bus stop: where its buses go (NearbyStop.towards); empty for a station
 }
 
 /// metro.json's stations; entries of one name within 150 m, or with the same lines within 100 m (one
@@ -77,10 +88,20 @@ List<NearPlace> nearPlaces(TripIndex? ix, List<Station> stations, Pt me,
     out = [
       if (ix != null)
         for (final s in nearbyStops(ix, me, radiusM: r, max: max))
-          NearPlace(kind: NearKind.bus, name: s.name, lat: s.lat, lon: s.lon, distM: s.distM, lines: s.lines),
+          NearPlace(
+              kind: NearKind.bus, name: s.name, lat: s.lat, lon: s.lon, distM: s.distM, lines: s.lines, bearingDeg: s.bearingDeg, towards: s.towards),
       for (final s in stations)
         if (distM(me, (s.lat, s.lon)) case final d when d <= r)
-          NearPlace(kind: _kindOf(s), name: s.name, lat: s.lat, lon: s.lon, distM: d, lines: s.lines, railId: s.railId, names: s.names),
+          NearPlace(
+              kind: _kindOf(s),
+              name: s.name,
+              lat: s.lat,
+              lon: s.lon,
+              distM: d,
+              lines: s.lines,
+              railId: s.railId,
+              names: s.names,
+              bearingDeg: bearingOrNull(me, (s.lat, s.lon), d)),
     ]..sort((a, b) => a.distM.compareTo(b.distM));
     if (out.length >= enough) break;
   }

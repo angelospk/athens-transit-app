@@ -18,6 +18,12 @@ double distM(Pt a, Pt b) {
   return 2 * _earthR * asin(min(1.0, sqrt(h)));
 }
 
+/// Degrees clockwise from north, 0..360, from [a] to [b] (flat earth: fine for a few km).
+double bearingDeg(Pt a, Pt b) {
+  final dx = (b.$2 - a.$2) * cos(a.$1 * _rad), dy = b.$1 - a.$1;
+  return (atan2(dx, dy) / _rad + 360) % 360;
+}
+
 final _cumCache = Expando<Float64List>('shapeCum');
 Float64List _shapeCum(List<Pt> shape) {
   final cached = _cumCache[shape];

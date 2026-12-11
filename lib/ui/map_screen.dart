@@ -1844,7 +1844,28 @@ class _StopGroup extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(titleCase(p.name), maxLines: 1, overflow: TextOverflow.ellipsis, style: Ds.title),
                 const SizedBox(height: 2),
-                Text([kindLabel(p.kind), if (p.distM >= 0) distLabel(p.distM)].join(' · '), style: Ds.meta.copyWith(color: t.muted)),
+                // Kind, then the way to it: an arrow (north up), the distance and the compass point.
+                Text.rich(
+                  TextSpan(children: [
+                    TextSpan(text: kindLabel(p.kind)),
+                    if (p.distM >= 0) ...[
+                      const TextSpan(text: ' · '),
+                      if (p.bearingDeg case final b?) ...[
+                        WidgetSpan(alignment: PlaceholderAlignment.middle, child: WayArrow(b, size: 14, color: t.muted)),
+                        const TextSpan(text: ' '),
+                      ],
+                      TextSpan(text: distLabel(p.distM)),
+                      if (p.bearingDeg case final b?) TextSpan(text: ' ${compassLabel(b, context.l10n)}'),
+                    ],
+                  ]),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Ds.meta.copyWith(color: t.muted),
+                ),
+                if (p.kind == NearKind.bus && p.towards.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  TowardsLine(p.towards, style: Ds.meta.copyWith(color: t.muted)),
+                ],
               ]),
             ),
             const SizedBox(width: 8),
@@ -1881,6 +1902,40 @@ class _StopGroup extends StatelessWidget {
       decoration: Ds.card(t),
       clipBehavior: Clip.antiAlias,
       child: Material(type: MaterialType.transparency, child: body),
+    );
+  }
+}
+
+// The way to a place, north up: a navigation arrow turned to [deg] (clockwise from north). The compass
+// point next to it says the same in words, so the arrow itself is left out of the semantics.
+class WayArrow extends StatelessWidget {
+  const WayArrow(this.deg, {super.key, this.size = 14, this.color});
+  final double deg, size;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+        child: Transform.rotate(angle: deg * pi / 180, child: Icon(Icons.navigation_rounded, size: size, color: color)),
+      );
+}
+
+// Where the buses of a nearby stop go: «→ προς Σύνταγμα, Γλυφάδα», one line, cut with an ellipsis.
+class TowardsLine extends StatelessWidget {
+  const TowardsLine(this.towards, {super.key, required this.style});
+  final List<String> towards;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = context.l10n.mapStopTowards(towards.map(titleCase).join(', '));
+    return Semantics(
+      label: text,
+      excludeSemantics: true,
+      child: Row(children: [
+        Icon(Icons.arrow_forward_rounded, size: (style.fontSize ?? 13) + 1, color: style.color),
+        const SizedBox(width: 3),
+        Expanded(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style)),
+      ]),
     );
   }
 }
@@ -2164,10 +2219,27 @@ class _PlacePanel extends StatelessWidget {
       if (stops.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(tx.mapNoStopWithin600, style: TextStyle(color: t.muted))),
       for (final s in stops)
         ListTile(
+          key: ValueKey('placeStop|${s.name}|${s.lat},${s.lon}'),
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.directions_bus_outlined),
           title: Text(titleCase(s.name)),
-          subtitle: Text(tx.mapStopDistLines(s.distM.round(), s.lines.take(8).join(', ')), maxLines: 1, overflow: TextOverflow.ellipsis),
+          // The way from the place to the stop (arrow, distance, compass point) and its lines, then where its buses go.
+          subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text.rich(
+              TextSpan(children: [
+                if (s.bearingDeg case final b?) ...[
+                  WidgetSpan(alignment: PlaceholderAlignment.middle, child: WayArrow(b, size: 15, color: t.accent)),
+                  const TextSpan(text: ' '),
+                ],
+                TextSpan(text: distLabel(s.distM)),
+                if (s.bearingDeg case final b?) TextSpan(text: ' ${compassLabel(b, tx)}'),
+                if (s.lines.isNotEmpty) TextSpan(text: ' · ${s.lines.take(8).join(', ')}'),
+              ]),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            if (s.towards.isNotEmpty) TowardsLine(s.towards, style: TextStyle(fontSize: 13, color: t.muted)),
+          ]),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => mapSel.value = StopSel(StopRef(name: s.name, lat: s.lat, lon: s.lon, lines: linesAt(ix!, s.name, s.lat, s.lon))),
         ),

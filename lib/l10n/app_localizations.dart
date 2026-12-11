@@ -4585,6 +4585,60 @@ abstract class AppLocalizations {
   /// **'{km} χλμ.'**
   String coreDistanceKm(String km);
 
+  /// 8-point compass: north (short, next to a distance: «80 μ. Β»)
+  ///
+  /// In el, this message translates to:
+  /// **'Β'**
+  String get compassN;
+
+  /// No description provided for @compassNE.
+  ///
+  /// In el, this message translates to:
+  /// **'ΒΑ'**
+  String get compassNE;
+
+  /// No description provided for @compassE.
+  ///
+  /// In el, this message translates to:
+  /// **'Α'**
+  String get compassE;
+
+  /// No description provided for @compassSE.
+  ///
+  /// In el, this message translates to:
+  /// **'ΝΑ'**
+  String get compassSE;
+
+  /// No description provided for @compassS.
+  ///
+  /// In el, this message translates to:
+  /// **'Ν'**
+  String get compassS;
+
+  /// No description provided for @compassSW.
+  ///
+  /// In el, this message translates to:
+  /// **'ΝΔ'**
+  String get compassSW;
+
+  /// No description provided for @compassW.
+  ///
+  /// In el, this message translates to:
+  /// **'Δ'**
+  String get compassW;
+
+  /// No description provided for @compassNW.
+  ///
+  /// In el, this message translates to:
+  /// **'ΒΔ'**
+  String get compassNW;
+
+  /// Nearby stops: where the buses from a stop go (terminus names)
+  ///
+  /// In el, this message translates to:
+  /// **'προς {dest}'**
+  String mapStopTowards(String dest);
+
   /// Map button: rotate the map back so north is up.
   ///
   /// In el, this message translates to:

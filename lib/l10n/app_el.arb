@@ -3017,6 +3017,26 @@
       }
     }
   },
+  "compassN": "Β",
+  "@compassN": {
+    "description": "8-point compass: north (short, next to a distance: «80 μ. Β»)"
+  },
+  "compassNE": "ΒΑ",
+  "compassE": "Α",
+  "compassSE": "ΝΑ",
+  "compassS": "Ν",
+  "compassSW": "ΝΔ",
+  "compassW": "Δ",
+  "compassNW": "ΒΔ",
+  "mapStopTowards": "προς {dest}",
+  "@mapStopTowards": {
+    "description": "Nearby stops: where the buses from a stop go (terminus names)",
+    "placeholders": {
+      "dest": {
+        "type": "String"
+      }
+    }
+  },
   "mapNorthUp": "Βόρειος πάνω",
   "@mapNorthUp": {
     "description": "Map button: rotate the map back so north is up."
