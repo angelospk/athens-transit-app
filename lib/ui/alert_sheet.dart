@@ -3,9 +3,7 @@
 // minutes at the stop before the bus. Creates a one-off rule (or a weekly one) that the background
 // service watches.
 
-import 'dart:io';
 
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 
 import '../background/service.dart';
@@ -361,13 +359,17 @@ class _AlertSheetState extends State<AlertSheet> {
                 style: const TextStyle(fontSize: 16)),
           ),
         ),
-        // iPhone: the push server watches the alert (#37): it comes as a notification and on the lock screen.
-        if (defaultTargetPlatform == TargetPlatform.iOS)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(s.alertIosPushNote, style: TextStyle(fontSize: 13, height: 1.35, color: t.muted)),
-          ),
-        // One default above; the modes, the live card, «αν αργεί», weekly and the last run fold here.
+        // The live card on the lock screen, in sight under the button: Android's card, iPhone's Live Activity
+        // from the push server (#37).
+        SwitchListTile(
+          key: const ValueKey('alertLive'),
+          contentPadding: EdgeInsets.zero,
+          title: Text(s.alertLiveLockScreen),
+          subtitle: Text(s.alertLiveLockScreenSub),
+          value: live,
+          onChanged: (x) => setState(() => live = x),
+        ),
+        // One default above; the modes, «αν αργεί», weekly and the last run fold here.
         Theme(
           data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
           child: ExpansionTile(
@@ -401,15 +403,6 @@ class _AlertSheetState extends State<AlertSheet> {
           value: everyBus,
           onChanged: (x) => setState(() => everyBus = x),
         ),
-        // iPhone: the push server's Live Activity follows the «Live» default of the settings (#37).
-        if (!Platform.isIOS)
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(s.alertLiveLockScreen),
-            subtitle: Text(s.alertLiveLockScreenSub),
-            value: live,
-            onChanged: (x) => setState(() => live = x),
-          ),
         // citybus.gr buses send no delay (delay_s is null): a late alert would never fire.
         if (!Deps.of(context).store.city.citybus)
           SwitchListTile(

@@ -42,6 +42,28 @@ class SettingsScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 20),
+          // The app's language: the device's, or one chosen here (also the globe on the welcome).
+          Row(children: [
+            const Icon(Icons.language, size: 20),
+            const SizedBox(width: 8),
+            Text(l.settingsLanguage, style: const TextStyle(fontWeight: FontWeight.w600)),
+          ]),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<String>(
+              key: const ValueKey('settingsLanguage'),
+              showSelectedIcon: false,
+              segments: [
+                ButtonSegment(value: '', label: Text(l.settingsLanguageSystem)),
+                ButtonSegment(value: 'el', label: Text(l.languageGreek)),
+                ButtonSegment(value: 'en', label: Text(l.languageEnglish)),
+              ],
+              selected: {store.localeCode ?? ''},
+              onSelectionChanged: (s) => store.setLocaleCode(s.first.isEmpty ? null : s.first),
+            ),
+          ),
+          const SizedBox(height: 20),
           Row(children: [
             Expanded(child: Text(l.settingsWalk, style: const TextStyle(fontWeight: FontWeight.w600))),
             IconButton(tooltip: l.commonLess, onPressed: () => store.setWalkMin(store.walkMin - 1), icon: const Icon(Icons.remove)),

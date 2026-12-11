@@ -12,6 +12,7 @@ import '../core/geo.dart';
 import '../core/marker.dart';
 import '../core/rules.dart';
 import '../core/nearby.dart';
+import '../l10n/l10n.dart' show appLocaleOverride;
 
 const maxLines = 5; // the contract's per-client cap on watched lines
 const stateKey = 'state_v1';
@@ -74,6 +75,22 @@ Pt approxPoint(Pt p) {
   return (snap(p.$1), snap(p.$2));
 }
 
+/// The language saved in [p]'s state: 'el', 'en', or null (the device's).
+String? savedLocaleCode(SharedPreferences p) {
+  try {
+    final j = jsonDecode(p.getString(stateKey) ?? '{}');
+    return switch (j is Map ? j['locale'] : null) { final String c when c == 'el' || c == 'en' => c, _ => null };
+  } catch (_) {
+    return null;
+  }
+}
+
+/// A background isolate (no AppStore): its notifications in the language the user chose in the app.
+void useSavedLocale(SharedPreferences p) {
+  final c = savedLocaleCode(p);
+  appLocaleOverride = c == null ? null : Locale(c);
+}
+
 class AppStore extends ChangeNotifier {
   AppStore(this._prefs, {City city = City.athens}) {
     _city = city;
@@ -84,6 +101,7 @@ class AppStore extends ChangeNotifier {
         _load(jsonDecode(raw) as Map<String, dynamic>);
       } catch (_) {/* an unreadable state starts fresh */}
     }
+    appLocaleOverride = locale;
   }
 
   final SharedPreferences _prefs;
@@ -103,6 +121,7 @@ class AppStore extends ChangeNotifier {
   Set<String> hiddenLines = {};
   bool onlyMine = false;
   ThemeMode theme = ThemeMode.system;
+  String? localeCode; // the app's language: null follows the device, 'el' or 'en' is the user's choice
   List<Rule> rules = [];
   int walkMin = 4; // to the home stop, for "when to leave"
   bool showMetro = true, showTram = true, showRail = true; // tracks and stations on the map (rail: Προαστιακός)
@@ -139,6 +158,7 @@ class AppStore extends ChangeNotifier {
       for (final p in j['places'] as List? ?? [?j['home']]) SavedPlace.fromJson(p as Map<String, dynamic>), // 'home': before «Μέρη»
     ];
     theme = ThemeMode.values.where((t) => t.name == j['theme']).firstOrNull ?? ThemeMode.system;
+    localeCode = switch (j['locale']) { final String c when c == 'el' || c == 'en' => c, _ => null };
     rules = [for (final r in j['rules'] as List? ?? const []) Rule.fromJson(r as Map<String, dynamic>)];
     walkMin = j['walkMin'] as int? ?? 4;
     planTimeline = j['planTimeline'] == true;
@@ -189,6 +209,7 @@ class AppStore extends ChangeNotifier {
               },
         },
       'theme': theme.name,
+      'locale': ?localeCode,
       'rules': [for (final r in rules) r.toJson()],
       'walkMin': walkMin,
       'planTimeline': planTimeline,
@@ -225,6 +246,7 @@ class AppStore extends ChangeNotifier {
     _cities.clear();
     _city = City.athens;
     _load(const {});
+    appLocaleOverride = null;
     notifyListeners();
   }
 
@@ -340,6 +362,16 @@ class AppStore extends ChangeNotifier {
 
   void setTheme(ThemeMode t) {
     theme = t;
+    _save();
+  }
+
+  /// The app's language as the user chose it; null when the app follows the device.
+  Locale? get locale => localeCode == null ? null : Locale(localeCode!);
+
+  /// The app's language: 'el', 'en', or null to follow the device. Also the texts outside the widget tree.
+  void setLocaleCode(String? code) {
+    localeCode = code == 'el' || code == 'en' ? code : null;
+    appLocaleOverride = locale;
     _save();
   }
 

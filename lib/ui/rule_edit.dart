@@ -2,7 +2,6 @@
 // 5η Καλογρέζας." Each changeable word has a chevron beside it, as in Apple's Shortcuts: a tap turns
 // the chevron and opens the word's choices under the sentence.
 
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 
@@ -252,9 +251,8 @@ class _RuleEditScreenState extends State<RuleEditScreen> {
           value: everyBus,
           onChanged: (x) => setState(() => everyBus = x),
         ),
-        // iPhone: a stop alert has no live card (only a ride does; it would freeze after the lock).
-        if (!Platform.isIOS)
-          SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(s.alertLiveLockScreen), value: live, onChanged: (x) => setState(() => live = x)),
+        // Android: the live card; iPhone: the push server's Live Activity (#37).
+        SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(s.alertLiveLockScreen), value: live, onChanged: (x) => setState(() => live = x)),
         // citybus.gr buses send no delay (delay_s is null): a late alert would never fire.
         if (!City.byId(widget.rule?.city ?? Deps.of(context).store.city.id).citybus)
           SwitchListTile(

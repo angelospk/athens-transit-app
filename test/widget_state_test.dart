@@ -177,6 +177,8 @@ void main() {
       ));
       final del = find.text('Διαγραφή όλων των δεδομένων');
       await t.scrollUntilVisible(del, 200);
+      await t.ensureVisible(del); // built in the cache extent is not yet on screen
+      await t.pumpAndSettle();
       await t.tap(del);
       await t.pumpAndSettle();
       await t.tap(find.widgetWithText(FilledButton, 'Διαγραφή'));

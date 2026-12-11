@@ -1754,12 +1754,6 @@ abstract class AppLocalizations {
   /// **'Φύγε εγκαίρως'**
   String get alertModeLeave;
 
-  /// Alert sheet, iPhone only, under the main button: the push server sends the alert (#37)
-  ///
-  /// In el, this message translates to:
-  /// **'Στο iPhone έρχεται ως ειδοποίηση και φαίνεται στην οθόνη κλειδώματος, και με την εφαρμογή κλειστή.'**
-  String get alertIosPushNote;
-
   /// No description provided for @alertLiveLockScreen.
   ///
   /// In el, this message translates to:
@@ -5448,6 +5442,36 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Επόμενο σε ~{eta} ({clock})'**
   String routeStasyNext(String eta, String clock);
+
+  /// No description provided for @vehicleSeeStop.
+  ///
+  /// In el, this message translates to:
+  /// **'Δες τη στάση {stop}'**
+  String vehicleSeeStop(String stop);
+
+  /// No description provided for @settingsLanguage.
+  ///
+  /// In el, this message translates to:
+  /// **'Γλώσσα'**
+  String get settingsLanguage;
+
+  /// No description provided for @settingsLanguageSystem.
+  ///
+  /// In el, this message translates to:
+  /// **'Συστήματος'**
+  String get settingsLanguageSystem;
+
+  /// No description provided for @languageGreek.
+  ///
+  /// In el, this message translates to:
+  /// **'Ελληνικά'**
+  String get languageGreek;
+
+  /// No description provided for @languageEnglish.
+  ///
+  /// In el, this message translates to:
+  /// **'English'**
+  String get languageEnglish;
 }
 
 class _AppLocalizationsDelegate

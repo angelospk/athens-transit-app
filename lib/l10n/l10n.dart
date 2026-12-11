@@ -1,5 +1,6 @@
-// The app's languages: Greek (the template and the default) and English. The app follows the device:
-// the first of the phone's preferred languages that the app has wins; none of them: Greek.
+// The app's languages: Greek (the template and the default) and English. The user's choice in the app
+// («Γλώσσα» in the settings, the globe on the welcome) wins; else the app follows the device: the first of the
+// phone's preferred languages that the app has wins; none of them: Greek.
 //
 // In a widget: `context.l10n`. Outside the widget tree (the background service, notifications, the
 // home-screen widgets, core code that builds text): `l10n`, resolved from the device's languages.
@@ -26,8 +27,12 @@ Locale resolveLocale(Iterable<Locale>? locales) {
 /// For tests and previews: a fixed language instead of the device's.
 Locale? debugLocale;
 
-/// The device's language as the app uses it (also in a background isolate, which has no widget tree).
-Locale get deviceLocale => debugLocale ?? resolveLocale(PlatformDispatcher.instance.locales);
+/// The language the user chose in the app (AppStore.localeCode keeps it in step); null: the device's.
+Locale? appLocaleOverride;
+
+/// The app's language (also in a background isolate, which has no widget tree): the user's choice, else the
+/// device's ([debugLocale] stands in for the device).
+Locale get deviceLocale => appLocaleOverride ?? debugLocale ?? resolveLocale(PlatformDispatcher.instance.locales);
 
 AppLocalizations? _cached;
 
