@@ -233,6 +233,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mapPlanFromPlace => 'From here';
 
   @override
+  String get shareNoPlace => 'Couldn\'t find the place you shared.';
+
+  @override
   String get mapNoStopWithin600 => 'No stops within 600 m.';
 
   @override

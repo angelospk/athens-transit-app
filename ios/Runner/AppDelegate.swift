@@ -51,6 +51,14 @@ import live_card
     return super.application(application, continue: userActivity, restorationHandler: restorationHandler)
   }
 
+  // A geo: link (a place from a map app), for an app without scenes (the scene gets it: SceneDelegate).
+  override func application(
+    _ app: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey: Any] = [:]
+  ) -> Bool {
+    if LinksBridge.shared.received(url) { return true }
+    return super.application(app, open: url, options: options)
+  }
+
   // A stop alert from the push server shows also while the app is in front (the plugins leave a remote
   // notification to the app).
   override func userNotificationCenter(
@@ -189,14 +197,35 @@ final class LinksBridge {
   static let shared = LinksBridge()
   private var channel: FlutterMethodChannel?
   private var pending: String?
+  private var pendingShare: String? // a geo: link: "takeShare", or "share" while the app runs
 
   func attach(_ ch: FlutterMethodChannel) {
     channel = ch
     ch.setMethodCallHandler { [weak self] call, result in
-      guard call.method == "takeLink" else { return result(FlutterMethodNotImplemented) }
-      result(self?.pending)
-      self?.pending = nil
+      switch call.method {
+      case "takeLink":
+        result(self?.pending)
+        self?.pending = nil
+      case "takeShare":
+        result(self?.pendingShare.map { ["text": $0] })
+        self?.pendingShare = nil
+      default: result(FlutterMethodNotImplemented)
+      }
     }
+  }
+
+  /// Takes a geo: link (a place from a map app, lib/core/shared_place.dart); false for any other URL.
+  @discardableResult
+  func received(_ url: URL) -> Bool {
+    guard url.scheme?.lowercased() == "geo" else { return false }
+    let text = String(url.absoluteString.prefix(4000))
+    pendingShare = text
+    channel?.invokeMethod("share", arguments: ["text": text]) { [weak self] result in
+      if let r = result as? NSObject, r === FlutterMethodNotImplemented { return }
+      if result is FlutterError { return }
+      if self?.pendingShare == text { self?.pendingShare = nil }
+    }
+    return true
   }
 
   /// Takes a web link's activity; false for any other activity.

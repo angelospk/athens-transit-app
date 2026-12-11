@@ -379,6 +379,44 @@ class Api {
     return out;
   }
 
+  /// A shared map short link (maps.app.goo.gl, goo.gl/maps, g.co/kgs) followed to the long Google Maps link that
+  /// has the coordinates (core/shared_place.dart). One request per hop without following it, so no page is
+  /// downloaded; only Google's hosts. Null when it does not lead to one (offline, a 404, another host).
+  Future<Uri?> resolveRedirect(Uri url, {int maxHops = 5}) async {
+    var u = url;
+    for (var hop = 0; hop <= maxHops; hop++) {
+      if (u.scheme != 'https' && u.scheme != 'http') return null;
+      final host = u.host.toLowerCase();
+      if (host == 'consent.google.com') {
+        // The EU cookie wall: the link it guards is in ?continue=.
+        final next = Uri.tryParse(u.queryParameters['continue'] ?? '');
+        if (next == null || next.host.toLowerCase() == host) return null;
+        u = next;
+        continue;
+      }
+      if (!_redirectHosts.contains(host) && !_googleMapsHost.hasMatch(host)) return null;
+      if (!_shortHosts.contains(host)) return u; // the long link: nothing more to ask
+      if (hop == maxHops) return null;
+      try {
+        final req = http.Request('GET', u)
+          ..followRedirects = false
+          ..headers.addAll(_ua);
+        final res = await _client.send(req).timeout(const Duration(seconds: 5));
+        res.stream.listen(null, onError: (_) {}).cancel().ignore(); // the body is not needed
+        final loc = res.headers['location'];
+        if (res.statusCode < 300 || res.statusCode >= 400 || loc == null) return null;
+        u = u.resolve(loc);
+      } catch (_) {
+        return null; // offline, a timeout
+      }
+    }
+    return null;
+  }
+
+  static const _shortHosts = {'maps.app.goo.gl', 'goo.gl', 'g.co'};
+  static const _redirectHosts = {..._shortHosts, 'maps.google.com', 'www.google.com', 'google.com'};
+  static final _googleMapsHost = RegExp(r'^(?:www\.|maps\.)?google\.(?:[a-z]{2,3}|co\.[a-z]{2}|com\.[a-z]{2})$');
+
   // Suburban stations and lines, shipped with the app (assets/suburban.json).
   Future<Suburban> suburban() =>
       _once('suburban', () async => Suburban.fromJson(jsonDecode(await rootBundle.loadString('assets/suburban.json')) as Map<String, dynamic>));

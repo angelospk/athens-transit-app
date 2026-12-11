@@ -12,8 +12,10 @@ import 'background/widget.dart';
 import 'core/city.dart';
 import 'core/deep_link.dart';
 import 'core/directions.dart';
+import 'core/geo.dart' show Pt;
 import 'core/names.dart';
 import 'core/nearby.dart';
+import 'core/shared_place.dart';
 import 'data/api.dart';
 import 'data/diag.dart';
 import 'data/links.dart';
@@ -38,7 +40,8 @@ Future<void> main() async {
   await AlertService.init(store, onOpen: (o) => openBus(store, o));
   showWelcome.value = needsWelcome(prefs);
   runApp(CityRoot(store: store, prefs: prefs));
-  Links.init((url) => openLink(store, url)).ignore(); // #65: a staseis.gr link, at start and while the app runs
+  // #65: a staseis.gr link, at start and while the app runs; a place shared from a map app (share sheet, geo:).
+  Links.init((url) => openLink(store, url), onShare: (text, subject) => openSharedPlace(store, text, subject: subject)).ignore();
 }
 
 // The app's errors go to the feedback's log (diag.dart) too; the handlers before keep working.
@@ -143,9 +146,68 @@ Future<void> openBus(AppStore store, OpenBus o) async {
 
 /// #65: a staseis.gr link opens what the web page shows: its city, and the stop or line on the map. A link the
 /// app does not show (another host, a page for the browser) only brings the app up.
-Future<void> openLink(AppStore store, String url) async {
-  final link = parseDeepLink(Uri.tryParse(url) ?? Uri());
-  if (link != null) await openDeepLink(store, link);
+/// A map app's link (geo:, Google Maps, ...) opens its place (openSharedPlace).
+Future<void> openLink(AppStore store, String url, {Api Function(City) api = apiOf}) async {
+  final uri = Uri.tryParse(url);
+  final link = parseDeepLink(uri ?? Uri());
+  if (link != null) return openDeepLink(store, link, api: api);
+  if (uri == null || !uri.hasScheme) return;
+  final place = parseSharedPlace(url);
+  if (place != null && (place.at != null || place.shortUrl != null)) await openSharedPlace(store, url, api: api);
+}
+
+/// A place shared from Google Maps or another map app opens on the map as a searched place does: its pin, the
+/// stops near it and «Διαδρομή προς εδώ». A short link is followed for its coordinates, a name or address alone
+/// is geocoded. A place in another city switches to that city first. Nothing found: a snack bar, the map as it
+/// is. True when the place opened.
+Future<bool> openSharedPlace(AppStore store, String raw, {String? subject, Api Function(City) api = apiOf}) async {
+  var p = parseSharedPlace(raw, subject: subject);
+  if (p == null) {
+    // A staseis.gr link shared to the app opens as the link; anything else is no place.
+    final link = RegExp(r'https?://\S+').allMatches(raw).map((m) => parseDeepLink(Uri.tryParse(m[0]!) ?? Uri())).nonNulls.firstOrNull;
+    if (link != null) {
+      await openDeepLink(store, link, api: api);
+      return true;
+    }
+    _snack(l10n.shareNoPlace);
+    return false;
+  }
+  if (p.at == null && p.shortUrl != null) {
+    final long = await api(store.city).resolveRedirect(p.shortUrl!);
+    final q = long == null ? null : parseSharedPlace(long.toString());
+    // The share's own title wins over the link's (Google's /place/ name is the same, a dropped pin has none).
+    p = SharedPlace(lat: q?.lat, lon: q?.lon, name: p.name ?? q?.name, query: q?.query);
+  }
+  Pt? at = p.at;
+  var name = p.name;
+  if (at == null) {
+    final q = p.query ?? p.name;
+    if (q != null) {
+      try {
+        final found = (await api(store.city).places(q)).firstOrNull;
+        if (found != null) {
+          at = (found.lat, found.lon);
+          name ??= found.name;
+        }
+      } catch (_) {/* offline: no place */}
+    }
+  }
+  if (at == null) {
+    _snack(l10n.shareNoPlace);
+    return false;
+  }
+  final city = cityForPoint(at) ?? store.city;
+  if (store.city != city) {
+    store.setCity(city);
+    if (WidgetsBinding.instance.hasScheduledFrame) await WidgetsBinding.instance.endOfFrame; // as openDeepLink
+  }
+  showOnMap(PlaceSel(name ?? pointLabel(at), at));
+  return true;
+}
+
+void _snack(String text) {
+  final c = navKey.currentContext;
+  if (c != null) ScaffoldMessenger.maybeOf(c)?.showSnackBar(SnackBar(content: Text(text)));
 }
 
 /// Opens [link]: its city first, then its card. A stop or line the city's data does not know leaves the city's

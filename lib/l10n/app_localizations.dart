@@ -500,6 +500,12 @@ abstract class AppLocalizations {
   /// **'Από εδώ'**
   String get mapPlanFromPlace;
 
+  /// Snack bar: a place shared from Google Maps or another map app could not be found (no coordinates, no network)
+  ///
+  /// In el, this message translates to:
+  /// **'Δεν βρήκαμε το μέρος που κοινοποίησες.'**
+  String get shareNoPlace;
+
   /// No description provided for @mapNoStopWithin600.
   ///
   /// In el, this message translates to:
