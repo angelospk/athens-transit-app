@@ -15,7 +15,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-// «Με μετρό» changes nothing while the backend's timed trips show (they hold the metro already): no chip then.
+// «Μετρό, τραμ, προαστιακός» changes nothing while the backend's timed trips show (they hold the metro already): no chip then.
 // With no timed trips (the planner fails) the chip stays: the metro estimate is still shown.
 Future<void> _planner(WidgetTester tester, {required bool timedTrips}) async {
   SharedPreferences.setMockInitialValues({});
@@ -71,15 +71,15 @@ Future<void> _planner(WidgetTester tester, {required bool timedTrips}) async {
 }
 
 void main() {
-  testWidgets('timed trips shown: no «Με μετρό» chip', (tester) async {
+  testWidgets('timed trips shown: no «Μετρό, τραμ, προαστιακός» chip', (tester) async {
     await _planner(tester, timedTrips: true);
     expect(find.text('Επόμενες διαδρομές'), findsOneWidget);
-    expect(find.text('Με μετρό'), findsNothing);
+    expect(find.text('Μετρό, τραμ, προαστιακός'), findsNothing);
   });
 
-  testWidgets('no timed trips: the «Με μετρό» chip stays', (tester) async {
+  testWidgets('no timed trips: the «Μετρό, τραμ, προαστιακός» chip stays', (tester) async {
     await _planner(tester, timedTrips: false);
     expect(find.text('Επόμενες διαδρομές'), findsNothing);
-    expect(find.text('Με μετρό'), findsOneWidget);
+    expect(find.text('Μετρό, τραμ, προαστιακός'), findsOneWidget);
   });
 }

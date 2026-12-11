@@ -18,9 +18,12 @@ import '../core/geo.dart' show Pt;
 import '../core/leave.dart';
 import '../core/metro_exits.dart';
 import '../core/models.dart';
+import '../core/near_home.dart' show departureClock;
 import '../core/nearby.dart';
 import '../core/geo.dart' show distM;
 import '../core/plan.dart' show Itinerary, PlanResponse, TripDraw;
+import '../core/rail.dart';
+import '../core/rail_live.dart';
 import '../core/route_steps.dart';
 import '../core/trip.dart' show MetroStation;
 import '../data/live.dart' show nextArrivalsAt;
@@ -78,12 +81,20 @@ class RouteScreen extends StatelessWidget {
   // A timed trip (the backend's planner): its own times from the timetable, not now plus the estimates.
   final ({DateTime depart, DateTime arrive})? timed;
 
-  // The map with the step's stop or station open; back from there reopens the planner and this trip.
-  void _show(BuildContext context, RouteStep s) {
+  // The map with the step's stop or station open; back from there reopens the planner and this trip. A
+  // Προαστιακός station opens with its railway.gov.gr id: its live board.
+  Future<void> _show(BuildContext context, RouteStep s) async {
     final at = s.fromAt ?? s.toAt;
     final name = s.fromAt != null ? s.from : s.to;
     if (at == null) return;
-    if (s.kind == StepKind.metro) {
+    if (s.kind == StepKind.metro && s.suburban) {
+      RailStation? st;
+      try {
+        final sub = await Deps.of(context).api.suburban();
+        st = railStationFor(sub, stopId: s.fromAt != null ? s.fromStop : s.toStop, name: name, at: at);
+      } catch (_) {/* the station without its board */}
+      showOnMap(st == null ? StationSel(name, at) : StationSel(st.name, (st.lat, st.lon), lines: st.corridors.toSet().toList(), railId: st.id));
+    } else if (s.kind == StepKind.metro) {
       final st = stations.where((x) => x.name == name).firstOrNull;
       showOnMap(StationSel(name, at, lines: st?.lines ?? const []));
     } else {
@@ -127,6 +138,7 @@ class RouteScreen extends StatelessWidget {
         change: k > firstRide,
         reachMin: before, // at the stop: the wait for this bus starts there
         first: k == firstBus,
+        firstRide: k == firstRide,
         toStation: k + 1 < steps.length && steps[k + 1].kind == StepKind.metro,
         onMap: () => _show(context, s),
         below: s.entry || s.exit ? StepExitLine(key: ValueKey('routeStepExit$k'), steps: steps, index: k, from: from, to: to) : null,
@@ -358,6 +370,7 @@ class _StepTile extends StatelessWidget {
     this.change = true,
     required this.reachMin,
     required this.first,
+    this.firstRide = false,
     required this.toStation,
     required this.onMap,
     this.clock,
@@ -372,6 +385,7 @@ class _StepTile extends StatelessWidget {
   final Color? color; // a ride's line colour
   final Color? railColor; // the rail under the step in a colour, 5 px; null: a dotted walk
   final bool last, live, first;
+  final bool firstRide; // the trip's first ride of any kind: «φύγε σε N′» for a train too
   final bool change; // a ride after another: its wait is a change; the first ride's is a wait at the stop
   final bool timed; // the backend's times: a change waits a known time, not «a train every few minutes»
   final bool toStation; // the walk ends at a metro or tram station
@@ -504,6 +518,8 @@ class _StepTile extends StatelessWidget {
                       ),
                     // A later bus waits on the first one's live wait: no claim which one you catch.
                     if (s.kind == StepKind.bus && live && first && s.variant != null) _NextBus(ix: ix, step: s, reachMin: reachMin, first: first),
+                    if (s.kind == StepKind.metro && live && s.suburban) _NextSuburban(key: ValueKey('routeTrain$index'), step: s, reachMin: reachMin, first: firstRide),
+                    if (s.kind == StepKind.metro && live && !s.suburban) _NextStasy(key: ValueKey('routeStasy$index'), step: s, reachMin: reachMin, first: firstRide),
                     if (s.kind == StepKind.bus && live && !first && s.variant != null)
                       Align(
                         alignment: Alignment.centerLeft,
@@ -647,6 +663,240 @@ class _NextBusState extends State<_NextBus> {
             onPressed: () => rideFromHere(context, line: s.line!, variant: s.variant!, alight: s.to),
           ),
         ]),
+      ],
+    );
+  }
+}
+
+// «φύγε σε N′» for a train [etaS] away that is [reachMin] from here, or «φύγε τώρα»; null when not the first ride.
+String _leaveWords(BuildContext context, int etaS, int reachMin, bool first) {
+  if (!first) return '';
+  final leave = leaveInMinutes(etaS, reachMin, 1);
+  return leave <= 0 ? ' · ${context.l10n.routeLeaveNow}' : ' · ${context.l10n.routeLeaveIn(leave)}';
+}
+
+// A Προαστιακός step, leaving now: the planned train (by its number, else the nearest to its planned time) or,
+// with no plan time, the first there is time to reach, live from railway.gov.gr every 30 s: when it leaves,
+// its delay or that it runs on time, or that it is cancelled.
+class _NextSuburban extends StatefulWidget {
+  const _NextSuburban({super.key, required this.step, required this.reachMin, required this.first});
+  final RouteStep step;
+  final int reachMin; // minutes until the user is at the platform
+  final bool first; // the trip's first ride: «φύγε σε N′»
+
+  @override
+  State<_NextSuburban> createState() => _NextSuburbanState();
+}
+
+class _NextSuburbanState extends State<_NextSuburban> {
+  RailDeparture? _train;
+  bool _asked = false, _failed = false, _noStation = false;
+  Timer? _timer;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_timer == null) {
+      _load();
+      _timer = Timer.periodic(const Duration(seconds: 30), (_) => _load());
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final api = Deps.of(context).api;
+    final live = Deps.of(context).live;
+    final s = widget.step;
+    try {
+      final sub = await api.suburban();
+      final st = railStationFor(sub, stopId: s.fromStop, name: s.from, at: s.fromAt);
+      if (st == null) {
+        if (mounted) {
+          setState(() {
+            _asked = true;
+            _noStation = true;
+          });
+        }
+        _timer?.cancel();
+        return;
+      }
+      final to = railStationFor(sub, stopId: s.toStop, name: s.to, at: s.toAt);
+      final deps = await api.railDepartures(st.id);
+      final now = DateTime.fromMillisecondsSinceEpoch(live.nowS * 1000, isUtc: true);
+      final pick = pickTrain(deps, now: now, train: railTrainOf(s.run), plannedAtS: s.departAt, reachS: widget.reachMin * 60, way: railWay(sub, st.id, to?.id));
+      if (mounted) {
+        setState(() {
+          _train = pick;
+          _asked = true;
+          _failed = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _asked = true;
+          _failed = _train == null; // the last good train stays
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tones;
+    final l = context.l10n;
+    final s = widget.step;
+    if (_noStation) return const SizedBox.shrink();
+    final nowS = Deps.of(context).live.nowS;
+    final d = _train;
+    final Widget line;
+    if (!_asked) {
+      line = Text(l.routeSearchingTrain, style: TextStyle(fontSize: 13, color: t.muted));
+    } else if (d == null) {
+      line = Text(
+        _failed
+            ? l.stationDeparturesFailed
+            : s.departAt != null
+            ? l.routeTrainNotOnBoard(_clock(s.departAt!))
+            : l.stationNoTrain,
+        style: TextStyle(fontSize: 13, color: t.muted),
+      );
+    } else if (d.cancelled) {
+      line = Row(
+        children: [
+          Icon(Icons.cancel_outlined, size: 16, color: t.late),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              l.routeTrainCancelled(_clock(d.scheduled.millisecondsSinceEpoch ~/ 1000)),
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: t.late),
+            ),
+          ),
+        ],
+      );
+    } else {
+      final eta = max(0, d.expected.millisecondsSinceEpoch ~/ 1000 - nowS);
+      final late = railDelayMin(d);
+      final leave = _leaveWords(context, eta, widget.reachMin, widget.first);
+      line = Row(
+        children: [
+          Dot(late >= 3 ? t.late : t.onTime),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              '${l.routeTrainLive(mins(eta), clockIn(eta))} · ${late > 0 ? l.stationDelay(late) : l.commonOnTime}$leave',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: leave.isNotEmpty && leaveInMinutes(eta, widget.reachMin, 1) <= 0 ? t.late : null,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 6),
+        line,
+        if (d != null) Text(l.mapRailLive, style: TextStyle(fontSize: 12, color: t.muted)),
+      ],
+    );
+  }
+
+  static String _clock(int s) => RouteScreen.hm(DateTime.fromMillisecondsSinceEpoch(s * 1000, isUtc: true));
+}
+
+// A metro or tram step, leaving now: the next departure of its line and way by the STASY timetable (an estimate,
+// «~4′», never live): the planned one, or with no plan time the first there is time to reach.
+class _NextStasy extends StatefulWidget {
+  const _NextStasy({super.key, required this.step, required this.reachMin, required this.first});
+  final RouteStep step;
+  final int reachMin;
+  final bool first;
+
+  @override
+  State<_NextStasy> createState() => _NextStasyState();
+}
+
+class _NextStasyState extends State<_NextStasy> {
+  StasyPick? _pick;
+  int _at = 0;
+  Timer? _timer;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_timer == null && Deps.of(context).api.city.rail) {
+      _load();
+      _timer = Timer.periodic(const Duration(minutes: 2), (_) => _load());
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final api = Deps.of(context).api;
+    final live = Deps.of(context).live;
+    final s = widget.step;
+    try {
+      final body = await api.stasyDepartures(s.from);
+      final now = live.nowS;
+      final pick = pickStasy(
+        body,
+        line: s.line ?? '',
+        headsign: s.toward,
+        plannedInS: s.departAt == null ? null : s.departAt! - now,
+        reachS: widget.reachMin * 60,
+      );
+      if (mounted) {
+        setState(() {
+          _pick = pick;
+          _at = now;
+        });
+      }
+    } catch (_) {
+      /* the plan's time stays */
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _pick;
+    if (p == null) return const SizedBox.shrink();
+    final t = context.tones;
+    final l = context.l10n;
+    final eta = p.inS - (Deps.of(context).live.nowS - _at);
+    if (eta < -30) return const SizedBox.shrink();
+    final clock = departureClock(eta, p.t) ?? clockIn(max(0, eta));
+    final leave = _leaveWords(context, max(0, eta), widget.reachMin, widget.first);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            Icon(Icons.schedule, size: 16, color: t.muted),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                '${l.routeStasyNext(mins(max(0, eta)), clock)}$leave',
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: t.ink),
+              ),
+            ),
+          ],
+        ),
+        Text(l.mapMetroSchedule, style: TextStyle(fontSize: 12, color: t.muted)),
       ],
     );
   }

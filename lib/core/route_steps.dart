@@ -14,6 +14,8 @@ enum StepKind { walk, bus, metro }
 
 const _stepWalkM = 40.0; // closer is the same place: no walk step
 const metroWaitMin = 5; // the planner's wait for a train
+const suburbanWaitMin = 15; // the offline planner's wait for a suburban train (one every 15 to 60 minutes)
+const suburbanMpm = 750.0; // a suburban train, stops included: 45 km/h
 
 class RouteStep {
   final StepKind kind;
@@ -26,6 +28,8 @@ class RouteStep {
   final int wait; // minutes waiting before this step (a change, the metro)
   final bool suburban; // a metro-kind step on the Προαστιακός (suburban rail), not the metro or the tram
   final int? departAt; // a ride of a timed trip: its planned departure (unix s)
+  final String? fromStop, toStop; // a ride of a timed trip: the plan's stop ids ("proastiakos:<id>", "stasy:<id>")
+  final String? run; // a ride of a timed trip: the plan's run ("proastiakos:run:<train>:<day>")
   final bool exit; // a walk step: the way out of station [from] (a timed trip's planner counts it, #38)
   final bool entry; // a walk step: the way into station [from], down to the platform (UX v2 7A)
   final bool change; // a walk step: a change inside station [from] to the metro line [line] (UX v2 7A)
@@ -48,6 +52,9 @@ class RouteStep {
     this.entry = false,
     this.change = false,
     this.departAt,
+    this.fromStop,
+    this.toStop,
+    this.run,
   });
 }
 
@@ -119,38 +126,41 @@ List<RouteStep> transferSteps(TripIndex ix, TripTransfer c, {required List<Pt> f
   ];
 }
 
-RouteStep _metro(String line, MetroStation a, MetroStation b) => RouteStep(
+RouteStep _metro(String line, MetroStation a, MetroStation b, {bool suburban = false}) => RouteStep(
       kind: StepKind.metro,
       line: line,
       from: a.name,
       to: b.name,
       fromAt: (a.lat, a.lon),
       toAt: (b.lat, b.lon),
-      min: max(1, (distM((a.lat, a.lon), (b.lat, b.lon)) / 500).round()),
-      wait: metroWaitMin,
+      min: max(1, (distM((a.lat, a.lon), (b.lat, b.lon)) / (suburban ? suburbanMpm : 500)).round()),
+      wait: suburban ? suburbanWaitMin : metroWaitMin,
+      suburban: suburban,
     );
 
 MetroStation? _station(List<MetroStation> stations, String name) => stations.where((s) => s.name == name).firstOrNull;
 
-/// The metro (or tram) alone: walk to the station, ride, walk to the end. Empty when a station is unknown.
+/// The metro (or tram, or with [suburban] the Προαστιακός on its stations) alone: walk to the station, ride,
+/// walk to the end. Empty when a station is unknown.
 List<RouteStep> metroSteps(List<MetroStation> stations, ({String line, String from, String to, double walk}) m,
-    {required List<Pt> from, required List<Pt> to}) {
+    {required List<Pt> from, required List<Pt> to, bool suburban = false}) {
   final a = _station(stations, m.from), b = _station(stations, m.to);
   if (a == null || b == null) return const [];
   return [
     ?_walk('', a.name, null, (a.lat, a.lon), _nearestM((a.lat, a.lon), from)),
-    _metro(m.line, a, b),
+    _metro(m.line, a, b, suburban: suburban),
     ?_walk(b.name, '', (b.lat, b.lon), null, _nearestM((b.lat, b.lon), to)),
   ];
 }
 
-/// A bus and the metro, in either order (trip.dart `busMetro`). Empty when a station is unknown.
+/// A bus and the metro (or with [suburban] the Προαστιακός), in either order (trip.dart `busMetro`,
+/// `busSuburban`). Empty when a station is unknown.
 List<RouteStep> comboSteps(TripIndex ix, List<MetroStation> stations,
     ({TripLine bus, String station, String metroLine, String metroTo, bool busFirst, double min}) c,
-    {required List<Pt> from, required List<Pt> to}) {
+    {required List<Pt> from, required List<Pt> to, bool suburban = false}) {
   final a = _station(stations, c.station), b = _station(stations, c.metroTo);
   if (a == null || b == null) return const [];
-  final metro = _metro(c.metroLine, a, b);
+  final metro = _metro(c.metroLine, a, b, suburban: suburban);
   if (c.busFirst) {
     // The bus was planned to the station: its last walk ends there, then the train.
     final bus = directSteps(ix, c.bus, from: from, to: [(a.lat, a.lon)]);

@@ -11,6 +11,8 @@ import 'package:flutter/material.dart';
 import '../core/athens_time.dart';
 import '../core/models.dart';
 import '../core/plan.dart';
+import '../core/rail.dart' show RailDeparture;
+import '../core/rail_live.dart';
 import '../core/route_steps.dart';
 import '../data/live.dart' show nextArrivalsAt;
 import '../l10n/l10n.dart';
@@ -121,8 +123,10 @@ class PlanRow extends StatelessWidget {
   }
 }
 
-// How the first ride leaves: a plate when a live bus fits the planned run (leaving now), else its timetable
-// clock beside a small clock icon. The metro is always the timetable.
+// How the first ride leaves, leaving now: a bus as a plate when a live bus fits the planned run; a Προαστιακός
+// train as a plate from railway.gov.gr's live board, with its delay or «ακυρώθηκε»; a metro or tram as «~4′ εκτ.»
+// from the STASY timetable (never a plate: no live data exists). Else, and at a later time, its timetable clock
+// beside a small clock icon.
 class _FirstRide extends StatefulWidget {
   const _FirstRide({required this.it, required this.r, required this.ix, required this.now});
   final Itinerary it;
@@ -137,6 +141,8 @@ class _FirstRide extends StatefulWidget {
 class _FirstRideState extends State<_FirstRide> {
   int? _eta; // s from [_at] of the live bus that fits the planned run
   int _at = 0;
+  RailDeparture? _train; // the planned Προαστιακός train on the live board
+  StasyPick? _stasy; // the metro or tram departure of the timetable that fits the planned one
   Timer? _timer;
 
   RouteStep? get _bus {
@@ -144,12 +150,27 @@ class _FirstRideState extends State<_FirstRide> {
     return s != null && s.kind == StepKind.bus && s.variant != null && s.fromAt != null ? s : null;
   }
 
+  String? get _mode {
+    final l = widget.it.rides.firstOrNull;
+    return l == null ? null : l.mode ?? widget.r.lineMode(l.line ?? '');
+  }
+
+  bool get _rail => _mode == 'suburban' || _mode == 'rail';
+  bool get _stasyMode => _mode == 'tram' || _mode == 'metro';
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (widget.now && _timer == null && _bus != null) {
+    if (!widget.now || _timer != null) return;
+    if (_bus != null) {
       _load();
       _timer = Timer.periodic(const Duration(seconds: 30), (_) => _load());
+    } else if (_rail && Deps.of(context).api.city.rail) {
+      _loadTrain();
+      _timer = Timer.periodic(const Duration(seconds: 30), (_) => _loadTrain());
+    } else if (_stasyMode && Deps.of(context).api.city.rail) {
+      _loadStasy();
+      _timer = Timer.periodic(const Duration(minutes: 5), (_) => _loadStasy()); // a timetable: no need to ask often
     }
   }
 
@@ -177,14 +198,91 @@ class _FirstRideState extends State<_FirstRide> {
     } catch (_) {/* the timetable clock stays */}
   }
 
+  // The planned train on its boarding station's board: by its number, else the nearest to the planned time.
+  Future<void> _loadTrain() async {
+    final api = Deps.of(context).api;
+    final live = Deps.of(context).live;
+    final ride = widget.it.rides.first;
+    try {
+      final sub = await api.suburban();
+      final st = railStationFor(sub, stopId: ride.fromStop, name: ride.fromStop == null ? null : widget.r.stopName(ride.fromStop!), at: ride.fromAt);
+      if (st == null) return;
+      final to = ride.toStop == null ? null : railStationFor(sub, stopId: ride.toStop, name: widget.r.stopName(ride.toStop!), at: ride.toAt);
+      final deps = await api.railDepartures(st.id);
+      final now = DateTime.fromMillisecondsSinceEpoch(live.nowS * 1000, isUtc: true);
+      final pick = pickTrain(deps, now: now, train: railTrainOf(ride.run), plannedAtS: ride.departAt, way: railWay(sub, st.id, to?.id));
+      if (mounted) setState(() => _train = pick);
+    } catch (_) {/* the timetable clock stays */}
+  }
+
+  // The STASY timetable at the boarding station: the departure of the planned line and way.
+  Future<void> _loadStasy() async {
+    final api = Deps.of(context).api;
+    final live = Deps.of(context).live;
+    final ride = widget.it.rides.first;
+    if (ride.fromStop == null) return;
+    try {
+      final body = await api.stasyDepartures(widget.r.stopName(ride.fromStop!));
+      final now = live.nowS;
+      final pick = pickStasy(body, line: widget.r.lineLabel(ride.line ?? ''), headsign: ride.headsign, plannedInS: ride.departAt - now);
+      if (mounted) {
+        setState(() {
+          _stasy = pick;
+          _at = now;
+        });
+      }
+    } catch (_) {/* the plan's own time stays */}
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.tones;
+    final l = context.l10n;
+    final nowS = Deps.of(context).live.nowS;
     // A live plate only while its bus is still to come (a failed poll keeps an old one): then the timetable.
-    if (_eta case final e? when e - (Deps.of(context).live.nowS - _at) > -30) return EtaChip(mins(max(0, e - (Deps.of(context).live.nowS - _at))), live: true);
+    if (_eta case final e? when e - (nowS - _at) > -30) return EtaChip(mins(max(0, e - (nowS - _at))), live: true);
     final ride = widget.it.rides.first;
+    if (_train case final d?) {
+      if (d.cancelled) {
+        return Row(key: const ValueKey('planTrainCancelled'), mainAxisSize: MainAxisSize.min, children: [
+          Text(planClock(ride.departAt),
+              style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: t.muted, decoration: TextDecoration.lineThrough, fontFeatures: Ds.tabular)),
+          const SizedBox(width: 6),
+          Text(l.mapCancelled, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: t.late)),
+        ]);
+      }
+      final inS = d.expected.millisecondsSinceEpoch ~/ 1000 - nowS;
+      if (inS > -30) {
+        final late = railDelayMin(d);
+        return Row(key: const ValueKey('planTrainLive'), mainAxisSize: MainAxisSize.min, children: [
+          EtaChip(mins(max(0, inS)), live: true),
+          if (late > 0) ...[
+            const SizedBox(width: 4),
+            Text('+$late′', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: t.late, fontFeatures: Ds.tabular)),
+          ],
+        ]);
+      }
+    }
+    // A metro or tram leaving now: the minutes to it by the timetable, an estimate («~4′ εκτ.»), within the hour.
+    if (widget.now && _stasyMode && Deps.of(context).api.city.rail) {
+      final inS = _stasy == null ? ride.departAt - nowS : _stasy!.inS - (nowS - _at);
+      if (inS > -30 && inS < 3600) {
+        final text = '~${mins(max(0, inS))}';
+        return Semantics(
+          label: '$text ${l.mapMetroSchedule}',
+          excludeSemantics: true,
+          child: Row(key: const ValueKey('planStasyEstimate'), mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.schedule, size: 14, color: t.muted),
+            const SizedBox(width: 3),
+            Text(text, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: t.ink, fontFeatures: Ds.tabular)),
+            const SizedBox(width: 3),
+            Text(l.plannerEstShort, style: TextStyle(fontSize: 12, color: t.muted)),
+          ]),
+        );
+      }
+    }
     return Semantics(
-      label: '${planClock(ride.departAt)} ${context.l10n.plannerScheduled}',
+      label: '${planClock(ride.departAt)} ${l.plannerScheduled}',
       excludeSemantics: true,
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Icon(Icons.schedule, size: 14, color: t.muted),
