@@ -1,0 +1,377 @@
+// The 0 ms place search: the bundled gazetteer (assets/places_el.json), Photon's per-query cache with
+// prefix filtering, the merge of the two lists, and the autocomplete suffix.
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:athens_transit/core/city.dart';
+import 'package:athens_transit/core/places_index.dart';
+import 'package:athens_transit/data/api.dart';
+import 'package:athens_transit/data/cache.dart';
+import 'package:athens_transit/data/live.dart';
+import 'package:athens_transit/data/store.dart' show AppStore;
+import 'package:athens_transit/ui/planner_screen.dart' show askPlace;
+import 'package:athens_transit/ui/search.dart';
+import 'package:athens_transit/ui/theme.dart';
+import 'package:athens_transit/ui/widgets.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+http.Response _photon(List<(String, double, double)> ps) => http.Response(
+    jsonEncode({
+      'features': [
+        for (final (n, lat, lon) in ps) {'properties': {'name': n, 'city': 'Αθήνα'}, 'geometry': {'coordinates': [lon, lat]}},
+      ],
+    }),
+    200,
+    headers: {'content-type': 'application/json; charset=utf-8'});
+
+Api _api(http.Client c) => Api(client: c, cache: DiskCache(dir: Directory.systemTemp.createTempSync()));
+
+void main() {
+  late PlacesIndex ix;
+  late Map<String, dynamic> raw;
+
+  setUpAll(() {
+    final s = File('assets/places_el.json').readAsStringSync();
+    raw = jsonDecode(s) as Map<String, dynamic>;
+    ix = PlacesIndex.parse(s);
+  });
+
+  group('assets/places_el.json', () {
+    test('is small and covers every city', () {
+      expect(File('assets/places_el.json').lengthSync(), lessThanOrEqualTo(150 * 1024));
+      for (final c in City.values) {
+        expect((raw[c.id] as List?)?.length ?? 0, greaterThanOrEqualTo(5), reason: '${c.id} has (almost) no places');
+      }
+      expect((raw['athens'] as List).length, greaterThanOrEqualTo(150));
+      expect((raw['thessaloniki'] as List).length, greaterThanOrEqualTo(60));
+    });
+
+    test('every row has a name and a point inside its city', () {
+      for (final MapEntry(:key, :value) in raw.entries) {
+        final c = City.values.firstWhere((c) => c.id == key);
+        final b = c.box;
+        for (final r in value as List) {
+          r as List;
+          expect(r[0], isA<String>().having((s) => s.trim(), 'name', isNotEmpty), reason: '$key $r');
+          expect(r[1], isA<String>(), reason: '$key $r');
+          final lat = (r[2] as num).toDouble(), lon = (r[3] as num).toDouble();
+          expect(lat >= b.s && lat <= b.n && lon >= b.w && lon <= b.e, isTrue, reason: '$key ${r[0]} at $lat,$lon is outside ${c.id}');
+          if (r.length > 4) expect(r[4], everyElement(isA<String>()), reason: '$key $r');
+        }
+      }
+    });
+
+    test('names are not repeated in one spot', () {
+      for (final MapEntry(:key, :value) in raw.entries) {
+        final seen = <String>{};
+        for (final r in value as List) {
+          final k = '${r[0]}|${(r[2] as num).toStringAsFixed(2)}|${(r[3] as num).toStringAsFixed(2)}';
+          expect(seen.add(k), isTrue, reason: '$key: ${r[0]} twice');
+        }
+      }
+    });
+  });
+
+  group('searchLocalPlaces', () {
+    String? first(String city, String q) => ix.search(city, q).firstOrNull?.name;
+
+    test('short names people type find the place first', () {
+      expect(first('athens', 'ΚΠΙΣΝ'), contains('Νιάρχος'));
+      expect(first('athens', 'κπισν'), contains('Νιάρχος'));
+      expect(first('athens', 'νιαρχ'), contains('Νιάρχος'));
+      expect(first('athens', 'snfcc'), contains('Νιάρχος'));
+      expect(first('athens', 'ΟΑΚΑ'), startsWith('Ολυμπιακό'));
+      expect(first('athens', 'oaka'), startsWith('Ολυμπιακό'));
+      expect(first('athens', 'ΣΕΦ'), contains('Ειρήνης'));
+      expect(first('athens', 'ΚΑΤ'), contains('ΚΑΤ'));
+      expect(first('athens', 'ΕΚΠΑ'), isNotNull);
+      expect(first('athens', 'ΕΜΠ'), contains('Πολυτεχνείο'));
+      expect(first('thessaloniki', 'ΑΠΘ'), startsWith('Αριστοτέλειο'));
+      expect(first('thessaloniki', 'apth'), startsWith('Αριστοτέλειο'));
+    });
+
+    test('accents and case are ignored', () {
+      expect(first('athens', 'αεροδρομιο'), contains('Αερολιμένας'));
+      expect(first('athens', 'ΕΞΑΡΧΕΙΑ'), 'Εξάρχεια');
+      expect(first('athens', 'εξαρ'), 'Εξάρχεια');
+      expect(first('athens', 'κουκακι'), 'Κουκάκι');
+      expect(first('athens', 'Κολωνάκι'), 'Κολωνάκι');
+      expect(first('thessaloniki', 'λευκος'), 'Λευκός Πύργος');
+      expect(first('thessaloniki', 'Λαδαδικα'), 'Λαδάδικα');
+    });
+
+    test('Greeklish, whole and half typed', () {
+      expect(first('athens', 'kolonaki'), 'Κολωνάκι');
+      expect(first('athens', 'kolon'), 'Κολωνάκι');
+      expect(first('athens', 'exarch'), 'Εξάρχεια');
+      expect(first('athens', 'aerodr'), contains('Αερολιμένας'));
+      expect(first('athens', 'pagkrati'), 'Παγκράτι');
+      expect(first('athens', 'glyfada'), 'Γλυφάδα');
+      expect(first('thessaloniki', 'lefkos'), 'Λευκός Πύργος');
+      expect(first('thessaloniki', 'kalamaria'), 'Καλαμαριά');
+    });
+
+    test('the start of a name ranks above a word inside it', () {
+      final hits = ix.search('athens', 'πλακ', max: 10).map((p) => p.name).toList();
+      expect(hits.first, 'Πλάκα');
+    });
+
+    test('one letter, an unknown city or no match: nothing', () {
+      expect(ix.search('athens', 'κ'), isEmpty);
+      expect(ix.search('nowhere', 'κολωνακι'), isEmpty);
+      expect(ix.search('athens', 'qqqzzz'), isEmpty);
+    });
+
+    test('a place of another city is not found here', () {
+      expect(ix.search('athens', 'Λευκός Πύργος').map((p) => p.name), isNot(contains('Λευκός Πύργος')));
+    });
+
+    test('the loaded index answers through searchLocalPlaces', () async {
+      await loadPlacesIndex();
+      expect(searchLocalPlaces('athens', 'ΚΠΙΣΝ').first.name, contains('Νιάρχος'));
+      expect(searchLocalPlaces('athens', 'κολ', max: 2), hasLength(2));
+    });
+  });
+
+  group('autocompleteSuggestion', () {
+    test('the rest of the first name that starts with the query', () {
+      expect(autocompleteSuggestion('Κολω', ['Κολωνάκι']), 'νάκι');
+      expect(autocompleteSuggestion('κολω', ['Κολωνός', 'Κολωνάκι']), 'νός');
+      expect(autocompleteSuggestion('ΕΞΑΡ', ['Εξάρχεια']), 'χεια');
+      expect(autocompleteSuggestion('εξαρ', ['Πλατεία Εξαρχείων', 'Εξάρχεια']), 'χεια');
+    });
+
+    test('none: no candidate starts with it, the whole name, or an empty query', () {
+      expect(autocompleteSuggestion('Πλάκα', ['Πλάκα']), isNull);
+      expect(autocompleteSuggestion('xyz', ['Κολωνάκι']), isNull);
+      expect(autocompleteSuggestion('', ['Κολωνάκι']), isNull);
+      expect(autocompleteSuggestion('kolon', ['Κολωνάκι']), isNull); // Greeklish: no letters to show after it
+    });
+  });
+
+  group('Api.cachedPlaces', () {
+    test('nothing before a request; the same query after it, without asking again', () async {
+      var asked = 0;
+      final api = _api(MockClient((r) async {
+        asked++;
+        return _photon([('Κολωνάκι', 37.9776, 23.7418), ('Κολωνός', 37.9950, 23.7130)]);
+      }));
+      expect(api.cachedPlaces('κολω'), isNull);
+      await api.places('κολω');
+      expect(api.cachedPlaces('κολω')!.map((p) => p.name), ['Κολωνάκι', 'Κολωνός']);
+      expect(api.cachedPlaces('ΚΟΛΩ ')!.map((p) => p.name), ['Κολωνάκι', 'Κολωνός']); // folded and trimmed
+      await api.places('Κολω');
+      expect(asked, 1);
+    });
+
+    test('a longer query gets the places of a shorter one that still match', () async {
+      final api = _api(MockClient((r) async => _photon([('Κολωνάκι', 37.9776, 23.7418), ('Κολωνός', 37.9950, 23.7130)])));
+      await api.places('κολω');
+      expect(api.cachedPlaces('κολων')!.map((p) => p.name), ['Κολωνάκι', 'Κολωνός']);
+      expect(api.cachedPlaces('κολωνα')!.map((p) => p.name), ['Κολωνάκι']);
+      expect(api.cachedPlaces('κολωνακια'), isEmpty);
+      expect(api.cachedPlaces('παγκ'), isNull); // no earlier query it goes on from
+    });
+
+    test('asks Photon with the city bias and room for more places', () async {
+      Uri? u;
+      final api = _api(MockClient((r) async {
+        u = r.url;
+        return _photon([]);
+      }));
+      await api.places('κολωνακι');
+      expect(u!.host, 'photon.komoot.io');
+      expect(u!.queryParameters['limit'], '8');
+      expect(u!.queryParameters['location_bias_scale'], '0.5');
+      expect(u!.queryParameters['bbox'], City.athens.placesBox);
+    });
+
+    test('a failed request is not kept', () async {
+      var fail = true;
+      final api = _api(MockClient((r) async {
+        if (fail) throw const SocketException('offline');
+        return _photon([('Πλάκα', 37.9715, 23.7300)]);
+      }));
+      await expectLater(api.places('πλακ'), throwsA(anything));
+      expect(api.cachedPlaces('πλακ'), isNull);
+      fail = false;
+      expect((await api.places('πλακ')).single.name, 'Πλάκα');
+    });
+
+    test('the cache keeps the last queries only', () async {
+      final api = _api(MockClient((r) async => _photon([('X', 37.97, 23.73)])));
+      for (var i = 0; i < Api.placeCacheMax + 5; i++) {
+        await api.places('q$i');
+      }
+      expect(api.cachedPlaces('q0'), isNull);
+      expect(api.cachedPlaces('q${Api.placeCacheMax + 4}'), isNotNull);
+    });
+  });
+
+  group('mergePlaces', () {
+    Place p(String n, double lat, double lon, [String d = '']) => (name: n, detail: d, lat: lat, lon: lon);
+
+    test('local first, then the remote places that are new', () {
+      final out = mergePlaces(
+        [p('Κολωνάκι', 37.9787, 23.7445, 'Γειτονιά')],
+        [p('Κολωνάκι', 37.9776, 23.7418, 'Αθήνα'), p('Κολωνακίου 5', 37.9770, 23.7410), p('Lidl', 37.97, 23.72)],
+      );
+      expect(out.map((x) => x.name), ['Κολωνάκι', 'Κολωνακίου 5', 'Lidl']);
+      expect(out.first.detail, 'Γειτονιά');
+    });
+
+    test('the same name with other accents or case is one place', () {
+      final out = mergePlaces([p('Πλατεία Συντάγματος', 37.9755, 23.7348)], [p('ΠΛΑΤΕΙΑ ΣΥΝΤΑΓΜΑΤΟΣ', 37.9756, 23.7350)]);
+      expect(out, hasLength(1));
+    });
+
+    test('a nearby place with a word of the name in common is one place', () {
+      final out = mergePlaces(
+        [p('Κέντρο Πολιτισμού Ίδρυμα Σταύρος Νιάρχος', 37.9401, 23.6919)],
+        [p('Ίδρυμα Σταύρος Νιάρχος', 37.9402, 23.6920), p('Κέντρο Υγείας', 37.9403, 23.6921)],
+      );
+      expect(out.map((x) => x.name), ['Κέντρο Πολιτισμού Ίδρυμα Σταύρος Νιάρχος', 'Κέντρο Υγείας']);
+    });
+
+    test('two squares near each other stay two (only a common word like «Πλατεία»)', () {
+      final out = mergePlaces([p('Πλατεία Κολωνακίου', 37.9775, 23.7413)], [p('Πλατεία Δεξαμενής', 37.9776, 23.7414)]);
+      expect(out, hasLength(2));
+    });
+
+    test('the same name far apart is two places; two remote shops of a chain stay two', () {
+      expect(mergePlaces([p('Άγιος Νικόλαος', 37.94, 23.64)], [p('Άγιος Νικόλαος', 38.05, 23.80)]), hasLength(2));
+      expect(mergePlaces([], [p('Lidl', 37.97, 23.72), p('Lidl', 37.9701, 23.7201)]), hasLength(2));
+    });
+
+    test('at most max', () {
+      final out = mergePlaces([for (var i = 0; i < 4; i++) p('L$i', 37 + i / 10, 23)], [for (var i = 0; i < 4; i++) p('R$i', 38 + i / 10, 23)], max: 6);
+      expect(out.map((x) => x.name), ['L0', 'L1', 'L2', 'L3', 'R0', 'R1']);
+    });
+  });
+
+  group('the map search', () {
+    Future<void> pumpSearch(WidgetTester t, Api api) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      await t.runAsync(loadPlacesIndex);
+      await t.pumpWidget(Deps(
+        store: AppStore(prefs),
+        live: LiveHub(api),
+        api: api,
+        child: MaterialApp(theme: buildTheme(Brightness.light), home: const Scaffold(body: SafeArea(child: Column(children: [SearchField(ix: null)])))),
+      ));
+    }
+
+    testWidgets('an alias shows its place at once, before Photon and without a network', (t) async {
+      final api = _api(MockClient((r) async {
+        if (r.url.path.endsWith('lines.json')) return http.Response('{"lines": []}', 200);
+        throw const SocketException('offline');
+      }));
+      await pumpSearch(t, api);
+      await t.enterText(find.byType(TextField), 'ΚΠΙΣΝ');
+      await t.pump(); // no timer, no request: the gazetteer
+      expect(find.textContaining('Νιάρχος', findRichText: true), findsOneWidget);
+      await t.pump(const Duration(milliseconds: 200));
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await t.pump();
+      expect(find.textContaining('Νιάρχος', findRichText: true), findsOneWidget, reason: 'offline keeps the local place');
+    });
+
+    testWidgets('one more letter keeps the places that still match; Photon then adds its own', (t) async {
+      final asked = <String>[];
+      final api = _api(MockClient((r) async {
+        if (r.url.path.endsWith('lines.json')) return http.Response('{"lines": []}', 200);
+        final q = r.url.queryParameters['q']!;
+        asked.add(q);
+        return q == 'Οδός Ζω'
+            ? _photon([('Οδός Ζωναράδων', 37.9790, 23.7570), ('Οδός Ζωοδόχου', 37.9800, 23.7600)])
+            : _photon([('Οδός Ζωναράδων', 37.9790, 23.7570), ('Οδός Ζωναράδων 12', 37.9791, 23.7571)]);
+      }));
+      await pumpSearch(t, api);
+      await t.enterText(find.byType(TextField), 'Οδός Ζω');
+      await t.pump(const Duration(milliseconds: 150)); // the debounce: 150 ms
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await t.pump();
+      expect(find.textContaining('Ζωναράδων', findRichText: true), findsOneWidget);
+      expect(find.textContaining('Ζωοδόχου', findRichText: true), findsOneWidget);
+
+      await t.enterText(find.byType(TextField), 'Οδός Ζων');
+      await t.pump(); // 0 ms: what still matches stays, what does not goes
+      expect(find.textContaining('Ζωναράδων', findRichText: true), findsOneWidget);
+      expect(find.textContaining('Ζωοδόχου', findRichText: true), findsNothing);
+
+      await t.pump(const Duration(milliseconds: 150));
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await t.pump();
+      expect(find.textContaining('Ζωναράδων 12', findRichText: true), findsOneWidget);
+      expect(asked, ['Οδός Ζω', 'Οδός Ζων']);
+    });
+
+    testWidgets('two letters already ask Photon', (t) async {
+      final asked = <String>[];
+      final api = _api(MockClient((r) async {
+        if (r.url.path.endsWith('lines.json')) return http.Response('{"lines": []}', 200);
+        asked.add(r.url.queryParameters['q']!);
+        return _photon([]);
+      }));
+      await pumpSearch(t, api);
+      await t.enterText(find.byType(TextField), 'Ζω');
+      await t.pump(const Duration(milliseconds: 150));
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await t.pump();
+      expect(asked, ['Ζω']);
+    });
+
+    testWidgets('the planner\'s place picker finds a short name at once, offline', (t) async {
+      final api = _api(MockClient((r) async => throw const SocketException('offline')));
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      await t.runAsync(loadPlacesIndex);
+      await t.pumpWidget(Deps(
+        store: AppStore(prefs),
+        live: LiveHub(api),
+        api: api,
+        child: MaterialApp(
+            theme: buildTheme(Brightness.light),
+            home: Scaffold(body: Builder(builder: (c) => TextButton(onPressed: () => askPlace(c, 'Δουλειά'), child: const Text('ask'))))),
+      ));
+      await t.tap(find.text('ask'));
+      for (var i = 0; i < 50 && find.byType(TextField).evaluate().isEmpty; i++) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20))); // the trip index fails: offline
+        await t.pump(const Duration(milliseconds: 50));
+      }
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextField), 'οακα');
+      await t.pump();
+      expect(find.textContaining('Ολυμπιακό Αθλητικό Κέντρο'), findsOneWidget);
+      await t.tap(find.byIcon(Icons.north_west).first);
+      await t.pump();
+      expect(t.widget<TextField>(find.byType(TextField)).controller!.text, startsWith('Ολυμπιακό Αθλητικό Κέντρο'));
+      await t.pump(const Duration(milliseconds: 200));
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await t.pump();
+    });
+
+    testWidgets('the complete arrow puts the name in the field and searches it', (t) async {
+      final api = _api(MockClient((r) async {
+        if (r.url.path.endsWith('lines.json')) return http.Response('{"lines": []}', 200);
+        throw const SocketException('offline');
+      }));
+      await pumpSearch(t, api);
+      await t.enterText(find.byType(TextField), 'εξαρ');
+      await t.pump();
+      expect(find.byIcon(Icons.north_west), findsWidgets);
+      expect(find.byIcon(Icons.directions), findsWidgets, reason: 'the route button stays');
+      await t.tap(find.byIcon(Icons.north_west).first);
+      await t.pump();
+      expect(t.widget<TextField>(find.byType(TextField)).controller!.text, 'Εξάρχεια');
+      await t.pump(const Duration(milliseconds: 200));
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await t.pump();
+    });
+  });
+}

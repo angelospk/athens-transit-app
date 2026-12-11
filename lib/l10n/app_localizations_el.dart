@@ -554,6 +554,9 @@ class AppLocalizationsEl extends AppLocalizations {
   String get searchClear => 'Καθαρισμός';
 
   @override
+  String get searchComplete => 'Συμπλήρωση';
+
+  @override
   String get searchHint => 'Στάση, γραμμή ή μέρος';
 
   @override

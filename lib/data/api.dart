@@ -18,6 +18,7 @@ import '../core/city.dart';
 import '../core/geo.dart';
 import '../core/models.dart';
 import '../core/muni.dart';
+import '../core/nearby.dart' show fold, nameMatches;
 import '../core/plan.dart';
 import '../core/plan_retry.dart' show PlanTry;
 import '../core/rail.dart';
@@ -51,6 +52,41 @@ const _ua = {'user-agent': 'athens-transit (github.com/angelospk/athens-transit-
 final _dateRe = RegExp(r'^\d{4}-\d{2}-\d{2}$'); // a day file name
 
 typedef Place = ({String name, String detail, double lat, double lon});
+
+// Words too common to tell two places apart («Πλατεία Ομονοίας» and «Πλατεία Κολωνακίου» are two places).
+const _commonWords = {
+  'πλατεια', 'οδος', 'λεωφορος', 'αγιος', 'αγια', 'αγιοι', 'αγιου', 'αγιας', 'νοσοκομειο', 'γενικο', 'πανεπιστημιο',
+  'μουσειο', 'παρκο', 'σταση', 'σταθμος', 'δημος', 'κεντρο', 'παραλια', 'λιμανι', 'ανω', 'κατω', 'νεα', 'νεο', 'νεος',
+  'παλαια', 'square', 'street', 'avenue', 'park', 'museum', 'hospital', 'university', 'station', 'the',
+};
+final _wordSplit = RegExp(r'[^\p{L}\p{N}]+', unicode: true);
+
+Set<String> _tokens(String name) => {for (final w in fold(name).split(_wordSplit)) if (w.length >= 4 && !_commonWords.contains(w)) w};
+
+// One place in two lists: the same name (a gazetteer area and Photon's point of it can be a km apart; two shops of
+// a chain further), or a word of the name in common within 120 m.
+bool _samePlace(Place a, Place b) {
+  final d = distM((a.lat, a.lon), (b.lat, b.lon));
+  if (fold(a.name) == fold(b.name)) return d < 2000;
+  return d < 120 && _tokens(a.name).intersection(_tokens(b.name)).isNotEmpty;
+}
+
+/// The places of the app's gazetteer ([local], found in 0 ms) and Photon's ([remote], addresses and shops) in one
+/// list of at most [max]: local first, then each remote place that is not one of them. Photon's own list is
+/// already one row per place, so two remote rows are never merged (two shops of a chain stay two).
+List<Place> mergePlaces(List<Place> local, List<Place> remote, {int max = 6}) {
+  final out = <Place>[];
+  for (final p in local) {
+    if (out.length >= max) return out;
+    if (!out.any((o) => _samePlace(o, p))) out.add(p);
+  }
+  final nLocal = out.length;
+  for (final p in remote) {
+    if (out.length >= max) break;
+    if (!out.take(nLocal).any((o) => _samePlace(o, p))) out.add(p);
+  }
+  return out;
+}
 
 class ApiError implements Exception {
   ApiError(this.status, this.url);
@@ -353,13 +389,54 @@ class Api {
     );
   }
 
-  // Places and addresses in the city that match the text, nearest to the centre first.
-  Future<List<Place>> places(String q) async {
+  // Photon's answers per (city, folded query), the last used last: typing «Κολω» → «Κολωνάκι» and back asks once.
+  static const placeCacheMax = 64;
+  final _placeCache = <String, List<Place>>{};
+  final _placeFlight = <String, Future<List<Place>>>{};
+
+  String _placeKey(String folded) => '${city.id}|$folded';
+
+  /// Photon's places for [q] without a request, in 0 ms: the answer to the same query, else the places of the
+  /// longest earlier query it goes on from that still match («κολω» was asked: «κολων» gets its Κολωνάκι). Null
+  /// when nothing was asked yet.
+  List<Place>? cachedPlaces(String q) {
+    final query = q.trim(), f = fold(query);
+    if (f.isEmpty) return null;
+    final k = _placeKey(f);
+    final hit = _placeCache.remove(k);
+    if (hit != null) return _placeCache[k] = hit;
+    for (var n = f.length - 1; n >= 1; n--) {
+      final prev = _placeCache[_placeKey(f.substring(0, n))];
+      if (prev != null) return [for (final p in prev) if (nameMatches(p.name, query) || nameMatches(p.detail, query)) p];
+    }
+    return null;
+  }
+
+  // Places and addresses in the city that match the text, nearest to the centre first. Kept per query (above);
+  // a second call while the first is in flight shares it.
+  Future<List<Place>> places(String q) {
+    final query = q.trim(), k = _placeKey(fold(query));
+    final hit = _placeCache.remove(k);
+    if (hit != null) return Future.value(_placeCache[k] = hit);
+    return _placeFlight[k] ??= _places(query).then((ps) {
+      _placeCache.remove(k);
+      _placeCache[k] = ps;
+      while (_placeCache.length > placeCacheMax) {
+        _placeCache.remove(_placeCache.keys.first);
+      }
+      return ps;
+    }).whenComplete(() {
+      _placeFlight.remove(k); // not `=> remove(k)`: that returns this future, and whenComplete would wait on itself
+    });
+  }
+
+  Future<List<Place>> _places(String q) async {
     final u = Uri.parse(placesUrl).replace(queryParameters: {
       'q': q,
-      'limit': '6',
+      'limit': '8',
       'lat': '${city.centre.$1}',
       'lon': '${city.centre.$2}',
+      'location_bias_scale': '0.5', // the city's places before a namesake elsewhere in its box
       'bbox': city.placesBox,
     });
     final j = await _get(u.toString()) as Map<String, dynamic>;

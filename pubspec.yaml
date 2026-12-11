@@ -44,5 +44,6 @@ flutter:
   assets:
     - assets/accents.json
     - assets/metro_exits.json
+    - assets/places_el.json
     - assets/suburban.json
     - assets/welcome/

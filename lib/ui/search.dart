@@ -1,5 +1,7 @@
 // The map's search: lines and stops by name, accents and case ignored, metro, tram and suburban rail
 // stations, and places and addresses from OpenStreetMap. What you pick opens in the map's sheet.
+// Places come in 0 ms from the app's gazetteer (places_index.dart) and from Photon's answers to the earlier
+// letters of the query; Photon's own answer joins them 150 ms after typing pauses, so the rows never blank out.
 // Chips under the field pick the modes (Λεωφορεία, Μετρό, Τραμ, Προαστιακός): they filter the results
 // and show or hide that mode on the map. A query whose only hits are in a hidden mode says so.
 
@@ -13,6 +15,7 @@ import '../core/map_geo.dart' show isTram;
 import '../core/models.dart';
 import '../core/muni.dart';
 import '../core/nearby.dart';
+import '../core/places_index.dart';
 import '../l10n/l10n.dart';
 import 'map_sel.dart';
 import 'muni_panel.dart' show MuniBadge;
@@ -49,12 +52,14 @@ class _SearchFieldState extends State<SearchField> {
   List<MuniCard> _muniHits = [];
   List<int> _stopHits = []; // stop indexes in ix: each side of the road its own row
   List<Place> _placeHits = [];
+  List<Place> _remote = []; // Photon's places for the query as typed: cached, or still matching from an earlier one
   List<_Station> _stations = [];
   List<_Station> _stationHits = [];
   int _hidden = 0; // hits left out because their mode is off
   bool _buses = true; // bus lines and stops in the results (the map always shows buses)
   Timer? _wait; // places are asked once typing pauses
   int _asked = 0;
+  static const _placeMax = 5;
   // UX v2 (5A): a pick keeps its name in the field and the query behind it; back from its card brings the results
   // back. [_picked]: the field shows the pick, not a query (no results, and back goes to the card first).
   bool _picked = false;
@@ -65,6 +70,11 @@ class _SearchFieldState extends State<SearchField> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final api = Deps.of(context).api;
+    if (placesIndex == null) {
+      loadPlacesIndex().then((_) {
+        if (mounted && !_picked && _c.text.trim().length >= 2) setState(() => _placeHits = _mergedPlaces(_c.text.trim()));
+      }).ignore();
+    }
     if (_lines.isEmpty) api.lines().then((l) => mounted ? setState(() => _lines = l) : null).ignore();
     if (_muni.isEmpty && api.city.muni) api.muni().then((m) => mounted && m != null ? setState(() => _muni = m.cards) : null, onError: (_) => null).ignore();
     if (_stations.isEmpty && api.city.rail) {
@@ -196,30 +206,45 @@ class _SearchFieldState extends State<SearchField> {
     super.dispose();
   }
 
+  // The gazetteer's places for [q] and Photon's ([_remote]) in one list.
+  List<Place> _mergedPlaces(String q) =>
+      mergePlaces(searchLocalPlaces(Deps.of(context).api.city.id, q, max: 4), _remote, max: _placeMax);
+
   void _search(String q) {
     final f = fold(q.trim());
     final ix = widget.ix;
     _sync();
     _wait?.cancel();
     final n = ++_asked;
-    _placeHits = []; // never offer the places of an earlier query
     if (f.isEmpty) {
       setState(() {
         _lineHits = [];
         _muniHits = [];
         _stopHits = [];
         _placeHits = [];
+        _remote = [];
         _stationHits = [];
         _hidden = 0;
       });
       return;
     }
-    if (q.trim().length >= 3) {
-      _wait = Timer(const Duration(milliseconds: 400), () async {
+    // In 0 ms: the gazetteer, and Photon's places of this query or of the letters before it that still match.
+    // Never a place of an earlier query that this one does not match.
+    final api = Deps.of(context).api, query = q.trim();
+    _remote = api.cachedPlaces(query) ??
+        [for (final p in _remote) if (nameMatches(p.name, query) || nameMatches(p.detail, query)) p];
+    _placeHits = _mergedPlaces(query);
+    if (query.length >= 2) {
+      _wait = Timer(const Duration(milliseconds: 150), () async {
         try {
-          final ps = await Deps.of(context).api.places(q.trim());
-          if (mounted && n == _asked) setState(() => _placeHits = ps.take(4).toList());
-        } catch (_) {/* offline: lines and stops still work */}
+          final ps = await api.places(query);
+          if (mounted && n == _asked) {
+            setState(() {
+              _remote = ps;
+              _placeHits = _mergedPlaces(query);
+            });
+          }
+        } catch (_) {/* offline: the gazetteer, lines and stops still work */}
       });
     }
     final lines = lineHits(_lines, q).take(5).toList();
@@ -234,6 +259,13 @@ class _SearchFieldState extends State<SearchField> {
       _stationHits = shownStations.take(5).toList();
       _hidden = (_buses ? 0 : lines.length + muni.length + stops.length) + stations.length - shownStations.length;
     });
+  }
+
+  // Tap-to-complete: the field takes [name] and searches it, the keyboard stays.
+  void _complete(String name) {
+    _c.value = TextEditingValue(text: name, selection: TextSelection.collapsed(offset: name.length));
+    _focus.requestFocus();
+    _search(name);
   }
 
   void _clear() {
@@ -392,24 +424,52 @@ class _SearchFieldState extends State<SearchField> {
               for (final p in _placeHits)
                 ListTile(
                   leading: const Icon(Icons.place_outlined),
-                  title: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  title: PlaceTitle(p.name, query: _c.text),
                   subtitle: p.detail.isEmpty ? null : Text(p.detail, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  trailing: store.city.plan
-                      ? IconButton(
-                          tooltip: context.l10n.mapPlanToPlace,
-                          icon: Icon(Icons.directions, color: Theme.of(context).colorScheme.primary),
-                          onPressed: () {
-                            _remember(_Recent.place(p.name, p.lat, p.lon, p.detail));
-                            _clear();
-                            showPlanner(to: (label: p.name, pts: [(p.lat, p.lon)]));
-                          },
-                        )
-                      : null,
+                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                    // The name into the field, to go on typing from it (an address: the street, then its number).
+                    IconButton(
+                      tooltip: context.l10n.searchComplete,
+                      icon: Icon(Icons.north_west, size: 20, color: t.muted),
+                      onPressed: () => _complete(p.name),
+                    ),
+                    if (store.city.plan)
+                      IconButton(
+                        tooltip: context.l10n.mapPlanToPlace,
+                        icon: Icon(Icons.directions, color: Theme.of(context).colorScheme.primary),
+                        onPressed: () {
+                          _remember(_Recent.place(p.name, p.lat, p.lon, p.detail));
+                          _clear();
+                          showPlanner(to: (label: p.name, pts: [(p.lat, p.lon)]));
+                        },
+                      ),
+                  ]),
                   onTap: () => _pick(_Recent.place(p.name, p.lat, p.lon, p.detail)),
                 ),
             ]),
         )),
     ]));
+  }
+}
+
+/// A place's name with the letters that complete the typed [query] in bold («Κολω» + **νάκι»), as an
+/// autocomplete; the plain name when it does not start with the query.
+class PlaceTitle extends StatelessWidget {
+  const PlaceTitle(this.name, {super.key, required this.query});
+  final String name, query;
+
+  @override
+  Widget build(BuildContext context) {
+    final rest = autocompleteSuggestion(query, [name]);
+    if (rest == null) return Text(name, maxLines: 1, overflow: TextOverflow.ellipsis);
+    return Text.rich(
+      TextSpan(children: [
+        TextSpan(text: name.substring(0, name.length - rest.length)),
+        TextSpan(text: rest, style: const TextStyle(fontWeight: FontWeight.w700)),
+      ]),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
   }
 }
 

@@ -17,11 +17,13 @@ import '../core/geo.dart';
 import '../core/leave.dart';
 import '../core/models.dart';
 import '../core/nearby.dart';
+import '../core/places_index.dart';
 import '../core/plan.dart';
 import '../core/plan_retry.dart';
 import '../core/route_steps.dart';
 import '../core/trip.dart' as tp;
 import '../core/athens_time.dart';
+import '../data/api.dart' as api show Place, mergePlaces;
 import '../data/live.dart' show nextArrivalsAt;
 import '../data/locate.dart';
 import '../data/store.dart';
@@ -31,6 +33,7 @@ import 'map_sel.dart';
 import 'plan_rows.dart';
 import 'ride.dart';
 import 'route_screen.dart';
+import 'search.dart' show PlaceTitle;
 import 'stop_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -784,7 +787,8 @@ class _PlacePicker extends StatefulWidget {
 class _PlacePickerState extends State<_PlacePicker> {
   final _c = TextEditingController();
   List<tp.Place> _all = [], _hits = [];
-  List<({String name, String detail, double lat, double lon})> _osm = [];
+  List<api.Place> _osm = []; // the gazetteer's and Photon's places, in one list (mergePlaces)
+  List<api.Place> _remote = []; // Photon's places for the query as typed: cached, or still matching from an earlier one
   Timer? _wait;
   int _asked = 0;
 
@@ -793,6 +797,18 @@ class _PlacePickerState extends State<_PlacePicker> {
     super.initState();
     final ix = widget.ix;
     _all = [if (ix != null) ...tp.places(ix), ...tp.metroPlaces(widget.stations)];
+    if (placesIndex == null) {
+      loadPlacesIndex().then((_) {
+        if (mounted && _c.text.trim().length >= 2) setState(() => _osm = _merged(_c.text.trim()));
+      }).ignore();
+    }
+  }
+
+  // The gazetteer's places and Photon's, without a place the network's own rows already have by name.
+  List<api.Place> _merged(String q) {
+    final own = {for (final h in _hits) fold(h.label)};
+    bool fresh(api.Place p) => !own.contains(fold(p.name));
+    return api.mergePlaces(searchLocalPlaces(Deps.of(context).api.city.id, q, max: 4).where(fresh).toList(), _remote.where(fresh).toList(), max: 5);
   }
 
   @override
@@ -802,20 +818,31 @@ class _PlacePickerState extends State<_PlacePicker> {
     super.dispose();
   }
 
+  // In 0 ms the network's places, the gazetteer and Photon's cached places; Photon's answer 150 ms after typing
+  // pauses joins them without blanking the rows.
   void _search(String q) {
-    final n = ++_asked;
+    final n = ++_asked, query = q.trim();
     _wait?.cancel();
+    final net = Deps.of(context).api;
     setState(() {
-      _hits = q.trim().length < 2 ? [] : tp.searchPlaces(_all, q, 6);
-      _osm = [];
+      _hits = query.length < 2 ? [] : tp.searchPlaces(_all, q, 6);
+      _remote = query.isEmpty
+          ? []
+          : net.cachedPlaces(query) ?? [for (final p in _remote) if (nameMatches(p.name, query) || nameMatches(p.detail, query)) p];
+      _osm = query.length < 2 ? [] : _merged(query);
     });
-    if (q.trim().length >= 3) {
-      _wait = Timer(const Duration(milliseconds: 400), () async {
+    if (query.length >= 2) {
+      _wait = Timer(const Duration(milliseconds: 150), () async {
         try {
-          final got = await Deps.of(context).api.places(q.trim());
-          if (mounted && n == _asked) setState(() => _osm = got.take(5).toList());
+          final got = await net.places(query);
+          if (mounted && n == _asked) {
+            setState(() {
+              _remote = got;
+              _osm = _merged(query);
+            });
+          }
         } catch (_) {
-          /* offline: the network's own places still work */
+          /* offline: the network's own places and the gazetteer still work */
         }
       });
     }
@@ -886,8 +913,17 @@ class _PlacePickerState extends State<_PlacePicker> {
                   for (final p in _osm)
                     ListTile(
                       leading: const Icon(Icons.place_outlined),
-                      title: Text(p.name),
+                      title: PlaceTitle(p.name, query: _c.text),
                       subtitle: p.detail.isEmpty ? null : Text(p.detail, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      // The name into the field, to go on typing from it (a street, then its number).
+                      trailing: IconButton(
+                        tooltip: context.l10n.searchComplete,
+                        icon: Icon(Icons.north_west, size: 20, color: t.muted),
+                        onPressed: () {
+                          _c.value = TextEditingValue(text: p.name, selection: TextSelection.collapsed(offset: p.name.length));
+                          _search(p.name);
+                        },
+                      ),
                       onTap: () => Navigator.pop(context, (label: p.name, pts: [(p.lat, p.lon)])),
                     ),
                   if (_c.text.trim().length >= 2 && _hits.isEmpty && _osm.isEmpty)
