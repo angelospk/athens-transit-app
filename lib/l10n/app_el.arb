@@ -499,6 +499,26 @@
   "searchComplete": "Συμπλήρωση",
   "searchHint": "Στάση, γραμμή ή μέρος",
   "searchRecent": "Πρόσφατα",
+  "searchSectionLines": "Γραμμές",
+  "@searchSectionLines": {
+    "description": "Search results section heading."
+  },
+  "searchSectionStations": "Σταθμοί",
+  "@searchSectionStations": {
+    "description": "Search results section heading."
+  },
+  "searchSectionStops": "Στάσεις",
+  "@searchSectionStops": {
+    "description": "Search results section heading."
+  },
+  "searchSectionPlaces": "Μέρη",
+  "@searchSectionPlaces": {
+    "description": "Search results section heading."
+  },
+  "searchRecentRemove": "Αφαίρεση από τα πρόσφατα",
+  "@searchRecentRemove": {
+    "description": "Tooltip of the × on a recent search."
+  },
   "searchBackLabel": "Αναζήτηση",
   "@searchBackLabel": {
     "description": "The sheet back button label when the card came from a search result: back to the results."
@@ -1499,6 +1519,69 @@
     "description": "Stop card heading in a city whose buses send no position: the timetable's runs, started or not"
   },
   "stopPlannedNote": "Ώρα αναχώρησης από την αφετηρία + η διαδρομή ως εδώ με μέση ταχύτητα. Όχι live.",
+  "stopPlannedMore": "Περισσότερα (+{n})",
+  "@stopPlannedMore": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "stopPlannedBell": "Ειδοποίησέ με για το {line} (από το πρόγραμμα)",
+  "@stopPlannedBell": {
+    "placeholders": {
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "stopPlannedNoteTitle": "{line} → {to} · από το πρόγραμμα",
+  "@stopPlannedNoteTitle": {
+    "placeholders": {
+      "line": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "stopPlannedNoteBody": "{stop}: προγραμματισμένο πέρασμα σε ~{min}′ ({time}) — χωρίς GPS",
+  "@stopPlannedNoteBody": {
+    "placeholders": {
+      "stop": {
+        "type": "String"
+      },
+      "min": {
+        "type": "int"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "stopPlannedNoteSet": "Θα σε ειδοποιήσουμε στις {at}: το {line} περνά ~{time} (από το πρόγραμμα).",
+  "@stopPlannedNoteSet": {
+    "placeholders": {
+      "at": {
+        "type": "String"
+      },
+      "line": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "stopPlannedNoteNow": "Το {line} περνά τώρα, σύμφωνα με το πρόγραμμα.",
+  "@stopPlannedNoteNow": {
+    "placeholders": {
+      "line": {
+        "type": "String"
+      }
+    }
+  },
   "stopQuiet": "Χωρίς λεωφορείο κοντά τώρα: {lines}",
   "@stopQuiet": {
     "placeholders": {

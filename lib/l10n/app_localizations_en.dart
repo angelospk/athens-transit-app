@@ -568,6 +568,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchRecent => 'Recent';
 
   @override
+  String get searchSectionLines => 'Lines';
+
+  @override
+  String get searchSectionStations => 'Stations';
+
+  @override
+  String get searchSectionStops => 'Stops';
+
+  @override
+  String get searchSectionPlaces => 'Places';
+
+  @override
+  String get searchRecentRemove => 'Remove from recent';
+
+  @override
   String get searchBackLabel => 'Search';
 
   @override
@@ -1547,6 +1562,36 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get stopPlannedNote =>
       'Departure time from the first stop + the ride to here at average speed. Not live.';
+
+  @override
+  String stopPlannedMore(int n) {
+    return 'More (+$n)';
+  }
+
+  @override
+  String stopPlannedBell(String line) {
+    return 'Remind me of the $line (timetable)';
+  }
+
+  @override
+  String stopPlannedNoteTitle(String line, String to) {
+    return '$line → $to · from the timetable';
+  }
+
+  @override
+  String stopPlannedNoteBody(String stop, int min, String time) {
+    return '$stop: due in ~$min′ ($time) per the timetable — no GPS';
+  }
+
+  @override
+  String stopPlannedNoteSet(String at, String line, String time) {
+    return 'We’ll remind you at $at: the $line is due ~$time (timetable).';
+  }
+
+  @override
+  String stopPlannedNoteNow(String line) {
+    return 'The $line is due now, per the timetable.';
+  }
 
   @override
   String stopQuiet(String lines) {

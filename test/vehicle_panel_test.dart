@@ -146,8 +146,9 @@ void main() {
     expect(rows.evaluate().length, greaterThan(5));
   });
 
-  // #58: a row of the stop card shows one number, the minutes: no «μετά …», no stops-away or delay line.
-  testWidgets('a stop row in minutes-only form shows one number', (t) async {
+  // #58: a row of the stop card shows the minutes big, no stops-away or delay line. The next buses of the same
+  // line and way stay on the row, muted under it (WS1, 2026-12-11): a busy stop shows them all on one row.
+  testWidgets('a stop row in minutes-only form: the minutes, the next buses muted, no delay', (t) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     final api = Api(client: MockClient((_) async => http.Response('{}', 404)), cache: DiskCache(dir: Directory.systemTemp.createTempSync()));
@@ -162,7 +163,7 @@ void main() {
       ),
     ));
     expect(find.text('4′'), findsOneWidget);
-    expect(find.textContaining('μετά'), findsNothing);
+    expect(find.text('μετά 11′, 22′'), findsOneWidget);
     expect(find.textContaining('αργεί'), findsNothing);
     expect(find.textContaining('στάσεις'), findsNothing);
   });
