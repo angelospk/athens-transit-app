@@ -16,6 +16,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/board.dart';
 import '../core/city.dart' show cityInName, inAnyCity, nearestCity;
+import '../core/directions.dart';
 import '../core/eta.dart';
 import '../core/geo.dart';
 import '../core/home_sheet.dart';
@@ -57,19 +58,83 @@ import 'widgets.dart';
 
 const _style = 'https://tiles.openfreemap.org/styles/';
 const _lanePx = 3.0; // each direction drawn to the right of its travel direction (two lanes), as on the web
-// _peek: the sheet down, its smart card still shows. _home: the home sheet («Κοντά σου», «Αγαπημένα»): the nearest
-// stop shows and most of the map stays free.
-const _peek = .24, _home = .38, _half = .5, _high = .78, _full = .92;
+// _home: the home sheet («Κοντά σου», «Αγαπημένα»): the nearest stop shows and most of the map stays free. Down
+// (map-first, collapsedExtent) the sheet is a thin bar.
+const _home = .38, _half = .5, _high = .78, _full = .92;
 
-/// How far the sheet opens for a selection. A stop, a line, a station or a municipal line has much to read (arrivals,
-/// the line's rail, its buses): it opens high, and a swipe down shows the map. A bus and a place keep the map in view;
-/// the home sheet opens lower still, with its nearest stop on top.
+// The folded sheet: its handle (22) and one row (48: the home sheet's line, a card's back · star · close), a little air.
+const _barDp = 76.0;
+
+// The search bar under the status bar (8 + the field + 6, with air): a framed point stays below it.
+const _searchDp = 72.0;
+
+/// Keep routes and vehicles in view. Stops and stations open higher to show more arrivals.
 double sheetExtentFor(MapSel? sel) => switch (sel) {
       StationSel(fromTrip: true) => _half,
-      StopSel() || LineSel() || StationSel() || MuniSel() => _high,
-      BusSel() || PlaceSel() || MuniStopSel() => _half,
+      StopSel() || StationSel() => _high,
+      BusSel() || LineSel() || MuniSel() || PlaceSel() || MuniStopSel() => _half,
       null => _home,
     };
+
+/// The sheet folded (map-first): a thin bar of its handle and one row, above the navigation bar or home indicator
+/// ([navBottom]) of a map [h] high; never as high as the home sheet.
+double collapsedExtent(double h, double navBottom) => ((_barDp + navBottom) / h).clamp(.05, _home - .05);
+
+/// A tap on the sheet's handle (as the web's sheets, #27): folded, it opens to its place ([rest]); at its place or
+/// between, to all of it; all of it folds it.
+double sheetTapExtent(double at, {required double collapsed, required double rest}) {
+  if (at <= collapsed + .03) return rest;
+  if (at < _full - .03) return _full;
+  return collapsed;
+}
+
+/// The sheet size a selection's camera frames for: its own when the map above it has room (a bus, a place, home);
+/// a sheet that opens high (a stop or station) leaves a strip, so the camera frames the map a swipe down shows.
+double viewExtent(double extent, double collapsed) => extent <= .6 ? extent : collapsed;
+
+/// Where a focused point sits, logical px from the map's top: midway between the search bar ([top]) and the sheet.
+double focusY(double h, double top, double extent) => (top + h * (1 - extent)) / 2;
+
+// MapLibre's world: 512 logical px at zoom 0, on Android and iOS alike (the platforms' screen points differ:
+// physical px on Android, points on iOS, so the camera is placed by this arithmetic, not by toScreenLocation).
+double _worldPx(double zoom) => 512 * pow(2, zoom).toDouble();
+double _mx(double lon, double s) => (lon + 180) / 360 * s;
+double _my(double lat, double s) {
+  final r = lat * pi / 180;
+  return (1 - log(tan(r) + 1 / cos(r)) / pi) / 2 * s;
+}
+
+/// Where [p] lies on the map, in logical px from the camera's centre (x right, y down), for a camera at [centre],
+/// [zoom] and [bearing] (degrees, the direction up on the screen). Web Mercator, no tilt.
+Offset screenOffset(Pt centre, double zoom, double bearing, Pt p) {
+  final s = _worldPx(zoom), b = bearing * pi / 180;
+  final dx = _mx(p.$2, s) - _mx(centre.$2, s), dy = _my(p.$1, s) - _my(centre.$1, s);
+  return Offset(dx * cos(b) + dy * sin(b), -dx * sin(b) + dy * cos(b));
+}
+
+/// The camera centre that shows [p] at [at] (logical px from the centre) at [zoom] and [bearing]: screenOffset's inverse.
+Pt centreFor(Pt p, double zoom, double bearing, Offset at) {
+  final s = _worldPx(zoom), b = bearing * pi / 180;
+  final wx = at.dx * cos(b) - at.dy * sin(b), wy = at.dx * sin(b) + at.dy * cos(b);
+  final x = _mx(p.$2, s) - wx, y = _my(p.$1, s) - wy;
+  return (atan(_sinh(pi * (1 - 2 * y / s))) * 180 / pi, x / s * 360 - 180);
+}
+
+double _sinh(double x) => (exp(x) - exp(-x)) / 2;
+
+/// The points a line's camera fit frames: its picked directions ([variants]); all of them when none is picked, or
+/// none of the picked is in the static any more.
+List<Pt> lineFramePts(LineStatic st, Set<String>? variants) {
+  final picked = [for (final e in st.variants.entries) if (variants?.contains(e.key) ?? true) ...e.value.shape];
+  return picked.isNotEmpty ? picked : [for (final v in st.variants.values) ...v.shape];
+}
+
+/// Metro, tram and suburban rail on the map: the user's choice ([metro], [tram], [rail]) in a [city] with rail; while
+/// a bus or a line (a municipal one too) is open they step aside, so its route reads. The choice itself is kept.
+(bool, bool, bool) railLayers(MapSel? sel, {required bool city, required bool metro, required bool tram, required bool rail}) {
+  final on = city && !(sel is BusSel || sel is LineSel || sel is MuniSel);
+  return (on && metro, on && tram, on && rail);
+}
 
 /// A camera fit's top and bottom padding on a map [h] high: together at most 65% of it, or the fit has no room left
 /// for its points. The top (the search bar) gives way first, down to 80; then both shrink in proportion. The bottom
@@ -137,7 +202,7 @@ List<Pt> tripStopPts(ActiveTrip trip) {
 class MapScreen extends StatefulWidget {
   const MapScreen({super.key});
   @override
-  State<MapScreen> createState() => _MapScreenState();
+  State<MapScreen> createState() => MapScreenState();
 }
 
 // A newer style load took over: this setup stops.
@@ -145,8 +210,16 @@ class _Superseded implements Exception {
   const _Superseded();
 }
 
-class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
+class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   MapLibreMapController? _map;
+
+  @visibleForTesting
+  MapLibreMapController? get controller => _map;
+  @visibleForTesting
+  (bool, bool, bool)? get visibleRail => _rail;
+  @visibleForTesting
+  Pt? shownBus(String line, String id) => _motion.shown('$line|$id');
+
   bool _styled = false;
   bool _retrySetup = false; // the current style's setup failed: _loadTiles runs it again
   final _loads = StyleLoads(); // one setup per style load, then its metro, rail and stops
@@ -197,6 +270,9 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   (bool, bool, bool)? _rail; // metro, tram and suburban rail visibility applied to the map
   Map<String, dynamic>? _metroJson; // metro.json: a tapped station is found by its index
   double _h = 700; // the map's height: the sheet's sizes are fractions of it
+  double _top = 120; // the search bar's foot, logical px from the map's top: framed points stay below it
+  double _collapsed = .12; // the folded sheet (collapsedExtent)
+  LineSel? _browsed; // the user moved the map while this line was loading
   LineStatic? _routeSt; // the line whose stops are drawn on its route: a tap on one opens it
   Map<String, MuniStop>? _muniStops; // the open municipal line's stops are drawn: a tap opens one
   String? _dark; // the lightened dark style (JSON); the plain URL until it loads
@@ -413,6 +489,8 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     if (!mounted) return;
     setState(() {});
     final s = mapSel.value;
+    final browsed = _browsed;
+    _browsed = null;
     followBus.value = s is BusSel; // the map follows an open bus until the user moves the map
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_sheet.isAttached) _sheet.animateTo(sheetExtentFor(s), duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
@@ -422,70 +500,77 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     _routesPending = null;
     _routesGen++;
     _draw();
+    _frame(s, previous: browsed);
+  }
+
+  // The camera goes to a selection, framed in the map its sheet leaves free (viewExtent). Before the map exists (a
+  // link opened the app) onMapCreated calls it again.
+  void _frame(MapSel? s, {LineSel? previous}) {
+    final ext = viewExtent(sheetExtentFor(s), _collapsed);
     switch (s) {
       case StopSel(:final stop):
-        _reveal(stop.lat, stop.lon);
+        _reveal(stop.lat, stop.lon, ext);
       case BusSel(:final line, :final vehicleId, :final at):
         final v = _vehicles(Deps.of(context).store).where((x) => x.id == vehicleId && x.line == line).firstOrNull;
         final p = v == null ? at : _glidePos(v, DateTime.now().millisecondsSinceEpoch / 1000); // where it is drawn
         if (p != null) {
           _followedAt = p; // this focus is the first follow step
-          _focus(p.$1, p.$2, max(_map?.cameraPosition?.zoom ?? 15, 15));
+          _focus(p.$1, p.$2, max(_map?.cameraPosition?.zoom ?? 15, 15), ext);
         }
       case PlaceSel(:final at):
         // The end of a trip shown whole (the route screen's map button): the trip is framed, not the place.
         if (tripDraw.value case final d?) {
-          _fitPts(d.points);
+          _fitPts(d.points, extent: ext);
         } else {
-          _focus(at.$1, at.$2, 16);
+          _focus(at.$1, at.$2, 16, ext);
         }
       case StationSel(:final at):
-        _reveal(at.$1, at.$2);
-      case LineSel(:final line):
+        _reveal(at.$1, at.$2, ext);
+      case LineSel(:final line, :final variants):
+        // The static can come seconds later: by then the user may be looking elsewhere on the map.
         Deps.of(context).api.lineStatic(line).then((st) {
-          if (identical(mapSel.value, s)) _fit(st); // not after another selection
+          if (!mounted || !identical(mapSel.value, s) || identical(_browsed, s)) return;
+          // LinePanel resolves the default direction of a two-way line after loading.
+          // It is still the same selection, even though its variants have just appeared.
+          final resolving = previous?.line == line && previous?.variants == null;
+          if ((variants == null || resolving) && directionGroups(st).length == 2) return;
+          _fitPts(lineFramePts(st, variants), extent: ext);
         }).ignore();
       case MuniSel(:final card):
-        _fitPts([for (final r in card.routes) for (final part in r.shape) ...part]);
+        _fitPts([for (final r in card.routes) for (final part in r.shape) ...part], extent: ext);
       case MuniStopSel(:final stop):
-        _reveal(stop.lat, stop.lon);
+        _reveal(stop.lat, stop.lon, ext);
       case null:
     }
   }
 
-  // Puts a point in the middle of the map above the half-open sheet. The map moves to the point at
-  // the target zoom, finds where it landed on screen (the camera's centre is not the view's middle on
-  // Android), and glides so the point sits at the target height.
-  Future<void> _focus(double lat, double lon, double zoom) async {
+  // Puts a point midway between the search bar and a sheet at [extent] (focusY), in one glide. The centre comes from
+  // the map's own arithmetic (centreFor): no round trip through screen pixels, whose unit differs per platform.
+  Future<void> _focus(double lat, double lon, double zoom, double extent) async {
     final m = _map;
     if (m == null) return;
-    final dpr = MediaQuery.devicePixelRatioOf(context);
-    await m.moveCamera(CameraUpdate.newLatLngZoom(LatLng(lat, lon), zoom));
-    final q = await m.toScreenLocation(LatLng(lat, lon));
-    final want = _h * (1 - _half) / 2 * dpr; // device pixels from the top
-    final c = await m.toLatLng(Point(q.x.toDouble(), 2 * q.y - want));
-    await m.animateCamera(CameraUpdate.newLatLng(LatLng(c.latitude, lon)));
+    final c = centreFor((lat, lon), zoom, m.cameraPosition?.bearing ?? 0, Offset(0, focusY(_h, _top, extent) - _h / 2));
+    await m.animateCamera(CameraUpdate.newLatLngZoom(LatLng(c.$1, c.$2), zoom));
   }
 
   // A stop: the map keeps its zoom (from far out, 15) and moves only when the stop is off screen or
-  // under the half-open sheet, so a tap on a stop does not jump the map.
-  Future<void> _reveal(double lat, double lon) async {
+  // under the sheet at [extent], so a tap on a stop does not jump the map.
+  Future<void> _reveal(double lat, double lon, double extent) async {
     final m = _map;
-    if (m == null) return;
-    final z = m.cameraPosition?.zoom ?? 15;
-    if (z < 14) return _focus(lat, lon, 15); // stops show from 14
-    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final cam = m?.cameraPosition;
+    if (m == null || cam == null) return;
+    final z = cam.zoom;
+    if (z < 14) return _focus(lat, lon, 15, extent); // stops show from 14
     final w = MediaQuery.sizeOf(context).width;
-    final q = await m.toScreenLocation(LatLng(lat, lon));
-    final x = q.x / dpr, y = q.y / dpr;
-    if (x > 24 && x < w - 24 && y > 120 && y < _h * (1 - _half) - 24) return;
-    await _focus(lat, lon, z);
+    final o = screenOffset((cam.target.latitude, cam.target.longitude), z, cam.bearing, (lat, lon));
+    final x = w / 2 + o.dx, y = _h / 2 + o.dy;
+    if (x > 24 && x < w - 24 && y > _top && y < _h * (1 - extent) - 24) return;
+    await _focus(lat, lon, z, extent);
   }
 
-  void _fit(LineStatic st) => _fitPts([for (final v in st.variants.values) ...v.shape]);
-
-  // Frames the points above the half-open sheet (the map's own fit puts them in the space the padding leaves).
-  void _fitPts(Iterable<Pt> pts, {double top = 140, double? bottom}) {
+  // Compute one north-up camera, with no native padding. On Android a padded bounds
+  // fit can shift the next point focus too, putting a selected bus under the search bar.
+  void _fitPts(Iterable<Pt> pts, {double? top, double? bottom, double extent = _half}) {
     var s = 90.0, w = 180.0, n = -90.0, e = -180.0;
     for (final p in pts) {
       s = min(s, p.$1);
@@ -494,9 +579,15 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       e = max(e, p.$2);
     }
     if (s > n || !mounted) return;
-    final pad = fitPadding(_h, top, bottom ?? _h * _half + 24);
-    _map?.animateCamera(CameraUpdate.newLatLngBounds(LatLngBounds(southwest: LatLng(s, w), northeast: LatLng(n, e)),
-        left: 32, right: 32, top: pad.top, bottom: pad.bottom));
+    final pad = fitPadding(_h, top ?? _top, bottom ?? _h * extent + 24);
+    final size = screenOffset((n, w), 0, 0, (s, e));
+    final width = max(1.0, MediaQuery.sizeOf(context).width - 64);
+    final height = _h - pad.top - pad.bottom;
+    final scale = min(width / size.dx, height / size.dy);
+    final zoom = (log(scale) / ln2).clamp(0.0, 18.0);
+    final mid = centreFor((n, w), 0, 0, -size / 2);
+    final target = centreFor(mid, zoom, 0, Offset(0, (pad.top - pad.bottom) / 2));
+    _map?.animateCamera(CameraUpdate.newCameraPosition(CameraPosition(target: LatLng(target.$1, target.$2), zoom: zoom)));
   }
 
   // Each style load gets its own setup (core/style_loads.dart): in dark mode the lightened style
@@ -742,7 +833,6 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     _styled = true;
     _drawTrip();
     _loadTiles(force: true).ignore(); // fills the metro, rail and stops too; not awaited, so slow tiles never hold up the next style's setup
-    if (mapSel.value != null && mounted) _onSel(); // opened before the map was ready (a tapped notification)
   }
 
   // The style's metro and rail lines and its stops. One that failed (offline, slow start) is tried
@@ -1059,7 +1149,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         // Only after it moved: each focus ends in a camera-idle draw, which must not move the map again.
         if (_followedAt == null || distM(_followedAt!, p) > 40) {
           _followedAt = p;
-          _focus(p.$1, p.$2, m.cameraPosition?.zoom ?? 16);
+          _focus(p.$1, p.$2, m.cameraPosition?.zoom ?? 16, viewExtent(_sheet.isAttached ? _sheet.size : _extent.value, _collapsed));
         }
       }
     } else {
@@ -1073,8 +1163,8 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         await m.setLayerVisibility(id, show);
       }
     }
-    final c = store.city.rail; // metro, tram and rail: Athens only
-    final rail = (store.showMetro && c, store.showTram && c, store.showRail && c);
+    // Metro, tram and rail: Athens only, and not while a bus or a line is open (railLayers); the store keeps the choice.
+    final rail = railLayers(sel, city: store.city.rail, metro: store.showMetro, tram: store.showTram, rail: store.showRail);
     if (rail != _rail) {
       _rail = rail;
       for (final id in ['rail-track', 'rail-station', 'rail-name']) {
@@ -1294,8 +1384,11 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           // LiveHub is intentionally NOT listened to here so 10s ticks never rebuild MapLibreMap, SearchField, or FABs.
           return LayoutBuilder(builder: (context, box) {
           final h = _h = box.maxHeight;
-          // Down, the sheet's smart card shows above the navigation bar (3 buttons, gestures) or home indicator too.
-          final peek = (_peek + MediaQuery.viewPaddingOf(context).bottom / h).clamp(_peek, _home - .05);
+          final inset = MediaQuery.viewPaddingOf(context);
+          _top = inset.top + _searchDp;
+          // Down (map-first), the sheet is a thin bar above the navigation bar (3 buttons, gestures) or home indicator.
+          final peek = _collapsed = collapsedExtent(h, inset.bottom);
+          final rest = sheetExtentFor(sel);
           return Stack(children: [
             // A drag or pinch on the map stops following the bus, as in every map app.
             RepaintBoundary(
@@ -1303,6 +1396,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                 onPointerMove: (_) {
                   followBus.value = false;
                   _centred = false;
+                  if (mapSel.value case final LineSel line) _browsed = line;
                 },
                 child: MapLibreMap(
               styleString: style,
@@ -1326,6 +1420,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
               onMapCreated: (c) {
                 _map = c;
                 c.onFeatureTapped.add(_tap);
+                if (mapSel.value case final s?) _frame(s); // a selection made before the map existed
               },
               // An empty spot closes what is open, as on the web.
               onMapClick: (_, at) {
@@ -1440,16 +1535,18 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                 initialChildSize: _home,
                 minChildSize: peek,
                 maxChildSize: _full,
+                // Three places, as the web's sheets (#27): the thin bar, the selection's own place, all of it.
                 snap: true,
-                snapSizes: const [_home, _half, _high],
+                snapSizes: [rest],
                 builder: (context, scroll) => Material(
                   color: t.ground,
                   elevation: 8,
                   shadowColor: const Color(0x33000000),
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(Ds.rXl)),
                   clipBehavior: Clip.antiAlias,
+                  child: Stack(children: [
                   // The sheet reaches the screen's foot; its list ends above the navigation bar or home indicator.
-                  child: SafeArea(top: false, child: switch (sel) {
+                  SafeArea(top: false, child: switch (sel) {
                     StopSel(:final stop) => StopPanel(key: ObjectKey(stop), stop: stop, scroll: scroll),
                     BusSel(:final line, :final vehicleId, :final stop) =>
                       VehiclePanel(key: ValueKey('$line|$vehicleId'), line: line, vehicleId: vehicleId, stop: stop, scroll: scroll),
@@ -1477,12 +1574,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                           scroll: scroll,
                           extent: _extent,
                           peek: peek,
-                          onToggle: () {
-                            if (!_sheet.isAttached) return;
-                            final to = _extent.value <= peek + .03 ? _home : peek;
-                            if (MediaQuery.disableAnimationsOf(context)) return _sheet.jumpTo(to);
-                            _sheet.animateTo(to, duration: const Duration(milliseconds: 220), curve: Curves.easeOutCubic);
-                          },
+                          onToggle: () => _sheetTo(_extent.value <= peek + .03 ? _home : peek),
                           onLocate: () async {
                             final p = await askPosition(anywhere: true);
                             if (!mounted || p == null) return;
@@ -1497,6 +1589,32 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                         ),
                       ),
                   }),
+                  // Over the panel's handle: a tap moves the sheet one place on (sheetTapExtent); a drag passes through
+                  // to the sheet, as anywhere on its list.
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    child: Center(
+                      child: ValueListenableBuilder<double>(
+                        valueListenable: _extent,
+                        builder: (context, e, _) {
+                          final to = sheetTapExtent(e, collapsed: peek, rest: rest);
+                          return Semantics(
+                            button: true,
+                            label: to < e ? context.l10n.mapSheetCollapse : context.l10n.mapSheetExpand,
+                            child: GestureDetector(
+                              key: const ValueKey('sheetGrip'),
+                              behavior: HitTestBehavior.translucent,
+                              onTap: () => _sheetTo(sheetTapExtent(_sheet.isAttached ? _sheet.size : e, collapsed: peek, rest: rest)),
+                              child: const SizedBox(width: 120, height: 28),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                  ]),
                 ),
               ),
               ),
@@ -1540,6 +1658,12 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         },
       ),
     );
+  }
+
+  void _sheetTo(double to) {
+    if (!_sheet.isAttached) return;
+    if (MediaQuery.disableAnimationsOf(context)) return _sheet.jumpTo(to);
+    _sheet.animateTo(to, duration: const Duration(milliseconds: 220), curve: Curves.easeOutCubic);
   }
 
   // One «Χάρτης» sheet for everything the map shows: what buses (all, or my lines and which), metro,

@@ -110,8 +110,9 @@ void main() {
       await waitFor(t, find.text('Πλατεία Κολωνακίου'));
       await t.tap(find.text('Πλατεία Κολωνακίου').first);
       await waitFor(t, find.text('Στάσεις κοντά'));
-      // Expand the place sheet to full height so all four nearby rows (bus, bus, metro, tram) are built and visible.
-      await t.fling(find.text('Στάσεις κοντά'), const Offset(0, -600), 1200);
+      // Wait for the place sheet to open before expanding it. The heading exists during the opening animation.
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('sheetGrip')));
       await t.pumpAndSettle();
       final rows = find.byType(NearPlaceTile);
       await waitFor(t, find.descendant(of: rows, matching: find.byIcon(Icons.tram_outlined)));

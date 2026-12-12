@@ -1,6 +1,3 @@
-// UX v2 on the map: the sheet opens high for what has much to read (a stop, a line, a station, a municipal line) and
-// half for a bus, a place and home; a camera fit keeps room for its points; a line opened on picked directions shows
-// the others thin and grey under them (2D/2E); trip focus mode shows only the bus to ride, and back leaves it.
 import 'package:athens_transit/core/geo.dart';
 import 'package:athens_transit/core/models.dart';
 import 'package:athens_transit/core/muni.dart';
@@ -54,20 +51,16 @@ void main() {
   });
 
   group('sheetExtentFor', () {
-    test('a stop, a line, a station and a municipal line open the sheet high', () {
-      const card = MuniCard(id: 'm1', ref: '1', name: 'Δημοτική', municipality: 'Ηράκλειο', routes: [], table: null, lines: []);
-      for (final sel in <MapSel>[
-        const StopSel(_stop),
-        const LineSel('12'),
-        const LineSel('12', variants: {'a'}),
-        const StationSel('Σύνταγμα', (37.97, 23.73)),
-        const MuniSel(card),
-      ]) {
-        expect(sheetExtentFor(sel), .78, reason: '$sel');
-      }
+    test('stops and stations open high for arrivals', () {
+      expect(sheetExtentFor(const StopSel(_stop)), .78);
+      expect(sheetExtentFor(const StationSel('Σύνταγμα', (37.97, 23.73))), .78);
     });
 
-    test('a bus and a place keep the map in view: half', () {
+    test('lines, buses and places keep the map in view', () {
+      const card = MuniCard(id: 'm1', ref: '1', name: 'Δημοτική', municipality: 'Ηράκλειο', routes: [], table: null, lines: []);
+      expect(sheetExtentFor(const LineSel('12')), .5);
+      expect(sheetExtentFor(const LineSel('12', variants: {'a'})), .5);
+      expect(sheetExtentFor(const MuniSel(card)), .5);
       expect(sheetExtentFor(const BusSel('12', 'v1')), .5);
       expect(sheetExtentFor(const PlaceSel('Πλατεία', (35.33, 25.13))), .5);
     });
@@ -134,6 +127,87 @@ void main() {
     test('every direction picked: nothing grey', () {
       final f = lineRouteFeatures([(line: '12', color: '#E2231A', st: _line12, only: {'a', 'b', 'c'})], others: true);
       expect(f.any((x) => (x['properties']! as Map).containsKey('muted')), isFalse);
+    });
+  });
+
+  group('map-first: the sheet folds to a thin bar', () {
+    test('the bar is its handle and one row, above the navigation bar, far below the home sheet', () {
+      expect(collapsedExtent(800, 0), closeTo(76 / 800, 1e-9));
+      expect(collapsedExtent(800, 48), closeTo(124 / 800, 1e-9)); // 3-button bar: still a thin bar
+      expect(collapsedExtent(800, 48), lessThan(sheetExtentFor(null) - .2));
+      expect(collapsedExtent(300, 48), closeTo(.33, 1e-9)); // a tiny map: below the home sheet all the same
+    });
+
+    test('a tap on the handle: folded → its place, its place → all of it, all of it → folded', () {
+      const c = .12;
+      expect(sheetTapExtent(c, collapsed: c, rest: .5), .5);
+      expect(sheetTapExtent(c + .02, collapsed: c, rest: .78), .78);
+      expect(sheetTapExtent(.5, collapsed: c, rest: .5), .92);
+      expect(sheetTapExtent(.64, collapsed: c, rest: .5), .92);
+      expect(sheetTapExtent(.92, collapsed: c, rest: .5), c);
+    });
+  });
+
+  group('camera framing in the visible map', () {
+    test('a sheet that leaves room is framed above; a high one is framed for the map a swipe down shows', () {
+      expect(viewExtent(.5, .12), .5);
+      expect(viewExtent(.38, .12), .38);
+      expect(viewExtent(.78, .12), .12);
+      expect(viewExtent(.92, .12), .12);
+    });
+
+    test('a point sits in the middle between the search bar and the sheet', () {
+      expect(focusY(800, 100, .5), 250);
+      expect(focusY(800, 100, .12), closeTo((100 + 704) / 2, 1e-9));
+    });
+
+    test('screen offsets are logical pixels of a 512 px world, whatever the screen density', () {
+      // Zoom 0 at the equator: 360° of longitude is 512 logical pixels.
+      final o = screenOffset((0, 0), 0, 0, (0, 360 / 512 * 10));
+      expect(o.dx, closeTo(10, 1e-6));
+      expect(o.dy, closeTo(0, 1e-6));
+      // North is up: a point north of the centre is above it.
+      expect(screenOffset((38, 23.7), 15, 0, (38.001, 23.7)).dy, lessThan(0));
+    });
+
+    test('a turned map: with east up, a point east of the centre is above it', () {
+      final o = screenOffset((38, 23.7), 15, 90, (38, 23.701));
+      expect(o.dx, closeTo(0, 1e-6));
+      expect(o.dy, lessThan(-10));
+    });
+
+    test('centreFor puts the point where it was asked, at any bearing', () {
+      for (final b in [0.0, 37.0, 90.0, 200.0]) {
+        const p = (37.9838, 23.7275);
+        final c = centreFor(p, 15.5, b, const Offset(12, 180));
+        final o = screenOffset(c, 15.5, b, p);
+        expect(o.dx, closeTo(12, 1e-6), reason: 'bearing $b');
+        expect(o.dy, closeTo(180, 1e-6), reason: 'bearing $b');
+      }
+    });
+
+    test('a line opened on picked directions frames those directions, not every one', () {
+      expect(lineFramePts(_line12, {'b'}), [(35.2, 25.2), (35.3, 25.3)]);
+      expect(lineFramePts(_line12, null), hasLength(6));
+      expect(lineFramePts(_line12, {'zz'}), hasLength(6)); // a direction the static no longer has: the whole line
+    });
+  });
+
+  group('rail layers while a bus or a line is in focus', () {
+    test('home and a stop: the user\'s choice', () {
+      expect(railLayers(null, city: true, metro: true, tram: false, rail: true), (true, false, true));
+      expect(railLayers(const StopSel(_stop), city: true, metro: true, tram: true, rail: true), (true, true, true));
+    });
+
+    test('a bus, a line or a municipal line: metro, tram and suburban step aside', () {
+      const card = MuniCard(id: 'm1', ref: '1', name: 'Δημοτική', municipality: 'Ηράκλειο', routes: [], table: null, lines: []);
+      for (final sel in <MapSel>[const BusSel('12', 'v1'), const LineSel('12'), const MuniSel(card)]) {
+        expect(railLayers(sel, city: true, metro: true, tram: true, rail: true), (false, false, false), reason: '$sel');
+      }
+    });
+
+    test('a city without rail: never', () {
+      expect(railLayers(null, city: false, metro: true, tram: true, rail: true), (false, false, false));
     });
   });
 
