@@ -301,6 +301,12 @@ class AlertService {
     await _scheduleNext(store.rules, now);
   }
 
+  /// iOS: where the push server stands on [ruleId] once the syncs in flight are done (4 s at most); null on Android.
+  static Future<PushStatus?> pushStatus(String ruleId) async {
+    if (!Platform.isIOS) return null;
+    return _push(await SharedPreferences.getInstance()).statusAfterSync(ruleId);
+  }
+
   /// iOS, before «Διαγραφή όλων» clears the preferences: every stop alert off the push server, and its Live
   /// Activity ended. Returns what could not be deleted (no network), for [keepPush] after the clearing.
   static Future<List<String>> forgetPush() async =>

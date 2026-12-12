@@ -34,6 +34,10 @@ const pushKey = 'ios_push_v1';
 const _gonePrefix = '~'; // a record kept only to delete it on the server (no rule has this id)
 const _laMaxAgeS = 8 * 3600; // iOS ends a Live Activity after at most 8 hours: a later window needs a new one
 
+/// Where the push server stands on one rule: it has it, it has not confirmed it yet (the next sync retries),
+/// or it turned the payload down for good (it waits for the payload or the index to change).
+enum PushStatus { registered, pending, refused }
+
 typedef DeviceToken = ({String token, String env});
 
 /// The phone's side of push alerts (a fake in tests).
@@ -154,6 +158,21 @@ class PushAlerts {
   DeviceToken? _token; // asked once per run of the app
   final _refused = <String, String>{}; // rule id → refused payload key (400 bad / 409 old): skip until payload changes
   Future<void> _queue = Future.value(); // one reconcile at a time: two must not register a rule twice
+  final _status = <String, PushStatus>{}; // rule id → what the last sync found; the UI reads it (alert_sheet.dart)
+
+  /// What the last sync found for [ruleId]; null: no sync has met it (or it is no longer wanted).
+  PushStatus? statusOf(String ruleId) => _status[ruleId];
+
+  /// Completes when the syncs queued so far are done.
+  Future<void> get idle => _queue;
+
+  /// [statusOf] once the queued syncs are done, waiting [max] at most: a slow server is pending, so the
+  /// alert sheet never hangs on the network (the next sync retries).
+  Future<PushStatus?> statusAfterSync(String ruleId, {Duration max = const Duration(seconds: 4)}) async {
+    var late = false;
+    await _queue.timeout(max, onTimeout: () => late = true);
+    return late ? statusOf(ruleId) ?? PushStatus.pending : statusOf(ruleId);
+  }
 
   /// The stop alerts the server should watch now: a stop alert (not a ride) that is on, not paused, not
   /// stopped, a one-off not run out or a weekly rule with days, in a city the bot knows.
@@ -188,6 +207,9 @@ class PushAlerts {
     final nowS = now.millisecondsSinceEpoch ~/ 1000;
     final recs = _load();
     final want = {for (final r in rules) if (wanted(r, nowS, stopped: stopped)) r.id: r};
+    for (final id in want.keys) {
+      _status.putIfAbsent(id, () => PushStatus.pending); // a new rule is pending until the server answers, also if a step below throws
+    }
     for (final id in recs.keys.where((k) => !want.containsKey(k)).toList()) {
       final rec = recs[id]!;
       if (await _delete(rec.id) || rec.expired(nowS)) recs.remove(id);
@@ -198,18 +220,30 @@ class PushAlerts {
       await _save(recs);
     }
     _refused.removeWhere((id, _) => !want.containsKey(id));
+    _status.removeWhere((id, _) => !want.containsKey(id));
     for (final r in want.values) {
       final rec = recs[r.id];
       final p = await _payload(r);
-      if (p == null) continue; // not in the city's index (yet): the next sync tries again
+      if (p == null) {
+        _status[r.id] = PushStatus.pending;
+        continue; // not in the city's index (yet): the next sync tries again
+      }
       final dev = _token ??= await device.register();
-      if (dev == null) return; // no permission or no token: nothing can come by push
+      if (dev == null) {
+        for (final id in want.keys) {
+          _status[id] = PushStatus.pending; // the token is asked on the first rule: none was sent before it
+        }
+        return; // no permission or no token: nothing can come by push
+      }
       // The server's lifecycle (one alert, then the card follows that bus; or every bus), the one-off's end,
       // and the v3 rule spec (minutes/stops, leave/arrive, delay warning, exact window) are outside the link payload.
       final ruleSpec = ruleSpecOf(r);
       final shape = '${r.everyBus}|${r.untilS ?? ''}|${jsonEncode(ruleSpec)}';
       final refuseKey = [p, r.city, dev.token, dev.env, shape].join('|');
-      if (_refused[r.id] == refuseKey) continue; // server already rejected this exact payload (#66)
+      if (_refused[r.id] == refuseKey) {
+        _status[r.id] = PushStatus.refused;
+        continue; // server already rejected this exact payload (#66)
+      }
       // A Live Activity while the alert watches now, once per window (a weekly rule's next one needs a new one).
       var la = rec?.la, laAt = rec?.laAt;
       var startedLa = false;
@@ -224,7 +258,10 @@ class PushAlerts {
       var currentP = p;
       var sent = [currentP, r.city, l, dev.token, dev.env, la ?? '', shape].join('|');
       // A recurring rule has no end: the server's `until` there is not the alert's end, so it never runs out.
-      if (rec != null && rec.sent == sent && !(r.untilS != null && rec.expired(nowS))) continue;
+      if (rec != null && rec.sent == sent && !(r.untilS != null && rec.expired(nowS))) {
+        _status[r.id] = PushStatus.registered;
+        continue;
+      }
       var res = await _post({
         'p': currentP,
         'city': r.city,
@@ -254,10 +291,12 @@ class PushAlerts {
       if (got == null) {
         // #66: end any Live Activity we just started so the lock screen never shows a dead card.
         if (startedLa) await device.endActivity(r.id);
+        _status[r.id] = res.permanent ? PushStatus.refused : PushStatus.pending;
         if (res.permanent) _refused[r.id] = [currentP, r.city, dev.token, dev.env, shape].join('|');
         continue; // transient errors are retried on the next sync; permanent ones wait for payload/index to change
       }
       _refused.remove(r.id);
+      _status[r.id] = PushStatus.registered;
       // The old one after the new one is on; a failed delete is kept so the next sync tries it again.
       final isRecurring = r.untilS == null;
       if (rec != null && rec.id != got.id && !await _delete(rec.id)) {

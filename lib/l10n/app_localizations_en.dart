@@ -957,6 +957,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get alertPushPending =>
+      'The alert is saved, but the server has not confirmed it yet. I’ll try again.';
+
+  @override
+  String get alertPushRefused =>
+      'The server did not accept the alert. Try again later.';
+
+  @override
   String get alertWalkQuestion => 'How far are you from the stop?';
 
   @override

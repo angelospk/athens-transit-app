@@ -323,6 +323,114 @@ void main() {
     expect(device.ended, isEmpty); // Live Activity kept alive since the retry succeeded
   });
 
+  group('registration status the UI reads (iOS alert feedback)', () {
+    test('a rule the slow sync already settled keeps its result when another rule stalls', () async {
+      final gate = Completer<void>();
+      var n = 0;
+      final slow = PushAlerts(prefs: prefs, device: device, index: (_) async => ix, url: 'https://push.test/',
+          client: MockClient((req) async {
+        if (++n == 2) await gate.future; // the second rule's POST hangs
+        return http.Response(jsonEncode({'id': 'r$n', 'until': nowS + 5400}), 201);
+      }));
+      unawaited(slow.sync([stopRule('a'), stopRule('b')], now: now));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(await slow.statusAfterSync('a', max: const Duration(milliseconds: 50)), PushStatus.registered);
+      expect(await slow.statusAfterSync('b', max: const Duration(milliseconds: 50)), PushStatus.pending);
+      gate.complete();
+      await slow.idle;
+    });
+
+    test('a slow server: statusAfterSync gives up after its limit and says pending (the sheet never hangs)', () async {
+      final gate = Completer<void>();
+      final slow = PushAlerts(prefs: prefs, device: device, index: (_) async => ix, url: 'https://push.test/',
+          client: MockClient((req) async {
+        await gate.future;
+        return http.Response(jsonEncode({'id': 'r1', 'until': nowS + 5400}), 201);
+      }));
+      unawaited(slow.sync([stopRule('a')], now: now));
+      expect(await slow.statusAfterSync('a', max: const Duration(milliseconds: 50)), PushStatus.pending);
+      gate.complete();
+      await slow.idle;
+      expect(await slow.statusAfterSync('a'), PushStatus.registered);
+    });
+
+    test('201 with an id: registered; an unchanged rule stays registered', () async {
+      await push.sync([stopRule('a')], now: now);
+      expect(push.statusOf('a'), PushStatus.registered);
+      await push.sync([stopRule('a')], now: now);
+      expect(push.statusOf('a'), PushStatus.registered);
+      expect(push.statusOf('unknown'), isNull);
+    });
+
+    test('503 updating: pending, then registered when the server is back', () async {
+      server.postStatus = 503;
+      server.postError = 'updating';
+      await push.sync([stopRule('a')], now: now);
+      expect(push.statusOf('a'), PushStatus.pending);
+      expect(push.registered, isEmpty);
+      server.postStatus = 201;
+      server.postError = '';
+      await push.sync([stopRule('a')], now: now);
+      expect(push.statusOf('a'), PushStatus.registered);
+    });
+
+    test('a network error, 408, 429 and 409 full: pending', () async {
+      server.offline = true;
+      await push.sync([stopRule('a')], now: now);
+      expect(push.statusOf('a'), PushStatus.pending);
+      server.offline = false;
+      for (final (code, err) in [(408, ''), (429, ''), (409, 'full')]) {
+        server.postStatus = code;
+        server.postError = err;
+        await push.sync([stopRule('a')], now: now);
+        expect(push.statusOf('a'), PushStatus.pending, reason: '$code $err');
+      }
+    });
+
+    test('no device token or no trip index yet: pending', () async {
+      device.token = null;
+      await push.sync([stopRule('a')], now: now);
+      expect(push.statusOf('a'), PushStatus.pending);
+      final noIx = PushAlerts(prefs: prefs, device: FakeDevice(), index: (_) async => null, client: server.client, url: 'https://push.test/');
+      await noIx.sync([stopRule('b')], now: now);
+      expect(noIx.statusOf('b'), PushStatus.pending);
+    });
+
+    test('400 bad: refused, and still refused when the same payload is skipped', () async {
+      server.postStatus = 400;
+      server.postError = 'bad';
+      await push.sync([stopRule('a')], now: now);
+      expect(push.statusOf('a'), PushStatus.refused);
+      await push.sync([stopRule('a')], now: now);
+      expect(server.posts, hasLength(1));
+      expect(push.statusOf('a'), PushStatus.refused);
+    });
+
+    test('409 old after the refresh-and-retry path: refused', () async {
+      final freshIx = TripIndex(v: '2026-11-18', s: ix.s, l: ix.l);
+      server.postStatus = 409;
+      server.postError = 'old';
+      final p = PushAlerts(
+          prefs: prefs, device: device, index: (_) async => ix, refreshIndex: (_) async => freshIx, client: server.client, url: 'https://push.test/');
+      await p.sync([stopRule('a')], now: now);
+      expect(server.posts, hasLength(2)); // the first try and the retry with the fresh index
+      expect(p.statusOf('a'), PushStatus.refused);
+    });
+
+    test('a rule that is no longer wanted loses its status', () async {
+      await push.sync([stopRule('a')], now: now);
+      await push.sync([], now: now);
+      expect(push.statusOf('a'), isNull);
+    });
+
+    test('idle completes after the sync in flight, so the caller reads the final status', () async {
+      server.postStatus = 503;
+      unawaited(push.sync([stopRule('a')], now: now));
+      await push.idle;
+      expect(push.statusOf('a'), PushStatus.pending);
+    });
+  });
+
   test('a delete that fails is kept and tried again', () async {
     await push.sync([stopRule('a')], now: now);
     server.deleteStatus = 503;
