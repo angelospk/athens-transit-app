@@ -3608,4 +3608,22 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get plannerLaterPassed =>
       'That time has passed. Choose a later time today.';
+
+  @override
+  String get plannerOtherRoutes => 'Other routes';
+
+  @override
+  String tripLinkMissed(String line) {
+    return 'You will miss the $line';
+  }
+
+  @override
+  String tripLinkWhy(int min) {
+    return 'the train is $min′ late';
+  }
+
+  @override
+  String tripTrainCancelled(String line) {
+    return 'Train $line is cancelled';
+  }
 }

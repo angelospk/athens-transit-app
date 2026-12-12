@@ -5640,6 +5640,30 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Η ώρα πέρασε. Διάλεξε μια επόμενη ώρα για σήμερα.'**
   String get plannerLaterPassed;
+
+  /// Planner: one section under the timed trips with the phone's own estimates (bus lines, one change), not repeating a timed trip.
+  ///
+  /// In el, this message translates to:
+  /// **'Άλλες διαδρομές'**
+  String get plannerOtherRoutes;
+
+  /// Trip card: a live delay makes the rider reach a later ride's stop after it leaves.
+  ///
+  /// In el, this message translates to:
+  /// **'Δεν προλαβαίνεις το {line}'**
+  String tripLinkMissed(String line);
+
+  /// Trip card: why the connection is missed: the train's live delay in minutes.
+  ///
+  /// In el, this message translates to:
+  /// **'το τρένο αργεί {min}′'**
+  String tripLinkWhy(int min);
+
+  /// Trip card: the followed suburban train is cancelled on the live board.
+  ///
+  /// In el, this message translates to:
+  /// **'Το τρένο {line} ακυρώθηκε'**
+  String tripTrainCancelled(String line);
 }
 
 class _AppLocalizationsDelegate

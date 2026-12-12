@@ -23,6 +23,7 @@ import '../core/metro_exits.dart';
 import '../core/models.dart';
 import '../core/names.dart';
 import '../core/plan.dart';
+import '../core/rail_live.dart' show missedLink, railTrainOf;
 import '../core/route_steps.dart';
 import '../core/trip_run.dart';
 import '../l10n/l10n.dart';
@@ -52,6 +53,7 @@ class SavedTrip {
     this.live = false,
     this.bus,
     this.arrivedAt,
+    this.liveAt = 0,
   });
 
   factory SavedTrip.of(ActiveTrip t, {required String city, MetroExits? exits}) => SavedTrip(
@@ -77,6 +79,7 @@ class SavedTrip {
   final bool live;
   final String? bus; // the vehicle the phone rides on this leg (`<leg>|<id>`), once BoardWatch found it
   final int? arrivedAt; // Unix s: when the service first saw the arrival
+  final int liveAt; // Unix s: the last live train reading in [steps] (ActiveTrip.liveAt)
 
   late final Itinerary plan = stepItinerary(steps, from: from, to: to, startS: startS);
 
@@ -84,11 +87,13 @@ class SavedTrip {
   String get payload => '$tripPayloadPrefix$id';
 
   /// The trip focus mode of this trip (a tap on the card, the app started again), where it is.
-  ActiveTrip toActive() => ActiveTrip(id: id, from: from, to: to, steps: steps, draw: draw, live: live, nowS: startS)..run = run;
+  ActiveTrip toActive() => ActiveTrip(id: id, from: from, to: to, steps: steps, draw: draw, live: live, nowS: startS)
+    ..run = run
+    ..liveAt = liveAt;
 
-  SavedTrip copyWith({TripRun? run, String? bus, int? arrivedAt}) => SavedTrip(
-      id: id, city: city, from: from, to: to, steps: steps, startS: startS, run: run ?? this.run, exits: exits, draw: draw, live: live,
-      bus: bus ?? this.bus, arrivedAt: arrivedAt ?? this.arrivedAt);
+  SavedTrip copyWith({TripRun? run, String? bus, int? arrivedAt, List<RouteStep>? steps, int? liveAt}) => SavedTrip(
+      id: id, city: city, from: from, to: to, steps: steps ?? this.steps, startS: startS, run: run ?? this.run, exits: exits, draw: draw,
+      live: live, bus: bus ?? this.bus, arrivedAt: arrivedAt ?? this.arrivedAt, liveAt: liveAt ?? this.liveAt);
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -103,6 +108,7 @@ class SavedTrip {
         'live': live,
         'bus': ?bus,
         'arrived': ?arrivedAt,
+        if (liveAt != 0) 'liveAt': liveAt,
       };
 
   static SavedTrip? fromJson(Object? j) {
@@ -122,6 +128,7 @@ class SavedTrip {
         live: j['live'] == true,
         bus: j['bus'] as String?,
         arrivedAt: (j['arrived'] as num?)?.toInt(),
+        liveAt: (j['liveAt'] as num?)?.toInt() ?? 0,
       );
     } catch (_) {
       return null; // an older or broken save: no trip
@@ -158,6 +165,8 @@ Map<String, dynamic> stepToJson(RouteStep s) => {
       if (s.exit) 'exit': true,
       if (s.entry) 'entry': true,
       if (s.change) 'change': true,
+      if (s.late != 0) 'late': s.late,
+      if (s.cancelled) 'x': true,
     };
 
 RouteStep stepFromJson(Map j) => RouteStep(
@@ -184,6 +193,8 @@ RouteStep stepFromJson(Map j) => RouteStep(
       exit: j['exit'] == true,
       entry: j['entry'] == true,
       change: j['change'] == true,
+      late: (j['late'] as num?)?.toInt() ?? 0,
+      cancelled: j['x'] == true,
     );
 
 SavedTrip? loadTrip(SharedPreferences p) {
@@ -201,6 +212,9 @@ Future<void> clearTrip(SharedPreferences p) => p.remove(tripKey);
 
 /// A saved trip left over from an app that was killed: long past its arrival.
 bool tripLeftOver(SavedTrip t, int nowS) => nowS > t.plan.arriveAt + _staleAfterS && t.run.phase != TripPhase.arrived;
+
+bool _sameRun(TripRun a, TripRun b) =>
+    a.leg == b.leg && a.phase == b.phase && a.missed == b.missed && a.fired.length == b.fired.length && a.fired.containsAll(b.fired);
 
 int _rank(TripRun r) => r.phase == TripPhase.arrived ? 1 << 20 : r.leg * 4 + r.phase.index;
 
@@ -220,6 +234,14 @@ String _fit(String head, String body) => '$head · $body';
 
 /// The card for [run] at [tick]: the current stage only.
 TripCardText tripCardText(AppLocalizations l, SavedTrip trip, TripRun run, TripTick tick) {
+  final c = _tripCardText(l, trip, run, tick);
+  final link = run.phase == TripPhase.arrived ? null : missedLink(trip.steps, trip.plan, run.leg);
+  if (link == null) return c;
+  // The train's delay makes a later ride leave before the rider reaches it: that, and why, under the title.
+  return (title: c.title, text: tripLinkText(l, trip.steps, link), chip: c.chip);
+}
+
+TripCardText _tripCardText(AppLocalizations l, SavedTrip trip, TripRun run, TripTick tick) {
   final card = tripCard(trip.plan, run, tick);
   if (card is TripArrived) return (title: l.tripArrived, text: titleCase(trip.to.label), chip: null);
   final s = trip.steps[run.leg];
@@ -240,6 +262,8 @@ TripCardText tripCardText(AppLocalizations l, SavedTrip trip, TripRun run, TripT
       final full = _fit(m, to == null ? l.routeWalkToDest : l.routeWalkTo(to));
       if (full.length <= _titleMax) return (title: full, text: busIn ?? '', chip: m);
       return (title: _fit(m, to == null ? l.routeWalkToDest : l.tripCardWalkStop), text: join([to, busIn]), chip: m);
+    case TripWait(line: final code, cancelled: true):
+      return (title: l.tripTrainCancelled(railTrainOf(s.run) ?? tripLine(l, code, s)), text: s.from.isEmpty ? '' : titleCase(s.from), chip: null);
     case TripWait(line: final code, :final etaS):
       final line = tripLine(l, code, s);
       final m = l.countdown(etaS);
@@ -444,9 +468,13 @@ class TripBg {
       return;
     }
     final run = mergeRun(saved.run, trip.run);
-    if (_rank(run) != _rank(trip.run)) trip.run = run;
-    if (_rank(run) != _rank(saved.run) || nudge) {
-      await saveTrip(p, saved.copyWith(run: run));
+    // The whole run, not only the stage: a missed bus or a moment either side gave counts too.
+    if (!_sameRun(run, trip.run)) trip.run = run;
+    // The newer train reading wins: the service's into the app, the app's out.
+    if (saved.liveAt > trip.liveAt) trip.retime(saved.steps, saved.liveAt);
+    final stepsOut = trip.liveAt > saved.liveAt;
+    if (!_sameRun(run, saved.run) || stepsOut || nudge) {
+      await saveTrip(p, saved.copyWith(run: run, steps: stepsOut ? trip.steps : null, liveAt: stepsOut ? trip.liveAt : null));
     }
     if (nudge) await _ops?.nudge();
   }

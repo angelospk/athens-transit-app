@@ -4040,5 +4040,36 @@
   "plannerLaterPassed": "Η ώρα πέρασε. Διάλεξε μια επόμενη ώρα για σήμερα.",
   "@plannerLaterPassed": {
     "description": "Planner: shown when the user picks a 'Leave at' time that already passed on today's Athens service day"
+  },
+  "plannerOtherRoutes": "Άλλες διαδρομές",
+  "@plannerOtherRoutes": {
+    "description": "Planner: one section under the timed trips with the phone's own estimates (bus lines, one change), not repeating a timed trip."
+  },
+  "tripLinkMissed": "Δεν προλαβαίνεις το {line}",
+  "@tripLinkMissed": {
+    "description": "Trip card: a live delay makes the rider reach a later ride's stop after it leaves.",
+    "placeholders": {
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "tripLinkWhy": "το τρένο αργεί {min}′",
+  "@tripLinkWhy": {
+    "description": "Trip card: why the connection is missed: the train's live delay in minutes.",
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "tripTrainCancelled": "Το τρένο {line} ακυρώθηκε",
+  "@tripTrainCancelled": {
+    "description": "Trip card: the followed suburban train is cancelled on the live board.",
+    "placeholders": {
+      "line": {
+        "type": "String"
+      }
+    }
   }
 }

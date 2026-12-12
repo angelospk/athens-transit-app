@@ -51,8 +51,9 @@ class TripRun {
 /// [busEtaS]: the next bus of this stage at its boarding stop (live, or the timetable offline).
 /// [stopsLeft]: on the ride, the stops to the one to get off at.
 class TripTick {
-  const TripTick({required this.now, this.me, this.onLine = false, this.busEtaS, this.stopsLeft});
+  const TripTick({required this.now, this.me, this.onLine = false, this.busEtaS, this.stopsLeft, this.cancelled = const {}});
   final int now;
+  final Set<int> cancelled; // the legs whose train the live board cancelled: their wait holds, the card says so
   final Pt? me;
   final bool onLine;
   final int? busEtaS, stopsLeft;
@@ -82,8 +83,9 @@ bool _rail(PlanLeg l) => _railModes.contains(l.mode);
         if (there) run = _next(it, run, fire);
       case TripPhase.wait:
         final soon = t.busEtaS ?? leg.departAt - t.now;
-        if (soon >= 0 && soon <= 120) fire(TripMoment.busComing);
-        final boarded = t.onLine || (_rail(leg) && t.now >= leg.departAt) || (t.me == null && t.now >= leg.departAt + 60);
+        final gone = t.cancelled.contains(run.leg); // checked per leg: a tick may walk into this wait
+        if (!gone && soon >= 0 && soon <= 120) fire(TripMoment.busComing);
+        final boarded = t.onLine || (!gone && ((_rail(leg) && t.now >= leg.departAt) || (t.me == null && t.now >= leg.departAt + 60)));
         if (boarded) {
           run = run.copyWith(phase: TripPhase.ride, missed: false);
         } else if (!_rail(leg) && t.me != null && t.now > leg.departAt + _missGraceS && distM(t.me!, leg.fromAt) <= _nearStopM) {
@@ -139,9 +141,10 @@ class TripWalk extends TripCard {
 
 /// «Περιμένεις το 040 · 3′»
 class TripWait extends TripCard {
-  const TripWait({required this.line, required this.etaS});
+  const TripWait({required this.line, required this.etaS, this.cancelled = false});
   final String line;
   final int etaS;
+  final bool cancelled; // «Το τρένο 1520 ακυρώθηκε»
 }
 
 /// «Στο 040 · κατεβαίνεις Ομόνοια σε 6′»
@@ -176,7 +179,7 @@ TripCard tripCard(Itinerary it, TripRun r, TripTick t) {
       return TripWalk(to: leg.toStop, walkS: left(leg.arriveAt), line: ride?.line, busS: ride == null ? null : left(ride.departAt), transfer: transfer);
     case TripPhase.wait:
       if (r.missed) return TripMissed(line: line, nextS: t.busEtaS);
-      return TripWait(line: line, etaS: t.busEtaS ?? left(leg.departAt));
+      return TripWait(line: line, etaS: t.busEtaS ?? left(leg.departAt), cancelled: t.cancelled.contains(r.leg));
     case TripPhase.ride:
       return TripRide(line: line, alight: leg.toStop, etaS: left(leg.arriveAt));
     case TripPhase.arrived:

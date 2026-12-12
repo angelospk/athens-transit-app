@@ -3606,4 +3606,22 @@ class AppLocalizationsEl extends AppLocalizations {
   @override
   String get plannerLaterPassed =>
       'Η ώρα πέρασε. Διάλεξε μια επόμενη ώρα για σήμερα.';
+
+  @override
+  String get plannerOtherRoutes => 'Άλλες διαδρομές';
+
+  @override
+  String tripLinkMissed(String line) {
+    return 'Δεν προλαβαίνεις το $line';
+  }
+
+  @override
+  String tripLinkWhy(int min) {
+    return 'το τρένο αργεί $min′';
+  }
+
+  @override
+  String tripTrainCancelled(String line) {
+    return 'Το τρένο $line ακυρώθηκε';
+  }
 }

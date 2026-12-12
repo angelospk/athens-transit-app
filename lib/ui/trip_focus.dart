@@ -19,6 +19,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/geo.dart';
 import '../core/home_sheet.dart' show walkUri, walkWebUri;
 import '../core/plan.dart';
+import '../core/rail_live.dart' show missedLink, railTrainOf, readTrain;
 import '../core/route_steps.dart';
 import '../core/trip_run.dart';
 import '../data/locate.dart' show quietPosition;
@@ -100,10 +101,13 @@ Itinerary stepItinerary(List<RouteStep> steps, {required PlanEnd from, required 
   final legs = <PlanLeg>[];
   var at = startS;
   Pt? last = from.pts.firstOrNull;
+  var carry = 0; // the last ride's live delay: a walk after it with a fixed end (a direct train's exit) moves too
   for (final s in steps) {
     final ride = s.kind != StepKind.walk;
-    final dep = ride ? (s.departAt ?? at + s.wait * 60) : at + s.wait * 60;
-    final arr = s.arriveAt ?? dep + s.min * 60;
+    if (ride) carry = s.late;
+    // A followed train's live delay ([RouteStep.late]) moves its ride; the walks after it follow.
+    final dep = ride ? (s.departAt == null ? at + s.wait * 60 : s.departAt! + s.late) : at + s.wait * 60;
+    final arr = s.arriveAt == null ? dep + s.min * 60 : s.arriveAt! + carry;
     final a = (ride ? s.fromAt : walkStart(s, from)) ?? last ?? s.toAt ?? to.pts.firstOrNull ?? (0.0, 0.0);
     final b = (ride ? s.toAt : walkTarget(s, to)) ?? a;
     legs.add(PlanLeg(
@@ -132,6 +136,10 @@ Itinerary stepItinerary(List<RouteStep> steps, {required PlanEnd from, required 
 
 int _nowS() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
+/// «Δεν προλαβαίνεις το 040 · το τρένο αργεί 8′»: a ride the train's delay makes the rider miss (missedLink).
+String tripLinkText(AppLocalizations l, List<RouteStep> steps, ({int leg, String line, int lateMin}) link) =>
+    '${l.tripLinkMissed(tripLine(l, link.line, steps[link.leg]))} · ${l.tripLinkWhy(link.lateMin)}';
+
 /// The background trip (background/trip_bg.dart, #60) hooks in here: it merges the run the background service
 /// moved on into [trip] and saves this one; [nudge] asks the service for a tick now (the lock-screen card at
 /// once). Null where nothing follows the trip in the background (widget tests).
@@ -156,9 +164,17 @@ class ActiveTrip {
 
   late final String id;
   final PlanEnd from, to;
-  final List<RouteStep> steps;
+  List<RouteStep> steps; // its train's live delay moves it after «Ακολούθησε» ([retime])
   final TripDraw? draw;
-  final Itinerary plan; // one leg per step, also after restoring the trip
+  Itinerary plan; // one leg per step, also after restoring the trip
+  int liveAt = 0; // unix s of the last live train reading in [steps]: the newer of app and service wins
+
+  /// The steps as the followed train runs now, read at [at].
+  void retime(List<RouteStep> s, int at) {
+    steps = s;
+    plan = stepItinerary(s, from: from, to: to, startS: plan.departAt);
+    liveAt = at;
+  }
   final PlanResponse? planResponse;
   final bool live; // use live arrivals
   final bool background; // keep following on the lock screen
@@ -265,7 +281,9 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
           me != null &&
           now >= leg.departAt - 60 &&
           distM(me, leg.fromAt) > _leftStopM;
-      final r = tripStep(trip.plan, trip.run, TripTick(now: now, me: me, onLine: onLine));
+      await _readTrain(trip, now);
+      if (!mounted) return;
+      final r = tripStep(trip.plan, trip.run, TripTick(now: now, me: me, onLine: onLine, cancelled: cancelledSteps(trip.steps)));
       trip.run = r.run;
       if (r.moments.isNotEmpty) unawaited(HapticFeedback.heavyImpact());
       await tripSync?.call(trip); // the service's progress in, this one out
@@ -274,6 +292,17 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
     } finally {
       _busy = false;
     }
+  }
+
+  // The Προαστιακός train the trip waits for or walks to, off the live board (rail_live readTrain: every 30 s
+  // between the app and the service, also with the lock-screen card off). A failed read keeps the last one.
+  Future<void> _readTrain(ActiveTrip trip, int now) async {
+    final api = Deps.maybeOf(context)?.api;
+    if (api == null || trip.arrived) return;
+    final leg = trip.run.leg;
+    final s = await readTrain(trip.steps, leg, trip.run.phase == TripPhase.ride,
+        nowS: now, liveAt: trip.liveAt, suburban: api.suburban, board: (id) => api.railDepartures(id));
+    if (s != null && identical(widget.trip, trip) && trip.run.leg == leg) trip.retime(s, now);
   }
 
   void _advance() {
@@ -408,7 +437,8 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final bg = dark ? t.card : t.ink, fg = dark ? t.ink : t.ground, sub = fg.withValues(alpha: .72);
     final n = trip.steps.length;
-    final card = tripCard(trip.plan, run, TripTick(now: _now));
+    final card = tripCard(trip.plan, run, TripTick(now: _now, cancelled: cancelledSteps(trip.steps)));
+    final link = trip.arrived ? null : missedLink(trip.steps, trip.plan, run.leg);
     // The trip reached the step looked at (GPS, the timetable): that is the step now, no preview.
     final browse = !trip.arrived && _browseLeg == run.leg ? null : _browseLeg;
     final preview = browse != null;
@@ -442,6 +472,9 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
             final m = roundWalkM(distM(walkStart(s, trip.from)!, walkTarget(s, trip.to)!));
             if (m >= 20) detail = l.routeWalkDist(m);
           }
+        case TripWait(:final line, cancelled: true):
+          headline = l.tripTrainCancelled(railTrainOf(s?.run) ?? tripLine(l, line, s));
+          if (s != null && s.from.isNotEmpty) detail = titleCase(s.from);
         case TripWait(:final line, :final etaS):
           headline = l.tripWaitFor(tripLine(l, line, s));
           secs = etaS;
@@ -459,6 +492,9 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
           detail = titleCase(trip.to.label);
       }
     }
+
+    // The train's delay makes a later ride leave before the rider reaches it: that, and why, first.
+    if (!preview && link != null) detail = tripLinkText(l, trip.steps, link);
 
     // What comes after: the ride's get-off while waiting for it, else the next step, else the arrival.
     String? next;

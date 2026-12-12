@@ -5,7 +5,9 @@
 
 import 'geo.dart';
 import 'nearby.dart' show fold;
+import 'plan.dart' show Itinerary;
 import 'rail.dart';
+import 'route_steps.dart';
 
 const _nearStationM = 400.0; // a plan's stop this close to a station is that station
 const _runSlackS = 600; // a train more than 10′ off the planned time is not the planned one
@@ -150,4 +152,68 @@ StasyPick? pickStasy(Map<String, dynamic>? body, {required String line, String? 
   }
   final next = [for (final d in deps) if ((d['in_s'] as num) >= reachS) d]..sort((a, b) => (a['in_s'] as num).compareTo(b['in_s'] as num));
   return next.isEmpty ? null : pick(next.first);
+}
+
+/// The followed trip's steps with ride [k] as its train ([d], the planned train on its boarding station's live
+/// board) runs now: late against the step's own times (they may hold the delay seen at «Ακολούθησε» already), or
+/// cancelled. The step's times stay (the train is found by them); a second delay replaces the first. Null when
+/// nothing changed (or no train was read).
+List<RouteStep>? followTrain(List<RouteStep> steps, int k, RailDeparture? d) {
+  if (d == null || k < 0 || k >= steps.length || steps[k].departAt == null) return null;
+  final s = steps[k];
+  final late = d.expected.millisecondsSinceEpoch ~/ 1000 - s.departAt!;
+  if (s.late == late && s.cancelled == d.cancelled) return null;
+  return [...steps]..[k] = s.live(late: late, cancelled: d.cancelled);
+}
+
+/// The first timed ride after step [k] that the trip ([it], from [steps]) now reaches after it leaves because of
+/// a live delay before it (also from a train already left, on the walk of the change). Its line and the delay in
+/// minutes, for «Δεν προλαβαίνεις το 040 · το τρένο αργεί 8′». Null when every timed ride is still reached, or no
+/// train runs late (the plan's own rounding is no miss).
+({int leg, String line, int lateMin})? missedLink(List<RouteStep> steps, Itinerary it, int k) {
+  var late = 0;
+  for (var i = 0; i < k && i < steps.length; i++) {
+    if (steps[i].kind != StepKind.walk) late = steps[i].late; // the last ride before: its delay carries on
+  }
+  for (var i = k; i < steps.length && i < it.legs.length; i++) {
+    final s = steps[i];
+    if (i > k && late > 0 && s.kind != StepKind.walk && s.departAt != null && it.legs[i].departAt < it.legs[i - 1].arriveAt) {
+      return (leg: i, line: s.line ?? '', lateMin: (late + 59) ~/ 60);
+    }
+    if (s.late > late) late = s.late;
+  }
+  return null;
+}
+
+/// One reading of the followed train, shared by the app and the service: the Προαστιακός ride the trip waits for
+/// or walks to (none once on board: its boarding board no longer lists it), its train on the boarding station's
+/// board, the steps moved to it. At most every 30 s by [liveAt], the last reading of either side. The steps (the
+/// same when nothing changed: the reading still counts) or null when there is nothing to read, or it failed
+/// (offline: the last reading stays).
+Future<List<RouteStep>?> readTrain(List<RouteStep> steps, int leg, bool riding,
+    {required int nowS,
+    required int liveAt,
+    required Future<Suburban> Function() suburban,
+    required Future<List<RailDeparture>> Function(String stationId) board}) async {
+  if (nowS - liveAt < 30) return null;
+  final k = riding ? leg + 1 : leg;
+  final i = steps.indexWhere((s) => s.kind != StepKind.walk, k);
+  if (i < 0) return null;
+  final s = steps[i];
+  if (!s.suburban || s.departAt == null) return null;
+  try {
+    final sub = await suburban();
+    final a = railStationFor(sub, stopId: s.fromStop, name: s.from, at: s.fromAt);
+    if (a == null) return null;
+    final b = railStationFor(sub, stopId: s.toStop, name: s.to, at: s.toAt);
+    final d = pickTrain(await board(a.id),
+        now: DateTime.fromMillisecondsSinceEpoch(nowS * 1000, isUtc: true),
+        train: railTrainOf(s.run),
+        plannedAtS: s.departAt,
+        way: railWay(sub, a.id, b?.id));
+    if (d == null) return null; // not on the board: no reading (a matched one of the other side stays)
+    return followTrain(steps, i, d) ?? steps;
+  } catch (_) {
+    return null;
+  }
 }

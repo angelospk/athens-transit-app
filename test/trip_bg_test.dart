@@ -479,6 +479,33 @@ void main() {
       expect(ops.calls.last, 'nudge');
     });
 
+    test('the newer train reading wins: the service\'s steps come in, the app\'s go out', () async {
+      final trip = ActiveTrip(from: _from, to: _to, steps: _steps, nowS: 1000);
+      startTripFocus(trip);
+      await TripBg.pending;
+      final p = await prefs();
+      final late = [..._steps]..[1] = _steps[1].live(late: 480, cancelled: false);
+      await saveTrip(p, loadTrip(p)!.copyWith(steps: late, liveAt: 2000));
+      await TripBg.sync(trip);
+      expect((trip.steps[1].late, trip.liveAt), (480, 2000));
+      expect(trip.plan.legs[1].departAt, stepItinerary(late, from: _from, to: _to, startS: 1000).legs[1].departAt);
+      trip.retime([..._steps]..[1] = _steps[1].live(late: 0, cancelled: true), 2030);
+      await TripBg.sync(trip);
+      final saved = loadTrip(p)!;
+      expect((saved.steps[1].late, saved.steps[1].cancelled, saved.liveAt), (0, true, 2030));
+    });
+
+    test('a missed bus the service saw at the same stage comes into the app', () async {
+      final trip = ActiveTrip(from: _from, to: _to, steps: _steps, nowS: 1000)..run = const TripRun(leg: 1, phase: TripPhase.wait);
+      startTripFocus(trip);
+      await TripBg.pending;
+      final p = await prefs();
+      await saveTrip(p, loadTrip(p)!.copyWith(run: const TripRun(leg: 1, phase: TripPhase.wait, missed: true, fired: {'1:missed'})));
+      await TripBg.sync(trip);
+      expect(trip.run.missed, isTrue);
+      expect(trip.run.fired, {'1:missed'});
+    });
+
     test('«Σταμάτα» clears the trip and lets the service stop', () async {
       startTripFocus(ActiveTrip(from: _from, to: _to, steps: _steps, nowS: 1000));
       await TripBg.pending;

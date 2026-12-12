@@ -33,6 +33,8 @@ class RouteStep {
   final int? departAt; // a ride of a timed trip: its planned departure (unix s)
   final String? fromStop, toStop; // a ride of a timed trip: the plan's stop ids ("proastiakos:<id>", "stasy:<id>")
   final String? run; // a ride of a timed trip: the plan's run ("proastiakos:run:<train>:<day>")
+  final int late; // a followed ride: seconds its train runs late now (live board); [departAt] stays the plan's
+  final bool cancelled; // a followed ride: the live board cancelled its train
   final bool exit; // a walk step: the way out of station [from] (a timed trip's planner counts it, #38)
   final bool entry; // a walk step: the way into station [from], down to the platform (UX v2 7A)
   final bool change; // a walk step: a change inside station [from] to the metro line [line] (UX v2 7A)
@@ -60,8 +62,19 @@ class RouteStep {
     this.fromStop,
     this.toStop,
     this.run,
+    this.late = 0,
+    this.cancelled = false,
   });
+
+  /// This step as its train runs now: [late] seconds late, or [cancelled].
+  RouteStep live({required int late, required bool cancelled}) => RouteStep(
+      kind: kind, line: line, lineName: lineName, variant: variant, from: from, to: to, toward: toward, fromAt: fromAt, toAt: toAt,
+      i: i, j: j, stops: stops, min: min, wait: wait, suburban: suburban, exit: exit, entry: entry, change: change,
+      departAt: departAt, arriveAt: arriveAt, fromStop: fromStop, toStop: toStop, run: run, late: late, cancelled: cancelled);
 }
+
+/// The steps whose train the live board cancelled (TripTick.cancelled).
+Set<int> cancelledSteps(List<RouteStep> steps) => {for (var i = 0; i < steps.length; i++) if (steps[i].cancelled) i};
 
 /// A step's line as a rider reads it: [RouteStep.lineName], else a Προαστιακός corridor's name by its code
 /// («PIRAIR» → «Πειραιάς – Αεροδρόμιο»: a trip planned offline or saved before names), else [RouteStep.line]. Never

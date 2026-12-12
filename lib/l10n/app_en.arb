@@ -1066,5 +1066,9 @@
   "tripPrevStep": "‹ Prev",
   "tripNextStep": "Next ›",
   "tripPreviewBack": "Preview · Back to the current step",
-  "plannerLaterPassed": "That time has passed. Choose a later time today."
+  "plannerLaterPassed": "That time has passed. Choose a later time today.",
+  "plannerOtherRoutes": "Other routes",
+  "tripLinkMissed": "You will miss the {line}",
+  "tripLinkWhy": "the train is {min}′ late",
+  "tripTrainCancelled": "Train {line} is cancelled"
 }

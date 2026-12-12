@@ -28,11 +28,12 @@ import 'trip_location.dart';
 import '../core/athens_time.dart';
 import '../core/board.dart';
 import '../core/geo.dart';
+import '../core/rail_live.dart' show readTrain;
 import '../core/last_bus.dart';
 import '../core/eta.dart';
 import '../core/city.dart';
 import '../core/models.dart';
-import '../core/route_steps.dart' show StepKind;
+import '../core/route_steps.dart' show StepKind, cancelledSteps;
 import '../core/rules.dart';
 import '../core/trip_run.dart';
 import '../data/api.dart' hide Place;
@@ -911,6 +912,13 @@ class RuleTask extends TaskHandler {
   Future<bool> _tripTick(SharedPreferences p, SavedTrip trip, int nowS) async {
     if (_ended) return false;
     final run = trip.run;
+    // The Προαστιακός train the trip waits for or walks to, as the live board has it now (late, cancelled).
+    if (run.phase != TripPhase.arrived) {
+      final api = _apiOf(trip.city);
+      final s = await readTrain(trip.steps, run.leg, run.phase == TripPhase.ride,
+          nowS: nowS, liveAt: trip.liveAt, suburban: api.suburban, board: (id) => api.railDepartures(id));
+      if (s != null) trip = trip.copyWith(steps: s, liveAt: nowS);
+    }
     if (run.phase == TripPhase.arrived) {
       final at = trip.arrivedAt ?? nowS;
       if (nowS - at >= arrivedHoldS) {
@@ -958,14 +966,17 @@ class RuleTask extends TaskHandler {
         }
       }
     }
-    final tick = TripTick(now: nowS, me: me, onLine: onLine, busEtaS: eta, stopsLeft: left);
+    final tick = TripTick(now: nowS, me: me, onLine: onLine, busEtaS: eta, stopsLeft: left, cancelled: cancelledSteps(trip.steps));
     final r = tripStep(trip.plan, run, tick);
     // The app may have moved it on, or stopped it, while this tick waited on the network.
     await p.reload();
     final latest = loadTrip(p);
     if (latest == null || latest.id != trip.id) return false;
+    // The app read the train meanwhile: this tick went by older times; the next one goes by the app's.
+    if (latest.liveAt > trip.liveAt) return true;
     final merged = mergeRun(latest.run, r.run);
     var next = latest.copyWith(run: merged, bus: bus);
+    if (trip.liveAt > latest.liveAt) next = next.copyWith(steps: trip.steps, liveAt: trip.liveAt);
     if (merged.phase == TripPhase.arrived && next.arrivedAt == null) next = next.copyWith(arrivedAt: nowS);
     await saveTrip(p, next);
     // Each moment once: not one the app already gave (it vibrates itself while in front).
@@ -981,7 +992,8 @@ class RuleTask extends TaskHandler {
         payload: next.payload,
       );
     }
-    await _showTrip(next, merged, tick);
+    // The card as the trip is now: the app may have moved it on to another step while this tick waited.
+    await _showTrip(next, merged, TripTick(now: nowS, me: me, onLine: onLine, busEtaS: eta, stopsLeft: left, cancelled: cancelledSteps(next.steps)));
     return true;
   }
 
