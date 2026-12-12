@@ -166,6 +166,14 @@ class PushAlerts {
   /// Completes when the syncs queued so far are done.
   Future<void> get idle => _queue;
 
+  /// [statusOf] once the queued syncs are done, waiting [max] at most: a slow server is pending, so the
+  /// alert sheet never hangs on the network (the next sync retries).
+  Future<PushStatus?> statusAfterSync(String ruleId, {Duration max = const Duration(seconds: 4)}) async {
+    var late = false;
+    await _queue.timeout(max, onTimeout: () => late = true);
+    return late ? PushStatus.pending : statusOf(ruleId);
+  }
+
   /// The stop alerts the server should watch now: a stop alert (not a ride) that is on, not paused, not
   /// stopped, a one-off not run out or a weekly rule with days, in a city the bot knows.
   static bool wanted(Rule r, int nowS, {Set<String> stopped = const {}}) =>
