@@ -147,8 +147,12 @@ grey under the name replaces any icon.
 
 - **Top:** search bar, 16px from the edges, menu button (three lines) inside it on
   the left. Placeholder "Στάση, γραμμή ή μέρος". No profile button.
-- **Sheet, half open (default):** two text tabs "Κοντά σου" / "Αγαπημένα" (star
-  icon), then the smart card, then the stop groups. [ref: mv3]
+- **Home bar (default, 2026-12-12):** the sheet starts folded to a floating glass
+  bar (Find My style) with two tabs "Κοντά σου" / "Αγαπημένα". A tap on a tab opens
+  the sheet at 50% on it; the open tab, the chevron, Back or a drag down folds it.
+  Layers and locate sit in one glass capsule top right, under the search. A
+  selection (line, bus, stop, trip) hides the bar. The open sheet shows the tab
+  title, then the smart card, then the stop groups. [ref: mv3, /tmp/astra-design/SPEC.md]
 - **Smart card** (one at a time, by time and place): weekday 06:00-10:00 at home
   → "Πάμε δουλειά"; away from home → "Γυρνάς σπίτι"; from 19:00 → the evening
   "Τελευταία για σπίτι" section; otherwise the next favourite line. Places come

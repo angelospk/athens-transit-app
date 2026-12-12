@@ -11,7 +11,7 @@ import 'package:athens_transit/data/cache.dart';
 import 'package:athens_transit/data/live.dart';
 import 'package:athens_transit/data/store.dart';
 import 'package:athens_transit/l10n/l10n.dart';
-import 'package:athens_transit/ui/map_screen.dart' show HomeHeader, HomeSummary, LiveStamp;
+import 'package:athens_transit/ui/map_screen.dart' show HomeHeader, LiveStamp;
 import 'package:athens_transit/ui/theme.dart';
 import 'package:athens_transit/ui/widgets.dart';
 import 'package:flutter/material.dart';
@@ -147,7 +147,7 @@ void main() {
   group('the home sheet\'s top row', () {
     setUpAll(() => setAccents((jsonDecode(File('assets/accents.json').readAsStringSync()) as List).cast<String>()));
     tearDownAll(() => setAccents(null));
-    Future<LiveHub> header(WidgetTester t, {required bool collapsed, HomeSummary? summary, double width = 360, VoidCallback? onToggle}) async {
+    Future<LiveHub> header(WidgetTester t, {int tab = 0, double width = 360, VoidCallback? onFold}) async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
       final api = Api(client: MockClient((_) async => throw const SocketException('offline')), cache: DiskCache(dir: Directory.systemTemp.createTempSync()));
@@ -164,7 +164,7 @@ void main() {
           home: Scaffold(
             body: Align(
               alignment: Alignment.topLeft,
-              child: SizedBox(width: width, child: HomeHeader(tab: 0, collapsed: collapsed, summary: summary, onToggle: onToggle ?? () {})),
+              child: SizedBox(width: width, child: HomeHeader(tab: tab, onFold: onFold ?? () {})),
             ),
           ),
         ),
@@ -173,60 +173,36 @@ void main() {
       return live;
     }
 
-    const summary = HomeSummary(kind: NearKind.bus, name: 'ΠΛΑΤΕΙΑ ΚΑΝΙΓΓΟΣ ΚΑΙ ΑΚΑΔΗΜΙΑΣ ΠΟΛΥ ΜΑΚΡΥ', line: '040', when: '3′', live: true);
-
     for (final w in [280.0, 360.0]) {
-      testWidgets('open: both tabs, the update time and a chevron that folds; no overflow at $w dp', (t) async {
-        final live = await header(t, collapsed: false, summary: summary, width: w);
+      testWidgets('the open tab\'s title, the update time and a chevron that folds; no overflow at $w dp', (t) async {
+        final live = await header(t, width: w);
         live.markOk();
         await t.pumpAndSettle();
         expect(t.takeException(), isNull);
         expect(find.text('Κοντά σου'), findsOneWidget);
-        expect(find.text('Αγαπημένα'), findsOneWidget);
+        expect(find.text('Αγαπημένα'), findsNothing); // the tabs are in the bar now
         expect(find.byType(LiveStamp), findsOneWidget);
         expect(find.textContaining(RegExp(r'^\d\d:\d\d$')), findsOneWidget);
-        expect(find.byKey(const ValueKey('homeSummary')), findsNothing);
         expect(find.byTooltip('Μάζεμα'), findsOneWidget);
-      });
-
-      testWidgets('folded: one line, the nearest stop and its next bus, live; no overflow at $w dp', (t) async {
-        await header(t, collapsed: true, summary: summary, width: w);
-        expect(t.takeException(), isNull);
-        expect(find.byKey(const ValueKey('homeSummary')), findsOneWidget);
-        expect(find.textContaining('Πλατεία'), findsOneWidget);
-        expect(find.text('040'), findsOneWidget);
-        expect(find.byType(EtaChip), findsOneWidget);
-        expect(t.widget<EtaChip>(find.byType(EtaChip)).live, isTrue);
-        expect(find.text('Κοντά σου'), findsNothing);
-        expect(find.byTooltip('Άνοιγμα'), findsOneWidget);
       });
     }
 
-    testWidgets('a tap on the folded line or the chevron opens the sheet again', (t) async {
-      var taps = 0;
-      await header(t, collapsed: true, summary: summary, onToggle: () => taps++);
-      await t.tap(find.byKey(const ValueKey('homeSummary')));
+    testWidgets('«Αγαπημένα» open: its title', (t) async {
+      await header(t, tab: 1);
+      expect(find.text('Αγαπημένα'), findsOneWidget);
+      expect(find.text('Κοντά σου'), findsNothing);
+    });
+
+    testWidgets('the chevron folds the sheet', (t) async {
+      var folds = 0;
+      await header(t, onFold: () => folds++);
       await t.tap(find.byKey(const ValueKey('homeCollapseBtn')));
-      expect(taps, 2);
-    });
-
-    testWidgets('folded without a stop near: «Κοντά σου»', (t) async {
-      await header(t, collapsed: true);
-      expect(t.takeException(), isNull);
-      expect(find.text('Κοντά σου'), findsOneWidget);
-      expect(find.byType(EtaChip), findsNothing);
-    });
-
-    testWidgets('the chevron turns as the row folds', (t) async {
-      await header(t, collapsed: false);
-      expect(t.widget<AnimatedRotation>(find.byType(AnimatedRotation)).turns, 0);
-      await header(t, collapsed: true);
-      expect(t.widget<AnimatedRotation>(find.byType(AnimatedRotation)).turns, .5);
+      expect(folds, 1);
     });
 
     testWidgets('the update time says the whole note to a screen reader; nothing before the first fetch', (t) async {
       final h = t.ensureSemantics();
-      final live = await header(t, collapsed: false);
+      final live = await header(t);
       expect(find.textContaining(RegExp(r'^\d\d:\d\d$')), findsNothing);
       live.markOk();
       await t.pumpAndSettle();

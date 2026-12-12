@@ -1,13 +1,15 @@
-// The home screen (docs/DESIGN-home.md): the map and one sheet, half open. Every vehicle from the
-// snapshot tiles of the view (contract rev 5), or only the user's lines from /v1/lines; buses glide
+// The home screen (docs/DESIGN-home.md): the map, a floating bar of two tabs and one sheet. Every vehicle from
+// the snapshot tiles of the view (contract rev 5), or only the user's lines from /v1/lines; buses glide
 // along their `path` between updates. A stop, a bus or a line opens in the sheet (one level at a time,
 // «‹ Πίσω» and ✕), not on a new page; its route is drawn with arrows in travel direction, as on the
-// web. With nothing open the sheet has two tabs: «Κοντά σου» (the smart card, then the nearest stops
-// grouped by stop) and «Αγαπημένα». The layers and «πού είμαι» buttons show only with the sheet down.
+// web. With nothing open only the bar shows, as iOS Find My: «Κοντά σου» (the smart card, then the nearest
+// stops grouped by stop) and «Αγαπημένα» each open the sheet half way. The layers and «πού είμαι» buttons
+// share one capsule under the search field.
 
 import 'dart:async';
 import 'dart:io' show Platform;
 import 'dart:math';
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
@@ -58,27 +60,40 @@ import 'widgets.dart';
 
 const _style = 'https://tiles.openfreemap.org/styles/';
 const _lanePx = 3.0; // each direction drawn to the right of its travel direction (two lanes), as on the web
-// _home: the home sheet («Κοντά σου», «Αγαπημένα»): the nearest stop shows and most of the map stays free. Down
-// (map-first, collapsedExtent) the sheet is a thin bar.
-const _home = .38, _half = .5, _high = .78, _full = .92;
+// A home tab opens the sheet half way, as a line; folded, only the home bar shows (HomeBar).
+const _half = .5, _high = .78, _full = .92;
 
-// The folded sheet: its handle (22) and one row (48: the home sheet's line, a card's back · star · close), a little air.
+// The folded sheet: its handle (22) and one row (48: a card's back · star · close), a little air.
 const _barDp = 76.0;
 
 // The search bar under the status bar (8 + the field + 6, with air): a framed point stays below it.
 const _searchDp = 72.0;
+
+// The home bar (iOS Find My): 300 × 76 folded (its handle and the tabs), 66 open, 12 over the safe area, at least
+// 16 from the sides.
+const _tabsW = 300.0, _tabsDp = 76.0, _tabsOpenDp = 66.0, _tabsGap = 12.0;
+
+// The map buttons' capsule: 50 × 98 for two buttons, 48 more for north up, 12 under the search field (its foot 56
+// under the status bar).
+const _capW = 50.0, _capDp = 98.0, _northDp = 48.0, _capTop = 68.0;
+
+/// The home bar shows with nothing open on the map: a line, a bus or a stop, a followed trip and a stop fix hide it.
+bool showsHomeBar(MapSel? sel, {required bool trip, required bool fixing}) => sel == null && !trip && !fixing;
+
+/// The map's foot the folded home bar covers ([navBottom]: the navigation bar or home indicator), as a sheet extent.
+double homeBarExtent(double h, double navBottom) => (_tabsGap + _tabsDp + navBottom) / h;
 
 /// Keep routes and vehicles in view. Stops and stations open higher to show more arrivals.
 double sheetExtentFor(MapSel? sel) => switch (sel) {
       StationSel(fromTrip: true) => _half,
       StopSel() || StationSel() => _high,
       BusSel() || LineSel() || MuniSel() || PlaceSel() || MuniStopSel() => _half,
-      null => _home,
+      null => _half,
     };
 
 /// The sheet folded (map-first): a thin bar of its handle and one row, above the navigation bar or home indicator
-/// ([navBottom]) of a map [h] high; never as high as the home sheet.
-double collapsedExtent(double h, double navBottom) => ((_barDp + navBottom) / h).clamp(.05, _home - .05);
+/// ([navBottom]) of a map [h] high; on a tiny map at most a third of it.
+double collapsedExtent(double h, double navBottom) => ((_barDp + navBottom) / h).clamp(.05, .33);
 
 /// A tap on the sheet's handle (as the web's sheets, #27): folded, it opens to its place ([rest]); at its place or
 /// between, to all of it; all of it folds it.
@@ -250,7 +265,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   final _sheet = DraggableScrollableController();
   // The sheet's size, set while it is dragged: only the map buttons and the search listen, so a drag never
   // rebuilds the map.
-  final _extent = ValueNotifier<double>(_home);
+  final _extent = ValueNotifier<double>(0);
   AppStore? _store; // drawn again when they change (didChangeDependencies)
   LiveHub? _live;
   ActiveTrip? _trip; // the followed trip whose steps are listened to
@@ -272,6 +287,9 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   double _h = 700; // the map's height: the sheet's sizes are fractions of it
   double _top = 120; // the search bar's foot, logical px from the map's top: framed points stay below it
   double _collapsed = .12; // the folded sheet (collapsedExtent)
+  double _barCover = .12; // the map's foot the folded home bar covers (homeBarExtent)
+  double _homeAt = _half; // the open home sheet's size when a selection covered it: closing it comes back to it
+  MapSel? _selWas; // the selection before the newest one
   LineSel? _browsed; // the user moved the map while this line was loading
   LineStatic? _routeSt; // the line whose stops are drawn on its route: a tap on one opens it
   Map<String, MuniStop>? _muniStops; // the open municipal line's stops are drawn: a tap opens one
@@ -295,6 +313,10 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       if (mounted && j != null) setState(() => _dark = j);
     });
     mapSel.addListener(_onSel);
+    homeOpen.addListener(_onHome);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && mapSel.value == null && homeOpen.value) _sheetTo(_half); // «Αγαπημένα» from a notification
+    });
     if (mapSel.value != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && mapSel.value != null) _onSel();
@@ -317,7 +339,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         }
       });
       if (p == null || away) return;
-      if (mapSel.value == null && _inCity(p)) _map?.animateCamera(CameraUpdate.newLatLngZoom(LatLng(p.$1, p.$2), 15));
+      if (mapSel.value == null && _inCity(p)) _focus(p.$1, p.$2, 15, _cover());
       _offerCity(p);
     });
   }
@@ -395,6 +417,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     mapSel.removeListener(_onSel);
+    homeOpen.removeListener(_onHome);
     tripDraw.removeListener(_drawTrip);
     activeTrip.removeListener(_onActiveTrip);
     _trip?.currentLegIndex.removeListener(_onLeg);
@@ -491,9 +514,14 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     final s = mapSel.value;
     final browsed = _browsed;
     _browsed = null;
+    // Over an open home tab: closing the selection comes back to the tab at the height it had.
+    if (_selWas == null && s != null && homeOpen.value && _sheet.isAttached) _homeAt = _sheet.size.clamp(_half, _full);
+    _selWas = s;
     followBus.value = s is BusSel; // the map follows an open bus until the user moves the map
+    // Closed: the map as it was before, the home tab open or only its bar.
+    final to = s != null ? sheetExtentFor(s) : homeOpen.value ? _homeAt : _collapsed;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_sheet.isAttached) _sheet.animateTo(sheetExtentFor(s), duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
+      if (_sheet.isAttached) _sheet.animateTo(to, duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
     });
     _routesKey = '';
     _haloKey = '';
@@ -501,6 +529,24 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     _routesGen++;
     _draw();
     _frame(s, previous: browsed);
+  }
+
+  // A home tab opens the sheet half way; folded, it goes down under the bar and hides (the sheet's Offstage). Another
+  // tab keeps the height. A selection keeps the sheet: the home state waits under it.
+  void _onHome() {
+    if (!mounted) return;
+    setState(() {});
+    if (mapSel.value != null) return;
+    _homeAt = _half;
+    if (!homeOpen.value && _sheet.isAttached && _sheet.size <= _collapsed + .03) return; // dragged down there already
+    _sheetTo(homeOpen.value ? _half : _collapsed);
+  }
+
+  // How much of the map's foot the sheet or the folded home bar covers now, as a sheet extent: a framed point stays
+  // above it.
+  double _cover() {
+    if (mapSel.value == null && !homeOpen.value) return _barCover;
+    return viewExtent(_sheet.isAttached ? _sheet.size : _extent.value, _collapsed);
   }
 
   // The camera goes to a selection, framed in the map its sheet leaves free (viewExtent). Before the map exists (a
@@ -1365,10 +1411,10 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     final start = _me != null && _inCity(_me!) ? _me! : d.api.city.centre;
     final sel = mapSel.value;
     final trip = activeTrip.value; // trip focus mode: the map, the trip's card and bar; no sheet, search or buttons
-    // Back closes the menu, the search, pops one sheet level, then «Αγαπημένα» goes to «Κοντά σου»; only from there it
-    // leaves the app. A followed trip is left first.
+    // Back closes the menu, the search, pops one sheet level, then folds an open home tab; only from there it leaves
+    // the app. A followed trip is left first.
     return ListenableBuilder(
-      listenable: Listenable.merge([homeTab, searchOpen, activeTrip]),
+      listenable: Listenable.merge([homeOpen, searchOpen, activeTrip]),
       builder: (context, child) => PopScope(
         canPop: atHome() && !searchOpen.value,
         onPopInvokedWithResult: (popped, _) {
@@ -1388,7 +1434,9 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           _top = inset.top + _searchDp;
           // Down (map-first), the sheet is a thin bar above the navigation bar (3 buttons, gestures) or home indicator.
           final peek = _collapsed = collapsedExtent(h, inset.bottom);
+          _barCover = homeBarExtent(h, inset.bottom);
           final rest = sheetExtentFor(sel);
+          final folded = sel == null && !homeOpen.value; // only the home bar: the sheet hides under it
           return Stack(children: [
             // A drag or pinch on the map stops following the bus, as in every map app.
             RepaintBoundary(
@@ -1427,71 +1475,43 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                 if (_fixTap(at) || activeTrip.value != null) return;
                 if (mapSel.value != null) {
                   mapSel.value = null;
-                } else if (_sheet.isAttached && _sheet.size > _home + .05) {
-                  _sheet.animateTo(_home, duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
+                } else if (_sheet.isAttached && _sheet.size > _half + .05) {
+                  _sheetTo(_half);
                 }
               },
               onStyleLoadedCallback: _onStyle,
               onCameraIdle: _loadTiles,
             ))),
-            // Layers and «πού είμαι» only with the sheet down: they ride on its edge and fade in. Only they and the
-            // search follow a drag (_extent): the map is not rebuilt.
+            // Layers and «πού είμαι» in one capsule under the search field; it fades out where the sheet would cover
+            // it. Only it and the search follow a drag (_extent): the map is not rebuilt.
             if (trip == null)
-              ValueListenableBuilder<double>(
-                valueListenable: _extent,
-                builder: (context, extent, _) =>
-                Positioned(
-                  right: 16,
-                  bottom: h * extent + 12,
-                  child: IgnorePointer(
-                    ignoring: extent > peek + .03,
-                    child: AnimatedOpacity(
-                      opacity: extent > peek + .03 ? 0 : 1,
-                      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 150),
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        _fab(t, 'layers', d.store.onlyMine ? context.l10n.mapLayersMine : context.l10n.mapLayers, Icons.layers_outlined,
-                            on: d.store.onlyMine, () => _mapSheet(context, d.store)),
-                        const SizedBox(height: 12),
-                        // North back up: only while the map is turned and not following the compass.
-                        ValueListenableBuilder(
-                          valueListenable: _bearing,
-                          builder: (context, b, _) => _compass || b <= 2 || b >= 358
-                              ? const SizedBox.shrink()
-                              : Padding(
-                                  padding: const EdgeInsets.only(bottom: 12),
-                                  child: _fab(t, 'north', context.l10n.mapNorthUp, Icons.navigation, () {
-                                    _map?.animateCamera(CameraUpdate.bearingTo(0));
-                                  }, turn: -b),
-                                ),
+              Positioned(
+                right: Ds.gutter,
+                top: inset.top + _capTop,
+                child: ListenableBuilder(
+                  listenable: Listenable.merge([_extent, _bearing]),
+                  builder: (context, _) {
+                    final b = _bearing.value;
+                    final north = !_compass && b > 2 && b < 358;
+                    final foot = inset.top + _capTop + _capDp + (north ? _northDp : 0) + 8;
+                    final covered = !folded && h * (1 - _extent.value) < foot;
+                    return IgnorePointer(
+                      ignoring: covered,
+                      child: AnimatedOpacity(
+                        opacity: covered ? 0 : 1,
+                        duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 150),
+                        child: MapControls(
+                          layersOn: d.store.onlyMine,
+                          compass: _compass,
+                          centred: _centred,
+                          bearing: b,
+                          onLayers: () => _mapSheet(context, d.store),
+                          onNorth: () => _map?.animateCamera(CameraUpdate.bearingTo(0)),
+                          onLocate: _locate,
                         ),
-                        _fab(t, 'locate', _compass ? context.l10n.mapCompassOff : _centred ? context.l10n.mapCompassOn : context.l10n.mapWhereAmI,
-                            _compass ? Icons.explore : Icons.my_location, on: _compass, () async {
-                          if (_compass) {
-                            setState(() => _compass = _centred = false);
-                            await _map?.updateMyLocationTrackingMode(MyLocationTrackingMode.none);
-                            _map?.animateCamera(CameraUpdate.bearingTo(0));
-                            return;
-                          }
-                          if (_centred && _me != null) {
-                            followBus.value = false; // a followed bus would move the camera and end the compass mode
-                            setState(() => _compass = true);
-                            return;
-                          }
-                          final p = await myPosition(anywhere: true);
-                          if (!mounted || p == null) return;
-                          if (_outside(p)) return;
-                          _offerCity(p);
-                          followBus.value = false;
-                          setState(() {
-                            _me = p;
-                            _away = null;
-                            _centred = true;
-                          });
-                          _map?.animateCamera(CameraUpdate.newLatLngZoom(LatLng(p.$1, p.$2), 15));
-                        }),
-                      ]),
-                    ),
-                  ),
+                      ),
+                    );
+                  },
                 ),
               ),
             // While fixing a stop, the sheet stays (hidden) and the fix bar sits at the bottom.
@@ -1521,21 +1541,26 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                 ),
               ),
             // Kept (hidden) while fixing a stop or following a trip, so it comes back as it was.
-            Offstage(
+            // Folded home: hidden once it is down under the bar, so the bar floats over the map alone.
+            ValueListenableBuilder<double>(
               key: const ValueKey('sheet'), // found again when the children before it come and go
-              offstage: stopFix.value != null || trip != null,
+              valueListenable: _extent,
+              builder: (context, e, sheet) => Offstage(offstage: stopFix.value != null || trip != null || (folded && e <= peek + .03), child: sheet),
               child: NotificationListener<DraggableScrollableNotification>(
               onNotification: (n) {
+                // Dragged down under the half sheet to the bar: an open home tab folds.
+                if (mapSel.value == null && homeOpen.value && n.extent < _extent.value && n.extent <= peek + .03) homeOpen.value = false;
                 if ((n.extent - _extent.value).abs() > .01) _extent.value = n.extent; // not a setState: see _extent
                 return false;
               },
               child: RepaintBoundary(
                 child: DraggableScrollableSheet(
                 controller: _sheet,
-                initialChildSize: _home,
+                initialChildSize: peek,
                 minChildSize: peek,
                 maxChildSize: _full,
-                // Three places, as the web's sheets (#27): the thin bar, the selection's own place, all of it.
+                // Three places, as the web's sheets (#27): the thin bar (home: folded to the home bar), the selection's
+                // own place (home: half), all of it.
                 snap: true,
                 snapSizes: [rest],
                 builder: (context, scroll) => Material(
@@ -1572,9 +1597,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                           ix: _ix,
                           stations: [..._metroSt, ..._railSt],
                           scroll: scroll,
-                          extent: _extent,
-                          peek: peek,
-                          onToggle: () => _sheetTo(_extent.value <= peek + .03 ? _home : peek),
+                          onFold: () => homeOpen.value = false,
                           onLocate: () async {
                             final p = await askPosition(anywhere: true);
                             if (!mounted || p == null) return;
@@ -1584,7 +1607,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                               _away = null;
                             });
                             _offerCity(p);
-                            _map?.animateCamera(CameraUpdate.newLatLngZoom(LatLng(p.$1, p.$2), 15));
+                            _focus(p.$1, p.$2, 15, _cover());
                           },
                         ),
                       ),
@@ -1620,6 +1643,9 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
               ),
             ),
             ),
+            // The home bar floats over the map and the open home sheet, as iOS Find My.
+            if (showsHomeBar(sel, trip: trip != null, fixing: stopFix.value != null))
+              Positioned(left: 0, right: 0, bottom: inset.bottom + _tabsGap, child: const Center(child: HomeBar())),
             // Last, so the search results lie over the map buttons and the sheet.
             if (stopFix.value == null && trip == null)
               ValueListenableBuilder<double>(
@@ -1776,17 +1802,31 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         ),
       );
 
-  // A round map button over the map; [on]: the map shows only my lines.
-  Widget _fab(Tones t, String tag, String tip, IconData icon, VoidCallback onTap, {bool on = false, double turn = 0}) => FloatingActionButton(
-        heroTag: tag,
-        tooltip: tip,
-        mini: true,
-        shape: const CircleBorder(),
-        backgroundColor: on ? t.indicator : t.ground,
-        foregroundColor: tag == 'locate' ? const Color(0xFF1A73E8) : tag == 'north' ? const Color(0xFFD93025) : t.ink,
-        onPressed: onTap,
-        child: Transform.rotate(angle: turn * pi / 180, child: Icon(icon)),
-      );
+  // «Πού είμαι» as in Google Maps: centres on the user above the sheet or the bar, then the compass, then north up.
+  Future<void> _locate() async {
+    if (_compass) {
+      setState(() => _compass = _centred = false);
+      await _map?.updateMyLocationTrackingMode(MyLocationTrackingMode.none);
+      _map?.animateCamera(CameraUpdate.bearingTo(0));
+      return;
+    }
+    if (_centred && _me != null) {
+      followBus.value = false; // a followed bus would move the camera and end the compass mode
+      setState(() => _compass = true);
+      return;
+    }
+    final p = await myPosition(anywhere: true);
+    if (!mounted || p == null) return;
+    if (_outside(p)) return;
+    _offerCity(p);
+    followBus.value = false;
+    setState(() {
+      _me = p;
+      _away = null;
+      _centred = true;
+    });
+    _focus(p.$1, p.$2, 15, _cover());
+  }
 }
 
 /// The map is the page on top (no menu page over it) and the app is in front.
@@ -1794,12 +1834,11 @@ bool mapShown(BuildContext context) =>
     (ModalRoute.of(context)?.isCurrent ?? true) && WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
 
 // Screen 15: no network. The times below are estimates from the last data.
-// Nothing open: two tabs, «Κοντά σου» and «Αγαπημένα», then the smart card. «Κοντά σου»: the nearest
-// bus stop with my lines, the nearest rail station, then the rest, each grouped by stop (or, with "only
-// my lines", where those lines are now). Without the user's position (no permission, location off,
-// still looking) a way to allow it. Down (at its peek) the tabs give way to one line: the nearest stop and its
-// next bus; a tap on it, or on the chevron, opens the sheet again.
-class _HomeSheet extends StatelessWidget {
+// A home tab open: its title, then the smart card and its list. «Κοντά σου»: the nearest bus stop with my lines,
+// the nearest rail station, then the rest, each grouped by stop (or, with "only my lines", where those lines are
+// now). Without the user's position (no permission, location off, still looking) a way to allow it. Each tab keeps
+// its own scroll: a switch comes back to where that list was. The list ends above the home bar.
+class _HomeSheet extends StatefulWidget {
   const _HomeSheet(
       {required this.me,
       required this.memo,
@@ -1807,9 +1846,7 @@ class _HomeSheet extends StatelessWidget {
       required this.ix,
       required this.stations,
       required this.scroll,
-      required this.extent,
-      required this.peek,
-      required this.onToggle,
+      required this.onFold,
       required this.onLocate});
   final Pt? me;
   final NearMemo memo;
@@ -1817,29 +1854,52 @@ class _HomeSheet extends StatelessWidget {
   final TripIndex? ix;
   final List<Station> stations;
   final ScrollController scroll;
-  final ValueNotifier<double> extent;
-  final double peek;
-  final VoidCallback onToggle;
+  final VoidCallback onFold;
   final VoidCallback onLocate;
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-        valueListenable: homeTab,
-        builder: (context, tab, _) {
-          final groups = _groups(context);
-          final summary = _summary(context, groups);
-          return ListView(controller: scroll, padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), children: [
-            const SheetHandle(),
-            ValueListenableBuilder<double>(
-              valueListenable: extent,
-              builder: (context, e, _) => HomeHeader(tab: tab, collapsed: e <= peek + .03, summary: summary, onToggle: onToggle),
-            ),
-            const SizedBox(height: 8),
-            SmartCard(me: me, ix: ix),
-            ...tab == 0 ? _near(context, groups) : _favs(context),
-          ]);
-        },
-      );
+  State<_HomeSheet> createState() => _HomeSheetState();
+}
+
+class _HomeSheetState extends State<_HomeSheet> {
+  final _offsets = [0.0, 0.0]; // each tab's scroll
+  int _tab = homeTab.value;
+
+  @override
+  void initState() {
+    super.initState();
+    homeTab.addListener(_onTab);
+  }
+
+  @override
+  void dispose() {
+    homeTab.removeListener(_onTab);
+    super.dispose();
+  }
+
+  void _onTab() {
+    final c = widget.scroll;
+    if (c.hasClients) _offsets[_tab] = c.offset;
+    setState(() => _tab = homeTab.value);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && c.hasClients) c.jumpTo(min(_offsets[_tab], c.position.maxScrollExtent));
+    });
+  }
+
+  Pt? get me => widget.me;
+  TripIndex? get ix => widget.ix;
+
+  @override
+  Widget build(BuildContext context) {
+    final groups = _groups(context);
+    return ListView(controller: widget.scroll, padding: const EdgeInsets.fromLTRB(16, 0, 16, _tabsGap + _tabsDp + 24), children: [
+      const SheetHandle(),
+      HomeHeader(tab: _tab, onFold: widget.onFold),
+      const SizedBox(height: 8),
+      SmartCard(me: me, ix: ix),
+      ..._tab == 0 ? _near(context, groups) : _favs(context),
+    ]);
+  }
 
   // The «Κοντά σου» groups; null with "only my lines" or without the user's position.
   List<NearPlace>? _groups(BuildContext context) {
@@ -1847,25 +1907,10 @@ class _HomeSheet extends StatelessWidget {
     final here = me;
     if (d.store.onlyMine || here == null) return null;
     final shown = [
-      for (final s in stations)
+      for (final s in widget.stations)
         if (d.store.city.rail && (s.railId != null ? d.store.showRail : s.lines.every((l) => l.startsWith('T')) ? d.store.showTram : d.store.showMetro)) s,
     ];
-    return homeGroups(memo.places(ix, shown, here), d.store.myLines);
-  }
-
-  // The folded sheet's line: the nearest stop and, for a bus stop, its soonest bus.
-  HomeSummary? _summary(BuildContext context, List<NearPlace>? groups) {
-    final p = groups?.firstOrNull;
-    if (p == null) return null;
-    final live = Deps.of(context).live;
-    final a = p.kind == NearKind.bus ? live.arrivalsNear(p.name, p.lat, p.lon, only: p.lines).firstOrNull : null;
-    return HomeSummary(
-      kind: p.kind,
-      name: p.name,
-      line: a?.line,
-      when: a == null ? null : '${live.isOffline ? '~' : ''}${mins(a.etaS)}',
-      live: !live.isOffline,
-    );
+    return homeGroups(widget.memo.places(ix, shown, here), d.store.myLines);
   }
 
   List<Widget> _near(BuildContext context, List<NearPlace>? groups) {
@@ -1874,7 +1919,7 @@ class _HomeSheet extends StatelessWidget {
     if (d.store.onlyMine) return [const _MyLines()];
     if (groups == null) {
       return [
-        if (!located)
+        if (!widget.located)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 10),
             child: Row(children: [
@@ -1895,7 +1940,7 @@ class _HomeSheet extends StatelessWidget {
               Text(context.l10n.mapLocationPitch,
                   style: TextStyle(fontSize: 13.5, height: 1.35, color: t.muted)),
               const SizedBox(height: 10),
-              FilledButton.icon(onPressed: onLocate, icon: const Icon(Icons.my_location), label: Text(context.l10n.mapUseMyLocation)),
+              FilledButton.icon(onPressed: widget.onLocate, icon: const Icon(Icons.my_location), label: Text(context.l10n.mapUseMyLocation)),
               const SizedBox(height: 4),
               Text(context.l10n.mapOrSearch, style: TextStyle(fontSize: 12.5, color: t.muted)),
             ]),
@@ -1965,77 +2010,31 @@ class _HomeSheet extends StatelessWidget {
   }
 }
 
-/// The folded home sheet's line: the nearest stop, and for a bus stop its soonest bus.
-class HomeSummary {
-  const HomeSummary({required this.kind, required this.name, this.line, this.when, this.live = false});
-  final NearKind kind;
-  final String name;
-  final String? line, when;
-  final bool live;
-}
-
-/// The home sheet's top row. Open: the two tabs, when the arrivals last came (or «offline») and a chevron that folds
-/// the sheet. Folded ([collapsed]): one line with the nearest stop and its next bus ([summary]); a tap on it or on
-/// the chevron opens the sheet again. The two cross-fade; the chevron turns.
+/// The open home sheet's top row: the tab's title, when the arrivals last came (or «offline») and a chevron that folds
+/// the sheet to the home bar.
 class HomeHeader extends StatelessWidget {
-  const HomeHeader({super.key, required this.tab, required this.collapsed, required this.onToggle, this.summary});
+  const HomeHeader({super.key, required this.tab, required this.onFold});
   final int tab;
-  final bool collapsed;
-  final VoidCallback onToggle;
-  final HomeSummary? summary;
+  final VoidCallback onFold;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tones;
     final l = context.l10n;
-    final calm = MediaQuery.disableAnimationsOf(context);
-    const fade = Duration(milliseconds: 180);
-    final s = summary;
-    final Widget body = collapsed
-        ? InkWell(
-            key: const ValueKey('homeSummary'),
-            onTap: onToggle,
-            borderRadius: BorderRadius.circular(Ds.rXs),
-            child: Row(children: [
-              Icon(s == null ? Icons.near_me_outlined : NearPlaceTile.iconOf(s.kind), size: 18, color: t.muted),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(s == null ? l.mapNearYou : titleCase(s.name),
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: t.ink)),
-              ),
-              if (s?.line case final line?) ...[
-                const SizedBox(width: 8),
-                _PillBadge(line: line),
-                if (s?.when case final w?) ...[const SizedBox(width: 6), EtaChip(w, live: s!.live)],
-              ],
-            ]),
-          )
-        : Row(key: const ValueKey('homeTabs'), children: [
-            Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: _Tabs(tab: tab))),
-            const SizedBox(width: 4),
-            const LiveStamp(),
-          ]);
     return SizedBox(
       height: 48,
       child: Row(children: [
         Expanded(
-          child: AnimatedSwitcher(
-            duration: calm ? Duration.zero : fade,
-            switchInCurve: Curves.easeOut,
-            switchOutCurve: Curves.easeIn,
-            layoutBuilder: (current, previous) => Stack(alignment: Alignment.centerLeft, children: [...previous, ?current]),
-            child: body,
-          ),
+          child: Text(tab == 0 ? l.mapNearYou : l.mapFavorites,
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: Ds.titleLg.copyWith(color: t.ink)),
         ),
+        const SizedBox(width: 8),
+        const LiveStamp(),
         IconButton(
           key: const ValueKey('homeCollapseBtn'),
-          tooltip: collapsed ? l.mapSheetExpand : l.mapSheetCollapse,
-          onPressed: onToggle,
-          icon: AnimatedRotation(
-            turns: collapsed ? .5 : 0,
-            duration: calm ? Duration.zero : fade,
-            child: Icon(Icons.keyboard_arrow_down, color: t.muted),
-          ),
+          tooltip: l.mapSheetCollapse,
+          onPressed: onFold,
+          icon: Icon(Icons.keyboard_arrow_down, color: t.muted),
         ),
       ]),
     );
@@ -2082,37 +2081,184 @@ class LiveStamp extends StatelessWidget {
   }
 }
 
-// «Κοντά σου» / «Αγαπημένα» as two text tabs; the open one dark and underlined.
-class _Tabs extends StatelessWidget {
-  const _Tabs({required this.tab});
-  final int tab;
+/// Glass over the map: the map blurred behind (sigma 16) through the surface at 76%, a 1 px ink edge at 20%, and a
+/// soft shadow under it. With animations off (Android "Remove animations", iOS Reduce Motion), also the setting for a
+/// weak phone, plain: the surface opaque and no blur, so the map pans smoothly. [solid]: more opaque (over a sheet).
+class _Glass extends StatelessWidget {
+  const _Glass({required this.child, this.solid = false});
+  final Widget child;
+  final bool solid;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tones;
-    Widget one(int i, String label, {IconData? icon}) {
-      final on = tab == i;
-      final c = on ? t.ink : t.muted;
-      return Semantics(
-        selected: on,
-        button: true,
-        child: InkWell(
-          onTap: () => homeTab.value = i,
-          child: Container(
-            height: 44,
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            margin: const EdgeInsets.only(right: 20),
-            decoration: BoxDecoration(border: Border(bottom: BorderSide(color: on ? t.ink : Colors.transparent, width: 2))),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              if (icon != null) ...[Icon(icon, size: 18, color: c), const SizedBox(width: 4)],
-              Text(label, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: c)),
-            ]),
-          ),
-        ),
-      );
-    }
+    final plain = motionOff(context);
+    const shape = StadiumBorder();
+    final fill = DecoratedBox(
+      decoration: ShapeDecoration(
+        color: plain ? t.surface : t.surface.withValues(alpha: solid ? .88 : .76),
+        shape: shape.copyWith(side: BorderSide(color: t.ink.withValues(alpha: .2))),
+      ),
+      child: child,
+    );
+    return DecoratedBox(
+      decoration: const ShapeDecoration(shape: shape, shadows: [BoxShadow(color: Color(0x33000000), offset: Offset(0, 4), blurRadius: 14)]),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(Ds.rPill),
+        child: plain ? fill : BackdropFilter(filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16), child: fill),
+      ),
+    );
+  }
+}
 
-    return Row(children: [one(0, context.l10n.mapNearYou), one(1, context.l10n.mapFavorites, icon: Icons.star_outline)]);
+/// The home map's floating bar, as iOS Find My: «Κοντά σου» and «Αγαπημένα» in one glass capsule over the map, 12 dp
+/// over the safe area. Folded (only the bar, with a handle) no tab is picked; a tap opens the sheet on a tab and a tap
+/// on the open tab folds it (tapHomeTab). A drag up opens the last tab; a drag down on the open bar folds it.
+class HomeBar extends StatefulWidget {
+  const HomeBar({super.key});
+
+  @override
+  State<HomeBar> createState() => _HomeBarState();
+}
+
+class _HomeBarState extends State<HomeBar> {
+  double _drag = 0;
+
+  void _dragged(DragEndDetails d) {
+    final v = d.primaryVelocity ?? 0;
+    final up = _drag < -24 || v < -300, down = _drag > 24 || v > 300;
+    _drag = 0;
+    if (up && !homeOpen.value) {
+      homeOpen.value = true; // the last tab, «Κοντά σου» the first time
+    } else if (down && homeOpen.value) {
+      homeOpen.value = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tones;
+    final l = context.l10n;
+    final w = min(_tabsW, MediaQuery.sizeOf(context).width - 2 * Ds.gutter);
+    return ListenableBuilder(
+      listenable: Listenable.merge([homeOpen, homeTab]),
+      builder: (context, _) {
+        final open = homeOpen.value;
+        Widget tab(int i, String label, IconData off, IconData on) {
+          final picked = open && homeTab.value == i;
+          final c = picked ? t.accent : t.ink;
+          return Expanded(
+            child: Semantics(
+              key: ValueKey('homeTab|$label'),
+              selected: picked,
+              button: true,
+              excludeSemantics: true,
+              label: label,
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  onTap: () => tapHomeTab(i),
+                  customBorder: const StadiumBorder(),
+                  child: Ink(
+                    decoration: ShapeDecoration(shape: const StadiumBorder(), color: picked ? t.accent.withValues(alpha: .13) : null),
+                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      Icon(picked ? on : off, size: 24, color: c),
+                      const SizedBox(height: 3),
+                      Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: Ds.note.copyWith(color: c)),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
+
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onVerticalDragUpdate: (d) => _drag += d.delta.dy,
+          onVerticalDragEnd: _dragged,
+          child: SizedBox(
+            key: const ValueKey('homeBar'),
+            width: w,
+            height: open ? _tabsOpenDp : _tabsDp,
+            child: _Glass(
+              solid: open,
+              child: Stack(children: [
+                if (!open)
+                  Positioned(
+                    key: const ValueKey('homeBarHandle'),
+                    top: 8,
+                    left: 0,
+                    right: 0,
+                    child: Center(
+                      child: Container(
+                        width: 36,
+                        height: 4,
+                        decoration: BoxDecoration(color: t.muted.withValues(alpha: .56), borderRadius: BorderRadius.circular(2)),
+                      ),
+                    ),
+                  ),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(6, open ? 5 : 15, 6, 5),
+                  child: Row(children: [
+                    tab(0, l.mapNearYou, Icons.near_me_outlined, Icons.near_me),
+                    tab(1, l.mapFavorites, Icons.star_outline, Icons.star),
+                  ]),
+                ),
+              ]),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// The map buttons in one glass capsule (as iOS Find My) under the search field: what the map shows (layers; tinted
+/// with "only my lines") and «πού είμαι» (then the compass). North up joins it only while the map is turned and not
+/// following the compass.
+class MapControls extends StatelessWidget {
+  const MapControls({
+    super.key,
+    required this.layersOn,
+    required this.compass,
+    required this.centred,
+    required this.bearing,
+    required this.onLayers,
+    required this.onLocate,
+    required this.onNorth,
+  });
+  final bool layersOn, compass, centred;
+  final double bearing; // the map's rotation, degrees
+  final VoidCallback onLayers, onLocate, onNorth;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tones;
+    final l = context.l10n;
+    final north = !compass && bearing > 2 && bearing < 358;
+    Widget button(String key, String tip, Widget icon, VoidCallback onTap) => Expanded(
+          child: SizedBox(width: _capW, child: IconButton(key: ValueKey(key), tooltip: tip, onPressed: onTap, icon: icon)),
+        );
+    Widget rule() => Container(width: 30, height: 1, color: t.ink.withValues(alpha: .2));
+    return SizedBox(
+      width: _capW,
+      height: _capDp + (north ? _northDp : 0),
+      child: _Glass(
+        child: Column(children: [
+          button('mapLayersBtn', layersOn ? l.mapLayersMine : l.mapLayers,
+              Icon(layersOn ? Icons.layers : Icons.layers_outlined, color: layersOn ? t.accent : t.ink), onLayers),
+          rule(),
+          button('mapLocateBtn', compass ? l.mapCompassOff : centred ? l.mapCompassOn : l.mapWhereAmI,
+              Icon(compass ? Icons.explore : Icons.my_location, color: t.accent), onLocate),
+          if (north) ...[
+            rule(),
+            button('mapNorthBtn', l.mapNorthUp,
+                Transform.rotate(angle: -bearing * pi / 180, child: const Icon(Icons.navigation, color: Color(0xFFD93025))), onNorth),
+          ],
+        ]),
+      ),
+    );
   }
 }
 

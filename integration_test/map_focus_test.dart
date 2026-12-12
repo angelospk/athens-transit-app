@@ -1,5 +1,5 @@
-// Map-first: the home sheet and a card fold to a thin bar above the navigation bar, a tap on the handle moves them
-// one place on, and the open bus stays open. A bus opened from its line sits in the map above its sheet; a line whose
+// Map-first: home is only the floating bar; a card folds to a thin bar above the navigation bar, a tap on the handle
+// moves it one place on, and the open bus stays open. A bus opened from its line sits in the map above its sheet; a line whose
 // static comes late does not undo the user's own browsing; metro, tram and suburban step aside while a line or a bus
 // is open and come back after, the user's choice untouched.
 import 'dart:async';
@@ -19,6 +19,7 @@ import 'fixtures.g.dart';
 import 'harness.dart';
 
 const _bar = 76.0; // map_screen.dart _barDp: the handle and one row
+final _tabNear = find.byKey(const ValueKey('homeTab|Κοντά σου'));
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -44,26 +45,28 @@ void main() {
         }
       }
 
-      await waitFor(t, find.byKey(const ValueKey('homeCollapseBtn')));
+      await waitFor(t, find.byType(HomeBar));
       final mapH = t.getSize(find.byType(MapLibreMap)).height;
       final map = t.state<MapScreenState>(find.byType(MapScreen));
       final store = Deps.of(t.element(find.byType(MapScreen))).store;
       await until(() => map.visibleRail != null, 'the map drew its layers');
       expect(map.visibleRail, (true, true, true));
 
-      // Home, folded: one thin bar above the navigation bar, the nearest stop's line in it; the handle opens it.
+      // Home, folded: only the floating bar, no sheet; «Κοντά σου» opens the sheet half way, the chevron folds it.
+      expect(find.byKey(const ValueKey('sheetGrip')), findsNothing);
+      await t.tap(_tabNear);
+      await idle(t, const Duration(seconds: 1));
+      expect(sheetH(), closeTo(mapH * .5, 4));
       await t.tap(find.byKey(const ValueKey('homeCollapseBtn')));
       await idle(t, const Duration(seconds: 1));
-      expect(sheetH(), lessThanOrEqualTo(_bar + nav + 2));
-      expect(find.byKey(const ValueKey('homeSummary')), findsOneWidget);
-      await t.tap(find.byKey(const ValueKey('sheetGrip')));
-      await idle(t, const Duration(seconds: 1));
-      expect(sheetH(), closeTo(mapH * .38, 4));
+      expect(find.byKey(const ValueKey('sheetGrip')), findsNothing);
+      expect(find.byKey(const ValueKey('homeBarHandle')), findsOneWidget);
 
       // A line whose static comes late: the user moves the map meanwhile, and the camera stays where they took it.
       await openLine(t, '040');
       await t.tap(find.text('Πειραιάς - Σύνταγμα').first);
       await t.pump(const Duration(milliseconds: 300));
+      expect(find.byType(HomeBar), findsNothing); // a line hides the home bar
       final start = map.controller!.cameraPosition!.target;
       await t.timedDragFrom(Offset(t.view.physicalSize.width / dpr / 2, mapH * .3), const Offset(-120, 40), const Duration(milliseconds: 900));
       await idle(t, const Duration(seconds: 1));
@@ -132,6 +135,9 @@ void main() {
       await t.tap(find.byType(CloseSel));
       await until(() => map.visibleRail == (true, true, true), 'rail came back');
       expect(mapSel.value, isNull);
+      await idle(t, const Duration(seconds: 1));
+      expect(find.byType(HomeBar), findsOneWidget); // folded as before the line
+      expect(find.byKey(const ValueKey('sheetGrip')), findsNothing);
     });
   });
 }

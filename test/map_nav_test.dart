@@ -132,11 +132,12 @@ void main() {
     expect(got, 'state of A');
   });
 
-  test('back on «Αγαπημένα» goes to «Κοντά σου» before it leaves the app', () {
-    homeTab.value = 1;
+  test('back on an open home tab folds the sheet before it leaves the app', () {
+    tapHomeTab(1);
     expect(atHome(), isFalse);
     mapBack();
-    expect(homeTab.value, 0);
+    expect(homeOpen.value, isFalse);
+    expect(homeTab.value, 1); // the last tab, for the next drag up
     expect(atHome(), isTrue);
   });
 }

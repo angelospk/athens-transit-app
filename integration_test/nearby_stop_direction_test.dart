@@ -94,6 +94,7 @@ void main() {
     await startApp(t, net, () async {
       // «Κοντά σου»: the stop card's meta row has the arrow and the compass point, the line under it the direction.
       await waitFor(t, find.text('Κοντά σου'));
+      await t.tap(find.byKey(const ValueKey('homeTab|Κοντά σου'))); // the home bar opens the list
       await waitFor(t, find.byType(WayArrow));
       await beat(t);
       expect(find.textContaining(RegExp(r'στάση λεωφορείων · .*μ\. ΒΑ')), findsWidgets);

@@ -48,6 +48,7 @@ void main() {
     tripDraw.value = null;
     mapSel.value = null;
     homeTab.value = 0;
+    homeOpen.value = false;
   });
 
   group('sheetExtentFor', () {
@@ -65,8 +66,8 @@ void main() {
       expect(sheetExtentFor(const PlaceSel('Πλατεία', (35.33, 25.13))), .5);
     });
 
-    test('the home sheet opens lower: the nearest stop shows, over 60% of the map stays free', () {
-      expect(sheetExtentFor(null), .38);
+    test('a home tab opens the sheet half way, as a line', () {
+      expect(sheetExtentFor(null), .5);
     });
   });
 

@@ -141,8 +141,9 @@ String backLabel() {
   };
 }
 
-/// The phone's back button leaves the app only from here: nothing open on the map, «Κοντά σου», no trip followed.
-bool atHome() => mapSel.value == null && homeTab.value == 0 && activeTrip.value == null;
+/// The phone's back button leaves the app only from here: nothing open on the map, the home sheet folded to its bar,
+/// no trip followed.
+bool atHome() => mapSel.value == null && !homeOpen.value && activeTrip.value == null;
 
 /// The phone's back button, one step at a time: the open menu (it covers the rest), then the search, then the
 /// stop fix, then a followed trip (trip focus mode), then the sheet (see [mapBack]).
@@ -156,7 +157,7 @@ void phoneBack(ScaffoldState? menu) {
 
 void mapBack() {
   if (mapSel.value == null) {
-    homeTab.value = 0; // «Αγαπημένα» goes back to «Κοντά σου» first
+    homeOpen.value = false; // an open home tab folds to the bar first
     return;
   }
   _goingBack = true;
@@ -184,7 +185,19 @@ void mapBack() {
   }
 }
 final followBus = ValueNotifier(false); // the map keeps the open bus in view
-final homeTab = ValueNotifier(0); // the home sheet's tab: 0 «Κοντά σου», 1 «Αγαπημένα»
+final homeTab = ValueNotifier(0); // the home sheet's tab, the last one while folded: 0 «Κοντά σου», 1 «Αγαπημένα»
+final homeOpen = ValueNotifier(false); // the home sheet is open on [homeTab]; folded, only the bar shows on the map
+
+/// A tap on a tab of the home bar: folded, the sheet opens on it; on the open tab it folds; the other tab switches
+/// (the sheet keeps its height).
+void tapHomeTab(int i) {
+  if (homeOpen.value && homeTab.value == i) {
+    homeOpen.value = false;
+    return;
+  }
+  homeTab.value = i;
+  homeOpen.value = true;
+}
 final navKey = GlobalKey<NavigatorState>();
 
 /// The routes of navKey, the map first: a jump to the map keeps the pages over it to reopen them.
@@ -312,5 +325,6 @@ void showFavs() {
   }
   _toMap();
   homeTab.value = 1;
+  homeOpen.value = true;
   openPage(l10n.mapFavorites, const FavsScreen());
 }
