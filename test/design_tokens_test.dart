@@ -179,13 +179,15 @@ void main() {
   });
 
   testWidgets('specimen', (t) async {
-    final fonts = '${Platform.environment['FLUTTER_ROOT'] ?? '${Platform.environment['HOME']}/flutter'}/bin/cache/artifacts/material_fonts';
-    final loader = FontLoader('Roboto');
-    for (final w in ['Regular', 'Medium', 'Bold', 'Black']) {
-      loader.addFont(Future.value(ByteData.sublistView(File('$fonts/Roboto-$w.ttf').readAsBytesSync())));
-    }
-    await loader.load();
-    // The fonts-changed system message schedules a frame; run it now, not at teardown (issue #54).
+    // Let the engine deliver its font-change messages before mounting the specimen.
+    await t.runAsync(() async {
+      final fonts = '${Platform.environment['FLUTTER_ROOT'] ?? '${Platform.environment['HOME']}/flutter'}/bin/cache/artifacts/material_fonts';
+      final loader = FontLoader('Roboto');
+      for (final w in ['Regular', 'Medium', 'Bold', 'Black']) {
+        loader.addFont(Future.value(ByteData.sublistView(File('$fonts/Roboto-$w.ttf').readAsBytesSync())));
+      }
+      await loader.load();
+    });
     await t.pump();
     await t.binding.setSurfaceSize(const Size(390, 520));
     for (final b in Brightness.values) {

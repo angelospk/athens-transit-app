@@ -2,7 +2,6 @@
 // of one line and place on one row, at most 4 such rows before «Περισσότερα», and in a city whose buses send
 // no position a bell that sets a note from the timetable.
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:athens_transit/core/athens_time.dart';
 import 'package:athens_transit/core/city.dart';
@@ -58,6 +57,19 @@ Map<String, dynamic> sched(String id, List<String> deps) => {
       ],
     };
 
+// Keep real file I/O out of the panel's widget tests.
+class _MemoryCache extends DiskCache {
+  final _entries = <String, Object?>{};
+
+  @override
+  Future<Object?> read(String key) async => _entries[key];
+
+  @override
+  Future<void> write(String key, Object? json) async {
+    _entries[key] = json;
+  }
+}
+
 Future<void> pump(WidgetTester t, {required City city, required Map<String, List<String>> runs, Map<String, LineLive> lives = const {}, int? nowS}) async {
   debugLocale = greek;
   SharedPreferences.setMockInitialValues({});
@@ -71,7 +83,7 @@ Future<void> pump(WidgetTester t, {required City city, required Map<String, List
       }
       return http.Response('', 503);
     }),
-    cache: DiskCache(dir: Directory.systemTemp.createTempSync()),
+    cache: _MemoryCache(),
   );
   final ids = {...runs.keys, ...lives.keys}.toList();
   final store = AppStore(prefs, city: city);
@@ -98,10 +110,7 @@ Future<void> pump(WidgetTester t, {required City city, required Map<String, List
       home: Scaffold(body: StopPanel(stop: StopRef(name: b.name, lat: b.lat, lon: b.lon, lines: ids), scroll: ScrollController())),
     ),
   ));
-  for (var k = 0; k < 10; k++) {
-    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30))); // the timetables
-    await t.pump();
-  }
+  await t.pump();
 }
 
 void main() {
