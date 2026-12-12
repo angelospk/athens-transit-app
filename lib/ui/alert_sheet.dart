@@ -6,6 +6,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../background/ios_push.dart' show PushStatus;
 import '../background/service.dart';
 import '../core/athens_time.dart';
 import '../core/eta.dart';
@@ -23,6 +24,21 @@ import 'widgets.dart';
 
 const oneOffS = 90 * 60; // a one-off alert watches for 90 minutes
 const lateAlertMin = 5; // "Πες μου και αν αργεί": a delay of this many minutes
+
+/// The snackbar after a new alert. [push] is iOS's: where the push server stands on the rule after the sync
+/// (null: Android, or nothing to say).
+String alertMessage(AppLocalizations s, {required bool ok, PushStatus? push, required bool weekly, required bool exact, required bool leave, required String line}) =>
+    !ok
+        ? s.commonNoNotificationPermission
+        : push == PushStatus.pending
+            ? s.alertPushPending
+            : push == PushStatus.refused
+                ? s.alertPushRefused
+                : weekly
+                    ? '${s.alertWeeklySet}${exact ? '' : ' ${s.alertWeeklyInexact}'}'
+                    : leave
+                        ? s.alertLeaveSet(line)
+                        : s.alertSet(line);
 
 Future<void> showAlertSheet(BuildContext context, {required StopRef stop, required Arrival arrival, bool leave = false}) async {
   final d = Deps.of(context);
@@ -178,20 +194,14 @@ class _AlertSheetState extends State<AlertSheet> {
     final ok = await AlertService.ensurePermissions(context, weekly: weekly);
     final exact = !weekly || await AlertService.exactAllowed();
     if (!mounted) return;
-    d.store.putRule(_rule(weekly: weekly));
+    final rule = _rule(weekly: weekly);
+    d.store.putRule(rule);
     await AlertService.sync(d.store);
+    final push = ok ? await AlertService.pushStatus(rule.id) : null; // iOS: the server may not have the alert yet
     if (!mounted) return;
-    final s = context.l10n;
+    final msg = alertMessage(context.l10n, ok: ok, push: push, weekly: weekly, exact: exact, leave: leave, line: widget.line);
     Navigator.pop(context);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(ok
-          ? (weekly
-              ? '${s.alertWeeklySet}${exact ? '' : ' ${s.alertWeeklyInexact}'}'
-              : leave
-                  ? s.alertLeaveSet(widget.line)
-                  : s.alertSet(widget.line))
-          : s.commonNoNotificationPermission),
-    ));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
   Future<void> _last() async {

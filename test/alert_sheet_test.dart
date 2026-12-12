@@ -1,11 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:athens_transit/background/ios_push.dart' show PushStatus;
 import 'package:athens_transit/core/models.dart';
 import 'package:athens_transit/data/api.dart';
 import 'package:athens_transit/data/cache.dart';
 import 'package:athens_transit/data/live.dart';
 import 'package:athens_transit/data/store.dart';
+import 'package:athens_transit/l10n/app_localizations.dart';
 import 'package:athens_transit/ui/alert_sheet.dart';
 import 'package:athens_transit/ui/stop_screen.dart';
 import 'package:athens_transit/ui/theme.dart';
@@ -89,4 +91,27 @@ void main() {
       }
     });
   }
+
+  // iOS: the push server may not have the alert yet. The snackbar says so instead of «Θα σε ειδοποιήσουμε».
+  // (The sheet's own flow needs the notification plugins, which a widget test has not, so the text is tested here.)
+  group('the snackbar follows the push status', () {
+    late AppLocalizations el;
+    setUp(() => el = lookupAppLocalizations(const Locale('el')));
+    String msg({PushStatus? push, bool ok = true, bool weekly = false, bool leave = false}) =>
+        alertMessage(el, ok: ok, push: push, weekly: weekly, exact: true, leave: leave, line: '040');
+
+    test('no status (Android) and registered: the usual text', () {
+      expect(msg(), 'Θα σε ειδοποιήσουμε για το 040.');
+      expect(msg(push: PushStatus.registered), 'Θα σε ειδοποιήσουμε για το 040.');
+      expect(msg(push: PushStatus.registered, weekly: true), el.alertWeeklySet);
+      expect(msg(push: PushStatus.registered, leave: true), el.alertLeaveSet('040'));
+    });
+    test('pending and refused say so, also for a weekly alert', () {
+      expect(msg(push: PushStatus.pending), 'Η ειδοποίηση αποθηκεύτηκε, αλλά ο server δεν την επιβεβαίωσε ακόμη. Θα ξαναδοκιμάσω.');
+      expect(msg(push: PushStatus.refused, weekly: true), 'Ο server δεν δέχτηκε την ειδοποίηση. Δοκίμασε ξανά αργότερα.');
+    });
+    test('without the notification permission, that comes first', () {
+      expect(msg(ok: false, push: PushStatus.pending), el.commonNoNotificationPermission);
+    });
+  });
 }

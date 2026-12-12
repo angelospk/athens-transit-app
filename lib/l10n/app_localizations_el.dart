@@ -967,6 +967,14 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
+  String get alertPushPending =>
+      'Η ειδοποίηση αποθηκεύτηκε, αλλά ο server δεν την επιβεβαίωσε ακόμη. Θα ξαναδοκιμάσω.';
+
+  @override
+  String get alertPushRefused =>
+      'Ο server δεν δέχτηκε την ειδοποίηση. Δοκίμασε ξανά αργότερα.';
+
+  @override
   String get alertWalkQuestion => 'Πόσο απέχεις από τη στάση;';
 
   @override

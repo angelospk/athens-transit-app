@@ -1616,6 +1616,18 @@ abstract class AppLocalizations {
   /// **'Θα σε ειδοποιήσουμε για το {line}.'**
   String alertSet(String line);
 
+  /// No description provided for @alertPushPending.
+  ///
+  /// In el, this message translates to:
+  /// **'Η ειδοποίηση αποθηκεύτηκε, αλλά ο server δεν την επιβεβαίωσε ακόμη. Θα ξαναδοκιμάσω.'**
+  String get alertPushPending;
+
+  /// No description provided for @alertPushRefused.
+  ///
+  /// In el, this message translates to:
+  /// **'Ο server δεν δέχτηκε την ειδοποίηση. Δοκίμασε ξανά αργότερα.'**
+  String get alertPushRefused;
+
   /// No description provided for @alertWalkQuestion.
   ///
   /// In el, this message translates to:

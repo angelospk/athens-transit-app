@@ -270,6 +270,8 @@
   "alertWeeklyInexact": "Without permission for exact alarms it may start a few minutes late.",
   "alertLeaveSet": "We’ll tell you when to leave for the {line}.",
   "alertSet": "We’ll notify you about the {line}.",
+  "alertPushPending": "The alert is saved, but the server has not confirmed it yet. I’ll try again.",
+  "alertPushRefused": "The server did not accept the alert. Try again later.",
   "alertWalkQuestion": "How far are you from the stop?",
   "alertWalkExplain": "Your location is used to work out your walk to the stop and when to set off, so you get there in time. Your location stays on your phone.",
   "alertUseMyLocation": "Use my location",
