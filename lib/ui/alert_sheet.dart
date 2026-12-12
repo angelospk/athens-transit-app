@@ -217,6 +217,7 @@ class _AlertSheetState extends State<AlertSheet> {
   }
 
   Future<void> _last() async {
+    if (_saving) return; // an alert is being saved: this sheet closes when it is done
     final messenger = ScaffoldMessenger.of(context);
     final nav = Navigator.of(context);
     final r = await remindLast(context, line: widget.line, st: widget.st, variantId: widget.variantId, i: widget.stopIndex, stopName: widget.stop.name);
