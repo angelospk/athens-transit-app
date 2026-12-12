@@ -14,6 +14,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../core/eta.dart';
+import '../core/map_geo.dart' show isTram;
 import '../core/geo.dart';
 import '../core/leave.dart';
 import '../core/models.dart';
@@ -25,7 +26,7 @@ import '../core/rail.dart' show Suburban;
 import '../core/route_steps.dart';
 import '../core/trip.dart' as tp;
 import '../core/athens_time.dart';
-import '../data/api.dart' as api show Place, mergePlaces;
+import '../data/api.dart' as api show Api, Place, mergePlaces;
 import '../data/live.dart' show nextArrivalsAt;
 import '../data/locate.dart';
 import '../data/store.dart';
@@ -43,14 +44,133 @@ import 'widgets.dart';
 // An end of the trip: its name and the points to walk from or to.
 typedef _End = ({String label, List<Pt> pts});
 
-/// Unix seconds for a planner "leave at" [at] on today's Athens service day (03:00–03:00), or null when that
-/// time has already passed today. 01:00 asked at 23:00 is tonight's; 08:00 asked at 15:00 has passed.
-int? laterAfterS(TimeOfDay at, DateTime nowUtc) {
+/// The next occurrence of a clock time in Athens, or explicitly tomorrow.
+DateTime laterDeparture(TimeOfDay at, DateTime nowUtc, {
+  bool tomorrow = false,
+}) {
   final w = athensWall(nowUtc);
-  var ahead = at.hour * 60 + at.minute - (w.hour * 60 + w.minute);
-  if (ahead < 0 && at.hour < 3 && w.hour >= 3) ahead += 24 * 60;
-  if (ahead < 0) return null;
-  return nowUtc.millisecondsSinceEpoch ~/ 1000 + ahead * 60;
+  if (!tomorrow && at.hour == w.hour && at.minute == w.minute) return nowUtc.toUtc();
+  var wall = DateTime.utc(w.year, w.month, w.day, at.hour, at.minute);
+  if (tomorrow ||
+      wall.isBefore(DateTime.utc(w.year, w.month, w.day, w.hour, w.minute))) {
+    wall = DateTime.utc(w.year, w.month, w.day + 1, at.hour, at.minute);
+  }
+  return athensInstant(wall);
+}
+
+/// Confirming the current minute means Now, so endpoint selection cannot expire it.
+DateTime? departureChoice(TimeOfDay at, DateTime nowUtc, {bool tomorrow = false}) {
+  final w = athensWall(nowUtc);
+  if (!tomorrow && at.hour == w.hour && at.minute == w.minute) return null;
+  return laterDeparture(at, nowUtc, tomorrow: tomorrow);
+}
+
+int laterAfterS(TimeOfDay at, DateTime nowUtc, {bool tomorrow = false}) =>
+    laterDeparture(at, nowUtc, tomorrow: tomorrow).millisecondsSinceEpoch ~/
+    1000;
+
+String _departureLabel(BuildContext context, DateTime departure) {
+  final w = athensWall(departure);
+  final clock =
+      '${w.hour.toString().padLeft(2, '0')}:${w.minute.toString().padLeft(2, '0')}';
+  final now = athensWall(DateTime.now().toUtc());
+  final day = DateTime.utc(w.year, w.month, w.day);
+  final today = DateTime.utc(now.year, now.month, now.day);
+  final label = day == today
+      ? context.l10n.departureToday
+      : day == today.add(const Duration(days: 1))
+      ? context.l10n.departureTomorrow
+      : '${w.day}/${w.month}';
+  return '$label $clock';
+}
+
+// A non-null result distinguishes confirming Now from cancelling the dialog.
+typedef _DepartureChoice = ({DateTime? at});
+
+class _DeparturePicker extends StatefulWidget {
+  const _DeparturePicker({this.initial});
+  final DateTime? initial;
+  @override
+  State<_DeparturePicker> createState() => _DeparturePickerState();
+}
+
+class _DeparturePickerState extends State<_DeparturePicker> {
+  late TimeOfDay _time;
+  bool _tomorrow = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final now = DateTime.now().toUtc();
+    final w = athensWall(widget.initial ?? now);
+    _time = TimeOfDay(hour: w.hour, minute: w.minute);
+    _tomorrow =
+        widget.initial != null && athensDay(widget.initial!) != athensDay(now);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final w = athensWall(DateTime.now().toUtc());
+    final passed = _time.hour * 60 + _time.minute <w.hour * 60 + w.minute;
+    final tomorrow = _tomorrow || passed;
+    return AlertDialog(
+      title: Text(context.l10n.plannerLater),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Wrap(
+            spacing: 8,
+            children: [
+              ChoiceChip(
+                label: Text(context.l10n.departureToday),
+                selected: !tomorrow,
+                onSelected: passed
+                    ? null
+                    : (_) => setState(() => _tomorrow = false),
+              ),
+              ChoiceChip(
+                label: Text(context.l10n.departureTomorrow),
+                selected: tomorrow,
+                onSelected: (_) => setState(() => _tomorrow = true),
+              ),
+            ],
+          ),
+          TextButton.icon(
+            key: const ValueKey('departureTime'),
+            icon: const Icon(Icons.schedule),
+            label: Text(
+              '${_time.hour.toString().padLeft(2, '0')}:${_time.minute.toString().padLeft(2, '0')}',
+              style: const TextStyle(fontSize: 28),
+            ),
+            onPressed: () async {
+              final got = await showTimePicker(
+                context: context,
+                initialTime: _time,
+                builder: (context, child) => MediaQuery(
+                  data: MediaQuery.of(context)
+                      .copyWith(alwaysUse24HourFormat: true),
+                  child: child!,
+                ));
+  if (got != null && mounted) setState(() => _time = got);
+            },
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(context.l10n.commonCancel),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(
+            context,
+            (at: departureChoice(_time, DateTime.now().toUtc(), tomorrow: tomorrow)),
+          ),
+          child: Text(MaterialLocalizations.of(context).okButtonLabel),
+        ),
+      ],
+    );
+  }
 }
 
 class PlannerScreen extends StatefulWidget {
@@ -61,12 +181,12 @@ class PlannerScreen extends StatefulWidget {
 }
 
 // What the planner shows, kept for the page back reopens after a jump to the map (map_sel.dart).
-typedef _Shown = ({_End? from, _End? to, TimeOfDay? at, bool metro});
+typedef _Shown = ({_End? from, _End? to, DateTime? at, bool metro});
 
 class _PlannerScreenState extends State<PlannerScreen> {
   _End? _from, _to;
   bool _locating = false, _metro = true, _failed = false;
-  TimeOfDay? _at; // null: now
+  DateTime? _at; // UTC instant; null: now
   TripIndex? _ix;
   Set<String>? _known;
   List<tp.MetroStation> _stations = [];
@@ -80,7 +200,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
     super.initState();
     planRequest.addListener(_request);
     _tick = Timer.periodic(const Duration(minutes: 1), (_) {
-      if (mounted && _at == null && _timed != null) setState(() {});
+      if (mounted) setState(() {});
     });
   }
 
@@ -179,7 +299,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
     if (!mounted) return;
     setState(() {
       _locating = false;
-      if (p != null) _from = (label: context.l10n.plannerMyLocation, pts: [p]);
+      if (p != null && Deps.of(context).api.city.containsPlace(p)) _from = (label: context.l10n.plannerMyLocation, pts: [p]);
     });
   }
 
@@ -238,12 +358,12 @@ class _PlannerScreenState extends State<PlannerScreen> {
               ChoiceChip(label: Text(context.l10n.plannerNow), selected: _at == null, onSelected: (_) => setState(() => _at = null)),
               ChoiceChip(
                 avatar: const Icon(Icons.schedule, size: 18),
-                label: Text(_at == null ? context.l10n.plannerLater : context.l10n.plannerLeaveAt(_at!.format(context))),
+                label: Text(_at == null ? context.l10n.plannerLater : _departureLabel(context, _at!)),
                 selected: _at != null,
                 onSelected: (_) async {
-                  final w = athensWall(DateTime.now().toUtc());
-                  final got = await showTimePicker(context: context, initialTime: _at ?? TimeOfDay(hour: w.hour, minute: w.minute));
-                  if (got != null && mounted) setState(() => _at = got);
+                  final got = await showDialog<_DepartureChoice>(context: context,
+                    builder: (_) => _DeparturePicker(initial: _at));
+                  if (got != null && mounted) setState(() => _at = got.at);
                 },
               ),
               if (rail) _metroChip(ix, from, to),
@@ -347,14 +467,14 @@ class _PlannerScreenState extends State<PlannerScreen> {
   Future<PlanResponse?>? _timedFor(_End from, _End to) {
     // «Now» asks again every 5 minutes (the trips leave, a failed request gets another go); a set time once.
     final nowS = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final key = (from, to, _at, _at == null ? nowS ~/ 300 : 0);
+    final key = (from, to, _at, _at == null ? nowS ~/ 300 : nowS > _at!.millisecondsSinceEpoch ~/ 1000);
     if (key == _timedKey) return _timed;
     _timedKey = key;
     final seq = ++_planSeq; // a request still waiting for another key stops (also when this one asks nothing)
     int? after;
     if (_at case final at?) {
-      after = laterAfterS(at, DateTime.now().toUtc());
-      if (after == null) return _timed = null;
+      after =at.millisecondsSinceEpoch ~/ 1000;
+      if (after < nowS) return _timed = null;
     }
     // Privacy (staseis.gr/privacy: the exact position never leaves the phone): both ends go as the middle of
     // their ~250 m grid cell (approxPoint, as a saved place), so «my location» is never sent exactly.
@@ -382,9 +502,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
           Padding(
             key: const ValueKey('plannerLaterPassed'),
             padding: const EdgeInsets.fromLTRB(4, 10, 4, 4),
-            child: Text(context.l10n.plannerLaterPassed, style: TextStyle(fontSize: 13, color: t.muted)),
-          ),
-        ...rest(null, const []),
+            child: Text(context.l10n.plannerLaterPassed, style: TextStyle(fontSize: 13, color: t.muted))),
       ]);
     }
     return FutureBuilder<PlanResponse?>(
@@ -737,7 +855,7 @@ class _DirectCardState extends State<_DirectCard> {
               ),
               const SizedBox(height: 6),
               Text(context.l10n.plannerBoard(titleCase(name)), style: const TextStyle(fontSize: 15)),
-              Text(context.l10n.plannerGetOff(titleCase(off.$1)), style: TextStyle(fontSize: 13, color: t.muted)),
+              Text(context.l10n.routeGetOff(titleCase(off.$1)), style: TextStyle(fontSize: 13, color: t.muted)),
               if (widget.live) ...[
                 const SizedBox(height: 6),
                 if (next == null)
@@ -848,6 +966,9 @@ class _PlacePickerState extends State<_PlacePicker> {
   List<api.Place> _remote = []; // Photon's places for the query as typed: cached, or still matching from an earlier one
   Timer? _wait;
   int _asked = 0;
+  api.Api? _api;
+  Pt? _position;
+  bool _offline = false;
   bool _searching = false; // Photon's answer for the query as typed still on the way
 
   @override
@@ -862,17 +983,66 @@ class _PlacePickerState extends State<_PlacePicker> {
     }
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final net = Deps.of(context).api;
+    if (identical(_api, net)) return;
+    _api = net;
+    _asked++;
+    _wait?.cancel();
+    _position = null;
+    _offline = false;
+    _searching = false;
+    _remote = [];
+    _osm = [];
+    _hits = [];
+    _c.clear();
+    _all = [
+      for (final p in _all)
+        if (p.pts.any(net.city.containsPlace)) p,
+    ];
+    knownPosition().then((p) {
+      if (mounted &&
+          identical(_api, net) &&
+          p != null &&
+          net.city.containsPlace(p)) {
+        setState(() => _position = p);
+      }
+    });
+  }
+
+  tp.MetroStation? get _nearestMetro {
+    final p = _position;
+    if (p == null || _c.text.trim().isNotEmpty) return null;
+    final city = Deps.of(context).api.city;
+    final stations =
+        widget.stations
+            .where(
+              (s) =>
+                  s.lines.any((l) => !isTram(l)) &&
+                  city.containsPlace((s.lat, s.lon)),
+            )
+            .toList()
+          ..sort(
+            (a, b) =>
+                distM(p, (a.lat, a.lon)).compareTo(distM(p, (b.lat, b.lon))),
+          );
+    return stations.firstOrNull;
+  }
+
   // The gazetteer's places and Photon's, without a place the network's own rows already have nearby by name
   // (< 400 m: the suburban station Κορωπί and the town 2.5 km away stay two distinct destinations).
   List<api.Place> _merged(String q) {
     bool fresh(api.Place p) {
+      if (!Deps.of(context).api.city.containsPlace((p.lat, p.lon))) return false;
       final name = fold(p.name);
       for (final h in _hits) {
         if (fold(h.label) == name && h.pts.any((pt) => distM(pt, (p.lat, p.lon)) < 400)) return false;
       }
       return true;
     }
-    return api.mergePlaces(searchLocalPlaces(Deps.of(context).api.city.id, q, max: 4).where(fresh).toList(), _remote.where(fresh).toList(), max: 5);
+    return api.mergePlaces(searchLocalPlaces(Deps.of(context).api.city.id, q, max: 20).where(fresh).toList(), _remote.where(fresh).toList(), max: 5);
   }
 
   @override
@@ -895,21 +1065,25 @@ class _PlacePickerState extends State<_PlacePicker> {
           : net.cachedPlaces(query) ?? [for (final p in _remote) if (nameMatches(p.name, query) || nameMatches(p.detail, query)) p];
       _osm = query.length < 2 ? [] : _merged(query);
       _searching = query.length >= 2;
+      _offline = false;
     });
     if (query.length >= 2) {
       _wait = Timer(const Duration(milliseconds: 150), () async {
         try {
           final got = await net.places(query);
-          if (mounted && n == _asked) {
+          if (mounted && n == _asked && identical(_api, net)) {
             setState(() {
               _remote = got;
               _osm = _merged(query);
               _searching = false;
+              _offline = false;
             });
           }
         } catch (_) {
           // Offline: the network's own places and the gazetteer still work; nothing more is coming.
-          if (mounted && n == _asked) setState(() => _searching = false);
+          if (mounted && n == _asked && identical(_api, net)) {
+            setState(() { _searching = false; _offline = true; });
+          }
         }
       });
     }
@@ -932,11 +1106,12 @@ class _PlacePickerState extends State<_PlacePicker> {
                 onChanged: _search,
                 decoration: InputDecoration(
                   prefixIcon: const Icon(Icons.search),
-                  hintText: widget.home
-                      ? context.l10n.plannerPlaceHint(widget.name == homeName ? context.l10n.commonHome : widget.name == workName ? context.l10n.commonWork : widget.name)
+                  hintText:
+                      "${widget.home
+                          ? context.l10n.plannerPlaceHint(widget.name == homeName ? context.l10n.commonHome : widget.name == workName ? context.l10n.commonWork : widget.name)
                       : widget.from
                           ? context.l10n.plannerFromHint
-                          : context.l10n.plannerToHint,
+                          : context.l10n.plannerToHint} · ${Deps.of(context).api.city.localName}",
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(28)),
                 ),
               ),
@@ -956,13 +1131,28 @@ class _PlacePickerState extends State<_PlacePicker> {
                     onTap: () async {
                       final p = await myPosition();
                       if (!context.mounted) return;
-                      if (p == null) {
+                      if (p == null || !Deps.of(context).api.city.containsPlace(p)) {
                         ScaffoldMessenger.of(context)
                             .showSnackBar(SnackBar(content: Text(context.l10n.plannerNoLocation)));
                         return;
                       }
                       Navigator.pop(context, widget.home ? (label: _nearMe, pts: [approxPoint(p)]) : (label: context.l10n.plannerMyLocation, pts: [p]));
                     },
+                  ),
+                  if (_nearestMetro case final station?)
+                    ListTile(
+                      key: const ValueKey('nearestMetro'),
+                      leading: const Icon(Icons.subway_outlined),
+                      title: Text(titleCase(station.name)),
+                      subtitle: Text(
+                        context.l10n.nearestMetroSuggestion(
+                          distM(_position!, (station.lat, station.lon)).round(),
+                        ),
+                      ),
+                      onTap: () => Navigator.pop(context, (
+                        label: titleCase(station.name),
+                        pts: [(station.lat, station.lon)],
+                      )),
                   ),
                   for (final p in _hits)
                     ListTile(
@@ -994,10 +1184,15 @@ class _PlacePickerState extends State<_PlacePicker> {
                       ),
                       onTap: () => Navigator.pop(context, (label: p.name, pts: [(p.lat, p.lon)])),
                     ),
+                  if (_offline)
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Text(context.l10n.searchLocalOffline, style: TextStyle(color: t.muted)),
+                    ),
                   if (_c.text.trim().length >= 2 && _hits.isEmpty && _osm.isEmpty)
                     Padding(
                       padding: const EdgeInsets.all(16),
-                      child: Text(_searching ? context.l10n.commonSearching : context.l10n.plannerPlaceNotFound,
+                      child: Text(_searching ? context.l10n.commonSearching : '${Deps.of(context).api.city.localName} · ${context.l10n.plannerPlaceNotFound}',
                           key: const ValueKey('plannerPickerEmpty'), style: TextStyle(color: t.muted)),
                     ),
                 ],

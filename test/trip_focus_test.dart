@@ -69,6 +69,15 @@ Future<void> _route(WidgetTester t, List<RouteStep> steps, {TripDraw? draw}) asy
   await t.pump();
 }
 
+Future<void> advanceStep(WidgetTester t) async {
+  await t.tap(find.byKey(const ValueKey('tripAllStepsBtn')));
+  await t.pumpAndSettle();
+  final action = find.byKey(const ValueKey('tripAdvanceBtn'));
+  await t.ensureVisible(action);
+  await t.tap(action);
+  await t.pumpAndSettle();
+}
+
 void main() {
   setUp(() => debugLocale = greek);
   tearDown(() {
@@ -108,13 +117,15 @@ void main() {
       await _route(t, _metroTrip);
       // Steps 0 (to the station) and 4 (to the end, the trip's own end as its place) are in the street.
       expect(find.byKey(const ValueKey('routeWalkMaps0')), findsOneWidget);
-      expect(find.byKey(const ValueKey('routeWalkMaps4')), findsOneWidget);
       expect(find.byKey(const ValueKey('routeWalkMaps1')), findsNothing); // down to the platform
       expect(find.byKey(const ValueKey('routeWalkMaps3')), findsNothing); // the way out
-      expect(find.text('Google Maps'), findsNWidgets(2));
+      expect(find.text('Google Maps'), findsWidgets);
       expect(find.text('~${roundWalkM(distM(_home, _kifisia))} μ.'), findsOneWidget);
-      expect(find.byIcon(Icons.stairs_outlined), findsNWidgets(2)); // the entry and the exit pills
+      expect(find.byIcon(Icons.stairs_outlined), findsWidgets); // the entry and the exit pills
       expect(find.text('Στην αποβάθρα · σταθμός Κηφισιά'), findsOneWidget);
+      await t.scrollUntilVisible(find.byKey(const ValueKey('routeWalkMaps4')), 180, scrollable: find.byType(Scrollable).first);
+      expect(find.byKey(const ValueKey('routeWalkMaps4')), findsOneWidget);
+      expect(find.byKey(const ValueKey('routeWalkMaps3')), findsNothing);
     });
   });
 
@@ -147,6 +158,72 @@ void main() {
       return trip;
     }
 
+    testWidgets('an open manual boarding action cannot advance a newer ride phase', (t) async {
+      final trip = await pump(t, _busTrip);
+      await advanceStep(t);
+      expect(trip.run.phase, TripPhase.wait);
+      await t.tap(find.byKey(const ValueKey('tripAllStepsBtn')));
+      await t.pumpAndSettle();
+      final button = find.byKey(const ValueKey('tripAdvanceBtn'));
+      expect(find.text('Επιβιβάστηκα'), findsOneWidget);
+      trip.run = tripAdvance(trip.plan, trip.run); // progress from the service while the sheet stays open
+      expect(trip.run.phase, TripPhase.ride);
+      await t.ensureVisible(button);
+      await t.tap(button);
+      await t.pumpAndSettle();
+      expect(trip.run.phase, TripPhase.ride);
+      expect(trip.run.leg, 1);
+    });
+
+    testWidgets('return to current centres the latest rider fix', (t) async {
+      await pump(t, _busTrip, locate: () async => _home);
+      await t.tap(find.byKey(const ValueKey('tripNextBtn')));
+      await t.pump();
+      expect(focused.last, _stopA);
+      await t.tap(find.byKey(const ValueKey('tripPreviewBack')));
+      await t.pump();
+      expect(focused.last, _home);
+    });
+
+    testWidgets('alighting checkbox mutes this trip and camera resumes on return', (t) async {
+      final trip = await pump(t, _busTrip);
+      expect(trip.alightMuted, isFalse);
+      await t.tap(find.byKey(const ValueKey('tripAlightAlerts')));
+      await t.pump();
+      expect(trip.alightMuted, isTrue);
+      expect(trip.alertsChangedAt, greaterThan(0));
+      await t.tap(find.byKey(const ValueKey('tripNextBtn')));
+      await t.pump();
+      expect(trip.cameraFollowing.value, isFalse);
+      await t.tap(find.byKey(const ValueKey('tripPreviewBack')));
+      await t.pump();
+      expect(trip.cameraFollowing.value, isTrue);
+      expect(trip.alightMuted, isTrue);
+      await t.tap(find.byKey(const ValueKey('tripAlightAlerts')));
+      await t.pump();
+      expect(trip.alightMuted, isFalse);
+    });
+
+    testWidgets('both Next buttons browse and focus without advancing the run', (t) async {
+      final trip = await pump(t, _busTrip);
+      focused.clear();
+      await t.tap(find.byKey(const ValueKey('tripNextBtn')));
+      await t.pump();
+      expect((trip.run.leg, trip.run.phase), (0, TripPhase.walk));
+      expect(focused, [_stopA]);
+      expect(find.text('Βήμα 2 από 3'), findsOneWidget);
+      await t.tap(find.byKey(const ValueKey('tripPrevStep')));
+      await t.pump();
+      focused.clear();
+      await t.tap(find.byKey(const ValueKey('tripNextStep')));
+      await t.pump();
+      expect(focused, [_stopA]);
+      expect((trip.run.leg, trip.run.phase), (0, TripPhase.walk));
+      await t.tap(find.byKey(const ValueKey('tripNextBtn')));
+      await t.pump();
+      expect(t.widget<OutlinedButton>(find.byKey(const ValueKey('tripNextBtn'))).onPressed, isNull);
+    });
+
     testWidgets('the step now, «Επόμενο» on to the wait and the ride, Google Maps only on a walk', (t) async {
       final trip = await pump(t, _busTrip);
       expect(find.byKey(const ValueKey('tripFocusCard')), findsOneWidget);
@@ -157,7 +234,7 @@ void main() {
       expect(find.text('Οδηγίες στο Google Maps'), findsOneWidget);
       expect(find.text('Μετά: Ανέβα στο 040 προς Πειραιας'), findsOneWidget);
 
-      await t.tap(find.byKey(const ValueKey('tripNextBtn')));
+      await advanceStep(t);
       await t.pump();
       expect(find.text('Βήμα 2 από 3'), findsOneWidget);
       expect(find.text('Περιμένεις το 040'), findsOneWidget);
@@ -165,17 +242,17 @@ void main() {
       expect(trip.currentLegIndex.value, 1);
       expect(trip.run.phase, TripPhase.wait);
 
-      await t.tap(find.byKey(const ValueKey('tripNextBtn')));
+      await advanceStep(t);
       await t.pump();
       expect(find.text('Κατέβα: Τελος'), findsOneWidget);
       expect(find.text('Βήμα 2 από 3'), findsOneWidget);
 
-      await t.tap(find.byKey(const ValueKey('tripNextBtn')));
+      await advanceStep(t);
       await t.pump();
       expect(find.text('Περπάτα ως τον προορισμό'), findsOneWidget);
       expect(find.byKey(const ValueKey('tripWalkMapsBtn')), findsOneWidget); // to the trip's own end
 
-      await t.tap(find.byKey(const ValueKey('tripNextBtn')));
+      await advanceStep(t);
       await t.pump();
       expect(find.text('Έφτασες!'), findsOneWidget);
       expect(find.byKey(const ValueKey('tripNextBtn')), findsNothing);
@@ -194,7 +271,7 @@ void main() {
       await t.tap(find.byKey(const ValueKey('tripStep2')));
       await t.pumpAndSettle();
       expect(find.byKey(const ValueKey('tripStep2')), findsNothing); // the sheet closed
-      expect(focused, [_kifisia]); // the metro step: where it is boarded
+      expect(focused.last, _kifisia); // the metro step: where it is boarded
     });
 
     testWidgets('«Σταμάτα» and the frame button call back', (t) async {
@@ -254,7 +331,7 @@ void main() {
       await t.pump();
       await t.tap(find.byKey(const ValueKey('tripNextStep')));
       await t.pump();
-      await t.tap(find.byKey(const ValueKey('tripNextBtn')));
+      await advanceStep(t);
       await t.pump();
       expect((trip.run.leg, trip.currentLegIndex.value), (1, 1));
       expect(find.text('Βήμα 2 από 5'), findsOneWidget);

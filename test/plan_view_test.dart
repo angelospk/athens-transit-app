@@ -121,6 +121,8 @@ void main() {
     expect(find.byKey(const ValueKey('bar-1')), findsOneWidget);
     expect(find.text('Φύγε ${planClock(1000)}'), findsOneWidget);
     expect(find.text('αλλαγή Ομόνοια άνετα'), findsOneWidget);
+    expect(find.text('Κατέβα: Ομόνοια'), findsOneWidget);
+    expect(find.text('Κατέβα: Σύνταγμα'), findsOneWidget);
     expect(find.text('Πάτα μια μπάρα για να διαλέξεις.'), findsOneWidget);
 
     await t.tap(find.byKey(const ValueKey('bar-1')));

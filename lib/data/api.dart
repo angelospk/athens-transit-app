@@ -202,6 +202,14 @@ class Api {
     return f;
   }
 
+  /// The exact code on a stop sign, from the public Stop. Internal GTFS ids are not codes.
+  Future<String?> publicStopCode(String id) => _once('stopCode_$id', () async {
+    final ownId = id.contains(':') ? id : '${city.ns}:$id';
+    final j = await _static('stop_code_$id', '${city.api}/v2/stops/${Uri.encodeComponent(ownId)}');
+    final code = (j as Map)['stop']?['code'];
+    return code is String && code.isNotEmpty ? code : null;
+  });
+
   Future<List<LineInfo>> lines() => _once('lines', () => _static('lines', '${city.static}/lines.json').then(parseLines));
 
   // A new day every day: the network first (each time the screen opens), the disk copy only without one.
@@ -456,6 +464,7 @@ class Api {
       if (name.isEmpty) continue;
       final detail = [if (street != name) street, p['locality'] ?? p['district'] ?? p['city']].whereType<String>().where((x) => x.isNotEmpty).join(', ');
       final at = ((c[1] as num).toDouble(), (c[0] as num).toDouble());
+      if (!city.containsPlace(at)) continue;
       // OSM often has one place twice (node and way); two shops of a chain are further apart.
       if (out.any((o) => o.name == name && o.detail == detail && distM((o.lat, o.lon), at) < 50)) continue;
       out.add((name: name, detail: detail, lat: at.$1, lon: at.$2));

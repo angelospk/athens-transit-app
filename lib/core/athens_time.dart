@@ -31,3 +31,13 @@ String gtfsClock(String hm) {
   if (h == null) return hm;
   return '${(h % 24).toString().padLeft(2, '0')}:${p[1]}';
 }
+
+/// Convert an Athens wall-clock minute to UTC. On the repeated autumn hour use
+/// its first occurrence; a missing spring minute moves forward to the next hour.
+DateTime athensInstant(DateTime wall) {
+  for (final offset in [3, 2]) {
+    final utc = wall.subtract(Duration(hours: offset));
+    if (athensWall(utc) == wall) return utc;
+  }
+  return wall.subtract(const Duration(hours: 2));
+}

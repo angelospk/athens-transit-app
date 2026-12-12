@@ -4042,7 +4042,7 @@
   "@tripPreviewBack": {
     "description": "Trip focus: the card shows another step than the current one; a tap goes back to the current step"
   },
-  "plannerLaterPassed": "Η ώρα πέρασε. Διάλεξε μια επόμενη ώρα για σήμερα.",
+  "plannerLaterPassed": "Η ώρα πέρασε. Διάλεξε νέα ώρα.",
   "@plannerLaterPassed": {
     "description": "Planner: shown when the user picks a 'Leave at' time that already passed on today's Athens service day"
   },
@@ -4076,5 +4076,90 @@
         "type": "String"
       }
     }
-  }
+  },
+  "departureToday": "Σήμερα",
+  "departureTomorrow": "Αύριο",
+  "placeSaveAction": "Αποθήκευση μέρους",
+  "placeSaveOther": "Άλλο όνομα",
+  "placeSavedAs": "Αποθηκεύτηκε ως {name}",
+  "@placeSavedAs": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "placeReplaceQuestion": "Αντικατάσταση του μέρους «{name}»;",
+  "@placeReplaceQuestion": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "placeReplaceAction": "Αντικατάσταση",
+  "placeSaveFailed": "Η αποθήκευση απέτυχε",
+  "nearestMetroSuggestion": "Πλησιέστερο μετρό · {metres} μ.",
+  "@nearestMetroSuggestion": {
+    "placeholders": {
+      "metres": {
+        "type": "int"
+      }
+    }
+  },
+  "mapTracks": "Γραμμές στον χάρτη",
+  "mapTracksHint": "Μετρό, τραμ και Προαστιακός",
+  "stopArrivalsSchedule": "Πρόγραμμα",
+  "stopArrivalsLoading": "Φόρτωση αφίξεων…",
+  "stopArrivalsUnknown": "Δεν υπάρχουν στοιχεία αφίξεων",
+  "stopArrivalsEmpty": "Δεν υπάρχουν επόμενες αφίξεις",
+  "stopArrivalsCode": "Κωδ. {code}",
+  "widgetStopPick": "Στάση widget · {name}",
+  "widgetStopAdd": "Προσθήκη στην αρχική οθόνη",
+  "widgetStopEmpty": "Πρόσθεσε μια στάση στα Αγαπημένα",
+  "@stopArrivalsCode": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "@widgetStopPick": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tripBoarded": "Επιβιβάστηκα",
+  "tripAlighted": "Κατέβηκα",
+  "tripReached": "Έφτασα",
+  "tripAlightAlerts": "Ειδοποιήσεις αποβίβασης",
+  "tripAlightNext": "Επόμενη στάση: {stop}",
+  "@tripAlightNext": {
+    "placeholders": {
+      "stop": {
+        "type": "String"
+      }
+    }
+  },
+  "tripAlightNow": "Κατέβα τώρα: {stop}",
+  "@tripAlightNow": {
+    "placeholders": {
+      "stop": {
+        "type": "String"
+      }
+    }
+  },
+  "tripAlightPrepare": "Ετοιμάσου να κατέβεις",
+  "tripAlightScheduled": "Πλησιάζει η αποβίβαση",
+  "tripAlightTimetable": "Πρόγραμμα {time}",
+  "@tripAlightTimetable": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "searchLocalOffline": "Χωρίς σύνδεση · Τοπικά αποτελέσματα"
 }

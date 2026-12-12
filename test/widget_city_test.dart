@@ -1,5 +1,5 @@
-// The home-screen widget «Η στάση μου» in every city: it shows the first saved stop of the open city, and a city
-// without stops does not take away the stop another city put there.
+// The home-screen widget shows the selected saved stop in the current city.
+// Switching to a city without favourites clears the previous city.
 import 'dart:io';
 
 import 'package:athens_transit/background/widget.dart';
@@ -69,14 +69,14 @@ void main() {
     expect(updates, greaterThan(0));
   });
 
-  test('a city without stops leaves the stop of another city on the widget', () async {
+  test('a city without stops clears another city from the widget', () async {
     final (ath, athLive) = await open(City.athens, favs: [athensStop]);
     await pushWidget(ath, athLive, force: true);
     expect(saved['w_city'], 'athens');
     final (pat, patLive) = await open(City.patras);
     await pushWidget(pat, patLive, force: true);
-    expect(saved['w_city'], 'athens');
-    expect(saved['w_title'], isNotNull);
+    expect(saved['w_city'], isNull);
+    expect(saved['w_title'], isNull);
   });
 
   test('the city that owns the widget\'s stop clears it when its last stop goes', () async {
@@ -91,19 +91,20 @@ void main() {
 
   const dramaStop = FavStop(name: 'ΠΛΑΤΕΙΑ ΕΛΕΥΘΕΡΙΑΣ', lat: 41.147, lon: 24.143, lines: ['1']);
 
-  test('a timetable-only city never pushes the stop widget: it could not show an arrival', () async {
+  test('a timetable-only city replaces the widget with its own stop', () async {
     final (dra, live) = await open(City.drama, favs: [dramaStop]);
     await pushWidget(dra, live, force: true);
-    expect(saved, isEmpty);
-    expect(updates, 0);
+    expect(saved['w_city'], 'drama');
+    expect(saved['w_title'], isNotNull);
+    expect(updates, greaterThan(0));
   });
 
-  test('a timetable-only city leaves the stop of another city on the widget', () async {
+  test('switching to a timetable-only city replaces another city', () async {
     final (ath, athLive) = await open(City.athens, favs: [athensStop]);
     await pushWidget(ath, athLive, force: true);
-    final before = {...saved};
     final (dra, draLive) = await open(City.drama, favs: [dramaStop]);
     await pushWidget(dra, draLive, force: true);
-    expect(saved, before);
+    expect(saved['w_city'], 'drama');
+    expect(saved['w_title'].toString().toUpperCase(), contains('ΕΛΕΥΘΕΡΙΑΣ'));
   });
 }

@@ -13,6 +13,9 @@ import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetLaunchIntent
 import es.antonborri.home_widget.HomeWidgetProvider
 import org.json.JSONArray
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 // "Η στάση μου": the app saves each line's next arrivals as clock times (Unix s); every redraw (the
 // app's scheduled updates, once a minute for half an hour) turns them into minutes from now, so the
@@ -59,7 +62,8 @@ class StopWidgetProvider : HomeWidgetProvider() {
             if (shown == maxRows) break
             val r = rows.getJSONObject(i)
             val times = r.getJSONArray("at")
-            val left = (0 until times.length()).map { times.getLong(it) - now }.filter { it > -60 }
+            val scheduled = r.optBoolean("scheduled")
+            val left = (0 until times.length()).map { times.getLong(it) - now }.filter { if (scheduled) it >= 0 else it > -60 }
             if (left.isEmpty()) continue
             v.setViewVisibility(ROW[shown], View.VISIBLE)
             v.setTextViewText(LINE[shown], r.getString("line"))
@@ -69,8 +73,10 @@ class StopWidgetProvider : HomeWidgetProvider() {
             else v.setInt(LINE[shown], "setBackgroundColor", bg)
             // The destination, the next bus big, the one after small: «→ Πειραιάς  2′ · 14′».
             v.setTextViewText(NOTE[shown], r.optString("note"))
-            v.setTextViewText(ETA[shown], fmt(left[0]))
-            v.setTextViewText(NEXT[shown], if (left.size > 1) "· ${fmt(left[1])}" else "")
+            val clock = { seconds: Long -> DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.of("Europe/Athens")).format(Instant.ofEpochSecond(now + seconds)) }
+            v.setTextViewText(ETA[shown], if (scheduled) clock(left[0]) else fmt(left[0]))
+            v.setTextColor(ETA[shown], context.getColor(if (scheduled) R.color.widget_muted else R.color.widget_ink))
+            v.setTextViewText(NEXT[shown], if (left.size > 1) "· ${if (scheduled) clock(left[1]) else fmt(left[1])}" else "")
             // «αργεί 7′» of the first bus (the app's words, saved with the row), only while that bus is still on the list
             // and the size has room for it.
             val words = r.optString("delay")

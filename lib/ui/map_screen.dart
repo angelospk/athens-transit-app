@@ -19,7 +19,6 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/board.dart';
 import '../core/city.dart' show cityInName, inAnyCity, nearestCity;
 import '../core/directions.dart';
-import '../core/eta.dart';
 import '../core/geo.dart';
 import '../core/home_sheet.dart';
 import '../core/live_quality.dart';
@@ -52,6 +51,8 @@ import 'muni_panel.dart';
 import 'search.dart';
 import 'station_panel.dart';
 import 'stop_screen.dart';
+import 'stop_arrival_summary.dart';
+import 'menu.dart' show WidgetsScreen, savePlaceAt;
 import 'stopfix_bar.dart';
 import 'theme.dart';
 import 'trip_focus.dart' show ActiveTrip, TripFocusOverlay;
@@ -232,7 +233,9 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   @visibleForTesting
   MapLibreMapController? get controller => _map;
   @visibleForTesting
-  (bool, bool, bool)? get visibleRail => _rail;
+  (bool, bool, bool)? get visibleRail => _rail == null ? null : (_rail!.$1, _rail!.$2, _rail!.$3);
+  @visibleForTesting
+  bool get visibleTracks => _rail?.$4 ?? false;
   @visibleForTesting
   Pt? shownBus(String line, String id) => _motion.shown('$line|$id');
 
@@ -283,7 +286,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   Map<String, Set<String>?> _drawnOnly = {};
   Map<String, ({String text, QualityLevel level})> _haloTips = {};
   Pt? _followedAt; // where "follow" last centred the bus
-  (bool, bool, bool)? _rail; // metro, tram and suburban rail visibility applied to the map
+  (bool, bool, bool, bool)? _rail; // metro, tram and suburban rail visibility applied to the map
   Map<String, dynamic>? _metroJson; // metro.json: a tapped station is found by its index
   double _h = 700; // the map's height: the sheet's sizes are fractions of it
   double _top = 120; // the search bar's foot, logical px from the map's top: framed points stay below it
@@ -424,6 +427,16 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
 
   // The next step: the bus shown is the next one to ride.
   void _onLeg() => _draw();
+
+  void _focusTripPoint(Pt p) {
+    final m = _map;
+    if (m == null) return;
+    // Put the rider in the open band between the guidance card and the controls.
+    final top = min(360.0, _h * .5), bottom = min(110.0, _h * .2);
+    final y = (top + _h - bottom) / 2;
+    final c = centreFor(p, 16, m.cameraPosition?.bearing ?? 0, Offset(0, y - _h / 2));
+    m.animateCamera(CameraUpdate.newLatLngZoom(LatLng(c.$1, c.$2), 16));
+  }
 
   void _fitTripFocus(ActiveTrip trip) {
     final pts = trip.draw?.points ?? const <Pt>[];
@@ -688,18 +701,22 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     _routesGen++;
     _rail = null;
     _stopsShown = null; // a new style shows its stops: trip focus mode hides them again
+    if (!mounted) return;
+    final showTracks = Deps.of(context).store.showTracks;
     await add('metro', () => m.addGeoJsonSource('metro', _empty));
     for (final tram in [false, true]) {
       final k = tram ? 'tram' : 'metro';
       await add('$k-track', () => m.addLineLayer('metro', '$k-track',
           const LineLayerProperties(lineColor: ['get', 'color'], lineWidth: ['interpolate', ['linear'], ['zoom'], 10, 2, 14, 4, 17, 6], lineOpacity: .85, lineJoin: 'round', lineCap: 'round'),
           filter: ['all', ['==', ['geometry-type'], 'LineString'], ['==', ['get', 'tram'], tram]], enableInteraction: false));
+      await m.setLayerVisibility('$k-track', showTracks);
     }
     // Suburban rail (Προαστιακός): its lines dashed, under the buses; stations tappable.
     await add('rail', () => m.addGeoJsonSource('rail', _empty));
     await add('rail-track', () => m.addLineLayer('rail', 'rail-track',
         const LineLayerProperties(lineColor: ['get', 'color'], lineWidth: ['interpolate', ['linear'], ['zoom'], 9, 1.5, 14, 3.5], lineDasharray: [2, 1.2], lineOpacity: .9),
         filter: ['==', ['geometry-type'], 'LineString'], enableInteraction: false));
+    await m.setLayerVisibility('rail-track', showTracks);
     await add('stops', () => m.addGeoJsonSource('stops', _empty));
     await add('stop-dot', () => m.addCircleLayer('stops', 'stop-dot',
         CircleLayerProperties(
@@ -1230,16 +1247,17 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     }
     // Metro, tram and rail: Athens only, and not while a bus or a line is open (railLayers); the store keeps the choice.
     final rail = railLayers(sel, city: store.city.rail, metro: store.showMetro, tram: store.showTram, rail: store.showRail);
-    if (rail != _rail) {
-      _rail = rail;
+    final tracks = store.showTracks;
+    if ((rail.$1, rail.$2, rail.$3, tracks) != _rail) {
+      _rail = (rail.$1, rail.$2, rail.$3, tracks);
       for (final id in ['rail-track', 'rail-station', 'rail-name']) {
-        await m.setLayerVisibility(id, rail.$3);
+        await m.setLayerVisibility(id, rail.$3 && (id != 'rail-track' || tracks));
       }
       for (final id in ['metro-track', 'metro-station', 'metro-name']) {
-        await m.setLayerVisibility(id, rail.$1);
+        await m.setLayerVisibility(id, rail.$1 && (id != 'metro-track' || tracks));
       }
       for (final id in ['tram-track', 'tram-station', 'tram-name']) {
-        await m.setLayerVisibility(id, rail.$2);
+        await m.setLayerVisibility(id, rail.$2 && (id != 'tram-track' || tracks));
       }
     }
   }
@@ -1462,6 +1480,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
               child: Listener(
                 onPointerMove: (_) {
                   followBus.value = false;
+                  activeTrip.value?.cameraFollowing.value = false;
                   _centred = false;
                   if (mapSel.value case final LineSel line) _browsed = line;
                 },
@@ -1692,7 +1711,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                   child: TripFocusOverlay(
                     key: ObjectKey(trip),
                     trip: trip,
-                    onFocusPoint: (p) => _map?.animateCamera(CameraUpdate.newLatLngZoom(LatLng(p.$1, p.$2), 16)),
+                    onFocusPoint: _focusTripPoint,
                     onFitTrip: () => _fitTripFocus(trip),
                     onStop: stopTripFocus,
                   ),
@@ -1768,6 +1787,14 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                     FilterChip(avatar: const Icon(Icons.train_outlined, size: 18), label: Text(context.l10n.commonSuburban), selected: store.showRail, onSelected: (v) => store.setRail(rail: v)),
                   ]),
                   const SizedBox(height: 12),
+                  if (store.city.rail) SwitchListTile(
+                    key: const ValueKey('mapTracksSwitch'),
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(context.l10n.mapTracks),
+                    subtitle: Text(context.l10n.mapTracksHint),
+                    value: store.showTracks,
+                    onChanged: (v) => store.setRail(tracks: v),
+                  ),
                   const LevelLegend(),
                   Theme(
                     data: Theme.of(c).copyWith(dividerColor: Colors.transparent),
@@ -2009,6 +2036,12 @@ class _HomeSheetState extends State<_HomeSheet> {
           ),
         ),
       ],
+      if (d.store.widgetStop case final stop? when Platform.isAndroid)
+        Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+          icon: const Icon(Icons.widgets_outlined, size: 18),
+          label: Text(context.l10n.widgetStopPick(titleCase(stop.name))),
+          onPressed: () => openPage(context.l10n.menuWidgets, const WidgetsScreen()),
+        )),
       if (d.store.myLines.isNotEmpty) ...[
         Padding(
           padding: const EdgeInsets.only(top: 12, bottom: 8),
@@ -2304,14 +2337,8 @@ class _StopGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final d = Deps.of(context);
     final t = context.tones;
     final p = place;
-    final groups = mine.isEmpty ? const <(Arrival, List<Arrival>)>[] : groupArrivals(d.live.arrivalsNear(p.name, p.lat, p.lon, only: mine));
-    final next = [for (final (a, _) in groups) a]; // soonest first, one per line and direction
-    final twice = {for (final a in next) if (next.where((b) => b.line == a.line).length > 1) a.line};
-    final quiet = [for (final l in mine) if (!next.any((a) => a.line == l)) l];
-    final rest = others ? [for (final l in p.lines) if (!mine.contains(l)) l].take(8).toList() : const <String>[];
     final body = InkWell(
       onTap: _open,
       child: Padding(
@@ -2351,25 +2378,11 @@ class _StopGroup extends StatelessWidget {
           ]),
           if (p.kind != NearKind.bus)
             _StationNext(key: ValueKey('${p.kind.name}|${p.name}'), place: p)
-          else if (next.isNotEmpty || rest.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Wrap(spacing: 6, runSpacing: 6, children: [
-                for (final a in next)
-                  _Pill(
-                    key: ValueKey('${a.line}|${a.headsign}|${a.back}'),
-                    badge: _PillBadge(line: a.line),
-                    towards: twice.contains(a.line) ? titleCase(a.headsign) : null, // two directions here: say which
-                    when: '${d.live.isOffline ? '~' : ''}${mins(a.etaS)}',
-                    live: !d.live.isOffline,
-                  ),
-                for (final l in rest) _Pill(key: ValueKey(l), badge: _PillBadge(line: l)),
-              ]),
-            ),
-          if (quiet.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text(context.l10n.mapQuietLines(quiet.join(', ')), style: TextStyle(fontSize: 12.5, color: t.muted)),
+          else
+            StopArrivalSummary(
+              key: ValueKey('${p.name}|${p.lat}|${p.lon}|${mine.join(',')}'),
+              name: p.name, lat: p.lat, lon: p.lon,
+              lines: mine.isEmpty ? (others ? p.lines : const []) : mine,
             ),
         ]),
       ),
@@ -2725,6 +2738,18 @@ class _PlacePanelState extends State<PlacePanel> {
           ),
         ]),
       ],
+      ListenableBuilder(
+        listenable: d.store,
+        builder: (context, _) {
+          final saved = d.store.places.where((p) => p.lat == at.$1 && p.lon == at.$2).firstOrNull;
+          return Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+            key: const ValueKey('placeSave'),
+            icon: Icon(saved == null ? Icons.bookmark_outline : Icons.bookmark),
+            label: Text(saved == null ? tx.placeSaveAction : tx.placeSavedAs(saved.name == homeName ? tx.commonHome : saved.name == workName ? tx.commonWork : saved.name)),
+            onPressed: () => savePlaceAt(context, label: name, lat: at.$1, lon: at.$2),
+          ));
+        },
+      ),
       const SizedBox(height: 14),
       Text(tx.mapStopsNear, style: TextStyle(fontSize: 13, color: t.muted, fontWeight: FontWeight.w600)),
       const SizedBox(height: 4),

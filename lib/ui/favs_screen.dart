@@ -7,7 +7,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../core/eta.dart';
 import '../core/models.dart';
 import '../data/live.dart';
 
@@ -20,6 +19,7 @@ import 'alert_sheet.dart' show dayClock, remindLast;
 import 'map_sel.dart';
 import 'menu.dart' show PlacesScreen;
 import 'stop_screen.dart';
+import 'stop_arrival_summary.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -229,7 +229,6 @@ class _FavCard extends StatefulWidget {
 
 class _FavCardState extends State<_FavCard> {
   List<String> _all = []; // every line at the stop
-  Map<String, LineLive> _others = {};
   Timer? _timer;
 
   FavStop get fav => widget.fav;
@@ -256,24 +255,7 @@ class _FavCardState extends State<_FavCard> {
       final ix = await d.api.trips();
       if (_toward == null && mounted) setState(() => _toward = towardAt(ix, fav.name, fav.lat, fav.lon));
       if (_all.isEmpty) _all = linesAt(ix, fav.name, fav.lat, fav.lon);
-      final rest = _all.where((l) => !fav.lines.contains(l));
-      if (rest.isEmpty) return;
-      final got = await d.live.nearbyLives(fav.lat, fav.lon, rest);
-      if (mounted) setState(() => _others = got);
     } catch (_) {/* offline: only the saved lines */}
-  }
-
-  List<Arrival> _otherArrivals() {
-    final d = Deps.of(context);
-    final out = <Arrival>[];
-    for (final e in _others.entries) {
-      final st = d.live.statics[e.key];
-      if (st == null) continue;
-      for (final id in stopIdsNear(st, fav.name, fav.lat, fav.lon)) {
-        out.addAll(arrivalsAt(id, {e.key: st}, {e.key: e.value}, d.live.nowS));
-      }
-    }
-    return out..sort((a, b) => a.etaS.compareTo(b.etaS));
   }
 
   Future<void> _open() async {
@@ -287,10 +269,6 @@ class _FavCardState extends State<_FavCard> {
     final d = Deps.of(context);
     final t = context.tones;
     final s = context.l10n;
-    final groups = groupArrivals(d.live.arrivalsNear(fav.name, fav.lat, fav.lon, only: fav.lines));
-    // With no saved line coming, two of the others; with some, one.
-    final also = groupArrivals(_otherArrivals()).take(groups.isEmpty ? 2 : 1).toList();
-    final quiet = fav.lines.where((l) => !groups.any((g) => g.$1.line == l));
     final place = switch (fav.place) { Place.home => s.commonHome, Place.work => s.commonWork, null => null };
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -324,31 +302,10 @@ class _FavCardState extends State<_FavCard> {
             ),
           ]),
         ),
-        for (final (first, then) in groups)
-          DecoratedBox(
-            decoration: BoxDecoration(border: Border(top: BorderSide(color: t.rule))),
-            child: Padding(padding: const EdgeInsets.only(right: 8), child: ArrivalRow(first: first, then: then, big: true, estimate: d.live.isOffline)),
-          ),
-        if (quiet.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(0, 8, 8, 4),
-            child: Text(s.favsQuiet(quiet.join(', ')), style: TextStyle(fontSize: 13, color: t.muted)),
-          ),
-        // The other lines, small: the next one or two, and a way to all of them on the map.
-        for (final (a, _) in also)
-          InkWell(
-            onTap: _open,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(0, 6, 8, 2),
-              child: Row(children: [
-                Text(a.line, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: t.muted)),
-                const SizedBox(width: 8),
-                Expanded(child: Text('→ ${towards(a)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: t.muted))),
-                EtaChip('${d.live.isOffline ? '~' : ''}${mins(a.etaS)}',
-                    live: !d.live.isOffline, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: t.muted, fontFeatures: Ds.tabular)),
-              ]),
-            ),
-          ),
+        StopArrivalSummary(
+          key: ValueKey('${fav.key}|${fav.lines.join(',')}'),
+          name: fav.name, lat: fav.lat, lon: fav.lon, lines: fav.lines,
+        ),
         if (_all.length > fav.lines.length)
           Align(
             alignment: Alignment.centerLeft,

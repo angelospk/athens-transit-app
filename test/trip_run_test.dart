@@ -62,8 +62,158 @@ void main() {
     tick(1490, me: north(5695));
     expect(r.phase, TripPhase.arrived);
     expect(heard.last, TripMoment.arrived);
-    expect(heard.toSet(), {TripMoment.leaveNow, TripMoment.busComing, TripMoment.getOffNext, TripMoment.transfer, TripMoment.arrived});
+    expect(heard.toSet(), {TripMoment.leaveNow, TripMoment.busComing, TripMoment.getOffNext, TripMoment.getOffNow,
+        TripMoment.transfer, TripMoment.arrived});
     expect(heard.where((m) => m == TripMoment.transfer).length, 1); // the walk to the metro, not the last walk
+    },
+  );
+
+  test('clock-only approach never claims the next stop', () {
+    const ride = TripRun(leg: 1, phase: TripPhase.ride);
+    final s = tripStep(trip, ride, const TripTick(now: 820));
+    expect(s.moments.map((m) => m.name), ['approachingOff']);
+    expect(s.run.fired, {'1:approachingOff'});
+  });
+
+  test('confirmed arrival suppresses simultaneous next-stop warning and fires once', () {
+    const ride = TripRun(leg: 1, phase: TripPhase.ride);
+    final s = tripStep(
+      trip,
+      ride,
+      TripTick(now: 880, me: north(3400), onLine: true, stopsLeft: 1),
+    );
+    expect(s.moments.map((m) => m.name), ['getOffNow']);
+    expect(s.run.fired, containsAll({'1:getOffNext', '1:getOffNow'}));
+    final again = tripStep(
+      trip,
+      s.run,
+      TripTick(now: 890, me: north(3400), onLine: true, stopsLeft: 0),
+    );
+    expect(again.moments, isEmpty);
+  });
+
+  test('a short ride near its target cannot arrive before departure', () {
+    final short = Itinerary(
+      departAt: 420,
+      arriveAt: 900,
+      legs: [
+        PlanLeg(
+          kind: 'ride',
+          line: '040',
+          mode: 'bus',
+          departAt: 420,
+          arriveAt: 900,
+          fromAt: north(400),
+          toAt: north(450),
+        ),
+      ],
+    );
+    final s = tripStep(
+      short,
+      const TripRun(leg: 0, phase: TripPhase.ride),
+      TripTick(now: 410, me: north(400)),
+    );
+    expect(s.moments, isEmpty);
+    expect(s.run.phase, TripPhase.ride);
+  });
+
+  test(
+    'muted alighting moments are consumed and do not replay after unmute',
+    () {
+      final s = tripStep(
+        trip,
+        const TripRun(leg: 1, phase: TripPhase.ride),
+        TripTick(now: 820, me: north(3000), onLine: true, stopsLeft: 1),
+      );
+      expect(s.moments, [TripMoment.getOffNext]);
+      expect(
+        tripMomentAudible(
+          s.moments.single,
+          '1:getOffNext',
+          s.run,
+          alightMuted: true,
+        ),
+        isFalse,
+      );
+      expect(
+        tripStep(
+          trip,
+          s.run,
+          TripTick(now: 830, me: north(3100), onLine: true, stopsLeft: 1),
+        ).moments,
+        isEmpty,
+      );
+      expect(
+        tripMomentAudible(
+          TripMoment.busComing,
+          '1:busComing',
+          s.run,
+          alightMuted: true,
+        ),
+        isTrue,
+      );
+    },
+  );
+
+  test('later alighting confirmation suppresses earlier same-leg warnings', () {
+    const r = TripRun(
+      leg: 1,
+      phase: TripPhase.ride,
+      fired: {'1:approachingOff', '1:getOffNext', '1:getOffNow'},
+    );
+    expect(
+      tripMomentAudible(
+        TripMoment.approachingOff,
+        '1:approachingOff',
+        r,
+        alightMuted: false,
+      ),
+      isFalse,
+    );
+    expect(
+      tripMomentAudible(
+        TripMoment.getOffNext,
+        '1:getOffNext',
+        r,
+        alightMuted: false,
+      ),
+      isFalse,
+    );
+    expect(
+      tripMomentAudible(
+        TripMoment.getOffNow,
+        '1:getOffNow',
+        r,
+        alightMuted: false,
+      ),
+      isTrue,
+    );
+  });
+
+  test('transfer and arrival keys survive advancement and never replay', () {
+    final transfer = tripStep(
+      trip,
+      const TripRun(leg: 1, phase: TripPhase.ride),
+      TripTick(now: 900, me: north(3400)),
+    );
+    expect(transfer.run.fired, contains('1:transfer'));
+    final end = tripStep(
+      trip,
+      const TripRun(leg: 4, phase: TripPhase.walk),
+      TripTick(now: 1500, me: north(5700)),
+    );
+    expect(end.run.fired, contains('4:arrived'));
+    expect(tripStep(trip, end.run, const TripTick(now: 1510)).moments, isEmpty);
+  });
+
+  test('confirmed next stop does not also send the scheduled warning', () {
+    const ride = TripRun(leg: 1, phase: TripPhase.ride);
+    final s = tripStep(
+      trip,
+      ride,
+      TripTick(now: 820, me: north(3000), onLine: true, stopsLeft: 1),
+    );
+    expect(s.moments, [TripMoment.getOffNext]);
   });
 
   test('standing at the stop after the bus has gone: missed, then the next bus still counts', () {

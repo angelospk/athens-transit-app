@@ -115,6 +115,17 @@ class AppStore extends ChangeNotifier {
   // ('athens' is also the top level of the blob, which the alert service and the widget read).
   final Map<String, ({List<FavStop> favs, List<String> myLines, Set<String> hidden, bool onlyMine})> _cities = {};
 
+  final Map<String, String> _widgetStops = {};
+
+  /// One explicit widget stop per city; deleting it falls back to the first saved stop.
+  FavStop? get widgetStop => favs.where((f) => f.key == _widgetStops[city.id]).firstOrNull ?? favs.firstOrNull;
+
+  void setWidgetStop(FavStop stop) {
+    if (!favs.any((f) => f.key == stop.key)) return;
+    _widgetStops[city.id] = stop.key;
+    _save();
+  }
+
   List<FavStop> favs = [];
   List<SavedPlace> places = []; // «Μέρη»
   List<String> myLines = [];
@@ -124,7 +135,8 @@ class AppStore extends ChangeNotifier {
   String? localeCode; // the app's language: null follows the device, 'el' or 'en' is the user's choice
   List<Rule> rules = [];
   int walkMin = 4; // to the home stop, for "when to leave"
-  bool showMetro = true, showTram = true, showRail = true; // tracks and stations on the map (rail: Προαστιακός)
+  bool showMetro = true, showTram = true, showRail = true; // stations by mode
+  bool showTracks = false; // background rail lines; selected routes remain visible
   Others others = Others.hide; // the other buses while one is open, as on the web
   bool onlyFresh = false, onlyOnTime = false, showAges = false; // the map's filters and age labels
   bool liveDefault = true; // a new alert starts with its live card on
@@ -133,6 +145,13 @@ class AppStore extends ChangeNotifier {
   bool lastBusNudge = true; // Friday and Saturday evening: «το τελευταίο προς το σπίτι»
 
   void _load(Map<String, dynamic> j) {
+    _widgetStops.clear();
+    final widgetStops = j['widgetStops'];
+    if (widgetStops is Map) {
+      for (final e in widgetStops.entries) {
+        if (e.key is String && e.value is String) _widgetStops[e.key as String] = e.value as String;
+      }
+    }
     // Athens is the top level ('favs', 'myLines', 'hidden', 'onlyMine'); the other cities are in 'cities'.
     _cities[City.athens.id] = (
       favs: [for (final f in j['favs'] as List? ?? const []) FavStop.fromJson(f as Map<String, dynamic>)],
@@ -165,6 +184,7 @@ class AppStore extends ChangeNotifier {
     showMetro = j['showMetro'] != false;
     showTram = j['showTram'] != false;
     showRail = j['showRail'] != false;
+    showTracks = j['showTracks'] == true;
     others = Others.values.where((o) => o.name == j['others']).firstOrNull ?? Others.hide;
     onlyFresh = j['onlyFresh'] == true;
     onlyOnTime = j['onlyOnTime'] == true;
@@ -208,6 +228,7 @@ class AppStore extends ChangeNotifier {
                 'onlyMine': e.value.onlyMine,
               },
         },
+      'widgetStops': _widgetStops,
       'theme': theme.name,
       'locale': ?localeCode,
       'rules': [for (final r in rules) r.toJson()],
@@ -217,6 +238,7 @@ class AppStore extends ChangeNotifier {
       'showMetro': showMetro,
       'showTram': showTram,
       'showRail': showRail,
+      'showTracks': showTracks,
       'others': others.name,
       'onlyFresh': onlyFresh,
       'onlyOnTime': onlyOnTime,
@@ -226,9 +248,10 @@ class AppStore extends ChangeNotifier {
     };
   }
 
-  void _save() {
-    _prefs.setString(stateKey, jsonEncode(toJson()));
+  Future<bool> _save() {
+    final saved = _prefs.setString(stateKey, jsonEncode(toJson()));
     notifyListeners();
+    return saved;
   }
 
   /// Shows another city: this one's stops and lines stay in their slot, the new one's come back.
@@ -260,9 +283,9 @@ class AppStore extends ChangeNotifier {
   SavedPlace? get work => placeNamed(workName);
 
   /// Adds a place, or replaces the one of the same name where it is.
-  void putPlace(SavedPlace p) {
+  Future<bool> putPlace(SavedPlace p) {
     places = places.any((x) => x.name == p.name) ? [for (final x in places) x.name == p.name ? p : x] : [...places, p];
-    _save();
+    return _save();
   }
 
   void removePlace(String name) {
@@ -289,11 +312,16 @@ class AppStore extends ChangeNotifier {
     for (final l in f.lines) {
       _addLine(l);
     }
+    _widgetStops.putIfAbsent(city.id, () => favs.first.key);
     _save();
   }
 
   void removeFav(FavStop f) {
     favs = favs.where((x) => x.key != f.key).toList();
+    if (_widgetStops[city.id] == f.key) {
+      _widgetStops.remove(city.id);
+      if (favs.isNotEmpty) _widgetStops[city.id] = favs.first.key;
+    }
     _save();
   }
 
@@ -335,7 +363,8 @@ class AppStore extends ChangeNotifier {
     _save();
   }
 
-  void setRail({bool? metro, bool? tram, bool? rail}) {
+  void setRail({bool? metro, bool? tram, bool? rail, bool? tracks}) {
+    showTracks = tracks ?? showTracks;
     showMetro = metro ?? showMetro;
     showTram = tram ?? showTram;
     showRail = rail ?? showRail;

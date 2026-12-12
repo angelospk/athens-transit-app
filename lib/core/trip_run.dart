@@ -13,7 +13,21 @@ import 'plan.dart';
 
 enum TripPhase { walk, wait, ride, arrived }
 
-enum TripMoment { leaveNow, busComing, getOffNext, transfer, arrived, missed }
+enum TripMoment { leaveNow, busComing, getOffNext, transfer, arrived, missed, approachingOff, getOffNow }
+
+/// Audible/pop-up alighting warnings; their fired keys are still recorded while muted.
+bool tripAlightMoment(TripMoment m) => m == TripMoment.getOffNext || m == TripMoment.approachingOff || m == TripMoment.getOffNow;
+
+/// A consumed warning must not sound after a later warning for the same ride.
+/// Both foreground and background retain all fired keys even while silenced.
+bool tripMomentAudible(TripMoment m, String key, TripRun run, {required bool alightMuted}) {
+  if (!tripAlightMoment(m)) return true;
+  if (alightMuted) return false;
+  final leg = key.substring(0, key.indexOf(':'));
+  if (m != TripMoment.getOffNow && run.fired.contains('$leg:${TripMoment.getOffNow.name}')) return false;
+  if (m == TripMoment.approachingOff && run.fired.contains('$leg:${TripMoment.getOffNext.name}')) return false;
+  return true;
+}
 
 const _atStopM = 50.0; // at the end of a walk
 const _offM = 60.0; // at the stop to get off at
@@ -80,7 +94,10 @@ bool _rail(PlanLeg l) => _railModes.contains(l.mode);
       case TripPhase.walk:
         if (run.leg == 0 && t.now >= leg.departAt - 30) fire(TripMoment.leaveNow);
         final there = t.me != null ? distM(t.me!, leg.toAt) <= _atStopM : t.now >= leg.arriveAt;
-        if (there) run = _next(it, run, fire);
+        if (there) {
+          final next = _next(it, run, fire);
+          run = next.copyWith(fired: run.fired);
+        }
       case TripPhase.wait:
         final soon = t.busEtaS ?? leg.departAt - t.now;
         final gone = t.cancelled.contains(run.leg); // checked per leg: a tick may walk into this wait
@@ -93,10 +110,23 @@ bool _rail(PlanLeg l) => _railModes.contains(l.mode);
           fire(TripMoment.missed);
         }
       case TripPhase.ride:
-        if (t.stopsLeft == 1 || (t.stopsLeft == null && leg.arriveAt - t.now <= 90)) fire(TripMoment.getOffNext);
-        final off = (t.me != null && !t.onLine && distM(t.me!, leg.toAt) <= _offM) ||
+        final atStop = t.now >= leg.departAt && t.me != null && distM(t.me!, leg.toAt) <= _offM;
+        // stopsLeft includes the target (1 = next stop); only the phone fix confirms arrival.
+        if (atStop) {
+          // A delayed tick may first see the vehicle at the stop. Consume the earlier warning too.
+          run = run.copyWith(fired: {...run.fired, '${run.leg}:${TripMoment.getOffNext.name}'});
+          fire(TripMoment.getOffNow);
+        } else if (t.stopsLeft == 1) {
+          fire(TripMoment.getOffNext);
+        } else if (t.stopsLeft == null && leg.arriveAt > t.now && leg.arriveAt - t.now <= 90) {
+          fire(TripMoment.approachingOff);
+        }
+        final off = (atStop && !t.onLine) ||
             ((_rail(leg) || t.me == null) && t.now >= leg.arriveAt + (_rail(leg) ? 0 : 60));
-        if (off) run = _next(it, run, fire);
+        if (off) {
+          final next = _next(it, run, fire);
+          run = next.copyWith(fired: run.fired);
+        }
       case TripPhase.arrived:
         break;
     }

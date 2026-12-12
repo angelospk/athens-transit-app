@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="el">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Στάσεις · Δοκιμή dev-88</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#16181b;--muted:#5c626a;--ground:#f7f7f4;--surface:#eff0ec;--rule:#e3e4df;--accent:#1a56c4;--soft:#e7eefb;--outline:#cfd6e0}
+body{margin:0;background:#dfe2df;color:var(--ink);font:15px/1.35 Roboto,Arial,sans-serif;font-variant-numeric:tabular-nums}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,412px),412px));gap:32px 22px;justify-content:center;padding:24px 0}
+figure{margin:0;min-width:0}
+figcaption{font-size:17px;font-weight:700;margin:0 12px 10px}
+article{position:relative;isolation:isolate;overflow:hidden;height:800px;background:var(--ground);border-radius:24px;display:flex;flex-direction:column}
+section{padding:16px}
+h1,h2,p{margin:0}
+h1{font-size:22px;line-height:1.2;letter-spacing:-.3px}
+h2{font-size:17px;line-height:1.25;letter-spacing:-.2px}
+small,.meta{display:block;color:var(--muted);font-size:13px;font-weight:500;line-height:1.45}
+.row,.split,.action,.badge,.time,.chip,.field,.tab,.bar,.glass,.arrival,label{display:flex;align-items:center;gap:10px}
+.split{justify-content:space-between}
+.fill{flex:1}
+.action,.chip,.badge,.time,.tab{justify-content:center;font-weight:600}
+.action{min-height:48px;color:var(--accent);gap:6px}
+.outline,.primary,.tonal{border-radius:32px;padding:0 14px}
+.outline{border:1px solid var(--outline);color:var(--ink)}
+.primary{background:var(--ink);color:white}
+.tonal,.selected{background:var(--soft);color:var(--ink)}
+svg.icon{width:22px;height:22px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+small svg.icon,.time svg.icon{width:16px;height:16px}
+.map{position:absolute;inset:0;width:100%;height:100%;z-index:-3;background:#e9ece6}
+.glass,.field{margin:22px 16px 0;background:#fffffff5;min-height:50px;border-radius:32px;box-shadow:0 2px 9px #16181b25;padding:0 16px;color:var(--muted)}
+.glass{flex-direction:column;align-self:flex-end;margin-top:12px;padding:0 13px;gap:0;color:var(--ink);background:#ffffffe6;backdrop-filter:blur(10px)}
+.glass .icon{height:48px}
+.glass .icon+svg{border-top:1px solid var(--rule);color:var(--accent)}
+.sheet{border-radius:20px 20px 0 0;background:var(--ground);margin-top:auto;padding:0 16px 22px;box-shadow:0 -3px 14px #16181b18}
+.sheet:before{content:"";display:block;width:36px;height:4px;background:#b8bdbb;border-radius:8px;margin:10px auto 14px}
+.card{background:white;border:1px solid var(--rule);border-radius:16px;padding:12px 14px;margin:10px 0}
+.badge{background:#0072b2;color:white;border-radius:6px;font-size:14px;font-weight:800;min-width:38px;padding:4px 7px}
+.orange{background:#e69f00;color:black}
+.time{color:var(--muted);font-size:13px;gap:5px}
+.plate{background:var(--ink);color:#ffb000;border-radius:6px;padding:2px 8px;font-size:20px;font-weight:800}
+.arrival{margin-top:10px}
+.tab{flex:1;color:var(--muted);border-radius:30px;min-height:50px;gap:6px;font-size:14px}
+.tab.active{background:var(--soft);color:var(--accent)}
+.bar{border-radius:40px;padding:5px;margin:14px 0 0;background:white;box-shadow:0 2px 10px #16181b18}
+.list,label{min-height:68px;border-bottom:1px solid var(--rule);padding:10px 0}
+input{width:21px;height:21px;accent-color:var(--accent);margin:0 6px;flex-shrink:0}
+label{cursor:pointer}
+.gap{height:16px}
+.dim{background:#16181b55;position:absolute;inset:0;z-index:0}
+.dim~.sheet,.dim~.clock{position:relative}
+.clock .chip:first-child{opacity:.42}
+.focus .list{min-height:48px;border-color:#ffffff30;margin-bottom:8px}
+.chip{padding:8px 12px;border:1px solid var(--outline);border-radius:10px;font-size:14px;gap:4px}
+.chip.selected{border-color:transparent}
+.chip .icon{width:18px;height:18px}
+.switch{width:48px;height:30px;border-radius:20px;background:#e3e4df;border:2px solid #74777f;position:relative;appearance:none;margin:0}
+.switch:after{content:"";position:absolute;top:5px;left:5px;border-radius:50%;width:16px;height:16px;background:#5c626a}
+.switch:checked{background:var(--accent);border-color:var(--accent)}
+.switch:checked:after{left:21px;background:white}
+.focus{margin:20px 12px 0;border-radius:16px;background:var(--ink);color:var(--ground);padding:16px 16px 4px;box-shadow:0 3px 12px #0004}
+.focus small{color:#c6c8c9}
+.focus h2{font-size:18px}
+.focus label{border-color:#ffffff30;min-height:48px}
+.focus input{accent-color:#acc8ff;margin-left:0}
+.focus .action{color:inherit}
+.focus .badge{background:#b62933}
+.foot{margin-top:auto;background:white;border-radius:20px 20px 0 0;padding:14px 12px 22px;gap:6px}
+.foot .action{font-size:14px;padding:0 9px}
+.clock{background:var(--ground);margin:auto;width:min(344px,94%);border-radius:28px;padding:24px;box-shadow:0 5px 20px #0002}
+.digits{font-size:52px;line-height:80px;text-align:center;border-radius:10px;flex:1;background:var(--surface)}
+.digits.selected{color:var(--accent);background:var(--soft)}
+.dial{width:250px;height:250px;margin:20px auto;background:var(--surface);border-radius:50%;position:relative}
+.dial span{position:absolute;transform:translate(-50%,-50%);width:36px;line-height:36px;text-align:center;border-radius:50%}
+.dial .hour{background:var(--accent);color:white}
+.dial:before{content:"";position:absolute;left:50%;top:50%;height:2px;width:62px;background:var(--accent)}
+.dial:after{content:"";position:absolute;left:calc(50% - 4px);top:calc(50% - 3px);width:8px;height:8px;background:var(--accent);border-radius:50%}
+@media(max-width:411px){article{border-radius:0}.foot .action{font-size:12px;padding:0 5px}.chip{padding:7px}.tab{font-size:13px}.sheet{padding-inline:12px}.clock{padding:18px}.row{flex-wrap:wrap}}
+</style>
+<main></main>
+<script>
+const paths={
+ menu:'M3 6h18M3 12h18M3 18h18',
+ layers:'M2 9l10-6 10 6-10 6zM2 14l10 6 10-6',
+ locate:'M12 1v3m0 16v3M1 12h3m16 0h3M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+ clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 6v6l4 2',
+ star:'M12 2l3 6.5 7 .9-5.2 5 1.4 7-6.2-3.5-6.2 3.5 1.4-7-5.2-5 7-.9z',
+ back:'M20 12H4m7-7-7 7 7 7',close:'M5 5l14 14M5 19 19 5',
+ walk:'M15 4a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0M5 13V9l6-2 4 5h4M11 7l-2 7 5 3v5M9 14l-2 7H4',
+ pin:'M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13M15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+ save:'M6 3h12v18l-6-4-6 4z',next:'M9 5l7 7-7 7',prev:'M15 5l-7 7 7 7',
+ exit:'M12 3H3v18h9M8 12h13m-5-5 5 5-5 5',
+ train:'M5 16V6q0-3 3-3h8q3 0 3 3v10q0 2-2 2H7q-2 0-2-2M5 11h14M8 18l-3 3m11-3 3 3M8 14h1m6 0h1',
+ search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6',
+ check:'M4 12l5 5L20 6',down:'M5 9l7 7 7-7',plus:'M4 12h16M12 4v16',
+ home:'M2 11l10-8 10 8M5 9v12h5v-7h4v7h5V9',
+ work:'M3 7h18v14H3zM9 7V3h6v4M3 12h18M12 11v3'
+}
+const icon=name=>'<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[name]+'"/></svg>'
+const row=(content,style='row')=>'<div class="'+style+'">'+content+'</div>'
+const action=(text,style='')=>row(text,'action '+style)
+const badge=(line,style='')=>row(line,'badge '+style)
+const meta=text=>'<small>'+text+'</small>'
+const title=text=>'<h2>'+text+'</h2>'
+const big=text=>'<h1>'+text+'</h1>'
+const gap='<div class="gap"></div>'
+const sheet=content=>row(content,'sheet')
+const split=(a,b)=>row(a+b,'split')
+const words=(name,sub)=>'<div class="fill">'+title(name)+meta(sub)+'</div>'
+const list=(key,name,sub='')=>row(icon(key)+words(name,sub),'row list')
+const dim='<div class="dim"></div>'
+function screen(id,name,content){
+ document.querySelector('main').insertAdjacentHTML('beforeend','<figure><figcaption>'+name+'</figcaption><article id="'+id+'">'+content+'</article></figure>')
+}
+function map(trip=false){
+ return `<svg class="map" viewBox="0 0 412 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+ <defs><pattern id="grid${trip}" patternUnits="userSpaceOnUse" width="91" height="66" patternTransform="rotate(-24)">
+ <path d="M0 66V0H91" stroke="white" stroke-width="12" fill="none"/>
+ <path d="M8 9h30v18H8zM43 9h38v25H43zM8 31h30v25H8zM44 40h36v16H44z" fill="#dedfd9"/>
+ </pattern></defs>
+ <rect width="412" height="800" fill="url(#grid${trip})"/>
+ <path d="M325 202l116-57v295l-77 9-45-108 30-28zM0 438l78-42 45 92-123 68z" fill="#c6dfbe"/>
+ <path d="M-20 369L445 149M72-10l94 207 65 127 181 399M-15 612l463-215M-4 135l190 121 229 263" fill="none" stroke="#fff" stroke-width="16"/>
+ <g fill="#686e71" font-size="12" text-anchor="middle">
+ <text transform="translate(104 314) rotate(-25)">Σταδίου</text><text transform="translate(130 546) rotate(-25)">Μητροπόλεως</text>
+ <text transform="translate(298 468) rotate(65)">Φιλελλήνων</text><text transform="translate(112 82) rotate(65)">Αμερικής</text>
+ <text x="365" y="299" fill="#486341">Κήπος</text><text x="87" y="217" font-size="15">Αθήνα</text></g>
+ ${trip?'<path d="M35 770L212 493 275 380 205 210" stroke="white" stroke-width="11" fill="none"/><path d="M35 770L212 493 275 380 205 210" stroke="#b62933" stroke-width="6" fill="none"/><circle cx="275" cy="380" r="8" fill="white" stroke="#b62933" stroke-width="4"/><text x="188" y="375" font-weight="700">Σύνταγμα</text>':''}
+ <circle cx="212" cy="${trip?493:262}" r="34" fill="#1a56c422"/><circle cx="212" cy="${trip?493:262}" r="9" stroke="white" stroke-width="3" fill="#1a56c4"/></svg>`
+}
+const search=row(icon('menu')+'Στάση, γραμμή ή μέρος','field')
+const controls=row(icon('layers')+icon('locate'),'glass')
+const home=map()+search+controls
+const scheduled=badge('040')+row(icon('clock')+'13:24 · Πρόγραμμα','time')
+const live=badge('Α2','orange')+row('4′','plate')
+function stop(name,code,distance,mins,arrival){
+ return row(split(words(name,'Στάση λεωφορείου · Κωδ. '+code+' · '+distance),action(icon('walk')+mins,'outline'))+row(arrival,'arrival'),'card')
+}
+screen('favourites','Αγαπημένα · Πρόγραμμα και ζωντανή άφιξη',home+sheet(
+ split(big('Αγαπημένα'),icon('down'))+
+ stop('Δημαρχείο','00123','180 μ.','3′',scheduled)+
+ stop('Πλατεία','00141','420 μ.','6′',live)+
+ split(action('Στάση widget · Δημαρχείο'),icon('next'))+
+ row(row(icon('locate')+'Κοντά σου','tab')+row(icon('star')+'Αγαπημένα','tab active'),'bar')))
+const nav=split(icon('back'),icon('close'))
+screen('stop','Στάση · Ο ίδιος κωδικός και η ίδια ώρα',map()+search+sheet(
+ nav+gap+split(big('Δημαρχείο'),'<span style="color:#a76b00">'+icon('star')+'</span>')+
+ meta('Στάση λεωφορείου · Κωδ. 00123 · 180 μ.')+gap+
+ row(action(icon('walk')+'3′','outline')+action('Διαδρομή προς εδώ','primary fill'))+gap+
+ title('Επόμενες αφίξεις')+row(badge('040')+words('Προς Σύνταγμα','Πρόγραμμα')+row(icon('clock')+'13:24','time'),'row list')+
+ row(badge('550','orange')+words('Προς Κηφισιά','Πρόγραμμα')+row(icon('clock')+'13:39','time'),'row list')+gap+action('Όλες οι γραμμές')))
+const radio=(name,sub,selected)=>'<label><input type="radio" name="stop" '+(selected?'checked':'')+'>'+words(name,sub)+'</label>'
+screen('widget','Widgets · Μία επιλογή ανά πόλη','<section>'+row(icon('back')+big('Widgets'))+gap+gap+big('Η στάση μου')+
+ meta('Αθήνα · Για όλα τα αντίγραφα του widget')+gap+
+ radio('Δημαρχείο','Κωδ. 00123 · Προς Σύνταγμα',true)+radio('Πλατεία','Κωδ. 00141 · Προς Ακαδημία')+
+ gap+action(icon('plus')+'Προσθήκη στην αρχική οθόνη','primary')+gap+gap+gap+
+ big('Γυρνάς σπίτι')+gap+meta('Τα τελευταία λεωφορεία για το σπίτι σήμερα. Γεμίζει όταν ανοίξεις την εφαρμογή μακριά από το σπίτι.')+gap+
+ action(icon('plus')+'Προσθήκη στην αρχική οθόνη','outline')+'</section>')
+const next=action('Επόμενο'+icon('next'))
+const foot=row(action('Όλα τα βήματα','outline fill')+action('Επόμενο'+icon('next'),'outline')+action('Σταμάτα','tonal'),'row foot')
+screen('trip','Παρακολούθηση · Έξοδος και σίγαση',map(true)+row(
+ split(meta('Βήμα 3 από 5'),meta('Άφιξη 13:31'))+gap+
+ row(badge('Μ2')+title('Κατέβα: Σύνταγμα'))+
+ row(icon('exit')+'Έξοδος: Πλατεία Συντάγματος','row list')+
+ row('<b style="font-size:32px">1′</b>'+meta('Επόμενη στάση: Σύνταγμα<br>Ετοιμάσου να κατέβεις'))+
+ '<label><input type="checkbox" checked>Ειδοποιήσεις αποβίβασης</label>'+
+ split(action(icon('prev')+'Προηγούμενο'),next),'focus')+foot)
+const placeTop=row(icon('back')+words('Ερμού 24','Αθήνα')+icon('close'))+gap+
+ row(action('Διαδρομή προς εδώ','primary fill')+action('Από εδώ','outline'))
+screen('place','Διεύθυνση · Αποθήκευση από τον χάρτη',map()+search+sheet(placeTop+
+ action(icon('save')+'Αποθήκευση μέρους')+gap+meta('Στάσεις κοντά')+
+ list('train','Σύνταγμα','Σταθμός μετρό · 320 μ.')+list('pin','Μητρόπολη','Στάση λεωφορείου · Κωδ. 00218 · 360 μ.')))
+screen('save','Μέρη · Επιλογή ονόματος',map()+search+sheet(placeTop+gap+title('Αποθήκευση μέρους')+
+ list('home','Σπίτι')+list('work','Δουλειά')+list('save','Άλλο όνομα')+action('Άκυρο')))
+const chip=(label,selected=false)=>row((selected?icon('check'):'')+label,'chip'+(selected?' selected':''))
+screen('layers','Χάρτης · Απόκρυψη γραμμών',home+dim+sheet(big('Χάρτης')+gap+
+ row(action('Όλα τα λεωφορεία','tonal fill')+action('Οι γραμμές μου','outline fill'))+gap+
+ row(chip('Μετρό',true)+chip('Τραμ',true)+chip('Προαστιακός',true))+gap+
+ '<label>'+words('Γραμμές στον χάρτη','Μετρό, τραμ και Προαστιακός')+'<input type="checkbox" class="switch" role="switch"></label>'+
+ gap+split('Για προχωρημένους',icon('down'))+gap))
+const planner='<section>'+row(icon('back')+big('Διαδρομή'))+gap+
+ '<div style="background:var(--surface);border-radius:20px;padding:0 14px">'+list('locate','Η θέση μου','Από')+list('pin','Σύνταγμα','Προς')+'</div>'+gap+row(chip('Τώρα',true)+chip(icon('clock')+'Αργότερα'))+'</section>'
+screen('metro','Διαδρομή · Γρήγορη επιλογή σταθμού',planner+dim+sheet(
+ row(icon('search')+'Προς · Αθήνα','outline row action')+gap+list('locate','Η θέση μου')+
+ list('train','Πανεπιστήμιο','Πλησιέστερο μετρό · 320 μ.')+
+ '<div style="height:180px"></div>'))
+const dial=Array.from({length:24},(_,i)=>{
+ const radius=i<12?65:104
+ const angle=i*Math.PI/6
+ return '<span class="'+(i===3?'hour':'')+'" style="left:'+(125+radius*Math.sin(angle))+'px;top:'+(125-radius*Math.cos(angle))+'px">'+String(i).padStart(2,'0')+'</span>'
+}).join('')
+screen('later','Αργότερα · Στις 13:00 επιλέγω 03:00','<div style="position:absolute;inset:0;z-index:-2">'+planner+'</div>'+dim+
+ row(title('Ώρα αναχώρησης')+gap+row(chip('Σήμερα')+chip('Αύριο',true))+gap+
+ row(row('03','digits selected')+'<b style="font-size:32px">:</b>'+row('00','digits'))+
+ row(dial,'dial')+split(action('Άκυρο'),action('ΟΚ')),'clock'))
+</script>
+</html>

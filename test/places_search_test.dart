@@ -1,5 +1,6 @@
 // The 0 ms place search: the bundled gazetteer (assets/places_el.json), Photon's per-query cache with
 // prefix filtering, the merge of the two lists, and the autocomplete suffix.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -21,15 +22,25 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 http.Response _photon(List<(String, double, double)> ps) => http.Response(
-    jsonEncode({
-      'features': [
-        for (final (n, lat, lon) in ps) {'properties': {'name': n, 'city': 'Αθήνα'}, 'geometry': {'coordinates': [lon, lat]}},
-      ],
-    }),
-    200,
-    headers: {'content-type': 'application/json; charset=utf-8'});
+  jsonEncode({
+    'features': [
+      for (final (n, lat, lon) in ps)
+        {
+          'properties': {'name': n, 'city': 'Αθήνα'},
+          'geometry': {
+            'coordinates': [lon, lat],
+          },
+        },
+    ],
+  }),
+  200,
+  headers: {'content-type': 'application/json; charset=utf-8'},
+);
 
-Api _api(http.Client c) => Api(client: c, cache: DiskCache(dir: Directory.systemTemp.createTempSync()));
+Api _api(http.Client c) => Api(
+  client: c,
+  cache: DiskCache(dir: Directory.systemTemp.createTempSync()),
+);
 
 void main() {
   late PlacesIndex ix;
@@ -61,7 +72,9 @@ void main() {
           expect(r[1], isA<String>(), reason: '$key $r');
           final lat = (r[2] as num).toDouble(), lon = (r[3] as num).toDouble();
           expect(lat >= b.s && lat <= b.n && lon >= b.w && lon <= b.e, isTrue, reason: '$key ${r[0]} at $lat,$lon is outside ${c.id}');
-          if (r.length > 4) expect(r[4], everyElement(isA<String>()), reason: '$key $r');
+          if (r.length > 4) {
+            expect(r[4], everyElement(isA<String>()), reason: '$key $r');
+          }
         }
       }
     });
@@ -169,12 +182,25 @@ void main() {
   });
 
   group('Api.cachedPlaces', () {
+    test('Volos ignores Athens results even when Photon ignores bbox', () async {
+      final client = MockClient((r) async => _photon([('Δημαρχείο Αθήνας', 37.98, 23.73), ('Δημαρχείο Βόλου', 39.366, 22.946)]));
+      final api = Api(
+        city: City.volos,
+        client: client,
+        cache: DiskCache(dir: Directory.systemTemp.createTempSync()),
+      );
+      expect((await api.places('δημαρχ')).map((p) => p.name), ['Δημαρχείο Βόλου']);
+      expect(api.cachedPlaces('δημαρχ')!.map((p) => p.name), ['Δημαρχείο Βόλου']);
+    });
+
     test('nothing before a request; the same query after it, without asking again', () async {
       var asked = 0;
-      final api = _api(MockClient((r) async {
-        asked++;
-        return _photon([('Κολωνάκι', 37.9776, 23.7418), ('Κολωνός', 37.9950, 23.7130)]);
-      }));
+      final api = _api(
+        MockClient((r) async {
+          asked++;
+          return _photon([('Κολωνάκι', 37.9776, 23.7418), ('Κολωνός', 37.9950, 23.7130)]);
+        }),
+      );
       expect(api.cachedPlaces('κολω'), isNull);
       await api.places('κολω');
       expect(api.cachedPlaces('κολω')!.map((p) => p.name), ['Κολωνάκι', 'Κολωνός']);
@@ -194,10 +220,12 @@ void main() {
 
     test('asks Photon with the city bias and room for more places', () async {
       Uri? u;
-      final api = _api(MockClient((r) async {
-        u = r.url;
-        return _photon([]);
-      }));
+      final api = _api(
+        MockClient((r) async {
+          u = r.url;
+          return _photon([]);
+        }),
+      );
       await api.places('κολωνακι');
       expect(u!.host, 'photon.komoot.io');
       expect(u!.queryParameters['limit'], '8');
@@ -207,10 +235,12 @@ void main() {
 
     test('a failed request is not kept', () async {
       var fail = true;
-      final api = _api(MockClient((r) async {
-        if (fail) throw const SocketException('offline');
-        return _photon([('Πλάκα', 37.9715, 23.7300)]);
-      }));
+      final api = _api(
+        MockClient((r) async {
+          if (fail) throw const SocketException('offline');
+          return _photon([('Πλάκα', 37.9715, 23.7300)]);
+        }),
+      );
       await expectLater(api.places('πλακ'), throwsA(anything));
       expect(api.cachedPlaces('πλακ'), isNull);
       fail = false;
@@ -263,13 +293,7 @@ void main() {
     });
 
     test('distinct same-name campuses ~1.7 km apart in the gazetteer stay two rows (Volos UTH)', () {
-      final out = mergePlaces(
-        [
-          p('Πανεπιστήμιο Θεσσαλίας', 39.35764, 22.95072, 'Πανεπιστήμιο'),
-          p('Πανεπιστήμιο Θεσσαλίας', 39.35975, 22.93087, 'Πανεπιστήμιο'),
-        ],
-        const [],
-      );
+      final out = mergePlaces([p('Πανεπιστήμιο Θεσσαλίας', 39.35764, 22.95072, 'Πανεπιστήμιο'), p('Πανεπιστήμιο Θεσσαλίας', 39.35975, 22.93087, 'Πανεπιστήμιο')], const []);
       expect(out, hasLength(2));
     });
 
@@ -284,19 +308,65 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
       await t.runAsync(loadPlacesIndex);
-      await t.pumpWidget(Deps(
-        store: AppStore(prefs),
-        live: LiveHub(api),
-        api: api,
-        child: MaterialApp(theme: buildTheme(Brightness.light), home: const Scaffold(body: SafeArea(child: Column(children: [SearchField(ix: null)])))),
-      ));
+      await t.pumpWidget(
+        Deps(
+          store: AppStore(prefs),
+          live: LiveHub(api),
+          api: api,
+          child: MaterialApp(
+            theme: buildTheme(Brightness.light),
+            home: const Scaffold(
+              body: SafeArea(child: Column(children: [SearchField(ix: null)])),
+            ),
+          ),
+        ),
+      );
     }
 
+    testWidgets('switching Athens to Volos rejects a delayed Athens reply for the same query', (t) async {
+      final athensReply = Completer<http.Response>();
+      final athensApi = _api(
+        MockClient((r) async {
+          if (r.url.host.contains('photon')) return athensReply.future;
+          return http.Response('{"lines": []}', 200);
+        }),
+      );
+      final volosApi = Api(
+        city: City.volos,
+        cache: DiskCache(dir: Directory.systemTemp.createTempSync()),
+        client: MockClient((r) async {
+          if (r.url.host.contains('photon')) {
+            return _photon([('Οδός Δοκιμής Βόλου', 39.366, 22.946)]);
+          }
+          return http.Response('{"lines": []}', 200);
+        }),
+      );
+      await pumpSearch(t, athensApi);
+      await t.enterText(find.byType(TextField), 'Οδός Δοκιμής');
+      await t.pump(const Duration(milliseconds: 150));
+      await pumpSearch(t, volosApi);
+      expect(t.widget<TextField>(find.byType(TextField)).controller!.text, isEmpty);
+      await t.enterText(find.byType(TextField), 'Οδός Δοκιμής');
+      await t.pump(const Duration(milliseconds: 150));
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+      await t.pump();
+      expect(find.textContaining('Οδός Δοκιμής Βόλου', findRichText: true), findsOneWidget);
+      athensReply.complete(_photon([('Οδός Δοκιμής Αθήνας', 37.98, 23.73)]));
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+      await t.pump();
+      expect(find.textContaining('Οδός Δοκιμής Αθήνας', findRichText: true), findsNothing);
+      expect(find.textContaining('Οδός Δοκιμής Βόλου', findRichText: true), findsOneWidget);
+    });
+
     testWidgets('an alias shows its place at once, before Photon and without a network', (t) async {
-      final api = _api(MockClient((r) async {
-        if (r.url.path.endsWith('lines.json')) return http.Response('{"lines": []}', 200);
-        throw const SocketException('offline');
-      }));
+      final api = _api(
+        MockClient((r) async {
+          if (r.url.path.endsWith('lines.json')) {
+            return http.Response('{"lines": []}', 200);
+          }
+          throw const SocketException('offline');
+        }),
+      );
       await pumpSearch(t, api);
       await t.enterText(find.byType(TextField), 'ΚΠΙΣΝ');
       await t.pump(); // no timer, no request: the gazetteer
@@ -305,18 +375,23 @@ void main() {
       await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
       await t.pump();
       expect(find.textContaining('Νιάρχος', findRichText: true), findsOneWidget, reason: 'offline keeps the local place');
+      expect(find.text('Χωρίς σύνδεση · Τοπικά αποτελέσματα'), findsOneWidget);
     });
 
     testWidgets('one more letter keeps the places that still match; Photon then adds its own', (t) async {
       final asked = <String>[];
-      final api = _api(MockClient((r) async {
-        if (r.url.path.endsWith('lines.json')) return http.Response('{"lines": []}', 200);
-        final q = r.url.queryParameters['q']!;
-        asked.add(q);
-        return q == 'Οδός Ζω'
-            ? _photon([('Οδός Ζωναράδων', 37.9790, 23.7570), ('Οδός Ζωοδόχου', 37.9800, 23.7600)])
-            : _photon([('Οδός Ζωναράδων', 37.9790, 23.7570), ('Οδός Ζωναράδων 12', 37.9791, 23.7571)]);
-      }));
+      final api = _api(
+        MockClient((r) async {
+          if (r.url.path.endsWith('lines.json')) {
+            return http.Response('{"lines": []}', 200);
+          }
+          final q = r.url.queryParameters['q']!;
+          asked.add(q);
+          return q == 'Οδός Ζω'
+              ? _photon([('Οδός Ζωναράδων', 37.9790, 23.7570), ('Οδός Ζωοδόχου', 37.9800, 23.7600)])
+              : _photon([('Οδός Ζωναράδων', 37.9790, 23.7570), ('Οδός Ζωναράδων 12', 37.9791, 23.7571)]);
+        }),
+      );
       await pumpSearch(t, api);
       await t.enterText(find.byType(TextField), 'Οδός Ζω');
       await t.pump(const Duration(milliseconds: 150)); // the debounce: 150 ms
@@ -339,11 +414,15 @@ void main() {
 
     testWidgets('two letters already ask Photon', (t) async {
       final asked = <String>[];
-      final api = _api(MockClient((r) async {
-        if (r.url.path.endsWith('lines.json')) return http.Response('{"lines": []}', 200);
-        asked.add(r.url.queryParameters['q']!);
-        return _photon([]);
-      }));
+      final api = _api(
+        MockClient((r) async {
+          if (r.url.path.endsWith('lines.json')) {
+            return http.Response('{"lines": []}', 200);
+          }
+          asked.add(r.url.queryParameters['q']!);
+          return _photon([]);
+        }),
+      );
       await pumpSearch(t, api);
       await t.enterText(find.byType(TextField), 'Ζω');
       await t.pump(const Duration(milliseconds: 150));
@@ -357,14 +436,21 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
       await t.runAsync(loadPlacesIndex);
-      await t.pumpWidget(Deps(
-        store: AppStore(prefs),
-        live: LiveHub(api),
-        api: api,
-        child: MaterialApp(
+      await t.pumpWidget(
+        Deps(
+          store: AppStore(prefs),
+          live: LiveHub(api),
+          api: api,
+          child: MaterialApp(
             theme: buildTheme(Brightness.light),
-            home: Scaffold(body: Builder(builder: (c) => TextButton(onPressed: () => askPlace(c, 'Δουλειά'), child: const Text('ask'))))),
-      ));
+            home: Scaffold(
+              body: Builder(
+                builder: (c) => TextButton(onPressed: () => askPlace(c, 'Δουλειά'), child: const Text('ask')),
+              ),
+            ),
+          ),
+        ),
+      );
       await t.tap(find.text('ask'));
       for (var i = 0; i < 50 && find.byType(TextField).evaluate().isEmpty; i++) {
         await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20))); // the trip index fails: offline
@@ -384,24 +470,33 @@ void main() {
 
     testWidgets('the planner\'s place picker: «Αναζήτηση…» while Photon answers, then «not found»', (t) async {
       var offline = false;
-      final api = _api(MockClient((r) async {
-        if (r.url.host == 'photon.komoot.io') {
-          if (offline) throw const SocketException('offline');
-          return _photon([]);
-        }
-        throw const SocketException('offline');
-      }));
+      final api = _api(
+        MockClient((r) async {
+          if (r.url.host == 'photon.komoot.io') {
+            if (offline) throw const SocketException('offline');
+            return _photon([]);
+          }
+          throw const SocketException('offline');
+        }),
+      );
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
       await t.runAsync(loadPlacesIndex);
-      await t.pumpWidget(Deps(
-        store: AppStore(prefs),
-        live: LiveHub(api),
-        api: api,
-        child: MaterialApp(
+      await t.pumpWidget(
+        Deps(
+          store: AppStore(prefs),
+          live: LiveHub(api),
+          api: api,
+          child: MaterialApp(
             theme: buildTheme(Brightness.light),
-            home: Scaffold(body: Builder(builder: (c) => TextButton(onPressed: () => askPlace(c, 'Δουλειά'), child: const Text('ask'))))),
-      ));
+            home: Scaffold(
+              body: Builder(
+                builder: (c) => TextButton(onPressed: () => askPlace(c, 'Δουλειά'), child: const Text('ask')),
+              ),
+            ),
+          ),
+        ),
+      );
       await t.tap(find.text('ask'));
       for (var i = 0; i < 50 && find.byType(TextField).evaluate().isEmpty; i++) {
         await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
@@ -419,18 +514,23 @@ void main() {
 
       await type('ζζξξψψ'); // Photon finds nothing
       expect(find.text('Αναζήτηση…'), findsNothing);
-      expect(find.text('Δεν βρέθηκε μέρος με αυτό το όνομα.'), findsOneWidget);
+      expect(find.text('Αθήνα · Δεν βρέθηκε μέρος με αυτό το όνομα.'), findsOneWidget);
       offline = true;
       await type('ψψξξζζ'); // Photon cannot be reached
+      expect(find.text('Χωρίς σύνδεση · Τοπικά αποτελέσματα'), findsOneWidget);
       expect(find.text('Αναζήτηση…'), findsNothing);
-      expect(find.text('Δεν βρέθηκε μέρος με αυτό το όνομα.'), findsOneWidget);
+      expect(find.text('Αθήνα · Δεν βρέθηκε μέρος με αυτό το όνομα.'), findsOneWidget);
     });
 
     testWidgets('the complete arrow puts the name in the field and searches it', (t) async {
-      final api = _api(MockClient((r) async {
-        if (r.url.path.endsWith('lines.json')) return http.Response('{"lines": []}', 200);
-        throw const SocketException('offline');
-      }));
+      final api = _api(
+        MockClient((r) async {
+          if (r.url.path.endsWith('lines.json')) {
+            return http.Response('{"lines": []}', 200);
+          }
+          throw const SocketException('offline');
+        }),
+      );
       await pumpSearch(t, api);
       await t.enterText(find.byType(TextField), 'εξαρ');
       await t.pump();

@@ -6,7 +6,7 @@
 //
 // The engine is core/trip_run.dart. It runs on one leg per route step (the station's own steps too), so
 // «Βήμα X από N» counts what the route screen showed. The stage moves on by the phone's GPS where it has a fix
-// and the step a place, else by the timetable (offline, underground); «Επόμενο» moves it on by hand.
+// and the step a place, else by the timetable (offline, underground); manual progress lives in «Όλα τα βήματα».
 // On the train before a station's way out, and on the way out, the card names the exit to head for
 // («Έξοδος: Πλατεία Συντάγματος», route_screen.dart StepExitLine); so do the station rows of «Όλα τα βήματα».
 
@@ -77,19 +77,22 @@ Widget rideChip(BuildContext context, RouteStep s, {PlanResponse? plan}) {
   if (stepSuburban(s)) {
     return Container(
       constraints: const BoxConstraints(minHeight: 30, minWidth: 30),
-      decoration: BoxDecoration(color: rideColor(context, s, plan: plan), borderRadius: BorderRadius.circular(Ds.rSm)),
+      decoration: BoxDecoration(color: rideColor(context, s, plan: plan), borderRadius: BorderRadius.circular(Ds.rSm),
+      ),
       child: Icon(Icons.train_outlined, size: 18, color: Colors.white, semanticLabel: stepLineName(s)),
     );
   }
   return Container(
     constraints: const BoxConstraints(minHeight: 30),
     padding: const EdgeInsets.symmetric(horizontal: 8),
-    decoration: BoxDecoration(color: rideColor(context, s, plan: plan), borderRadius: BorderRadius.circular(Ds.rSm)),
+    decoration: BoxDecoration(color: rideColor(context, s, plan: plan), borderRadius: BorderRadius.circular(Ds.rSm),
+    ),
     child: Row(mainAxisSize: MainAxisSize.min, children: [
       Icon(railIcon(s), size: 16, color: Colors.white),
       const SizedBox(width: 4),
       Text(s.line ?? '', style: Ds.badge.copyWith(color: Colors.white)),
-    ]),
+    ],
+    ),
   );
 }
 
@@ -127,7 +130,8 @@ Itinerary stepItinerary(List<RouteStep> steps, {required PlanEnd from, required 
       toStop: s.to.isEmpty ? null : s.to,
       fromAt: a,
       toAt: b,
-    ));
+    ),
+    );
     at = arr;
     last = b;
   }
@@ -156,8 +160,7 @@ class ActiveTrip {
     this.live = false,
     this.background = true,
     int? nowS,
-    String? id,
-  }) : plan = stepItinerary(steps, from: from, to: to, startS: nowS ?? _nowS()) {
+    String? id}) : plan = stepItinerary(steps, from: from, to: to, startS: nowS ?? _nowS()) {
     this.id = id ?? '${plan.departAt}-${DateTime.now().microsecondsSinceEpoch}';
     _run = TripRun.start(plan);
   }
@@ -177,6 +180,9 @@ class ActiveTrip {
   }
   final PlanResponse? planResponse;
   final bool live; // use live arrivals
+  bool alightMuted = false;
+  int alertsChangedAt = 0; // latest explicit mute choice, shared with the service
+  final cameraFollowing = ValueNotifier<bool>(true);
   final bool background; // keep following on the lock screen
 
   /// The step now (an index into [steps]); on arrival it stays on the last one.
@@ -233,6 +239,9 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
   Timer? _timer;
   late int _now = widget.nowS();
   bool _busy = false;
+  Pt? _cameraAt;
+  int? _cameraLeg;
+  Pt? _lastFix;
   int? _browseLeg; // the step looked at while the trip runs on; null: the step now
 
   @override
@@ -268,6 +277,7 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
       if (!mounted) return;
       var me = await widget.locate();
       if (!mounted) return;
+      _lastFix = me;
       final trip = widget.trip;
       final now = widget.nowS();
       final s = trip.activeStep;
@@ -283,11 +293,41 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
           distM(me, leg.fromAt) > _leftStopM;
       await _readTrain(trip, now);
       if (!mounted) return;
+      final firedBefore = trip.run.fired;
       final r = tripStep(trip.plan, trip.run, TripTick(now: now, me: me, onLine: onLine, cancelled: cancelledSteps(trip.steps)));
       trip.run = r.run;
-      if (r.moments.isNotEmpty) unawaited(HapticFeedback.heavyImpact());
+      if (_browseLeg == trip.run.leg && !trip.arrived) {
+        _browseLeg = null;
+        trip.cameraFollowing.value = true;
+      }
+      for (final key in r.run.fired.difference(firedBefore)) {
+        final parts = key.split(':');
+        final moment = TripMoment.values.where((m) => m.name == parts.last).firstOrNull;
+        if (moment == null || !tripMomentAudible(moment, key, r.run, alightMuted: trip.alightMuted)) continue;
+        unawaited(HapticFeedback.heavyImpact());
+        if (tripAlightMoment(moment)) {
+          final at = int.tryParse(parts.first);
+          if (at == null || at >= trip.steps.length) continue;
+          final l = context.l10n;
+          final stop = titleCase(trip.steps[at].to);
+          final text = switch (moment) {
+            TripMoment.getOffNext => l.tripAlightNext(stop),
+            TripMoment.getOffNow => l.tripAlightNow(stop),
+            _ => '${l.tripAlightScheduled} · ${l.tripAlightTimetable(planClock(trip.plan.legs[at].arriveAt))}',
+          };
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(text)));
+        }
+      }
       await tripSync?.call(trip); // the service's progress in, this one out
       if (!mounted) return;
+      if (trip.cameraFollowing.value && _browseLeg == null && !trip.arrived) {
+        final target = me ?? (trip.activeStep == null ? null : _at(trip.activeStep!));
+        if (target != null && (_cameraAt == null || _cameraLeg != trip.run.leg || distM(_cameraAt!, target) > 80)) {
+          _cameraAt = target;
+          _cameraLeg = trip.run.leg;
+          widget.onFocusPoint(target);
+        }
+      }
       setState(() => _now = now);
     } finally {
       _busy = false;
@@ -310,9 +350,13 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
     trip.run = tripAdvance(trip.plan, trip.run);
     unawaited(HapticFeedback.selectionClick());
     tripSync?.call(trip, nudge: true); // the lock-screen card follows at once
+    trip.cameraFollowing.value = true;
+    if (trip.activeStep case final step?) {
+      if (_at(step) case final at?) widget.onFocusPoint(at);
+    }
     setState(() {
       _now = widget.nowS();
-      _browseLeg = null; // «Επόμενο» moves the trip on: the card shows the step now
+      _browseLeg = null; // Manual progress returns the card to the current step
     });
   }
 
@@ -325,14 +369,18 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
     if (k < 0 || k >= trip.steps.length) return;
     setState(() => _browseLeg = !trip.arrived && k == trip.run.leg ? null : k);
     unawaited(HapticFeedback.selectionClick());
-    if (_at(trip.steps[k]) case final at?) widget.onFocusPoint(at);
+    trip.cameraFollowing.value = !trip.arrived && k == trip.run.leg;
+    _cameraAt = null;
+    if ((trip.cameraFollowing.value ? _lastFix ?? _at(trip.steps[k]) : _at(trip.steps[k])) case final at?) widget.onFocusPoint(at);
   }
 
   void _backToNow() {
     final trip = widget.trip;
     setState(() => _browseLeg = null);
+    trip.cameraFollowing.value = true;
+    _cameraAt = null;
     if (!trip.arrived) {
-      if (_at(trip.steps[trip.run.leg]) case final at?) widget.onFocusPoint(at);
+      if ((_lastFix ?? _at(trip.steps[trip.run.leg])) case final at?) widget.onFocusPoint(at);
     }
   }
 
@@ -367,7 +415,8 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
                 for (var k = 0; k < trip.steps.length; k++)
                   Builder(builder: (ctx) {
                     final s = trip.steps[k];
-                    final now = !trip.arrived && k == trip.run.leg;
+                    final shownRun = trip.run;
+                    final now = !trip.arrived && k == shownRun.leg;
                     final target = outdoorWalk(s) ? walkTarget(s, trip.to) : null;
                     final at = _at(s);
                     return Material(
@@ -396,7 +445,21 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
                                 if (s.entry || s.exit)
                                   StepExitLine(key: ValueKey('tripStepExit$k'), steps: trip.steps, index: k, from: trip.from, to: trip.to, top: 2),
                                 Text('${s.min + s.wait}′', style: TextStyle(fontSize: 13, color: t.muted)),
-                              ]),
+                              ],
+                                  ),
+                                ),
+                                if (now)
+                                  TextButton(
+                                    key: const ValueKey('tripAdvanceBtn'),
+                                    onPressed: () {
+                                      Navigator.of(ctx).pop();
+                                      if (trip.run.leg == shownRun.leg && trip.run.phase == shownRun.phase) _advance();
+                                    },
+                                    child: Text(switch (trip.run.phase) {
+                                      TripPhase.wait => ctx.l10n.tripBoarded,
+                                      TripPhase.ride => ctx.l10n.tripAlighted,
+                                      _ => ctx.l10n.tripReached,
+                                    }),
                             ),
                             if (target != null)
                               IconButton(
@@ -405,11 +468,13 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
                                 icon: const Icon(Icons.directions_walk),
                                 onPressed: () => openWalk(target),
                               ),
-                          ]),
+                          ],
+                            ),
                         ),
                       ),
                     );
-                  }),
+                  },
+                  ),
               ],
             ),
           ),
@@ -516,7 +581,7 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
             ? shown
             : s.kind != StepKind.walk && shown + 1 < n && trip.steps[shown + 1].exit
                 ? shown + 1
-                : null;
+                : s.kind == StepKind.metro ? shown : null;
     final viewed = _viewed;
     final Widget mark = s == null
         ? Icon(Icons.check_circle, color: fg, size: 28)
@@ -539,22 +604,28 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
           Row(children: [
             Expanded(
-              child: Text(l.tripStepOf(preview ? shown + 1 : trip.arrived ? n : run.leg + 1, n),
-                  key: const ValueKey('tripStepOf'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: sub)),
+              child: Text(l.tripStepOf(preview ? shown + 1 : trip.arrived ? n : run.leg + 1, n,
+                    ),
+                  key: const ValueKey('tripStepOf'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: sub),
+                  ),
             ),
             Flexible(
               child: Text(l.routeArrive(planClock(trip.plan.arriveAt)),
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: sub, fontFeatures: Ds.tabular)),
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: sub, fontFeatures: Ds.tabular),
+                  ),
             ),
             const SizedBox(width: 8),
-          ]),
+          ],
+            ),
           Padding(
             padding: const EdgeInsets.only(top: 10, right: 8),
             child: Row(children: [
               mark,
               const SizedBox(width: 10),
-              Expanded(child: Text(headline, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, height: 1.2))),
-            ]),
+              Expanded(child: Text(headline, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, height: 1.2)),
+                  ),
+            ],
+              ),
           ),
           if (exitAt != null)
             Padding(
@@ -568,12 +639,36 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
                 if (secs != null) ...[
                   Text(l.countdown(secs, estimated: true),
                       key: const ValueKey('tripCountdown'),
-                      style: TextStyle(fontSize: 34, fontWeight: FontWeight.w800, height: 1, color: fg, fontFeatures: Ds.tabular)),
+                      style: TextStyle(fontSize: 34, fontWeight: FontWeight.w800, height: 1, color: fg, fontFeatures: Ds.tabular),
+                      ),
                   const SizedBox(width: 12),
                 ],
-                if (detail != null) Expanded(child: Text(detail, style: TextStyle(fontSize: 13.5, color: sub))),
-              ]),
-            ),
+                if (detail != null) Expanded(child: Text(detail, style: TextStyle(fontSize: 13.5, color: sub)),
+                      ),
+              ],
+                ),
+              ),
+            if (!trip.arrived)
+              Material(
+              color: Colors.transparent,
+              child: CheckboxListTile(
+                key: const ValueKey('tripAlightAlerts'),
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                controlAffinity: ListTileControlAffinity.leading,
+                activeColor: fg,
+                checkColor: bg,
+                side: BorderSide(color: sub),
+                title: Text(l.tripAlightAlerts, style: TextStyle(color: fg, fontSize: 13)),
+                value: !trip.alightMuted,
+                onChanged: (v) {
+                  setState(() {
+                    trip.alightMuted = v != true;
+                    trip.alertsChangedAt = DateTime.now().microsecondsSinceEpoch;
+                  });
+                  unawaited(tripSync?.call(trip, nudge: true));
+                },
+            )),
           if (walkTo != null)
             Padding(
               padding: const EdgeInsets.only(top: 10, right: 8),
@@ -586,7 +681,8 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
                   Flexible(child: Text(l.tripWalkMaps, maxLines: 1, overflow: TextOverflow.ellipsis)),
                   const SizedBox(width: 6),
                   const Icon(Icons.open_in_new, size: 16),
-                ]),
+                ],
+                  ),
               ),
             ),
           if (next != null) ...[
@@ -603,20 +699,24 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
             child: Row(children: [
               TextButton(
                 key: const ValueKey('tripPrevStep'),
-                style: TextButton.styleFrom(foregroundColor: fg, disabledForegroundColor: fg.withValues(alpha: .3), visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 6)),
+                style: TextButton.styleFrom(foregroundColor: fg, disabledForegroundColor: fg.withValues(alpha: .3), visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 6),
+                    ),
                 onPressed: viewed > 0 ? () => _browse(_viewed - 1) : null, // _viewed: taps faster than a frame
                 child: Text(l.tripPrevStep),
               ),
               const Spacer(),
               TextButton(
                 key: const ValueKey('tripNextStep'),
-                style: TextButton.styleFrom(foregroundColor: fg, disabledForegroundColor: fg.withValues(alpha: .3), visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 6)),
+                style: TextButton.styleFrom(foregroundColor: fg, disabledForegroundColor: fg.withValues(alpha: .3), visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 6),
+                    ),
                 onPressed: viewed + 1 < n ? () => _browse(_viewed + 1) : null,
                 child: Text(l.tripNextStep),
               ),
-            ]),
+            ],
+              ),
           ),
-        ]),
+        ],
+        ),
       ),
     );
 
@@ -631,8 +731,10 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
       },
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         top,
-        if (preview)
-          Center(
+          ValueListenableBuilder<bool>(
+            valueListenable: trip.cameraFollowing,
+            builder: (context, following, _) => (preview || (!following && !trip.arrived))
+                ? Center(
             child: Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Material(
@@ -648,14 +750,20 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       Icon(Icons.my_location, size: 16, color: t.onAccent),
                       const SizedBox(width: 6),
-                      Flexible(child: Text(l.tripPreviewBack, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: t.onAccent))),
-                    ]),
+                      Flexible(child: Text(l.tripPreviewBack, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: t.onAccent),
+                                  ),
+                                ),
+                    ],
+                            ),
                   ),
                 ),
               ),
             ),
+          )
+                : const SizedBox.shrink(),
           ),
-      ]),
+      ],
+      ),
     );
 
     final bar = Container(
@@ -685,7 +793,7 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
                 child: OutlinedButton.icon(
                   key: const ValueKey('tripNextBtn'),
                   style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
-                  onPressed: _advance,
+                  onPressed: viewed + 1 < n ? () => _browse(_viewed + 1) : null,
                   icon: const Icon(Icons.skip_next, size: 18),
                   label: Text(l.tripNextBtn, maxLines: 1, overflow: TextOverflow.ellipsis),
                 ),
@@ -701,7 +809,8 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
                 child: Text(l.tripStopBtn, maxLines: 1, overflow: TextOverflow.ellipsis),
               ),
             ),
-          ]),
+          ],
+          ),
         ),
       ),
     );
@@ -710,7 +819,8 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
       SafeArea(bottom: false, child: head),
       const Spacer(),
       bar,
-    ]);
+    ],
+    );
   }
 }
 

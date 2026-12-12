@@ -16,6 +16,7 @@ import '../core/rail_live.dart';
 import '../core/route_steps.dart';
 import '../data/live.dart' show nextArrivalsAt;
 import '../l10n/l10n.dart';
+import 'route_screen.dart' show StepExitLine;
 import 'theme.dart';
 import 'train_board.dart';
 import 'widgets.dart';
@@ -312,6 +313,9 @@ class _PlanTimelineState extends State<PlanTimeline> {
     const labelW = 40.0; // «08:15» at 11 px, with air
     final change = planChangeWords(context, on, widget.r, at: true);
     final first = on.rides.firstOrNull;
+    final steps = planSteps(on, widget.r, null);
+    final from = (label: '', pts: [on.legs.first.fromAt]);
+    final to = (label: '', pts: [on.legs.last.toAt]);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       LayoutBuilder(builder: (context, box) {
         final w = box.maxWidth;
@@ -379,6 +383,12 @@ class _PlanTimelineState extends State<PlanTimeline> {
                 ],
               ]),
               if (change case (final w, final c)) Padding(padding: const EdgeInsets.only(top: 4), child: Text(w, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: c))),
+              for (final (k, step) in steps.indexed)
+                if (step.kind != StepKind.walk) ...[
+                  if (step.to.isNotEmpty)
+                    Padding(padding: const EdgeInsets.only(top: 4), child: Text(l.routeGetOff(titleCase(step.to)), style: TextStyle(fontSize: 13.5, color: t.ink))),
+                  StepExitLine(steps: steps, index: k + 1 < steps.length && steps[k + 1].exit ? k + 1 : k, from: from, to: to),
+                ],
             ]),
           ),
           FilledButton.tonal(onPressed: () => widget.onOpen(on), child: Text(l.plannerSteps)),

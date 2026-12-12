@@ -139,6 +139,23 @@ void main() {
       expect(back.plan.legs[1].departAt, 1420);
     });
 
+    test(
+      'mute survives saved-trip JSON and restore; old trips start audible',
+      () {
+        final saved = _trip().copyWith(
+          alightMuted: true,
+          alertsChangedAt: 12345,
+        );
+        final restored = SavedTrip.fromJson(saved.toJson())!.toActive();
+        expect((restored.alightMuted, restored.alertsChangedAt), (true, 12345));
+        final old = _trip().toJson()
+          ..remove('alightMuted')
+          ..remove('alertsChangedAt');
+        final back = SavedTrip.fromJson(old)!;
+        expect((back.alightMuted, back.alertsChangedAt), (false, 0));
+      },
+    );
+
     test('a broken save is no trip', () {
       expect(SavedTrip.fromJson({'id': 'x'}), isNull);
       expect(SavedTrip.fromJson('nonsense'), isNull);
@@ -300,7 +317,7 @@ void main() {
       );
       expect(
         tripMomentText(l, t, TripMoment.getOffNext, const TripRun(leg: 1, phase: TripPhase.ride), const TripTick(now: 1900)).title,
-        'Κατέβα στην επόμενη',
+        'Επόμενη στάση: ${tc('ΟΜΟΝΟΙΑ')}',
       );
       expect(
         tripMomentText(l, t, TripMoment.transfer, const TripRun(leg: 2, phase: TripPhase.walk), const TripTick(now: 2020)).body,
@@ -308,6 +325,27 @@ void main() {
       );
       final end = tripMomentText(l, t, TripMoment.arrived, const TripRun(leg: 6, phase: TripPhase.arrived), const TripTick(now: 2900));
       expect((end.title, end.body), (l.tripArrived, tc('ΠΛΑΤΕΙΑ')));
+    });
+
+    test('alighting uses the triggering stop after the run advances', () {
+      final text = tripMomentText(
+        l,
+        _trip(),
+        TripMoment.getOffNow,
+        const TripRun(leg: 4, phase: TripPhase.wait),
+        const TripTick(now: 2020),
+        sourceLeg: 1,
+      );
+      expect(text.title, 'Κατέβα τώρα: ${tc('ΟΜΟΝΟΙΑ')}');
+      final scheduled = tripMomentText(
+        l,
+        _trip(),
+        TripMoment.approachingOff,
+        const TripRun(leg: 1, phase: TripPhase.ride),
+        const TripTick(now: 1940),
+      );
+      expect(scheduled.title, l.tripAlightScheduled);
+      expect(scheduled.body, startsWith('Πρόγραμμα '));
     });
 
     test('vibrate once per leg: a moment fired is not fired again, the next leg fires its own', () {
@@ -479,6 +517,25 @@ void main() {
       expect(ops.calls.last, 'nudge');
     });
 
+    test('latest explicit mute choice wins in both sync directions', () async {
+      final trip = ActiveTrip(from: _from, to: _to, steps: _steps, nowS: 1000);
+      startTripFocus(trip);
+      await TripBg.pending;
+      final p = await prefs();
+      await saveTrip(
+        p,
+        loadTrip(p)!.copyWith(alightMuted: true, alertsChangedAt: 10),
+      );
+      await TripBg.sync(trip);
+      expect((trip.alightMuted, trip.alertsChangedAt), (true, 10));
+      trip.alightMuted = false;
+      trip.alertsChangedAt = 20;
+      await TripBg.sync(trip, nudge: true);
+      final saved = loadTrip(p)!;
+      expect((saved.alightMuted, saved.alertsChangedAt), (false, 20));
+      expect(ops.calls.last, 'nudge');
+    });
+
     test('the newer train reading wins: the service\'s steps come in, the app\'s go out', () async {
       final trip = ActiveTrip(from: _from, to: _to, steps: _steps, nowS: 1000);
       startTripFocus(trip);
@@ -633,7 +690,9 @@ void main() {
         ),
       );
       await t.pump();
-      await t.tap(find.byKey(const ValueKey('tripNextBtn')));
+      await t.tap(find.byKey(const ValueKey('tripAllStepsBtn')));
+        await t.pumpAndSettle();
+        await t.tap(find.byKey(const ValueKey('tripAdvanceBtn')));
       await t.pump();
       await t.pump();
       expect(loadTrip(await prefs())!.run.leg, 1);

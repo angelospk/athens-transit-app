@@ -11,6 +11,8 @@ import '../core/eta.dart';
 import '../core/held.dart';
 import '../core/live_quality.dart';
 import '../core/models.dart';
+import '../core/stop_match.dart';
+export '../core/stop_match.dart' show stopIdsNear;
 import 'api.dart';
 
 class LiveHub extends ChangeNotifier {
@@ -258,25 +260,4 @@ Future<List<Arrival>> nextArrivalsAt(LiveHub live, String line, String variant, 
     for (final id in stopIdsNear(st, name, lat, lon)) ...arrivalsAt(id, {line: st}, {line: lives[line]!}, live.nowS),
   ].where((a) => a.variant == variant).toList()
     ..sort((a, b) => a.etaS.compareTo(b.etaS));
-}
-
-List<String> stopIdsNear(LineStatic st, String name, double lat, double lon) {
-  final n = name.trim();
-  final same = <String>[];
-  String? nearest;
-  var best = 60.0;
-  st.stops.forEach((id, s) {
-    final d = _dist(lat, lon, s.lat, s.lon);
-    if (s.name.trim() == n && d < 200) same.add(id);
-    if (d < best) {
-      best = d;
-      nearest = id;
-    }
-  });
-  return same.isNotEmpty ? same : [?nearest];
-}
-
-double _dist(double a, double b, double c, double d) {
-  final dy = (a - c) * 111195, dx = (b - d) * 111195 * cos(a * pi / 180);
-  return sqrt(dx * dx + dy * dy);
 }

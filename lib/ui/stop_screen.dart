@@ -12,6 +12,7 @@ import '../core/eta.dart';
 import '../core/models.dart';
 import '../core/nearby.dart';
 import '../core/rules.dart';
+import '../core/stop_arrivals.dart';
 import '../data/live.dart';
 import '../data/stopfix_store.dart';
 import '../data/store.dart';
@@ -21,6 +22,7 @@ import 'lines_picker.dart';
 import 'theme.dart';
 import 'map_sel.dart';
 import 'stopfix_bar.dart';
+import 'stop_arrival_summary.dart' show StopCode;
 import 'widgets.dart';
 
 class StopRef {
@@ -60,6 +62,7 @@ class _StopPanelState extends State<StopPanel> {
   Map<String, Map<String, dynamic>> _schedules = {}; // line -> today's timetable, when the backend has it
   Timer? _timer;
   TripIndex? _ix;
+  String? _code;
   ({String name, double lat, double lon, int m})? _across; // the stop across the road, another name
   bool _askedAcross = false;
   StopRef? _schedFor; // the stop whose timetables are loading: a second call for it waits for that one
@@ -97,6 +100,11 @@ class _StopPanelState extends State<StopPanel> {
         _ix = ix;
         _across = acrossStop(ix, stop.name, stop.lat, stop.lon);
       });
+      final id = stopIdAt(ix, stop.name, stop.lat, stop.lon);
+      if (id != null) {
+        final code = await Deps.of(context).api.publicStopCode(id);
+        if (mounted && stop == s) setState(() => _code = code);
+      }
     } catch (_) {
       // No index: the card keeps its line count alone.
     }
@@ -137,47 +145,13 @@ class _StopPanelState extends State<StopPanel> {
     final d = Deps.of(context);
     final w = athensWall(DateTime.now().toUtc());
     final nowWall = w.hour * 3600 + w.minute * 60 + w.second;
-    final by = <String, _Planned>{}; // line|folded headsign -> its runs
-    final offline = d.live.isOffline || !d.api.net.value;
-    for (final l in lines) {
-      final j = _schedules[l], st = d.live.statics[l];
-      if (j == null || st == null) continue;
-      final ids = stopIdsNear(st, s.name, s.lat, s.lon).toSet();
-      final best = <String, (String, int)>{}; // headsign -> (variant, stop index), the longest variant
-      for (final e in st.variants.entries) {
-        final i = e.value.stops.indexWhere(ids.contains);
-        if (i < 0 || i == e.value.stops.length - 1) continue; // the terminus: nobody boards there
-        final b = best[e.value.headsign];
-        if (b == null || st.variants[b.$1]!.stops.length < e.value.stops.length) best[e.value.headsign] = (e.key, i);
-      }
-      final used = <Map<String, dynamic>>{}; // two variants on one timetable direction (a Saturday detour) are one run
-      final byLength = best.entries.toList()..sort((a, b) => st.variants[b.value.$1]!.stops.length.compareTo(st.variants[a.value.$1]!.stops.length));
-      for (final MapEntry(key: h, value: (vid, i)) in byLength) {
-        final dir = directionFor(j, st.variants[vid]!);
-        if (dir == null || !used.add(dir)) continue;
-        final deps = departuresFor(j, st.variants[vid]!)!;
-        if (missed != null) {
-          final end = st.stops[st.variants[vid]!.stops.last];
-          for (final m in missedRuns(j, st, vid, i, nowWall)) {
-            if (end != null) missed.add((line: l, headsign: h, t: m.atStop, end: (label: end.name, pts: [(end.lat, end.lon)])));
-          }
-        }
-        final after = live.where((a) => a.line == l && a.headsign == h).fold<int?>(null, (m, a) => m == null || a.etaS > m ? a.etaS : m);
-        // After the turn of a loop, the run shown goes back: name the place it heads back to.
-        final back = st.returnsTo(vid, i);
-        final shown = back == null ? headsignTo(h).to : context.l10n.stopReturn(titleCase(back));
-        // Offline: as late as the line's buses were last. The clock is set back by the delay, so a run due
-        // a minute ago that runs late still shows, and its time includes the delay.
-        final late = offline ? _lastDelay(l, h) : 0;
-        final etas = plannedEtas(deps, st, vid, i, nowWall - late, afterS: after, byStop: d.store.city.service == Service.timetable).take(3);
-        if (etas.isEmpty) continue;
-        final key = '$l|${fold(shown)}';
-        final had = by[key];
-        // Two variants that end at one place (a detour) are one row: their runs in time order.
-        by[key] = (line: l, head: shown, etas: ([...?had?.etas, ...etas]..sort()).take(3).toList());
-      }
-    }
-    return by.values.toList()..sort((a, b) => a.etas.first.compareTo(b.etas.first));
+    return plannedStopArrivals(
+      lines: lines, name: s.name, lat: s.lat, lon: s.lon,
+      statics: d.live.statics, schedules: _schedules, live: live,
+      nowWallS: nowWall, byStop: d.store.city.service == Service.timetable,
+      returnLabel: context.l10n.stopReturn, missed: missed,
+      lastDelay: d.live.isOffline || !d.api.net.value ? _lastDelay : null,
+    );
   }
 
   // The timetable bell (a city whose buses send no position): a note 5′ before the run is due here, from the
@@ -233,6 +207,7 @@ class _StopPanelState extends State<StopPanel> {
       others = {};
       _schedules = {};
       _ix = null;
+      _code = null;
       _across = null;
       _warmStatics();
       _loadOthers();
@@ -337,6 +312,7 @@ class _StopPanelState extends State<StopPanel> {
               const CloseSel(),
             ]),
             Text(titleCase(s.name), style: Theme.of(context).textTheme.headlineSmall),
+            if (_code case final code?) StopCode(code),
             // Home/work and which way the buses leave here (as the web); no line count (UX v2, 3A).
             if ([if (fav?.place == Place.home) tx.commonHome, if (fav?.place == Place.work) tx.commonWork] case final words
                 when words.isNotEmpty || toward != null)
@@ -501,4 +477,4 @@ class _StopPanelState extends State<StopPanel> {
 }
 
 typedef _Missed = ({String line, String headsign, String t, PlanEnd end}); // t: the run's time at this stop
-typedef _Planned = ({String line, String head, List<int> etas});
+typedef _Planned = PlannedStop;

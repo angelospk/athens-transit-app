@@ -1,6 +1,7 @@
 // Metro station exits (assets/metro_exits.json, OSM): the lookup by a station's name in any spelling, the exit
 // nearest to a place, and where the app shows them: the station panel, the route screen's way out, trip focus.
 import 'dart:io';
+import 'trip_focus_test.dart' show advanceStep;
 
 import 'package:athens_transit/core/geo.dart';
 import 'package:athens_transit/core/metro_exits.dart';
@@ -204,7 +205,7 @@ void main() {
       await t.pump();
       expect(find.byKey(const ValueKey('tripFocusExit')), findsNothing); // the walk to the station
       for (var k = 0; k < 2; k++) {
-        await t.tap(find.byKey(const ValueKey('tripNextBtn')));
+        await advanceStep(t);
         await t.pump();
       }
       expect(trip.activeStep?.kind, StepKind.metro);
@@ -212,11 +213,11 @@ void main() {
       expect(find.descendant(of: card, matching: find.text('Έξοδος: Μεγάλη Βρεταννία')), findsOneWidget);
       // On to the ride itself, then the way out: still named.
       while (!(trip.activeStep?.exit ?? true)) {
-        await t.tap(find.byKey(const ValueKey('tripNextBtn')));
+        await advanceStep(t);
         await t.pump();
       }
       expect(find.descendant(of: card, matching: find.text('Έξοδος: Μεγάλη Βρεταννία')), findsOneWidget);
-      await t.tap(find.byKey(const ValueKey('tripNextBtn')));
+      await advanceStep(t);
       await t.pump();
       expect(find.byKey(const ValueKey('tripFocusExit')), findsNothing); // in the street
 

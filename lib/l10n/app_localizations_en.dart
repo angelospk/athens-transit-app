@@ -3621,8 +3621,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tripPreviewBack => 'Preview · Back to the current step';
 
   @override
-  String get plannerLaterPassed =>
-      'That time has passed. Choose a later time today.';
+  String get plannerLaterPassed => 'That time has passed. Choose a new time.';
 
   @override
   String get plannerOtherRoutes => 'Other routes';
@@ -3641,4 +3640,107 @@ class AppLocalizationsEn extends AppLocalizations {
   String tripTrainCancelled(String line) {
     return 'Train $line is cancelled';
   }
+
+  @override
+  String get departureToday => 'Today';
+
+  @override
+  String get departureTomorrow => 'Tomorrow';
+
+  @override
+  String get placeSaveAction => 'Save place';
+
+  @override
+  String get placeSaveOther => 'Other name';
+
+  @override
+  String placeSavedAs(String name) {
+    return 'Saved as $name';
+  }
+
+  @override
+  String placeReplaceQuestion(String name) {
+    return 'Replace “$name”?';
+  }
+
+  @override
+  String get placeReplaceAction => 'Replace';
+
+  @override
+  String get placeSaveFailed => 'Could not save place';
+
+  @override
+  String nearestMetroSuggestion(int metres) {
+    return 'Nearest metro · $metres m';
+  }
+
+  @override
+  String get mapTracks => 'Lines on the map';
+
+  @override
+  String get mapTracksHint => 'Metro, tram and suburban rail';
+
+  @override
+  String get stopArrivalsSchedule => 'Timetable';
+
+  @override
+  String get stopArrivalsLoading => 'Loading arrivals…';
+
+  @override
+  String get stopArrivalsUnknown => 'No arrival data';
+
+  @override
+  String get stopArrivalsEmpty => 'No upcoming arrivals';
+
+  @override
+  String stopArrivalsCode(String code) {
+    return 'Code $code';
+  }
+
+  @override
+  String widgetStopPick(String name) {
+    return 'Widget stop · $name';
+  }
+
+  @override
+  String get widgetStopAdd => 'Add to home screen';
+
+  @override
+  String get widgetStopEmpty => 'Add a stop to Favourites';
+
+  @override
+  String get tripBoarded => 'I boarded';
+
+  @override
+  String get tripAlighted => 'I got off';
+
+  @override
+  String get tripReached => 'I arrived';
+
+  @override
+  String get tripAlightAlerts => 'Alighting alerts';
+
+  @override
+  String tripAlightNext(String stop) {
+    return 'Next stop: $stop';
+  }
+
+  @override
+  String tripAlightNow(String stop) {
+    return 'Get off now: $stop';
+  }
+
+  @override
+  String get tripAlightPrepare => 'Get ready to get off';
+
+  @override
+  String get tripAlightScheduled => 'Your stop is approaching';
+
+  @override
+  String tripAlightTimetable(String time) {
+    return 'Timetable $time';
+  }
+
+  @override
+  String get searchLocalOffline => 'Offline · Local results';
 }

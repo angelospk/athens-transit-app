@@ -51,6 +51,12 @@ void main() {
       final store = Deps.of(t.element(find.byType(MapScreen))).store;
       await until(() => map.visibleRail != null, 'the map drew its layers');
       expect(map.visibleRail, (true, true, true));
+      expect(map.visibleTracks, isFalse, reason: 'stations visible, background tracks hidden on upgrade');
+      store.setRail(tracks: true);
+      await until(() => map.visibleTracks, 'track switch applied');
+      store.setRail(tracks: false);
+      await until(() => !map.visibleTracks, 'tracks hidden again without hiding stations');
+      expect(map.visibleRail, (true, true, true));
 
       // Home, folded: only the floating bar, no sheet; «Κοντά σου» opens the sheet half way, the chevron folds it.
       expect(find.byKey(const ValueKey('sheetGrip')), findsNothing);

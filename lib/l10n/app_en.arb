@@ -1071,9 +1071,94 @@
   "tripPrevStep": "‹ Prev",
   "tripNextStep": "Next ›",
   "tripPreviewBack": "Preview · Back to the current step",
-  "plannerLaterPassed": "That time has passed. Choose a later time today.",
+  "plannerLaterPassed": "That time has passed. Choose a new time.",
   "plannerOtherRoutes": "Other routes",
   "tripLinkMissed": "You will miss the {line}",
   "tripLinkWhy": "the train is {min}′ late",
-  "tripTrainCancelled": "Train {line} is cancelled"
+  "tripTrainCancelled": "Train {line} is cancelled",
+  "departureToday": "Today",
+  "departureTomorrow": "Tomorrow",
+  "placeSaveAction": "Save place",
+  "placeSaveOther": "Other name",
+  "placeSavedAs": "Saved as {name}",
+  "@placeSavedAs": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "placeReplaceQuestion": "Replace “{name}”?",
+  "@placeReplaceQuestion": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "placeReplaceAction": "Replace",
+  "placeSaveFailed": "Could not save place",
+  "nearestMetroSuggestion": "Nearest metro · {metres} m",
+  "@nearestMetroSuggestion": {
+    "placeholders": {
+      "metres": {
+        "type": "int"
+      }
+    }
+  },
+  "mapTracks": "Lines on the map",
+  "mapTracksHint": "Metro, tram and suburban rail",
+  "stopArrivalsSchedule": "Timetable",
+  "stopArrivalsLoading": "Loading arrivals…",
+  "stopArrivalsUnknown": "No arrival data",
+  "stopArrivalsEmpty": "No upcoming arrivals",
+  "stopArrivalsCode": "Code {code}",
+  "widgetStopPick": "Widget stop · {name}",
+  "widgetStopAdd": "Add to home screen",
+  "widgetStopEmpty": "Add a stop to Favourites",
+  "@stopArrivalsCode": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "@widgetStopPick": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tripBoarded": "I boarded",
+  "tripAlighted": "I got off",
+  "tripReached": "I arrived",
+  "tripAlightAlerts": "Alighting alerts",
+  "tripAlightNext": "Next stop: {stop}",
+  "@tripAlightNext": {
+    "placeholders": {
+      "stop": {
+        "type": "String"
+      }
+    }
+  },
+  "tripAlightNow": "Get off now: {stop}",
+  "@tripAlightNow": {
+    "placeholders": {
+      "stop": {
+        "type": "String"
+      }
+    }
+  },
+  "tripAlightPrepare": "Get ready to get off",
+  "tripAlightScheduled": "Your stop is approaching",
+  "tripAlightTimetable": "Timetable {time}",
+  "@tripAlightTimetable": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "searchLocalOffline": "Offline · Local results"
 }

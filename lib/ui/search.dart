@@ -64,13 +64,36 @@ class _SearchFieldState extends State<SearchField> {
   // UX v2 (5A): a pick keeps its name in the field and the query behind it; back from its card brings the results
   // back. [_picked]: the field shows the pick, not a query (no results, and back goes to the card first).
   bool _picked = false;
+  bool _offline = false;
   String _query = '';
   List<_Recent> _recent = [];
+  Api? _api;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final api = Deps.of(context).api;
+    if (_api != null && !identical(_api, api)) {
+      _wait?.cancel();
+      _asked++;
+      _lines = [];
+      _lineHits = [];
+      _muni = [];
+      _muniHits = [];
+      _stations = [];
+      _stationHits = [];
+      _stopHits = [];
+      _remote = [];
+      _placeHits = [];
+      _recent = [];
+      _picked = false;
+      _hidden = 0;
+      _offline = false;
+      _query = '';
+      _c.clear();
+      _sync();
+    }
+    _api = api;
     if (placesIndex == null) {
       loadPlacesIndex().then((_) {
         if (mounted && !_picked && _c.text.trim().length >= 2) setState(() => _placeHits = _mergedPlaces(_c.text.trim()));
@@ -79,7 +102,7 @@ class _SearchFieldState extends State<SearchField> {
     // What loads after the user typed joins the results at once (lines, municipal lines, stations).
     if (_lines.isEmpty) {
       api.lines().then((l) {
-        if (!mounted) return;
+        if (!mounted || !identical(_api, api)) return;
         setState(() {
           _lines = l;
           _local();
@@ -88,7 +111,7 @@ class _SearchFieldState extends State<SearchField> {
     }
     if (_muni.isEmpty && api.city.muni) {
       api.muni().then((m) {
-        if (!mounted || m == null) return;
+        if (!mounted || !identical(_api, api) || m == null) return;
         setState(() {
           _muni = m.cards;
           _local();
@@ -106,7 +129,7 @@ class _SearchFieldState extends State<SearchField> {
             ]),
         api.suburban().then((sub) => [for (final st in sub.stations.values) _Station(st.name, st.lat, st.lon, st.corridors, _Mode.rail, railId: st.id)]),
       ]).then((all) {
-        if (!mounted) return;
+        if (!mounted || !identical(_api, api)) return;
         setState(() {
           _stations = [for (final l in all) ...l];
           _local();
@@ -160,7 +183,13 @@ class _SearchFieldState extends State<SearchField> {
     try {
       final raw = Deps.of(context).store.prefs.getString(_recentKey);
       if (raw == null) return [];
-      return [for (final j in jsonDecode(raw) as List) _Recent.fromJson(j as Map<String, dynamic>)];
+      return [for (final j in jsonDecode(raw) as List) _Recent.fromJson(j as Map<String, dynamic>)]
+          .where(
+            (r) =>
+                r.kind == 'line' ||
+                Deps.of(context).api.city.containsPlace((r.lat, r.lon)),
+          )
+          .toList();
     } catch (_) {
       return []; // an unreadable list is no list
     }
@@ -244,13 +273,18 @@ class _SearchFieldState extends State<SearchField> {
 
   // The gazetteer's places for [q] and Photon's ([_remote]) in one list.
   List<Place> _mergedPlaces(String q) =>
-      mergePlaces(searchLocalPlaces(Deps.of(context).api.city.id, q, max: 4), _remote, max: _placeMax);
+      mergePlaces(searchLocalPlaces(Deps.of(context).api.city.id, q, max: 20)
+        .where((p) => Deps.of(context).api.city.containsPlace((p.lat, p.lon)))
+        .toList(), _remote
+        .where((p) => Deps.of(context).api.city.containsPlace((p.lat, p.lon)))
+        .toList(), max: _placeMax);
 
   void _search(String q) {
     final f = fold(q.trim());
     _sync();
     _wait?.cancel();
     final n = ++_asked;
+    _offline = false;
     if (f.isEmpty) {
       setState(() {
         _lineHits = [];
@@ -273,13 +307,18 @@ class _SearchFieldState extends State<SearchField> {
       _wait = Timer(const Duration(milliseconds: 150), () async {
         try {
           final ps = await api.places(query);
-          if (mounted && n == _asked) {
+          if (mounted && n == _asked && identical(_api, api)) {
             setState(() {
+              _offline = false;
               _remote = ps;
               _placeHits = _mergedPlaces(query);
             });
           }
-        } catch (_) {/* offline: the gazetteer, lines and stops still work */}
+        } catch (_) {
+          if (mounted && n == _asked && identical(_api, api)) {
+            setState(() => _offline = true);
+          }
+        }
       });
     }
     setState(() => _local(query));
@@ -359,7 +398,8 @@ class _SearchFieldState extends State<SearchField> {
             suffixIcon: _c.text.isNotEmpty
                 ? IconButton(tooltip: context.l10n.searchClear, icon: const Icon(Icons.close), onPressed: _clear)
                 : _focus.hasFocus ? null : const LiveAlertButton(),
-            hintText: context.l10n.searchHint,
+            hintText:
+              '${context.l10n.searchHint} · ${Deps.of(context).api.city.localName}',
             border: InputBorder.none,
             contentPadding: const EdgeInsets.symmetric(vertical: 13),
           ),
@@ -388,6 +428,9 @@ class _SearchFieldState extends State<SearchField> {
               ),
           ]),
         ),
+      if (_offline && _c.text.isNotEmpty && !_picked)
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Text(context.l10n.searchLocalOffline, style: TextStyle(fontSize: 13, color: t.muted))),
       // Before typing: the last picks (UX v2, 5A).
       if (_focus.hasFocus && _c.text.isEmpty && _recent.isNotEmpty)
         Material(

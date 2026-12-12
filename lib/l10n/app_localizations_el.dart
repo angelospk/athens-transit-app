@@ -3618,8 +3618,7 @@ class AppLocalizationsEl extends AppLocalizations {
   String get tripPreviewBack => 'Προεπισκόπηση · Επιστροφή στο τρέχον';
 
   @override
-  String get plannerLaterPassed =>
-      'Η ώρα πέρασε. Διάλεξε μια επόμενη ώρα για σήμερα.';
+  String get plannerLaterPassed => 'Η ώρα πέρασε. Διάλεξε νέα ώρα.';
 
   @override
   String get plannerOtherRoutes => 'Άλλες διαδρομές';
@@ -3638,4 +3637,107 @@ class AppLocalizationsEl extends AppLocalizations {
   String tripTrainCancelled(String line) {
     return 'Το τρένο $line ακυρώθηκε';
   }
+
+  @override
+  String get departureToday => 'Σήμερα';
+
+  @override
+  String get departureTomorrow => 'Αύριο';
+
+  @override
+  String get placeSaveAction => 'Αποθήκευση μέρους';
+
+  @override
+  String get placeSaveOther => 'Άλλο όνομα';
+
+  @override
+  String placeSavedAs(String name) {
+    return 'Αποθηκεύτηκε ως $name';
+  }
+
+  @override
+  String placeReplaceQuestion(String name) {
+    return 'Αντικατάσταση του μέρους «$name»;';
+  }
+
+  @override
+  String get placeReplaceAction => 'Αντικατάσταση';
+
+  @override
+  String get placeSaveFailed => 'Η αποθήκευση απέτυχε';
+
+  @override
+  String nearestMetroSuggestion(int metres) {
+    return 'Πλησιέστερο μετρό · $metres μ.';
+  }
+
+  @override
+  String get mapTracks => 'Γραμμές στον χάρτη';
+
+  @override
+  String get mapTracksHint => 'Μετρό, τραμ και Προαστιακός';
+
+  @override
+  String get stopArrivalsSchedule => 'Πρόγραμμα';
+
+  @override
+  String get stopArrivalsLoading => 'Φόρτωση αφίξεων…';
+
+  @override
+  String get stopArrivalsUnknown => 'Δεν υπάρχουν στοιχεία αφίξεων';
+
+  @override
+  String get stopArrivalsEmpty => 'Δεν υπάρχουν επόμενες αφίξεις';
+
+  @override
+  String stopArrivalsCode(String code) {
+    return 'Κωδ. $code';
+  }
+
+  @override
+  String widgetStopPick(String name) {
+    return 'Στάση widget · $name';
+  }
+
+  @override
+  String get widgetStopAdd => 'Προσθήκη στην αρχική οθόνη';
+
+  @override
+  String get widgetStopEmpty => 'Πρόσθεσε μια στάση στα Αγαπημένα';
+
+  @override
+  String get tripBoarded => 'Επιβιβάστηκα';
+
+  @override
+  String get tripAlighted => 'Κατέβηκα';
+
+  @override
+  String get tripReached => 'Έφτασα';
+
+  @override
+  String get tripAlightAlerts => 'Ειδοποιήσεις αποβίβασης';
+
+  @override
+  String tripAlightNext(String stop) {
+    return 'Επόμενη στάση: $stop';
+  }
+
+  @override
+  String tripAlightNow(String stop) {
+    return 'Κατέβα τώρα: $stop';
+  }
+
+  @override
+  String get tripAlightPrepare => 'Ετοιμάσου να κατέβεις';
+
+  @override
+  String get tripAlightScheduled => 'Πλησιάζει η αποβίβαση';
+
+  @override
+  String tripAlightTimetable(String time) {
+    return 'Πρόγραμμα $time';
+  }
+
+  @override
+  String get searchLocalOffline => 'Χωρίς σύνδεση · Τοπικά αποτελέσματα';
 }

@@ -166,7 +166,7 @@ class RouteScreen extends StatelessWidget {
         reading: reading,
         toStation: walkToStation(steps, k),
         onMap: () => _show(context, k),
-        below: s.entry || s.exit ? StepExitLine(key: ValueKey('routeStepExit$k'), steps: steps, index: k, from: from, to: to) : null,
+        below: s.entry || s.exit || (s.kind == StepKind.metro && !(k + 1 < steps.length && steps[k + 1].exit)) ? StepExitLine(key: ValueKey('routeStepExit$k'), steps: steps, index: k, from: from, to: to) : null,
         clock: unavailable ? null : times != null ? hm(DateTime.fromMillisecondsSinceEpoch(times.legs[k].departAt * 1000))
             : tm == null ? null : hm(s.departAt != null ? DateTime.fromMillisecondsSinceEpoch(s.departAt! * 1000) : tm.depart.add(Duration(minutes: before + s.wait))),
       ));
@@ -451,6 +451,16 @@ String? railCorridorOf(Suburban sub, RailStation st, RailStation? other) {
 ({MetroExit exit, bool entry})? stepExit(MetroExits? exits, List<RouteStep> steps, int index, {required PlanEnd from, required PlanEnd to}) {
   if (exits == null || index < 0 || index >= steps.length) return null;
   final s = steps[index];
+  if (s.kind == StepKind.metro) {
+    // Timed results can go directly from a ride to a street walk, without an exit leg.
+    if ((s.line ?? '').startsWith('T') || index + 1 >= steps.length) return null;
+    final next = steps[index + 1];
+    if (!outdoorWalk(next)) return null; // no named exit for an internal transfer
+    final p = walkTarget(next, to);
+    if (p == null || s.to.isEmpty) return null;
+    final e = exits.bestExit(s.to, p, at: s.toAt);
+    return e == null ? null : (exit: e, entry: false);
+  }
   if (s.kind != StepKind.walk || !(s.entry || s.exit)) return null;
   // The train it leaves or boards: a tram stop has no exits.
   final ride = s.exit
@@ -593,6 +603,7 @@ class _StepTile extends StatelessWidget {
           if (s.wait > 0) change ? context.l10n.routeChangeWait(s.wait) : context.l10n.routeStopWait(s.wait),
         ],
       StepKind.metro => [
+          if (s.to.isNotEmpty) context.l10n.routeGetOff(titleCase(s.to)),
           if (!timed) context.l10n.routeTrainEvery(s.wait),
           if (timed && s.stops > 0) context.l10n.stopsCount(s.stops),
           if (timed && reading?.train == null && s.wait > 0) change ? context.l10n.routeChangeWait(s.wait) : context.l10n.routeStopWait(s.wait),

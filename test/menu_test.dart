@@ -32,10 +32,13 @@ void main() {
   for (final (platform, shown) in [(TargetPlatform.android, true), (TargetPlatform.iOS, false)]) {
     testWidgets('«Widgets» in the menu on ${platform.name}: $shown', (tester) async {
       debugDefaultTargetPlatformOverride = platform;
-      await _menu(tester);
-      expect(find.text('Widgets'), shown ? findsOneWidget : findsNothing);
-      expect(find.text('Ρυθμίσεις'), findsOneWidget);
-      debugDefaultTargetPlatformOverride = null;
+      try {
+        await _menu(tester);
+        expect(find.text('Widgets'), shown ? findsOneWidget : findsNothing);
+        expect(find.text('Ρυθμίσεις'), findsOneWidget);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
     });
   }
 
@@ -56,22 +59,33 @@ void main() {
   });
 
   // UX v2 (6A + 6B, Harold 2026-12-10): the same rows in every city. A timetable-only city has no vehicles, so no
-  // alerts, widgets or statistics: those rows stay, faded, with «όχι ακόμη στη Δράμα», and open a page that says why.
+  // live alerts or statistics: those rows stay faded. Widgets also show timetable arrivals.
   // The operator's announcements are missing in every city (rt#43).
   testWidgets('a timetable-only city: the same rows, the missing ones faded and saying so', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
-    await _menu(tester, city: City.drama);
-    expect(find.text('Δράμα'), findsOneWidget);
-    for (final x in ['Διαδρομή', 'Γραμμές', 'Ενημερώσεις', 'Ειδοποιήσεις', 'Μέρη', 'Widgets', 'Στατιστικά', 'Ρυθμίσεις']) {
-      expect(find.text(x), findsOneWidget, reason: x);
+    try {
+      await _menu(tester, city: City.drama);
+      expect(find.text('Δράμα'), findsOneWidget);
+      for (final x in ['Διαδρομή', 'Γραμμές', 'Ενημερώσεις', 'Ειδοποιήσεις', 'Μέρη', 'Widgets', 'Στατιστικά', 'Ρυθμίσεις']) {
+        expect(find.text(x), findsOneWidget, reason: x);
+      }
+      expect(find.text('όχι ακόμη στη Δράμα'), findsNWidgets(City.drama.plan ? 3 : 4));
+      await tester.tap(find.text('Widgets'));
+      await tester.pumpAndSettle();
+      expect(find.byType(WidgetsScreen), findsOneWidget);
+      expect(find.text('Δεν υπάρχει ακόμη στη Δράμα'), findsNothing);
+      expect(find.byType(FilledButton), findsOneWidget);
+      expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull, reason: 'Adding a widget requires a saved stop, not live GPS service.');
+      navKey.currentState!.pop();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Στατιστικά'));
+      await tester.pumpAndSettle();
+      expect(find.text('Δεν υπάρχει ακόμη στη Δράμα'), findsOneWidget);
+      expect(find.textContaining('δεν στέλνουν θέση'), findsOneWidget);
+      expect(find.text('Αλλαγή πόλης'), findsOneWidget);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
     }
-    expect(find.text('όχι ακόμη στη Δράμα'), findsNWidgets(City.drama.plan ? 4 : 5));
-    await tester.tap(find.text('Στατιστικά'));
-    await tester.pumpAndSettle();
-    expect(find.text('Δεν υπάρχει ακόμη στη Δράμα'), findsOneWidget);
-    expect(find.textContaining('δεν στέλνουν θέση'), findsOneWidget);
-    expect(find.text('Αλλαγή πόλης'), findsOneWidget);
-    debugDefaultTargetPlatformOverride = null;
   });
 
   testWidgets('a live city: only «Ενημερώσεις» is faded (no city has the announcements yet)', (tester) async {

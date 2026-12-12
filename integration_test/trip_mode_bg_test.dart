@@ -93,7 +93,11 @@ void main() {
       TripCardText card(SavedTrip s) => tripCardText(l, s, s.run, TripTick(now: nowS()));
 
       Future<void> next() async {
-        await t.tap(find.byKey(const ValueKey('tripNextBtn')));
+        await t.tap(find.byKey(const ValueKey('tripAllStepsBtn')));
+        await t.pumpAndSettle();
+        final advance = find.byKey(const ValueKey('tripAdvanceBtn'));
+        await t.ensureVisible(advance);
+        await t.tap(advance);
         await t.pump();
         await idle(t, const Duration(milliseconds: 600)); // the run saved, the card nudged
         await beat(t);
@@ -132,6 +136,25 @@ void main() {
       expect((s.city, s.run.leg, s.run.phase), ('athens', 0, TripPhase.walk));
       expect(ops.calls, ['ask', 'prefetch', 'ensure'], reason: 'permissions asked, the 040 kept offline, the service on');
       expect(ops.lines, {'040'});
+      // Both Next controls preview the same step, without boarding the rider.
+      await t.tap(find.byKey(const ValueKey('tripNextBtn')));
+      await beat(t);
+      expect(activeTrip.value!.run.leg, 0);
+      expect(find.text('Βήμα 2 από 3'), findsOneWidget);
+      await t.tap(find.byKey(const ValueKey('tripPrevStep')));
+      await beat(t);
+      await t.tap(find.byKey(const ValueKey('tripNextStep')));
+      await beat(t);
+      expect(activeTrip.value!.run.leg, 0);
+      expect(find.text('Βήμα 2 από 3'), findsOneWidget);
+      await t.tap(find.byKey(const ValueKey('tripPreviewBack')));
+      await beat(t);
+      await t.tap(find.byKey(const ValueKey('tripAlightAlerts')));
+      await beat(t);
+      expect((await saved()).alightMuted, isTrue);
+      await t.tap(find.byKey(const ValueKey('tripAlightAlerts')));
+      await beat(t);
+      expect((await saved()).alightMuted, isFalse);
       var c = card(s);
       expect(c.title, startsWith(c.chip!), reason: 'minutes first: ${c.title}');
       expect(c.title, contains('Περπάτα'));

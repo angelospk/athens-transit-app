@@ -30,6 +30,7 @@ import '../l10n/l10n.dart';
 import '../ui/map_sel.dart';
 import '../ui/route_screen.dart' show stepExit, tripLine;
 import '../ui/trip_focus.dart';
+import '../ui/plan_rows.dart' show planClock;
 
 const tripKey = 'trip_bg_v1';
 const tripPayloadPrefix = 'trip:'; // a tap on the trip's card opens the app with 'trip:<id>'
@@ -54,6 +55,8 @@ class SavedTrip {
     this.bus,
     this.arrivedAt,
     this.liveAt = 0,
+    this.alightMuted = false,
+    this.alertsChangedAt = 0,
   });
 
   factory SavedTrip.of(ActiveTrip t, {required String city, MetroExits? exits}) => SavedTrip(
@@ -66,6 +69,8 @@ class SavedTrip {
         run: t.run,
         draw: t.draw,
         live: t.live,
+        alightMuted: t.alightMuted,
+        alertsChangedAt: t.alertsChangedAt,
         exits: [for (var k = 0; k < t.steps.length; k++) stepExit(exits, t.steps, k, from: t.from, to: t.to)?.exit.name],
       );
 
@@ -77,6 +82,8 @@ class SavedTrip {
   final List<String?> exits; // per step: the station entrance or exit it names (route_screen stepExit)
   final TripDraw? draw;
   final bool live;
+  final bool alightMuted;
+  final int alertsChangedAt; // microseconds: latest explicit UI choice wins across restores
   final String? bus; // the vehicle the phone rides on this leg (`<leg>|<id>`), once BoardWatch found it
   final int? arrivedAt; // Unix s: when the service first saw the arrival
   final int liveAt; // Unix s: the last live train reading in [steps] (ActiveTrip.liveAt)
@@ -89,11 +96,16 @@ class SavedTrip {
   /// The trip focus mode of this trip (a tap on the card, the app started again), where it is.
   ActiveTrip toActive() => ActiveTrip(id: id, from: from, to: to, steps: steps, draw: draw, live: live, nowS: startS)
     ..run = run
-    ..liveAt = liveAt;
+    ..liveAt = liveAt
+    ..alightMuted = alightMuted
+    ..alertsChangedAt = alertsChangedAt;
 
-  SavedTrip copyWith({TripRun? run, String? bus, int? arrivedAt, List<RouteStep>? steps, int? liveAt}) => SavedTrip(
+  SavedTrip copyWith({TripRun? run, String? bus, int? arrivedAt, List<RouteStep>? steps, int? liveAt,
+    bool? alightMuted,
+    int? alertsChangedAt}) => SavedTrip(
       id: id, city: city, from: from, to: to, steps: steps ?? this.steps, startS: startS, run: run ?? this.run, exits: exits, draw: draw,
-      live: live, bus: bus ?? this.bus, arrivedAt: arrivedAt ?? this.arrivedAt, liveAt: liveAt ?? this.liveAt);
+      live: live, bus: bus ?? this.bus, arrivedAt: arrivedAt ?? this.arrivedAt, liveAt: liveAt ?? this.liveAt,
+      alightMuted: alightMuted ?? this.alightMuted, alertsChangedAt: alertsChangedAt ?? this.alertsChangedAt);
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -106,6 +118,8 @@ class SavedTrip {
         'exits': exits,
         if (draw case final d?) 'draw': {'geo': d.geo, 'pts': [for (final p in d.points) _pt(p)]},
         'live': live,
+        'alightMuted': alightMuted,
+        'alertsChangedAt': alertsChangedAt,
         'bus': ?bus,
         'arrived': ?arrivedAt,
         if (liveAt != 0) 'liveAt': liveAt,
@@ -126,6 +140,8 @@ class SavedTrip {
         exits: [for (final e in j['exits'] as List? ?? const []) e as String?],
         draw: d is Map ? TripDraw(Map<String, Object>.from(d['geo'] as Map), [for (final p in d['pts'] as List) _ptOf(p)!]) : null,
         live: j['live'] == true,
+        alightMuted: j['alightMuted'] == true,
+        alertsChangedAt: (j['alertsChangedAt'] as num?)?.toInt() ?? 0,
         bus: j['bus'] as String?,
         arrivedAt: (j['arrived'] as num?)?.toInt(),
         liveAt: (j['liveAt'] as num?)?.toInt() ?? 0,
@@ -290,13 +306,31 @@ TripCardText _tripCardText(AppLocalizations l, SavedTrip trip, TripRun run, Trip
 }
 
 /// A moment's notification: what happened, and the stage now (the card's title) under it.
-({String title, String body}) tripMomentText(AppLocalizations l, SavedTrip trip, TripMoment m, TripRun run, TripTick tick) {
+({String title, String body}) tripMomentText(AppLocalizations l, SavedTrip trip, TripMoment m, TripRun run, TripTick tick, {int? sourceLeg}) {
   final now = tripCardText(l, trip, run, tick);
+  final at = sourceLeg ?? run.leg;
+  final stop = at < trip.steps.length ? trip.steps[at].to : '';
+  if (tripAlightMoment(m)) {
+    return switch (m) {
+      TripMoment.getOffNext => (
+        title: l.tripAlightNext(titleCase(stop)),
+        body: l.tripAlightPrepare,
+      ),
+      TripMoment.getOffNow => (
+        title: l.tripAlightNow(titleCase(stop)),
+        body: '',
+      ),
+      _ => (
+        title: l.tripAlightScheduled,
+        body: l.tripAlightTimetable(planClock(trip.plan.legs[at].arriveAt)),
+      ),
+    };
+  }
   final legLine = run.phase == TripPhase.arrived ? null : trip.steps[run.leg].line;
   final title = switch (m) {
     TripMoment.leaveNow => l.tripMomentLeave,
     TripMoment.busComing => l.tripMomentBus(legLine == null ? '' : tripLine(l, legLine, trip.steps[run.leg])),
-    TripMoment.getOffNext => l.tripMomentOff,
+    TripMoment.getOffNext || TripMoment.getOffNow || TripMoment.approachingOff => l.tripMomentOff,
     TripMoment.transfer => l.tripMomentTransfer,
     TripMoment.missed => l.tripMomentMissed,
     TripMoment.arrived => l.tripArrived,
@@ -473,8 +507,14 @@ class TripBg {
     // The newer train reading wins: the service's into the app, the app's out.
     if (saved.liveAt > trip.liveAt) trip.retime(saved.steps, saved.liveAt);
     final stepsOut = trip.liveAt > saved.liveAt;
-    if (!_sameRun(run, saved.run) || stepsOut || nudge) {
-      await saveTrip(p, saved.copyWith(run: run, steps: stepsOut ? trip.steps : null, liveAt: stepsOut ? trip.liveAt : null));
+    final alertsOut = trip.alertsChangedAt > saved.alertsChangedAt;
+    if (saved.alertsChangedAt > trip.alertsChangedAt) {
+      trip.alightMuted = saved.alightMuted;
+      trip.alertsChangedAt = saved.alertsChangedAt;
+    }
+    if (!_sameRun(run, saved.run) || stepsOut || alertsOut || nudge) {
+      await saveTrip(p, saved.copyWith(run: run, steps: stepsOut ? trip.steps : null, liveAt: stepsOut ? trip.liveAt : null,
+        alightMuted: alertsOut ? trip.alightMuted : null, alertsChangedAt: alertsOut ? trip.alertsChangedAt : null));
     }
     if (nudge) await _ops?.nudge();
   }

@@ -1,5 +1,4 @@
-// Screen 11 · Widget "Η στάση μου": the first saved stop of the open city for this time of day (home in the
-// morning, work after 15:00) and its lines' next arrivals, saved as clock times. The native widget
+// Screen 11 · Widget "Η στάση μου": the selected saved stop of the open city and its live or timetable arrivals, saved as clock times. The native widget
 // (StopWidgetProvider.kt) redraws once a minute for the next half hour and counts down by itself.
 
 import 'dart:convert';
@@ -7,8 +6,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:home_widget/home_widget.dart';
 
-import '../core/city.dart';
 import '../core/eta.dart';
+import '../data/stop_board.dart';
 import '../core/go_home.dart';
 import '../data/live.dart';
 import '../data/store.dart';
@@ -18,6 +17,7 @@ import '../ui/widgets.dart';
 
 const _provider = 'StopWidgetProvider';
 int _lastPush = 0;
+int _pushRequest = 0;
 
 // Home-screen widgets exist only on Android (iOS has no app group for them).
 bool get _widgets => defaultTargetPlatform == TargetPlatform.android;
@@ -52,31 +52,24 @@ List<Map<String, Object?>> widgetRows(AppStore store, List<(Arrival, List<Arriva
 
 Future<void> pushWidget(AppStore store, LiveHub live, {bool force = false}) async {
   if (!_widgets) return;
-  // A timetable-only city has no vehicles, so the widget could never show an arrival: it leaves the widget
-  // (another city's stop included) as it is.
-  if (store.city.service == Service.timetable) return;
   final now = live.nowS;
   if (!force && now - _lastPush < 60) return;
   _lastPush = now;
-  final gen = _generation;
-  // The city and the stop are read now, before any await: a city switch while the writes wait must not
-  // tag this stop with the other city.
-  final city = store.city.id;
-  final favs = store.favsByTime(DateTime.now().toUtc());
-  if (favs.isEmpty) return _serial(() => gen == _generation ? _clearFor(city) : Future.value());
-  final f = favs.first;
-  final groups = groupArrivals(live.arrivalsNear(f.name, f.lat, f.lon, only: f.lines));
-  final rows = widgetRows(store, groups, now);
-  // Saved for the widget in the device's language at this update.
-  final place = switch (f.place) { Place.home => l10n.commonHome, Place.work => l10n.commonWork, null => l10n.homeWidgetMyStop };
-  final title = titleCase(f.name), sub = rows.isEmpty ? l10n.homeWidgetNoBus(place) : place, json = jsonEncode(rows);
-  return _serial(() async {
-    if (gen != _generation) return;
+  final gen = _generation, request = ++_pushRequest;
+  final city = store.city.id, f = store.widgetStop;
+  if (f == null) {
+    return _serial(() => gen == _generation && request == _pushRequest ? _clearStop() : Future.value());
+  }
+  final selectedLines = List<String>.of(f.lines);
+  final board = StopBoard(live, name: f.name, lat: f.lat, lon: f.lon, selected: selectedLines);
+  final title = titleCase(f.name);
+  Future<void> write(List<Map<String, Object?>> rows, String sub) => _serial(() async {
+    if (gen != _generation || request != _pushRequest || store.city.id != city || store.widgetStop?.key != f.key || !listEquals(store.widgetStop?.lines, selectedLines)) return;
     try {
       await HomeWidget.saveWidgetData('w_title', title);
       await HomeWidget.saveWidgetData('w_sub', sub);
-      await HomeWidget.saveWidgetData('w_rows', json);
-      await HomeWidget.saveWidgetData('w_at', now);
+      await HomeWidget.saveWidgetData('w_rows', jsonEncode(rows));
+      await HomeWidget.saveWidgetData('w_at', live.nowS);
       await HomeWidget.saveWidgetData('w_city', city);
       await HomeWidget.updateWidget(androidName: _provider);
       await HomeWidget.scheduleWidgetUpdates(
@@ -84,22 +77,29 @@ Future<void> pushWidget(AppStore store, LiveHub live, {bool force = false}) asyn
         androidName: _provider,
       );
     } catch (e) {
-      debugPrint('widget: $e'); // no widget on the home screen, or iOS without the extension
+      debugPrint('widget: $e');
     }
   });
-}
-
-// There is one widget for all the cities: it shows the stop of the city the app was last open in. A city
-// without stops leaves another city's stop alone; only the city that owns it takes it away. A widget saved
-// before `w_city` existed is Athens's.
-Future<void> _clearFor(String city) async {
-  try {
-    final owner = await HomeWidget.getWidgetData<String>('w_city') ?? City.athens.id;
-    if (owner != city) return;
-    await _clearStop();
-  } catch (e) {
-    debugPrint('widget: $e');
+  // Replace another city's content before waiting for a timetable or a tile response.
+  await write(const [], l10n.stopArrivalsLoading);
+  try { await board.load(); } catch (_) { /* show unavailable, never another city's stop */ }
+  final groups = groupArrivals(board.arrivals);
+  final rows = widgetRows(store, groups, live.nowS);
+  for (final p in board.planned) {
+    if (groups.any((g) => g.$1.line == p.line && headsignTo(g.$1.headsign).to == p.head)) continue;
+    rows.add({
+      'line': p.line, 'bg': hex(lineColor(store, p.line).bg), 'fg': hex(lineColor(store, p.line).fg),
+      'note': '→ ${titleCase(p.head)} · ${l10n.stopArrivalsSchedule}',
+      'at': [for (final eta in p.etas) live.nowS + eta], 'scheduled': true,
+    });
   }
+  rows.sort((a, b) => ((a['at'] as List).first as int).compareTo((b['at'] as List).first as int));
+  final sub = [
+    if (board.code case final code?) l10n.stopArrivalsCode(code),
+    if (board.offline) l10n.widgetsOffline,
+    if (rows.isEmpty) board.schedules.isEmpty ? l10n.stopArrivalsUnknown : l10n.stopArrivalsEmpty,
+  ].join(' · ');
+  await write(rows, sub.isEmpty ? l10n.homeWidgetMyStop : sub);
 }
 
 /// «Διαγραφή όλων»: both widgets lose their data, whichever city owns the stop one.

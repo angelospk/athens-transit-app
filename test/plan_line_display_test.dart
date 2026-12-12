@@ -4,6 +4,7 @@
 // timeline, the route screen's steps, trip focus and the lock-screen card.
 import 'dart:convert';
 import 'dart:io';
+import 'trip_focus_test.dart' show advanceStep;
 
 import 'package:athens_transit/background/trip_bg.dart';
 import 'package:athens_transit/core/geo.dart';
@@ -247,9 +248,9 @@ void main() {
           ));
       // Walking to the station: next step is the station entry; advancing past entry reaches the train wait.
       expect(find.textContaining('PIRAIR'), findsNothing);
-      await t.tap(find.byKey(const ValueKey('tripNextBtn')));
+      await advanceStep(t);
       await t.pump();
-      await t.tap(find.byKey(const ValueKey('tripNextBtn')));
+      await advanceStep(t);
       await t.pump();
       expect(find.textContaining('PIRAIR'), findsNothing);
       expect(find.text('Περιμένεις το Προαστιακό Πειραιάς – Αεροδρόμιο'), findsOneWidget);

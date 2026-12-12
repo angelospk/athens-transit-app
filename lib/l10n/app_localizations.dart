@@ -5668,7 +5668,7 @@ abstract class AppLocalizations {
   /// Planner: shown when the user picks a 'Leave at' time that already passed on today's Athens service day
   ///
   /// In el, this message translates to:
-  /// **'Η ώρα πέρασε. Διάλεξε μια επόμενη ώρα για σήμερα.'**
+  /// **'Η ώρα πέρασε. Διάλεξε νέα ώρα.'**
   String get plannerLaterPassed;
 
   /// Planner: one section under the timed trips with the phone's own estimates (bus lines, one change), not repeating a timed trip.
@@ -5694,6 +5694,180 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Το τρένο {line} ακυρώθηκε'**
   String tripTrainCancelled(String line);
+
+  /// No description provided for @departureToday.
+  ///
+  /// In el, this message translates to:
+  /// **'Σήμερα'**
+  String get departureToday;
+
+  /// No description provided for @departureTomorrow.
+  ///
+  /// In el, this message translates to:
+  /// **'Αύριο'**
+  String get departureTomorrow;
+
+  /// No description provided for @placeSaveAction.
+  ///
+  /// In el, this message translates to:
+  /// **'Αποθήκευση μέρους'**
+  String get placeSaveAction;
+
+  /// No description provided for @placeSaveOther.
+  ///
+  /// In el, this message translates to:
+  /// **'Άλλο όνομα'**
+  String get placeSaveOther;
+
+  /// No description provided for @placeSavedAs.
+  ///
+  /// In el, this message translates to:
+  /// **'Αποθηκεύτηκε ως {name}'**
+  String placeSavedAs(String name);
+
+  /// No description provided for @placeReplaceQuestion.
+  ///
+  /// In el, this message translates to:
+  /// **'Αντικατάσταση του μέρους «{name}»;'**
+  String placeReplaceQuestion(String name);
+
+  /// No description provided for @placeReplaceAction.
+  ///
+  /// In el, this message translates to:
+  /// **'Αντικατάσταση'**
+  String get placeReplaceAction;
+
+  /// No description provided for @placeSaveFailed.
+  ///
+  /// In el, this message translates to:
+  /// **'Η αποθήκευση απέτυχε'**
+  String get placeSaveFailed;
+
+  /// No description provided for @nearestMetroSuggestion.
+  ///
+  /// In el, this message translates to:
+  /// **'Πλησιέστερο μετρό · {metres} μ.'**
+  String nearestMetroSuggestion(int metres);
+
+  /// No description provided for @mapTracks.
+  ///
+  /// In el, this message translates to:
+  /// **'Γραμμές στον χάρτη'**
+  String get mapTracks;
+
+  /// No description provided for @mapTracksHint.
+  ///
+  /// In el, this message translates to:
+  /// **'Μετρό, τραμ και Προαστιακός'**
+  String get mapTracksHint;
+
+  /// No description provided for @stopArrivalsSchedule.
+  ///
+  /// In el, this message translates to:
+  /// **'Πρόγραμμα'**
+  String get stopArrivalsSchedule;
+
+  /// No description provided for @stopArrivalsLoading.
+  ///
+  /// In el, this message translates to:
+  /// **'Φόρτωση αφίξεων…'**
+  String get stopArrivalsLoading;
+
+  /// No description provided for @stopArrivalsUnknown.
+  ///
+  /// In el, this message translates to:
+  /// **'Δεν υπάρχουν στοιχεία αφίξεων'**
+  String get stopArrivalsUnknown;
+
+  /// No description provided for @stopArrivalsEmpty.
+  ///
+  /// In el, this message translates to:
+  /// **'Δεν υπάρχουν επόμενες αφίξεις'**
+  String get stopArrivalsEmpty;
+
+  /// No description provided for @stopArrivalsCode.
+  ///
+  /// In el, this message translates to:
+  /// **'Κωδ. {code}'**
+  String stopArrivalsCode(String code);
+
+  /// No description provided for @widgetStopPick.
+  ///
+  /// In el, this message translates to:
+  /// **'Στάση widget · {name}'**
+  String widgetStopPick(String name);
+
+  /// No description provided for @widgetStopAdd.
+  ///
+  /// In el, this message translates to:
+  /// **'Προσθήκη στην αρχική οθόνη'**
+  String get widgetStopAdd;
+
+  /// No description provided for @widgetStopEmpty.
+  ///
+  /// In el, this message translates to:
+  /// **'Πρόσθεσε μια στάση στα Αγαπημένα'**
+  String get widgetStopEmpty;
+
+  /// No description provided for @tripBoarded.
+  ///
+  /// In el, this message translates to:
+  /// **'Επιβιβάστηκα'**
+  String get tripBoarded;
+
+  /// No description provided for @tripAlighted.
+  ///
+  /// In el, this message translates to:
+  /// **'Κατέβηκα'**
+  String get tripAlighted;
+
+  /// No description provided for @tripReached.
+  ///
+  /// In el, this message translates to:
+  /// **'Έφτασα'**
+  String get tripReached;
+
+  /// No description provided for @tripAlightAlerts.
+  ///
+  /// In el, this message translates to:
+  /// **'Ειδοποιήσεις αποβίβασης'**
+  String get tripAlightAlerts;
+
+  /// No description provided for @tripAlightNext.
+  ///
+  /// In el, this message translates to:
+  /// **'Επόμενη στάση: {stop}'**
+  String tripAlightNext(String stop);
+
+  /// No description provided for @tripAlightNow.
+  ///
+  /// In el, this message translates to:
+  /// **'Κατέβα τώρα: {stop}'**
+  String tripAlightNow(String stop);
+
+  /// No description provided for @tripAlightPrepare.
+  ///
+  /// In el, this message translates to:
+  /// **'Ετοιμάσου να κατέβεις'**
+  String get tripAlightPrepare;
+
+  /// No description provided for @tripAlightScheduled.
+  ///
+  /// In el, this message translates to:
+  /// **'Πλησιάζει η αποβίβαση'**
+  String get tripAlightScheduled;
+
+  /// No description provided for @tripAlightTimetable.
+  ///
+  /// In el, this message translates to:
+  /// **'Πρόγραμμα {time}'**
+  String tripAlightTimetable(String time);
+
+  /// No description provided for @searchLocalOffline.
+  ///
+  /// In el, this message translates to:
+  /// **'Χωρίς σύνδεση · Τοπικά αποτελέσματα'**
+  String get searchLocalOffline;
 }
 
 class _AppLocalizationsDelegate

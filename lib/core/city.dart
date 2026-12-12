@@ -195,6 +195,12 @@ class City {
   final Service service;
   final bool rail, muni, plan, alerts, stats; // rail and muni: only Athens; the rest: where the backend has the data
 
+  /// Check geocoder results again because upstream may ignore bbox.
+  bool containsPlace(Pt point) {
+    final b = placesBox.split(',').map(double.parse).toList();
+    return point.$1 >= b[1] && point.$1 <= b[3] && point.$2 >= b[0] && point.$2 <= b[2];
+  }
+
   bool get citybus => code != null;
 
   /// The source prefix of this city's ids in the backend's /v2 API: «oasa:122» (Athens), «oseth:10» (Thessaloniki,

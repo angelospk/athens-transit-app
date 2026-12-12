@@ -78,7 +78,7 @@ class AppMenu extends StatelessWidget {
           item(Icons.place_outlined, l.menuPlaces, () => go(l.menuPlaces, const PlacesScreen())),
           // Home-screen widgets exist only on Android.
           if (defaultTargetPlatform == TargetPlatform.android)
-            item(Icons.widgets_outlined, l.menuWidgets, () => go(l.menuWidgets, const _Widgets()), missing: noLive),
+            item(Icons.widgets_outlined, l.menuWidgets, () => go(l.menuWidgets, const WidgetsScreen())),
           item(Icons.query_stats, l.menuStats, () {
             Scaffold.of(context).closeDrawer();
             navKey.currentState?.push(MaterialPageRoute<void>(
@@ -336,6 +336,7 @@ class PlacesScreen extends StatelessWidget {
       builder: (context, _) {
         // Σπίτι and Δουλειά are stored under their Greek names: shown in the app's language.
         String shown(String name) => name == homeName ? l.commonHome : name == workName ? l.commonWork : name;
+        SavedPlace? inCity(SavedPlace? p) => p != null && Deps.of(context).api.city.containsPlace((p.lat, p.lon)) ? p : null;
         Widget row(String name, IconData icon, SavedPlace? p) => ListTile(
               leading: Icon(icon),
               title: Text(shown(name), style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -346,10 +347,10 @@ class PlacesScreen extends StatelessWidget {
               onTap: () => askPlace(context, name),
             );
         return ListView(padding: const EdgeInsets.symmetric(vertical: 8), children: [
-          row(homeName, Icons.home_outlined, store.home),
-          row(workName, Icons.work_outline, store.work),
+          row(homeName, Icons.home_outlined, inCity(store.home)),
+          row(workName, Icons.work_outline, inCity(store.work)),
           for (final p in store.places)
-            if (p.name != homeName && p.name != workName) row(p.name, Icons.place_outlined, p),
+            if (p.name != homeName && p.name != workName && inCity(p) != null) row(p.name, Icons.place_outlined, p),
           ListTile(leading: const Icon(Icons.add_location_alt_outlined), title: Text(l.menuOtherPlace), onTap: () => _addOther(context)),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
@@ -362,9 +363,94 @@ class PlacesScreen extends StatelessWidget {
   }
 }
 
+/// Saves a map result directly in the existing local places collection.
+Future<void> savePlaceAt(
+  BuildContext context, {
+  required String label,
+  required double lat,
+  required double lon,
+}) async {
+  final l = context.l10n;
+  final name = await showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    useSafeArea: true,
+    builder: (context) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            leading: const Icon(Icons.home_outlined),
+            title: Text(l.commonHome),
+            onTap: () => Navigator.pop(context, homeName),
+          ),
+          ListTile(
+            leading: const Icon(Icons.work_outline),
+            title: Text(l.commonWork),
+            onTap: () => Navigator.pop(context, workName),
+          ),
+          ListTile(
+            leading: const Icon(Icons.place_outlined),
+            title: Text(l.placeSaveOther),
+            onTap: () => Navigator.pop(context, ''),
+          ),
+          ListTile(
+            title: Text(l.commonCancel),
+            onTap: () => Navigator.pop(context),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (name == null || !context.mounted) return;
+  final chosen = name.isNotEmpty
+      ? name
+      : await showDialog<String>(
+          context: context,
+          builder: (_) => const _NewPlace(save: true),
+        );
+  if (chosen == null || chosen.isEmpty || !context.mounted) return;
+  final store = Deps.of(context).store;
+  final old = store.placeNamed(chosen);
+  final shown = chosen == homeName
+      ? l.commonHome
+      : chosen == workName
+      ? l.commonWork
+      : chosen;
+  if (old != null && (old.lat != lat || old.lon != lon)) {
+    final replace = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l.placeReplaceQuestion(shown)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(l.commonCancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l.placeReplaceAction),
+          ),
+        ],
+      ),
+    );
+    if (replace != true || !context.mounted) return;
+  }
+  var saved = false;
+  try {
+    saved = await store.putPlace(
+      SavedPlace(name: chosen, label: label, lat: lat, lon: lon, approx: false),
+    );
+  } catch (_) { /* Keep the selected address so the user can retry. */ }
+  if (!context.mounted) return;
+  ScaffoldMessenger.maybeOf(context)
+      ?.showSnackBar(SnackBar(content: Text(saved ? l.placeSavedAs(shown) : l.placeSaveFailed)));
+}
+
 // The new place's name. The field's controller lives as long as the dialog, its closing animation too.
 class _NewPlace extends StatefulWidget {
-  const _NewPlace();
+  const _NewPlace({this.save = false});
+  final bool save;
   @override
   State<_NewPlace> createState() => _NewPlaceState();
 }
@@ -381,32 +467,50 @@ class _NewPlaceState extends State<_NewPlace> {
   @override
   Widget build(BuildContext context) => AlertDialog(
         title: Text(context.l10n.menuNewPlace),
-        content: TextField(controller: _c, autofocus: true, decoration: InputDecoration(hintText: context.l10n.menuNewPlaceHint)),
+        content: TextField(controller: _c,
+      onChanged: (_) => setState(() {}), autofocus: true, decoration: InputDecoration(hintText: context.l10n.menuNewPlaceHint)),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: Text(context.l10n.commonCancel)),
-          TextButton(onPressed: () => Navigator.pop(context, _c.text.trim()), child: Text(context.l10n.commonNext)),
+          TextButton(onPressed: _c.text.trim().isEmpty
+            ? null: () => Navigator.pop(context, _c.text.trim()), child: Text(
+          widget.save ? context.l10n.commonSave :context.l10n.commonNext)),
         ],
       );
 }
 
-class _Widgets extends StatelessWidget {
-  const _Widgets();
+class WidgetsScreen extends StatelessWidget {
+  const WidgetsScreen({super.key});
   @override
   Widget build(BuildContext context) {
     final d = Deps.of(context);
     final l = context.l10n;
-    return ListView(padding: const EdgeInsets.symmetric(vertical: 8), children: [
+    return ListenableBuilder(listenable: d.store, builder: (context, _) => ListView(padding: const EdgeInsets.symmetric(vertical: 8), children: [
       ListTile(
-        leading: const Icon(Icons.widgets_outlined),
         title: Text(l.menuWidgetStop),
-        subtitle: Text(l.menuWidgetStopBody),
-        trailing: const Icon(Icons.add),
-        onTap: () async {
+        subtitle: Text(d.store.city.localName)),
+        if (d.store.favs.isEmpty)
+          Padding(padding: const EdgeInsets.all(16), child: Text(l.widgetStopEmpty)),
+        RadioGroup<String>(
+          groupValue: d.store.widgetStop?.key,
+          onChanged: (key) async {
+            final stop = d.store.favs.where((f) => f.key == key).firstOrNull;
+            if (stop == null) return;
+            d.store.setWidgetStop(stop);
+            await pushWidget(d.store, d.live, force: true);
+          },
+          child: Column(children: [
+            for (final stop in d.store.favs)
+              RadioListTile<String>(value: stop.key, title: Text(titleCase(stop.name)),
+                subtitle: stop.lines.isEmpty ? null : Text(stop.lines.join(' · '))),
+          ]),
+        ),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: FilledButton.icon(
+          icon: const Icon(Icons.add), label: Text(l.widgetStopAdd),
+          onPressed: d.store.widgetStop == null ? null: () async {
           await pushWidget(d.store, d.live, force: true);
           await HomeWidget.requestPinWidget(androidName: 'StopWidgetProvider');
         },
-      ),
-      // «Γυρνάς σπίτι» reads Athens's «Σπίτι» (the home card is Athens only).
+      )),
       if (d.store.city == City.athens)
         ListTile(
           leading: const Icon(Icons.home_outlined),
@@ -415,7 +519,8 @@ class _Widgets extends StatelessWidget {
           trailing: const Icon(Icons.add),
           onTap: () => HomeWidget.requestPinWidget(androidName: 'HomeLastWidgetProvider'),
         ),
-    ]);
+    ],
+    ));
   }
 }
 

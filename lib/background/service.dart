@@ -982,8 +982,9 @@ class RuleTask extends TaskHandler {
     // Each moment once: not one the app already gave (it vibrates itself while in front).
     for (final k in r.run.fired.difference(latest.run.fired)) {
       final m = TripMoment.values.asNameMap()[k.substring(k.indexOf(':') + 1)];
-      if (m == null) continue;
-      final t = tripMomentText(l10n, next, m, merged, tick);
+      if (m == null || !tripMomentAudible(m, k, merged, alightMuted: next.alightMuted)) continue;
+      final sourceLeg = int.tryParse(k.substring(0, k.indexOf(':')));
+      final t = tripMomentText(l10n, next, m, merged, tick, sourceLeg: sourceLeg);
       await _notes.show(
         id: 'trip|${trip.id}|$k'.hashCode & 0x7fffffff,
         title: t.title,

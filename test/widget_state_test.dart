@@ -57,11 +57,11 @@ void main() {
   tearDown(() => debugDefaultTargetPlatformOverride = null);
 
   group('a widget saved before w_city existed', () {
-    test('belongs to Athens: another city without stops leaves it alone', () async {
+    test('another city without stops clears the old stop', () async {
       final data = _mockWidget(saved: {'w_title': 'Στάση του Αθηνα'});
       final store = await _store()..setCity(City.thessaloniki);
       await pushWidget(store, LiveHub(Api()), force: true);
-      expect(data['w_title'], 'Στάση του Αθηνα');
+      expect(data['w_title'], isNull);
     });
 
     test('Athens without stops still takes it away', () async {
@@ -79,8 +79,17 @@ void main() {
       final push = pushWidget(store, LiveHub(Api()), force: true);
       store.setCity(City.thessaloniki); // the push has not written yet
       await push;
-      expect(data['w_title'], 'Σταση');
-      expect(data['w_city'], 'athens');
+      expect(data['w_title'], isNull);
+      expect(data['w_city'], isNull);
+    });
+
+    test('a push is rejected after the selected stop lines change', () async {
+      final data = _mockWidget();
+      final store = await _store(fav: true);
+      final push = pushWidget(store, LiveHub(Api()), force: true);
+      store.updateFav(const FavStop(name: 'ΣΤΑΣΗ', lat: 37.97, lon: 23.73, lines: ['040']));
+      await push;
+      expect(data['w_title'], isNull);
     });
 
     test('two pushes never interleave their writes', () async {
