@@ -1,7 +1,8 @@
 // The live card on iOS: a Live Activity (lock screen and Dynamic Island) with the strings the rule service
 // already makes for the Android card. The widget extension (ios/StaseisLive) draws it. "show" and "end"
-// drive the app's own (local) card; takeEnded and takeOpen answer "not implemented", which the Dart side
-// reads as nothing ended and nothing to open.
+// drive the app's own (local) card; takeEnded answers "not implemented", which the Dart side reads as nothing
+// ended. A tap on a card opens the app with staseis://live?o=<payload> (the widget's URL: the card's `open`, else
+// "rule:<ruleId>" for a push card); the scene hands it to `received`, and "open" tells Dart to fetch it with "takeOpen".
 //
 // #37: a stop alert has its own push Live Activity ("startPush", "endPush"), which push.staseis.gr
 // updates over APNs with the app suspended or killed. Its attributes carry the rule id; a local card has
@@ -20,6 +21,25 @@ public class LiveCardPlugin: NSObject, FlutterPlugin {
     /// The app engine's channel (registered first; the rule service's engine comes later and goes): a rotated
     /// push token goes to the Dart side there.
     static var appChannel: FlutterMethodChannel?
+
+    /// The payload of a tapped card the Dart side has not taken yet (main thread only).
+    private static var pendingOpen: String?
+
+    /// Push notifications and Live Activities share the same pending tap. A newer tap wins.
+    public static func tapped(_ payload: String) {
+        pendingOpen = payload
+        appChannel?.invokeMethod("open", arguments: nil)
+    }
+
+    /// Resume and the foreground callback both drain takeOpen. Only one can consume the tap.
+    @discardableResult
+    public static func received(_ url: URL) -> Bool {
+        guard url.scheme?.lowercased() == "staseis", url.host == "live",
+              let o = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "o" })?.value,
+              !o.isEmpty, o.utf8.count <= 4000 else { return false }
+        tapped(o)
+        return true
+    }
 
     public static func register(with registrar: FlutterPluginRegistrar) {
         let channel = FlutterMethodChannel(name: "dev.haroldpoi/live_card", binaryMessenger: registrar.messenger())
@@ -48,12 +68,16 @@ public class LiveCardPlugin: NSObject, FlutterPlugin {
     }
 
     public func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+        if call.method == "takeOpen" {
+            result(LiveCardPlugin.pendingOpen)
+            LiveCardPlugin.pendingOpen = nil
+            return
+        }
         #if canImport(ActivityKit)
         if #available(iOS 16.2, *) {
             switch call.method {
             case "show":
-                LiveActivities.show(call.arguments as? [String: Any] ?? [:])
-                return result(nil)
+                return result(LiveActivities.show(call.arguments as? [String: Any] ?? [:]))
             case "end":
                 return LiveActivities.end { result(nil) } // after the dismissal, so a new ride gets a new card
             case "startPush":
@@ -101,13 +125,14 @@ enum LiveActivities {
             sub: a["sub"] as? String,
             progress: a["progress"] as? Int ?? -1,
             chip: a["chip"] as? String,
-            stale: a["stale"] as? String
+            stale: a["stale"] as? String,
+            open: a["open"] as? String
         )
     }
 
     private static func hex(_ d: Data) -> String { d.map { String(format: "%02x", $0) }.joined() }
 
-    static func show(_ a: [String: Any]) {
+    static func show(_ a: [String: Any]) -> Bool {
         let state = contentState(a)
         let content = ActivityContent(state: state, staleDate: Date().addingTimeInterval(staleAfter))
         let acts = running
@@ -116,12 +141,12 @@ enum LiveActivities {
                 await act.update(content)
                 for extra in acts.dropFirst() { await extra.end(nil, dismissalPolicy: .immediate) }
             }
-            return
+            return true
         }
         // iOS starts one only while the app is in front (the service's first tick is) and only when
         // the user allows Live Activities for the app; otherwise there is no card, as before.
-        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-        _ = try? Activity.request(attributes: LiveCardAttributes(), content: content, pushType: nil)
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return false }
+        return (try? Activity.request(attributes: LiveCardAttributes(), content: content, pushType: nil)) != nil
     }
 
     static func end(done: @escaping () -> Void) {
@@ -206,6 +231,7 @@ struct LiveCardAttributes: ActivityAttributes {
         var progress: Int // 0...100, or negative for no bar
         var chip: String? // the minutes, "3′"
         var stale: String? // shown in place of the minutes when the app stopped updating the card
+        var open: String? = nil // what a tap opens (the app's payload); nil: a push card opens its rule
     }
 }
 #endif

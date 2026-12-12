@@ -6,13 +6,14 @@ import 'l10n/l10n.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'background/service.dart';
-import 'background/trip_bg.dart';
 import 'background/watch_sync.dart';
 import 'background/widget.dart';
 import 'core/city.dart';
 import 'core/deep_link.dart';
 import 'core/directions.dart';
 import 'core/geo.dart' show Pt;
+import 'core/models.dart' show StopInfo;
+import 'core/rules.dart' show Rule;
 import 'core/names.dart';
 import 'core/nearby.dart';
 import 'core/shared_place.dart';
@@ -37,7 +38,7 @@ Future<void> main() async {
   // Load accents (off the UI isolate) and SharedPreferences in parallel to shave cold-start latency.
   final (_, prefs) = await (loadAccents(), SharedPreferences.getInstance()).wait;
   final store = AppStore(prefs, city: cityOf(prefs));
-  await AlertService.init(store, onOpen: (o) => openBus(store, o));
+  await AlertService.init(store, onOpen: (o) => openBus(store, o), onRule: (r) => openRule(store, r));
   showWelcome.value = needsWelcome(prefs);
   runApp(CityRoot(store: store, prefs: prefs));
   // #65: a staseis.gr link, at start and while the app runs; a place shared from a map app (share sheet, geo:).
@@ -125,9 +126,13 @@ class _CityRootState extends State<CityRoot> {
   Widget build(BuildContext context) => Deps(store: widget.store, live: _live, api: _api, child: TransitApp(prefs: widget.prefs));
 }
 
+// A later alert tap replaces any bus or stop lookup still in flight.
+int _alertTap = 0;
+
 // A tapped notification: its bus on the map, on the way to the alert's stop (back opens the stop).
 // From another city it opens the alert's city first.
 Future<void> openBus(AppStore store, OpenBus o) async {
+  final tap = ++_alertTap;
   final city = City.byId(o.city);
   if (store.city != city) {
     store.setCity(city);
@@ -140,9 +145,36 @@ Future<void> openBus(AppStore store, OpenBus o) async {
     final all = linesAt(await api.trips(), o.stop, o.lat, o.lon);
     if (all.isNotEmpty) lines = all;
   } catch (_) {/* the stop opens with the alert's line only */}
-  if (store.city != city) return; // the user switched city during the lookup: this is not their map any more
+  if (tap != _alertTap || store.city != city) return;
   final at = o.busLat == null || o.busLon == null ? null : (o.busLat!, o.busLon!);
   showOnMap(BusSel(o.line, o.vehicleId, at: at, variant: o.variant, stop: StopRef(name: o.stop, lat: o.lat, lon: o.lon, lines: lines)));
+}
+
+/// A tapped live card that knew no bus yet (`rule:<id>`): a ride's bus on the map, else the alert's stop (back opens
+/// it), in the rule's city. The stop's place comes from its line; without it, the line.
+Future<void> openRule(AppStore store, Rule r) async {
+  final tap = ++_alertTap;
+  final city = City.byId(r.city);
+  if (store.city != city) {
+    store.setCity(city);
+    if (WidgetsBinding.instance.hasScheduledFrame) await WidgetsBinding.instance.endOfFrame;
+  }
+  StopInfo? at;
+  try {
+    at = (await apiOf(city).lineStatic(r.line)).stops[r.stopId];
+  } catch (_) {/* not saved and no network: the line */}
+  if (tap != _alertTap || store.city != city) return;
+  if (at == null) return showOnMap(LineSel(r.line));
+  if (r.vehicle case final v?) {
+    return openBus(store, (line: r.line, vehicleId: v, stop: r.stopName, lat: at.lat, lon: at.lon, busLat: null, busLon: null, variant: r.variant, city: r.city));
+  }
+  var lines = [r.line];
+  try {
+    final all = linesAt(await apiOf(city).trips(), r.stopName, at.lat, at.lon);
+    if (all.isNotEmpty) lines = all;
+  } catch (_) {/* the stop opens with the alert's line only */}
+  if (tap != _alertTap || store.city != city) return;
+  showOnMap(StopSel(StopRef(name: r.stopName, lat: at.lat, lon: at.lon, lines: lines)));
 }
 
 /// #65: a staseis.gr link opens what the web page shows: its city, and the stop or line on the map. A link the
@@ -447,8 +479,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       _map(); // on Wi-Fi now, or a new tile set
       AlertService.sync(d.store);
       AlertService.syncNudge(d.store); // iOS sets the evening alarms ahead: renew them
-      AlertService.takeOpen((o) => openBus(d.store, o));
-      TripBg.resumed(); // #60: the trip the service ended leaves the map, or a saved one opens
+      AlertService.resumeOpen();
     }
     if (s == AppLifecycleState.paused) pushWidget(d.store, d.live, force: true);
   }

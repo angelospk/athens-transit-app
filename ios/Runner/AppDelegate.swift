@@ -55,7 +55,7 @@ import live_card
   override func application(
     _ app: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey: Any] = [:]
   ) -> Bool {
-    if LinksBridge.shared.received(url) { return true }
+    if LiveCardPlugin.received(url) || LinksBridge.shared.received(url) { return true }
     return super.application(app, open: url, options: options)
   }
 
@@ -77,7 +77,7 @@ import live_card
     withCompletionHandler completionHandler: @escaping () -> Void
   ) {
     if let json = ApnsBridge.openJson(response.notification.request.content.userInfo) {
-      apns.tapped(json)
+      LiveCardPlugin.tapped(json)
       return completionHandler()
     }
     super.userNotificationCenter(center, didReceive: response, withCompletionHandler: completionHandler)
@@ -108,24 +108,15 @@ import live_card
 
 /// #37: APNs for stop alerts. "register" asks iOS for the device token (after the notification permission,
 /// which the Dart side asks first) and answers {"token": hex, "env": "sandbox" | "prod"}, or nil without
-/// permission or token. "takeOpen" answers, once, the bus of a push alert whose tap the Dart side has not
-/// taken yet; every tap also goes to the Dart side at once as "open". All on the main thread.
+/// permission or token. Taps use LiveCardPlugin, as for Live Activities.
 final class ApnsBridge {
-  private var channel: FlutterMethodChannel?
   private var waiting: [FlutterResult] = []
-  private var pendingOpen: String?
 
   func attach(_ ch: FlutterMethodChannel) {
-    channel = ch
     ch.setMethodCallHandler { [weak self] call, result in
       guard let self else { return result(nil) }
-      switch call.method {
-      case "register": self.register(result)
-      case "takeOpen":
-        result(self.pendingOpen)
-        self.pendingOpen = nil
-      default: result(FlutterMethodNotImplemented)
-      }
+      guard call.method == "register" else { return result(FlutterMethodNotImplemented) }
+      self.register(result)
     }
   }
 
@@ -154,18 +145,6 @@ final class ApnsBridge {
     let all = waiting
     waiting = []
     for r in all { r(value) }
-  }
-
-  /// A tap on a push alert, in front, from the lock screen, on resume or at a cold start: kept for "takeOpen",
-  /// and sent as "open" at once. Only a Dart side that took it (no FlutterMethodNotImplemented, no FlutterError)
-  /// clears it, as LinksBridge does; else "takeOpen" answers it when the Dart side comes up.
-  func tapped(_ json: String) {
-    pendingOpen = json
-    channel?.invokeMethod("open", arguments: json) { [weak self] result in
-      if let r = result as? NSObject, r === FlutterMethodNotImplemented { return }
-      if result is FlutterError { return }
-      if self?.pendingOpen == json { self?.pendingOpen = nil }
-    }
   }
 
   /// The "open" object of a push alert, as the JSON the Dart side's parseOpen reads; nil for other notifications.

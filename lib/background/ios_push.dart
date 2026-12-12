@@ -26,6 +26,7 @@ import '../core/rules.dart';
 import '../core/tglink.dart';
 import '../l10n/l10n.dart';
 import '../ui/widgets.dart' show titleCase;
+import 'live_pick.dart';
 
 /// The push server (overridable at build time: --dart-define=PUSH_URL=...).
 const pushUrl = String.fromEnvironment('PUSH_URL', defaultValue: 'https://push.staseis.gr');
@@ -75,20 +76,6 @@ class IosPushDevice implements PushDevice {
 
   @override
   Future<void> endActivity(String? ruleId) => LiveCard.endPush(ruleId: ruleId);
-
-  /// The bus of a push alert whose tap opened the app (once), as parseOpen reads it.
-  static Future<String?> takeOpen() async {
-    try {
-      return await _ch.invokeMethod<String>('takeOpen');
-    } on MissingPluginException {
-      return null;
-    }
-  }
-
-  /// A tap on a push alert while the app is in front.
-  static void onOpen(void Function(String) f) => _ch.setMethodCallHandler((c) async {
-        if (c.method == 'open' && c.arguments is String) f(c.arguments as String);
-      });
 }
 
 /// One alert on the server.
@@ -137,6 +124,7 @@ class PushAlerts {
     required this.index,
     this.refreshIndex,
     this.offsets,
+    this.nextBus,
     http.Client? client,
     String url = pushUrl,
   })  : _client = client ?? http.Client(),
@@ -153,12 +141,21 @@ class PushAlerts {
 
   /// The metres along the rule's variant of each stop, for a rule in minutes (tglink.dart stopsAhead).
   final Future<List<double>?> Function(Rule r)? offsets;
+
+  /// The seconds until [r]'s next bus at its stop, or null: which alert gets the one Live Activity when several
+  /// could (live_pick.dart). Without it the one that has it keeps it, else the first.
+  final Future<int?> Function(Rule r)? nextBus;
   final http.Client _client;
   final String _url;
   DeviceToken? _token; // asked once per run of the app
   final _refused = <String, String>{}; // rule id → refused payload key (400 bad / 409 old): skip until payload changes
   Future<void> _queue = Future.value(); // one reconcile at a time: two must not register a rule twice
   final _status = <String, PushStatus>{}; // rule id → what the last sync found; the UI reads it (alert_sheet.dart)
+  String? _holder; // the rule whose Live Activity runs, after the last sync
+  bool _local = false; // a trip or ride has claimed the card, even if a previous sync is still waiting
+
+  /// The stop alert that has the one push Live Activity, as the last sync left it; null: none.
+  String? get laHolder => _local ? null : _holder;
 
   /// What the last sync found for [ruleId]; null: no sync has met it (or it is no longer wanted).
   PushStatus? statusOf(String ruleId) => _status[ruleId];
@@ -200,30 +197,69 @@ class PushAlerts {
   Set<String> get registered => _load().keys.where((k) => !k.startsWith(_gonePrefix)).toSet();
 
   /// Send the alerts [rules] want and delete the rest. Never throws: a failure is retried on the next call.
-  Future<void> sync(List<Rule> rules, {required DateTime now, Set<String> stopped = const {}, String lang = 'el'}) =>
-      _queue = _queue.then((_) => _sync(rules, now, stopped, lang)).catchError((Object _) {});
+  /// One Live Activity at a time: none while [busy] (a ride or a trip has the phone's own card), else the alert
+  /// whose bus comes soonest ([nextBus]); the others are sent without one, and theirs end.
+  Future<void> sync(List<Rule> rules, {required DateTime now, Set<String> stopped = const {}, String lang = 'el', bool busy = false}) {
+    _local = busy;
+    return _queue = _queue.then((_) => _sync(rules, now, stopped, lang, busy)).catchError((Object _) {});
+  }
 
-  Future<void> _sync(List<Rule> rules, DateTime now, Set<String> stopped, String lang) async {
+  bool _fresh(PushRecord? rec, int nowS) => rec?.la != null && rec?.laAt != null && nowS - rec!.laAt! <= _laMaxAgeS;
+
+  // The alert that gets the one Live Activity among those that may have one now.
+  Future<String?> _pick(List<Rule> may, String? current) async {
+    // A refused alert still retries when edited. Let it compete again after it registers.
+    if (may.length > 1) may = may.where((r) => !_refused.containsKey(r.id)).toList();
+    if (may.length <= 1) return may.firstOrNull?.id;
+    // At once, 2 s at most: the alert sheet waits on this sync (statusAfterSync).
+    final etas = await Future.wait([
+      for (final r in may)
+        Future.sync(() => nextBus?.call(r)).timeout(const Duration(seconds: 2)).catchError((Object _) => null), // not known: no win on time
+    ]);
+    return pickLive([for (var k = 0; k < may.length; k++) (id: may[k].id, ride: false, etaS: etas[k])], current: current);
+  }
+
+  Future<void> _sync(List<Rule> rules, DateTime now, Set<String> stopped, String lang, bool busy) async {
     final nowS = now.millisecondsSinceEpoch ~/ 1000;
     final recs = _load();
     final want = {for (final r in rules) if (wanted(r, nowS, stopped: stopped)) r.id: r};
+    final may = [for (final r in want.values) if (r.live && r.activeAt(now)) r];
+    final current = may.where((r) => _fresh(recs[r.id], nowS)).firstOrNull?.id;
+    final picked = busy ? null : await _pick(may, current);
+    // Check a replacement before giving up a working card. A missing index can recover on the next sync.
+    final replacement = picked != current && current != null ? picked : null;
+    final payload = replacement == null ? null : await _payload(want[replacement]!);
+    final holder = replacement != null && payload == null ? current : picked;
+    // A failed edit leaves the current activity running. Never hide its shortcut during a retry.
+    _holder = _fresh(recs[holder], nowS) ? holder : null;
     for (final id in want.keys) {
-      _status.putIfAbsent(id, () => PushStatus.pending); // a new rule is pending until the server answers, also if a step below throws
+      _status.putIfAbsent(id, () => PushStatus.pending);
     }
-    for (final id in recs.keys.where((k) => !want.containsKey(k)).toList()) {
+    for (final id in recs.keys) {
       final rec = recs[id]!;
-      if (await _delete(rec.id) || rec.expired(nowS)) recs.remove(id);
-      if (!id.startsWith(_gonePrefix)) {
-        _refused.remove(id);
+      final removed = !want.containsKey(id);
+      if (!id.startsWith(_gonePrefix) && id != holder && (removed || rec.la != null)) {
+        // End locally before any network call. A failed deletion must not revive the token on resume.
         await device.endActivity(id);
+        if (rec.la != null) {
+          recs[id] = PushRecord(id: rec.id, until: rec.until, sent: rec.sent, recurring: rec.recurring);
+          await _save(recs);
+        }
       }
-      await _save(recs);
+    }
+    // The first slow DELETE must not delay local dismissal of any other stopped alert.
+    for (final id in recs.keys.where((id) => !want.containsKey(id)).toList()) {
+      final rec = recs[id]!;
+      if (await _delete(rec.id) || rec.expired(nowS)) {
+        recs.remove(id);
+        await _save(recs);
+      }
     }
     _refused.removeWhere((id, _) => !want.containsKey(id));
     _status.removeWhere((id, _) => !want.containsKey(id));
     for (final r in want.values) {
       final rec = recs[r.id];
-      final p = await _payload(r);
+      final p = r.id == replacement ? payload : await _payload(r);
       if (p == null) {
         _status[r.id] = PushStatus.pending;
         continue; // not in the city's index (yet): the next sync tries again
@@ -244,14 +280,18 @@ class PushAlerts {
         _status[r.id] = PushStatus.refused;
         continue; // server already rejected this exact payload (#66)
       }
-      // A Live Activity while the alert watches now, once per window (a weekly rule's next one needs a new one).
+      // A Live Activity while the alert watches now, once per window (a weekly rule's next one needs a new one);
+      // one at a time: an alert that may have one but is not the holder gives up its own.
       var la = rec?.la, laAt = rec?.laAt;
       var startedLa = false;
-      if (r.live && r.activeAt(now) && (laAt == null || nowS - laAt > _laMaxAgeS)) {
+      if (!_local && r.id == holder && !_fresh(rec, nowS)) {
         final t = await device.startActivity(r);
         if (t != null) {
           (la, laAt) = (t, nowS);
           startedLa = true;
+        } else {
+          (la, laAt) = (null, null);
+          await device.endActivity(r.id);
         }
       }
       final l = lang == 'el' ? 'el' : 'en'; // the push server knows only el and en
@@ -260,6 +300,7 @@ class PushAlerts {
       // A recurring rule has no end: the server's `until` there is not the alert's end, so it never runs out.
       if (rec != null && rec.sent == sent && !(r.untilS != null && rec.expired(nowS))) {
         _status[r.id] = PushStatus.registered;
+        if (r.id == holder && la != null) _holder = r.id;
         continue;
       }
       var res = await _post({
@@ -297,6 +338,7 @@ class PushAlerts {
       }
       _refused.remove(r.id);
       _status[r.id] = PushStatus.registered;
+      if (r.id == holder && la != null) _holder = r.id;
       // The old one after the new one is on; a failed delete is kept so the next sync tries it again.
       final isRecurring = r.untilS == null;
       if (rec != null && rec.id != got.id && !await _delete(rec.id)) {
@@ -317,6 +359,7 @@ class PushAlerts {
       }
       await prefs.remove(pushKey);
       _refused.clear();
+      _holder = null;
       await device.endActivity(null);
     }).catchError((Object _) {}));
     return left;
@@ -337,7 +380,7 @@ class PushAlerts {
   Future<void> laRotated(String ruleId, String token) => _queue = _queue.then((_) async {
         final recs = _load();
         final rec = recs[ruleId];
-        if (rec == null || rec.la == token) return;
+        if (rec == null || rec.la == null || rec.la == token) return;
         recs[ruleId] = PushRecord(id: rec.id, until: rec.until, sent: '', la: token, laAt: rec.laAt, recurring: rec.recurring);
         await _save(recs);
       }).catchError((Object _) {});

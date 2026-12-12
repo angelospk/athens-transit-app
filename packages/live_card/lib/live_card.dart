@@ -2,8 +2,9 @@
 // asks to be a Live Update (the chip in the status bar and the top of the lock screen); elsewhere it is
 // a normal ongoing notification with a progress bar. It replaces the notification with the same id, so
 // it can stand in for a foreground service's notification. On iOS 16.2+ it is a Live Activity (lock
-// screen and Dynamic Island, ios/StaseisLive); there the end button and taps are not wired yet.
-// iOS also has push Live Activities (startPush): one per stop alert, updated by push.staseis.gr over
+// screen and Dynamic Island, ios/StaseisLive); there the end button is not wired yet, and a tap opens the app
+// with [open] (staseis://live, which the app's scene hands to the plugin), as [takeOpen] / [onOpen] give it.
+// iOS also has push Live Activities (startPush): one chosen stop alert, updated by push.staseis.gr over
 // APNs, also with the app killed. show/end touch only the app's own (local) card, never those.
 
 import 'dart:io' show Platform;
@@ -15,8 +16,8 @@ class LiveCard {
 
   /// [progress] is 0..100, or negative for no bar. [chip] is the short status-bar text ("3′"). The end
   /// button ([endLabel], the caller's language) reports [ruleId] through [takeEnded]; a tap on the card opens the app with [open], which
-  /// [takeOpen] returns.
-  static Future<void> show({
+  /// [takeOpen] returns. Returns false if iOS could not start a Live Activity.
+  static Future<bool> show({
     required int id,
     required String title,
     required String text,
@@ -29,12 +30,13 @@ class LiveCard {
     String? open,
   }) async {
     try {
-      await _ch.invokeMethod('show', {
+      final shown = await _ch.invokeMethod<bool>('show', {
         'id': id, 'title': title, 'text': text, 'sub': sub, 'progress': progress, 'chip': chip, 'endLabel': endLabel,
         'stale': stale, 'ruleId': ruleId, 'open': open,
       });
+      return shown ?? true; // Android acknowledges a posted notification with null.
     } on MissingPluginException {
-      // No native side (iOS): no card.
+      return false;
     }
   }
 
@@ -108,7 +110,11 @@ class LiveCard {
   static void Function(String ruleId, String token)? _pushToken;
 
   static void _listen() => _ch.setMethodCallHandler((c) async {
-        if (c.method == 'open' && c.arguments is String) _open?.call(c.arguments as String);
+        if (c.method == 'open' && _open != null) {
+          // Android sends the payload directly. On iOS the resume handler may have taken it already.
+          final payload = c.arguments as String? ?? await takeOpen();
+          if (payload != null) _open?.call(payload);
+        }
         if (c.method == 'pushToken' && c.arguments is Map) {
           final a = c.arguments as Map;
           if (a['ruleId'] is String && a['token'] is String) _pushToken?.call(a['ruleId'] as String, a['token'] as String);

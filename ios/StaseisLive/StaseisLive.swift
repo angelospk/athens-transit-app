@@ -6,6 +6,8 @@
 // ("4′ · Περπάτα ως Σύνταγμα", "6′ · Στο 040 → Πειραιάς", "Κατεβαίνεις Ομόνοια" under it). No text is cut: two
 // lines and a smaller font before an ellipsis. The service sends a card only when it changed (Apple limits how
 // often a Live Activity updates) and ends it on the arrival, on «Σταμάτα», and when the app quits.
+// One card at a time (#37, #60): the trip, else a ride, else the stop alert whose bus comes soonest. A tap opens
+// what it follows (`openURL`).
 
 import ActivityKit
 import SwiftUI
@@ -31,6 +33,7 @@ struct LiveCardWidget: Widget {
             LockScreenCard(state: context.state.shown(stale: context.isStale), stale: context.isStale)
                 .padding(16)
                 .activitySystemActionForegroundColor(accent)
+                .widgetURL(openURL(context.attributes, context.state))
         } dynamicIsland: { context in
             let s = context.state.shown(stale: context.isStale)
             return DynamicIsland {
@@ -67,8 +70,22 @@ struct LiveCardWidget: Widget {
                     Image(systemName: "bus.fill").foregroundStyle(accent)
                 }
             }
+            .widgetURL(openURL(context.attributes, context.state))
         }
     }
+}
+
+/// What a tap opens: the app with the card's target (lib/background/live_pick.dart), handed over by
+/// live_card's LiveCardPlugin.received. A push card (a stop alert, its text from the server) opens its rule.
+private func openURL(_ a: LiveCardAttributes, _ s: LiveCardAttributes.ContentState) -> URL? {
+    guard let o = s.open ?? a.ruleId.map({ "rule:" + $0 }) else { return nil }
+    var allowed = CharacterSet.urlQueryAllowed
+    allowed.remove(charactersIn: "&=+?#") // the payload is JSON: these would split or change the query
+    var c = URLComponents()
+    c.scheme = "staseis"
+    c.host = "live"
+    c.percentEncodedQueryItems = [URLQueryItem(name: "o", value: o.addingPercentEncoding(withAllowedCharacters: allowed))]
+    return c.url
 }
 
 extension LiveCardAttributes.ContentState {

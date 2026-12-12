@@ -590,6 +590,152 @@ void main() {
     expect(prefs.getString(pushKey), isNull);
   });
 
+  group('one Live Activity at a time (#37, #60)', () {
+    late Map<String, int?> eta;
+    setUp(() {
+      eta = {};
+      push = PushAlerts(
+          prefs: prefs, device: device, index: (_) async => ix, client: server.client, url: 'https://push.test/', nextBus: (r) async => eta[r.id]);
+    });
+
+    test('two live stop alerts: only the one whose bus comes soonest gets it', () async {
+      eta = {'a': 900, 'b': 240};
+      await push.sync([stopRule('a'), stopRule('b', n: 5)], now: now);
+      expect(device.started, ['b']);
+      expect(push.laHolder, 'b');
+      final byP = {for (final p in server.posts) p['p']: (p['apns'] as Map)['la']};
+      expect(byP, {encodeRule(ix, stopRule('a')): null, encodeRule(ix, stopRule('b', n: 5)): 'la01'});
+      expect(push.registered, {'a', 'b'}, reason: 'both alerts still notify');
+    });
+
+    test('an arrival absent from the trip index cannot displace the current card', () async {
+      eta = {'a': 300, 'b': 60};
+      await push.sync([stopRule('a')], now: now);
+      await push.sync([stopRule('a'), stopRule('b').copyWith(line: '999')], now: now);
+      expect(push.statusOf('b'), PushStatus.pending);
+      expect(push.laHolder, 'a');
+      expect(device.ended, isEmpty);
+      await push.sync([stopRule('a'), stopRule('b', n: 5)], now: now);
+      expect(push.laHolder, 'b');
+    });
+
+    test('a refused alert cannot take the card from a working alert', () async {
+      eta = {'a': 300, 'b': 900};
+      await push.sync([stopRule('a')], now: now);
+      server.postStatus = 400;
+      server.postError = 'bad';
+      await push.sync([stopRule('a'), stopRule('b')], now: now);
+      expect(push.statusOf('b'), PushStatus.refused);
+      eta['b'] = 60;
+      await push.sync([stopRule('a'), stopRule('b')], now: now);
+      expect(push.laHolder, 'a');
+      expect(device.ended, isEmpty);
+    });
+
+    test('a notification-only alert never gets it, even with the soonest bus', () async {
+      eta = {'a': 900, 'b': 60};
+      await push.sync([stopRule('a'), stopRule('b', live: false)], now: now);
+      expect(device.started, ['a']);
+    });
+
+    test('an offline edit keeps the existing card visible, but stopping invalidates its token', () async {
+      await push.sync([stopRule('a')], now: now);
+      server.offline = true;
+      await push.sync([stopRule('a', n: 1)], now: now);
+      expect(push.laHolder, 'a');
+      expect(device.ended, isEmpty);
+      await push.sync([stopRule('a')], now: now, stopped: {'a'});
+      expect(push.laHolder, isNull);
+      expect(device.ended, ['a']);
+      server.offline = false;
+      await push.sync([stopRule('a')], now: now);
+      expect(device.started, ['a', 'a']);
+    });
+
+    test('switching to notifications only ends the card even offline and never reuses its token', () async {
+      await push.sync([stopRule('a')], now: now);
+      server.offline = true;
+      await push.sync([stopRule('a', live: false)], now: now);
+      expect(device.ended, ['a']);
+      expect(push.laHolder, isNull);
+      server.offline = false;
+      await push.sync([stopRule('a')], now: now);
+      expect(device.started, ['a', 'a']);
+    });
+
+    test('the holder keeps it while the other bus is not clearly sooner; else it moves, the old one ended and sent without la', () async {
+      eta = {'a': 300, 'b': 900};
+      await push.sync([stopRule('a'), stopRule('b', n: 5)], now: now);
+      expect(device.started, ['a']);
+      eta = {'a': 300, 'b': 280};
+      await push.sync([stopRule('a'), stopRule('b', n: 5)], now: now.add(const Duration(minutes: 1)));
+      expect(device.started, ['a'], reason: 'within the hysteresis');
+      eta = {'a': 600, 'b': 120};
+      final before = server.posts.length;
+      await push.sync([stopRule('a'), stopRule('b', n: 5)], now: now.add(const Duration(minutes: 2)));
+      expect(device.started, ['a', 'b']);
+      expect(device.ended, ['a']);
+      final resent = server.posts.sublist(before);
+      expect(resent, hasLength(2));
+      final byP = {for (final p in resent) p['p']: (p['apns'] as Map)['la']};
+      expect(byP, {encodeRule(ix, stopRule('a')): null, encodeRule(ix, stopRule('b', n: 5)): 'la01'});
+      expect(push.laHolder, 'b');
+    });
+
+    test('starting a trip preempts a pending push switch before the network answers', () async {
+      final started = Completer<void>();
+      final answer = Completer<int?>();
+      push = PushAlerts(
+        prefs: prefs, device: device, index: (_) async => ix, client: server.client, url: 'https://push.test/',
+        nextBus: (r) async {
+          if (r.id == 'a') return 900;
+          started.complete();
+          return answer.future;
+        },
+      );
+      await push.sync([stopRule('a')], now: now);
+      final rules = [stopRule('a'), stopRule('b')];
+      final switching = push.sync(rules, now: now);
+      await started.future;
+      final trip = push.sync(rules, now: now, busy: true);
+      final shortcut = push.laHolder;
+      answer.complete(60);
+      await switching;
+      await trip;
+      expect(shortcut, isNull);
+      expect(device.started, ['a'], reason: 'a stale sync must not start b over the trip');
+      expect(push.registered, {'a', 'b'});
+    });
+
+    test('a ride or a trip holds the card (busy): every push Live Activity ends; after it, one comes back', () async {
+      eta = {'a': 300};
+      await push.sync([stopRule('a')], now: now);
+      expect(device.started, ['a']);
+      await push.sync([stopRule('a')], now: now, busy: true);
+      expect(device.ended, ['a']);
+      expect(push.laHolder, isNull);
+      expect((server.posts.last['apns'] as Map).containsKey('la'), isFalse);
+      expect(push.registered, {'a'}, reason: 'the alert itself stays');
+      await push.sync([stopRule('a')], now: now.add(const Duration(minutes: 5)));
+      expect(device.started, ['a', 'a']);
+      expect(push.laHolder, 'a');
+    });
+
+    test('records saved before this change (one la per rule) are cut to one on the next sync', () async {
+      final noPick = PushAlerts(prefs: prefs, device: device, index: (_) async => ix, client: server.client, url: 'https://push.test/');
+      // Simulate the old phone: each rule saved with its own Live Activity.
+      await noPick.sync([stopRule('a')], now: now);
+      await noPick.sync([stopRule('a'), stopRule('b')], now: now, busy: false);
+      final old = jsonDecode(prefs.getString(pushKey)!) as Map<String, dynamic>;
+      old['b'] = {...(old['b'] as Map<String, dynamic>), 'la': 'laB', 'laAt': nowS};
+      await prefs.setString(pushKey, jsonEncode(old));
+      eta = {'a': 900, 'b': 100};
+      await push.sync([stopRule('a'), stopRule('b')], now: now.add(const Duration(minutes: 1)));
+      expect(push.laHolder, 'b', reason: 'the soonest of the two that hold one keeps it');
+      expect(device.ended, ['a']);
+    });
+  });
+
   group('the foreground task', () {
     final arrive = stopRule('a'), leave = stopRule('l', kind: RuleKind.leave);
     final ride = stopRule('r', kind: RuleKind.ride), board = stopRule('b', kind: RuleKind.board);
