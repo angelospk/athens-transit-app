@@ -372,9 +372,9 @@ class _PlannerScreenState extends State<PlannerScreen> {
   }
 
   // «Επόμενες διαδρομές»: each trip as «14:05 → 14:42 · 37′», its lines in order, the changes and the walk.
-  // Under them the estimates (`rest`), told whether timed trips came: then, as the web, the metro estimate
-  // goes (the trips hold the metro already) and the bus lines follow as «Γραμμές κοντά, χωρίς ώρες».
-  Widget _timedTrips(Tones t, TripIndex ix, _End from, _End to, List<Widget> Function(bool timed) rest) {
+  // Under them the estimates (`rest`), given the timed trips shown (none: no timed trips came). With trips, as
+  // the web, the metro estimate goes (the trips hold the metro already) and the rest follow as «Άλλες διαδρομές».
+  Widget _timedTrips(Tones t, TripIndex ix, _End from, _End to, List<Widget> Function(PlanResponse? r, List<Itinerary> its) rest) {
     final f = _timedFor(from, to);
     if (f == null) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -384,7 +384,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
             padding: const EdgeInsets.fromLTRB(4, 10, 4, 4),
             child: Text(context.l10n.plannerLaterPassed, style: TextStyle(fontSize: 13, color: t.muted)),
           ),
-        ...rest(false),
+        ...rest(null, const []),
       ]);
     }
     return FutureBuilder<PlanResponse?>(
@@ -402,7 +402,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
                 Text(_planBusy ? context.l10n.plannerTimedBusy : context.l10n.plannerTimedLoading, style: TextStyle(fontSize: 13, color: t.muted)),
               ]),
             ),
-            ...rest(false),
+            ...rest(null, const []),
           ]);
         }
         final timed = r != null && its.isNotEmpty;
@@ -427,7 +427,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
               for (final it in its)
                 PlanRow(key: ObjectKey(it), it: it, r: r, ix: ix, now: _at == null, onTap: () => _openTimed(ix, r, it)),
           ],
-          ...rest(timed),
+          ...timed ? rest(r, its) : rest(null, const []),
         ]);
       },
     );
@@ -470,8 +470,13 @@ class _PlannerScreenState extends State<PlannerScreen> {
     final (:direct, :changes, :metro, :combo, :rail, :railCombo) = _planFor(ix, from, to);
     final now = _at == null;
     return [
-      _timedTrips(t, ix, from, to, (timed) {
-        if (direct.isEmpty && changes.isEmpty && (timed || (metro == null && combo == null && rail == null && railCombo == null))) {
+      _timedTrips(t, ix, from, to, (plan, its) {
+        final timed = its.isNotEmpty;
+        // A bus line (or two, with a change) that a timed trip rides is shown there already, with its time.
+        final timedRides = {if (plan != null) for (final it in its) [for (final l in it.rides) plan.lineLabel(l.line ?? '')].join('|')};
+        final lines = [for (final d in direct) if (!timedRides.contains(d.line)) d];
+        final changed = [for (final c in changes) if (!timedRides.contains(c.legs.map((l) => l.line).join('|'))) c];
+        if (lines.isEmpty && changed.isEmpty && (timed || (metro == null && combo == null && rail == null && railCombo == null))) {
           return [
             if (!timed)
               Padding(
@@ -485,8 +490,11 @@ class _PlannerScreenState extends State<PlannerScreen> {
           if (!timed && rail != null) _metroCard(t, rail, suburban: true),
           if (!timed && combo != null) _comboCard(t, ix, combo),
           if (!timed && railCombo != null) _comboCard(t, ix, railCombo, suburban: true),
-          if (direct.isNotEmpty || timed) _head(t, timed ? context.l10n.plannerNoTimes : context.l10n.plannerDirect),
-          for (final r in direct)
+          if (timed)
+            _head(t, context.l10n.plannerOtherRoutes)
+          else if (lines.isNotEmpty)
+            _head(t, context.l10n.plannerDirect),
+          for (final r in lines)
             _DirectCard(
               key: ValueKey('${r.line}|${from.label}|${to.label}'),
               ix: ix,
@@ -495,8 +503,8 @@ class _PlannerScreenState extends State<PlannerScreen> {
               live: now,
               onOpen: () => _open(directSteps(ix, r, from: from.pts, to: to.pts)),
             ),
-          if (changes.isNotEmpty) _head(t, context.l10n.plannerOneChange),
-          for (final c in changes) _changeCard(t, ix, c),
+          if (!timed && changed.isNotEmpty) _head(t, context.l10n.plannerOneChange),
+          for (final c in changed) _changeCard(t, ix, c),
           Padding(
             padding: const EdgeInsets.only(top: 12),
             child: Text(
