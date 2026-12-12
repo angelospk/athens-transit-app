@@ -113,6 +113,7 @@ class RouteScreen extends StatelessWidget {
       return TrainBoard(
         key: ObjectKey(itinerary),
         step: ride,
+        itinerary: itinerary,
         reachMin: totalMinutes(steps.takeWhile((s) => s.kind == StepKind.walk).toList()),
         builder: (reading) => _content(context, reading),
       );
@@ -122,12 +123,18 @@ class RouteScreen extends StatelessWidget {
 
   Widget _content(BuildContext context, TrainReading? reading) {
     final train = reading?.train;
-    final cancelled = train?.cancelled ?? false;
-    final forecast = reading?.expectedAt;
-    final steps = forecast == null ? this.steps : planSteps(itinerary!, planResponse!, ix, trainAt: forecast);
-    final times = reading == null ? null : stepItinerary(steps, from: from, to: to, startS: itinerary!.departAt);
+    final unavailable = reading?.unavailable ?? false;
+    int startAt() => max(itinerary!.departAt, Deps.of(context).live.nowS);
+    List<RouteStep> trainSteps(int start) => planSteps(itinerary!, planResponse!, ix,
+        trainAt: reading?.expectedAt ?? itinerary!.rides.single.departAt, startAt: start);
+    final start = reading == null ? null : startAt();
+    final steps = start == null ? this.steps : trainSteps(start);
+    final times = start == null ? null : stepItinerary(steps, from: from, to: to, startS: start);
     final t = context.tones;
-    final tm = times == null ? timed : (depart: timed!.depart, arrive: DateTime.fromMillisecondsSinceEpoch(times.arriveAt * 1000));
+    final tm = times == null ? timed : (
+      depart: DateTime.fromMillisecondsSinceEpoch(times.departAt * 1000),
+      arrive: DateTime.fromMillisecondsSinceEpoch(times.arriveAt * 1000),
+    );
     final total = tm == null ? totalMinutes(steps) : (tm.arrive.difference(tm.depart).inSeconds / 60).round();
     final firstBus = steps.indexWhere((s) => s.kind == StepKind.bus);
     final firstRide = steps.indexWhere((s) => s.kind != StepKind.walk);
@@ -160,7 +167,7 @@ class RouteScreen extends StatelessWidget {
         toStation: walkToStation(steps, k),
         onMap: () => _show(context, k),
         below: s.entry || s.exit ? StepExitLine(key: ValueKey('routeStepExit$k'), steps: steps, index: k, from: from, to: to) : null,
-        clock: cancelled ? null : times != null ? hm(DateTime.fromMillisecondsSinceEpoch(times.legs[k].departAt * 1000))
+        clock: unavailable ? null : times != null ? hm(DateTime.fromMillisecondsSinceEpoch(times.legs[k].departAt * 1000))
             : tm == null ? null : hm(s.departAt != null ? DateTime.fromMillisecondsSinceEpoch(s.departAt! * 1000) : tm.depart.add(Duration(minutes: before + s.wait))),
       ));
       before += s.min + s.wait;
@@ -189,8 +196,14 @@ class RouteScreen extends StatelessWidget {
               FilledButton.icon(
                 key: const ValueKey('routeFollowTripBtn'),
                 style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                onPressed: cancelled || reading?.asked == false ? null : () => startTripFocus(ActiveTrip(
-                    from: from, to: to, steps: steps, draw: draw, itinerary: itinerary, planResponse: planResponse, timed: tm, live: live)),
+                onPressed: unavailable || reading?.asked == false ? null : () {
+                  if (reading != null && !reading.canStart()) return;
+                  final when = reading == null ? null : startAt();
+                  startTripFocus(ActiveTrip(
+                    from: from, to: to, steps: when == null ? steps : trainSteps(when), draw: draw,
+                    itinerary: itinerary, planResponse: planResponse, timed: when == null ? tm : null, nowS: when, live: live,
+                  ));
+                },
                 icon: const Icon(Icons.navigation),
                 label: Text(context.l10n.routeFollowTrip),
               ),
@@ -203,7 +216,7 @@ class RouteScreen extends StatelessWidget {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (!cancelled) Padding(
+          if (!unavailable) Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
@@ -812,12 +825,14 @@ class _TrainLine extends StatelessWidget {
     final t = context.tones;
     final l = context.l10n;
     final s = step;
-    if (reading.noStation) return const SizedBox.shrink();
+    if (reading.noStation && !reading.tooEarly) return const SizedBox.shrink();
     final nowS = Deps.of(context).live.nowS;
     final d = reading.train;
     final Widget line;
     if (!reading.asked) {
       line = Text(l.routeSearchingTrain, style: TextStyle(fontSize: 13, color: t.muted));
+    } else if (reading.tooEarly && (d != null || reading.failed || reading.noStation)) {
+      line = Text(l.routeTrainTooEarly, style: TextStyle(color: Theme.of(context).colorScheme.error));
     } else if (d == null) {
       line = Text(
         reading.failed

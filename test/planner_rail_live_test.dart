@@ -2,6 +2,7 @@
 // by the plan's stop id, name or place; the train by its number or the planned time; late or cancelled), a tram
 // or metro departure of the STASY timetable as an estimate (never live), the suburban stations as places, and
 // the Προαστιακός in the offline estimates. Then the rows and the route screen that show them.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -93,7 +94,7 @@ PlanResponse _plan(int n) => parsePlan({
 http.Response _json(Object body) => http.Response.bytes(utf8.encode(jsonEncode(body)), 200, headers: {'content-type': 'application/json; charset=utf-8'});
 
 // The board of Αθήνα: train 1520 3′ late (or cancelled), and the next one. STASY at ΣΥΝΤΑΓΜΑ: T6 both ways.
-MockClient _net(int n, {bool cancelled = false}) => MockClient((r) async {
+MockClient _net(int n, {bool cancelled = false, int delay = 3}) => MockClient((r) async {
       final u = r.url.toString();
       if (u.contains('railway.gov.gr') && u.contains(_athens)) {
         return _json({
@@ -102,9 +103,9 @@ MockClient _net(int n, {bool cancelled = false}) => MockClient((r) async {
               'trainNumber': '1520',
               'to': 'Αγ. Ανάργυροι',
               'scheduledTime': _utc(n + 600).toIso8601String(),
-              'actualTime': _utc(n + 780).toIso8601String(),
+              'actualTime': _utc(n + 600 + delay * 60).toIso8601String(),
               'status': cancelled ? 'cancelled' : 'delayed',
-              'delay': 3,
+              'delay': delay,
             },
             {'trainNumber': '1522', 'to': 'Αγ. Ανάργυροι', 'scheduledTime': _utc(n + 2400).toIso8601String(), 'status': 'scheduled', 'delay': 0},
           ],
@@ -393,6 +394,76 @@ void main() {
       expect((sel as StationSel).lines, containsAll(['PIRAIR']));
     });
 
+    testWidgets('an unanswered board releases Follow with the scheduled plan after the request timeout', (t) async {
+      final unanswered = Completer<http.Response>();
+      final net = MockClient((_) => unanswered.future);
+      await _pump(t, screen(_plan(_now()), 0), net, scroll: false);
+      FilledButton follow() => t.widget(find.byKey(const ValueKey('routeFollowTripBtn')));
+      expect(follow().onPressed, isNull);
+      await t.pump(const Duration(seconds: 16));
+      await t.pump();
+      expect(find.text('Δεν φόρτωσαν οι αναχωρήσεις. Νέα προσπάθεια σε λίγο.'), findsOneWidget);
+      expect(follow().onPressed, isNotNull);
+    });
+
+    testWidgets('a train leaving before the end of the walk cannot be followed', (t) async {
+      final n = _now();
+      await _pump(t, screen(_plan(n), 0), _net(n, delay: -6), scroll: false);
+      expect(t.widget<FilledButton>(find.byKey(const ValueKey('routeFollowTripBtn'))).onPressed, isNull);
+      expect(find.text('Το τρένο φεύγει πριν φτάσεις στην αποβάθρα'), findsOneWidget);
+    });
+
+    testWidgets('the walk starts now when the rider has left the plan open', (t) async {
+      final n = _now();
+      await _pump(t, screen(_plan(n), 0), _net(n), scroll: false, clockMs: () => (n + 9 * 60) * 1000);
+      expect(t.widget<FilledButton>(find.byKey(const ValueKey('routeFollowTripBtn'))).onPressed, isNull);
+      expect(find.text('Το τρένο φεύγει πριν φτάσεις στην αποβάθρα'), findsOneWidget);
+    });
+
+    testWidgets('Follow checks the remaining walk again between board polls', (t) async {
+      final n = _now();
+      var now = n + 470;
+      addTearDown(stopTripFocus);
+      await _pump(t, screen(_plan(n), 0), _net(n), scroll: false, clockMs: () => now * 1000);
+      now += 11; // the walk takes 300s, the train leaves in 299s
+      await t.tap(find.byKey(const ValueKey('routeFollowTripBtn')));
+      await t.pump();
+      expect(activeTrip.value, isNull);
+      expect(find.text('Το τρένο φεύγει πριν φτάσεις στην αποβάθρα'), findsOneWidget);
+    });
+
+    for (final offset in [0, 180]) {
+      testWidgets('Follow drops an expired delay between polls at offset $offset', (t) async {
+        final n = _now();
+        var now = n + offset;
+        addTearDown(stopTripFocus);
+        await _pump(t, screen(_plan(n), 0), _net(n), scroll: false, clockMs: () => now * 1000);
+        now += 181;
+        await t.tap(find.byKey(const ValueKey('routeFollowTripBtn')));
+        await t.pump();
+        if (offset == 0) {
+          expect(activeTrip.value!.plan.rides.single.departAt, n + 600);
+        } else {
+          expect(activeTrip.value, isNull);
+          expect(find.text('Το τρένο φεύγει πριν φτάσεις στην αποβάθρα'), findsOneWidget);
+        }
+      });
+    }
+
+    testWidgets('starting late keeps all five minutes of walking and the exact train time', (t) async {
+      final n = _now();
+      var now = n + 390;
+      addTearDown(stopTripFocus);
+      await _pump(t, screen(_plan(n), 0), _net(n), scroll: false, clockMs: () => now * 1000);
+      now += 10;
+      await t.tap(find.byKey(const ValueKey('routeFollowTripBtn')));
+      final plan = activeTrip.value!.plan;
+      expect(plan.departAt, now);
+      expect(plan.legs.takeWhile((l) => l.kind == 'walk').last.arriveAt, now + 300);
+      expect(plan.rides.single.departAt, n + 780);
+      expect(plan.arriveAt, n + 3780);
+    });
+
     testWidgets('a cancelled planned train is said in the step', (t) async {
       final n = _now();
       await _pump(t, screen(_plan(n), 0), _net(n, cancelled: true), scroll: false);
@@ -443,6 +514,10 @@ void main() {
       await _settle(t);
       expect(find.textContaining('Το τρένο σε '), findsNothing);
       expect(find.text('Δεν φόρτωσαν οι αναχωρήσεις. Νέα προσπάθεια σε λίγο.'), findsOneWidget);
+      clock += 5 * 60 * 1000; // the train can no longer be reached, even if the last delay holds
+      await t.pump(const Duration(seconds: 31));
+      await _settle(t);
+      expect(t.widget<FilledButton>(find.byKey(const ValueKey('routeFollowTripBtn'))).onPressed, isNull);
     });
 
     testWidgets('a tram step: the next one by the timetable, marked not live', (t) async {

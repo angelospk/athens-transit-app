@@ -1049,6 +1049,7 @@
   "plannerRailWait": "Suburban rail estimated, ~{wait}′ wait; live trains at the station.",
   "routeSearchingTrain": "Looking for the train…",
   "routeTrainLive": "Your train in {eta} ({clock})",
+  "routeTrainTooEarly": "The train leaves before you reach the platform",
   "routeTrainCancelled": "The {clock} train is cancelled",
   "routeTrainNotOnBoard": "Your planned train ({clock}) is not on the board",
   "routeStasyNext": "Next one in ~{eta} ({clock})",

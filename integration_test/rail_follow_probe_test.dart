@@ -78,6 +78,8 @@ void main() {
       expect(net.missing, isEmpty);
       expect(shown, contains(arrival));
       expect(restored.plan.arriveAt, n + 3780);
+      expect(restored.plan.legs[idx].arriveAt, n + 3580);
+      expect(restored.steps[idx].fromStop, 'proastiakos:$athensRailId');
       expect(restored.plan.legs[idx].run, 'proastiakos:run:1520:2026-12-11');
       expect(card.title, contains('Περιμένεις'));
       expect(state.phase, TripPhase.wait);
@@ -86,7 +88,7 @@ void main() {
       expect(a.plan.legs[idx].departAt, liveAt);
       expect(s.plan.legs[idx].departAt, liveAt);
       expect(restored.plan.legs[idx].departAt, liveAt);
-      expect(restored.steps[idx].run, a.steps[idx].run);
+      expect(restored.steps[idx].run, 'proastiakos:run:1520:2026-12-11');
     });
   });
 }

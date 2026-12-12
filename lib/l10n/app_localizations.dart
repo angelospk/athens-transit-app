@@ -5533,6 +5533,12 @@ abstract class AppLocalizations {
   /// **'Το τρένο σε {eta} ({clock})'**
   String routeTrainLive(String eta, String clock);
 
+  /// No description provided for @routeTrainTooEarly.
+  ///
+  /// In el, this message translates to:
+  /// **'Το τρένο φεύγει πριν φτάσεις στην αποβάθρα'**
+  String get routeTrainTooEarly;
+
   /// Route step: the planned suburban train is cancelled
   ///
   /// In el, this message translates to:

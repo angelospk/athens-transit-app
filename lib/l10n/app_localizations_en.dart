@@ -3542,6 +3542,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get routeTrainTooEarly =>
+      'The train leaves before you reach the platform';
+
+  @override
   String routeTrainCancelled(String clock) {
     return 'The $clock train is cancelled';
   }

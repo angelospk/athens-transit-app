@@ -78,19 +78,25 @@ Map<String, dynamic> _plan(int n) => {
       ],
     };
 
-FakeNet railPlan(int n) => athens()
+FakeNet railPlan(int n, {int Function()? delayMinutes}) => athens()
       ..on(r'/v2/municipal$', (_) => json({'routes': [], 'stops': {}}))
       ..on(r'/v1/vehicles/tiles/', (_) => json({'updated_at': nowS(), 'next_update_at': nowS() + 30, 'vehicles': []}))
       ..on(r'trips\.json$', (_) => json({'v': 'e2e', 's': [], 'l': {}}))
       ..on(r'metro\.json$', (_) => json({'stations': []}))
       ..on(r'/v2/plan\?', (_) => json(_plan(n)))
       // Train 1520, 3′ late, and the next one; the board gives the next stop.
-      ..on('railway\\.gov\\.gr/api/public/stations/$athensRailId/departures', (_) => json({
-            'departures': [
-              {'trainNumber': '1520', 'to': 'Αγ. Ανάργυροι', 'scheduledTime': _iso(n + 600), 'actualTime': _iso(n + 780), 'status': 'delayed', 'delay': 3},
-              {'trainNumber': '1522', 'to': 'Αγ. Ανάργυροι', 'scheduledTime': _iso(n + 2400), 'actualTime': _iso(n + 2400), 'status': 'scheduled', 'delay': 0},
-            ],
-          }))
+      ..on('railway\\.gov\\.gr/api/public/stations/$athensRailId/departures', (_) {
+        final delay = delayMinutes?.call() ?? 3;
+        return json({
+          'departures': [
+            {
+              'trainNumber': '1520', 'to': 'Αγ. Ανάργυροι', 'scheduledTime': _iso(n + 600),
+              'actualTime': _iso(n + 600 + delay * 60), 'status': delay > 0 ? 'delayed' : 'scheduled', 'delay': delay,
+            },
+            {'trainNumber': '1522', 'to': 'Αγ. Ανάργυροι', 'scheduledTime': _iso(n + 2400), 'actualTime': _iso(n + 2400), 'status': 'scheduled', 'delay': 0},
+          ],
+        });
+      })
       // The STASY timetable at Σύνταγμα: T6 both ways, built around now.
       ..on(r'/v1/rail/stasy/departures\?', (_) => json({
             'stop': 'ΣΥΝΤΑΓΜΑ',

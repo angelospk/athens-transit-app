@@ -58,6 +58,12 @@ class Itinerary {
     required this.legs,
   });
 
+  // Before Follow the rider still has the whole walk ahead, even with an older plan open.
+  int platformAt(int nowS) {
+    final walkEnd = legs.takeWhile((l) => l.kind == 'walk').lastOrNull?.arriveAt;
+    return walkEnd == null ? nowS : walkEnd + max(0, nowS - departAt);
+  }
+
   // The boarding station can predict a direct train. A connection needs a new plan.
   int directShift(int? trainAt) {
     if (trainAt == null) return 0;
@@ -213,11 +219,12 @@ List<int> _stopIndexes(TripIndex ix, String? planId) {
 /// planner counts a station's own minutes into the walks (staseis-rt #207, 120 s a metro end): the part above
 /// walking the distance is a step of its own, into a station (UX v2 7A), out of it (#38), and a change inside
 /// one from train to train.
-List<RouteStep> planSteps(Itinerary it, PlanResponse r, TripIndex? ix, {int? trainAt}) {
+List<RouteStep> planSteps(Itinerary it, PlanResponse r, TripIndex? ix, {int? trainAt, int? startAt}) {
   final shift = it.directShift(trainAt);
   final directTrain = trainAt != null && it.rides.length == 1;
+  final walkShift = startAt == null ? 0 : max(0, startAt - it.departAt);
   final steps = <RouteStep>[];
-  var prevEnd = it.departAt; // end of the last leg that made a step
+  var prevEnd = it.departAt + walkShift; // end of the last leg that made a step
   var afterRail = false; // the last ride was a train: a walk from its station starts with the way out
   bool railRide(PlanLeg? l) => l != null && l.kind == 'ride' && _railModes.contains(l.mode ?? r.lineMode(l.line ?? ''));
   for (var n = 0; n < it.legs.length; n++) {
@@ -239,8 +246,9 @@ List<RouteStep> planSteps(Itinerary it, PlanResponse r, TripIndex? ix, {int? tra
         // A trip that starts in the station: no street to walk, only the way down.
         if (into >= 60) {
           final to = r.stopName(l.toStop!);
-          steps.add(RouteStep(kind: StepKind.walk, from: to, to: to, fromAt: l.toAt, toAt: l.toAt, min: (into / 60).round(), entry: true));
-          prevEnd = l.arriveAt;
+          steps.add(RouteStep(kind: StepKind.walk, from: to, to: to, fromAt: l.toAt, toAt: l.toAt, min: (into / 60).round(),
+              arriveAt: directTrain ? l.arriveAt + walkShift : null, entry: true));
+          prevEnd = l.arriveAt + walkShift;
         }
         continue;
       }
@@ -263,9 +271,12 @@ List<RouteStep> planSteps(Itinerary it, PlanResponse r, TripIndex? ix, {int? tra
         fromAt: l.fromStop == null ? null : l.fromAt,
         toAt: l.toStop == null ? null : l.toAt,
         min: walkMin,
-        arriveAt: directTrain ? l.arriveAt - inMin * 60 + (afterRail ? shift : 0) : null,
+        arriveAt: directTrain ? l.arriveAt - inMin * 60 + (afterRail ? shift : walkShift) : null,
       ));
-      if (inMin > 0) steps.add(RouteStep(kind: StepKind.walk, from: to, to: to, fromAt: l.toAt, toAt: l.toAt, min: inMin, arriveAt: directTrain ? l.arriveAt : null, entry: true));
+      if (inMin > 0) {
+        steps.add(RouteStep(kind: StepKind.walk, from: to, to: to, fromAt: l.toAt, toAt: l.toAt, min: inMin,
+            arriveAt: directTrain ? l.arriveAt + walkShift : null, entry: true));
+      }
     } else {
       final id = l.line ?? '';
       final label = r.lineLabel(id);
@@ -296,7 +307,7 @@ List<RouteStep> planSteps(Itinerary it, PlanResponse r, TripIndex? ix, {int? tra
       ));
       afterRail = rail;
     }
-    prevEnd = l.arriveAt;
+    prevEnd = l.arriveAt + (afterRail ? shift : walkShift);
   }
   return steps;
 }

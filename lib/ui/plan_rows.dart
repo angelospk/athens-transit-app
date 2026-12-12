@@ -77,7 +77,7 @@ class PlanRow extends StatelessWidget {
     final mode = first?.mode ?? r.lineMode(first?.line ?? '');
     if (now && (mode == 'suburban' || mode == 'rail') && Deps.of(context).api.city.rail) {
       final step = planSteps(it, r, ix).firstWhere((s) => s.kind != StepKind.walk);
-      return TrainBoard(key: ObjectKey(it), step: step, reachMin: 0, builder: (reading) => _row(context, reading));
+      return TrainBoard(key: ObjectKey(it), step: step, reachMin: 0, itinerary: it, builder: (reading) => _row(context, reading));
     }
     return _row(context, null);
   }
@@ -121,7 +121,9 @@ class PlanRow extends StatelessWidget {
             ]),
             if (first != null) ...[
               const SizedBox(height: 8),
-              Wrap(spacing: 6, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              if (reading?.tooEarly == true)
+                Text(l.routeTrainTooEarly, style: TextStyle(color: Theme.of(context).colorScheme.error))
+              else Wrap(spacing: 6, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
                 _FirstRide(it: it, r: r, ix: ix, now: now, train: reading?.train),
                 if (first.fromStop != null) Text(l.plannerFromStop(titleCase(r.stopName(first.fromStop!))), style: TextStyle(fontSize: 13.5, color: t.ink)),
                 if (change case (final w, final c)) ...[

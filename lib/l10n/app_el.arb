@@ -3952,6 +3952,7 @@
       }
     }
   },
+  "routeTrainTooEarly": "Το τρένο φεύγει πριν φτάσεις στην αποβάθρα",
   "routeTrainCancelled": "Το τρένο των {clock} ακυρώθηκε",
   "@routeTrainCancelled": {
     "description": "Route step: the planned suburban train is cancelled",

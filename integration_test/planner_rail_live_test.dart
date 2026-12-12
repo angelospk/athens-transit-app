@@ -3,6 +3,7 @@
 // timetable, never a live plate. The train's steps: «Το τρένο σε … · +3′ καθυστέρηση», when to leave, and that
 // it is live from railway.gov.gr.
 import 'package:athens_transit/ui/map_sel.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
@@ -14,8 +15,18 @@ void main() {
 
   testWidgets('the planner: the train live with its delay, the tram estimated, then the train steps', (t) async {
     final n = nowS() ~/ 60 * 60 + 60;
-    await startApp(t, railPlan(n), () async {
+    var delay = 3;
+    await startApp(t, railPlan(n, delayMinutes: () => delay), () async {
       await openRailPlan(t);
+      // The board changes while the row is open. The walk takes five minutes, the train leaves in four.
+      delay = -6;
+      await t.tap(find.text('από Αθήνα'));
+      await waitFor(t, find.text('Το τρένο φεύγει πριν φτάσεις στην αποβάθρα'));
+      expect(t.widget<FilledButton>(find.byKey(const ValueKey('routeFollowTripBtn'))).onPressed, isNull);
+      delay = 3;
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+
       // The train's steps: the planned train live from the board, when to leave for it.
       await t.tap(find.text('από Αθήνα'));
       await waitFor(t, find.textContaining('Το τρένο σε '));
