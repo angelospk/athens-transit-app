@@ -60,6 +60,7 @@ import 'widgets.dart';
 
 const _style = 'https://tiles.openfreemap.org/styles/';
 const _lanePx = 3.0; // each direction drawn to the right of its travel direction (two lanes), as on the web
+const _smoothMax = 60; // buses on the map up to which they move at 10 frames a second; more, once a second
 // A home tab opens the sheet half way, as a line; folded, only the home bar shows (HomeBar).
 const _half = .5, _high = .78, _full = .92;
 
@@ -298,13 +299,28 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
 
   bool _paused = false;
   bool _vehiclesWasEmpty = true;
+  int _vehiclesShown = 0; // drawn by the last draw; the 10 Hz in-between frames run only for a few (cost per frame)
+  bool _vehiclesBusy = false; // an in-between frame still on its way to the map
+  int _fullAt = 0; // ms of the last full draw from the timer
 
   @override
   void initState() {
     super.initState();
-    _glide = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!_paused && mapShown(context)) _draw();
-    }); // the buses move between fixes; paused when backgrounded or covered
+    _glide = Timer.periodic(const Duration(milliseconds: 100), (_) {
+      // Draw intermediate vehicle frames between the once-a-second full map updates (by the clock: ticks can be
+      // skipped). Only while few buses are drawn (a line or the city zoomed in): each frame sends all of them.
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final vehiclesOnly = now - _fullAt < 1000;
+      if (vehiclesOnly && (_vehiclesBusy || _vehiclesShown == 0 || _vehiclesShown > _smoothMax)) return;
+      if (_paused || !mapShown(context)) return;
+      if (!vehiclesOnly) {
+        _fullAt = now;
+        _draw();
+        return;
+      }
+      _vehiclesBusy = true;
+      _draw(vehiclesOnly: true).whenComplete(() => _vehiclesBusy = false);
+    });
     _refresh = Timer.periodic(const Duration(seconds: 30), (_) {
       if (!_paused && mapShown(context)) _loadTiles(force: true);
     });
@@ -1120,9 +1136,10 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
 
   // A draw runs on while the screen goes (a city switch rebuilds it): the map's calls and `context` then fail.
   // Only those failures are dropped; while the screen is up, an error still shows.
-  Future<void> _draw() => _drawNow().catchError((Object e, StackTrace s) => mounted ? Future<void>.error(e, s) : null);
+  Future<void> _draw({bool vehiclesOnly = false}) =>
+      _drawNow(vehiclesOnly: vehiclesOnly).catchError((Object e, StackTrace s) => mounted ? Future<void>.error(e, s) : null);
 
-  Future<void> _drawNow() async {
+  Future<void> _drawNow({required bool vehiclesOnly}) async {
     final m = _map;
     if (m == null || !_styled || !mounted) return;
     final store = Deps.of(context).store;
@@ -1136,7 +1153,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     // Live levels (contract rev 23) of the lines in detail: the open line and my lines.
     final live = Deps.of(context).live;
     final detail = _detailLines(store, sel);
-    _askLevels(live, detail);
+    if (!vehiclesOnly) _askLevels(live, detail);
     // No network (UX v2, 4A): every bus is an estimate. Faded, «~» beside it, running on along its route from its last
     // fix for up to 30′ (offlineHorizonS); older than that it is hidden, as the estimate is no longer worth it.
     final offline = live.isOffline || !Deps.of(context).api.net.value;
@@ -1162,9 +1179,9 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       final lv = detail.contains(line) ? live.qualityOf(line)?.value.levelOf(v.id) : null;
       final c = lineColor(store, line);
       final p = _glidePos(v, nowS, horizon: offline ? offlineHorizonS : horizonS);
-      final mid = '$line|${v.id}';
+      final mid = '${v.line}|${v.id}';
       shown.add(mid);
-      final hd = v.bearing ?? _motion.heading(mid) ?? headingOf(v, p);
+      final hd = _motion.heading(mid, nowS, fallback: () => headingOf(v, p));
       features.add({
         'type': 'Feature',
         'id': 'v|$line|${v.id}',
@@ -1186,8 +1203,10 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     _motion.retain(shown);
     if (features.isNotEmpty || !_vehiclesWasEmpty) {
       _vehiclesWasEmpty = features.isEmpty;
+      _vehiclesShown = features.length;
       await m.setGeoJsonSource('vehicles', {'type': 'FeatureCollection', 'features': features});
     }
+    if (vehiclesOnly) return;
     if (followBus.value && sel is BusSel) {
       final v = vehicles.where((x) => x.id == sel.vehicleId && x.line == sel.line).firstOrNull;
       if (v != null) {

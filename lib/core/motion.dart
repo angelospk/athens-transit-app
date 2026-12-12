@@ -38,6 +38,9 @@ const _maxCruise = 15.0; // m/s
 
 const _rad = pi / 180;
 const _mPerDeg = 111320.0; // metres per degree on the local flat projection below
+const _cornerBlendM = 12.0; // maximum turn distance on each side of a corner
+const _turnTauS = 0.25;
+const _turnRate = 300.0; // degrees per second
 
 typedef _Phase = ({double t, double s, double v, double a});
 
@@ -213,7 +216,7 @@ Pt pointAtCum(List<Pt> geom, List<double> cum, double s) {
   return (a.$1 + (b.$1 - a.$1) * k, a.$2 + (b.$2 - a.$2) * k);
 }
 
-/// Which way a point moves along the polyline, in degrees clockwise from north, or null.
+/// Travel heading in degrees clockwise from north, blended across each corner, or null.
 double? headingAt(List<Pt> geom, List<double> cum, double s) {
   final n = geom.length;
   if (n < 2) return null;
@@ -226,13 +229,39 @@ double? headingAt(List<Pt> geom, List<double> cum, double s) {
       hi = mid;
     }
   }
-  for (var i = lo; i < n; i++) {
-    if (cum[i] > cum[i - 1]) return _bearingDeg(geom[i - 1], geom[i]);
+  var i = lo;
+  while (i < n - 1 && cum[i] == cum[i - 1]) {
+    i++;
   }
-  for (var i = lo - 1; i >= 1; i--) {
-    if (cum[i] > cum[i - 1]) return _bearingDeg(geom[i - 1], geom[i]);
+  while (i > 1 && cum[i] == cum[i - 1]) {
+    i--;
   }
-  return null;
+  final start = cum[i - 1], end = cum[i];
+  if (end == start) return null;
+  final h = _bearingDeg(geom[i - 1], geom[i]);
+  // Neither corner can take more than half of either leg. Skip repeated vertices.
+  final half = min(_cornerBlendM, (end - start) / 2);
+  final toEnd = end - s, fromStart = s - start;
+  if (toEnd < half) {
+    var next = i + 1;
+    while (next < n && cum[next] == end) {
+      next++;
+    }
+    if (next < n) {
+      final blend = min(half, (cum[next] - end) / 2);
+      if (toEnd < blend) return _mixBearing(h, _bearingDeg(geom[next - 1], geom[next]), (1 - toEnd / blend) / 2);
+    }
+  } else if (fromStart < half) {
+    var prev = i - 1;
+    while (prev > 0 && cum[prev - 1] == start) {
+      prev--;
+    }
+    if (prev > 0) {
+      final blend = min(half, (start - cum[prev - 1]) / 2);
+      if (fromStart < blend) return _mixBearing(_bearingDeg(geom[prev - 1], geom[prev]), h, (1 + fromStart / blend) / 2);
+    }
+  }
+  return h;
 }
 
 // Degrees clockwise from north from a to b.
@@ -241,8 +270,10 @@ double _bearingDeg(Pt a, Pt b) {
   return (atan2(dx, dy) * 180 / pi + 360) % 360;
 }
 
-// The smaller angle between two bearings, 0..180.
-double _angle(double a, double b) => ((a - b + 540) % 360 - 180).abs();
+// The signed shortest turn between two bearings.
+double _turnBetween(double a, double b) => (b - a + 540) % 360 - 180;
+double _mixBearing(double a, double b, double k) => (a + _turnBetween(a, b) * k) % 360;
+double _angle(double a, double b) => _turnBetween(a, b).abs();
 
 // Nearest point of the polyline to p: s along it and metres off. With `hint`, of the legs nearly as
 // close as the nearest (loops, out-and-back streets), the one whose s is closest to the hint.
@@ -379,6 +410,7 @@ class _Track {
   ({double t0, Pt from, double dur, bool back})? glide;
   Pt? off; // sideways offset still fading out (dLat, dLon)
   double offAt = 0, offDur = offS;
+  ({double heading, double at})? turn;
 
   _Track(this.pos, this.last);
 }
@@ -479,12 +511,31 @@ class Motion {
     return t.pos = _place(t, nowS);
   }
 
-  // Current travel heading along the active plan's geometry in O(log V), or null if untracked / single-point.
-  double? heading(String id) {
+  // The marker turns towards its path heading while moving, or towards the fix's bearing when standing.
+  double? heading(String id, double nowS, {required double? Function() fallback}) {
     final t = _tracks[id];
     final p = t?.plan;
-    if (t == null || p == null || p.geom.length < 2) return null;
-    return headingAt(p.geom, p.cum, t.s);
+    if (t == null || p == null) return fallback();
+    final moving = p.target(nowS + 1) > p.target(nowS) + 0.5; // the plan moves on, even while the shown point glides or is ahead
+    final along = headingAt(p.geom, p.cum, t.s);
+    final target = moving ? along ?? fallback() : fallback() ?? along;
+    if (target == null) {
+      t.turn = null;
+      return null;
+    }
+    final previous = t.turn;
+    if (previous == null || nowS - previous.at > 2 || nowS < previous.at) {
+      t.turn = (heading: target, at: nowS);
+      return target;
+    }
+    if (nowS == previous.at) return previous.heading;
+    final dt = min(1.0, nowS - previous.at);
+    final turn = _turnBetween(previous.heading, target);
+    final step = turn.sign * min(turn.abs() * (1 - exp(-dt / _turnTauS)), _turnRate * dt);
+    final eased = (previous.heading + step) % 360;
+    final heading = _angle(eased, target) < 0.3 ? target : eased;
+    t.turn = (heading: heading, at: nowS);
+    return heading;
   }
 
   // Drop every vehicle not in `ids` (it left the map, the feed or the filter).

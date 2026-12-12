@@ -66,6 +66,37 @@ void main() {
       expect(headingAt(bent, cum, m + 300), closeTo(0, 1));
       expect(headingAt(<Pt>[(37.97, 23.70)], <double>[0], 0), isNull);
     });
+
+    test('blends through a right-angle corner over 12 m either side', () {
+      final path = [bent[0], bent[1], bent[1], bent[2]];
+      final cum = cumulative(path);
+      expect(headingAt(path, cum, m - 12), closeTo(90, 1e-6));
+      expect(headingAt(path, cum, m - 6), closeTo(67.5, 1e-6));
+      expect(headingAt(path, cum, m), closeTo(45, 1e-6));
+      expect(headingAt(path, cum, m + 6), closeTo(22.5, 1e-6));
+      expect(headingAt(path, cum, m + 12), closeTo(0, 1e-6));
+    });
+
+    test('the two blends on a short leg meet at its midpoint', () {
+      final path = <Pt>[bent[0], bent[1], (37.97002, 23.71), (37.97002, 23.70)];
+      final cum = cumulative(path);
+      final half = (cum[2] - cum[1]) / 2;
+      expect(headingAt(path, cum, cum[1] - half), closeTo(90, 1e-6));
+      expect(headingAt(path, cum, cum[1]), closeTo(45, 1e-6));
+      expect(headingAt(path, cum, cum[1] + half / 2), closeTo(22.5, 1e-6));
+      expect(headingAt(path, cum, cum[1] + half), anyOf(closeTo(0, 1e-6), closeTo(360, 1e-6)));
+      expect(headingAt(path, cum, cum[2] - half / 2), closeTo(337.5, 1e-6));
+      expect(headingAt(path, cum, cum[2]), closeTo(315, 1e-6));
+      expect(headingAt(path, cum, cum[2] + half), closeTo(270, 1e-6));
+    });
+
+    test('a 359 to 1 degree corner crosses north the short way', () {
+      const path = <Pt>[(-0.001, 0.000017455), (0, 0), (0.001, 0.000017455)];
+      final cum = cumulative(path);
+      expect(headingAt(path, cum, cum[1] - 6), closeTo(359.5, 0.001));
+      expect(headingAt(path, cum, cum[1]), anyOf(closeTo(0, 0.001), closeTo(360, 0.001)));
+      expect(headingAt(path, cum, cum[1] + 6), closeTo(0.5, 0.001));
+    });
   });
 
   group('drive', () {
@@ -251,6 +282,37 @@ void main() {
   });
 
   group('Motion', () {
+    test('a moving vehicle uses its blended path heading over the reported bearing', () {
+      final mv = Motion();
+      final now = m / 8;
+      mv.update('v', path: bent, speed: 8, positionAt: 0, pathSpeeds: const [8], fix: bent[1], nowS: now);
+      expect(mv.heading('v', now, fallback: () => 90), closeTo(45, 1e-6));
+    });
+
+    test('a marker ahead of a late fix keeps its path heading, not the stale bearing', () {
+      final mv = Motion();
+      mv.update('v', path: east, speed: 8, positionAt: 0, pathSpeeds: const [8, 8], fix: atM(0), nowS: 0);
+      for (var s = 1.0; s <= 10; s++) {
+        mv.step('v', s);
+      }
+      expect(mv.heading('v', 10, fallback: () => 0), closeTo(90, 1));
+      // A fix behind the shown point: the marker does not back up, the plan still moves east.
+      mv.update('v', path: east, speed: 8, positionAt: 10, pathSpeeds: const [8, 8], fix: atM(40), nowS: 10);
+      mv.step('v', 10.5);
+      expect(mv.heading('v', 10.5, fallback: () => 0), closeTo(90, 1));
+    });
+
+    test('a new reported bearing eases toward north without jumping at the fix', () {
+      final mv = Motion();
+      mv.update('v', path: null, speed: null, positionAt: 0, pathSpeeds: null, fix: atM(0), nowS: 0);
+      expect(mv.heading('v', 0, fallback: () => 359), 359);
+      expect(mv.heading('v', 0, fallback: () => 1), 359);
+      expect(mv.heading('v', 0.1, fallback: () => 1), closeTo(359.66, 0.01));
+      expect(mv.heading('v', 0.3, fallback: () => 1), closeTo(0.4, 0.01));
+      expect(mv.heading('v', 1, fallback: () => 1), 1);
+      expect(mv.heading('v', 1.1, fallback: () => 151), closeTo(31, 1e-6));
+    });
+
     test('shows a vehicle for the first time where it is, without an animation', () {
       final mv = Motion();
       mv.update('a', path: east, speed: 8, positionAt: 0, pathSpeeds: null, fix: atM(0), nowS: 0);
