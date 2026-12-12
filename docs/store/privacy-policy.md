@@ -3,7 +3,7 @@
 > Η σελίδα που ανοίγει η εφαρμογή (Μενού → Απόρρητο) είναι η https://staseis.gr/privacy/
 > (`athens-transit-map/public/privacy/index.html`). Κράτα τις δύο ίδιες.
 
-Ισχύει από: 14 Νοεμβρίου 2026 · Τελευταία αλλαγή: 11 Δεκεμβρίου 2026 · Επικοινωνία: angelos.papamichail@gmail.com
+Ισχύει από: 14 Νοεμβρίου 2026 · Τελευταία αλλαγή: 12 Δεκεμβρίου 2026 · Επικοινωνία: angelos.papamichail@gmail.com
 
 Αυτή η πολιτική αφορά την εφαρμογή «Στάσεις: Live Συγκοινωνίες» (Staseis: Live Transit, `gr.staseis.app`, Android και iOS) και τον χάρτη στο staseis.gr.
 
@@ -38,6 +38,10 @@
 
 Στην εφαρμογή και στο web, μόνο αν πατήσεις «Λάθος θέση στάσης;» και στείλεις, φεύγουν: το σημείο του χάρτη όπου έβαλες την πινέζα (όχι η θέση σου), η στάση, ένας τυχαίος κωδικός και η έκδοση της εφαρμογής και του λειτουργικού (στο web, του browser και το μέγεθος του παραθύρου). Ο τυχαίος κωδικός (12 χαρακτήρες) δημιουργείται την πρώτη φορά που στέλνεις αναφορά. Δεν είναι το αναγνωριστικό της συσκευής ή διαφήμισης, και χρησιμεύει μόνο για να μετράμε μία φορά τις αναφορές ενός κινητού. Η αναφορά πηγαίνει σε ένα φύλλο Google (μέσω Google Apps Script), όπου τη διαβάζουμε για να διορθώσουμε τη θέση της στάσης.
 
+## Σχόλια και αναφορά προβλήματος («Σχετικά»)
+
+Στην εφαρμογή και στο web, μόνο αν ανοίξεις τη φόρμα σχολίων στο «Σχετικά» και πατήσεις αποστολή, φεύγουν: το κείμενό σου, προαιρετικά μια εικόνα (screenshot) που διαλέγεις εσύ, η έκδοση της εφαρμογής, η πόλη και η οθόνη όπου βρισκόσουν, στοιχεία του λειτουργικού και της οθόνης (ή του browser στο web), καθώς και έως 20 πρόσφατα αιτήματα και 10 σφάλματα της εφαρμογής (χωρίς query strings, συντεταγμένες πλακιδίων ή διαπιστευτήρια). Πριν πατήσεις αποστολή, η εφαρμογή σού επιτρέπει να δεις ακριβώς τι θα σταλεί. Η αναφορά και τα διαγνωστικά γράφονται μέσω Google Apps Script σε ένα φύλλο Google (Sheet) και η προαιρετική εικόνα αποθηκεύεται σε φάκελο Google Drive, όπου έχει πρόσβαση μόνο ο Άγγελος Παπαμιχαήλ για τη διάγνωση σφαλμάτων και τη βελτίωση της εφαρμογής.
+
 ## Ο χάρτης στο web
 
 Το staseis.gr μετράει επισκέψεις με το Cloudflare Web Analytics. Δεν βάζει cookies και δεν σε ακολουθεί σε άλλα sites. Βλέπουμε μόνο συνολικούς αριθμούς (π.χ. πόσες επισκέψεις είχε μια σελίδα). Τα αγαπημένα του χάρτη μένουν στον browser σου.
@@ -54,13 +58,14 @@
 
 - **Logs των διακομιστών μας**: για την ασφάλεια και τη λειτουργία της υπηρεσίας (έννομο συμφέρον, άρθρο 6 παρ. 1 στ ΓΚΠΔ). Σβήνονται αυτόματα μετά από **14 ημέρες**.
 - **Αναφορές «Λάθος θέση στάσης;»**: για να διορθώνουμε τις στάσεις (έννομο συμφέρον). Τις κρατάμε ώσπου να διορθωθεί η στάση και το πολύ **12 μήνες**. Μετά σβήνονται.
+- **Σχόλια και αναφορές προβλημάτων («Σχετικά»)**: για διάγνωση σφαλμάτων και βελτίωση της εφαρμογής (έννομο συμφέρον, άρθρο 6 παρ. 1 στ ΓΚΠΔ). Κρατιούνται το πολύ **12 μήνες**· έπειτα διαγράφονται αυτόματα από το φύλλο και οι τυχόν εικόνες μεταφέρονται στον κάδο του Google Drive (που αδειάζει οριστικά μετά από 30 ημέρες).
 - **Αναζήτηση διευθύνσεων, ειδοποίηση στον browser και στο iPhone, bot στο Telegram**: για να σου δώσουμε τη λειτουργία που ζητάς (άρθρο 6 παρ. 1 β ΓΚΠΔ), για όσο χρόνο γράφει παραπάνω.
 - **Μετρήσεις επισκέψεων του web**: μόνο συνολικοί αριθμοί, για να ξέρουμε ποιες σελίδες χρησιμοποιούνται (έννομο συμφέρον).
 - **Τα δεδομένα στο κινητό σου** (αγαπημένα, μέρη, ειδοποιήσεις, ο τυχαίος κωδικός) μένουν εκεί ώσπου να τα σβήσεις.
 
 ## Ποιοι άλλοι τα βλέπουν
 
-Δεν πουλάμε και δεν δίνουμε δεδομένα για διαφημίσεις. Τα δεδομένα περνούν μόνο από όσους χρειάζονται για να δουλέψει η υπηρεσία: τον πάροχο φιλοξενίας των διακομιστών μας, την Cloudflare (staseis.gr), το GitHub (στατικά αρχεία), την Google (φύλλο αναφορών), το Photon της komoot (αναζήτηση), το OpenFreeMap (χάρτης), την Hellenic Train (δρομολόγια τρένων), την Apple (ειδοποιήσεις στο iPhone) και το Telegram (αν χρησιμοποιείς το bot). Ο καθένας βλέπει τη διεύθυνση IP σου όταν του στέλνει αίτημα το κινητό σου, και έχει τη δική του πολιτική απορρήτου.
+Δεν πουλάμε και δεν δίνουμε δεδομένα για διαφημίσεις. Τα δεδομένα περνούν μόνο από όσους χρειάζονται για να δουλέψει η υπηρεσία: τον πάροχο φιλοξενίας των διακομιστών μας, την Cloudflare (staseis.gr), το GitHub (στατικά αρχεία), την Google (φύλλο αναφορών και Google Drive για προαιρετικά screenshots), το Photon της komoot (αναζήτηση), το OpenFreeMap (χάρτης), την Hellenic Train (δρομολόγια τρένων), την Apple (ειδοποιήσεις στο iPhone) και το Telegram (αν χρησιμοποιείς το bot). Ο καθένας βλέπει τη διεύθυνση IP σου όταν του στέλνει αίτημα το κινητό σου, και έχει τη δική του πολιτική απορρήτου.
 
 Η Google, το GitHub και η Cloudflare μπορεί να επεξεργάζονται δεδομένα εκτός ΕΕ (π.χ. στις ΗΠΑ), με τις εγγυήσεις που προβλέπει ο ΓΚΠΔ (π.χ. EU-US Data Privacy Framework ή τυποποιημένες συμβατικές ρήτρες).
 
@@ -68,7 +73,8 @@
 
 1. **Στο κινητό**: Ρυθμίσεις → «Διαγραφή όλων των δεδομένων». Σβήνει τα αγαπημένα, τα μέρη, τις ειδοποιήσεις και τον τυχαίο κωδικό. Το ίδιο γίνεται αν απεγκαταστήσεις την εφαρμογή.
 2. **Αναφορές «Λάθος θέση στάσης;»**: γράψε στο angelos.papamichail@gmail.com τη στάση και περίπου πότε έστειλες την αναφορά. Τη σβήνουμε μέσα σε 30 ημέρες και σου απαντάμε. Αν έχεις ήδη πατήσει «Διαγραφή όλων», δεν μπορούμε να ξέρουμε ποιες αναφορές ήταν δικές σου χωρίς αυτά τα στοιχεία.
-3. **Logs των διακομιστών**: σβήνονται μόνα τους μετά από 14 ημέρες.
+3. **Σχόλια και αναφορές προβλημάτων («Σχετικά»)**: γράψε στο angelos.papamichail@gmail.com περίπου πότε έστειλες το μήνυμα και μια φράση από αυτό (ή την πόλη/οθόνη), ώστε να βρούμε τη γραμμή στο φύλλο και την τυχόν εικόνα στο Drive. Τα σβήνουμε μέσα σε 30 ημέρες και σου απαντάμε.
+4. **Logs των διακομιστών**: σβήνονται μόνα τους μετά από 14 ημέρες.
 
 Δεν υπάρχει λογαριασμός να διαγραφεί.
 
@@ -94,7 +100,7 @@
 
 # Privacy policy · Στάσεις
 
-Effective: 14 November 2026 · Last updated: 11 December 2026 · Contact: angelos.papamichail@gmail.com
+Effective: 14 November 2026 · Last updated: 12 December 2026 · Contact: angelos.papamichail@gmail.com
 
 This policy covers the app "Staseis: Live Transit" (Στάσεις: Live Συγκοινωνίες, `gr.staseis.app`, Android and iOS) and the map at staseis.gr.
 
@@ -120,6 +126,7 @@ Staseis is a project of two individuals, not a company: **Angelos Papamichail** 
 - **Walking directions** to a stop open your phone's map app (Google Maps or Apple Maps) with the stop's position. After that, the map app's privacy policy applies.
 - **Alerts on iPhone**: on iPhone, the device's push token (Apple's device token) and the alert's stop, lines and times go to `push.staseis.gr`, which watches the bus and sends the alert through Apple. They are deleted when the alert ends or you delete it.
 - **"Wrong stop position?"** (app and website), only if you send it: the map point where you placed the pin (not your location), the stop, a random code and the app and OS version (on the website, the browser and window size). The random 12-character code is created the first time you send a report. It is not the device or advertising ID, and only lets us count one phone's reports once. Reports go to a Google Sheet (via Google Apps Script), which we read to correct stop positions.
+- **Feedback and bug reports ("About")** (app and website), only if you tap Send: your message text, an optional screenshot you choose, the app version, the city and screen you were on, OS and display details (or browser and window size on the website), and up to 20 recent app requests and 10 errors (with query strings, tile coordinates and credentials stripped). Before sending, the app lets you preview the exact payload. Reports and diagnostics are written via Google Apps Script to a Google Sheet, and any optional screenshot is stored in a Google Drive folder; only Angelos Papamichail has access to them, to diagnose bugs and improve the app.
 - **Website**: visits are counted with Cloudflare Web Analytics (no cookies, no cross-site tracking, totals only). A browser alert sends your browser's push address and the alert's stop, line and bus to `push.staseis.gr`; they are deleted when the alert ends or you cancel it.
 - **Telegram bot**, if you use it: it keeps the chat id and the alerts and stops you save there. `/stop` deletes the alerts; blocking the bot deletes everything.
 
@@ -127,19 +134,21 @@ Staseis is a project of two individuals, not a company: **Angelos Papamichail** 
 
 - **Server logs**: security and operation of the service (legitimate interest, GDPR Art. 6(1)(f)). Deleted automatically after **14 days**.
 - **"Wrong stop position?" reports**: to correct stops (legitimate interest). Kept until the stop is corrected and at most **12 months**, then deleted.
+- **Feedback and bug reports ("About")**: to diagnose bugs and improve the app (legitimate interest, GDPR Art. 6(1)(f)). Kept for at most **12 months**; after that, rows are automatically purged and any screenshots are moved to Google Drive trash (permanently emptied after 30 days).
 - **Address search, browser and iPhone alerts, Telegram bot**: to provide the feature you ask for (Art. 6(1)(b)), for as long as stated above.
 - **Website visit counts**: totals only, to see which pages are used (legitimate interest).
 - **Data on your phone** (favourites, places, alerts, the random code) stays there until you delete it.
 
 ## Who else sees it
 
-We do not sell data or share it for advertising. Data only passes through the services the app needs: our server hosting provider, Cloudflare (staseis.gr), GitHub (static files), Google (the report sheet), komoot's Photon (search), OpenFreeMap (map), Hellenic Train (train times), Apple (alerts on iPhone) and Telegram (if you use the bot). Each one sees your IP address when your phone sends it a request, and has its own privacy policy. Google, GitHub and Cloudflare may process data outside the EU (e.g. in the US) under the safeguards the GDPR provides (e.g. the EU-US Data Privacy Framework or standard contractual clauses).
+We do not sell data or share it for advertising. Data only passes through the services the app needs: our server hosting provider, Cloudflare (staseis.gr), GitHub (static files), Google (the report sheet and Google Drive for optional screenshots), komoot's Photon (search), OpenFreeMap (map), Hellenic Train (train times), Apple (alerts on iPhone) and Telegram (if you use the bot). Each one sees your IP address when your phone sends it a request, and has its own privacy policy. Google, GitHub and Cloudflare may process data outside the EU (e.g. in the US) under the safeguards the GDPR provides (e.g. the EU-US Data Privacy Framework or standard contractual clauses).
 
 ## Deleting your data
 
 1. **On your phone**: Settings → «Διαγραφή όλων των δεδομένων» (Delete all data). It removes favourites, places, alerts and the random code. Uninstalling the app does the same.
 2. **"Wrong stop position?" reports**: email angelos.papamichail@gmail.com with the stop and roughly when you sent it. We delete it within 30 days and reply. After "Delete all data" we cannot tell which reports were yours without these details.
-3. **Server logs** delete themselves after 14 days.
+3. **Feedback and bug reports ("About")**: email angelos.papamichail@gmail.com with roughly when you sent the message and a phrase from it (or the city/screen) so we can locate the Sheet row and any Drive screenshot. We delete them within 30 days and reply.
+4. **Server logs** delete themselves after 14 days.
 
 There is no account to delete.
 
