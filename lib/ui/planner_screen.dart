@@ -967,7 +967,7 @@ class _PlacePickerState extends State<_PlacePicker> {
                   for (final p in _hits)
                     ListTile(
                       leading: Icon(switch (p.kind) {
-                        tp.PlaceKind.metro || tp.PlaceKind.metroAny => Icons.subway_outlined,
+                        tp.PlaceKind.metro => Icons.subway_outlined,
                         tp.PlaceKind.suburban => Icons.train_outlined,
                         tp.PlaceKind.stop => Icons.directions_bus_outlined,
                         _ => Icons.location_city_outlined,

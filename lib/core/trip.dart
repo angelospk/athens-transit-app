@@ -4,7 +4,6 @@
 
 import 'dart:math';
 
-import '../l10n/l10n.dart';
 import 'geo.dart';
 import 'models.dart';
 import 'nearby.dart' show fold, latinMatches;
@@ -23,7 +22,7 @@ const double _clusterM = 800;
 
 /// A place to start or end at: stops of one name close together, an area or street (geocoder), the
 /// user's location, a metro station, or a suburban rail (Προαστιακός) station.
-enum PlaceKind { stop, area, street, poi, me, metro, metroAny, suburban }
+enum PlaceKind { stop, area, street, poi, me, metro, suburban }
 
 class Place {
   final String label;
@@ -107,27 +106,6 @@ class TripTransfer {
     required this.xfer,
     required this.min,
   });
-}
-
-/// A stop of a line to board at, as a position in one variant.
-class BoardAt {
-  final String id;
-  final int i, from;
-  const BoardAt({required this.id, required this.i, required this.from});
-}
-
-class BoardLine {
-  final String line;
-  final List<BoardAt> variants;
-  BoardLine(this.line, this.variants);
-}
-
-/// A stop near the start to wait at, with the lines that leave from there.
-class Boarding {
-  final String name;
-  double walk;
-  final List<BoardLine> lines;
-  Boarding({required this.name, required this.walk, required this.lines});
 }
 
 // Distances come from geo.dart (haversine): within 0.1% of the web planner's flat estimate.
@@ -360,27 +338,6 @@ List<TripLine> findTrips(TripIndex ix, List<Pt> from, List<Pt> to,
     });
 }
 
-/// The first line of a change as a trip of its own (to the change stop): what a stop alert watches.
-TripLine legTrip(TripLeg a) => TripLine(
-      line: a.line,
-      walk: 0,
-      stops: a.stops,
-      min: 0,
-      variants: [
-        TripVariant(
-          id: a.id,
-          i: a.i,
-          j: a.j,
-          from: a.from,
-          to: a.to,
-          walk: 0,
-          stops: a.stops,
-          ride: a.ride,
-          min: 0,
-        ),
-      ],
-    );
-
 class _Grid {
   final (int, int) Function(double lat, double lon) cell;
   final Map<(int, int), List<int>> at;
@@ -520,75 +477,6 @@ List<TripTransfer> findTransfers(TripIndex ix, List<Pt> from, List<Pt> to,
   return list.take(max).toList();
 }
 
-class _Best {
-  final BoardAt at;
-  final double a, cost;
-  final int stops;
-  _Best(this.at, this.a, this.cost, this.stops);
-}
-
-/// A stop near the start to wait at: stops of one name, the walk to the nearest of them, and the
-/// given [lines] that stop there and still reach the end (per variant, the occurrence with the least
-/// walking, then the fewest stops, as in [findTrips]).
-List<Boarding> boardings(TripIndex ix, List<Pt> from, List<Pt> to, double radius,
-    List<String> lines, [int max = 4]) {
-  double near(List<Pt> pts, int k) => _nearest(_pt(ix, k), pts);
-  final out = <String, Boarding>{};
-  for (final line in lines) {
-    final vs = ix.l[line];
-    if (vs == null) continue;
-    for (final v in vs.entries) {
-      final seq = v.value;
-      final best = <String, _Best>{}; // per stop name
-      for (var i = 0; i < seq.length; i++) {
-        final a = near(from, seq[i]);
-        if (a > radius) continue;
-        var b = double.infinity, j = -1;
-        for (var k = i + 1; k < seq.length; k++) {
-          final dd = near(to, seq[k]);
-          if (dd <= radius && dd < b) {
-            b = dd;
-            j = k;
-          }
-        }
-        if (j < 0) continue;
-        final key = fold(ix.s[seq[i]].$1);
-        final had = best[key];
-        if (had == null || a + b < had.cost || (a + b == had.cost && j - i < had.stops)) {
-          best[key] = _Best(BoardAt(id: v.key, i: i, from: seq[i]), a, a + b, j - i);
-        }
-      }
-      for (final e in best.entries) {
-        final at = e.value.at, a = e.value.a;
-        var g = out[e.key];
-        if (g == null) {
-          g = Boarding(name: ix.s[at.from].$1, walk: a, lines: []);
-          out[e.key] = g;
-        }
-        if (a < g.walk) g.walk = a;
-        BoardLine? l;
-        for (final x in g.lines) {
-          if (x.line == line) {
-            l = x;
-            break;
-          }
-        }
-        if (l != null) {
-          l.variants.add(at);
-        } else {
-          g.lines.add(BoardLine(line, [at]));
-        }
-      }
-    }
-  }
-  final list = out.values.toList()
-    ..sort((a, b) {
-      final c = a.walk.compareTo(b.walk);
-      return c != 0 ? c : a.name.compareTo(b.name);
-    });
-  return list.take(max).toList();
-}
-
 /// Where the given variants of a line end (the stop names), once each: the way the line goes.
 List<String> termini(TripIndex ix, String line, List<String> variantIds) {
   final out = <String>[];
@@ -645,18 +533,6 @@ List<MetroStation> railStations(Suburban sub) => [
         {double radius = 900, Set<String>? known, int tries = 3}) =>
     busMetro(ix, railStations(sub), from, to, radius: radius, known: known, tries: tries, mpm: 750, waitMin: 15);
 
-bool _isMetro(MetroStation s) => s.lines.any((l) => l.startsWith('M'));
-
-/// One place for the nearest metro or ISAP station of all (the caller picks by the point it compares).
-Place anyMetro(List<MetroStation> stations) => Place(
-      label: l10n.coreNearestMetro,
-      pts: [
-        for (final s in stations)
-          if (_isMetro(s)) (s.lat, s.lon),
-      ],
-      lines: const [],
-      kind: PlaceKind.metroAny,
-    );
 
 /// A metro or tram line with a station near the start and another near the end (the least walking):
 /// the planner says so before the buses, which may take far longer.
@@ -686,17 +562,6 @@ Place anyMetro(List<MetroStation> stations) => Place(
         best = (line: line, from: x.s.name, to: y.s.name, walk: x.d + y.d);
       }
     }
-  }
-  return best;
-}
-
-/// The metro or ISAP station nearest a point, and the metres to it.
-({String name, double d})? nearestStation(List<MetroStation> stations, Pt p) {
-  ({String name, double d})? best;
-  for (final s in stations) {
-    if (!_isMetro(s)) continue;
-    final d = distM(p, (s.lat, s.lon));
-    if (best == null || d < best.d) best = (name: s.name, d: d);
   }
   return best;
 }

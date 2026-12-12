@@ -231,56 +231,6 @@ void main() {
     });
   });
 
-  group('boardings', () {
-    // Stops 0-10 on one street; 1 and 3 share a name (two sides of a square).
-    final names = ['S0', 'ΠΛΑΤΕΙΑ', 'S2', 'ΠΛΑΤΕΙΑ'];
-    final ix = tripIndex({
-      'A': {
-        'up': [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
-        'down': [10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0],
-      },
-      'B': {
-        'up': [2, 3, 4, 10],
-      },
-      'C': {
-        'up': [0, 9],
-      },
-    }, names);
-    Boarding named(List<Boarding> list, String name) =>
-        list.firstWhere((b) => b.name == name);
-    String fmt(Boarding b) => b.lines
-        .map((l) => '${l.line}:${l.variants.map((v) => '${v.id}/${v.i}/${v.from}').join(',')}')
-        .join(' ');
-
-    test('lists the stops near the start that reach the end, nearest first, one per name', () {
-      final r = boardings(ix, [at(0)], [at(10)], 400, ['A', 'B', 'C']);
-      expect([for (final b in r) (b.name, (b.walk / 10).round() * 10)],
-          [('S0', 0), ('ΠΛΑΤΕΙΑ', 110), ('S2', 220)]);
-    });
-
-    test("gives each stop its lines in trip order, at the stop's position in each variant", () {
-      final r = boardings(ix, [at(0)], [at(10)], 400, ['B', 'A', 'C']);
-      // The nearer of the two stops of the name for A.
-      expect(fmt(named(r, 'ΠΛΑΤΕΙΑ')), 'B:up/1/3 A:up/1/1');
-      expect(named(r, 'S0').lines.map((l) => l.line), ['A', 'C']);
-    });
-
-    test('leaves out lines not asked for, and keeps at most max stops', () {
-      expect(boardings(ix, [at(0)], [at(10)], 400, ['C']).map((b) => b.name), ['S0']);
-      expect(boardings(ix, [at(0)], [at(10)], 400, ['A', 'B', 'C'], 2), hasLength(2));
-    });
-
-    test('boards a loop at the occurrence with the fewest stops to the end', () {
-      final loop = tripIndex({
-        'L': {
-          'v': [0, 1, 2, 3, 4, 5, 6, 0, 7, 8, 9, 10],
-        },
-      });
-      final v = boardings(loop, [at(0)], [at(10)], 50, ['L'])[0].lines[0].variants;
-      expect([for (final x in v) '${x.id}/${x.i}/${x.from}'], ['v/7/0']);
-    });
-  });
-
   group('findTransfers', () {
     // A goes north from stop 0 to stop 5; B starts 44 m east of stop 5 and goes east to stop 10.
     final ix = TripIndex(v: 't', s: [
@@ -327,14 +277,6 @@ void main() {
           isTrue);
     });
 
-    test('gives an alert the first line of a change, as a trip that ends at the change', () {
-      final r = findTransfers(ix, [at(0)], [end], 300).first;
-      final t = legTrip(r.legs[0]);
-      expect((t.line, t.stops), ('A', 5));
-      final v = t.variants.single;
-      expect((v.id, v.i, v.j, v.from, v.to), ('up', 0, 5, 0, 5));
-    });
-
     test('leaves out lines missing from the current line list', () {
       expect(findTransfers(ix, [at(0)], [end], 300, {'A'}), isEmpty);
     });
@@ -365,12 +307,6 @@ void main() {
       expect(r.first.kind, PlaceKind.metro);
     });
 
-    test('any metro station: every metro and ISAP station, not the tram', () {
-      final any = anyMetro(data);
-      expect(any.kind, PlaceKind.metroAny);
-      expect(any.pts, [(37.975, 23.735), (37.969, 23.729)]);
-    });
-
     test('finds a metro or tram line that joins stations near both ends', () {
       final r = metroDirect(data, [(37.9752, 23.7352)], [(37.9692, 23.7292)], 300);
       expect(r?.line, 'M2');
@@ -382,11 +318,6 @@ void main() {
       expect(metroDirect(data, [(37.99, 23.70)], [(37.969, 23.729)], 300), isNull);
     });
 
-    test('names the metro station nearest a point, with its distance', () {
-      expect(nearestStation(data, (37.9691, 23.7291))?.name, 'ΑΚΡΟΠΟΛΗ');
-      expect(nearestStation(data, (37.9691, 23.7291))!.d, lessThan(20));
-      expect(nearestStation(const [], (37.97, 23.73)), isNull);
-    });
   });
 
   test('centre of a set of points', () {
