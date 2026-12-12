@@ -139,54 +139,34 @@ Future<void> Function(ActiveTrip trip, {bool nudge})? tripSync;
 
 /// The trip being followed (map_sel `activeTrip`).
 class ActiveTrip {
-  ActiveTrip._({
-    required this.id,
+  ActiveTrip({
     required this.from,
     required this.to,
     required this.steps,
-    required this.draw,
-    required this.itinerary,
-    required this.plan,
-    required this.planResponse,
-    required this.timed,
-    required this.live,
-  }) : _run = TripRun.start(plan);
-
-  /// [itinerary]: the planner's (a timed trip), else the one made from [steps]. [nowS]: the start of a trip
-  /// that is not timed (now).
-  factory ActiveTrip({
-    required PlanEnd from,
-    required PlanEnd to,
-    required List<RouteStep> steps,
-    TripDraw? draw,
-    Itinerary? itinerary,
-    PlanResponse? planResponse,
-    ({DateTime depart, DateTime arrive})? timed,
-    bool live = false,
+    this.draw,
+    this.planResponse,
+    this.live = false,
+    this.background = true,
     int? nowS,
     String? id,
-  }) {
-    final start = timed == null ? nowS ?? _nowS() : timed.depart.millisecondsSinceEpoch ~/ 1000;
-    final plan = stepItinerary(steps, from: from, to: to, startS: start);
-    return ActiveTrip._(
-        id: id ?? '$start-${DateTime.now().microsecondsSinceEpoch}',
-        from: from, to: to, steps: steps, draw: draw, itinerary: itinerary ?? plan, plan: plan, planResponse: planResponse, timed: timed, live: live);
+  }) : plan = stepItinerary(steps, from: from, to: to, startS: nowS ?? _nowS()) {
+    this.id = id ?? '${plan.departAt}-${DateTime.now().microsecondsSinceEpoch}';
+    _run = TripRun.start(plan);
   }
 
-  final String id; // the trip's own: the background trip and the live card's tap name it
+  late final String id;
   final PlanEnd from, to;
   final List<RouteStep> steps;
   final TripDraw? draw;
-  final Itinerary itinerary; // the planner's itinerary, or the one made from the steps
-  final Itinerary plan; // what trip_run.dart runs on: one leg per step
+  final Itinerary plan; // one leg per step, also after restoring the trip
   final PlanResponse? planResponse;
-  final ({DateTime depart, DateTime arrive})? timed;
-  final bool live;
+  final bool live; // use live arrivals
+  final bool background; // keep following on the lock screen
 
   /// The step now (an index into [steps]); on arrival it stays on the last one.
   final currentLegIndex = ValueNotifier<int>(0);
 
-  TripRun _run;
+  late TripRun _run;
   TripRun get run => _run;
   set run(TripRun r) {
     _run = r;
@@ -345,6 +325,16 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
               shrinkWrap: true,
               padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
               children: [
+                ListTile(
+                  key: const ValueKey('tripFitBtn'),
+                  leading: const Icon(Icons.map_outlined),
+                  title: Text(ctx.l10n.tripFitTrip),
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    setState(() => _browseLeg = null);
+                    widget.onFitTrip();
+                  },
+                ),
                 for (var k = 0; k < trip.steps.length; k++)
                   Builder(builder: (ctx) {
                     final s = trip.steps[k];
@@ -501,7 +491,7 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
     final top = Container(
       key: const ValueKey('tripFocusCard'),
       margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-      padding: const EdgeInsets.fromLTRB(16, 8, 8, 14),
+      padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(Ds.rLg),
@@ -520,16 +510,10 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
               child: Text(l.routeArrive(planClock(trip.plan.arriveAt)),
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: sub, fontFeatures: Ds.tabular)),
             ),
-            IconButton(
-              key: const ValueKey('tripFitBtn'),
-              tooltip: l.tripFitTrip,
-              visualDensity: VisualDensity.compact,
-              icon: Icon(Icons.zoom_out_map, size: 20, color: sub),
-              onPressed: widget.onFitTrip,
-            ),
+            const SizedBox(width: 8),
           ]),
           Padding(
-            padding: const EdgeInsets.only(right: 8),
+            padding: const EdgeInsets.only(top: 10, right: 8),
             child: Row(children: [
               mark,
               const SizedBox(width: 10),

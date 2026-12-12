@@ -199,8 +199,12 @@ void main() {
 
     testWidgets('«Σταμάτα» and the frame button call back', (t) async {
       await pump(t, _metroTrip);
+      expect(find.byIcon(Icons.zoom_out_map), findsNothing);
+      await t.tap(find.byKey(const ValueKey('tripAllStepsBtn')));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Όλη η διαδρομή στον χάρτη'));
+      await t.pumpAndSettle();
       await t.tap(find.byKey(const ValueKey('tripStopBtn')));
-      await t.tap(find.byKey(const ValueKey('tripFitBtn')));
       expect((stops, fits), (1, 1));
     });
 

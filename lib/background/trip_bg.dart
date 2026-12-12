@@ -358,7 +358,7 @@ class TripBg {
   static void attach(TripBgOps ops, {required String Function() city}) {
     _ops = ops;
     _city = city;
-    _current = activeTrip.value;
+    _current = _backgroundTrip;
     activeTrip.removeListener(_onActive);
     activeTrip.addListener(_onActive);
     tripSync = sync;
@@ -374,8 +374,13 @@ class TripBg {
     if (tripSync == sync) tripSync = null;
   }
 
+  static ActiveTrip? get _backgroundTrip {
+    final trip = activeTrip.value;
+    return trip != null && trip.background ? trip : null;
+  }
+
   static void _onActive() {
-    final t = activeTrip.value;
+    final t = _backgroundTrip;
     if (identical(t, _current)) return;
     final was = _current;
     _current = t;
@@ -391,8 +396,11 @@ class TripBg {
     if (ops == null) return;
     final save = _save(t);
     _saving = save;
-    if (await save) {
+    final fresh = await save;
+    if (_current != t) return;
+    if (fresh) {
       await ops.askPermissions();
+      if (_current != t) return;
       final lines = {for (final s in t.steps) if (s.kind == StepKind.bus && s.line != null) s.line!};
       unawaited(ops.prefetch(lines, _city()).catchError((_) {})); // best effort: the timetables if the network drops later
     }
@@ -405,12 +413,19 @@ class TripBg {
     await p.reload();
     if (loadTrip(p)?.id == t.id) return false;
     final exits = cachedMetroExits ?? await loadMetroExits();
+    if (_current != t) return false;
     await saveTrip(p, SavedTrip.of(t, city: _city(), exits: exits));
     return true;
   }
 
   static Future<void> _end() async {
+    try {
+      await _saving;
+    } catch (_) {
+      // The start reports the save failure. Cleanup must still clear any older trip.
+    }
     final p = await SharedPreferences.getInstance();
+    if (_current != null) return;
     await clearTrip(p);
     await _ops?.ended();
   }
@@ -418,12 +433,14 @@ class TripBg {
   /// The app's run and the saved one merged, into both; the service ended the trip (the card's «Σταμάτα», the
   /// arrival): trip focus mode ends too.
   static Future<void> sync(ActiveTrip trip, {bool nudge = false}) async {
+    if (!trip.background) return;
     await _saving;
     final p = await SharedPreferences.getInstance();
     await p.reload();
+    if (_current != trip) return;
     final saved = loadTrip(p);
     if (saved == null || saved.id != trip.id) {
-      if (identical(activeTrip.value, trip) && identical(_current, trip)) stopTripFocus();
+      if (identical(activeTrip.value, trip)) stopTripFocus();
       return;
     }
     final run = mergeRun(saved.run, trip.run);
@@ -456,6 +473,8 @@ class TripBg {
       await _ops?.ended();
       return false;
     }
+    // An alert tap may have opened a bus or a stop while the app was resuming.
+    if (payload == null && mapSel.value != null) return false;
     final now = activeTrip.value;
     if (now != null && now.id == saved.id) {
       now.run = mergeRun(now.run, saved.run);
@@ -463,10 +482,11 @@ class TripBg {
       return true;
     }
     if (navKey.currentState == null) {
-      // A tap at a cold start comes before the app is built: once it is.
-      final done = Completer<bool>();
-      WidgetsBinding.instance.addPostFrameCallback((_) => open(payload).then(done.complete));
-      return done.future;
+      // main awaits notification handling before runApp. Queue the tap without waiting for that frame.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (navKey.currentState != null && activeTrip.value == null) unawaited(open(payload));
+      });
+      return true;
     }
     startTripFocus(saved.toActive()); // the same id: the service is only made sure of, not started anew
     return true;

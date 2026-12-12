@@ -99,13 +99,30 @@ void main() {
         await beat(t);
       }
 
-      await beat(t);
-      showPlanner(from: (label: 'Σπίτι', pts: [_home]), to: (label: 'Ομόνοια', pts: [_end]));
-      await waitFor(t, find.text('Επόμενες διαδρομές'));
-      await waitFor(t, find.byType(PlanRow));
-      await t.tap(find.byType(PlanRow).first);
-      await waitFor(t, find.byKey(const ValueKey('routeFollowTripBtn')));
-      await idle(t, const Duration(seconds: 1));
+      Future<void> plan() async {
+        await beat(t);
+        showPlanner(from: (label: 'Σπίτι', pts: [_home]), to: (label: 'Ομόνοια', pts: [_end]));
+        await waitFor(t, find.text('Επόμενες διαδρομές'));
+        await waitFor(t, find.byType(PlanRow));
+        await t.tap(find.byType(PlanRow).first);
+        await waitFor(t, find.byKey(const ValueKey('routeFollowTripBtn')));
+        await idle(t, const Duration(seconds: 1));
+      }
+
+      await plan();
+      await t.tap(find.text(l.alertLiveLockScreen));
+      await idle(t, const Duration(milliseconds: 400));
+      await t.tap(find.byKey(const ValueKey('routeFollowTripBtn')));
+      await waitFor(t, find.byKey(const ValueKey('tripFocusCard')));
+      await TripBg.resumed();
+      expect(ops.calls, isEmpty);
+      expect(loadTrip(await SharedPreferences.getInstance()), isNull);
+      await next();
+      expect(activeTrip.value!.run.phase, TripPhase.wait);
+      expect(ops.calls, isEmpty);
+      await t.tap(find.byKey(const ValueKey('tripStopBtn')));
+      await waitFor(t, find.text('Κοντά σου'));
+      await plan();
 
       // «Ακολούθησε τη διαδρομή»: trip focus mode, and the trip saved for the background with its line offline.
       await t.tap(find.byKey(const ValueKey('routeFollowTripBtn')));
@@ -121,6 +138,13 @@ void main() {
       expect(c.text, startsWith('το 040 σε '));
       expect(s.payload, 'trip:${s.id}');
       await idle(t, const Duration(seconds: 2));
+
+      await t.tap(find.byKey(const ValueKey('tripAllStepsBtn')));
+      await waitFor(t, find.text(l.tripFitTrip));
+      await beat(t);
+      await t.tap(find.text(l.tripFitTrip));
+      await waitGone(t, find.text(l.tripFitTrip));
+      expect(activeTrip.value!.id, s.id);
 
       // «Επόμενο»: at the stop. The card waits for the 040 to Πειραιάς.
       await next();

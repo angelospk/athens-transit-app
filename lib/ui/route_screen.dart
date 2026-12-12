@@ -192,24 +192,23 @@ class RouteScreen extends StatelessWidget {
           top: false,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              FilledButton.icon(
-                key: const ValueKey('routeFollowTripBtn'),
-                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                onPressed: unavailable || reading?.asked == false ? null : () {
-                  if (reading != null && !reading.canStart()) return;
-                  final when = reading == null ? null : startAt();
-                  startTripFocus(ActiveTrip(
-                    from: from, to: to, steps: when == null ? steps : trainSteps(when), draw: draw,
-                    itinerary: itinerary, planResponse: planResponse, timed: when == null ? tm : null, nowS: when, live: live,
-                  ));
-                },
-                icon: const Icon(Icons.navigation),
-                label: Text(context.l10n.routeFollowTrip),
-              ),
-              const SizedBox(height: 6),
-              Text(context.l10n.routeFollowTripNote, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: t.muted)),
-            ]),
+            child: _FollowTrip(
+              enabled: !unavailable && reading?.asked != false,
+              onStart: (background) {
+                if (reading != null && !reading.canStart()) return;
+                final when = reading == null ? null : startAt();
+                startTripFocus(ActiveTrip(
+                  from: from,
+                  to: to,
+                  steps: when == null ? steps : trainSteps(when),
+                  draw: draw,
+                  planResponse: planResponse,
+                  nowS: when ?? (tm == null ? null : tm.depart.millisecondsSinceEpoch ~/ 1000),
+                  live: live,
+                  background: background,
+                ));
+              },
+            ),
           ),
         ),
       ),
@@ -284,6 +283,44 @@ class RouteScreen extends StatelessWidget {
         ],
       ),
     ));
+  }
+}
+
+class _FollowTrip extends StatefulWidget {
+  const _FollowTrip({required this.enabled, required this.onStart});
+
+  final bool enabled;
+  final ValueChanged<bool> onStart;
+
+  @override
+  State<_FollowTrip> createState() => _FollowTripState();
+}
+
+class _FollowTripState extends State<_FollowTrip> {
+  bool? _background;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.l10n;
+    final background = _background ?? Deps.maybeOf(context)?.store.liveDefault ?? true;
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        dense: true,
+        title: Text(s.alertLiveLockScreen),
+        value: background,
+        onChanged: widget.enabled ? (on) => setState(() => _background = on) : null,
+      ),
+      FilledButton.icon(
+        key: const ValueKey('routeFollowTripBtn'),
+        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+        onPressed: widget.enabled ? () => widget.onStart(background) : null,
+        icon: const Icon(Icons.navigation),
+        label: Text(s.routeFollowTrip),
+      ),
+      const SizedBox(height: 6),
+      Text(s.routeFollowTripNote, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: context.tones.muted)),
+    ]);
   }
 }
 

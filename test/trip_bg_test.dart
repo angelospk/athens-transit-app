@@ -1,6 +1,7 @@
 // #60, background trip mode: the saved trip and its round trip, the card's text for every stage (minutes first,
 // where the bus goes, long names under the title), the moments' text, the next bus live or from the stored
 // timetable (a missed bus offline too), and the app's side: start, sync with «Επόμενο», the card's tap, stop.
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:athens_transit/background/trip_bg.dart';
@@ -419,6 +420,33 @@ void main() {
 
     Future<SharedPreferences> prefs() => SharedPreferences.getInstance();
 
+    test('turning off the lock screen keeps the trip in the app, even on resume', () async {
+      final trip = ActiveTrip(from: _from, to: _to, steps: _steps, background: false);
+      startTripFocus(trip);
+      await TripBg.resumed();
+      await TripBg.sync(trip, nudge: true);
+      expect(activeTrip.value, same(trip));
+      expect(ops.calls, isEmpty);
+      expect(loadTrip(await prefs()), isNull);
+    });
+
+    test('a failed save cannot prevent stopping the background service', () async {
+      final trip = ActiveTrip(from: (label: 'A', pts: [(double.nan, 23.7)]), to: _to, steps: _steps);
+      startTripFocus(trip);
+      await expectLater(TripBg.pending, throwsA(isA<JsonUnsupportedObjectError>()));
+      stopTripFocus();
+      await TripBg.pending;
+      expect(ops.calls, ['ended']);
+    });
+
+    test('stopping immediately cannot leave a saved trip or ask for permissions', () async {
+      startTripFocus(ActiveTrip(from: _from, to: _to, steps: _steps));
+      stopTripFocus();
+      await TripBg.pending;
+      expect(loadTrip(await prefs()), isNull);
+      expect(ops.calls, ['ended']);
+    });
+
     test('«Ακολούθησε τη διαδρομή» saves the trip, asks once, keeps its lines offline and runs the service', () async {
       final trip = ActiveTrip(from: _from, to: _to, steps: _steps, nowS: 1000);
       startTripFocus(trip);
@@ -467,6 +495,34 @@ void main() {
       await clearTrip(await prefs());
       await TripBg.sync(trip);
       expect(activeTrip.value, isNull);
+    });
+
+    testWidgets('resume keeps a bus selected by a notification ahead of a saved trip', (t) async {
+      await t.pumpWidget(MaterialApp(navigatorKey: navKey, home: const SizedBox()));
+      final trip = ActiveTrip(from: _from, to: _to, steps: _steps);
+      await saveTrip(await prefs(), SavedTrip.of(trip, city: 'athens'));
+      const bus = BusSel('040', 'b1');
+      showOnMap(bus);
+      addTearDown(() => mapSel.value = null);
+      await TripBg.resumed();
+      expect(mapSel.value, bus);
+      expect(activeTrip.value, isNull);
+    });
+
+    testWidgets('a cold launch accepts the trip tap before the first frame and opens on that frame', (t) async {
+      final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      final trip = ActiveTrip(from: _from, to: _to, steps: _steps, nowS: now);
+      final saved = SavedTrip.of(trip, city: 'athens');
+      await saveTrip(await prefs(), saved);
+      var accepted = false;
+      final open = TripBg.open(saved.payload).then((value) => accepted = value);
+      await t.idle();
+      expect(accepted, isTrue, reason: 'main awaits notification handling before runApp');
+      await open;
+      await t.pumpWidget(MaterialApp(navigatorKey: navKey, home: const SizedBox()));
+      await t.pump();
+      expect(activeTrip.value?.id, saved.id);
+      expect(activeTrip.value?.background, isTrue);
     });
 
     testWidgets('a tap on the card opens trip focus mode on the saved trip, where it is', (t) async {

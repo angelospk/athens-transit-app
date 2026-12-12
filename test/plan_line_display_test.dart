@@ -234,9 +234,8 @@ void main() {
           from: (label: 'Α', pts: const [_a]),
           to: (label: 'Β', pts: const [_airport]),
           steps: planSteps(it, r, null),
-          itinerary: it,
           planResponse: r,
-          timed: (depart: DateTime.fromMillisecondsSinceEpoch(it.departAt * 1000), arrive: DateTime.fromMillisecondsSinceEpoch(it.arriveAt * 1000)));
+          nowS: it.departAt);
       await _pump(
           t,
           Scaffold(
