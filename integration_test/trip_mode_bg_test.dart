@@ -71,24 +71,6 @@ Map<String, dynamic> _plan() {
   };
 }
 
-class _Ops implements TripBgOps {
-  final calls = <String>[];
-  Set<String>? lines;
-  @override
-  Future<void> askPermissions() async => calls.add('ask');
-  @override
-  Future<void> ensureRunning() async => calls.add('ensure');
-  @override
-  Future<void> nudge() async => calls.add('nudge');
-  @override
-  Future<void> ended() async => calls.add('ended');
-  @override
-  Future<void> prefetch(Set<String> lines, String city) async {
-    calls.add('prefetch');
-    this.lines = lines;
-  }
-}
-
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -97,7 +79,7 @@ void main() {
       ..on(r'trips\.json$', (_) => json({'v': 'e2e', 's': [], 'l': {}}))
       ..on(r'metro\.json$', (_) => json({'stations': []}))
       ..on(r'/v2/plan\?', (_) => json(_plan()));
-    final ops = _Ops();
+    final ops = RecordingTripOps();
     await startApp(t, net, () async {
       TripBg.attach(ops, city: () => 'athens');
       final l = lookupAppLocalizations(greek);

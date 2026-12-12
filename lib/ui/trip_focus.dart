@@ -103,12 +103,13 @@ Itinerary stepItinerary(List<RouteStep> steps, {required PlanEnd from, required 
   for (final s in steps) {
     final ride = s.kind != StepKind.walk;
     final dep = ride ? (s.departAt ?? at + s.wait * 60) : at + s.wait * 60;
-    final arr = dep + s.min * 60;
+    final arr = s.arriveAt ?? dep + s.min * 60;
     final a = (ride ? s.fromAt : walkStart(s, from)) ?? last ?? s.toAt ?? to.pts.firstOrNull ?? (0.0, 0.0);
     final b = (ride ? s.toAt : walkTarget(s, to)) ?? a;
     legs.add(PlanLeg(
       kind: ride ? 'ride' : 'walk',
       line: s.line,
+      run: s.run,
       mode: switch (s.kind) {
         StepKind.walk => null,
         StepKind.bus => 'bus',
@@ -408,8 +409,6 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
         _ => rideChip(context, s, plan: widget.trip.planResponse),
       };
 
-  String _countdown(BuildContext context, int s) => s <= 0 ? context.l10n.tripNow : '~${(s + 59) ~/ 60}′';
-
   @override
   Widget build(BuildContext context) {
     final t = context.tones;
@@ -547,7 +546,7 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
               padding: const EdgeInsets.only(top: 6, right: 8),
               child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
                 if (secs != null) ...[
-                  Text(_countdown(context, secs),
+                  Text(l.countdown(secs, estimated: true),
                       key: const ValueKey('tripCountdown'),
                       style: TextStyle(fontSize: 34, fontWeight: FontWeight.w800, height: 1, color: fg, fontFeatures: Ds.tabular)),
                   const SizedBox(width: 12),

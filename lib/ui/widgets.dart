@@ -251,7 +251,7 @@ String netBarText(AppLocalizations l, int? dataAt, int nowS) {
 String ago(int s) => s < 60 ? '$s″' : '${s ~/ 60}′';
 
 // In the device's language (also in the background service): «τώρα» under 45 s, else «5′».
-String mins(int s) => s < 45 ? l10n.commonNow : l10n.minutesShort((s / 60).round());
+String mins(int s) => l10n.countdown(s);
 
 // A delay as words under the minutes: "αργεί 20′", "νωρίτερα 3′", "στην ώρα του" within 90 s.
 String delayWords(int delayS) => delayS >= 90

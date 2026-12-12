@@ -151,6 +151,8 @@ Map<String, dynamic> stepToJson(RouteStep s) => {
       'wait': s.wait,
       if (s.suburban) 'sub': true,
       'dep': ?s.departAt,
+      'arr': ?s.arriveAt,
+      'run': ?s.run,
       if (s.exit) 'exit': true,
       if (s.entry) 'entry': true,
       if (s.change) 'change': true,
@@ -173,6 +175,8 @@ RouteStep stepFromJson(Map j) => RouteStep(
       wait: (j['wait'] as num?)?.toInt() ?? 0,
       suburban: j['sub'] == true,
       departAt: (j['dep'] as num?)?.toInt(),
+      arriveAt: (j['arr'] as num?)?.toInt(),
+      run: j['run'] as String?,
       exit: j['exit'] == true,
       entry: j['entry'] == true,
       change: j['change'] == true,
@@ -208,8 +212,6 @@ TripRun mergeRun(TripRun a, TripRun b) {
 /// and the short minutes for the status bar chip.
 typedef TripCardText = ({String title, String text, String? chip});
 
-String _m(AppLocalizations l, int s) => s < 45 ? l.commonNow : l.minutesShort((s / 60).round());
-
 String _fit(String head, String body) => '$head · $body';
 
 /// The card for [run] at [tick]: the current stage only.
@@ -224,8 +226,8 @@ TripCardText tripCardText(AppLocalizations l, SavedTrip trip, TripRun run, TripT
   switch (card) {
     case TripWalk(:final walkS, line: final code, :final busS, :final transfer):
       final line = code == null ? null : tripLine(l, code, next);
-      final m = _m(l, walkS);
-      final busIn = line == null || busS == null ? null : l.tripCardBusIn(line, _m(l, busS));
+      final m = l.countdown(walkS);
+      final busIn = line == null || busS == null ? null : l.tripCardBusIn(line, l.countdown(busS));
       if (s.entry) return (title: _fit(m, l.tripCardEntry), text: join([exit == null ? titleCase(s.from) : l.routeEntryVia(exit), busIn]), chip: m);
       if (s.exit) return (title: _fit(m, l.tripCardExit), text: exit == null ? titleCase(s.from) : l.routeExitVia(exit), chip: m);
       if (s.change) return (title: _fit(m, l.tripCardChange(s.line == null ? line ?? '' : tripLine(l, s.line!, s))), text: join([titleCase(s.from), busIn]), chip: m);
@@ -236,19 +238,19 @@ TripCardText tripCardText(AppLocalizations l, SavedTrip trip, TripRun run, TripT
       return (title: _fit(m, to == null ? l.routeWalkToDest : l.tripCardWalkStop), text: join([to, busIn]), chip: m);
     case TripWait(line: final code, :final etaS):
       final line = tripLine(l, code, s);
-      final m = _m(l, etaS);
+      final m = l.countdown(etaS);
       final toward = s.toward == null ? null : l.tripCardToward(titleCase(headsignTo(s.toward!).to));
       return (title: _fit(m, l.tripWaitFor(line)), text: join([toward, s.from.isEmpty ? null : titleCase(s.from)]), chip: m);
     case TripMissed(line: final code, :final nextS):
       final line = tripLine(l, code, s);
       return (
-        title: nextS == null ? l.tripCardMissed(line) : l.tripCardMissedNext(line, _m(l, nextS)),
+        title: nextS == null ? l.tripCardMissed(line) : l.tripCardMissedNext(line, l.countdown(nextS)),
         text: s.from.isEmpty ? '' : titleCase(s.from),
-        chip: nextS == null ? null : _m(l, nextS),
+        chip: nextS == null ? null : l.countdown(nextS),
       );
     case TripRide(line: final code, :final alight, :final etaS):
       final line = tripLine(l, code, s);
-      final m = _m(l, etaS);
+      final m = l.countdown(etaS);
       final off = alight == null || alight.isEmpty ? null : l.tripCardGetOff(titleCase(alight));
       final to = s.toward == null ? null : titleCase(headsignTo(s.toward!).to);
       final full = to == null ? null : _fit(m, l.tripCardRide(line, to));

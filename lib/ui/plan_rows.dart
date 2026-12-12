@@ -17,6 +17,7 @@ import '../core/route_steps.dart';
 import '../data/live.dart' show nextArrivalsAt;
 import '../l10n/l10n.dart';
 import 'theme.dart';
+import 'train_board.dart';
 import 'widgets.dart';
 
 String planClock(int s) {
@@ -72,9 +73,20 @@ class PlanRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final first = it.rides.firstOrNull;
+    final mode = first?.mode ?? r.lineMode(first?.line ?? '');
+    if (now && (mode == 'suburban' || mode == 'rail') && Deps.of(context).api.city.rail) {
+      final step = planSteps(it, r, ix).firstWhere((s) => s.kind != StepKind.walk);
+      return TrainBoard(key: ObjectKey(it), step: step, reachMin: 0, builder: (reading) => _row(context, reading));
+    }
+    return _row(context, null);
+  }
+
+  Widget _row(BuildContext context, TrainReading? reading) {
     final t = context.tones;
     final l = context.l10n;
     final rides = it.rides;
+    final shift = it.directShift(reading?.expectedAt);
     final ends = planWalkEnds(it);
     final first = rides.firstOrNull;
     final change = planChangeWords(context, it, r);
@@ -94,9 +106,9 @@ class PlanRow extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              Text('${planClock(it.departAt)} – ${planClock(it.arriveAt)}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, fontFeatures: Ds.tabular)),
+              Text('${planClock(it.departAt)} – ${planClock(it.arriveAt + shift)}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, fontFeatures: Ds.tabular)),
               const Spacer(),
-              Text('${(it.durationS / 60).round()}′', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, fontFeatures: Ds.tabular)),
+              Text('${((it.durationS + shift) / 60).round()}′', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, fontFeatures: Ds.tabular)),
             ]),
             const SizedBox(height: 8),
             Wrap(spacing: 4, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
@@ -110,7 +122,7 @@ class PlanRow extends StatelessWidget {
             if (first != null) ...[
               const SizedBox(height: 8),
               Wrap(spacing: 6, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                _FirstRide(it: it, r: r, ix: ix, now: now),
+                _FirstRide(it: it, r: r, ix: ix, now: now, train: reading?.train),
                 if (first.fromStop != null) Text(l.plannerFromStop(titleCase(r.stopName(first.fromStop!))), style: TextStyle(fontSize: 13.5, color: t.ink)),
                 if (change case (final w, final c)) ...[
                   Text('·', style: TextStyle(color: t.muted)),
@@ -130,11 +142,12 @@ class PlanRow extends StatelessWidget {
 // as «~4′ εκτ.» in a dashed capsule from the STASY timetable (never a plate: no live data exists). Else, and at a
 // later time, its timetable clock beside a small clock icon.
 class _FirstRide extends StatefulWidget {
-  const _FirstRide({required this.it, required this.r, required this.ix, required this.now});
+  const _FirstRide({required this.train, required this.it, required this.r, required this.ix, required this.now});
   final Itinerary it;
   final PlanResponse r;
   final TripIndex ix;
   final bool now;
+  final RailDeparture? train;
 
   @override
   State<_FirstRide> createState() => _FirstRideState();
@@ -143,7 +156,6 @@ class _FirstRide extends StatefulWidget {
 class _FirstRideState extends State<_FirstRide> {
   int? _eta; // s from [_at] of the live bus that fits the planned run
   int _at = 0;
-  RailDeparture? _train; // the planned Προαστιακός train on the live board
   StasyPick? _stasy; // the metro or tram departure of the timetable that fits the planned one
   Timer? _timer;
 
@@ -157,7 +169,6 @@ class _FirstRideState extends State<_FirstRide> {
     return l == null ? null : l.mode ?? widget.r.lineMode(l.line ?? '');
   }
 
-  bool get _rail => _mode == 'suburban' || _mode == 'rail';
   bool get _stasyMode => _mode == 'tram' || _mode == 'metro';
 
   @override
@@ -167,9 +178,6 @@ class _FirstRideState extends State<_FirstRide> {
     if (_bus != null) {
       _load();
       _timer = Timer.periodic(const Duration(seconds: 30), (_) => _load());
-    } else if (_rail && Deps.of(context).api.city.rail) {
-      _loadTrain();
-      _timer = Timer.periodic(const Duration(seconds: 30), (_) => _loadTrain());
     } else if (_stasyMode && Deps.of(context).api.city.rail) {
       _loadStasy();
       _timer = Timer.periodic(const Duration(minutes: 5), (_) => _loadStasy()); // a timetable: no need to ask often
@@ -200,23 +208,6 @@ class _FirstRideState extends State<_FirstRide> {
     } catch (_) {/* the timetable clock stays */}
   }
 
-  // The planned train on its boarding station's board: by its number, else the nearest to the planned time.
-  Future<void> _loadTrain() async {
-    final api = Deps.of(context).api;
-    final live = Deps.of(context).live;
-    final ride = widget.it.rides.first;
-    try {
-      final sub = await api.suburban();
-      final st = railStationFor(sub, stopId: ride.fromStop, name: ride.fromStop == null ? null : widget.r.stopName(ride.fromStop!), at: ride.fromAt);
-      if (st == null) return;
-      final to = ride.toStop == null ? null : railStationFor(sub, stopId: ride.toStop, name: widget.r.stopName(ride.toStop!), at: ride.toAt);
-      final deps = await api.railDepartures(st.id);
-      final now = DateTime.fromMillisecondsSinceEpoch(live.nowS * 1000, isUtc: true);
-      final pick = pickTrain(deps, now: now, train: railTrainOf(ride.run), plannedAtS: ride.departAt, way: railWay(sub, st.id, to?.id));
-      if (mounted) setState(() => _train = pick);
-    } catch (_) {/* the timetable clock stays */}
-  }
-
   // The STASY timetable at the boarding station: the departure of the planned line and way.
   Future<void> _loadStasy() async {
     final api = Deps.of(context).api;
@@ -244,7 +235,7 @@ class _FirstRideState extends State<_FirstRide> {
     // A live plate only while its bus is still to come (a failed poll keeps an old one): then the timetable.
     if (_eta case final e? when e - (nowS - _at) > -30) return EtaChip(mins(max(0, e - (nowS - _at))), live: true);
     final ride = widget.it.rides.first;
-    if (_train case final d?) {
+    if (widget.train case final d?) {
       if (d.cancelled) {
         return Row(key: const ValueKey('planTrainCancelled'), mainAxisSize: MainAxisSize.min, children: [
           Text(planClock(ride.departAt),

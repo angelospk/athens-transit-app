@@ -8,6 +8,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:athens_transit/background/trip_bg.dart';
 import 'package:athens_transit/core/city.dart';
 import 'package:athens_transit/core/names.dart';
 import 'package:athens_transit/data/store.dart';
@@ -28,6 +29,24 @@ http.Response json(Object? body, [int status = 200]) => http.Response.bytes(utf8
 
 /// Seconds since the epoch, now.
 int nowS() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
+
+class RecordingTripOps implements TripBgOps {
+  final calls = <String>[];
+  Set<String>? lines;
+  @override
+  Future<void> askPermissions() async => calls.add('ask');
+  @override
+  Future<void> ensureRunning() async => calls.add('ensure');
+  @override
+  Future<void> nudge() async => calls.add('nudge');
+  @override
+  Future<void> ended() async => calls.add('ended');
+  @override
+  Future<void> prefetch(Set<String> lines, String city) async {
+    calls.add('prefetch');
+    this.lines = lines;
+  }
+}
 
 class FakeNet extends http.BaseClient {
   FakeNet({this.passThrough = false});

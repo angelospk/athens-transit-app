@@ -51,3 +51,12 @@ extension L10nContext on BuildContext {
   /// Outside a MaterialApp that has the delegates (a bare test harness): the device's.
   AppLocalizations get l10n => Localizations.of<AppLocalizations>(this, AppLocalizations) ?? _device();
 }
+
+extension DepartureText on AppLocalizations {
+  /// One rounding rule for the planner, trip focus and background card.
+  String countdown(int seconds, {bool estimated = false}) {
+    if (seconds < 45) return commonNow;
+    final minutes = minutesShort((seconds / 60).round());
+    return estimated ? '~$minutes' : minutes;
+  }
+}

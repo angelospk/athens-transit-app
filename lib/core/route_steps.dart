@@ -29,6 +29,7 @@ class RouteStep {
   final int stops, min; // stops on the bus; estimated minutes on the way
   final int wait; // minutes waiting before this step (a change, the metro)
   final bool suburban; // a metro-kind step on the Προαστιακός (suburban rail), not the metro or the tram
+  final int? arriveAt; // Exact end of a timed step, before display rounding.
   final int? departAt; // a ride of a timed trip: its planned departure (unix s)
   final String? fromStop, toStop; // a ride of a timed trip: the plan's stop ids ("proastiakos:<id>", "stasy:<id>")
   final String? run; // a ride of a timed trip: the plan's run ("proastiakos:run:<train>:<day>")
@@ -55,6 +56,7 @@ class RouteStep {
     this.entry = false,
     this.change = false,
     this.departAt,
+    this.arriveAt,
     this.fromStop,
     this.toStop,
     this.run,

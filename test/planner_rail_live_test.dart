@@ -188,6 +188,14 @@ void main() {
     });
   });
 
+  test('the board and trip focus round the same countdown, including now', () {
+    final l = lookupAppLocalizations(greek);
+    for (final (seconds, expected) in [(0, 'τώρα'), (44, 'τώρα'), (45, '1′'), (89, '1′'), (90, '2′'), (781, '13′')]) {
+      expect(l.countdown(seconds), expected);
+      expect(l.countdown(seconds, estimated: true), seconds < 45 ? expected : '~$expected');
+    }
+  });
+
   group('the planned train on the live board', () {
     final now = DateTime.utc(2026, 12, 11, 8);
     final n = now.millisecondsSinceEpoch ~/ 1000;
@@ -391,6 +399,8 @@ void main() {
       expect(find.textContaining('ακυρώθηκε'), findsOneWidget);
       expect(find.textContaining('Το τρένο σε '), findsNothing);
       expect(find.byKey(const ValueKey('routeTrainCancelled')), findsOneWidget);
+      final follow = t.widget<FilledButton>(find.byKey(const ValueKey('routeFollowTripBtn')));
+      expect(follow.onPressed, isNull);
       _expectErrorPill(t);
     });
 

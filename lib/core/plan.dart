@@ -58,6 +58,13 @@ class Itinerary {
     required this.legs,
   });
 
+  // The boarding station can predict a direct train. A connection needs a new plan.
+  int directShift(int? trainAt) {
+    if (trainAt == null) return 0;
+    final ride = rides.singleOrNull;
+    return ride == null ? 0 : trainAt - ride.departAt;
+  }
+
   List<PlanLeg> get rides => [for (final l in legs) if (l.kind == 'ride') l];
 }
 
@@ -206,7 +213,9 @@ List<int> _stopIndexes(TripIndex ix, String? planId) {
 /// planner counts a station's own minutes into the walks (staseis-rt #207, 120 s a metro end): the part above
 /// walking the distance is a step of its own, into a station (UX v2 7A), out of it (#38), and a change inside
 /// one from train to train.
-List<RouteStep> planSteps(Itinerary it, PlanResponse r, TripIndex? ix) {
+List<RouteStep> planSteps(Itinerary it, PlanResponse r, TripIndex? ix, {int? trainAt}) {
+  final shift = it.directShift(trainAt);
+  final directTrain = trainAt != null && it.rides.length == 1;
   final steps = <RouteStep>[];
   var prevEnd = it.departAt; // end of the last leg that made a step
   var afterRail = false; // the last ride was a train: a walk from its station starts with the way out
@@ -254,8 +263,9 @@ List<RouteStep> planSteps(Itinerary it, PlanResponse r, TripIndex? ix) {
         fromAt: l.fromStop == null ? null : l.fromAt,
         toAt: l.toStop == null ? null : l.toAt,
         min: walkMin,
+        arriveAt: directTrain ? l.arriveAt - inMin * 60 + (afterRail ? shift : 0) : null,
       ));
-      if (inMin > 0) steps.add(RouteStep(kind: StepKind.walk, from: to, to: to, fromAt: l.toAt, toAt: l.toAt, min: inMin, entry: true));
+      if (inMin > 0) steps.add(RouteStep(kind: StepKind.walk, from: to, to: to, fromAt: l.toAt, toAt: l.toAt, min: inMin, arriveAt: directTrain ? l.arriveAt : null, entry: true));
     } else {
       final id = l.line ?? '';
       final label = r.lineLabel(id);
@@ -276,9 +286,10 @@ List<RouteStep> planSteps(Itinerary it, PlanResponse r, TripIndex? ix) {
         j: v?.j,
         stops: l.hops ?? 0,
         min: ((l.arriveAt - l.departAt) / 60).round(),
-        wait: max(0, ((l.departAt - prevEnd) / 60).round()),
+        wait: max(0, ((l.departAt + shift - prevEnd) / 60).round()),
         suburban: mode == 'suburban' || mode == 'rail',
-        departAt: l.departAt,
+        departAt: l.departAt + shift,
+        arriveAt: directTrain ? l.arriveAt + shift : null,
         fromStop: l.fromStop,
         toStop: l.toStop,
         run: l.run,
