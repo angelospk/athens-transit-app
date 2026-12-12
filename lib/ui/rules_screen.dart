@@ -6,6 +6,7 @@ import '../background/service.dart';
 import '../core/athens_time.dart';
 import '../core/rules.dart';
 import '../l10n/l10n.dart';
+import '../main.dart' show openRule;
 import 'rule_edit.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -26,6 +27,57 @@ String hm(int m) => '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString
 
 String whenText(Rule r) =>
     (r.mode == AlertMode.minutes ? l10n.rulesMinutesBefore(r.n) : l10n.rulesStopsBefore(r.n)) + (r.lateMin == null ? '' : ' · ${l10n.rulesAndIfLate}');
+
+/// The trip has its own controls. For an alert, put the live line within reach on the map.
+class LiveAlertButton extends StatelessWidget {
+  const LiveAlertButton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final store = Deps.of(context).store;
+    final s = context.l10n;
+    return ValueListenableBuilder(
+      valueListenable: AlertService.live,
+      builder: (context, card, _) {
+        final rule = store.rules.where((r) => r.id == card?.id).firstOrNull;
+        if (rule == null) return const SizedBox.shrink();
+        return TextButton.icon(
+          key: const ValueKey('liveAlert'),
+          icon: const Icon(Icons.notifications_active_outlined, size: 19),
+          label: Text(rule.line),
+          onPressed: () async {
+            final open = await showModalBottomSheet<bool>(
+              context: context,
+              showDragHandle: true,
+              builder: (ctx) => SafeArea(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  ListTile(
+                    leading: LineBadge(rule.line),
+                    title: Text(titleCase(rule.stopName)),
+                    subtitle: Text(s.alertViewMap),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.pop(ctx, true),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.notifications_off_outlined),
+                    title: Text(s.serviceStop),
+                    onTap: () => Navigator.pop(ctx, false),
+                  ),
+                ]),
+              ),
+            );
+            if (open == null || AlertService.live.value != card) return;
+            if (open) {
+              await openRule(store, rule);
+            } else {
+              await AlertService.stopLive(store, rule.id);
+            }
+          },
+        );
+      },
+    );
+  }
+}
 
 class RulesScreen extends StatefulWidget {
   const RulesScreen({super.key});
@@ -68,7 +120,7 @@ class _RulesScreenState extends State<RulesScreen> with WidgetsBindingObserver {
     final t = context.tones;
     final s = context.l10n;
     return ListenableBuilder(
-      listenable: d.store,
+      listenable: Listenable.merge([d.store, AlertService.live]),
       builder: (context, _) {
         _check();
         final now = DateTime.now().toUtc();
@@ -99,7 +151,13 @@ class _RulesScreenState extends State<RulesScreen> with WidgetsBindingObserver {
                 _RuleCard(
                   rule: r,
                   text: r.kind == RuleKind.board ? s.rulesTrip(r.line, titleCase(r.stopName)) : '${titleCase(r.stopName)} · ${whenText(r)}',
-                  sub: stopped.contains(r.id) ? s.rulesStoppedFromCard : '${r.live ? '${s.alertLiveLockScreen} · ' : ''}${s.rulesUntil(hm(_wallMin(r.untilS!)))}',
+                  sub: stopped.contains(r.id)
+                      ? s.rulesStoppedFromCard
+                      : [
+                          if (AlertService.live.value?.id == r.id) s.alertLiveLockScreen
+                          else if (!r.live) s.alertNotificationOnly,
+                          s.rulesUntil(hm(_wallMin(r.untilS!))),
+                        ].join(' · '),
                   resume: stopped.contains(r.id) ? () => _resume(d, r) : null,
                   onDelete: () async {
                     d.store.removeRule(r.id);
@@ -187,7 +245,7 @@ class _RuleCard extends StatelessWidget {
             ),
             if (resume != null) TextButton(onPressed: resume, child: Text(context.l10n.rulesResume)),
             if (toggle != null) Switch(value: rule.enabled, onChanged: toggle),
-            if (onDelete != null) IconButton(tooltip: context.l10n.commonDelete, onPressed: onDelete, icon: const Icon(Icons.close)),
+            if (onDelete != null) IconButton(tooltip: context.l10n.commonDelete, onPressed: onDelete, icon: const Icon(Icons.delete_outline)),
           ]),
         ),
       ),

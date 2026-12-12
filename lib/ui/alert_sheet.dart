@@ -388,7 +388,7 @@ class _AlertSheetState extends State<AlertSheet> {
           key: const ValueKey('alertLive'),
           contentPadding: EdgeInsets.zero,
           title: Text(s.alertLiveLockScreen),
-          subtitle: Text(s.alertLiveLockScreenSub),
+          subtitle: Text(live ? s.alertLiveLockScreenSub : s.alertNotificationOnly),
           value: live,
           onChanged: (x) => setState(() => live = x),
         ),

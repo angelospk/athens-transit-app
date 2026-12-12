@@ -1109,7 +1109,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get alertLiveLockScreen => 'Live on the lock screen';
 
   @override
-  String get alertLiveLockScreenSub => 'Shows the bus’s progress to your stop';
+  String get alertNotificationOnly => 'Notification only';
+
+  @override
+  String get alertViewMap => 'Show on map';
+
+  @override
+  String get rulePickLine => 'Choose a line';
+
+  @override
+  String get alertLiveLockScreenSub => 'Follow the bus to your stop';
 
   @override
   String get alertEveryBus => 'For every bus';
@@ -1270,7 +1279,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get rulesStoppedFromCard => 'Stopped from the live card';
+  String get rulesStoppedFromCard => 'Tracking stopped';
 
   @override
   String rulesUntil(String time) {
@@ -1588,7 +1597,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String stopPlannedNoteBody(String stop, int min, String time) {
-    return '$stop: due in ~$min′ ($time) per the timetable — no GPS';
+    return '$stop: due in ~$min′ ($time) per the timetable · no GPS';
   }
 
   @override
@@ -1652,9 +1661,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get vehicleLeaveShort => 'When to leave';
 
   @override
-  String get vehicleRunAndBus => 'Run and vehicle';
-
-  @override
   String vehicleHereNow(String stop) {
     return 'here now · passed $stop';
   }
@@ -1678,17 +1684,6 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0 · $clock';
   }
-
-  @override
-  String get vehicleMore => 'More';
-
-  @override
-  String vehicleLineLink(String line) {
-    return 'Line $line';
-  }
-
-  @override
-  String get vehicleNoSpeed => '— km/h';
 
   @override
   String vehicleSpeed(int speed) {
@@ -2099,11 +2094,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'The timeline puts every trip on one time axis. The button above the trips switches it too.';
 
   @override
-  String get settingsLiveCard => 'Live card on new alerts';
+  String get settingsLiveCard => 'Live on the lock screen';
 
   @override
   String get settingsLiveCardBody =>
-      'The bus’s progress on your lock screen. You can also change it on each alert.';
+      'For new alerts and trips. You can change this for each one.';
 
   @override
   String get settingsLastBus => 'Friday and Saturday night: the last bus home';
@@ -3126,10 +3121,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get plannerTapBar => 'Tap a bar to pick it.';
 
   @override
-  String get plannerLaterPassed =>
-      'That time has already passed today — timed trips show today\'s schedule only.';
-
-  @override
   String plannerGoAt(String clock) {
     return 'Leave $clock';
   }
@@ -3613,4 +3604,8 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tripPreviewBack => 'Preview · Back to the current step';
+
+  @override
+  String get plannerLaterPassed =>
+      'That time has passed. Choose a later time today.';
 }

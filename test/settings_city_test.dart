@@ -33,7 +33,7 @@ void main() {
     expect(find.byType(SwitchListTile), findsNWidgets(3)); // the 2 alert switches and the offline map (#59)
     await _settings(tester, City.thessaloniki);
     expect(find.byType(SwitchListTile), findsNWidgets(2)); // the live card and the offline map
-    expect(find.text('Live κάρτα στις νέες ειδοποιήσεις'), findsOneWidget);
+    expect(find.text('Live στην οθόνη κλειδώματος'), findsOneWidget);
     expect(find.text('Χάρτης χωρίς δίκτυο'), findsOneWidget);
     expect(find.text('Θέμα'), findsOneWidget);
   });

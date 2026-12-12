@@ -82,6 +82,7 @@ void main() {
         await t.tap(live);
         await t.pump();
         expect(t.widget<SwitchListTile>(live).value, isFalse);
+        expect(find.text('Μόνο ειδοποίηση'), findsOneWidget);
         // Opened, the folded options do not show it twice.
         await t.tap(find.text('Περισσότερες επιλογές'));
         await t.pumpAndSettle();

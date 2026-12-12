@@ -19,6 +19,7 @@ import '../core/places_index.dart';
 import '../l10n/l10n.dart';
 import 'map_sel.dart';
 import 'muni_panel.dart' show MuniBadge;
+import 'rules_screen.dart' show LiveAlertButton;
 import 'stop_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -355,7 +356,9 @@ class _SearchFieldState extends State<SearchField> {
                 : searchOpen.value
                     ? IconButton(tooltip: context.l10n.mapSelBack, icon: const Icon(Icons.arrow_back), onPressed: _clear)
                     : widget.leading ?? const Icon(Icons.search),
-            suffixIcon: _c.text.isEmpty ? null : IconButton(tooltip: context.l10n.searchClear, icon: const Icon(Icons.close), onPressed: _clear),
+            suffixIcon: _c.text.isNotEmpty
+                ? IconButton(tooltip: context.l10n.searchClear, icon: const Icon(Icons.close), onPressed: _clear)
+                : _focus.hasFocus ? null : const LiveAlertButton(),
             hintText: context.l10n.searchHint,
             border: InputBorder.none,
             contentPadding: const EdgeInsets.symmetric(vertical: 13),

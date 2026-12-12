@@ -304,7 +304,10 @@
   "alertModeStops": "Stops before",
   "alertModeLeave": "Leave on time",
   "alertLiveLockScreen": "Live on the lock screen",
-  "alertLiveLockScreenSub": "Shows the bus’s progress to your stop",
+  "alertNotificationOnly": "Notification only",
+  "alertViewMap": "Show on map",
+  "rulePickLine": "Choose a line",
+  "alertLiveLockScreenSub": "Follow the bus to your stop",
   "alertEveryBus": "For every bus",
   "alertEveryBusSub": "Otherwise one alert, for the first bus that comes",
   "alertLateToo": "Also tell me if it’s late",
@@ -347,7 +350,7 @@
   "rulesNow": "Now",
   "rulesNowEmpty": "Tap the bell next to a line at your stop.",
   "rulesTrip": "Riding the {line} · getting off at {stop}",
-  "rulesStoppedFromCard": "Stopped from the live card",
+  "rulesStoppedFromCard": "Tracking stopped",
   "rulesUntil": "until {time}",
   "rulesWeekly": "Every week",
   "rulesWeeklyEmpty": "E.g. “Mon–Fri 08:00–08:40, 5′ before the 602 at your stop”.",
@@ -431,7 +434,7 @@
   "stopPlannedMore": "More (+{n})",
   "stopPlannedBell": "Remind me of the {line} (timetable)",
   "stopPlannedNoteTitle": "{line} → {to} · from the timetable",
-  "stopPlannedNoteBody": "{stop}: due in ~{min}′ ({time}) per the timetable — no GPS",
+  "stopPlannedNoteBody": "{stop}: due in ~{min}′ ({time}) per the timetable · no GPS",
   "stopPlannedNoteSet": "We’ll remind you at {at}: the {line} is due ~{time} (timetable).",
   "stopPlannedNoteNow": "The {line} is due now, per the timetable.",
   "stopQuiet": "No bus nearby right now: {lines}",
@@ -447,7 +450,6 @@
   "vehicleChangeAlight": "Change stop",
   "vehicleImIn": "I am on it",
   "vehicleLeaveShort": "When to leave",
-  "vehicleRunAndBus": "Run and vehicle",
   "vehicleHereNow": "here now · passed {stop}",
   "@vehicleHereNow": {
     "placeholders": {
@@ -460,9 +462,6 @@
   "vehicleOnBoard": "You are on board",
   "vehicleGetOff": "You get off at",
   "vehicleStopsAt": "{n, plural, =1{1 stop} other{{n} stops}} · {clock}",
-  "vehicleMore": "More",
-  "vehicleLineLink": "Line {line}",
-  "vehicleNoSpeed": "— km/h",
   "vehicleSpeed": "{speed} km/h",
   "vehicleLineSpeeds": "line speeds",
   "vehicleUsually": "usually {usual}",
@@ -591,8 +590,8 @@
   "settingsWalkNote": "For the “when to leave” alert.",
   "settingsPlanView": "Trips",
   "settingsPlanViewNote": "The timeline puts every trip on one time axis. The button above the trips switches it too.",
-  "settingsLiveCard": "Live card on new alerts",
-  "settingsLiveCardBody": "The bus’s progress on your lock screen. You can also change it on each alert.",
+  "settingsLiveCard": "Live on the lock screen",
+  "settingsLiveCardBody": "For new alerts and trips. You can change this for each one.",
   "settingsLastBus": "Friday and Saturday night: the last bus home",
   "settingsLastBusBody": "At 21:00, a notification with the last bus from your “Home” stop",
   "settingsMapHelp": "How to read the map",
@@ -941,7 +940,6 @@
   "plannerAsTimeline": "Timeline",
   "plannerAsList": "List",
   "plannerTapBar": "Tap a bar to pick it.",
-  "plannerLaterPassed": "That time has already passed today — timed trips show today's schedule only.",
   "plannerGoAt": "Leave {clock}",
   "@plannerGoAt": {
     "placeholders": {
@@ -1068,5 +1066,5 @@
   "tripPrevStep": "‹ Prev",
   "tripNextStep": "Next ›",
   "tripPreviewBack": "Preview · Back to the current step",
-  "plannerLaterPassed": "That time has already passed today — timed trips show today's schedule only."
+  "plannerLaterPassed": "That time has passed. Choose a later time today."
 }

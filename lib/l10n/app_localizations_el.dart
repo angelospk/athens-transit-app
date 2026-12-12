@@ -1119,7 +1119,16 @@ class AppLocalizationsEl extends AppLocalizations {
   String get alertLiveLockScreen => 'Live στην οθόνη κλειδώματος';
 
   @override
-  String get alertLiveLockScreenSub => 'Δείχνει την πορεία ως τη στάση σου';
+  String get alertNotificationOnly => 'Μόνο ειδοποίηση';
+
+  @override
+  String get alertViewMap => 'Δες στον χάρτη';
+
+  @override
+  String get rulePickLine => 'Διάλεξε γραμμή';
+
+  @override
+  String get alertLiveLockScreenSub => 'Βλέπεις την πορεία ως τη στάση σου';
 
   @override
   String get alertEveryBus => 'Για κάθε λεωφορείο';
@@ -1281,7 +1290,7 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
-  String get rulesStoppedFromCard => 'Σταμάτησε από την κάρτα live';
+  String get rulesStoppedFromCard => 'Η παρακολούθηση σταμάτησε';
 
   @override
   String rulesUntil(String time) {
@@ -1605,7 +1614,7 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String stopPlannedNoteBody(String stop, int min, String time) {
-    return '$stop: προγραμματισμένο πέρασμα σε ~$min′ ($time) — χωρίς GPS';
+    return '$stop: προγραμματισμένο πέρασμα σε ~$min′ ($time) · χωρίς GPS';
   }
 
   @override
@@ -1670,9 +1679,6 @@ class AppLocalizationsEl extends AppLocalizations {
   String get vehicleLeaveShort => 'Πότε να φύγω';
 
   @override
-  String get vehicleRunAndBus => 'Δρομολόγιο και όχημα';
-
-  @override
   String vehicleHereNow(String stop) {
     return 'εδώ τώρα · πέρασε $stop';
   }
@@ -1696,17 +1702,6 @@ class AppLocalizationsEl extends AppLocalizations {
     );
     return '$_temp0 · $clock';
   }
-
-  @override
-  String get vehicleMore => 'Περισσότερα';
-
-  @override
-  String vehicleLineLink(String line) {
-    return 'Η γραμμή $line';
-  }
-
-  @override
-  String get vehicleNoSpeed => '— χλμ/ώ';
 
   @override
   String vehicleSpeed(int speed) {
@@ -2125,11 +2120,11 @@ class AppLocalizationsEl extends AppLocalizations {
       'Η χρονογραμμή βάζει όλες τις διαδρομές σε έναν άξονα ώρας. Αλλάζει και με το κουμπί πάνω από τις διαδρομές.';
 
   @override
-  String get settingsLiveCard => 'Live κάρτα στις νέες ειδοποιήσεις';
+  String get settingsLiveCard => 'Live στην οθόνη κλειδώματος';
 
   @override
   String get settingsLiveCardBody =>
-      'Η πορεία του λεωφορείου στην οθόνη κλειδώματος. Αλλάζει και σε κάθε ειδοποίηση.';
+      'Για νέες ειδοποιήσεις και διαδρομές. Η επιλογή αλλάζει και κάθε φορά χωριστά.';
 
   @override
   String get settingsLastBus =>
@@ -3124,10 +3119,6 @@ class AppLocalizationsEl extends AppLocalizations {
   String get plannerTapBar => 'Πάτα μια μπάρα για να διαλέξεις.';
 
   @override
-  String get plannerLaterPassed =>
-      'Η ώρα που διάλεξες έχει περάσει για σήμερα — οι προγραμματισμένες διαδρομές δείχνουν μόνο το σημερινό πρόγραμμα.';
-
-  @override
   String plannerGoAt(String clock) {
     return 'Φύγε $clock';
   }
@@ -3611,4 +3602,8 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get tripPreviewBack => 'Προεπισκόπηση · Επιστροφή στο τρέχον';
+
+  @override
+  String get plannerLaterPassed =>
+      'Η ώρα πέρασε. Διάλεξε μια επόμενη ώρα για σήμερα.';
 }

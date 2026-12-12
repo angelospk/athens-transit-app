@@ -167,7 +167,7 @@ void main() {
     expect(inS, inInclusiveRange(1100 - 60 - 300 - 2, 1100 - 300 + 2));
     expect(got.single.$2, 'L1 → Τελος L1 · από το πρόγραμμα');
     expect(got.single.$3, startsWith('Σταση B: προγραμματισμένο πέρασμα σε ~5′ ('));
-    expect(got.single.$3, endsWith('— χωρίς GPS'));
+    expect(got.single.$3, endsWith('· χωρίς GPS'));
     expect(find.textContaining('Θα σε ειδοποιήσουμε στις'), findsOneWidget);
   });
 

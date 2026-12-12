@@ -1820,10 +1820,28 @@ abstract class AppLocalizations {
   /// **'Live στην οθόνη κλειδώματος'**
   String get alertLiveLockScreen;
 
+  /// No description provided for @alertNotificationOnly.
+  ///
+  /// In el, this message translates to:
+  /// **'Μόνο ειδοποίηση'**
+  String get alertNotificationOnly;
+
+  /// No description provided for @alertViewMap.
+  ///
+  /// In el, this message translates to:
+  /// **'Δες στον χάρτη'**
+  String get alertViewMap;
+
+  /// No description provided for @rulePickLine.
+  ///
+  /// In el, this message translates to:
+  /// **'Διάλεξε γραμμή'**
+  String get rulePickLine;
+
   /// No description provided for @alertLiveLockScreenSub.
   ///
   /// In el, this message translates to:
-  /// **'Δείχνει την πορεία ως τη στάση σου'**
+  /// **'Βλέπεις την πορεία ως τη στάση σου'**
   String get alertLiveLockScreenSub;
 
   /// Alert sheet switch: alert for every bus that comes while the alert is on, not only the first
@@ -2081,7 +2099,7 @@ abstract class AppLocalizations {
   /// No description provided for @rulesStoppedFromCard.
   ///
   /// In el, this message translates to:
-  /// **'Σταμάτησε από την κάρτα live'**
+  /// **'Η παρακολούθηση σταμάτησε'**
   String get rulesStoppedFromCard;
 
   /// No description provided for @rulesUntil.
@@ -2590,7 +2608,7 @@ abstract class AppLocalizations {
   /// No description provided for @stopPlannedNoteBody.
   ///
   /// In el, this message translates to:
-  /// **'{stop}: προγραμματισμένο πέρασμα σε ~{min}′ ({time}) — χωρίς GPS'**
+  /// **'{stop}: προγραμματισμένο πέρασμα σε ~{min}′ ({time}) · χωρίς GPS'**
   String stopPlannedNoteBody(String stop, int min, String time);
 
   /// No description provided for @stopPlannedNoteSet.
@@ -2683,12 +2701,6 @@ abstract class AppLocalizations {
   /// **'Πότε να φύγω'**
   String get vehicleLeaveShort;
 
-  /// Bus card (UX v2 1A): folded part with the run, the delay, the vehicle number, the line speeds
-  ///
-  /// In el, this message translates to:
-  /// **'Δρομολόγιο και όχημα'**
-  String get vehicleRunAndBus;
-
   /// Bus card: the bus marker above the next stops, with the last stop it passed
   ///
   /// In el, this message translates to:
@@ -2718,24 +2730,6 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'{n, plural, =1{1 στάση} other{{n} στάσεις}} · {clock}'**
   String vehicleStopsAt(int n, String clock);
-
-  /// No description provided for @vehicleMore.
-  ///
-  /// In el, this message translates to:
-  /// **'Περισσότερα'**
-  String get vehicleMore;
-
-  /// A link on the bus card to the line card.
-  ///
-  /// In el, this message translates to:
-  /// **'Η γραμμή {line}'**
-  String vehicleLineLink(String line);
-
-  /// No description provided for @vehicleNoSpeed.
-  ///
-  /// In el, this message translates to:
-  /// **'— χλμ/ώ'**
-  String get vehicleNoSpeed;
 
   /// No description provided for @vehicleSpeed.
   ///
@@ -3424,13 +3418,13 @@ abstract class AppLocalizations {
   /// No description provided for @settingsLiveCard.
   ///
   /// In el, this message translates to:
-  /// **'Live κάρτα στις νέες ειδοποιήσεις'**
+  /// **'Live στην οθόνη κλειδώματος'**
   String get settingsLiveCard;
 
   /// No description provided for @settingsLiveCardBody.
   ///
   /// In el, this message translates to:
-  /// **'Η πορεία του λεωφορείου στην οθόνη κλειδώματος. Αλλάζει και σε κάθε ειδοποίηση.'**
+  /// **'Για νέες ειδοποιήσεις και διαδρομές. Η επιλογή αλλάζει και κάθε φορά χωριστά.'**
   String get settingsLiveCardBody;
 
   /// No description provided for @settingsLastBus.
@@ -4921,12 +4915,6 @@ abstract class AppLocalizations {
   /// **'Πάτα μια μπάρα για να διαλέξεις.'**
   String get plannerTapBar;
 
-  /// Planner: shown when the user picks a 'Leave at' time that already passed on today's Athens service day
-  ///
-  /// In el, this message translates to:
-  /// **'Η ώρα που διάλεξες έχει περάσει για σήμερα — οι προγραμματισμένες διαδρομές δείχνουν μόνο το σημερινό πρόγραμμα.'**
-  String get plannerLaterPassed;
-
   /// No description provided for @plannerGoAt.
   ///
   /// In el, this message translates to:
@@ -5646,6 +5634,12 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Προεπισκόπηση · Επιστροφή στο τρέχον'**
   String get tripPreviewBack;
+
+  /// Planner: shown when the user picks a 'Leave at' time that already passed on today's Athens service day
+  ///
+  /// In el, this message translates to:
+  /// **'Η ώρα πέρασε. Διάλεξε μια επόμενη ώρα για σήμερα.'**
+  String get plannerLaterPassed;
 }
 
 class _AppLocalizationsDelegate

@@ -211,9 +211,9 @@ class _RuleEditScreenState extends State<RuleEditScreen> {
               Text(s.ruleEditTellMe),
               w(_Word.when, whenWord),
               Text(s.ruleEditForThe),
-              w(_Word.line, line ?? '—'),
+              w(_Word.line, line ?? s.rulePickLine),
               Text(s.ruleEditAt),
-              w(_Word.stop, titleCase(fav?.name ?? '—')),
+              w(_Word.stop, fav == null ? s.addStopPickStop : titleCase(fav!.name)),
             ]),
           ),
         AnimatedSize(

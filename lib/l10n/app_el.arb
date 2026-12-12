@@ -1029,7 +1029,10 @@
     "description": "A segmented button."
   },
   "alertLiveLockScreen": "Live στην οθόνη κλειδώματος",
-  "alertLiveLockScreenSub": "Δείχνει την πορεία ως τη στάση σου",
+  "alertNotificationOnly": "Μόνο ειδοποίηση",
+  "alertViewMap": "Δες στον χάρτη",
+  "rulePickLine": "Διάλεξε γραμμή",
+  "alertLiveLockScreenSub": "Βλέπεις την πορεία ως τη στάση σου",
   "alertEveryBus": "Για κάθε λεωφορείο",
   "@alertEveryBus": {
     "description": "Alert sheet switch: alert for every bus that comes while the alert is on, not only the first"
@@ -1213,7 +1216,7 @@
       }
     }
   },
-  "rulesStoppedFromCard": "Σταμάτησε από την κάρτα live",
+  "rulesStoppedFromCard": "Η παρακολούθηση σταμάτησε",
   "rulesUntil": "ως {time}",
   "@rulesUntil": {
     "placeholders": {
@@ -1548,7 +1551,7 @@
       }
     }
   },
-  "stopPlannedNoteBody": "{stop}: προγραμματισμένο πέρασμα σε ~{min}′ ({time}) — χωρίς GPS",
+  "stopPlannedNoteBody": "{stop}: προγραμματισμένο πέρασμα σε ~{min}′ ({time}) · χωρίς GPS",
   "@stopPlannedNoteBody": {
     "placeholders": {
       "stop": {
@@ -1650,10 +1653,6 @@
   "@vehicleLeaveShort": {
     "description": "Bus card (UX v2 1A): button, alert when to leave for your stop"
   },
-  "vehicleRunAndBus": "Δρομολόγιο και όχημα",
-  "@vehicleRunAndBus": {
-    "description": "Bus card (UX v2 1A): folded part with the run, the delay, the vehicle number, the line speeds"
-  },
   "vehicleHereNow": "εδώ τώρα · πέρασε {stop}",
   "@vehicleHereNow": {
     "description": "Bus card: the bus marker above the next stops, with the last stop it passed",
@@ -1686,17 +1685,6 @@
       }
     }
   },
-  "vehicleMore": "Περισσότερα",
-  "vehicleLineLink": "Η γραμμή {line}",
-  "@vehicleLineLink": {
-    "description": "A link on the bus card to the line card.",
-    "placeholders": {
-      "line": {
-        "type": "String"
-      }
-    }
-  },
-  "vehicleNoSpeed": "— χλμ/ώ",
   "vehicleSpeed": "{speed} χλμ/ώ",
   "@vehicleSpeed": {
     "placeholders": {
@@ -2052,8 +2040,8 @@
   },
   "settingsPlanViewNote": "Η χρονογραμμή βάζει όλες τις διαδρομές σε έναν άξονα ώρας. Αλλάζει και με το κουμπί πάνω από τις διαδρομές.",
   "@settingsPlanViewNote": {},
-  "settingsLiveCard": "Live κάρτα στις νέες ειδοποιήσεις",
-  "settingsLiveCardBody": "Η πορεία του λεωφορείου στην οθόνη κλειδώματος. Αλλάζει και σε κάθε ειδοποίηση.",
+  "settingsLiveCard": "Live στην οθόνη κλειδώματος",
+  "settingsLiveCardBody": "Για νέες ειδοποιήσεις και διαδρομές. Η επιλογή αλλάζει και κάθε φορά χωριστά.",
   "settingsLastBus": "Παρασκευή και Σάββατο βράδυ: το τελευταίο για το σπίτι",
   "settingsLastBusBody": "Στις 21:00 μια ειδοποίηση με το τελευταίο λεωφορείο της στάσης «Σπίτι»",
   "settingsMapHelp": "Πώς διαβάζεται ο χάρτης",
@@ -3293,10 +3281,6 @@
   },
   "plannerTapBar": "Πάτα μια μπάρα για να διαλέξεις.",
   "@plannerTapBar": {},
-  "plannerLaterPassed": "Η ώρα που διάλεξες έχει περάσει για σήμερα — το πρόγραμμα δείχνει μόνο τις σημερινές αναχωρήσεις.",
-  "@plannerLaterPassed": {
-    "description": "Planner, «Αργότερα» set to a time already gone today: why no timed trips show."
-  },
   "plannerGoAt": "Φύγε {clock}",
   "@plannerGoAt": {
     "placeholders": {
@@ -4053,7 +4037,7 @@
   "@tripPreviewBack": {
     "description": "Trip focus: the card shows another step than the current one; a tap goes back to the current step"
   },
-  "plannerLaterPassed": "Η ώρα που διάλεξες έχει περάσει για σήμερα — οι προγραμματισμένες διαδρομές δείχνουν μόνο το σημερινό πρόγραμμα.",
+  "plannerLaterPassed": "Η ώρα πέρασε. Διάλεξε μια επόμενη ώρα για σήμερα.",
   "@plannerLaterPassed": {
     "description": "Planner: shown when the user picks a 'Leave at' time that already passed on today's Athens service day"
   }
