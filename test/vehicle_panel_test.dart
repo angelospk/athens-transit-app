@@ -56,13 +56,11 @@ void main() {
     await t.pump(const Duration(seconds: 15)); // the retry timer, in fake time
     await settle(t, () => shown(find.text('Πότε να φύγω')));
     expect(find.textContaining('χωρίς σύνδεση'), findsNothing);
-    // UX v2 1A: two buttons while you wait; the run and the vehicle folded, the number in them.
+    // UX v2 1A: two buttons while you wait; the number is visible without expanding a section.
     expect(find.text('Είμαι μέσα'), findsOneWidget);
     expect(find.text('Πότε να φύγω'), findsOneWidget);
     expect(find.text('Κλείδωσε στο λεωφορείο'), findsNothing);
-    expect(find.text('όχημα 44548'), findsNothing);
-    await t.tap(find.text('Δρομολόγιο και όχημα'));
-    await t.pumpAndSettle();
+    expect(find.byType(ExpansionTile), findsNothing);
     expect(find.text('όχημα 44548'), findsOneWidget);
   });
 
@@ -110,7 +108,7 @@ void main() {
     expect(find.byTooltip('Βγάλε από τις γραμμές μου'), findsOneWidget);
   });
 
-  // UX v2 1A: the stops first, then the line's day, the run and the vehicle folded, the buttons last.
+  // UX v2 1A: the stops first, then the line's day, the run and vehicle, the buttons last.
   testWidgets('the bus card puts its next stops first and its buttons last', (t) async {
     t.view.physicalSize = const Size(1080, 2400); // a phone's height: the whole card is built
     t.view.devicePixelRatio = 2.75;
@@ -118,10 +116,10 @@ void main() {
     await _pump(t, bus: '44537'); // mid-route: more than five stops ahead
     final fix = find.textContaining('θέση πριν');
     final here = find.textContaining('εδώ τώρα');
-    final fold = find.text('Δρομολόγιο και όχημα');
+    final vehicle = find.text('όχημα 44537');
     expect(fix, findsOneWidget);
     expect(here, findsOneWidget);
-    expect(fold, findsOneWidget);
+    expect(vehicle, findsOneWidget);
     // Five stops with their minutes, then a link to the rest.
     final more = find.textContaining('Όλες οι επόμενες (');
     expect(more, findsOneWidget);
@@ -131,19 +129,26 @@ void main() {
     expect(y(fix), lessThan(y(here)));
     expect(y(here), lessThan(y(rows.first)));
     expect(y(rows.last), lessThan(y(more)));
-    expect(y(more), lessThan(y(fold)));
-    expect(y(fold), lessThan(y(find.text('Είμαι μέσα'))));
+    expect(y(more), lessThan(y(vehicle)));
+    expect(y(vehicle), lessThan(y(find.text('Είμαι μέσα'))));
     // The old big number and «Περισσότερα» are gone.
     expect(find.text('Περισσότερα'), findsNothing);
     expect(find.textContaining('στην επόμενη στάση'), findsNothing);
-    // Open: the run, the vehicle, the line's speeds and the line card.
-    await t.tap(fold);
-    await t.pumpAndSettle();
-    expect(find.text('όχημα 44537'), findsOneWidget);
-    expect(find.text('Η γραμμή 040'), findsOneWidget);
+    expect(find.text('ταχύτητες γραμμής'), findsOneWidget);
+    expect(y(find.byType(LineButton)), lessThan(y(fix)));
     await t.tap(more);
     await t.pump();
     expect(rows.evaluate().length, greaterThan(5));
+  });
+
+  testWidgets('the header opens the line in the direction of this vehicle', (t) async {
+    await _pump(t);
+    addTearDown(() => mapSel.value = null);
+    await t.tap(find.descendant(of: find.byType(LineButton), matching: find.text('040')));
+    await t.pump();
+    final selected = mapSel.value as LineSel;
+    expect(selected.line, '040');
+    expect(selected.variants, {'5512'});
   });
 
   // #58: a row of the stop card shows the minutes big, no stops-away or delay line. The next buses of the same

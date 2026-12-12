@@ -1,6 +1,6 @@
 // Screen 12 · Λεωφορείο (UX v2 1A): one bus. Under the header one line on the bus (GPS age, speed against
 // the usual, its live level); then its next stops with minutes and clock, your stop marked; the line's day
-// (the quality pill); its run and vehicle folded; last, by the thumb, «Είμαι μέσα» and «Πότε να φύγω».
+// (the quality pill); the run and vehicle number; last, by the thumb, «Είμαι μέσα» and «Πότε να φύγω».
 // On board (GPS, `onBus`, or a stop set): where you get off and «Άλλαξε στάση». The content of the map's
 // sheet; the map draws the bus's route.
 
@@ -130,7 +130,7 @@ class _VehiclePanelState extends State<VehiclePanel> {
         if (s == null || v == null) {
           return ListView(controller: widget.scroll, padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
             const SheetHandle(),
-            Row(children: [const BackSel(), LineBadge(widget.line), const Spacer(), const CloseSel()]),
+            Row(children: [const BackSel(), LineButton(widget.line, stop: widget.stop), const Spacer(), const CloseSel()]),
             if (error == null && (l == null || s == null))
               const Padding(padding: EdgeInsets.symmetric(vertical: 24), child: Center(child: CircularProgressIndicator()))
             else ...[
@@ -208,7 +208,6 @@ class _VehiclePanelState extends State<VehiclePanel> {
     final offline = d.live.isOffline || !d.api.net.value;
     final shownTo = allStops ? stops.length : min(stops.length, from + _firstStops);
     final passed = from > 0 && from <= stops.length ? titleCase(s.stops[stops[from - 1]]?.name ?? stops[from - 1]) : null;
-    final runShort = [if (run != null) v.tripGuess ? '~$run' : run, if (d.store.city.code == null) '#${v.id}'].join(' · ');
     return ListView(controller: widget.scroll, padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
       const SheetHandle(),
       // Back, the star and close on top; under them the line and where it goes, the whole width, so a long
@@ -232,7 +231,7 @@ class _VehiclePanelState extends State<VehiclePanel> {
         const CloseSel(),
       ]),
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Padding(padding: const EdgeInsets.only(top: 3), child: LineBadge(widget.line)),
+        LineButton(widget.line, variants: variants, stop: widget.stop),
         const SizedBox(width: 12),
         // Where it goes, short ("→ Σύνταγμα"); the brackets of the headsign on their own line.
         Expanded(
@@ -293,55 +292,17 @@ class _VehiclePanelState extends State<VehiclePanel> {
       const SizedBox(height: 8),
       // The line's day (the line card's pill; a tap opens its week).
       QualityPill(line: widget.line, headsign: variant?.headsign),
-      // The run and the vehicle, folded: one tap for the run, how late, the number, the line's speeds and card.
-      Theme(
-        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-        child: ExpansionTile(
-          tilePadding: EdgeInsets.zero,
-          childrenPadding: const EdgeInsets.only(bottom: 8),
-          expandedAlignment: Alignment.centerLeft,
-          expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
-          controlAffinity: ListTileControlAffinity.leading,
-          title: Row(children: [
-            Expanded(child: Text(tx.vehicleRunAndBus, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: t.ink))),
-            if (runShort.isNotEmpty) Text(runShort, style: TextStyle(fontSize: 13, color: t.muted, fontFeatures: const [FontFeature.tabularFigures()])),
-          ]),
-          children: [
-            Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 6, runSpacing: 2, children: [
-              for (final (i, w) in [
-                if (run != null) Text(v.tripGuess ? tx.vehicleTripGuess(run) : tx.vehicleTrip(run), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: t.ink)),
-                // How late, when the line above said the level instead.
-                if (delay != null && ph != null && ph.level.live)
-                  Text(delayWords(delay), style: TextStyle(fontSize: 14, color: delay >= 90 ? t.late : t.onTime)),
-                // A citybus.gr vehicle id is a trip slot, not a bus number: its run says it.
-                if (d.store.city.code == null) Text(tx.vehicleId(v.id), style: muted),
-                InkWell(
-                  borderRadius: BorderRadius.circular(8),
-                  onTap: () => showLineSpeed(context, line: widget.line, vehicle: v),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Text(tx.vehicleLineSpeeds, style: TextStyle(fontSize: 13.5, color: t.ink, decoration: TextDecoration.underline, decorationColor: t.muted)),
-                      Icon(Icons.chevron_right, size: 16, color: t.muted),
-                    ]),
-                  ),
-                ),
-              ].indexed) ...[
-                if (i > 0) Text('·', style: muted),
-                w,
-              ],
-            ]),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4)),
-                onPressed: () => mapSel.value = LineSel(widget.line, variants: variants, stop: widget.stop),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [Text(tx.vehicleLineLink(widget.line)), const Icon(Icons.chevron_right, size: 18)]),
-              ),
-            ),
-          ],
+      Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 12, children: [
+        if (run != null) Text(v.tripGuess ? tx.vehicleTripGuess(run) : tx.vehicleTrip(run), style: muted),
+        // A citybus.gr id identifies a trip slot, not a vehicle.
+        if (d.store.city.code == null) Text(tx.vehicleId(v.id), style: muted),
+        if (delay != null && ph != null && ph.level.live)
+          Text(delayWords(delay), style: TextStyle(fontSize: 14, color: delay >= 90 ? t.late : t.onTime)),
+        TextButton(
+          onPressed: () => showLineSpeed(context, line: widget.line, vehicle: v),
+          child: Text(tx.vehicleLineSpeeds),
         ),
-      ),
+      ]),
       const SizedBox(height: 12),
       // The buttons last, by the thumb. Waiting: «Είμαι μέσα» (where you get off) beside «Πότε να φύγω» (stop
       // alerts are Athens only: elsewhere it is not there). On board (GPS or a stop set): where you get off.

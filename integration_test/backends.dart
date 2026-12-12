@@ -7,16 +7,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'fixtures.g.dart';
 import 'harness.dart';
 
-// Athens with line 040: its static file (test/fixtures) and one bus on it, seen [ageS] seconds ago.
+// Athens with line 040: its static file (test/fixtures) and its buses on the line and map, seen [ageS] seconds ago.
 FakeNet athens({int ageS = 20}) => FakeNet()
   ..on(r'/static/v1/lines\.json$', (_) => json(jsonDecode(fixtures['lines']!)))
   ..on(r'/static/v1/lines/040\.json$', (_) => json(jsonDecode(fixtures['lines-040']!)))
-  ..on(r'transit\.haroldpoi\.dev/v1/lines/040$', (_) {
+  ..on(r'transit\.haroldpoi\.dev/v1/(?:lines/040|vehicles/tiles/\d+/\d+/\d+)$', (_) {
     final j = jsonDecode(fixtures['line-040']!) as Map<String, dynamic>;
     final now = nowS();
     j['updated_at'] = now;
     j['next_update_at'] = now + 30;
     for (final v in j['vehicles'] as List) {
+      v['line'] = '040';
       v['position_at'] = now - ageS;
     }
     return json(j);
@@ -24,7 +25,7 @@ FakeNet athens({int ageS = 20}) => FakeNet()
 
 Future<void> openLine(WidgetTester t, String q) async {
   await beat(t);
-  await t.tap(find.text('Στάση, γραμμή ή μέρος'));
+  await t.tap(find.byType(TextField).first);
   await t.pump(const Duration(milliseconds: 500));
   await beat(t);
   await t.enterText(find.byType(TextField).first, q);
@@ -41,7 +42,9 @@ Future<Finder> busRow(WidgetTester t, String id) async {
   await t.pump();
   await t.scrollUntilVisible(find.text('Στάσεις και λεωφορεία τώρα'), 120, scrollable: sheet);
   await t.scrollUntilVisible(row, 120, scrollable: sheet);
-  await beat(t);
+  // scrollUntilVisible can leave the bus underneath the line's pinned direction buttons.
+  await Scrollable.ensureVisible(t.element(row), alignment: .75);
+  await waitFor(t, row.hitTestable());
   return row;
 }
 
