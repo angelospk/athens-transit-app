@@ -171,7 +171,7 @@ class PushAlerts {
   Future<PushStatus?> statusAfterSync(String ruleId, {Duration max = const Duration(seconds: 4)}) async {
     var late = false;
     await _queue.timeout(max, onTimeout: () => late = true);
-    return late ? PushStatus.pending : statusOf(ruleId);
+    return late ? statusOf(ruleId) ?? PushStatus.pending : statusOf(ruleId);
   }
 
   /// The stop alerts the server should watch now: a stop alert (not a ride) that is on, not paused, not
@@ -207,6 +207,9 @@ class PushAlerts {
     final nowS = now.millisecondsSinceEpoch ~/ 1000;
     final recs = _load();
     final want = {for (final r in rules) if (wanted(r, nowS, stopped: stopped)) r.id: r};
+    for (final id in want.keys) {
+      _status.putIfAbsent(id, () => PushStatus.pending); // a new rule is pending until the server answers, also if a step below throws
+    }
     for (final id in recs.keys.where((k) => !want.containsKey(k)).toList()) {
       final rec = recs[id]!;
       if (await _delete(rec.id) || rec.expired(nowS)) recs.remove(id);

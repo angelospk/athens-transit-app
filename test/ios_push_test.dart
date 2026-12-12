@@ -324,6 +324,22 @@ void main() {
   });
 
   group('registration status the UI reads (iOS alert feedback)', () {
+    test('a rule the slow sync already settled keeps its result when another rule stalls', () async {
+      final gate = Completer<void>();
+      var n = 0;
+      final slow = PushAlerts(prefs: prefs, device: device, index: (_) async => ix, url: 'https://push.test/',
+          client: MockClient((req) async {
+        if (++n == 2) await gate.future; // the second rule's POST hangs
+        return http.Response(jsonEncode({'id': 'r$n', 'until': nowS + 5400}), 201);
+      }));
+      unawaited(slow.sync([stopRule('a'), stopRule('b')], now: now));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(await slow.statusAfterSync('a', max: const Duration(milliseconds: 50)), PushStatus.registered);
+      expect(await slow.statusAfterSync('b', max: const Duration(milliseconds: 50)), PushStatus.pending);
+      gate.complete();
+      await slow.idle;
+    });
+
     test('a slow server: statusAfterSync gives up after its limit and says pending (the sheet never hangs)', () async {
       final gate = Completer<void>();
       final slow = PushAlerts(prefs: prefs, device: device, index: (_) async => ix, url: 'https://push.test/',

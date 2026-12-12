@@ -189,7 +189,19 @@ class _AlertSheetState extends State<AlertSheet> {
     );
   }
 
+  bool _saving = false; // one rule per tap: the wait for the push server must not let a second tap add another
+
   Future<void> _create({required bool weekly}) async {
+    if (_saving) return;
+    _saving = true;
+    try {
+      await _save(weekly: weekly);
+    } finally {
+      _saving = false;
+    }
+  }
+
+  Future<void> _save({required bool weekly}) async {
     final d = Deps.of(context);
     final ok = await AlertService.ensurePermissions(context, weekly: weekly);
     final exact = !weekly || await AlertService.exactAllowed();
