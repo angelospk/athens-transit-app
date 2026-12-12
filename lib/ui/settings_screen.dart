@@ -1,5 +1,6 @@
-// «Ρυθμίσεις» in the menu: theme, walking time to the home stop, live cards, how the map reads, and
-// «Διαγραφή όλων των δεδομένων».
+// «Ρυθμίσεις» in the menu, in five groups (#27): Εμφάνιση και γλώσσα (theme, language), Μετακινήσεις (walk to
+// the home stop, how the planner shows its trips), Χάρτης (the map without network, how it reads), Ειδοποιήσεις
+// (live cards, the last-bus nudge; gone in a city without stop alerts) and Δεδομένα («Διαγραφή όλων»).
 
 import 'package:flutter/material.dart';
 
@@ -23,137 +24,236 @@ class SettingsScreen extends StatelessWidget {
     final store = Deps.of(context).store;
     final t = context.tones;
     final l = context.l10n;
+    final error = Theme.of(context).colorScheme.error;
+    Widget sub(String s) => Text(s, style: Ds.meta.copyWith(color: t.muted));
     return ListenableBuilder(
       listenable: store,
       builder: (context, _) => SafeArea(
-        child: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 24), children: [
-          Text(l.settingsTheme, style: const TextStyle(fontWeight: FontWeight.w600)),
-          const SizedBox(height: 8),
-          SizedBox(
-            width: double.infinity,
-            child: SegmentedButton<ThemeMode>(
-              segments: [
-                ButtonSegment(value: ThemeMode.system, label: Text(l.settingsThemeSystem)),
-                ButtonSegment(value: ThemeMode.light, label: Text(l.settingsThemeLight)),
-                ButtonSegment(value: ThemeMode.dark, label: Text(l.settingsThemeDark)),
-              ],
-              selected: {store.theme},
-              onSelectionChanged: (s) => store.setTheme(s.first),
-            ),
-          ),
-          const SizedBox(height: 20),
-          // The app's language: the device's, or one chosen here (also the globe on the welcome).
-          Row(children: [
-            const Icon(Icons.language, size: 20),
-            const SizedBox(width: 8),
-            Text(l.settingsLanguage, style: const TextStyle(fontWeight: FontWeight.w600)),
-          ]),
-          const SizedBox(height: 8),
-          SizedBox(
-            width: double.infinity,
-            child: SegmentedButton<String>(
-              key: const ValueKey('settingsLanguage'),
-              showSelectedIcon: false,
-              segments: [
-                ButtonSegment(value: '', label: Text(l.settingsLanguageSystem)),
-                ButtonSegment(value: 'el', label: Text(l.languageGreek)),
-                ButtonSegment(value: 'en', label: Text(l.languageEnglish)),
-              ],
-              selected: {store.localeCode ?? ''},
-              onSelectionChanged: (s) => store.setLocaleCode(s.first.isEmpty ? null : s.first),
-            ),
-          ),
-          const SizedBox(height: 20),
-          Row(children: [
-            Expanded(child: Text(l.settingsWalk, style: const TextStyle(fontWeight: FontWeight.w600))),
-            IconButton(tooltip: l.commonLess, onPressed: () => store.setWalkMin(store.walkMin - 1), icon: const Icon(Icons.remove)),
-            Text(l.minutesShort(store.walkMin), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-            IconButton(tooltip: l.commonMore, onPressed: () => store.setWalkMin(store.walkMin + 1), icon: const Icon(Icons.add)),
-          ]),
-          Text(l.settingsWalkNote, style: TextStyle(fontSize: 13, color: t.muted)),
-          const SizedBox(height: 20),
-          // UX v2 7A/7C: the planner's timed trips as rows or on one time axis.
-          Text(l.settingsPlanView, style: const TextStyle(fontWeight: FontWeight.w600)),
-          const SizedBox(height: 8),
-          SizedBox(
-            width: double.infinity,
-            child: SegmentedButton<bool>(
-              segments: [
-                ButtonSegment(value: false, icon: const Icon(Icons.view_agenda_outlined), label: Text(l.plannerAsList)),
-                ButtonSegment(value: true, icon: const Icon(Icons.view_timeline_outlined), label: Text(l.plannerAsTimeline)),
-              ],
-              selected: {store.planTimeline},
-              onSelectionChanged: (s) => store.setPlanTimeline(s.first),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(l.settingsPlanViewNote, style: TextStyle(fontSize: 13, color: t.muted)),
-          const SizedBox(height: 12),
-          // #59: the city's map on the phone; its size, or when it comes.
-          ValueListenableBuilder<int>(
-            valueListenable: offlineMapChanged,
-            builder: (context, _, _) => FutureBuilder<int?>(
-              future: offlineMapBytes(store.city),
-              builder: (context, size) => SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                secondary: const Icon(Icons.map_outlined),
-                title: Text(l.settingsOfflineMap),
-                subtitle: store.offlineMap
-                    ? Text(size.data == null ? l.settingsOfflineMapWait : l.settingsOfflineMapSize((size.data! / 1e6).round()))
-                    : null,
-                value: store.offlineMap,
-                onChanged: (v) {
-                  store.setOfflineMap(v);
-                  syncOfflineMap(store.city, enabled: v); // off: deleted now; on: downloads if on Wi-Fi
-                },
+        child: ListView(padding: const EdgeInsets.fromLTRB(Ds.gutter, 8, Ds.gutter, 24), children: [
+          ..._group(t, l.settingsGroupLook, const ValueKey('settingsGroupLook'), first: true, [
+            _SideBySide(
+              title: l.settingsTheme,
+              control: _segments<ThemeMode>(
+                t,
+                key: const ValueKey('settingsTheme'),
+                items: [(ThemeMode.system, l.settingsThemeSystem), (ThemeMode.light, l.settingsThemeLight), (ThemeMode.dark, l.settingsThemeDark)],
+                selected: store.theme,
+                onChanged: store.setTheme,
               ),
             ),
-          ),
+            // The app's language: the device's, or one chosen here (also the globe on the welcome).
+            _SideBySide(
+              title: l.settingsLanguage,
+              control: _segments<String>(
+                t,
+                key: const ValueKey('settingsLanguage'),
+                items: [('', l.settingsLanguageSystem), ('el', l.languageGreek), ('en', l.languageEnglish)],
+                selected: store.localeCode ?? '',
+                onChanged: (v) => store.setLocaleCode(v.isEmpty ? null : v),
+              ),
+            ),
+          ]),
+          ..._group(t, l.settingsGroupTrips, const ValueKey('settingsGroupTrips'), [
+            Padding(
+              key: const ValueKey('settingsWalk'),
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Row(children: [
+                Expanded(child: _texts(t, l.settingsWalk, l.settingsWalkNote)),
+                IconButton(tooltip: l.commonLess, color: t.accent, onPressed: () => store.setWalkMin(store.walkMin - 1), icon: const Icon(Icons.remove)),
+                SizedBox(
+                  width: 30,
+                  child: Text(l.minutesShort(store.walkMin), textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, fontFeatures: Ds.tabular)),
+                ),
+                IconButton(tooltip: l.commonMore, color: t.accent, onPressed: () => store.setWalkMin(store.walkMin + 1), icon: const Icon(Icons.add)),
+              ]),
+            ),
+            // UX v2 7A/7C: the planner's timed trips as rows or on one time axis. Under its note, full width.
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                _texts(t, l.settingsPlanView, l.settingsPlanViewNote),
+                const SizedBox(height: 10),
+                _segments<bool>(
+                  t,
+                  key: const ValueKey('settingsPlanView'),
+                  items: [(false, l.plannerAsList), (true, l.plannerAsTimeline)],
+                  selected: store.planTimeline,
+                  onChanged: store.setPlanTimeline,
+                ),
+              ]),
+            ),
+          ]),
+          ..._group(t, l.settingsGroupMap, const ValueKey('settingsGroupMap'), [
+            // #59: the city's map on the phone; its size, or when it comes.
+            ValueListenableBuilder<int>(
+              valueListenable: offlineMapChanged,
+              builder: (context, _, _) => FutureBuilder<int?>(
+                future: offlineMapBytes(store.city),
+                builder: (context, size) => _switch(
+                  t,
+                  key: const ValueKey('settingsOfflineMap'),
+                  title: l.settingsOfflineMap,
+                  subtitle: store.offlineMap
+                      ? (size.data == null ? l.settingsOfflineMapWait : l.settingsOfflineMapSize((size.data! / 1e6).round()))
+                      : null,
+                  value: store.offlineMap,
+                  onChanged: (v) {
+                    store.setOfflineMap(v);
+                    syncOfflineMap(store.city, enabled: v); // off: deleted now; on: downloads if on Wi-Fi
+                  },
+                ),
+              ),
+            ),
+            ListTile(
+              key: const ValueKey('settingsMapHelp'),
+              contentPadding: EdgeInsets.zero,
+              minVerticalPadding: 12,
+              iconColor: t.muted,
+              title: Text(l.settingsMapHelp, style: Ds.bodyStrong),
+              subtitle: sub(l.settingsMapHelpBody),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => showMapHelp(context),
+            ),
+          ]),
           // Live cards come with stop alerts; the nudge reads the Athens «Σπίτι»: Athens only.
-          if (store.city.alerts)
-            SwitchListTile(
+          ..._group(t, l.settingsGroupAlerts, const ValueKey('settingsGroupAlerts'), [
+            if (store.city.alerts)
+              _switch(
+                t,
+                key: const ValueKey('settingsLiveCard'),
+                title: l.settingsLiveCard,
+                subtitle: l.settingsLiveCardBody,
+                value: store.liveDefault,
+                onChanged: store.setLiveDefault,
+              ),
+            if (store.city == City.athens)
+              _switch(
+                t,
+                key: const ValueKey('settingsLastBus'),
+                title: l.settingsLastBus,
+                subtitle: l.settingsLastBusBody,
+                value: store.lastBusNudge,
+                // The store listener moves the alarm (AlertService.init). On: ask for notifications first.
+                onChanged: (on) async {
+                  if (on && !await AlertService.ensurePermissions(context)) return;
+                  store.setLastBusNudge(on);
+                },
+              ),
+          ]),
+          ..._group(t, l.settingsGroupData, const ValueKey('settingsGroupData'), [
+            ListTile(
+              key: const ValueKey('settingsDeleteAll'),
               contentPadding: EdgeInsets.zero,
-              secondary: const Icon(Icons.lock_clock_outlined),
-              title: Text(l.settingsLiveCard),
-              subtitle: Text(l.settingsLiveCardBody),
-              value: store.liveDefault,
-              onChanged: store.setLiveDefault,
+              minVerticalPadding: 12,
+              iconColor: error,
+              title: Text(l.settingsDeleteAll, style: Ds.bodyStrong.copyWith(color: error)),
+              subtitle: sub(l.settingsDeleteAllBody),
+              trailing: const Icon(Icons.delete_outline),
+              onTap: () => _deleteAll(context),
             ),
-          if (store.city == City.athens)
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              secondary: const Icon(Icons.nightlight_outlined),
-              title: Text(l.settingsLastBus),
-              subtitle: Text(l.settingsLastBusBody),
-              value: store.lastBusNudge,
-              // The store listener moves the alarm (AlertService.init). On: ask for notifications first.
-              onChanged: (on) async {
-                if (on && !await AlertService.ensurePermissions(context)) return;
-                store.setLastBusNudge(on);
-              },
-            ),
-          Divider(color: t.rule),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.help_outline),
-            title: Text(l.settingsMapHelp),
-            subtitle: Text(l.settingsMapHelpBody),
-            onTap: () => showMapHelp(context),
-          ),
-          Divider(color: t.rule),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            iconColor: Theme.of(context).colorScheme.error,
-            textColor: Theme.of(context).colorScheme.error,
-            leading: const Icon(Icons.delete_forever_outlined),
-            title: Text(l.settingsDeleteAll),
-            subtitle: Text(l.settingsDeleteAllBody),
-            onTap: () => _deleteAll(context),
-          ),
+          ]),
         ]),
       ),
     );
   }
+}
+
+// A group: its header, then one card with a rule between the rows. No rows: no group.
+List<Widget> _group(Tones t, String title, Key key, List<Widget> rows, {bool first = false}) => [
+      if (rows.isNotEmpty) ...[
+        Padding(
+          padding: EdgeInsets.fromLTRB(4, first ? 4 : 20, 4, 8),
+          child: Semantics(header: true, child: Text(title, style: Ds.title)),
+        ),
+        Container(
+          key: key,
+          decoration: Ds.card(t),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          // The rows' ink above the card's fill.
+          child: Material(
+            type: MaterialType.transparency,
+            child: Column(children: [
+              for (final (i, row) in rows.indexed) ...[
+                if (i > 0) Divider(height: 1, color: t.rule),
+                row,
+              ],
+            ]),
+          ),
+        ),
+      ],
+    ];
+
+Widget _texts(Tones t, String title, String? note) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(title, style: Ds.bodyStrong),
+      if (note != null) Padding(padding: const EdgeInsets.only(top: 3), child: Text(note, style: Ds.meta.copyWith(color: t.muted))),
+    ]);
+
+Widget _switch(Tones t, {required Key key, required String title, String? subtitle, required bool value, required ValueChanged<bool> onChanged}) =>
+    SwitchListTile(
+      key: key,
+      contentPadding: EdgeInsets.zero,
+      minVerticalPadding: 12,
+      activeTrackColor: t.accent,
+      activeThumbColor: t.onAccent,
+      title: Text(title, style: Ds.bodyStrong),
+      subtitle: subtitle == null ? null : Text(subtitle, style: Ds.meta.copyWith(color: t.muted)),
+      value: value,
+      onChanged: onChanged,
+    );
+
+// A segmented choice on the surface; the chosen one in the accent wash with an accent edge.
+Widget _segments<T>(Tones t, {required Key key, required List<(T, String)> items, required T selected, required ValueChanged<T> onChanged}) =>
+    SegmentedButton<T>(
+      key: key,
+      showSelectedIcon: false,
+      style: ButtonStyle(
+        backgroundColor: WidgetStatePropertyAll(t.surface),
+        foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? t.accent : t.muted),
+        textStyle: const WidgetStatePropertyAll(TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+        padding: const WidgetStatePropertyAll(EdgeInsets.all(2)),
+        side: const WidgetStatePropertyAll(BorderSide.none),
+        shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(Ds.rMd - 2))),
+      ),
+      segments: [
+        for (final (value, label) in items)
+          ButtonSegment(
+            value: value,
+            // The full width of the segment, its own height: the 48 dp touch area around it stays outside the
+            // clipped shape.
+            label: Align(
+              heightFactor: 1,
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
+                decoration: value == selected
+                    ? BoxDecoration(color: t.accentSoft, border: Border.all(color: t.accent), borderRadius: BorderRadius.circular(Ds.rSm))
+                    : null,
+                child: Text(label, maxLines: 1, softWrap: false, textAlign: TextAlign.center),
+              ),
+            ),
+          ),
+      ],
+      selected: {selected},
+      onSelectionChanged: (s) => onChanged(s.first),
+    );
+
+// The title, and the control beside it when both fit; else the control under it.
+class _SideBySide extends StatelessWidget {
+  const _SideBySide({required this.title, required this.control});
+
+  final String title;
+  final Widget control;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: OverflowBar(
+          alignment: MainAxisAlignment.spaceBetween,
+          spacing: 8,
+          overflowSpacing: 10,
+          children: [Text(title, style: Ds.bodyStrong), control],
+        ),
+      );
 }
 
 // Asks first. Then: every saved choice, the rules and their alarms, our notifications and the saved

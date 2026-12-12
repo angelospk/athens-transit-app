@@ -105,7 +105,7 @@ void main() {
     expect(find.text('Παράλειψη'), findsOneWidget);
   });
 
-  testWidgets('«Ρυθμίσεις»: Γλώσσα with the globe; English switches the screen at once', (t) async {
+  testWidgets('«Ρυθμίσεις»: Γλώσσα in «Εμφάνιση και γλώσσα»; English switches the screen at once', (t) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     final store = AppStore(prefs);
@@ -130,13 +130,14 @@ void main() {
     ));
     await t.pump();
     expect(find.text('Γλώσσα'), findsOneWidget);
-    expect(find.byIcon(Icons.language), findsOneWidget);
+    expect(find.text('Εμφάνιση και γλώσσα'), findsOneWidget);
     expect(find.text('Συστήματος'), findsOneWidget);
     await t.tap(find.text('English'));
     await t.pumpAndSettle();
     expect(store.localeCode, 'en');
     expect(find.text('Language'), findsOneWidget);
     expect(find.text('Theme'), findsOneWidget);
+    expect(find.text('Appearance and language'), findsOneWidget);
     await t.tap(find.descendant(of: find.byKey(const ValueKey('settingsLanguage')), matching: find.text('System')));
     await t.pumpAndSettle();
     expect(store.localeCode, isNull);

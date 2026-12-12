@@ -3406,7 +3406,7 @@ abstract class AppLocalizations {
   /// Settings: how the planner shows its trips
   ///
   /// In el, this message translates to:
-  /// **'Διαδρομές'**
+  /// **'Προβολή διαδρομών'**
   String get settingsPlanView;
 
   /// No description provided for @settingsPlanViewNote.
@@ -3430,13 +3430,13 @@ abstract class AppLocalizations {
   /// No description provided for @settingsLastBus.
   ///
   /// In el, this message translates to:
-  /// **'Παρασκευή και Σάββατο βράδυ: το τελευταίο για το σπίτι'**
+  /// **'Τελευταίο λεωφορείο για το σπίτι'**
   String get settingsLastBus;
 
   /// No description provided for @settingsLastBusBody.
   ///
   /// In el, this message translates to:
-  /// **'Στις 21:00 μια ειδοποίηση με το τελευταίο λεωφορείο της στάσης «Σπίτι»'**
+  /// **'Παρασκευή και Σάββατο στις 21:00 θα λαμβάνεις ειδοποίηση για το τελευταίο λεωφορείο της στάσης «Σπίτι».'**
   String get settingsLastBusBody;
 
   /// No description provided for @settingsMapHelp.
@@ -5562,6 +5562,36 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Συστήματος'**
   String get settingsLanguageSystem;
+
+  /// No description provided for @settingsGroupLook.
+  ///
+  /// In el, this message translates to:
+  /// **'Εμφάνιση και γλώσσα'**
+  String get settingsGroupLook;
+
+  /// No description provided for @settingsGroupTrips.
+  ///
+  /// In el, this message translates to:
+  /// **'Μετακινήσεις'**
+  String get settingsGroupTrips;
+
+  /// No description provided for @settingsGroupMap.
+  ///
+  /// In el, this message translates to:
+  /// **'Χάρτης'**
+  String get settingsGroupMap;
+
+  /// No description provided for @settingsGroupAlerts.
+  ///
+  /// In el, this message translates to:
+  /// **'Ειδοποιήσεις'**
+  String get settingsGroupAlerts;
+
+  /// No description provided for @settingsGroupData.
+  ///
+  /// In el, this message translates to:
+  /// **'Δεδομένα'**
+  String get settingsGroupData;
 
   /// No description provided for @languageGreek.
   ///

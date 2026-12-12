@@ -2113,7 +2113,7 @@ class AppLocalizationsEl extends AppLocalizations {
   String get settingsWalkNote => 'Για τον κανόνα «πότε να φύγω».';
 
   @override
-  String get settingsPlanView => 'Διαδρομές';
+  String get settingsPlanView => 'Προβολή διαδρομών';
 
   @override
   String get settingsPlanViewNote =>
@@ -2127,12 +2127,11 @@ class AppLocalizationsEl extends AppLocalizations {
       'Για νέες ειδοποιήσεις και διαδρομές. Η επιλογή αλλάζει και κάθε φορά χωριστά.';
 
   @override
-  String get settingsLastBus =>
-      'Παρασκευή και Σάββατο βράδυ: το τελευταίο για το σπίτι';
+  String get settingsLastBus => 'Τελευταίο λεωφορείο για το σπίτι';
 
   @override
   String get settingsLastBusBody =>
-      'Στις 21:00 μια ειδοποίηση με το τελευταίο λεωφορείο της στάσης «Σπίτι»';
+      'Παρασκευή και Σάββατο στις 21:00 θα λαμβάνεις ειδοποίηση για το τελευταίο λεωφορείο της στάσης «Σπίτι».';
 
   @override
   String get settingsMapHelp => 'Πώς διαβάζεται ο χάρτης';
@@ -3558,6 +3557,21 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get settingsLanguageSystem => 'Συστήματος';
+
+  @override
+  String get settingsGroupLook => 'Εμφάνιση και γλώσσα';
+
+  @override
+  String get settingsGroupTrips => 'Μετακινήσεις';
+
+  @override
+  String get settingsGroupMap => 'Χάρτης';
+
+  @override
+  String get settingsGroupAlerts => 'Ειδοποιήσεις';
+
+  @override
+  String get settingsGroupData => 'Δεδομένα';
 
   @override
   String get languageGreek => 'Ελληνικά';

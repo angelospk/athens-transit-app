@@ -34,7 +34,7 @@ void main() {
         api: api,
         child: MaterialApp(theme: buildTheme(Brightness.light), home: const Scaffold(body: SettingsScreen())),
       ));
-      await t.tap(find.text('Παρασκευή και Σάββατο βράδυ: το τελευταίο για το σπίτι'));
+      await t.tap(find.text('Τελευταίο λεωφορείο για το σπίτι'));
       await t.pumpAndSettle();
       expect(store.lastBusNudge, granted);
     });

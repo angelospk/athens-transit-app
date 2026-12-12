@@ -16,6 +16,8 @@ Future<void> _settings(WidgetTester tester, City city) async {
   SharedPreferences.setMockInitialValues({});
   final store = AppStore(await SharedPreferences.getInstance(), city: city);
   final api = Api(city: city, cache: DiskCache(dir: Directory.systemTemp.createTempSync()));
+  await tester.binding.setSurfaceSize(const Size(400, 2400)); // the whole list built at once
+  addTearDown(() => tester.binding.setSurfaceSize(null));
   await tester.pumpWidget(Deps(
     store: store,
     live: LiveHub(api),

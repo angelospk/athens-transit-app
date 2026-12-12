@@ -2087,7 +2087,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsWalkNote => 'For the “when to leave” alert.';
 
   @override
-  String get settingsPlanView => 'Trips';
+  String get settingsPlanView => 'Trip view';
 
   @override
   String get settingsPlanViewNote =>
@@ -2101,11 +2101,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'For new alerts and trips. You can change this for each one.';
 
   @override
-  String get settingsLastBus => 'Friday and Saturday night: the last bus home';
+  String get settingsLastBus => 'Last bus home';
 
   @override
   String get settingsLastBusBody =>
-      'At 21:00, a notification with the last bus from your “Home” stop';
+      'On Friday and Saturday at 21:00 you get a notification with the last bus from your “Home” stop.';
 
   @override
   String get settingsMapHelp => 'How to read the map';
@@ -3561,6 +3561,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsLanguageSystem => 'System';
+
+  @override
+  String get settingsGroupLook => 'Appearance and language';
+
+  @override
+  String get settingsGroupTrips => 'Getting around';
+
+  @override
+  String get settingsGroupMap => 'Map';
+
+  @override
+  String get settingsGroupAlerts => 'Notifications';
+
+  @override
+  String get settingsGroupData => 'Data';
 
   @override
   String get languageGreek => 'Ελληνικά';
