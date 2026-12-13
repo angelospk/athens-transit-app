@@ -1,0 +1,32 @@
+[
+  {
+    "image": "map.png",
+    "video": "build/e2e-video/map_focus_test.mp4",
+    "seconds": 26.5,
+    "video_sha256": "ebe881f9b7592517cb666977e667ae3d8b37c9f386a54c4c2953a91e0e64efe1"
+  },
+  {
+    "image": "stop.png",
+    "video": "build/e2e-video/favourite_schedule_test.mp4",
+    "seconds": 6.8,
+    "video_sha256": "9c5a8f07e75a4f977ec4a14ece829bb09d43a9c6835bf00f431d6f00ff1c1650"
+  },
+  {
+    "image": "plan.png",
+    "video": "build/e2e-video/planner_test.mp4",
+    "seconds": 11.8,
+    "video_sha256": "ad8d7046775d44e941b7bab79962ed7f3792fc87adc628c9a86c2063afbc37ff"
+  },
+  {
+    "image": "follow.png",
+    "video": "build/e2e-video/trip_mode_bg_test.mp4",
+    "seconds": 35.5,
+    "video_sha256": "b23f81b809e6e9f2319b9225fc585c5b6a51330448dfc190aa642cc7aaa7f499"
+  },
+  {
+    "image": "favourites.png",
+    "video": "build/e2e-video/favourite_schedule_test.mp4",
+    "seconds": 3.3,
+    "video_sha256": "9c5a8f07e75a4f977ec4a14ece829bb09d43a9c6835bf00f431d6f00ff1c1650"
+  }
+]

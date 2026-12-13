@@ -1,0 +1,31 @@
+Where is your bus? When will it reach your stop? Where do you get off?
+Staseis brings the map, arrivals and your journey into one app.
+
+30 CITIES
+Athens, Thessaloniki and 28 more cities in Greece. Coverage varies: where live data is available, you can see bus positions and arrival estimates. Where only timetables are available, times are clearly marked as scheduled. Data may be delayed or incomplete.
+
+YOUR STOP AND LINE
+• Search for stops, lines and places in your city.
+• See your line on the map, its stops and available timetables.
+• In Athens, see metro, tram and suburban rail too. Metro and tram times come from timetables.
+
+FROM A TO B
+• Find journey options with walking and transfers.
+• Follow the steps and see where to get off.
+• Save Home, Work or another place you visit often.
+
+LESS SEARCHING EVERY DAY
+• Save favourite stops and lines.
+• Put your stop on your home screen with an Android widget.
+• Set an arrival or alighting alert where supported. Alerts need the relevant permissions. Your device's battery settings may affect them.
+• Download available timetables and a map for offline use. Live arrivals need a network connection.
+
+OPEN SOURCE
+Free, with no ads and no account. Available in Greek and English.
+The code is public. Feedback, bug reports and contributions help the app improve.
+https://github.com/angelospk/athens-transit-app
+
+PRIVACY
+The app has no analytics or tracking. Journey searches send an approximate origin and destination to the server. Optional feedback sends the details you choose and the diagnostics you can review before sending. Read more: https://staseis.gr/privacy/
+
+Unofficial app. Not affiliated with OASA, OASTH, STASY, Hellenic Train or any other transport operator. Information availability depends on the data sources.
