@@ -1,0 +1,110 @@
+[
+  {
+    "image": "raw/buses.png",
+    "width": 1080,
+    "height": 2400,
+    "sha256": "68f718d14d30c06994e5154c017994f048ff699a55dda856e885a1e53169ce76",
+    "source": "Android emulator qa36, E2E fake backend",
+    "synthetic": true,
+    "captured_date": "2026-12-13"
+  },
+  {
+    "image": "raw/favourites.png",
+    "width": 1080,
+    "height": 2400,
+    "sha256": "8481d9262ae680f714fb9fde15765a469fe81b390092a9abbf6c0854aae5a1a1",
+    "source": "Android emulator qa36, E2E fake backend",
+    "synthetic": true,
+    "captured_date": "2026-12-13"
+  },
+  {
+    "image": "raw/follow.png",
+    "width": 1080,
+    "height": 2400,
+    "sha256": "bd8ea731f78099d9f3b17cc19f6590d71b25012634486e2543b2f023ee7b758c",
+    "source": "Android emulator qa36, E2E fake backend",
+    "synthetic": true,
+    "captured_date": "2026-12-13"
+  },
+  {
+    "image": "raw/line.png",
+    "width": 1080,
+    "height": 2400,
+    "sha256": "6d53903ce13babf312636813a0610c4c0c69837fc5e842959dbe615760aa50a2",
+    "source": "Android emulator qa36, E2E fake backend",
+    "synthetic": true,
+    "captured_date": "2026-12-13"
+  },
+  {
+    "image": "raw/planner.png",
+    "width": 1080,
+    "height": 2400,
+    "sha256": "1a85f56339691f075a6f0eeb2a7555335cbb64545315e1d1a2b48c9e59006975",
+    "source": "Android emulator qa36, E2E fake backend",
+    "synthetic": true,
+    "captured_date": "2026-12-13"
+  },
+  {
+    "image": "raw/steps.png",
+    "width": 1080,
+    "height": 2400,
+    "sha256": "55253d6aed12740714cb0d98ba5edfe1ef00b5bbfe49ae03edb2b556f1e0d2f9",
+    "source": "Android emulator qa36, E2E fake backend",
+    "synthetic": true,
+    "captured_date": "2026-12-13"
+  },
+  {
+    "image": "raw/stop.png",
+    "width": 1080,
+    "height": 2400,
+    "sha256": "57a4f95417b18b579d8277f8dc4a23e5b04395ffc2448ab2892934c2b065b083",
+    "source": "Android emulator qa36, E2E fake backend",
+    "synthetic": true,
+    "captured_date": "2026-12-13"
+  },
+  {
+    "image": "raw/timeline.png",
+    "width": 1080,
+    "height": 2400,
+    "sha256": "b03332ce79b769fcd9c56cfa1a6b45a89bab8a939b69a57d673417c3e983785d",
+    "source": "Android emulator qa36, E2E fake backend",
+    "synthetic": true,
+    "captured_date": "2026-12-13"
+  },
+  {
+    "image": "raw/vehicle.png",
+    "width": 1080,
+    "height": 2400,
+    "sha256": "987bcaba57eac3959d33671ffd7f93366a543468547e672125df1c0fd6c43eb5",
+    "source": "Android emulator qa36, E2E fake backend",
+    "synthetic": true,
+    "captured_date": "2026-12-13"
+  },
+  {
+    "image": "raw/web-line.png",
+    "width": 2000,
+    "height": 2000,
+    "sha256": "bbec29f9b0f1a92b0df8af0ea680a1df41a3674a4f9ec16e73e8f180b73d83a4",
+    "source": "https://staseis.gr/athens/line/oasa-040",
+    "synthetic": false,
+    "captured_date": "2026-12-13"
+  },
+  {
+    "image": "raw/web-quality-square.png",
+    "width": 2000,
+    "height": 2000,
+    "sha256": "6b9563b7568b313a5a0d21dca87dd5be25bbf098ecc2fe6a398a80e381064e43",
+    "source": "https://staseis.gr/athens/line/oasa-040",
+    "synthetic": false,
+    "captured_date": "2026-12-13"
+  },
+  {
+    "image": "raw/web-quality.png",
+    "width": 2560,
+    "height": 1600,
+    "sha256": "e037b4bb2544cba7db4398bc36fbd95befadcc86c2b12bd0f3bdf0dc249a0186",
+    "source": "https://staseis.gr/athens/line/oasa-040",
+    "synthetic": false,
+    "captured_date": "2026-12-13"
+  }
+]

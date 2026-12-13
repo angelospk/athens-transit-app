@@ -1,32 +1,27 @@
 [
   {
     "image": "map.png",
-    "video": "build/e2e-video/map_focus_test.mp4",
-    "seconds": 26.5,
-    "video_sha256": "ebe881f9b7592517cb666977e667ae3d8b37c9f386a54c4c2953a91e0e64efe1"
+    "capture": "../campaign/raw/buses.png",
+    "sha256": "68f718d14d30c06994e5154c017994f048ff699a55dda856e885a1e53169ce76"
   },
   {
     "image": "stop.png",
-    "video": "build/e2e-video/favourite_schedule_test.mp4",
-    "seconds": 6.8,
-    "video_sha256": "9c5a8f07e75a4f977ec4a14ece829bb09d43a9c6835bf00f431d6f00ff1c1650"
+    "capture": "../campaign/raw/stop.png",
+    "sha256": "57a4f95417b18b579d8277f8dc4a23e5b04395ffc2448ab2892934c2b065b083"
   },
   {
     "image": "plan.png",
-    "video": "build/e2e-video/planner_test.mp4",
-    "seconds": 11.8,
-    "video_sha256": "ad8d7046775d44e941b7bab79962ed7f3792fc87adc628c9a86c2063afbc37ff"
+    "capture": "../campaign/raw/planner.png",
+    "sha256": "1a85f56339691f075a6f0eeb2a7555335cbb64545315e1d1a2b48c9e59006975"
   },
   {
     "image": "follow.png",
-    "video": "build/e2e-video/trip_mode_bg_test.mp4",
-    "seconds": 35.5,
-    "video_sha256": "b23f81b809e6e9f2319b9225fc585c5b6a51330448dfc190aa642cc7aaa7f499"
+    "capture": "../campaign/raw/follow.png",
+    "sha256": "bd8ea731f78099d9f3b17cc19f6590d71b25012634486e2543b2f023ee7b758c"
   },
   {
-    "image": "favourites.png",
-    "video": "build/e2e-video/favourite_schedule_test.mp4",
-    "seconds": 3.3,
-    "video_sha256": "9c5a8f07e75a4f977ec4a14ece829bb09d43a9c6835bf00f431d6f00ff1c1650"
+    "image": "steps.png",
+    "capture": "../campaign/raw/steps.png",
+    "sha256": "55253d6aed12740714cb0d98ba5edfe1ef00b5bbfe49ae03edb2b556f1e0d2f9"
   }
 ]

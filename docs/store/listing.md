@@ -1,6 +1,6 @@
 # Κείμενα καταστημάτων · 13 Δεκεμβρίου 2026
 
-Προσχέδια για την πρώτη δημόσια έκδοση. Δεν έχουν ανέβει στα stores.
+Νέα προσχέδια για ανανέωση των δημόσιων καταχωρίσεων. Τα παρακάτω κείμενα δεν έχουν υποβληθεί.
 Η εφαρμογή υποστηρίζει ελληνικά και αγγλικά και 30 πόλεις. Οι λειτουργίες και
 η κάλυψη live δεδομένων διαφέρουν ανά πόλη. Δεν υποσχόμαστε πλήρη κάλυψη,
 ακριβείς χρόνους άφιξης ή προγραμματισμό επόμενης ημέρας.
@@ -28,6 +28,10 @@
 • Αναζήτησε στάσεις, γραμμές και μέρη στην πόλη σου.
 • Δες τη γραμμή στον χάρτη, τις στάσεις και τα διαθέσιμα δρομολόγια.
 • Στην Αθήνα, δες και μετρό, τραμ και Προαστιακό. Οι ώρες μετρό και τραμ προέρχονται από το πρόγραμμα.
+
+ΠΩΣ ΠΑΕΙ Η ΓΡΑΜΜΗ
+• Δες εκτιμώμενη μέση αναμονή από τα καταγεγραμμένα κενά ανάμεσα στα λεωφορεία και ιστορικό 7 ημερών, όπου υπάρχουν στοιχεία.
+• Στις αραιότερες γραμμές, δες πόσα μετρημένα δρομολόγια έφυγαν στην ώρα τους από την αφετηρία. Η κάλυψη διαφέρει ανά γραμμή και πόλη.
 
 ΑΠΟ ΤΟ Α ΣΤΟ Β
 • Βρες επιλογές διαδρομής, με περπάτημα και αλλαγές μέσων.
@@ -74,6 +78,10 @@ YOUR STOP AND LINE
 • Search for stops, lines and places in your city.
 • See your line on the map, its stops and available timetables.
 • In Athens, see metro, tram and suburban rail too. Metro and tram times come from timetables.
+
+HOW YOUR LINE IS RUNNING
+• See estimated average waiting time from observed gaps between buses and a seven-day history, where data is available.
+• For less frequent lines, see how many measured runs left their origin on time. Coverage varies by line and city.
 
 FROM A TO B
 • Find journey options with walking and transfers.

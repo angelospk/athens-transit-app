@@ -1,0 +1,254 @@
+2026-12-13 127422c Remove trailing whitespace from bundled font license
+2026-12-13 150198f Refresh first-release store assets and launch copy (Refs #68)
+2026-12-12 263b979 Apply dev-88 Mi 8 feedback: stop codes, arrivals parity, widget picker, city search, trip follow and opt-in rail tracks
+2026-12-12 180687f Blend vehicle heading through corners and ease marker rotation (Fixes #25)
+2026-12-12 6956bfb Group the settings page into five sections (Refs #27)
+2026-12-12 e83bc22 Fix Wear release lint on the removed Profile Installer receiver
+2026-12-12 c975b7f Make the widget tests pass on Flutter 3.50.1 (Fixes #69)
+2026-12-12 fba8e0f Home: Find-My style floating bar and a glass map-controls capsule
+2026-12-12 b6c4bd0 Drop unused offline-planner helpers (boardings, legTrip, anyMetro, nearestStation)
+2026-12-12 75c4b0b Planner: one list, timed trips then «Άλλες διαδρομές» without repeats
+2026-12-12 5332e68 Follow the train live after «Ακολούθησε»: delay, cancellation, missed connection
+2026-12-12 5ea1cf0 Fold the map sheet to one row and frame buses and routes in the visible area
+2026-12-12 4a3ed8f Expose the current alert on the map with open and stop actions
+2026-12-12 9608533 Choose one live card and route its tap to the trip, bus or stop
+2026-12-12 64fa6cb Let riders choose lock-screen guidance and find the map in All steps
+2026-12-12 74ae4c0 Open the line and direction from the vehicle header
+2026-12-12 cfd4b34 Keep the boarding station and flag trains that leave before the walk ends
+2026-12-12 767d51e Carry the planned train and its delayed departure through trip follow and restore
+2026-12-12 57ef1d4 Sync store privacy policy doc with About feedback disclosure
+2026-12-12 28c4b2e Merge t3/ios-alert-registration-status: iOS alert sheet says when the push server has not registered an alert
+2026-12-12 6cafd2a Alert sheet: «last bus» waits out an alert being saved
+2026-12-12 4ae54d5 Alert sheet: one rule per tap; a settled rule keeps its status when another stalls; new rules start pending
+2026-12-12 6ed96e5 iOS alert sheet waits 4 s at most for the push server, then says pending
+2026-12-12 7068717 iOS: say so when the push server has not registered a new stop alert
+2026-12-11 7794208 Proastiakos display labels, v3 iOS alert parity, opposite-side stops, distant places & planner later
+2026-12-11 d660dc0 E2E nearby_stop_direction: align Kolonaki coords with gazetteer & scroll PlacePanel
+2026-12-11 10d275e Deslop EstimateChip, wire trip StationSel half-sheet & cold-start _onSel, streamline AGENTS.md
+2026-12-11 22a7087 Merge WS2: planner step taps, contextual station panel & Trip Focus browsing
+2026-12-11 27c2c35 Merge WS1: search abbreviation/late-ix fix, stop grouping & timetable alerts
+2026-12-11 2158434 Merge WS3: notification tap fix, iOS Live toggle & globe language picker
+2026-12-11 ee9cd36 Merge WS4: collapsible home sheet, LiveStamp header & PlacePanel mode chips/badges
+2026-12-11 843dfbd Planner station steps, trip station panel, trip focus browsing, live/estimate/cancelled grammar
+2026-12-11 9597baf WS1: search fixes, grouped stop rows, timetable-only alerts
+2026-12-11 7ec42d2 Notification tap opens its bus on iOS and cross-city; Live toggle on iOS; language picker
+2026-12-11 af38466 Home sheet: lower and foldable, live time in its header; place panel mode chips and line badges
+2026-12-11 b954985 Fix Codex audit findings: iOS push, stop moves, rail matching, shares, search
+2026-12-11 1cabc00 Stop alerts: one alert, then the card follows that bus (Android = iOS push)
+2026-12-11 e845c0c Merge feat/fast-place-search: 0 ms Greek gazetteer, Photon cache & autocomplete
+2026-12-11 ea41fdf Merge feat/share-map-place: share place from Google Maps & nav apps
+2026-12-11 8322b41 Merge feat/nearby-stop-direction: direction, arrow & all transit modes in nearby stops
+2026-12-11 55238f3 Merge feat/planner-rail-tram-live: Proastiakos live & Tram estimated routing
+2026-12-11 a2d5386 Place search: 0 ms Greek gazetteer, Photon prefix cache, no flicker
+2026-12-11 a034959 Nearby: «Στάσεις κοντά» lists metro, tram and suburban stations too
+2026-12-11 3cce5f3 Planner: live Proastiakos and estimated tram/metro times
+2026-12-11 faff3f5 Share a place from Google Maps or another map app into the map
+2026-12-11 77bf83e Nearby stops: arrow, compass point and «προς …» direction
+2026-12-11 2abf67c Merge feat/place-go-there: place search map focus & default «Διαδρομή προς εδώ» CTA
+2026-12-11 31c979e iOS push: refresh stale trips.json immediately on 409 old so alerts register on first open (Refs #66)
+2026-12-11 b9b8ad2 Place search: add default «Διαδρομή προς εδώ» CTA on place sheet and search rows
+2026-12-11 204cd65 iOS push: end Live Activity on refused alert and skip permanent 4xx retries (Fixes #66)
+2026-12-11 1b242c0 Switch iOS push host from push.haroldpoi.dev to push.staseis.gr
+2026-12-10 b09b604 Perf: full-stack Flutter performance upgrades & switch Thessaloniki ns to oseth
+2026-12-10 4b93175 Accept both oseth: and legacy oasa: deep links on Thessaloniki (prep for staseis-rt#229)
+2026-12-10 352e2fc Use current city agency (ΟΣΕΘ/ΚΤΕΛ/ΟΑΣΑ) in help, speed and timetable copy
+2026-12-10 0a2541a Merge feat/universal-links: Android App Links & iOS Universal Links for staseis.gr (Refs #65)
+2026-12-10 c127a48 Open staseis.gr links in the app: Android App Links, iOS Universal Links (Refs #65)
+2026-12-10 a10d087 Merge feat/ios-apns-alerts: iOS stop alerts over APNs & push Live Activities (Refs #37)
+2026-12-10 f6c837c iOS APNs review: normalize non-el locale to en and import UserNotifications explicitly
+2026-12-10 e8946cf iOS: stop alerts through the push server, with a push Live Activity (Refs #37)
+2026-12-10 28c455f AGENTS: update backend/hosting owner to angelospk
+2026-12-10 9df3e01 README: update overview, features, layout and screenshots for current main
+2026-12-10 2b7597c Merge branch 'feat/trip-mode-bg' (Refs #60)
+2026-12-10 824bb98 Trip mode in the background: the followed trip runs on with the app closed
+2026-12-10 8878f66 About: scroll confirmation card into view after sending feedback (Refs #8)
+2026-12-10 ce856f2 About: in-app feedback with screenshot, «Τι νέο» from GitHub Releases, diagnostics log
+2026-12-10 2008b34 Route screen: pin duration/arrival header and compact map button above the scrollable steps so the title never clips while scrolling
+2026-12-10 a6d499c Trip focus & E2E polish: tighten bottom bar padding so «Επόμενο» never truncates, hide <20 m walk distance, exit trip focus on showOnMap, extend planner E2E for Trip Focus Mode and OSM metro exits
+2026-12-10 98ffa85 Map (UX v2 Wave 2B): trip focus mode on the map, sheets that open high, grey unpicked directions, a drag that never rebuilds the map
+2026-12-10 0b1aee2 Metro station exits (Wave 2A): station panel, route screen and trip focus name the exit to use
+2026-12-10 bf99a2a Data: add Athens Metro station exits from OSM (60 stations, 175 exits, ODbL)
+2026-12-10 18c6c51 Planner (UX v2 7A frames 2/3): the route screen draws a rail down the steps (a ride in its line's colour with a ringed node, a street walk dotted, the station's own minutes in a pill with stairs); each street walk shows its metres and a «Google Maps» button for walking directions; at the foot of every trip (bus, metro, timed or not) a sticky «Ακολούθησε τη διαδρομή» starts trip focus mode. trip_focus.dart: ActiveTrip (map_sel activeTrip, startTripFocus/stopTripFocus) and TripFocusOverlay, run by core/trip_run.dart on one leg per route step: a dark card with «Βήμα X από N», «φτάνεις ~HH:MM», the step now with its countdown, Google Maps on a walk, «Μετά: …»; a bar with «Όλα τα βήματα» (a tap pans the map to the step), «Επόμενο», «Σταμάτα». It moves on by GPS where the step has a place, else by the timetable. Closing the map's sheet keeps a followed trip drawn. The planner passes its itinerary and answer to the route screen.
+2026-12-10 315d1dd Line card rail and timeline legibility (UX v2 2C/2D, 7C polish)
+2026-12-10 78da89e Loading speed: the map and a stop share the z 13 vehicle tiles (one request per tile in flight, served again for 10 s, a failed one never kept); nearbyLives loads its lines' routes at once, not one after the other; a cached file over 64 KB (trips.json, metro.json) is read and decoded off the UI isolate, and a read stats the file once instead of exists() + read; a stop warms every line's route as it opens and shows each batch of 6 timetables as soon as it is in, without loading the same stop twice.
+2026-12-10 8e10788 UX v2 review fixes (CodeRabbit): a trip that starts inside the station gets its way down to the platform as a step, not a wait; a start named like the terminus keeps its whole name («ΑΝΩ ΙΛΙΣΙΑ»); the line card lists a bus on a branch its stop list does not hold under «Σε άλλο σκέλος της γραμμής» instead of dropping it and saying there is no bus, orders two buses before one stop by their minutes, and opens a stop without the trip index (offline); the timeline keeps the picked trip when an earlier one leaves, labels its axis only where the clocks fit, frees its text painters; a live plate goes back to the timetable clock once its bus is due; the bus card drops a load for a line it no longer shows; the planner's rows are keyed by trip; the E2E backs wait a frame between the two backs.
+2026-12-10 a0ab965 Planner (UX v2 7A/7C): a timed trip as a row: «07:29 – 08:22» and the minutes; its chain with the walk at both ends; how its first ride leaves (a live plate when a bus fits the planned run, else its timetable clock) and from where; «αλλαγή άνετα» or «αλλαγή οριακά» (under 3′ to spare). A quiet button beside «Επόμενες διαδρομές» puts the trips on one time axis (7C): a tap picks a bar, under them «Φύγε 07:29 · M1 07:37 · αλλαγή Ομόνοια άνετα» and «Βήματα»; the setting «Διαδρομές» remembers the view. The steps count the station: down to the platform, the change inside it, the way out.
+2026-12-10 14f8730 Line card (UX v2 2C/2D/2E): the buses sit among the stops. One list «Στάσεις και λεωφορεία τώρα»: the first and last stop, your stop (or the one near you) with its next arrivals and the bell, the rest folded; each bus between the stop it passed and the next, with its live level or how far behind the bus ahead it runs, and its minutes to your stop. A line with several starts that join (Heraklion 12, 31: up to 5 routes) draws them joining; a tap picks one route, its stops and only its buses. More routes (Heraklion 50: 13) get an «Από πού;» list instead.
+2026-12-10 9726b97 Bus card (UX v2 1A): stops first. Under the header one line: fix age · speed against the usual · the bus's live level (else how late); then «εδώ τώρα · πέρασε X» and the next five stops with minutes and clock, the rest one tap away; the line's quality pill; «Δρομολόγιο και όχημα» folded (run, delay, vehicle, line speeds, the line card); last «Είμαι μέσα» and «Πότε να φύγω» side by side (on board: where you get off)
+2026-12-10 e8af109 Offline (UX v2 4A): with no network every bus is an estimate: faded on the map with «~» beside it, running on along its route from its last fix for up to 30′ (online it stands after 3′), then hidden; its card says «~ εκτίμηση · τελευταία θέση 14:31». The bar at the bottom says the data's clock («Χωρίς σύνδεση · δεδομένα 14:32 · πριν 15′», «χθες 22:10») and «Συνδέθηκε · ενημέρωση…» for 2″ when the network is back
+2026-12-10 f07635b Search (UX v2 5A): one back per step. A pick keeps its name in the field; back from its card (phone back, the field's arrow, «‹ Αναζήτηση») brings the same results back without the keyboard, the next back the clean map; × closes the pick and its card. «Πρόσφατα»: the last 5 picks per city before typing
+2026-12-10 934992e Menu (UX v2 6A + 6B): the same rows in the same order in every city. A row the city has no data for stays, faded, with «όχι ακόμη στη Δράμα» under it, and opens a page that says what is missing, why, and offers another city. «Ενημερώσεις» is that page everywhere until the backend has the operator's announcements (rt#43)
+2026-12-10 3909e7e Stop card (UX v2 3A): back/star/close on one row and the name under them at full width; no «Πώς πάω εκεί» / «Ταξίδι από εδώ» and no line count; «προς …» may wrap to two lines; the stop across the road is a quiet link on its own row (it overflowed 40 px beside the name)
+2026-12-10 a3fb705 Wear tile: the open last entry ends at Long.MAX_VALUE, not 0. An unset end is 0, so the Wear OS renderer found no valid entry and the tile stayed blank (only the bus icon) with no favourite or after the last known bus. Seen on Wear OS 5 and 6 emulators; checked fixed on both
+2026-12-08 f1143d8 Bus card: the destination gets its own row under back/star/close (the whole width: no word cut, «Νοσοκομ είο»); one line on the bus under it, as on the web («Πιθανό δρομολόγιο 20:05 · θέση πριν 15″», with the delay); «Περισσότερα» keeps the bus (speed, number; no number for a citybus.gr trip slot); the next stops are their own part
+2026-12-08 8161d8d E2E films: E2E_VIDEO=1 tool/e2e.sh records each scenario on the emulator (build/e2e-video/<file>.mp4), from the test's start, with a pause after each step. A failed test still fails the run; a fresh emulator settles 20 s first. AGENTS.md: a new user-facing feature waits on a branch for Harold's OK on its film
+2026-12-08 69b4c8d End-to-end tests: the whole app on the qa36 emulator with a fake backend in Dart (integration_test, tool/e2e.sh). 4 scenarios: a line from the search (buses, delay, stops), no network (bottom line, state kept, back again), Patras bus card «πιθανό δρομολόγιο» vs «δρομολόγιο», city switch from the menu. AGENTS.md: every UI change adds a scenario
+2026-12-08 2dac61a Map: a draw still running when the map screen goes (city switch, app closing) no longer throws on the dead screen (context after unmount, MAP_NOT_READY); while the screen is up an error still shows. Found by the new E2E line scenario
+2026-12-08 2275660 Route screen: the way out of the last station is its own step; a timed trip's live box follows its planned run (Refs #38). Bus card: «πιθανό δρομολόγιο» when the backend marks the trip a timetable guess (trip_guess, staseis-rt #200)
+2026-12-08 c392957 Line card: a stop tap drops the stop index answer when the user picked something else on the map meanwhile (Refs #38)
+2026-12-08 a72ed67 Search: a Latin query from the middle of a word may start with the second half of ντ μπ γκ («tagma» finds ΣΥΝΤΑΓΜΑ) (Refs #38)
+2026-12-06 ddda98a Watch tests: the unknown-city case uses a made-up city; patras is a citybus city now (1a14f15) and is accepted
+2026-12-05 37d73ec Go-home card: take the widget generation before asking for timetables and drop the answer (state and push) when «Διαγραφή όλων» ran meanwhile; pushHomeWidget takes the caller's generation
+2026-12-05 82509fd Notification open: re-check the city after the stop lookup await and drop the result when the user switched city meanwhile
+2026-12-05 5d0b5ce Bell on loop routes: an Arrival carries the stop index of its own pass, and the alert sheet binds that, not the first match of the stop id (a loop lists its first stop twice)
+2026-12-05 01bdd83 Offline note: show the data's own updatedAt (server time), not the fetch time; also right after a cold start from the saved copy
+2026-12-04 8fd8fed Planner in the 28 citybus.gr cities: /v2/plan answers there from MOTIS (staseis-rt #211); a citybus answer maps to the app's variant through the plain stop ids
+2026-12-04 3b03879 Merge remote-tracking branch 'origin/t3/watch-citybus' into tmp/watch
+2026-12-04 1a14f15 Watch apps: the 28 citybus.gr cities, generated from lib/core/city.dart; syncWatch no longer skips them
+2026-12-04 28bef93 Widget: the stop widget shows the delay of the first bus of each line («αργεί 7′»)
+2026-12-04 9cc572d Stats: rank the worst lines by start delay (mean and p90 over 7/14/28 days, from start_delay; lines with 20+ runs; days without the field skipped)
+2026-12-04 75b8989 Widget: delete all clears each widget on its own, a failed redraw of one keeps the other's clear
+2026-12-04 148bb7b Widgets: a timetable-only city has no «Widgets» item and never pushes the stop widget
+2026-12-04 f0205c9 Stats: a citybus day is partial by its span (under 10 h) or a silent hour inside, not by fixed 08:00/20:00 cutoffs
+2026-12-04 59b8b2c Widgets: «Διαγραφή όλων» cannot be undone by a push built before it; h_at is cleared; exact write-order test
+2026-12-04 e61e53c Stats: a citybus day is partial by its own service hours (first fix after 08:00, last before 20:00, a silent hour between)
+2026-12-04 fb87d9a Back: the open menu closes before the search behind it
+2026-12-04 6c8f3eb Delete all: clear both home-screen widgets whatever city owns the stop
+2026-12-04 9cc33ef Widget: read the city and the stop before the first await, queue the widget writes
+2026-12-04 e719d93 Widget: a saved widget without w_city is Athens's, another city's empty favourites leave it alone
+2026-12-04 df32151 Merge remote-tracking branch 'origin/t3/ux-v2-design-mockups'
+2026-12-04 f6cf7ef Test: the no-bell case is a timetable-only city now that citybus cities have alerts
+2026-12-04 599b089 Mockups: UX v2 round for the 2026-12-04 phone test
+2026-12-04 0b1c618 Merge remote-tracking branch 'origin/t3/city-parity' into tmp/parity-merge
+2026-12-04 e7e46dd Menu: «Ενημερώσεις» in every city, same items everywhere (Refs #64)
+2026-12-04 34e08ea Widgets in every city: «Η στάση μου» shows the open city's stop; a city without stops keeps another city's; menu item in every city (Refs #64)
+2026-12-04 b00bf18 Stop card: the bell is a button on every line row, outlined or filled, opens the alert sheet (Refs #64)
+2026-12-04 cdbe4b1 Test: drop an unused import
+2026-12-04 9e08fe5 Line speeds in citybus cities: empty states for a bus without path_speeds and for a city without GPS history; pill UI tests (Refs #64)
+2026-12-04 0528f50 Route screen: a suburban rail ride says Προαστιακός with the train icon, not metro (Refs #64)
+2026-12-04 5d7bb1d Live levels: /v2 line id uses the city's own prefix (pat:101), not oasa: (Refs #64)
+2026-12-04 97ef209 Search: back closes it first, the menu button turns into a back arrow, and the map no longer resizes for the keyboard (Refs #64)
+2026-12-04 0abc0e9 Stats per city: citybus cities read stats/v1/<slug>, day-file line ids lose the city code; real Patras day fixture (Refs #64)
+2026-12-04 eb33b32 Citybus cities: stop and ride alerts on (no late alert: delay_s is null); stats flag for cities with GPS (Refs #64)
+2026-12-04 21cd385 Offline note: the Athens clock of the last data, not «πριν N′» (Refs #64)
+2026-12-04 280342d Line card: «Ανάμεσα στα λεωφορεία» says what the gaps count (Refs #64)
+2026-12-04 7781149 Line card: the name gets its own row beside the chip, two lines then ellipsis (Refs #64)
+2026-12-04 8618473 Docs: phone test feedback, second batch (Refs #64)
+2026-12-04 2f16b44 Docs: phone test feedback 2026-12-04, raw notes for UX v2 (Refs #64)
+2026-12-03 0d6cad1 Store: location declaration submitted, in review
+2026-12-03 ef6c6e9 Store: location declaration says what the map does, not more
+2026-12-03 3b5f147 Store: Play location permissions declaration (Minimum Scope, due 2027-01-27)
+2026-12-03 78678bf Store: privacy policy and data safety declare the planner's rounded trip ends (Refs #38)
+2026-12-03 fc9b41d Test: specimen settles the fonts-changed frame before teardown
+2026-12-03 72ddc26 Planner: no «Με μετρό» chip while timed trips show; they hold the metro already
+2026-12-03 75368ca Changelog: everything since v0.3.0, for v0.4.0 after the phone test (#64)
+2026-12-03 2f50c93 Merge pull request #57 from angelospk/feat/ios-trip-live-activity
+2026-12-03 9d67a04 Merge remote-tracking branch 'origin/main' into feat/ios-trip-live-activity
+2026-12-03 2537f50 Merge pull request #40 from angelospk/feat/live-levels
+2026-12-03 c544181 Merge remote-tracking branch 'origin/main' into feat/live-levels
+2026-12-03 7723988 Merge pull request #41 from angelospk/feat/live-rings
+2026-12-03 56c6df7 Merge pull request #42 from angelospk/feat/quality-week
+2026-12-03 7bc831a Merge pull request #46 from veloX92/finish/41-live-rings
+2026-12-03 15cf462 Merge remote-tracking branch 'origin/main' into feat/quality-week
+2026-12-03 236c5fa Merge pull request #47 from veloX92/finish/42-quality-week
+2026-12-03 5aee847 Merge pull request #53 from veloX92/watch/standalone
+2026-12-03 4f2f872 Merge pull request #43 from angelospk/fix/24-last-bus-service-day
+2026-12-03 398b6b5 Merge remote-tracking branch 'origin/main' into fix/24-last-bus-service-day
+2026-12-03 5619dc6 Merge pull request #55 from veloX92/fix/keyboard-and-place-sheet
+2026-12-02 430dff4 QA fixes: a saved line no longer throws on the map; no «GPS» lines where buses send none
+2026-12-02 6e8122f The 28 citybus.gr cities in the app: city picker with search, service tag and note
+2026-12-02 e9727f5 Thessaloniki: stop alerts and statistics on
+2026-12-02 b35ff81 Planner: clear the trip on the map when the planner or favorites open
+2026-12-02 2125af0 Planner: stale-request token, keep the trip only for map jumps, frame the pins
+2026-12-02 f3d778d Planner: draw the planned trip on the map, retry a busy planner
+2026-12-01 60ef89d Trip mode engine: stages of a planned trip by GPS or timetable, the 4 moments, a missed bus
+2026-12-01 9e67fd3 Offline: your lines' timetables and the city map on the phone, one line when the network is down
+2026-12-01 880256e Stop to bus: one button on the bus card, minutes-only stop rows, short destinations
+2026-12-01 8c8e51b Mockup: stop to bus in 2 taps (today vs proposal)
+2026-12-01 e34dd25 iOS: the Live Activity ends when the app is swiped away
+2026-12-01 a3ac092 Merge remote-tracking branch 'origin/main' into feat/ios-trip-live-activity
+2026-12-01 a50a118 Alerts: one notification for the first bus unless «Για κάθε λεωφορείο»; no «~0 min»
+2026-12-01 3c4d8a4 iOS: rides keep working with the phone locked, and show a Live Activity
+2026-12-01 9ab925a iOS build: the watch targets get their own xcconfig, without the app's pods
+2026-12-01 796b208 Merge pull request #35 from angelospk/fix/map-lines-not-drawn
+2026-12-01 04fba44 Merge pull request #45 from veloX92/finish/35-map-lines
+2026-12-01 56aef8b Merge pull request #52 from angelospk/fix/greek-caps-no-accents
+2026-12-01 2c6304b Merge pull request #51 from angelospk/fix/thess-settings-athens-only
+2026-12-01 8bcac2b Merge pull request #44 from angelospk/fix/locate-anywhere
+2026-12-01 eca50d3 Merge pull request #50 from angelospk/fix/copy-walk-plural-from-here
+2026-12-01 6add59d Merge pull request #49 from angelospk/fix/planner-no-metro-thessaloniki
+2026-12-01 042ccdd Merge pull request #48 from veloX92/finish/44-locate-anywhere
+2026-12-01 c112312 Bottom inset: pages and sheets end above the navigation bar (3 buttons, gestures) or home indicator
+2026-12-01 78d5a43 Keyboard: a tap outside the search drops it; the place sheet stays below the status bar
+2026-12-01 f5fa66a Apple Watch: standalone use without the phone, docs (#36)
+2026-12-01 c89cf6a Wear: standalone use without the phone (search, watch favourites, lines, city)
+2026-12-01 d4aa9f9 Copy: «1 λεπτό» for TalkBack, a shorter English stop button
+2026-12-01 3b2a668 Home card: Greek capitals without accents
+2026-12-01 89090c5 Settings: no alert switches in Thessaloniki
+2026-12-01 1dd084e Planner: no «With metro» chip or metro copy in Thessaloniki
+2026-12-01 5502f8f Quality pill: tried again after a failed first load; no NaN chart; «late», «μεσοδιάστημα»
+2026-12-01 7e8e93f Go-home card: the home widget stays on Athens; Greek accent
+2026-12-01 d956598 Map: the level ring shows 2.5 dp round every bus; the welcome text no longer promises delay colours
+2026-12-01 a51e8fa Map setup: a failed setup is tried again, a hung one holds the next for 5 s at most
+2026-12-01 e7441b0 Map: show the user's dot and a message outside every city; planner on in Thessaloniki
+2026-12-01 3abaafb Research: what /schedule serves after midnight (2026-12-01)
+2026-12-01 124f312 Last bus after midnight: count a run from its schedule's own day
+2026-11-30 45845be Line card: the quality pill opens the last 7 days; «τελ. ενημέρωση» note (web v0.2.37; from #28)
+2026-11-30 585d464 test: 7-day quality detail (wait and on-time), «τελ. ενημέρωση» note, el and en (from #28)
+2026-11-30 1059733 Map: a late halo query neither reads redrawn halos nor overrides a newer selection (CodeRabbit)
+2026-11-30 cce4c4f Map: live-level ring round vehicles, slow-segment halo (web v0.2.38; from #28)
+2026-11-30 97dadb6 test: level legend in el and en; halo tips carry their level (from #28)
+2026-11-30 128ddc8 Live levels: the held note gives the age of the levels, not of a position
+2026-11-30 3092c8b Line card: live levels on the vehicle rows, held 10 min (web v0.2.38; from #28)
+2026-11-30 d8e95fa test: live levels on the line card's vehicle rows, held 10 min, el and en (from #28)
+2026-11-30 7865f71 Merge remote-tracking branch 'origin/main' into fix/map-lines-not-drawn
+2026-11-30 93cd3dd Line directions by terminus, planner as the web
+2026-11-29 1befc39 Timed trips, ranked search, folded line card, compass
+2026-11-29 796a379 Tests: backend planner steps, ranked Greeklish search
+2026-11-25 97ff79e iOS: no static «alerts are on» notification from the foreground task
+2026-11-25 c0cef60 fix: new style setup never waits on the old style's fill or tiles
+2026-11-25 2d4b56c fix: map lines missing after the dark style replaces the first style
+2026-11-25 0840d6c test: reproduce map setup joining a newer style load
+2026-11-24 04fc26a Merge pull request #34 from veloX92/watch/apps
+2026-11-24 aac7258 Merge pull request #33 from veloX92/i18n/english
+2026-11-24 b64cb60 Merge pull request #32 from veloX92/icon/route-stop
+2026-11-24 bff7487 Merge pull request #31 from veloX92/copy/natural-greek
+2026-11-24 a710e08 Watch apps review: no hung waiters or refresh loops on Wear, safer shared store, tolerant payload
+2026-11-24 e805f76 Watch apps: Wear OS and Apple Watch, standalone for data, favourites from the phone
+2026-11-24 45a9907 l10n review: place hint shows Home/Work, clearer English, curly apostrophes, live-card channel name follows the language
+2026-11-24 4f10e2f English translation: gen-l10n with Greek as the template, app follows the device language
+2026-11-24 7ae606e Copy: checklist matches the new texts; core_test name
+2026-11-24 1c283a1 Natural Greek copy: no more «Παρακολουθώ», friendlier notifications
+2026-11-24 7597f10 App icon: a route through a stop, with the live bus on its way
+2026-11-24 eac2ece Merge design-unify-2026-11: shared tokens, ETA board plate
+2026-11-24 03a387b ETA chip keeps 24 px in a row and grows with large text; non-live chips muted and still
+2026-11-24 96e23d9 Board plate: only the digits flip, big plate on a first row, chip grows with large text
+2026-11-24 822b6ba ETA board plate: live times as amber digits on a dark plate; drop the live mark
+2026-11-24 8ce338a wip(ui): shared design tokens from the web (palette, type, radius, badges, ETA style)
+2026-11-24 2eb9661 Store docs: Play Console status 2026-11-24 (setup 12/12, listing graphics uploaded)
+2026-11-24 f1aa523 Store: Play screenshots at 1080x1920 (9:16)
+2026-11-19 8b22b35 Store: uniform Play screenshot background, Play Console status (#30)
+2026-11-15 c3e9aa6 Store: iOS frame 04 shows a live bus ETA (A2 to Alimos, 5 min from GPS) and a full result list
+2026-11-15 4409515 Store docs: iOS screenshots are now real iPhone simulator captures
+2026-11-15 a06f5a7 Store: App Store screenshots from real iPhone 17 Pro Max simulator captures
+2026-11-15 06c7330 Privacy policy: bus tiles declared as approximate location; no Android cloud backup
+2026-11-15 dae315e Store: no cloud backup, iPhone only, declare coarse location
+2026-11-15 79a2812 Store: full App Store listing (EL + EN) for iPhone; iPad decision open
+2026-11-15 30cf209 Security: municipal links open only over https; Data safety declares address search
+2026-11-14 22ce471 Merge Velo's store compliance branch (in-app disclaimer, sources, joint-controller privacy text, PRE-PUBLISH.md); line chips stay plain
+2026-11-14 abdb73a Store: remove OASA logo, in-app disclaimer, joint-controller privacy policy
+2026-11-14 f33ab49 Line badge: drop the OASA logo (trademark); Athens chips are plain numbers, like Thessaloniki
+2026-11-14 95bc1f9 Store: new name «Στάσεις: Live Συγκοινωνίες», video link, SUBMISSION.md with full GitHub links
+2026-11-14 40f36ca Store: Play icon and feature graphic, support URL, name check in SUBMISSION.md
+2026-11-14 8f49c7f Store: SUBMISSION.md names the publisher; email and phone stay out of the public repo
+2026-11-14 6061940 Store: SUBMISSION.md, one hand-off page with contact fields, links to every store asset, and what is still missing
+2026-11-12 ea838df docs: point agents to the backend QUALITY.md
+2026-11-11 6844e0e fix(nudge): last-bus alarm reads the Athens home stop, whatever city is on screen
+2026-11-11 a614dbf fix(alerts): name the day when the last-run reminder is the next night's
+2026-11-11 4e46df5 Store README: what is ready for the first release and what waits for Harold
+2026-11-11 a331612 Privacy texts match the app: «Λάθος θέση;» reports (stop, marked point, random app id, versions) go to a Google Sheet; tiles show the viewed area; all hosts listed
+2026-11-11 1ab6e69 Stop and line cards as the web v0.2.33, metro times past an hour as the clock (Fixes #23, Fixes #22, Fixes #7)
+2026-11-11 b8dbdfb Location in any of the app's cities (Fixes #21): myPosition and quietPosition dropped every fix outside Attica, so in Thessaloniki «Κοντά σου», «Πού είμαι» and AddStopScreen had no location; now a fix inside any City.box counts (inAnyCity), the stale-last-fix check stays
+2026-11-10 019697c Accents on stop and line names (Fixes #20, as the web v0.2.30, 4adf717): titleCase puts back the accents OASA leaves out (assets/accents.json, the web's word table, ~80 Athens names by hand), acronyms (ΙΚΑ, ΟΤΕ, ΗΣΑΠ…) stay in capitals; search still folds accents away
+2026-11-09 36c3d6d Thessaloniki in the app (Fixes #18): «Πόλη» in the menu; a switch builds the city's Api and LiveHub and starts the map again at its centre (or the location, when it is in the city); vehicle tiles inside the city's box. In Thessaloniki: stops, live buses, the stop, line and bus sheets and search; no metro/tram/rail, «Δημοτικά», planner, alerts, statistics, OASA notices, home widgets or stop-position reports. A tapped alert opens Athens first
+2026-11-09 967543d Cities (Refs #18): City table (Athens, Thessaloniki), Api per city (its backend, static files, stop index; other cities' cache keys get the city as a prefix), store per city (stops and lines; Athens stays at the top level of the blob, which the alert service and the widget read)
+2026-11-09 2dcda1d «Δημοτικά» (as the web, the small part): municipal lines in search (by ref, municipality, name), the line on the map with its stops, and the timetable's next departures, timed where the municipality times them and marked «Προγραμματισμένα · όχι live»; a tap on a stop lists the lines through it
+2026-11-09 0dbeaaf Municipal core (port of the web's municipal.ts / muniTimes.ts / muniLine.ts): parse /v2/municipal and municipal-times.json (a faulty table is dropped whole), next departures per timed stop, one card per line, search by ref, municipality and name
+2026-11-09 d0499c0 «Λάθος θέση στάσης;» (as the web): on a stop, a tap on the map moves a blue pin to where the pole stands (3-80 m), with a Street View link; the report goes to the web's feedback endpoint in the same #stopfix format, once per phone per stop
+2026-11-09 ec4d7a6 Stops say which way they go (as the web, trips.json `d`): «↗ προς ΜΟΥΣΕΙΟ · ΠΟΛΥΓΩΝΟ» on the stop card (in place of the line count), in favourites, and in search, where each side of the road is its own row
+2026-11-09 087d28b About: terms and privacy links end in / (the pages' own URLs, no redirect)
+2026-11-09 d127c6b About: version, terms, privacy policy, open-source licenses. Settings: «Διαγραφή όλων των δεδομένων» clears everything and opens the welcome. Privacy note in the welcome and in «Μέρη»
+2026-11-09 772c610 Welcome cards show a screenshot of each feature (map, stop, alert, route) instead of an icon
+2026-11-09 1f11c84 Release: an unsigned IPA joins the release, for sideloading; a manual run builds only the IPA
+2026-11-09 153ff8e Welcome on a new install: four short cards, then location and notifications with a reason each. «Πώς δουλεύει» in the menu opens it again
+2026-11-09 45b1edd Line panel: drop the «αργό σε 400 μ.» note; testers did not understand it. «αργεί 4′» stays

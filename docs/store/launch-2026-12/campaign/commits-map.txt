@@ -1,0 +1,164 @@
+2026-12-12 94ee395 Fix city search, saved places and stop arrivals parity
+2026-12-12 70bf44c v0.2.44
+2026-12-12 a54e200 Merge branch 'feat/app-promo'
+2026-12-12 4fc6505 «Υπάρχει και εφαρμογή»: a one-time note with the App Store and Google Play links
+2026-12-12 aeee158 v0.2.43
+2026-12-12 45fdae5 Merge remote-tracking branch 'origin/feat/bottom-bar'
+2026-12-12 fd4023d v0.2.42
+2026-12-12 a4e5b8e Bar over a half-open home sheet: z-index above the sheets
+2026-12-12 ca1506a Merge branch 'main' into feat/bottom-bar
+2026-12-12 4d25bac Planner: a line picked under «Άλλες διαδρομές» keeps the map; emoji check exempts only the tick
+2026-12-12 c093bac Phone: a floating bar with «Κοντά σου» and «Αγαπημένα», map tools in one capsule
+2026-12-12 c18c70b Icons, not emoji: drawn warning and close marks
+2026-12-12 405aa9b Planner: one list, the timed trips then «Άλλες διαδρομές»
+2026-12-12 62eb3f8 Vehicle card: the line's number in the header opens the line and direction
+2026-12-12 ecac15a Map: metro, tram and Proastiakos step aside while a bus or bus line is open
+2026-12-12 270527f Privacy policy: disclose About feedback screenshots, diagnostics, access, retention and deletion
+2026-12-12 cde061c Daily check: trips.json version vs backend lines.json (opens an issue on drift)
+2026-12-11 b973af9 Bot APNs: the app's v3 rule (minutes/stops, leave, delay warnings, exact window)
+2026-12-11 6ccca03 Bot APNs: guard shared Live Activity token in over, loadData and close too
+2026-12-11 c7a0728 Bot APNs: keep shared Live Activities, retry transient alert pushes, rep until null, APNs-only server
+2026-12-11 5e57288 iOS stop alerts: first bus only, end when it passes (everyBus, until)
+2026-12-11 078f866 Release v0.2.41
+2026-12-11 62aa564 Place search: open place on map with pin, nearby stops and default «Διαδρομή προς εδώ» CTA
+2026-12-11 9248a38 Switch push host to push.staseis.gr and raise CI Playwright timeout to 60s
+2026-12-11 4086bdb Rebuild Athens stop index for GTFS 2026-11-18; rebuild it daily in CI
+2026-12-10 c3ed75a Add Play signing fingerprints to Android App Links
+2026-12-10 4703dd0 TripPlanner: prevent horizontal overflow on 12-hour time inputs
+2026-12-10 448f5d4 Perf: full-stack web performance upgrades & switch Thessaloniki ns to oseth
+2026-12-10 1281553 Accept both oseth: and legacy oasa: bus ids on Thessaloniki (prep for staseis-rt#229)
+2026-12-10 ce39f75 Merge feat/web-planner-v2: app-style multimodal trip planner & city agency labels (Fixes #87)
+2026-12-10 766e31a Trip planner v2: timed trips as app-style cards, a route step by step (Refs #87)
+2026-12-10 9b831e8 Stats: name the city's own agency (ΟΣΕΘ, Αστικό ΚΤΕΛ), not «του ΟΑΣΑ» everywhere (Refs #87)
+2026-12-10 5f7ed0c Pages: include .well-known/ in github-pages artifact (Refs #86)
+2026-12-10 ae6d796 Thessaloniki stop index: GTFS 2026-12-03
+2026-12-10 c4f35b0 Pages: add public/.nojekyll so upload-pages-artifact includes .well-known/ (Refs #86)
+2026-12-10 dd5df4d Serve .well-known files for Android App Links & iOS Universal Links
+2026-12-10 5394f12 Merge feat/bot-apns: APNs push alerts & Live Activities for iPhone (Fixes #82)
+2026-12-10 33c186e Privacy page: add iOS APNs stop alerts disclosure (Refs #82)
+2026-12-10 0fd0a27 Push bot: target vps-atrt by default in bot/deploy.sh (Refs #82)
+2026-12-10 ddaa858 Push bot: refresh unchanged Live Activity before stale-date expires
+2026-12-10 3a1bd37 Push bot: APNs for the iPhone app, alert pushes and Live Activity updates
+2026-12-10 856d81f Docs: sync CONTRACT.md to rev 27 and update README.md for 30 cities
+2026-12-10 37be9a7 AGENTS: update backend/hosting owner to angelospk
+2026-12-09 21c6714 Bus card, as on the app: where it goes is whole (16 px, up to two lines, title case; it was cut to one muted line), the line on the bus under it reads (13 px, the bus's run and delay; an Athens bus number quieter), the stop names in title case as on the line card
+2026-12-08 520e6ef E2E films: npm run e2e:video records each scenario at phone size, slowed down and held on the result (e2e-video/<test>.mp4). AGENTS.md: a new user-facing feature waits on a branch for Harold's OK on its film
+2026-12-08 723574e E2E: drop the unused athens-home recording
+2026-12-08 3541e9b End-to-end tests: Playwright on the production build at phone size, with the backend replayed from recordings (tests/e2e). 7 scenarios: line card (stops, buses, warming poll, no network), bus card «Πιθανό δρομολόγιο» vs «Δρομολόγιο», search (Greeklish mid-word, line pick). CI runs them before deploy; AGENTS.md: every UI change adds a scenario
+2026-12-08 db4210a Bus card: «Πιθανό δρομολόγιο 17:20» when the backend matched the run from the timetable (trip_guess, staseis-rt #200, contract rev 27; absent is false)
+2026-12-08 0657e65 Search: a Latin query from the middle of a word may start with the second half of ντ μπ γκ («tagma» finds ΣΥΝΤΑΓΜΑ), as in the app (a72ed67)
+2026-12-08 13ae0a2 Municipal watch: log why a source did not answer (HTTP status or fetch error)
+2026-12-06 d536246 Merge pull request #83 from angelospk/fix/stop-board-warming
+2026-12-06 10cf7a3 Merge remote-tracking branch 'origin/main' into web83-merge
+2026-12-04 29bf338 Trip planner in the 28 citybus.gr cities: the backend plans them with MOTIS (staseis-rt#207)
+2026-12-03 c612706 Privacy: the planner sends both trip ends rounded to a ~250 m cell, not stored; list staseis-rt.haroldpoi.dev
+2026-12-01 addefc7 citybus.gr stop indexes: larissa
+2026-12-01 70c07dc Audit: first week of first-ETA pings
+2026-12-01 ffbde4a Directions: no «μετρό» in the field hints outside Athens (#85)
+2026-12-01 073c9ae Directions: typing in «Προς» no longer jumps to «Από» on a phone (#84)
+2026-12-01 df86ad0 Docs: copy CONTRACT.md rev 25 from the backend
+2026-11-30 47d03c7 Planner: the metro/tram estimate stays until a timed trip rides rail
+2026-11-30 e87f252 Map: a theme change whose new style fails to load still falls back to VersaTiles
+2026-11-30 5ab713c Analytics: let the staseis.gr zone inject its own beacon
+2026-11-30 cd7556e Planner: send the trip ends as their ~250 m grid cell, as the app
+2026-11-30 0a715c2 Stop card: skeleton rows while the backend is still warming
+2026-11-30 132daec Directions: a near terminus joins; metro note only without timed trips
+2026-11-28 618b463 citybus.gr stop indexes: larissa
+2026-11-26 fa86b3c citybus.gr stop indexes: ioannina
+2026-11-25 c37bf1c Base map falls back to VersaTiles when OpenFreeMap fails
+2026-11-24 e4e414a Merge design-unify-2026-11: shared tokens, ETA board plate
+2026-11-24 a243455 Live ETA spoken as «ζωντανά» only; skeleton badge rule on the direct child
+2026-11-24 02588b5 Accent fills use on-accent text; live ETA spoken as live; reduced motion read live
+2026-11-24 d8cc8e6 ETA board plate: live times as amber digits on a dark plate; drop the live mark
+2026-11-24 e4e6803 citybus.gr stop indexes: ioannina
+2026-11-24 9becce6 Shared ETA style and live mark; stops as cards; skeleton rows
+2026-11-24 eac8243 Shared tokens: warm neutrals, one accent, text status colours, radii
+2026-11-24 edea439 Design unify doc: web vs app audit and shared tokens
+2026-11-24 7ffd7c9 Open on favourites, search-first without location, first-ETA ping
+2026-11-21 fb6d0d8 citybus.gr stop indexes: veroia
+2026-11-21 df13c29 Thessaloniki stop index: GTFS 2026-11-19
+2026-11-18 9418fba citybus.gr stop indexes: agrinio,heraklion,ioannina
+2026-11-17 7331443 Feedback sheet: delete reports older than 12 months (privacy policy retention)
+2026-11-15 6706b08 Privacy page: approximate location, 14-day logs with tile, no Android cloud backup, date 15 Nov
+2026-11-15 1929ca5 citybus.gr stop indexes: corfu
+2026-11-14 7290cd9 Drop the OASA logo from the web: plain line chips, blue-dot stop tiles (the app is unofficial; staseis.gr is the store marketing URL)
+2026-11-14 b10d12b Privacy, terms, support: joint controllers, email contact, OASTH disclaimer (#80)
+2026-11-14 e5bad42 citybus.gr stop indexes: komotini
+2026-11-14 eef23c7 Rename the repo to staseis-map: README, package name and repo links now say Staseis and point to staseis-rt
+2026-11-14 4afb32a Support page at staseis.gr/support for the store listings
+2026-11-13 b54c101 Keep the last vehicles, marked, while the API fails or warms up (#78)
+2026-11-13 c0b6497 v0.2.38: line card stop strip, live quality rings and halos
+2026-11-13 af30c85 Merge pull request #76 from angelospk/t3/line-stop-strip
+2026-11-13 777de1a Merge pull request #74 from angelospk/t3/live-quality-levels
+2026-11-13 8aed088 Line card leaves Escape to the strip's open list wherever the focus is
+2026-11-13 db9a7f2 Stop strip list: Escape closes only the list, a regrouped cluster closes it, room under the strip for a tall icon
+2026-11-13 641b57a Stop strip: bunched vehicles as one «N κολλητά» icon that lists them; city vehicles in Athens and Thessaloniki without the delay dot
+2026-11-13 69ed9d3 Stop strip: room under the last stop for phrases pushed below it
+2026-11-13 3075b35 Stop strip, review round 2: legs cut to the range before the projection, a repeated stop resolved by the nearest fit, no cap on the icon steps, slow-gap text stops short of a phrase on its row
+2026-11-13 b8c1557 Stop strip review fixes: stops in order on out-and-back shapes, vehicles on the pass before their next stop, fraction across a stop without coordinates, bunched icons side by side, slow gaps cleared with expired vehicles
+2026-11-13 5be360e Line card: every stop of the direction, with its vehicles between the stops and its slow gaps
+2026-11-13 716692e Line card opens on the line's only direction (a citybus.gr line with direction 1 only showed no vehicles)
+2026-11-13 7d12345 test: stop strip takes the stops lookup
+2026-11-13 17fc1ac test: line card stop strip (vehicles between stops, slow gaps, short text)
+2026-11-13 600113d citybus.gr stop indexes: agrinio,alexandroupoli,chalkida,chania,chios,corfu,drama,heraklion,ioannina,kastoria,katerini,kavala,lamia,larissa,mesologgi,mitilini,patras,ptolemaida,salamina,serres,skiathos,veroia,volos,xanthi
+2026-11-13 4ffa680 Live quality: drop a redundant rejection handler (the cache already answers status 0)
+2026-11-13 c2d1274 Live quality: review fixes
+2026-11-13 5010db6 Live quality levels on the map and the line card (Athens, Thessaloniki)
+2026-11-13 4280804 test: live quality levels (step 4) and the on-time window of #73
+2026-11-13 bb80582 docs: step 4 quality mockups (v3 approved 2026-11-13: ring outline, «12′ μετά», text colour only)
+2026-11-13 b97e47d v0.2.37
+2026-11-13 2a4f541 Line card: quality pill v3 and the two-segment direction control
+2026-11-13 daf01d7 docs: quality pill mockup v3 (short neutral copy, level meter, 7-day chart on tap)
+2026-11-12 eaf2538 Stop card: «τελ. ενημέρωση: HH:MM:SS» replaces the green dot and «ζωντανά · HH:MM»
+2026-11-12 1f0fd68 Line card: «Χθες» quality pill from yesterday's daily stats
+2026-11-12 a0b4a40 docs: point agents to the backend QUALITY.md
+2026-11-12 40b76e7 docs: quality-of-service mockups (v2 agreed 2026-11-13, v1 rejected)
+2026-11-12 7067d70 citybus.gr stop indexes: alexandroupoli,arta,chalkida,chania,chios,corfu,drama,heraklion,ioannina,katerini,kavala,komotini,kozani,lamia,larissa,mesologgi,mitilini,patras,ptolemaida,salamina,serres,skiathos,veroia,volos,xanthi
+2026-11-11 2a1f25c Info button joins the map rail under ?; map credits fold to a © mark
+2026-11-11 a77cb51 v0.2.36
+2026-11-11 c72975b Vehicle marker: the line number under the heading pointer's reach
+2026-11-11 d547270 One vehicle shape everywhere; trains as discs with their mode's glyph (GreekCaptain's fork, 80e30a1)
+2026-11-11 1f6e68e v0.2.35
+2026-11-11 9f3c590 Sheets: a resize during the spring is not dropped (border-box observation alone is enough)
+2026-11-11 5ab05d0 Sheets and settings review fixes: a breakpoint change reaches the sheet; no resize snap mid-drag; mouse listeners go with the sheet; the handle's label says what a tap does; the phone settings page takes focus and the covered tools are inert
+2026-11-11 7da07a7 «Ρυθμίσεις»: the map menu as a grouped settings page (a page of its own on a phone), from GreekCaptain's fork
+2026-11-11 6d6222d Phone sheets as GreekCaptain's fork: float 8 px in, rounded 28 px, three places (header, half, all) with a spring and flick, touch drag that works on iOS
+2026-11-11 417742a Motion review fixes: a snap draws on the plan it takes; corner windows never overlap on a short leg; a shape's bearings worked out once
+2026-11-11 303eb93 Phone: the map's tools as round glass buttons of their own, 8 px apart, the locate button too (GreekCaptain's fork, 50892df)
+2026-11-11 9ebf334 Map markers from GreekCaptain's fork: vehicle pictograms with a delay dot, the stop sign, the metro and tram marks
+2026-11-11 efdb703 Smoother vehicles in 2D, from GreekCaptain's fork: smooth turns, never back up, O(log n) route lookup
+2026-11-11 c2aeee3 citybus.gr stop indexes: agrinio,alexandroupoli,arta,chalkida,chania,chios,corfu,drama,heraklion,ioannina,kastoria,katerini,kavala,kozani,larissa,mesologgi,mitilini,patras,ptolemaida,salamina,serres,skiathos,veroia,xanthi
+2026-11-11 3bd19a4 Privacy: tiles show the viewed area, all hosts (Thessaloniki, GitHub), walking directions open the phone's map app, a «Λάθος θέση;» report also carries the app/OS (web: browser, window size) version; how to have a report deleted (Refs angelospk/athens-transit-app#5)
+2026-11-11 59b5395 Network stats for the citybus.gr cities whose buses send GPS: info sheet and static /{city}/stats/ pages read v1/<slug> of the stats branch; their trips count against the citybus.gr timetable (Refs angelospk/staseis-rt#151, #48)
+2026-11-11 a375106 Prerendered stop, line and home pages no longer flash their text before the map: index.html marks scripts on (html.js) and the .seo text stays hidden then; crawlers and no-script readers still get it
+2026-11-11 373f9e0 Thessaloniki network stats in the info sheet, like Athens: each city reads its own folder of the stats branch (STATS_DIRS, one source with the static stats pages); the ETA accuracy block stays Athens only; «λεωφορεία» and the operator's name per city
+2026-11-11 766bb61 v0.2.33
+2026-11-11 9254693 Review fixes: the line's own arrivals before grouping, the rider's stop only with two directions, citybus.gr timetable times there, the planner buttons only where the city plans trips
+2026-11-11 c9414a3 Line card from the GreekCaptain redesign, in our look: «προς X / από Y» with one ⇅, the rider's stop with this line's next buses, a bell and walking directions, icons for the vehicles
+2026-11-11 5551571 Stop card from the GreekCaptain redesign, in our look: names with accents, OASA's mark on the line chips, «Πώς πάω εκεί» / «Ταξίδι από εδώ» into the trip planner, «● ζωντανά · 23:08» instead of the GPS sentence, «Λάθος θέση;» as a button with a pin
+2026-11-10 eb89782 v0.2.32
+2026-11-10 5e4816b Bus card: every stop of the route in a paged list, minutes from now, and the run of a citybus bus instead of its raw code
+2026-11-10 6fdc5ec citybus.gr stop indexes: alexandroupoli,arta,chalkida,chania,chios,corfu,drama,heraklion,ioannina,kastoria,katerini,kavala,komotini,kozani,lamia,mitilini,patras,ptolemaida,salamina,serres,skiathos,veroia,volos,xanthi
+2026-11-10 7388b64 Stop card: a citybus board that says «refreshing» is asked again in 2 s (up to 3 times), not kept for 15 s
+2026-11-10 78ccc9a Timetable-only citybus.gr cities: «Μόνο πρόγραμμα» in the panel instead of 0 vehicles, and the stop card says its times are the timetable
+2026-11-09 bdd6bfc Municipal watch: hash only the visible times of a page, report an unreachable source on the 2nd miss
+2026-11-09 b5e977b v0.2.31
+2026-11-09 8187882 ⓘ sheet: «Τι νέο» and «Όροι» get their own tabs (short labels, the tab row scrolls when it must); «Όροι» links /terms/ and /privacy/
+2026-11-09 06a82f2 Build: /municipal-times.json, the hand-transcribed municipal timetables that pass parseTimetable (no watch list), for the app
+2026-11-09 e8c25fb Privacy: «Λάθος θέση στάσης;» sends the pin point, the stop and a random device id (app and web), not your location
+2026-11-09 00bf5d3 v0.2.30
+2026-11-09 4adf717 Accents on names: their own chunk, loaded with the stop index; acronyms (ΙΚΑ, ΗΣΑΠ, ΟΤΕ…) stay in capitals; ~80 Athens names spelled by hand
+2026-11-09 ce3d760 Merge PR #67 from GreekCaptain: accents on stop and line names
+2026-11-09 fa81952 citybus.gr stop indexes: alexandroupoli,arta,chalkida,chania,chios,corfu,drama,heraklion,ioannina,kastoria,katerini,kavala,komotini,kozani,lamia,larissa,mesologgi,mitilini,patras,ptolemaida,salamina,serres,skiathos,veroia,volos,xanthi
+2026-11-09 38826b2 Stats pages: name the plan the trips count against, OASA's daily schedule; the expired-GTFS note only for lines left on it (Refs #50)
+2026-11-09 bd11512 Privacy policy and terms of use at /privacy/ and /terms/ (EL + EN), linked from the app's «Σχετικά»
+2026-11-09 d0b4d0d ops: transit-health, an hourly feed check that alerts only on a broken feed
+2026-11-08 338a381 Τόνοι στα ονόματα στάσεων και γραμμών
+2026-11-08 5c5d196 v0.2.29
+2026-11-08 f479f77 Stop positions: 2 user reports confirmed by OSM (hand check) (#62)
+2026-11-08 6076ea3 Stop card: each line's own direction, from the map data (#65)
+2026-11-08 9454664 «Λάθος θέση;» bar: a link to Google Street View at the pin (#63)
+2026-11-08 1f2572c Say where we cannot show the service (citybus.gr cities, municipal lines) (#61)
+2026-11-08 728c271 Stop card in the citybus.gr cities: a bus with no trip says live, not estimate
+2026-11-08 20d0913 v0.2.28
+2026-11-08 a489686 Stop card in the citybus.gr cities: timetable times for lines with no bus

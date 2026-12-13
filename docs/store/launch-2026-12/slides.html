@@ -8,11 +8,11 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; width: 1080px; height: 1920px; overflow: hidden; }
 body { background: #0d1a3a; color: #fff; font-family: Commissioner, sans-serif; }
-main { padding: 82px 80px 0; }
-h1 { margin: 0; font-size: 88px; line-height: 1.08; font-weight: 800; letter-spacing: -1.7px; white-space: pre-line; }
-p { margin: 27px 0 0; font: 36px/1.35 Arial, sans-serif; color: #e0e8fa; max-width: 900px; }
-small { display: block; margin-top: 20px; font: 24px/1.3 Arial, sans-serif; color: #e0e8fa; }
-img { position: absolute; top: 440px; left: 210px; width: 660px; height: auto; border: 1px solid #6b7894; border-radius: 22px; }
+main { padding: 60px 70px 0; }
+h1 { margin: 0; font-size: 76px; line-height: 1.08; font-weight: 800; letter-spacing: -1.7px; white-space: pre-line; }
+p { margin: 20px 0 0; font: 32px/1.35 Arial, sans-serif; color: #e0e8fa; max-width: 900px; }
+small { display: block; margin-top: 12px; font: 22px/1.3 Arial, sans-serif; color: #e0e8fa; }
+img { position: absolute; top: 360px; left: 190px; width: 700px; height: auto; border: 1px solid #6b7894; border-radius: 22px; }
 </style>
 </head>
 <body>
@@ -21,18 +21,18 @@ img { position: absolute; top: 440px; left: 210px; width: 660px; height: auto; b
 <script>
 const slides = {
   el: [
-    ['Η γραμμή σου,\nστον χάρτη.', 'Δες τη διαδρομή και τις στάσεις της.', 'map'],
-    ['Ώρα άφιξης\nή πρόγραμμα;', 'Η διαφορά φαίνεται στη στάση σου.', 'stop'],
+    ['Η γραμμή σου,\nστον χάρτη.', 'Δες πού βρίσκεται το λεωφορείο σου.', 'map'],
+    ['Το λεωφορείο σου,\nσε πόσα λεπτά;', 'Αφίξεις για τις γραμμές της στάσης.', 'stop'],
     ['Πώς θα φτάσεις\nεκεί που πας.', 'Επιλογές με περπάτημα και αλλαγές μέσων.', 'plan'],
     ['Ξέρεις πού\nκατεβαίνεις.', 'Ακολούθησε τα βήματα της διαδρομής σου.', 'follow'],
-    ['Η στάση σου,\nχωρίς ψάξιμο.', 'Κράτησε τις καθημερινές σου στάσεις στα Αγαπημένα.', 'favourites'],
+    ['Κάθε αλλαγή,\nβήμα βήμα.', 'Από την αποβάθρα μέχρι την έξοδο.', 'steps'],
   ],
   en: [
-    ['Your line.\nOn the map.', 'See its route and the stops along the way.', 'map'],
-    ['Live arrival\nor timetable?', 'See the difference at your stop.', 'stop'],
+    ['Your line.\nOn the map.', 'See where your bus is along the route.', 'map'],
+    ['Your bus.\nHow many minutes?', 'Arrival estimates for the lines at your stop.', 'stop'],
     ['Find your\nway there.', 'Journey options with walking and transfers.', 'plan'],
     ['Know where\nto get off.', 'Follow the steps of your journey.', 'follow'],
-    ['Your stops.\nEasy to find.', 'Keep your everyday stops in Favourites.', 'favourites'],
+    ['Every transfer.\nStep by step.', 'From the platform to the station exit.', 'steps'],
   ],
 };
 const q = new URLSearchParams(location.search);
@@ -41,7 +41,7 @@ const [title, subtitle, image] = slides[lang][Number(q.get('s') || 1) - 1];
 document.documentElement.lang = lang;
 document.querySelector('h1').textContent = title;
 document.querySelector('p').textContent = subtitle;
-document.querySelector('small').textContent = lang === 'en' ? 'App shown in Greek · Available in Greek and English' : '';
+document.querySelector('small').textContent = lang === 'en' ? 'Greek interface · Demo with synthetic journeys' : 'Παράδειγμα χρήσης · Συνθετικά δρομολόγια';
 document.querySelector('img').src = `screenshots/${image}.png`;
 document.querySelector('img').alt = subtitle;
 </script>

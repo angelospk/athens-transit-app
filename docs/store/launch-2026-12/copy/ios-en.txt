@@ -9,6 +9,10 @@ YOUR STOP AND LINE
 • See your line on the map, its stops and available timetables.
 • In Athens, see metro, tram and suburban rail too. Metro and tram times come from timetables.
 
+HOW YOUR LINE IS RUNNING
+• See estimated average waiting time from observed gaps between buses and a seven-day history, where data is available.
+• For less frequent lines, see how many measured runs left their origin on time. Coverage varies by line and city.
+
 FROM A TO B
 • Find journey options with walking and transfers.
 • Follow the steps and see where to get off.
