@@ -71,3 +71,17 @@ lengths including final newline: Play EL 2585, EN 2298; iOS EL 2513, EN 2234.
 Play listing blocks match the standalone files exactly. This supersedes
 the previous copy counts. Decisions are in `campaign/neon-review.md`.
 No images, app code, store submissions or published posts changed.
+
+## App-first revision requested by Angelos
+
+The final thread now has 12 posts (160–271 weighted characters). App and
+everyday use lead: stop arrivals/favourites, a dedicated Android-widget
+post, journey planning, trip following/alerts, offline use and saved places.
+Quality is reduced to two posts; TCQSM is a short citation within one of
+them. This supersedes the earlier 11-post structure. Widget claims were
+checked against WidgetsScreen and StopWidgetProvider. No new widget image
+exists; post 4 is text-only. Media assignments and synthetic-data notes
+were updated for the final numbering. No app UI or screenshots changed.
+The user explicitly authorized publishing via their Brave on the MacBook
+in a new thread after this revision. Publication must be verified there;
+this document records authorization, not a successful post.

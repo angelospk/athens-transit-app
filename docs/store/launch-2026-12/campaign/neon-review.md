@@ -42,3 +42,11 @@
 - Corrected Greek store copy from spatial “distances” to temporal “intervals”.
 - Replaced the defensive research opener with a direct personal attribution.
 - Rechecked all 11 posts with URLs/domain=23, emoji=2 and numbering: 212–271 weighted characters. All four descriptions remain below 4000; Play listing blocks match exactly.
+
+## Subsequent user direction
+
+Angelos requested more app/widget emphasis and less research. Owner
+restructured the thread to 12 posts, with a dedicated Android-widget
+post and two quality posts. The Neon phrasing remains the starting point;
+the final structure is an owner revision, not a second Neon review.
+All 12 final posts pass the 280-character limit (160–271 weighted).
