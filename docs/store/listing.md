@@ -19,24 +19,24 @@
 
 ```text
 Πού είναι το λεωφορείο; Πότε περνά από τη στάση σου; Πού πρέπει να κατέβεις;
-Οι Στάσεις φέρνουν τον χάρτη, τις αφίξεις και τη διαδρομή σου στην ίδια εφαρμογή.
+Οι Στάσεις βάζουν τον χάρτη, τις αφίξεις και τη διαδρομή σου στην ίδια εφαρμογή, δωρεάν, χωρίς διαφημίσεις και χωρίς λογαριασμό.
 
 30 ΠΟΛΕΙΣ
-Αθήνα, Θεσσαλονίκη και 28 ακόμη πόλεις στην Ελλάδα. Η κάλυψη διαφέρει: όπου υπάρχουν ζωντανά δεδομένα βλέπεις θέσεις λεωφορείων και εκτιμήσεις αφίξεων. Όπου υπάρχουν μόνο δρομολόγια, βλέπεις ώρες προγράμματος με σαφή ένδειξη. Τα δεδομένα μπορεί να έχουν καθυστέρηση ή κενά.
+Αθήνα, Θεσσαλονίκη και 28 ακόμη πόλεις στην Ελλάδα. Η κάλυψη διαφέρει: όπου υπάρχουν ζωντανά δεδομένα, βλέπεις πού βρίσκονται τα λεωφορεία και εκτιμήσεις αφίξεων. Όπου υπάρχουν μόνο δρομολόγια, βλέπεις ώρες προγράμματος με σαφή ένδειξη. Τα δεδομένα μπορεί να έχουν καθυστέρηση ή κενά.
 
 Η ΣΤΑΣΗ ΚΑΙ Η ΓΡΑΜΜΗ ΣΟΥ
 • Αναζήτησε στάσεις, γραμμές και μέρη στην πόλη σου.
-• Δες τη γραμμή στον χάρτη, τις στάσεις και τα διαθέσιμα δρομολόγια.
+• Δες τη γραμμή στον χάρτη, τις στάσεις της, τα λεωφορεία ανάμεσα στις στάσεις (όπου υπάρχουν live δεδομένα) και τα διαθέσιμα δρομολόγια.
 • Στην Αθήνα, δες και μετρό, τραμ και Προαστιακό. Οι ώρες μετρό και τραμ προέρχονται από το πρόγραμμα.
 
 ΠΩΣ ΠΑΕΙ Η ΓΡΑΜΜΗ
-• Δες εκτιμώμενη μέση αναμονή από τα καταγεγραμμένα κενά ανάμεσα στα λεωφορεία και ιστορικό 7 ημερών, όπου υπάρχουν στοιχεία.
-• Στις αραιότερες γραμμές, δες πόσα μετρημένα δρομολόγια έφυγαν στην ώρα τους από την αφετηρία. Η κάλυψη διαφέρει ανά γραμμή και πόλη.
+• Στις συχνές γραμμές, δες εκτιμώμενη μέση αναμονή από τα καταγεγραμμένα χρονικά διαστήματα ανάμεσα στα λεωφορεία (όχι το πρόγραμμα) και ιστορικό 7 ημερών, όπου υπάρχουν στοιχεία.
+• Στις πιο αραιές γραμμές, δες πόσα μετρημένα δρομολόγια έφυγαν στην ώρα τους από την αφετηρία. Η κάλυψη διαφέρει ανά γραμμή και πόλη.
 
 ΑΠΟ ΤΟ Α ΣΤΟ Β
-• Βρες επιλογές διαδρομής, με περπάτημα και αλλαγές μέσων.
-• Ακολούθησε τα βήματα και δες πού πρέπει να κατέβεις.
-• Αποθήκευσε Σπίτι, Δουλειά ή ένα άλλο μέρος που χρησιμοποιείς συχνά.
+• Βρες επιλογές διαδρομής με ώρες αναχώρησης και άφιξης, περπάτημα και αλλαγές μέσων.
+• Ακολούθησε τη διαδρομή βήμα βήμα: πού μπαίνεις, πού αλλάζεις και πού κατεβαίνεις.
+• Αποθήκευσε Σπίτι, Δουλειά ή όποιο άλλο μέρος πηγαίνεις συχνά.
 
 ΛΙΓΟΤΕΡΟ ΨΑΞΙΜΟ ΚΑΘΕ ΜΕΡΑ
 • Κράτησε αγαπημένες στάσεις και γραμμές.
@@ -45,8 +45,8 @@
 • Κατέβασε διαθέσιμα προγράμματα και χάρτη για χρήση χωρίς σύνδεση. Οι live αφίξεις χρειάζονται δίκτυο.
 
 ΑΝΟΙΧΤΟΣ ΚΩΔΙΚΑΣ
-Δωρεάν, χωρίς διαφημίσεις και χωρίς λογαριασμό. Στα ελληνικά και στα αγγλικά.
-Ο κώδικας είναι δημόσιος. Σχόλια, αναφορές προβλημάτων και συνεισφορές βοηθούν την εφαρμογή να βελτιώνεται.
+Ανεξάρτητη προσπάθεια με ανοιχτό κώδικα, στα ελληνικά και στα αγγλικά.
+Η εφαρμογή βελτιώνεται συνεχώς με βάση όσα βγαίνουν στην πράξη. Σχόλια, αναφορές προβλημάτων και συνεισφορές είναι πάντα ευπρόσδεκτα.
 https://github.com/angelospk/athens-transit-app
 
 ΑΠΟΡΡΗΤΟ
@@ -69,24 +69,24 @@ Find stops, check arrivals and plan your trip in 30 Greek cities.
 
 ```text
 Where is your bus? When will it reach your stop? Where do you get off?
-Staseis brings the map, arrivals and your journey into one app.
+Staseis puts the map, arrivals and your journey into one straightforward app, free, with no ads and no account.
 
 30 CITIES
 Athens, Thessaloniki and 28 more cities in Greece. Coverage varies: where live data is available, you can see bus positions and arrival estimates. Where only timetables are available, times are clearly marked as scheduled. Data may be delayed or incomplete.
 
 YOUR STOP AND LINE
 • Search for stops, lines and places in your city.
-• See your line on the map, its stops and available timetables.
+• See your line on the map, its stops, buses moving between stops (where live data is available) and available timetables.
 • In Athens, see metro, tram and suburban rail too. Metro and tram times come from timetables.
 
 HOW YOUR LINE IS RUNNING
-• See estimated average waiting time from observed gaps between buses and a seven-day history, where data is available.
-• For less frequent lines, see how many measured runs left their origin on time. Coverage varies by line and city.
+• On frequent lines, see estimated average waiting time from observed gaps between buses (not the published timetable) and a seven-day history, where data is available.
+• On less frequent lines, see how many measured runs left their origin on time. Coverage varies by line and city.
 
 FROM A TO B
-• Find journey options with walking and transfers.
-• Follow the steps and see where to get off.
-• Save Home, Work or another place you visit often.
+• Find journey options with departure and arrival times, walking and transfers.
+• Follow your trip step by step: where to board, where to transfer and where to get off.
+• Save Home, Work or any other place you visit often.
 
 LESS SEARCHING EVERY DAY
 • Save favourite stops and lines.
@@ -95,8 +95,8 @@ LESS SEARCHING EVERY DAY
 • Download available timetables and a map for offline use. Live arrivals need a network connection.
 
 OPEN SOURCE
-Free, with no ads and no account. Available in Greek and English.
-The code is public. Feedback, bug reports and contributions help the app improve.
+An independent, open-source project, available in Greek and English.
+The app keeps improving from real-world use. Feedback, bug reports and contributions are always welcome.
 https://github.com/angelospk/athens-transit-app
 
 PRIVACY

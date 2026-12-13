@@ -1,22 +1,22 @@
 Where is your bus? When will it reach your stop? Where do you get off?
-Staseis brings the map, arrivals and your journey into one app.
+Staseis puts the map, arrivals and your journey into one straightforward app, free, with no ads and no account.
 
 30 CITIES
 Athens, Thessaloniki and 28 more cities in Greece. Coverage varies: where live data is available, you can see bus positions and arrival estimates. Where only timetables are available, times are clearly marked as scheduled. Data may be delayed or incomplete.
 
 YOUR STOP AND LINE
 • Search for stops, lines and places in your city.
-• See your line on the map, its stops and available timetables.
+• See your line on the map, its stops, buses moving between stops (where live data is available) and available timetables.
 • In Athens, see metro, tram and suburban rail too. Metro and tram times come from timetables.
 
 HOW YOUR LINE IS RUNNING
-• See estimated average waiting time from observed gaps between buses and a seven-day history, where data is available.
-• For less frequent lines, see how many measured runs left their origin on time. Coverage varies by line and city.
+• On frequent lines, see estimated average waiting time from observed gaps between buses (not the published timetable) and a seven-day history, where data is available.
+• On less frequent lines, see how many measured runs left their origin on time. Coverage varies by line and city.
 
 FROM A TO B
-• Find journey options with walking and transfers.
-• Follow the steps and see where to get off.
-• Save Home, Work or another place you visit often.
+• Find journey options with departure and arrival times, walking and transfers.
+• Follow your trip step by step: where to board, where to transfer and where to get off.
+• Save Home, Work or any other place you visit often.
 
 LESS SEARCHING EVERY DAY
 • Save favourite stops and lines.
@@ -24,8 +24,8 @@ LESS SEARCHING EVERY DAY
 • Download available timetables and a map for offline use. Live arrivals need a network connection.
 
 OPEN SOURCE
-Free, with no ads and no account. Available in Greek and English.
-The code is public. Feedback, bug reports and contributions help the app improve.
+An independent, open-source project, available in Greek and English.
+The app keeps improving from real-world use. Feedback, bug reports and contributions are always welcome.
 https://github.com/angelospk/athens-transit-app
 
 PRIVACY

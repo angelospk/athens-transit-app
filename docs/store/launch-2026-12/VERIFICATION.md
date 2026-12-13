@@ -60,3 +60,14 @@ helpers **0 issues**, Python compile, Impeccable detect και diff check
 Οι μετρήσεις Android είναι συνθετικές και επισημαίνονται πάνω στη σύνθεση,
 στο post 9 και στις σημειώσεις μέσων. Οι μετρήσεις web είναι live της 13/12,
 και το στατιστικό παράδειγμα αφορά την 11/12. Το νήμα παραμένει προσχέδιο.
+
+## Neon copy review · final owner check
+
+Neon (gemini-4-neon, medium) revised the launch thread and all four store
+descriptions. Owner reviewed each change and corrected live-coverage and
+time-interval wording. The current thread has 11 posts, 212–271 weighted
+characters with numbering, URLs/domain at 23 and emoji at 2. Current copy
+lengths including final newline: Play EL 2585, EN 2298; iOS EL 2513, EN 2234.
+Play listing blocks match the standalone files exactly. This supersedes
+the previous copy counts. Decisions are in `campaign/neon-review.md`.
+No images, app code, store submissions or published posts changed.
