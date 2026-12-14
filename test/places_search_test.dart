@@ -1,4 +1,4 @@
-// The 0 ms place search: the bundled gazetteer (assets/places_el.json), Photon's per-query cache with
+// The 0 ms place search: the bundled gazetteer (assets/places_el.json), Tachyon's per-query cache with
 // prefix filtering, the merge of the two lists, and the autocomplete suffix.
 import 'dart:async';
 import 'dart:convert';
@@ -21,7 +21,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-http.Response _photon(List<(String, double, double)> ps) => http.Response(
+http.Response _tachyon(List<(String, double, double)> ps) => http.Response(
   jsonEncode({
     'features': [
       for (final (n, lat, lon) in ps)
@@ -182,8 +182,8 @@ void main() {
   });
 
   group('Api.cachedPlaces', () {
-    test('Volos ignores Athens results even when Photon ignores bbox', () async {
-      final client = MockClient((r) async => _photon([('Δημαρχείο Αθήνας', 37.98, 23.73), ('Δημαρχείο Βόλου', 39.366, 22.946)]));
+    test('Volos ignores Athens results even when Tachyon ignores bbox', () async {
+      final client = MockClient((r) async => _tachyon([('Δημαρχείο Αθήνας', 37.98, 23.73), ('Δημαρχείο Βόλου', 39.366, 22.946)]));
       final api = Api(
         city: City.volos,
         client: client,
@@ -198,7 +198,7 @@ void main() {
       final api = _api(
         MockClient((r) async {
           asked++;
-          return _photon([('Κολωνάκι', 37.9776, 23.7418), ('Κολωνός', 37.9950, 23.7130)]);
+          return _tachyon([('Κολωνάκι', 37.9776, 23.7418), ('Κολωνός', 37.9950, 23.7130)]);
         }),
       );
       expect(api.cachedPlaces('κολω'), isNull);
@@ -210,7 +210,7 @@ void main() {
     });
 
     test('a longer query gets the places of a shorter one that still match', () async {
-      final api = _api(MockClient((r) async => _photon([('Κολωνάκι', 37.9776, 23.7418), ('Κολωνός', 37.9950, 23.7130)])));
+      final api = _api(MockClient((r) async => _tachyon([('Κολωνάκι', 37.9776, 23.7418), ('Κολωνός', 37.9950, 23.7130)])));
       await api.places('κολω');
       expect(api.cachedPlaces('κολων')!.map((p) => p.name), ['Κολωνάκι', 'Κολωνός']);
       expect(api.cachedPlaces('κολωνα')!.map((p) => p.name), ['Κολωνάκι']);
@@ -218,19 +218,29 @@ void main() {
       expect(api.cachedPlaces('παγκ'), isNull); // no earlier query it goes on from
     });
 
-    test('asks Photon with the city bias and room for more places', () async {
-      Uri? u;
-      final api = _api(
-        MockClient((r) async {
-          u = r.url;
-          return _photon([]);
-        }),
-      );
-      await api.places('κολωνακι');
-      expect(u!.host, 'photon.komoot.io');
-      expect(u!.queryParameters['limit'], '8');
-      expect(u!.queryParameters['location_bias_scale'], '0.5');
-      expect(u!.queryParameters['bbox'], City.athens.placesBox);
+    test('Tachyon receives only the query, city bias, bounds and limit; houses keep their number', () async {
+      final api = _api(MockClient((r) async {
+        expect(r.url.toString().split('?').first, 'https://geocode.haroldpoi.dev/api');
+        expect(r.url.queryParameters, {
+          'q': 'Σκουφα 10',
+          'lat': '37.9755',
+          'lon': '23.7348',
+          'bbox': City.athens.placesBox,
+          'limit': '8',
+        });
+        const house = {'type': 'house', 'osm_key': 'place', 'street': 'Σκουφά', 'housenumber': '10', 'locality': 'Κολωνάκι'};
+        return http.Response.bytes(utf8.encode(jsonEncode({
+          'features': [
+            {'properties': house, 'geometry': {'coordinates': []}},
+            {'properties': house, 'geometry': {'coordinates': [23.74035, 37.97787]}},
+            {'properties': {...house, 'name': 'Βιβλιοπωλείο'}, 'geometry': {'coordinates': [23.74035, 37.97787]}},
+          ],
+        })), 200);
+      }));
+      expect(await api.places('Σκουφα 10'), [
+        (name: 'Σκουφά 10', detail: 'Κολωνάκι', lat: 37.97787, lon: 23.74035),
+        (name: 'Βιβλιοπωλείο', detail: 'Σκουφά 10, Κολωνάκι', lat: 37.97787, lon: 23.74035),
+      ]);
     });
 
     test('a failed request is not kept', () async {
@@ -238,7 +248,7 @@ void main() {
       final api = _api(
         MockClient((r) async {
           if (fail) throw const SocketException('offline');
-          return _photon([('Πλάκα', 37.9715, 23.7300)]);
+          return _tachyon([('Πλάκα', 37.9715, 23.7300)]);
         }),
       );
       await expectLater(api.places('πλακ'), throwsA(anything));
@@ -248,7 +258,7 @@ void main() {
     });
 
     test('the cache keeps the last queries only', () async {
-      final api = _api(MockClient((r) async => _photon([('X', 37.97, 23.73)])));
+      final api = _api(MockClient((r) async => _tachyon([('X', 37.97, 23.73)])));
       for (var i = 0; i < Api.placeCacheMax + 5; i++) {
         await api.places('q$i');
       }
@@ -327,7 +337,7 @@ void main() {
       final athensReply = Completer<http.Response>();
       final athensApi = _api(
         MockClient((r) async {
-          if (r.url.host.contains('photon')) return athensReply.future;
+          if (r.url.host == 'geocode.haroldpoi.dev') return athensReply.future;
           return http.Response('{"lines": []}', 200);
         }),
       );
@@ -335,8 +345,8 @@ void main() {
         city: City.volos,
         cache: DiskCache(dir: Directory.systemTemp.createTempSync()),
         client: MockClient((r) async {
-          if (r.url.host.contains('photon')) {
-            return _photon([('Οδός Δοκιμής Βόλου', 39.366, 22.946)]);
+          if (r.url.host == 'geocode.haroldpoi.dev') {
+            return _tachyon([('Οδός Δοκιμής Βόλου', 39.366, 22.946)]);
           }
           return http.Response('{"lines": []}', 200);
         }),
@@ -351,14 +361,14 @@ void main() {
       await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
       await t.pump();
       expect(find.textContaining('Οδός Δοκιμής Βόλου', findRichText: true), findsOneWidget);
-      athensReply.complete(_photon([('Οδός Δοκιμής Αθήνας', 37.98, 23.73)]));
+      athensReply.complete(_tachyon([('Οδός Δοκιμής Αθήνας', 37.98, 23.73)]));
       await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
       await t.pump();
       expect(find.textContaining('Οδός Δοκιμής Αθήνας', findRichText: true), findsNothing);
       expect(find.textContaining('Οδός Δοκιμής Βόλου', findRichText: true), findsOneWidget);
     });
 
-    testWidgets('an alias shows its place at once, before Photon and without a network', (t) async {
+    testWidgets('an alias shows its place at once, before Tachyon and without a network', (t) async {
       final api = _api(
         MockClient((r) async {
           if (r.url.path.endsWith('lines.json')) {
@@ -378,7 +388,7 @@ void main() {
       expect(find.text('Χωρίς σύνδεση · Τοπικά αποτελέσματα'), findsOneWidget);
     });
 
-    testWidgets('one more letter keeps the places that still match; Photon then adds its own', (t) async {
+    testWidgets('one more letter keeps the places that still match; Tachyon then adds its own', (t) async {
       final asked = <String>[];
       final api = _api(
         MockClient((r) async {
@@ -388,8 +398,8 @@ void main() {
           final q = r.url.queryParameters['q']!;
           asked.add(q);
           return q == 'Οδός Ζω'
-              ? _photon([('Οδός Ζωναράδων', 37.9790, 23.7570), ('Οδός Ζωοδόχου', 37.9800, 23.7600)])
-              : _photon([('Οδός Ζωναράδων', 37.9790, 23.7570), ('Οδός Ζωναράδων 12', 37.9791, 23.7571)]);
+              ? _tachyon([('Οδός Ζωναράδων', 37.9790, 23.7570), ('Οδός Ζωοδόχου', 37.9800, 23.7600)])
+              : _tachyon([('Οδός Ζωναράδων', 37.9790, 23.7570), ('Οδός Ζωναράδων 12', 37.9791, 23.7571)]);
         }),
       );
       await pumpSearch(t, api);
@@ -412,7 +422,7 @@ void main() {
       expect(asked, ['Οδός Ζω', 'Οδός Ζων']);
     });
 
-    testWidgets('two letters already ask Photon', (t) async {
+    testWidgets('two letters already ask Tachyon', (t) async {
       final asked = <String>[];
       final api = _api(
         MockClient((r) async {
@@ -420,7 +430,7 @@ void main() {
             return http.Response('{"lines": []}', 200);
           }
           asked.add(r.url.queryParameters['q']!);
-          return _photon([]);
+          return _tachyon([]);
         }),
       );
       await pumpSearch(t, api);
@@ -468,13 +478,13 @@ void main() {
       await t.pump();
     });
 
-    testWidgets('the planner\'s place picker: «Αναζήτηση…» while Photon answers, then «not found»', (t) async {
+    testWidgets('the planner\'s place picker: «Αναζήτηση…» while Tachyon answers, then «not found»', (t) async {
       var offline = false;
       final api = _api(
         MockClient((r) async {
-          if (r.url.host == 'photon.komoot.io') {
+          if (r.url.host == 'geocode.haroldpoi.dev') {
             if (offline) throw const SocketException('offline');
-            return _photon([]);
+            return _tachyon([]);
           }
           throw const SocketException('offline');
         }),
@@ -512,11 +522,11 @@ void main() {
         await t.pump();
       }
 
-      await type('ζζξξψψ'); // Photon finds nothing
+      await type('ζζξξψψ'); // Tachyon finds nothing
       expect(find.text('Αναζήτηση…'), findsNothing);
       expect(find.text('Αθήνα · Δεν βρέθηκε μέρος με αυτό το όνομα.'), findsOneWidget);
       offline = true;
-      await type('ψψξξζζ'); // Photon cannot be reached
+      await type('ψψξξζζ'); // Tachyon cannot be reached
       expect(find.text('Χωρίς σύνδεση · Τοπικά αποτελέσματα'), findsOneWidget);
       expect(find.text('Αναζήτηση…'), findsNothing);
       expect(find.text('Αθήνα · Δεν βρέθηκε μέρος με αυτό το όνομα.'), findsOneWidget);

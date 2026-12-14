@@ -31,7 +31,7 @@ void main() {
 
   test('no query, no tile position, no coordinates, no credentials', () {
     expect(diagWhere(Uri.parse('https://transit.haroldpoi.dev/v2/plan?from=37.9755,23.7348&to=38.0,23.8&n=3')), 'transit.haroldpoi.dev/v2/plan');
-    expect(diagWhere(Uri.parse('https://photon.komoot.io/api/?q=Σπίτι μου&lat=37.97&lon=23.73')), 'photon.komoot.io/api/');
+    expect(diagWhere(Uri.parse('https://geocode.haroldpoi.dev/api?q=Σπίτι μου&lat=37.97&lon=23.73')), 'geocode.haroldpoi.dev/api');
     expect(diagWhere(Uri.parse('https://transit.haroldpoi.dev/v1/vehicles/tiles/13/4693/3160')), 'transit.haroldpoi.dev/v1/vehicles/tiles/13/x/y');
     expect(diagWhere(Uri.parse('https://user:pw@example.com/at/37.97551/23.73482#frag')), 'example.com/at/#/#');
     final msg = scrubDiag('ClientException: Failed host lookup, uri=https://user:pw@transit.haroldpoi.dev/v2/plan?from=37.9755,23.7348&to=38.01,23.8 '

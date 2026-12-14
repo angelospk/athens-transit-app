@@ -1,7 +1,7 @@
 // The map's search: lines and stops by name, accents and case ignored, metro, tram and suburban rail
 // stations, and places and addresses from OpenStreetMap. What you pick opens in the map's sheet.
-// Places come in 0 ms from the app's gazetteer (places_index.dart) and from Photon's answers to the earlier
-// letters of the query; Photon's own answer joins them 150 ms after typing pauses, so the rows never blank out.
+// Places come in 0 ms from the app's gazetteer (places_index.dart) and from Tachyon's answers to the earlier
+// letters of the query; Tachyon's own answer joins them 150 ms after typing pauses, so the rows never blank out.
 // Chips under the field pick the modes (Λεωφορεία, Μετρό, Τραμ, Προαστιακός): they filter the results
 // and show or hide that mode on the map. A query whose only hits are in a hidden mode says so.
 
@@ -53,7 +53,7 @@ class _SearchFieldState extends State<SearchField> {
   List<MuniCard> _muniHits = [];
   List<int> _stopHits = []; // stop indexes in ix: each side of the road its own row
   List<Place> _placeHits = [];
-  List<Place> _remote = []; // Photon's places for the query as typed: cached, or still matching from an earlier one
+  List<Place> _remote = []; // Tachyon's places for the query as typed: cached, or still matching from an earlier one
   List<_Station> _stations = [];
   List<_Station> _stationHits = [];
   int _hidden = 0; // hits left out because their mode is off
@@ -271,7 +271,7 @@ class _SearchFieldState extends State<SearchField> {
     super.dispose();
   }
 
-  // The gazetteer's places for [q] and Photon's ([_remote]) in one list.
+  // The gazetteer's places for [q] and Tachyon's ([_remote]) in one list.
   List<Place> _mergedPlaces(String q) =>
       mergePlaces(searchLocalPlaces(Deps.of(context).api.city.id, q, max: 20)
         .where((p) => Deps.of(context).api.city.containsPlace((p.lat, p.lon)))
@@ -297,7 +297,7 @@ class _SearchFieldState extends State<SearchField> {
       });
       return;
     }
-    // In 0 ms: the gazetteer, and Photon's places of this query or of the letters before it that still match.
+    // In 0 ms: the gazetteer, and Tachyon's places of this query or of the letters before it that still match.
     // Never a place of an earlier query that this one does not match.
     final api = Deps.of(context).api, query = q.trim();
     _remote = api.cachedPlaces(query) ??

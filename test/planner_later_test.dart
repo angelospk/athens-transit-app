@@ -171,7 +171,7 @@ void main() {
             }),
           );
         }
-        if (req.url.host.contains('photon')) {
+        if (req.url.host == 'geocode.haroldpoi.dev') {
           return jsonRes('{"features":[]}');
         }
         return http.Response('', 404);
@@ -200,7 +200,7 @@ void main() {
         if (p.endsWith('metro.json')) {
           return jsonRes('{"lines":{},"stations":[]}');
         }
-        if (req.url.host.contains('photon')) {
+        if (req.url.host == 'geocode.haroldpoi.dev') {
           return jsonRes('{"features":[]}');
         }
         return http.Response('', 404);

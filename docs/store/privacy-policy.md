@@ -3,7 +3,7 @@
 > Η σελίδα που ανοίγει η εφαρμογή (Μενού → Απόρρητο) είναι η https://staseis.gr/privacy/
 > (`athens-transit-map/public/privacy/index.html`). Κράτα τις δύο ίδιες.
 
-Ισχύει από: 14 Νοεμβρίου 2026 · Τελευταία αλλαγή: 12 Δεκεμβρίου 2026 · Επικοινωνία: angelos.papamichail@gmail.com
+Ισχύει από: 14 Νοεμβρίου 2026 · Τελευταία αλλαγή: 14 Δεκεμβρίου 2026 · Επικοινωνία: angelos.papamichail@gmail.com
 
 Αυτή η πολιτική αφορά την εφαρμογή «Στάσεις: Live Συγκοινωνίες» (Staseis: Live Transit, `gr.staseis.app`, Android και iOS) και τον χάρτη στο staseis.gr.
 
@@ -29,7 +29,7 @@
 
 - **Αιτήματα για δεδομένα συγκοινωνιών** (γραμμές, στάσεις, αφίξεις, στατιστικά) προς τους διακομιστές μας (`transit.haroldpoi.dev`, `transit-thess.haroldpoi.dev`, `staseis-rt.haroldpoi.dev`, `bus.haroldpoi.dev`, `staseis.gr`), προς το GitHub, όπου είναι τα στατικά αρχεία (`angelospk.github.io`, `raw.githubusercontent.com`), και προς την Hellenic Train (`railway.gov.gr`). Δεν περιέχουν στοιχεία σου ούτε την ακριβή θέση σου, αλλά δείχνουν ποια περιοχή του χάρτη κοιτάς: τα λεωφορεία έρχονται σε πλακίδια περίπου 5 × 5 χλμ., όπως και ο ίδιος ο χάρτης, και η περιοχή αυτή συχνά είναι γύρω σου. Γι' αυτό το δηλώνουμε στα stores ως **κατά προσέγγιση θέση**, που δεν συνδέεται με εσένα και δεν χρησιμοποιείται για tracking. Κάθε διακομιστής που λαμβάνει ένα αίτημα βλέπει τη διεύθυνση IP σου. Οι διακομιστές μας κρατούν τεχνικά logs (διεύθυνση IP, ώρα, αίτημα, άρα και το πλακίδιο του χάρτη) για ασφάλεια και διάγνωση σφαλμάτων, για 14 ημέρες.
 - **Η «Διαδρομή»**: για να βρει δρομολόγια με ώρες, η εφαρμογή στέλνει στον διακομιστή μας την αρχή και το τέλος της διαδρομής. Δεν στέλνει το ακριβές σημείο: στέλνει το κέντρο ενός τετραγώνου περίπου 250 × 250 μ. όπου πέφτει. Αυτό ισχύει και όταν η αρχή είναι «Η θέση μου». Ο διακομιστής χρησιμοποιεί τα δύο σημεία μόνο για να απαντήσει στο αίτημα. Δεν τα αποθηκεύει και δεν τα γράφει στα logs.
-- **Το κείμενο της αναζήτησης διευθύνσεων** πηγαίνει στο Photon (`photon.komoot.io`, δεδομένα OpenStreetMap), για να βρεθεί η διεύθυνση. Η θέση σου δεν στέλνεται.
+- **Το κείμενο της αναζήτησης διευθύνσεων** πηγαίνει στον διακομιστή μας Tachyon (`geocode.haroldpoi.dev`, δεδομένα OpenStreetMap) μέσω Cloudflare. Η εφαρμογή στέλνει το κέντρο και τα όρια της επιλεγμένης πόλης για να βρει κοντινά αποτελέσματα. Δεν στέλνει τη θέση σου. Στο staseis.gr, αν υπάρχει διαθέσιμη θέση, ο χάρτης τη στέλνει με δύο δεκαδικά ψηφία.
 - **Ο χάρτης** φορτώνει από το OpenFreeMap (`tiles.openfreemap.org`) πλακίδια για την περιοχή που βλέπεις.
 - **Οι οδηγίες περπατήματος** ως μια στάση ανοίγουν την εφαρμογή χαρτών του κινητού (Google Maps ή Apple Maps) με τη θέση της στάσης. Μετά ισχύει η πολιτική της εφαρμογής χαρτών.
 - **Ειδοποιήσεις στο iPhone**: στο iPhone, το αναγνωριστικό push της συσκευής (device token της Apple), η στάση, οι γραμμές και οι ώρες της ειδοποίησης πηγαίνουν στο `push.staseis.gr`, που παρακολουθεί το λεωφορείο και στέλνει την ειδοποίηση μέσω της Apple. Σβήνονται όταν τελειώσει η ειδοποίηση ή όταν τη σβήσεις.
@@ -65,7 +65,7 @@
 
 ## Ποιοι άλλοι τα βλέπουν
 
-Δεν πουλάμε και δεν δίνουμε δεδομένα για διαφημίσεις. Τα δεδομένα περνούν μόνο από όσους χρειάζονται για να δουλέψει η υπηρεσία: τον πάροχο φιλοξενίας των διακομιστών μας, την Cloudflare (staseis.gr), το GitHub (στατικά αρχεία), την Google (φύλλο αναφορών και Google Drive για προαιρετικά screenshots), το Photon της komoot (αναζήτηση), το OpenFreeMap (χάρτης), την Hellenic Train (δρομολόγια τρένων), την Apple (ειδοποιήσεις στο iPhone) και το Telegram (αν χρησιμοποιείς το bot). Ο καθένας βλέπει τη διεύθυνση IP σου όταν του στέλνει αίτημα το κινητό σου, και έχει τη δική του πολιτική απορρήτου.
+Δεν πουλάμε και δεν δίνουμε δεδομένα για διαφημίσεις. Τα δεδομένα περνούν μόνο από όσους χρειάζονται για να δουλέψει η υπηρεσία: τον πάροχο φιλοξενίας των διακομιστών μας, την Cloudflare (staseis.gr και αναζήτηση διευθύνσεων), το GitHub (στατικά αρχεία), την Google (φύλλο αναφορών και Google Drive για προαιρετικά screenshots), το OpenFreeMap (χάρτης), την Hellenic Train (δρομολόγια τρένων), την Apple (ειδοποιήσεις στο iPhone) και το Telegram (αν χρησιμοποιείς το bot). Ο καθένας βλέπει τη διεύθυνση IP σου όταν του στέλνει αίτημα το κινητό σου, και έχει τη δική του πολιτική απορρήτου.
 
 Η Google, το GitHub και η Cloudflare μπορεί να επεξεργάζονται δεδομένα εκτός ΕΕ (π.χ. στις ΗΠΑ), με τις εγγυήσεις που προβλέπει ο ΓΚΠΔ (π.χ. EU-US Data Privacy Framework ή τυποποιημένες συμβατικές ρήτρες).
 
@@ -100,7 +100,7 @@
 
 # Privacy policy · Στάσεις
 
-Effective: 14 November 2026 · Last updated: 12 December 2026 · Contact: angelos.papamichail@gmail.com
+Effective: 14 November 2026 · Last updated: 14 December 2026 · Contact: angelos.papamichail@gmail.com
 
 This policy covers the app "Staseis: Live Transit" (Στάσεις: Live Συγκοινωνίες, `gr.staseis.app`, Android and iOS) and the map at staseis.gr.
 
@@ -121,7 +121,7 @@ Staseis is a project of two individuals, not a company: **Angelos Papamichail** 
 
 - **Transit data requests** (lines, stops, arrivals, statistics) to our servers (`transit.haroldpoi.dev`, `transit-thess.haroldpoi.dev`, `staseis-rt.haroldpoi.dev`, `bus.haroldpoi.dev`, `staseis.gr`), to GitHub, which hosts the static files (`angelospk.github.io`, `raw.githubusercontent.com`), and to Hellenic Train (`railway.gov.gr`). They carry no personal data and not your exact location, but they show which area of the map you look at: buses load in tiles of about 5 × 5 km, like the map itself, and that area is often around you. That is why the store listings declare it as **approximate location**, not linked to you and not used for tracking. Every server that receives a request sees your IP address. Our servers keep technical logs (IP address, time, request, so also the map tile) for security and debugging, for 14 days.
 - **Trip planner**: to find timed trips, the app sends the start and end of the trip to our server. It does not send the exact points: it sends the centre of a square of about 250 × 250 m that each one falls in. This also applies when the start is "My location". The server uses the two points only to answer the request. It does not store them or write them to its logs.
-- **Address search text** goes to Photon (`photon.komoot.io`, OpenStreetMap data), without your location.
+- **Address search text** goes to our Tachyon server (`geocode.haroldpoi.dev`, OpenStreetMap data) through Cloudflare. The app sends the selected city’s centre and bounds to find nearby results. It does not send your location. On staseis.gr, the map sends your location rounded to two decimal places when available.
 - **Map tiles** for the area you view load from OpenFreeMap (`tiles.openfreemap.org`).
 - **Walking directions** to a stop open your phone's map app (Google Maps or Apple Maps) with the stop's position. After that, the map app's privacy policy applies.
 - **Alerts on iPhone**: on iPhone, the device's push token (Apple's device token) and the alert's stop, lines and times go to `push.staseis.gr`, which watches the bus and sends the alert through Apple. They are deleted when the alert ends or you delete it.
@@ -141,7 +141,7 @@ Staseis is a project of two individuals, not a company: **Angelos Papamichail** 
 
 ## Who else sees it
 
-We do not sell data or share it for advertising. Data only passes through the services the app needs: our server hosting provider, Cloudflare (staseis.gr), GitHub (static files), Google (the report sheet and Google Drive for optional screenshots), komoot's Photon (search), OpenFreeMap (map), Hellenic Train (train times), Apple (alerts on iPhone) and Telegram (if you use the bot). Each one sees your IP address when your phone sends it a request, and has its own privacy policy. Google, GitHub and Cloudflare may process data outside the EU (e.g. in the US) under the safeguards the GDPR provides (e.g. the EU-US Data Privacy Framework or standard contractual clauses).
+We do not sell data or share it for advertising. Data only passes through the services the app needs: our server hosting provider, Cloudflare (staseis.gr and address search), GitHub (static files), Google (the report sheet and Google Drive for optional screenshots), OpenFreeMap (map), Hellenic Train (train times), Apple (alerts on iPhone) and Telegram (if you use the bot). Each one sees your IP address when your phone sends it a request, and has its own privacy policy. Google, GitHub and Cloudflare may process data outside the EU (e.g. in the US) under the safeguards the GDPR provides (e.g. the EU-US Data Privacy Framework or standard contractual clauses).
 
 ## Deleting your data
 

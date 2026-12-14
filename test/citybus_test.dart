@@ -50,7 +50,7 @@ void main() {
     expect(p.centre, (38.23, 21.741)); // the web's [lng, lat], turned round
     expect(p.radiusKm, 18);
     expect(p.box, (s: 38.12, w: 21.6, n: 38.34, e: 21.87));
-    expect(p.placesBox, '21.6,38.12,21.87,38.34'); // Photon: west,south,east,north
+    expect(p.placesBox, '21.6,38.12,21.87,38.34'); // Tachyon: west,south,east,north
     // The offline street map: the city's stops box, never more than ~0.08° lat / 0.10° lon from the centre.
     final m = p.mapBox;
     expect(m.s >= p.box.s && m.n <= p.box.n && m.w >= p.box.w && m.e <= p.box.e, isTrue);

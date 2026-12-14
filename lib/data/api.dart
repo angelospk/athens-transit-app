@@ -44,9 +44,8 @@ const municipalUrl = '$apiBase/v2/municipal'; // «Δημοτικά»: municipal
 const muniTimesUrl = 'https://staseis.gr/municipal-times.json'; // the timetables the web checked, built with it
 typedef MuniData = ({Municipal data, List<MuniCard> cards});
 
-const placesUrl = 'https://photon.komoot.io/api/'; // OSM geocoder: addresses, areas, shops, landmarks
+const placesUrl = 'https://geocode.haroldpoi.dev/api'; // OSM geocoder: addresses, areas, shops, landmarks
 
-// Photon answers 403 to the default "Dart/x (dart:io)" agent.
 const _ua = {'user-agent': 'athens-transit (github.com/angelospk/athens-transit-app)'};
 
 final _dateRe = RegExp(r'^\d{4}-\d{2}-\d{2}$'); // a day file name
@@ -66,7 +65,7 @@ Set<String> _tokens(String name) => {for (final w in fold(name).split(_wordSplit
 const _areaDetails = {'περιοχη', 'γειτονια', 'δημος'};
 
 // One place in two lists: the same name within a distance fitted to the kind (an area's centre in the gazetteer
-// and Photon can be up to ~1 km apart, while distinct campuses or branches of a POI > 500 m apart stay two),
+// and Tachyon can be up to ~1 km apart, while distinct campuses or branches of a POI > 500 m apart stay two),
 // or a word of the name in common within 120 m.
 bool _samePlace(Place a, Place b, {bool withinLocal = false}) {
   final d = distM((a.lat, a.lon), (b.lat, b.lon));
@@ -78,8 +77,8 @@ bool _samePlace(Place a, Place b, {bool withinLocal = false}) {
   return d < 120 && _tokens(a.name).intersection(_tokens(b.name)).isNotEmpty;
 }
 
-/// The places of the app's gazetteer ([local], found in 0 ms) and Photon's ([remote], addresses and shops) in one
-/// list of at most [max]: local first, then each remote place that is not one of them. Photon's own list is
+/// The places of the app's gazetteer ([local], found in 0 ms) and Tachyon's ([remote], addresses and shops) in one
+/// list of at most [max]: local first, then each remote place that is not one of them. Tachyon's own list is
 /// already one row per place, so two remote rows are never merged (two shops of a chain stay two).
 List<Place> mergePlaces(List<Place> local, List<Place> remote, {int max = 6}) {
   final out = <Place>[];
@@ -404,14 +403,14 @@ class Api {
     );
   }
 
-  // Photon's answers per (city, folded query), the last used last: typing «Κολω» → «Κολωνάκι» and back asks once.
+  // Tachyon's answers per (city, folded query), the last used last: typing «Κολω» → «Κολωνάκι» and back asks once.
   static const placeCacheMax = 64;
   final _placeCache = <String, List<Place>>{};
   final _placeFlight = <String, Future<List<Place>>>{};
 
   String _placeKey(String folded) => '${city.id}|$folded';
 
-  /// Photon's places for [q] without a request, in 0 ms: the answer to the same query, else the places of the
+  /// Tachyon's places for [q] without a request, in 0 ms: the answer to the same query, else the places of the
   /// longest earlier query it goes on from that still match («κολω» was asked: «κολων» gets its Κολωνάκι). Null
   /// when nothing was asked yet.
   List<Place>? cachedPlaces(String q) {
@@ -451,17 +450,19 @@ class Api {
       'limit': '8',
       'lat': '${city.centre.$1}',
       'lon': '${city.centre.$2}',
-      'location_bias_scale': '0.5', // the city's places before a namesake elsewhere in its box
       'bbox': city.placesBox,
     });
     final j = await _get(u.toString()) as Map<String, dynamic>;
     final out = <Place>[];
     for (final f in j['features'] as List? ?? const []) {
-      final p = f['properties'] as Map<String, dynamic>;
-      final c = f['geometry']['coordinates'] as List;
+      if (f is! Map || f['properties'] is! Map || f['geometry'] is! Map) continue;
+      final p = f['properties'] as Map;
+      final c = f['geometry']['coordinates'];
+      if (c is! List || c.length < 2 || c[0] is! num || c[1] is! num) continue;
+      // A place=house without a name is an address. Named buildings keep the address as detail.
       final street = [p['street'], p['housenumber']].whereType<String>().join(' ');
-      final name = p['name'] as String? ?? street;
-      if (name.isEmpty) continue;
+      final name = p['name'] ?? street;
+      if (name is! String || name.isEmpty) continue;
       final detail = [if (street != name) street, p['locality'] ?? p['district'] ?? p['city']].whereType<String>().where((x) => x.isNotEmpty).join(', ');
       final at = ((c[1] as num).toDouble(), (c[0] as num).toDouble());
       if (!city.containsPlace(at)) continue;

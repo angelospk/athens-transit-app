@@ -188,7 +188,7 @@ class City {
   final String? code; // the citybus.gr city code (its path on the shared backend); null for Athens and Thessaloniki
   final (double, double) centre; // (lat, lon): where the map starts without a location
   final String api, static, trips; // backend, static files, stop index (trips.json)
-  final String placesBox; // the search's bbox 'west,south,east,north' (Photon)
+  final String placesBox; // the search's bbox 'west,south,east,north' (Tachyon)
   final ({double s, double w, double n, double e}) box; // where its backend has vehicle tiles (web cities.ts)
   final ({double s, double w, double n, double e}) mapBox; // the street map kept offline (#59): the urban area
   final double radiusKm; // how far from the centre a fix still counts as this city

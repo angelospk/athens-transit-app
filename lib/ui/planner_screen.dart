@@ -962,14 +962,14 @@ class _PlacePicker extends StatefulWidget {
 class _PlacePickerState extends State<_PlacePicker> {
   final _c = TextEditingController();
   List<tp.Place> _all = [], _hits = [];
-  List<api.Place> _osm = []; // the gazetteer's and Photon's places, in one list (mergePlaces)
-  List<api.Place> _remote = []; // Photon's places for the query as typed: cached, or still matching from an earlier one
+  List<api.Place> _osm = []; // the gazetteer's and Tachyon's places, in one list (mergePlaces)
+  List<api.Place> _remote = []; // Tachyon's places for the query as typed: cached, or still matching from an earlier one
   Timer? _wait;
   int _asked = 0;
   api.Api? _api;
   Pt? _position;
   bool _offline = false;
-  bool _searching = false; // Photon's answer for the query as typed still on the way
+  bool _searching = false; // Tachyon's answer for the query as typed still on the way
 
   @override
   void initState() {
@@ -1031,7 +1031,7 @@ class _PlacePickerState extends State<_PlacePicker> {
     return stations.firstOrNull;
   }
 
-  // The gazetteer's places and Photon's, without a place the network's own rows already have nearby by name
+  // The gazetteer's places and Tachyon's, without a place the network's own rows already have nearby by name
   // (< 400 m: the suburban station Κορωπί and the town 2.5 km away stay two distinct destinations).
   List<api.Place> _merged(String q) {
     bool fresh(api.Place p) {
@@ -1052,7 +1052,7 @@ class _PlacePickerState extends State<_PlacePicker> {
     super.dispose();
   }
 
-  // In 0 ms the network's places, the gazetteer and Photon's cached places; Photon's answer 150 ms after typing
+  // In 0 ms the network's places, the gazetteer and Tachyon's cached places; Tachyon's answer 150 ms after typing
   // pauses joins them without blanking the rows.
   void _search(String q) {
     final n = ++_asked, query = q.trim();

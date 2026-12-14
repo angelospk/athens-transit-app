@@ -98,7 +98,7 @@ void main() {
     expect(find.byType(FilterChip), findsNothing);
   });
 
-  test('places are asked with an app User-Agent (Photon refuses the Dart default), once per name', () async {
+  test('places are asked with an app User-Agent, once per name', () async {
     String? ua;
     final client = MockClient((r) async {
       ua = r.headers['user-agent'];

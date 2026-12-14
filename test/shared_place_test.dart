@@ -254,7 +254,7 @@ void main() {
               return http.Response('', 302, headers: {'location': 'https://maps.google.com/?q=37.97550,23.73480'});
             }
             if (u == 'https://maps.app.goo.gl/nothing') return http.Response('', 302, headers: {'location': 'https://www.google.com/maps'});
-            if (r.url.host == 'photon.komoot.io') {
+            if (r.url.host == 'geocode.haroldpoi.dev') {
               final q = r.url.queryParameters['q'];
               final feats = q == 'Σκουφά 10, Αθήνα' || q == 'Αγνωστο Μέρος'
                   ? [

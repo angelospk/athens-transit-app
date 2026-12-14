@@ -82,7 +82,7 @@ void main() {
               {'name': 'Κεραμεικός', 'lat': 37.9785, 'lon': 23.7115, 'lines': ['M3']}, // ~2,7 km west
             ],
           }))
-      ..on(r'photon\.komoot\.io/api', (r) => json({
+      ..on(r'geocode\.haroldpoi\.dev/api', (r) => json({
             'type': 'FeatureCollection',
             'features': [
               (r.url.queryParameters['q'] ?? '').contains('Ιερά')

@@ -1,7 +1,7 @@
 // A small gazetteer of Greek places shipped with the app (assets/places_el.json, built from OpenStreetMap by
 // tool/build_places.py): areas, squares, hospitals, universities, museums, parks, stadiums, malls, ports,
 // airports and landmarks per city, with the short names people type (ΚΠΙΣΝ, ΟΑΚΑ, ΑΠΘ). The search finds them
-// in 0 ms, before Photon answers and without a network: accents and case ignored, Greeklish too.
+// in 0 ms, before Tachyon answers and without a network: accents and case ignored, Greeklish too.
 
 import 'dart:convert';
 
@@ -125,7 +125,7 @@ Future<PlacesIndex>? _loading;
 PlacesIndex? get placesIndex => _index;
 
 /// Loads the gazetteer once, off the first keystroke (the search asks for it when it opens). A missing or
-/// broken asset gives an empty index: the search then waits for Photon as before.
+/// broken asset gives an empty index: the search then waits for Tachyon as before.
 Future<PlacesIndex> loadPlacesIndex({AssetBundle? bundle}) => _loading ??= () async {
       try {
         final raw = await (bundle ?? rootBundle).loadString('assets/places_el.json');

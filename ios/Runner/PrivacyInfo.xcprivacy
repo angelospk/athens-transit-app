@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<!-- No tracking, no tracking domains. The exact position stays on the phone. What leaves it: the text typed
-	     in place search (photon.komoot.io), and a «Λάθος θέση;» report the user sends (the stop, the point
+	     in place search (geocode.haroldpoi.dev, with the selected city centre and bounds), and a «Λάθος θέση;» report the user sends (the stop, the point
 	     marked, a random app id: lib/core/stopfix.dart). Neither is linked to the user. -->
 	<key>NSPrivacyTracking</key>
 	<false/>

@@ -24,13 +24,13 @@ void main() {
             },
           }))
       ..on(r'metro\.json$', (_) => json({'stations': []}))
-      ..on(r'photon\.komoot\.io/api', (_) => json({
+      ..on(r'geocode\.haroldpoi\.dev/api', (_) => json({
             'type': 'FeatureCollection',
             'features': [
               {
                 'type': 'Feature',
-                'geometry': {'type': 'Point', 'coordinates': [23.7414, 37.9773]},
-                'properties': {'name': 'Πλατεία Κολωνακίου', 'city': 'Αθήνα'},
+                'geometry': {'type': 'Point', 'coordinates': [23.74035, 37.97787]},
+                'properties': {'type': 'house', 'osm_key': 'place', 'street': 'Σκουφά', 'housenumber': '10', 'locality': 'Κολωνάκι'},
               },
             ],
           }));
@@ -40,13 +40,13 @@ void main() {
       final search = find.byType(TextField).first;
       await waitFor(t, search);
       await t.tap(search);
-      await t.enterText(search, 'Κολωνάκι');
+      await t.enterText(search, 'Σκουφα 10');
       await t.pump();
 
-      // Wait for Photon results (400 ms debounce) and tap the place.
-      await waitFor(t, find.text('Πλατεία Κολωνακίου'));
+      // Select the accented address returned for an unaccented query.
+      await waitFor(t, find.text('Σκουφά 10'));
       expect(find.byIcon(Icons.directions), findsWidgets);
-      await t.tap(find.text('Πλατεία Κολωνακίου').first);
+      await t.tap(find.text('Σκουφά 10').first);
 
       // The map moves/loads at the place and shows the place sheet with «Διαδρομή προς εδώ» and nearby stops.
       await waitFor(t, find.byKey(const ValueKey('placePlanTo')));
@@ -56,10 +56,10 @@ void main() {
       await waitFor(t, find.text('Κολωνάκι'));
       await idle(t, const Duration(seconds: 1));
 
-      // Tapping the default CTA opens the planner with Πλατεία Κολωνακίου as destination.
+      // Tapping the default CTA opens the planner with Σκουφά 10 as destination.
       await t.tap(find.byKey(const ValueKey('placePlanTo')));
       await waitFor(t, find.text('Διαδρομή'));
-      await waitFor(t, find.text('Πλατεία Κολωνακίου'));
+      await waitFor(t, find.text('Σκουφά 10'));
     });
   });
 }

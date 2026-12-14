@@ -554,7 +554,7 @@
   "menuTerms": "Terms of use",
   "menuPrivacy": "Privacy policy",
   "menuLicenses": "Open-source licences",
-  "menuDataSources": "Data sources: OASA (GTFS, CC BY-NC licence, and public telematics data) · OASTH (public data, data.gov.gr) · STASY (GTFS) · Hellenic Train (railway.gov.gr). Map: OpenFreeMap, © OpenStreetMap contributors. Address search: Photon (komoot), © OpenStreetMap contributors.",
+  "menuDataSources": "Data sources: OASA (GTFS, CC BY-NC licence, and public telematics data) · OASTH (public data, data.gov.gr) · STASY (GTFS) · Hellenic Train (railway.gov.gr). Map: OpenFreeMap, © OpenStreetMap contributors. Address search: Tachyon, © OpenStreetMap contributors.",
   "aboutFeedbackTitle": "Feedback or a problem?",
   "aboutFeedbackBody": "What didn’t work, what did you like, what would you want it to have?",
   "aboutFeedbackHint": "e.g. at the Piraeus stop the 040 showed 3′ but came in 10′",

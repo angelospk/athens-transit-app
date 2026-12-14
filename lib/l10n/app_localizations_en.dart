@@ -1975,7 +1975,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get menuDataSources =>
-      'Data sources: OASA (GTFS, CC BY-NC licence, and public telematics data) · OASTH (public data, data.gov.gr) · STASY (GTFS) · Hellenic Train (railway.gov.gr). Map: OpenFreeMap, © OpenStreetMap contributors. Address search: Photon (komoot), © OpenStreetMap contributors.';
+      'Data sources: OASA (GTFS, CC BY-NC licence, and public telematics data) · OASTH (public data, data.gov.gr) · STASY (GTFS) · Hellenic Train (railway.gov.gr). Map: OpenFreeMap, © OpenStreetMap contributors. Address search: Tachyon, © OpenStreetMap contributors.';
 
   @override
   String get aboutFeedbackTitle => 'Feedback or a problem?';
