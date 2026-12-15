@@ -11,6 +11,193 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   test(
+    'posts at most 30 eligible favourites and promotes the next line',
+    () async {
+      final lines = List.generate(31, (i) => '${100 + i}');
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        stateKey,
+        jsonEncode({
+          'myLines': [...lines.take(30).toList().reversed, 'Μ1', 'Μ1'],
+        }),
+      );
+      final store = AppStore(prefs);
+      final posts = <Map<String, dynamic>>[];
+      final push = DisruptionPush(
+        store,
+        askPermission: () async => true,
+        register: () async => (token: 'ab' * 32, env: 'sandbox'),
+        client: MockClient((req) async {
+          final body = jsonDecode(req.body) as Map<String, dynamic>;
+          posts.add(body);
+          return http.Response(
+            '',
+            (body['lines'] as List).length <= 30 ? 201 : 400,
+          );
+        }),
+      );
+      addTearDown(push.dispose);
+
+      await push.setEnabled(true);
+      expect(posts.single['lines'], [
+        for (final line in lines.take(30)) 'oasa:$line',
+      ]);
+      expect(push.value, DisruptionStatus.active);
+
+      // The Settings flow can encounter previously saved lists above today's star limit.
+      store.myLines.insert(0, lines.last);
+      await push.sync();
+      expect(posts, hasLength(1));
+      expect(push.value, DisruptionStatus.activeLimited);
+
+      expect(store.toggleMyLine(lines.first), isTrue);
+      await push.sync();
+      expect(posts.last['lines'], [
+        for (final line in lines.skip(1)) 'oasa:$line',
+      ]);
+      expect(posts.last['id'], posts.first['id']);
+      expect(posts, hasLength(2));
+      expect(push.value, DisruptionStatus.active);
+    },
+  );
+
+  test(
+    'filters only exact rail IDs in both scripts and keeps OASA lines',
+    () async {
+      final prefs = await SharedPreferences.getInstance();
+      final store = AppStore(prefs);
+      const rail = ['M1', 'M2', 'M3', 'T6', 'T7', 'Μ1', 'Μ2', 'Μ3', 'Τ6', 'Τ7'];
+      store.myLines = [
+        ...rail,
+        '040',
+        '19Β',
+        'Α1',
+        '871Τ',
+        'Τ1',
+        'M9',
+        'stasy:M3',
+      ];
+      final requests = <http.Request>[];
+      final push = DisruptionPush(
+        store,
+        askPermission: () async => true,
+        register: () async => (token: 'ab' * 32, env: 'sandbox'),
+        client: MockClient((req) async {
+          requests.add(req);
+          return http.Response('', req.method == 'POST' ? 201 : 204);
+        }),
+      );
+      addTearDown(push.dispose);
+
+      await push.setEnabled(true);
+      final registered = jsonDecode(requests.single.body) as Map;
+      expect(registered['lines'], [
+        'oasa:040',
+        'oasa:19Β',
+        'oasa:871Τ',
+        'oasa:M9',
+        'oasa:Α1',
+        'oasa:Τ1',
+      ]);
+      for (final line in rail) {
+        expect(disruptionLine('disruption:oasa:$line'), isNull);
+      }
+
+      store.myLines = rail.toList();
+      await push.sync();
+      expect(requests, hasLength(2));
+      expect(requests.last.method, 'DELETE');
+      expect(requests.last.url.path, '/line-disruptions/${registered['id']}');
+      expect(push.value, DisruptionStatus.waitingForLines);
+      expect(push.enabled, isTrue);
+    },
+  );
+
+  test('a rejected update stops retrying across restarts but can recover or unsubscribe', () async {
+    final prefs = await SharedPreferences.getInstance();
+    final store = AppStore(prefs)..toggleMyLine('154');
+    final requests = <http.Request>[];
+    var status = 201;
+    List<dynamic>? serverLines;
+    DisruptionPush create() => DisruptionPush(
+      store,
+      askPermission: () async => true,
+      register: () async => (token: 'ab' * 32, env: 'sandbox'),
+      client: MockClient((req) async {
+        requests.add(req);
+        if (req.method == 'DELETE') {
+          serverLines = null;
+          return http.Response('', 204);
+        }
+        if (status == 201) serverLines = jsonDecode(req.body)['lines'] as List;
+        return http.Response('', status);
+      }),
+    );
+
+    final first = create();
+    await first.setEnabled(true);
+    final id = jsonDecode(requests.single.body)['id'];
+    store.toggleMyLine('227');
+    status = 400;
+    await first.sync();
+    expect(serverLines, ['oasa:154']);
+    expect(first.enabled, isTrue);
+    expect(first.value, DisruptionStatus.rejected);
+    await first.sync(refreshToken: true);
+    expect(requests, hasLength(2));
+    first.dispose();
+
+    final restored = create();
+    addTearDown(restored.dispose);
+    await restored.sync();
+    expect(requests, hasLength(2));
+    expect(restored.value, DisruptionStatus.rejected);
+
+    store.toggleMyLine('040');
+    status = 201;
+    await restored.sync();
+    expect(restored.value, DisruptionStatus.active);
+    expect(jsonDecode(requests.last.body)['id'], id);
+    expect(serverLines, ['oasa:040', 'oasa:154', 'oasa:227']);
+
+    store.toggleMyLine('550');
+    status = 400;
+    await restored.sync();
+    await restored.setEnabled(false);
+    expect(requests.last.method, 'DELETE');
+    expect(requests.last.url.path, '/line-disruptions/$id');
+    expect(serverLines, isNull);
+    expect(restored.value, DisruptionStatus.idle);
+  });
+
+  for (final status in [408, 429, 503]) {
+    test(
+      'retries HTTP $status with the same subscription capability',
+      () async {
+        final prefs = await SharedPreferences.getInstance();
+        final store = AppStore(prefs)..toggleMyLine('154');
+        final ids = <Object?>[];
+        final push = DisruptionPush(
+          store,
+          askPermission: () async => true,
+          register: () async => (token: 'ab' * 32, env: 'sandbox'),
+          client: MockClient((req) async {
+            ids.add(jsonDecode(req.body)['id']);
+            return http.Response('', ids.length == 1 ? status : 201);
+          }),
+        );
+        addTearDown(push.dispose);
+
+        await push.setEnabled(true);
+        expect(push.value, DisruptionStatus.pending);
+        await push.sync();
+        expect(ids, [ids.first, ids.first]);
+        expect(push.value, DisruptionStatus.active);
+      },
+    );
+  }
+
+  test(
     'an unconfirmed registration can still be unsubscribed after restart',
     () async {
       final prefs = await SharedPreferences.getInstance();

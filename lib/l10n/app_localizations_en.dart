@@ -2117,8 +2117,17 @@ class AppLocalizationsEn extends AppLocalizations {
       'Star an Athens bus or trolley line to receive its notices.';
 
   @override
+  String settingsLineDisruptionsLimited(int limit) {
+    return 'Notices cover only the first $limit starred Athens bus and trolley lines, sorted by line code.';
+  }
+
+  @override
   String get settingsLineDisruptionsPending =>
       'Subscription pending. We’ll retry when you reconnect or reopen the app.';
+
+  @override
+  String get settingsLineDisruptionsRejected =>
+      'Couldn’t update your notices. Any previous subscription may still be active. Change your starred lines to retry.';
 
   @override
   String get settingsLineDisruptionsPermission =>

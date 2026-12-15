@@ -3451,11 +3451,23 @@ abstract class AppLocalizations {
   /// **'Πρόσθεσε μια γραμμή λεωφορείου ή τρόλεϊ στα αγαπημένα σου.'**
   String get settingsLineDisruptionsNoLines;
 
+  /// No description provided for @settingsLineDisruptionsLimited.
+  ///
+  /// In el, this message translates to:
+  /// **'Οι ανακοινώσεις καλύπτουν μόνο τις {limit} πρώτες αγαπημένες γραμμές λεωφορείων και τρόλεϊ, με σειρά κωδικού.'**
+  String settingsLineDisruptionsLimited(int limit);
+
   /// No description provided for @settingsLineDisruptionsPending.
   ///
   /// In el, this message translates to:
   /// **'Η ενεργοποίηση εκκρεμεί. Θα δοκιμάσουμε ξανά όταν συνδεθείς ή ανοίξεις την εφαρμογή.'**
   String get settingsLineDisruptionsPending;
+
+  /// No description provided for @settingsLineDisruptionsRejected.
+  ///
+  /// In el, this message translates to:
+  /// **'Η ενημέρωση απέτυχε. Τυχόν προηγούμενες ειδοποιήσεις μπορεί να συνεχιστούν. Άλλαξε τις αγαπημένες γραμμές για νέα δοκιμή.'**
+  String get settingsLineDisruptionsRejected;
 
   /// No description provided for @settingsLineDisruptionsPermission.
   ///

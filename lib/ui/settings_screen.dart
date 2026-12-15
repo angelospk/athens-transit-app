@@ -138,7 +138,9 @@ class SettingsScreen extends StatelessWidget {
                   title: l.settingsLineDisruptions,
                   subtitle: switch (status) {
                     DisruptionStatus.waitingForLines => l.settingsLineDisruptionsNoLines,
+                    DisruptionStatus.activeLimited => l.settingsLineDisruptionsLimited(DisruptionPush.lineLimit),
                     DisruptionStatus.pending => l.settingsLineDisruptionsPending,
+                    DisruptionStatus.rejected => l.settingsLineDisruptionsRejected,
                     DisruptionStatus.permissionDenied => l.settingsLineDisruptionsPermission,
                     DisruptionStatus.removing => l.settingsLineDisruptionsRemoving,
                     _ => l.settingsLineDisruptionsBody,

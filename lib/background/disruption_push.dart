@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
@@ -13,18 +14,25 @@ enum DisruptionStatus {
   waitingForLines,
   syncing,
   active,
+  activeLimited,
   pending,
+  rejected,
   permissionDenied,
   removing,
 }
 
-final _lineId = RegExp(r'^oasa:[A-ZΑ-Ω]?\d{1,3}[A-ZΑ-Ω]?$');
+final _lineId = RegExp(r'^oasa:\p{Lu}?\d{1,3}\p{Lu}?$', unicode: true);
+// STASY uses M1–M3 and T6–T7. Keep the rest of the OASA IDs verbatim.
+final _railId = RegExp(r'^oasa:(?:[MΜ][1-3]|[TΤ][67])$');
+
+bool _isBusOrTrolley(String id) =>
+    _lineId.hasMatch(id) && !_railId.hasMatch(id);
 
 String? disruptionLine(String? payload) {
   const prefix = 'disruption:';
   if (payload == null || !payload.startsWith(prefix)) return null;
   final id = payload.substring(prefix.length);
-  return _lineId.hasMatch(id) ? id : null;
+  return _isBusOrTrolley(id) ? id : null;
 }
 
 /// Opt-in and server deletion survive a failed request or an app restart.
@@ -44,6 +52,8 @@ class DisruptionPush extends ValueNotifier<DisruptionStatus> {
 
   static const _enabled = 'disruption_push_enabled';
   static const _key = 'disruption_push_key';
+  static const _rejectedRequest = 'disruption_push_rejected_request';
+  static const lineLimit = 30; // POST /line-disruptions in bot/disruptions.ts.
   final AppStore store;
   final Future<bool> Function() askPermission;
   final Future<DeviceToken?> Function() _register;
@@ -97,12 +107,11 @@ class DisruptionPush extends ValueNotifier<DisruptionStatus> {
   Future<void> _sync() async {
     final prefs = store.prefs;
     var id = prefs.getString(_key);
-    final lines = {
+    final favourites = {
       for (final l in store.athensMyLines)
-        if (!RegExp(r'^[MT]\d$').hasMatch(l) && _lineId.hasMatch('oasa:$l'))
-          'oasa:$l',
+        if (_isBusOrTrolley('oasa:$l')) 'oasa:$l',
     }.toList()..sort();
-    if (!enabled || lines.isEmpty) {
+    if (!enabled || favourites.isEmpty) {
       final status = enabled
           ? DisruptionStatus.waitingForLines
           : DisruptionStatus.idle;
@@ -111,13 +120,14 @@ class DisruptionPush extends ValueNotifier<DisruptionStatus> {
         return;
       }
       _show(DisruptionStatus.removing);
+      _lastSent = null; // A lost DELETE response may still mean removal.
       try {
         final response = await _client
             .delete(_endpoint.replace(path: '${_endpoint.path}/$id'))
             .timeout(const Duration(seconds: 8));
         if (response.statusCode != 204) return;
         await prefs.remove(_key);
-        _lastSent = null;
+        await prefs.remove(_rejectedRequest);
         _show(status);
       } catch (_) {
         // Keep the capability offline and try again on resume or reconnection.
@@ -133,13 +143,10 @@ class DisruptionPush extends ValueNotifier<DisruptionStatus> {
             'en'
         ? 'en'
         : 'el';
-    final fingerprint = [device.token, device.env, lang, ...lines].join('|');
-    final now = DateTime.now();
-    if (_lastSent == fingerprint &&
-        now.difference(_lastRegistered!) < const Duration(days: 7)) {
-      return _show(DisruptionStatus.active);
-    }
-    _show(DisruptionStatus.syncing);
+    final lines = favourites.take(lineLimit).toList();
+    final active = favourites.length > lineLimit
+        ? DisruptionStatus.activeLimited
+        : DisruptionStatus.active;
     if (id == null) {
       final random = Random.secure();
       id = List.generate(
@@ -151,26 +158,48 @@ class DisruptionPush extends ValueNotifier<DisruptionStatus> {
         return _show(DisruptionStatus.pending);
       }
     }
+    final body = jsonEncode({
+      'id': id,
+      'lines': lines,
+      'apns': {'token': device.token, 'env': device.env, 'lang': lang},
+    });
+    // Remember validation failures across launches without persisting the APNs token.
+    final requestHash = sha256.convert(utf8.encode(body)).toString();
+    final now = DateTime.now();
+    if (_lastSent == requestHash &&
+        now.difference(_lastRegistered!) < const Duration(days: 7)) {
+      return _show(active);
+    }
+    if (prefs.getString(_rejectedRequest) == requestHash) {
+      return _show(DisruptionStatus.rejected);
+    }
+
+    _show(DisruptionStatus.syncing);
     try {
       final response = await _client
           .post(
             _endpoint,
             headers: {'content-type': 'application/json'},
-            body: jsonEncode({
-              'id': id,
-              'lines': lines,
-              'apns': {'token': device.token, 'env': device.env, 'lang': lang},
-            }),
+            body: body,
           )
           .timeout(const Duration(seconds: 8));
       if (response.statusCode == 201) {
-        _lastSent = fingerprint;
+        _lastSent = requestHash;
         _lastRegistered = now;
-        return _show(DisruptionStatus.active);
+        if (prefs.containsKey(_rejectedRequest)) {
+          await prefs.remove(_rejectedRequest);
+        }
+        return _show(active);
+      }
+      if (const {400, 413, 422}.contains(response.statusCode)) {
+        // The rejected POST leaves any previous subscription available for DELETE.
+        await prefs.setString(_rejectedRequest, requestHash);
+        return _show(DisruptionStatus.rejected);
       }
     } catch (_) {
       // Retry the same registration capability.
     }
+    _lastSent = null; // An unconfirmed update may have replaced the old lines.
     _show(DisruptionStatus.pending);
   }
 

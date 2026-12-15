@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:integration_test/integration_test.dart';
 
 import 'backends.dart';
+import 'fixtures.g.dart';
 import 'harness.dart';
 
 void main() {
@@ -17,11 +18,21 @@ void main() {
   testWidgets(
     'favourite line notices opt in, update favourites, and unsubscribe after reconnecting',
     (t) async {
+      final catalogue = jsonDecode(fixtures['lines']!)['lines'] as List;
+      final busLines = [
+        for (final line in catalogue)
+          if (RegExp(r'^\d{3}$').hasMatch(line['id'] as String))
+            line['id'] as String,
+      ]..sort();
+      final favourites = [...busLines.take(30), 'Α1'];
       final requests = <http.Request>[];
+      var rejectUpdate = false;
       final net = athens()
         ..on(r'/line-disruptions(?:/\w+)?$', (r) {
           requests.add(r as http.Request);
-          return json(null, r.method == 'POST' ? 201 : 204);
+          if (r.method == 'DELETE') return json(null, 204);
+          final lines = jsonDecode(r.body)['lines'] as List;
+          return json(null, rejectUpdate || lines.length > 30 ? 400 : 201);
         });
       var permission = false;
       var prompts = 0;
@@ -64,19 +75,33 @@ void main() {
           expect(requests, isEmpty);
           permission = true;
           await tapToggle();
-          await waitFor(t, find.text(l.settingsLineDisruptionsBody));
           await push.sync();
+          await t.pump();
           expect(t.widget<SwitchListTile>(toggle).value, isTrue);
-          final registered = jsonDecode(requests.single.body) as Map;
-          expect(registered['lines'], ['oasa:154']);
+          final registered = jsonDecode(requests.first.body) as Map;
+          expect(registered['lines'], [
+            for (final line in favourites.take(30)) 'oasa:$line',
+          ]);
+          expect(requests, hasLength(1));
+          await waitFor(
+            t,
+            find.text(l.settingsLineDisruptionsLimited(30)).hitTestable(),
+          );
 
-          push.store.toggleMyLine('227');
+          expect(push.store.toggleMyLine(favourites.first), isTrue);
           await push.sync();
           expect(jsonDecode(requests.last.body)['lines'], [
-            'oasa:154',
-            'oasa:227',
+            for (final line in favourites.skip(1)) 'oasa:$line',
           ]);
           expect(jsonDecode(requests.last.body)['id'], registered['id']);
+          await waitFor(t, find.text(l.settingsLineDisruptionsBody));
+
+          rejectUpdate = true;
+          expect(push.store.toggleMyLine(favourites[1]), isTrue);
+          await push.sync();
+          await waitFor(t, find.text(l.settingsLineDisruptionsRejected));
+          await push.sync(refreshToken: true);
+          expect(requests, hasLength(3));
 
           net.offline = (url) => url.path.startsWith('/line-disruptions/');
           await tapToggle();
@@ -94,7 +119,7 @@ void main() {
           expect(prompts, 2);
         },
         disruptions: (store) {
-          store.toggleMyLine('154');
+          store.myLines = ['Τ6', 'M2', ...favourites.reversed];
           return push = DisruptionPush(
             store,
             askPermission: () async {

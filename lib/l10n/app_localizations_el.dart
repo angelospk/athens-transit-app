@@ -2143,8 +2143,17 @@ class AppLocalizationsEl extends AppLocalizations {
       'Πρόσθεσε μια γραμμή λεωφορείου ή τρόλεϊ στα αγαπημένα σου.';
 
   @override
+  String settingsLineDisruptionsLimited(int limit) {
+    return 'Οι ανακοινώσεις καλύπτουν μόνο τις $limit πρώτες αγαπημένες γραμμές λεωφορείων και τρόλεϊ, με σειρά κωδικού.';
+  }
+
+  @override
   String get settingsLineDisruptionsPending =>
       'Η ενεργοποίηση εκκρεμεί. Θα δοκιμάσουμε ξανά όταν συνδεθείς ή ανοίξεις την εφαρμογή.';
+
+  @override
+  String get settingsLineDisruptionsRejected =>
+      'Η ενημέρωση απέτυχε. Τυχόν προηγούμενες ειδοποιήσεις μπορεί να συνεχιστούν. Άλλαξε τις αγαπημένες γραμμές για νέα δοκιμή.';
 
   @override
   String get settingsLineDisruptionsPermission =>

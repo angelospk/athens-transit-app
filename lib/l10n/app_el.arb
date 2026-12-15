@@ -2053,7 +2053,16 @@
   "settingsLineDisruptions": "Αλλαγές στις αγαπημένες γραμμές",
   "settingsLineDisruptionsBody": "Λάβε ανακοινώσεις του ΟΑΣΑ για τα αγαπημένα σου λεωφορεία και τρόλεϊ στην Αθήνα.",
   "settingsLineDisruptionsNoLines": "Πρόσθεσε μια γραμμή λεωφορείου ή τρόλεϊ στα αγαπημένα σου.",
+  "settingsLineDisruptionsLimited": "Οι ανακοινώσεις καλύπτουν μόνο τις {limit} πρώτες αγαπημένες γραμμές λεωφορείων και τρόλεϊ, με σειρά κωδικού.",
+  "@settingsLineDisruptionsLimited": {
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
   "settingsLineDisruptionsPending": "Η ενεργοποίηση εκκρεμεί. Θα δοκιμάσουμε ξανά όταν συνδεθείς ή ανοίξεις την εφαρμογή.",
+  "settingsLineDisruptionsRejected": "Η ενημέρωση απέτυχε. Τυχόν προηγούμενες ειδοποιήσεις μπορεί να συνεχιστούν. Άλλαξε τις αγαπημένες γραμμές για νέα δοκιμή.",
   "settingsLineDisruptionsPermission": "Επίτρεψε τις ειδοποιήσεις στις Ρυθμίσεις του iPhone για ενεργοποίηση.",
   "settingsLineDisruptionsRemoving": "Η απενεργοποίηση εκκρεμεί. Θα δοκιμάσουμε ξανά όταν συνδεθείς ή ανοίξεις την εφαρμογή.",
   "settingsLastBus": "Τελευταίο λεωφορείο για το σπίτι",
