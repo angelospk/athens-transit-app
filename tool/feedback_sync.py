@@ -135,7 +135,8 @@ def pins_line(pins: Dict) -> str:
         f"{pins.get('insufficient', 0)} with insufficient evidence",
         f"{pins.get('new', 0)} new",
     ]
-    line = "Pins: " + " · ".join(parts) + "."
+    head = f"Pins ({pins['priority']}): " if pins.get("priority") else "Pins: "
+    line = head + " · ".join(parts) + "."
     if pins.get("carried"):
         line += f" Carried from an earlier batch: {pins['carried']}."
     return line
@@ -145,7 +146,12 @@ def status_block(status: Dict, repo: str, cache: Dict[int, str], check: bool = T
     items = status.get("items", [])
     if not items:
         return ""
-    lines = ["## Current status", "", "| ID | Report | Owner | State | Issue |", "| --- | --- | --- | --- | --- |"]
+    lines = [
+        "## Current status",
+        "",
+        "| ID | Pri | Report | Owner | State | Issue |",
+        "| --- | --- | --- | --- | --- | --- |",
+    ]
     for item in items:
         issue = ""
         if item.get("issue"):
@@ -154,8 +160,8 @@ def status_block(status: Dict, repo: str, cache: Dict[int, str], check: bool = T
             mark = {"open": "open", "closed": "closed"}.get(state or "", "")
             issue = f"[#{item['issue']}](https://github.com/{where}/issues/{item['issue']})" + (f" · {mark}" if mark else "")
         lines.append(
-            f"| {item.get('id', '')} | {item.get('title', '')} | {item.get('owner', '')} | "
-            f"{item.get('state', '')} | {issue} |"
+            f"| {item.get('id', '')} | {item.get('priority', '')} | {item.get('title', '')} | "
+            f"{item.get('owner', '')} | {item.get('state', '')} | {issue} |"
         )
     if status.get("pins"):
         lines += ["", pins_line(status["pins"])]

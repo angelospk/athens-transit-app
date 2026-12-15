@@ -8,7 +8,8 @@
   "conflicts": 2,
   "insufficient": 3,
   "new": 1,
-  "carried": 1
+  "carried": 1,
+  "priority": "P1"
  },
  "items": [
   {
@@ -16,44 +17,51 @@
    "title": "Ιπποκράτους: three platforms, one favourite",
    "owner": "app",
    "state": "fixed in main, iPhone check left",
-   "issue": 72
+   "issue": 72,
+   "priority": "P0"
   },
   {
    "id": "ST-F019",
    "title": "Αριστοτέλους: Save unreachable",
    "owner": "app",
    "state": "fixed in main, iPhone check left",
-   "issue": 73
+   "issue": 73,
+   "priority": "P1"
   },
   {
    "id": "ST-F020",
    "title": "41′ Ελληνικό → Βούλα",
    "owner": "app + backend",
-   "state": "needs a pinned reproduction"
+   "state": "needs a pinned reproduction",
+   "priority": "P1"
   },
   {
    "id": "ST-F022",
    "title": "Firefox aarch64: no basemap",
    "owner": "web",
-   "state": "fallback shipped, this machine unproven"
+   "state": "fallback shipped, this machine unproven",
+   "priority": "P2"
   },
   {
    "id": "ST-F023",
    "title": "910 departures missing",
    "owner": "web",
-   "state": "API has them, UI unverified"
+   "state": "API has them, UI unverified",
+   "priority": "P1"
   },
   {
    "id": "ST-F024",
    "title": "The old coast road",
    "owner": "backend data + web",
-   "state": "partial: Χ96 absent at Markomichelakio"
+   "state": "partial: Χ96 absent at Markomichelakio",
+   "priority": "P1"
   },
   {
    "id": "ST-F025",
    "title": "Live metro, not timetable",
    "owner": "backend + clients",
-   "state": "needs a decision"
+   "state": "needs a decision",
+   "priority": "P2"
   },
   {
    "id": "ST-F026",
@@ -61,37 +69,43 @@
    "owner": "backend",
    "state": "waiting on upstream",
    "issue": 91,
-   "repo": "angelospk/staseis-rt"
+   "repo": "angelospk/staseis-rt",
+   "priority": "P2"
   },
   {
    "id": "M1",
    "title": "Metro marker one station behind",
    "owner": "web + backend",
-   "state": "ready to build, one measurement decides"
+   "state": "ready to build, one measurement decides",
+   "priority": "P0"
   },
   {
    "id": "040",
    "title": "Line 040 route is the old one",
    "owner": "backend data + web",
-   "state": "ready to build"
+   "state": "ready to build",
+   "priority": "P2"
   },
   {
    "id": "LOC",
    "title": "Locate on open, without the button",
    "owner": "web",
-   "state": "ready to build"
+   "state": "ready to build",
+   "priority": "P2"
   },
   {
    "id": "ST-F014",
    "title": "Street View in the pin review",
    "owner": "web",
-   "state": "ready to build"
+   "state": "ready to build",
+   "priority": "P2"
   },
   {
    "id": "ST-F018",
    "title": "Google traffic",
    "owner": "—",
-   "state": "needs a decision"
+   "state": "needs a decision",
+   "priority": "P2"
   }
  ]
 }
