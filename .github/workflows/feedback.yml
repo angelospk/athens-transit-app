@@ -1,22 +1,14 @@
 name: Feedback sync
 
-# Reads the feedback tab of the Google Sheet and comments on the megathread (#74) with the rows that are new
-# since the last run, plus the current status table. Silent when nothing changed: no new rows and the status
-# table renders the same as last time. Setup and the sharing steps: docs/feedback/SYNC.md.
-
 on:
   schedule:
-    - cron: "0 5 * * *" # 07:00 Athens in winter, 08:00 in summer
+    - cron: "7,22,37,52 * * * *"
   workflow_dispatch:
-    inputs:
-      csv_url:
-        description: CSV URL to read instead of the configured tab (for a manual test)
-        required: false
-        type: string
 
 permissions:
   contents: write
   issues: write
+  id-token: write
 
 concurrency:
   group: feedback-sync
@@ -24,47 +16,37 @@ concurrency:
 
 jobs:
   sync:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.FEEDBACK_ENABLED == 'true')
     runs-on: ubuntu-latest
+    timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v5
-
-      - name: Fetch the feedback tab
-        id: fetch
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - run: python3 -m unittest discover -s tool -p test_feedback_sync.py
+      - name: Get a short-lived read-only Sheets token
+        id: google
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          workload_identity_provider: projects/${{ vars.FEEDBACK_PROJECT_NUMBER }}/locations/global/workloadIdentityPools/staseis-feedback/providers/github
+          service_account: staseis-feedback@${{ vars.FEEDBACK_PROJECT_ID }}.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/spreadsheets.readonly
+          create_credentials_file: false
+      - name: Check feedback (manual runs only preview)
         env:
-          # The tab in the Android/app feedback sheet. A repository variable overrides it without a commit.
-          SHEET: ${{ inputs.csv_url || vars.FEEDBACK_CSV_URL || 'https://docs.google.com/spreadsheets/d/1t0OIZ7bz-C6XjuJHWlGcQD86PrAkIVLf-gdoBkJ5hw8/export?format=csv&gid=1420436355' }}
-        run: |
-          set -euo pipefail
-          code=$(curl -sSL -o "$RUNNER_TEMP/feedback.csv" -w '%{http_code}' --max-time 60 "$SHEET" || true)
-          echo "HTTP $code from the sheet"
-          if [ "$code" != "200" ] || ! head -c 200 "$RUNNER_TEMP/feedback.csv" | grep -q 'Ώρα'; then
-            echo "::notice title=Feedback sync skipped::The tab is not readable (HTTP $code). Share it read-only or publish the tab, then run this workflow again. See docs/feedback/SYNC.md."
-            echo "ok=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          echo "ok=true" >> "$GITHUB_OUTPUT"
-
-      - name: Comment on the megathread
-        if: steps.fetch.outputs.ok == 'true'
-        env:
+          SHEETS_TOKEN: ${{ steps.google.outputs.access_token }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          set -euo pipefail
-          python3 tool/feedback_sync.py --csv "$RUNNER_TEMP/feedback.csv" --post 74 | tee "$RUNNER_TEMP/comment.md"
-          if [ -s "$RUNNER_TEMP/comment.md" ]; then
-            cat "$RUNNER_TEMP/comment.md" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            python3 tool/feedback_sync.py --post 74
+          else
+            python3 tool/feedback_sync.py
           fi
-
-      - name: Remember the rows that were read
-        if: steps.fetch.outputs.ok == 'true'
+      - name: Save fingerprints
+        if: github.event_name == 'schedule'
         run: |
-          set -euo pipefail
-          if git diff --quiet -- docs/feedback/seen.json; then
-            echo "No new rows, nothing to remember."
-            exit 0
-          fi
+          if git diff --quiet -- docs/feedback/seen.json; then exit 0; fi
           git config user.name "feedback-sync"
           git config user.email "feedback-sync@users.noreply.github.com"
           git add docs/feedback/seen.json
-          git commit -m "Feedback sync: remember today's rows [skip ci]"
+          git commit -m "Remember reviewed feedback submissions (Refs #74) [skip ci]"
           git push
