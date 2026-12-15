@@ -427,23 +427,21 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
 
   Future<void> _advance() async {
     final trip = widget.trip;
-    await _setStage(tripAdvance(trip.plan, trip.run), expected: trip.run);
+    await _setStage(trip, tripAdvance(trip.plan, trip.run), expected: trip.run);
   }
 
-  Future<void> _board(TripRun shown) async {
-    final trip = widget.trip;
+  Future<void> _board(ActiveTrip trip, TripRun shown) async {
     final previous = trip.run;
-    if (_changingStage || !previous.sameStage(shown)) return;
+    if (!previous.sameStage(shown)) return;
     final next = tripBoard(trip.plan, previous);
     if (next == null) return;
-    await _setStage(next, expected: previous);
+    if (!await _setStage(trip, next, expected: previous)) return;
     if (!mounted || !identical(widget.trip, trip) || !trip.run.sameStage(next)) return;
     setState(() => _boarding = (trip: trip, previous: previous, boarded: next));
   }
 
-  Future<void> _setStage(TripRun next, {required TripRun expected}) async {
-    if (_changingStage) return;
-    final trip = widget.trip;
+  Future<bool> _setStage(ActiveTrip trip, TripRun next, {required TripRun expected}) async {
+    if (_changingStage || !identical(widget.trip, trip)) return false;
     setState(() => _changingStage = true);
     unawaited(HapticFeedback.selectionClick());
     try {
@@ -451,7 +449,7 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
     } finally {
       if (mounted) setState(() => _changingStage = false);
     }
-    if (!mounted || !identical(widget.trip, trip) || !trip.run.sameStage(next)) return;
+    if (!mounted || !identical(widget.trip, trip) || !trip.run.sameStage(next)) return false;
     trip.cameraFollowing.value = true;
     if (trip.activeStep case final step?) {
       if (_at(step) case final at?) widget.onFocusPoint(at);
@@ -461,6 +459,7 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
       _boarding = null;
       _browseLeg = null; // Manual progress returns the card to the current step.
     });
+    return true;
   }
 
   // The step the card shows: the one looked at, else the step now (past the last one on arrival).
@@ -556,9 +555,9 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
                                     key: const ValueKey('tripAdvanceBtn'),
                                     onPressed: () {
                                       Navigator.of(ctx).pop();
-                                      if (!trip.run.sameStage(shownRun)) return;
+                                      if (!identical(widget.trip, trip) || !trip.run.sameStage(shownRun)) return;
                                       if (shownRun.phase == TripPhase.wait) {
-                                        _board(shownRun);
+                                        _board(trip, shownRun);
                                       } else {
                                         _advance();
                                       }
@@ -786,7 +785,7 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
               child: FilledButton(
                 key: const ValueKey('tripBoardBtn'),
                 style: FilledButton.styleFrom(backgroundColor: fg, foregroundColor: bg, minimumSize: const Size.fromHeight(44)),
-                onPressed: _changingStage ? null : () => _board(run),
+                onPressed: _changingStage ? null : () => _board(trip, run),
                 child: Text(l.tripBoarded),
               ),
             ),
@@ -794,7 +793,7 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
             TextButton(
               key: const ValueKey('tripUndoBoardBtn'),
               style: TextButton.styleFrom(foregroundColor: fg),
-              onPressed: _changingStage ? null : () => _setStage(boarding.previous, expected: boarding.boarded),
+              onPressed: _changingStage ? null : () => _setStage(trip, boarding.previous, expected: boarding.boarded),
               child: Text(l.tripUndoBoarding),
             ),
           if (walkTo != null)
