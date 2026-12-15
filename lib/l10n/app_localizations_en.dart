@@ -2106,6 +2106,29 @@ class AppLocalizationsEn extends AppLocalizations {
       'For new alerts and trips. You can change this for each one.';
 
   @override
+  String get settingsLineDisruptions => 'Favourite line disruptions';
+
+  @override
+  String get settingsLineDisruptionsBody =>
+      'Get OASA notices for your starred Athens bus and trolley lines.';
+
+  @override
+  String get settingsLineDisruptionsNoLines =>
+      'Star an Athens bus or trolley line to receive its notices.';
+
+  @override
+  String get settingsLineDisruptionsPending =>
+      'Subscription pending. We’ll retry when you reconnect or reopen the app.';
+
+  @override
+  String get settingsLineDisruptionsPermission =>
+      'Allow notifications in iPhone Settings to subscribe.';
+
+  @override
+  String get settingsLineDisruptionsRemoving =>
+      'Unsubscribe pending. We’ll retry when you reconnect or reopen the app.';
+
+  @override
   String get settingsLastBus => 'Last bus home';
 
   @override

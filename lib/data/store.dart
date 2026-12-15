@@ -206,6 +206,8 @@ class AppStore extends ChangeNotifier {
   /// Athens's stops, whatever city is on screen (the last-bus alarm is Athens-only).
   List<FavStop> get athensFavs => _city == City.athens ? favs : _cities[City.athens.id]!.favs;
 
+  List<String> get athensMyLines => _city == City.athens ? myLines : _cities[City.athens.id]!.myLines;
+
   void _keepCity() => _cities[_city.id] = (favs: favs, myLines: myLines, hidden: hiddenLines, onlyMine: onlyMine);
 
   Map<String, dynamic> toJson() {

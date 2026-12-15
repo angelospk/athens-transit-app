@@ -2132,6 +2132,29 @@ class AppLocalizationsEl extends AppLocalizations {
       'Για νέες ειδοποιήσεις και διαδρομές. Η επιλογή αλλάζει και κάθε φορά χωριστά.';
 
   @override
+  String get settingsLineDisruptions => 'Αλλαγές στις αγαπημένες γραμμές';
+
+  @override
+  String get settingsLineDisruptionsBody =>
+      'Λάβε ανακοινώσεις του ΟΑΣΑ για τα αγαπημένα σου λεωφορεία και τρόλεϊ στην Αθήνα.';
+
+  @override
+  String get settingsLineDisruptionsNoLines =>
+      'Πρόσθεσε μια γραμμή λεωφορείου ή τρόλεϊ στα αγαπημένα σου.';
+
+  @override
+  String get settingsLineDisruptionsPending =>
+      'Η ενεργοποίηση εκκρεμεί. Θα δοκιμάσουμε ξανά όταν συνδεθείς ή ανοίξεις την εφαρμογή.';
+
+  @override
+  String get settingsLineDisruptionsPermission =>
+      'Επίτρεψε τις ειδοποιήσεις στις Ρυθμίσεις του iPhone για ενεργοποίηση.';
+
+  @override
+  String get settingsLineDisruptionsRemoving =>
+      'Η απενεργοποίηση εκκρεμεί. Θα δοκιμάσουμε ξανά όταν συνδεθείς ή ανοίξεις την εφαρμογή.';
+
+  @override
   String get settingsLastBus => 'Τελευταίο λεωφορείο για το σπίτι';
 
   @override

@@ -3433,6 +3433,42 @@ abstract class AppLocalizations {
   /// **'Για νέες ειδοποιήσεις και διαδρομές. Η επιλογή αλλάζει και κάθε φορά χωριστά.'**
   String get settingsLiveCardBody;
 
+  /// No description provided for @settingsLineDisruptions.
+  ///
+  /// In el, this message translates to:
+  /// **'Αλλαγές στις αγαπημένες γραμμές'**
+  String get settingsLineDisruptions;
+
+  /// No description provided for @settingsLineDisruptionsBody.
+  ///
+  /// In el, this message translates to:
+  /// **'Λάβε ανακοινώσεις του ΟΑΣΑ για τα αγαπημένα σου λεωφορεία και τρόλεϊ στην Αθήνα.'**
+  String get settingsLineDisruptionsBody;
+
+  /// No description provided for @settingsLineDisruptionsNoLines.
+  ///
+  /// In el, this message translates to:
+  /// **'Πρόσθεσε μια γραμμή λεωφορείου ή τρόλεϊ στα αγαπημένα σου.'**
+  String get settingsLineDisruptionsNoLines;
+
+  /// No description provided for @settingsLineDisruptionsPending.
+  ///
+  /// In el, this message translates to:
+  /// **'Η ενεργοποίηση εκκρεμεί. Θα δοκιμάσουμε ξανά όταν συνδεθείς ή ανοίξεις την εφαρμογή.'**
+  String get settingsLineDisruptionsPending;
+
+  /// No description provided for @settingsLineDisruptionsPermission.
+  ///
+  /// In el, this message translates to:
+  /// **'Επίτρεψε τις ειδοποιήσεις στις Ρυθμίσεις του iPhone για ενεργοποίηση.'**
+  String get settingsLineDisruptionsPermission;
+
+  /// No description provided for @settingsLineDisruptionsRemoving.
+  ///
+  /// In el, this message translates to:
+  /// **'Η απενεργοποίηση εκκρεμεί. Θα δοκιμάσουμε ξανά όταν συνδεθείς ή ανοίξεις την εφαρμογή.'**
+  String get settingsLineDisruptionsRemoving;
+
   /// No description provided for @settingsLastBus.
   ///
   /// In el, this message translates to:

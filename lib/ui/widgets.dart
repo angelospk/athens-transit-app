@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../background/disruption_push.dart';
 import '../core/athens_time.dart';
 import '../core/eta.dart';
 import '../core/names.dart';
@@ -21,9 +22,10 @@ export '../core/names.dart' show titleCase, headsignTo;
 
 // The app's services, reachable from any screen.
 class Deps extends InheritedWidget {
-  const Deps({super.key, required this.store, required this.live, required this.api, required super.child});
+  const Deps({super.key, required this.store, required this.live, required this.api, this.disruptions, required super.child});
 
   final AppStore store;
+  final DisruptionPush? disruptions;
   final LiveHub live;
   final Api api;
 

@@ -4,6 +4,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../background/disruption_push.dart';
 import '../background/service.dart';
 import '../background/widget.dart' show clearAllWidgets;
 import '../core/city.dart';
@@ -21,7 +22,9 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final store = Deps.of(context).store;
+    final deps = Deps.of(context);
+    final store = deps.store;
+    final disruptions = deps.disruptions;
     final t = context.tones;
     final l = context.l10n;
     final error = Theme.of(context).colorScheme.error;
@@ -126,6 +129,24 @@ class SettingsScreen extends StatelessWidget {
                 value: store.liveDefault,
                 onChanged: store.setLiveDefault,
               ),
+            if (store.city == City.athens && disruptions != null)
+              ValueListenableBuilder<DisruptionStatus>(
+                valueListenable: disruptions,
+                builder: (context, status, _) => _switch(
+                  t,
+                  key: const ValueKey('settingsLineDisruptions'),
+                  title: l.settingsLineDisruptions,
+                  subtitle: switch (status) {
+                    DisruptionStatus.waitingForLines => l.settingsLineDisruptionsNoLines,
+                    DisruptionStatus.pending => l.settingsLineDisruptionsPending,
+                    DisruptionStatus.permissionDenied => l.settingsLineDisruptionsPermission,
+                    DisruptionStatus.removing => l.settingsLineDisruptionsRemoving,
+                    _ => l.settingsLineDisruptionsBody,
+                  },
+                  value: disruptions.enabled,
+                  onChanged: status == DisruptionStatus.syncing ? null : disruptions.setEnabled,
+                ),
+              ),
             if (store.city == City.athens)
               _switch(
                 t,
@@ -188,7 +209,7 @@ Widget _texts(Tones t, String title, String? note) => Column(crossAxisAlignment:
       if (note != null) Padding(padding: const EdgeInsets.only(top: 3), child: Text(note, style: Ds.meta.copyWith(color: t.muted))),
     ]);
 
-Widget _switch(Tones t, {required Key key, required String title, String? subtitle, required bool value, required ValueChanged<bool> onChanged}) =>
+Widget _switch(Tones t, {required Key key, required String title, String? subtitle, required bool value, required ValueChanged<bool>? onChanged}) =>
     SwitchListTile(
       key: key,
       contentPadding: EdgeInsets.zero,
@@ -281,7 +302,11 @@ Future<void> _deleteAll(BuildContext context) async {
   try {
     pushLeft = await AlertService.forgetPush();
   } catch (_) {/* no plugins (tests) */}
-  await d.store.reset();
+  if (d.disruptions case final push?) {
+    await push.reset();
+  } else {
+    await d.store.reset();
+  }
   try {
     await AlertService.keepPush(pushLeft);
   } catch (_) {}
