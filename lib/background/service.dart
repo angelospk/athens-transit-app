@@ -1064,13 +1064,10 @@ class RuleTask extends TaskHandler {
   }
 
   // The trip's card: the stage now (trip_bg.dart tripCardText). The same card again is not sent (iOS limits how
-  // often a Live Activity updates). iOS: only while the trip stream keeps the app running, as for a ride.
+  // often a Live Activity updates). Without a location stream iOS may suspend the app;
+  // ActivityKit marks the last stage stale until execution resumes.
   Future<void> _showTrip(SavedTrip t, TripRun run, TripTick tick) async {
     if (_ended || _again) return;
-    if (Platform.isIOS && _trip == null) {
-      await _shown(null);
-      return LiveCard.end();
-    }
     final c = tripCardText(l10n, t, run, tick);
     final key = '${t.id}|${c.title}|${c.text}|${c.chip}';
     if (key == _lastLiveCardKey) return;
