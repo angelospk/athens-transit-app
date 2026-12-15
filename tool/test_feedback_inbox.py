@@ -1,0 +1,85 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import feedback_inbox as app
+
+
+class InboxTest(unittest.TestCase):
+    def setUp(self):
+        self.data = {'source': [['1', 'private GPS', 'build', 'page', False]], 'queues': [[], []]}
+
+    @patch('feedback_inbox.classify', return_value='stop_location')
+    @patch('feedback_inbox.create_issue')
+    def test_suggestion_cannot_route_or_publish(self, create, classify):
+        self.data['source'].append(['2', 'PRIVATE gps', '', '', False])
+        a, b = app.process(self.data, {})
+        self.assertEqual(a[0], 'Triage')
+        self.assertEqual(b[4], 'Possible duplicate ' + a[1])
+        self.assertNotIn('private GPS', str(a))
+        self.assertEqual(app.process(self.data, {a[1], b[1]}), [])
+        create.assert_not_called()
+
+    @patch('feedback_inbox.stop_check', return_value={'123': {}})
+    @patch('feedback_inbox.classify')
+    def test_pin_only(self, classify, check):
+        self.data['source'][0][1] = '#stopfix stop=123 lat=37.91 lon=23.92 dev=a'
+        item, = app.process(self.data, {})
+        self.assertEqual(item[0:4:3], ['StopReview', 'proposal_review'])
+        self.assertNotIn('37.91', str(item))
+        classify.assert_not_called()
+        check.assert_called_once_with([(self.data['source'][0][1], False)])
+
+    @patch('feedback_inbox.issue_status', return_value='done')
+    @patch('feedback_inbox.create_issue', return_value=('issue_opened','app #1','https://github.com/angelospk/athens-transit-app/issues/1'))
+    @patch('feedback_inbox.classify', return_value='location')
+    def test_approval_scope(self, classify, create, status):
+        item, = app.process(self.data, {})
+        key = item[1]
+        old = [key, '2', 'review', 'location', '', 'create wrong', 'app', 'Title', 'Body', '', '']
+        self.data['queues'][0].append(old)
+        self.assertEqual(app.process(self.data, {})[0][3], 'check_decision')
+        create.assert_not_called()
+        old[5] = 'create ' + key
+        update, = app.process(self.data, {})
+        create.assert_called_once_with(key, 'app', 'Title', 'Body')
+        old[-1] = update[-1]
+        self.assertEqual(app.process(self.data, {})[0][3], 'done')
+        self.assertEqual(create.call_count, 1)
+
+    @patch('feedback_inbox.command')
+    def test_uncertain_create(self, command):
+        with tempfile.TemporaryDirectory() as folder, patch.object(Path, 'home', return_value=Path(folder)):
+            command.side_effect = [TimeoutError, json.dumps([[]])]
+            with self.assertRaises(TimeoutError):
+                app.create_issue('abc', 'web', 'Title', 'Body')
+            self.assertEqual(app.create_issue('abc', 'web', 'Title', 'Body')[0], 'check_request')
+            self.assertIn('--slurp', command.call_args.args)
+
+    def test_reject_foreign_link(self):
+        self.assertEqual(app.issue_status('https://github.com/other/account/issues/1'), 'invalid_link')
+
+    @patch('feedback_inbox.command')
+    def test_deleted_issue(self, command):
+        command.side_effect = app.subprocess.CalledProcessError(1, 'gh', stderr='gh: Not Found (HTTP 404)')
+        self.assertEqual(app.issue_status('https://github.com/angelospk/staseis-map/issues/1'), 'invalid_link')
+
+    @patch('feedback_inbox.classify', side_effect=TimeoutError)
+    @patch('feedback_inbox.stop_check', side_effect=TimeoutError)
+    @patch('feedback_inbox.issue_status', side_effect=TimeoutError)
+    @patch('feedback_inbox.create_issue', side_effect=TimeoutError)
+    def test_isolate_failed_rows(self, create, status, check, classify):
+        self.data['source'].extend([['2', 'second', '', '', False], ['3', 'third', '', '', False],
+                                    ['4', '#stopfix stop=123 lat=37 lon=23 dev=a', '', '', False]])
+        items = app.process(self.data, {})
+        for item in items:
+            self.assertRegex(item[1], '^[a-f0-9]{16}$')
+        self.assertEqual(items[0][4], 'other')
+        a, b = [item[1] for item in items[:2]]
+        self.data['queues'][0] = [
+            [a, '2', 'review', 'other', '', 'create ' + a, 'app', 'Title', 'Body', '', ''],
+            [b, '3', 'review', 'other', '', '', '', '', '', 'link', '']]
+        self.assertEqual([u[3] for u in app.process(self.data, {})],
+                         ['create_failed', 'check_failed', 'review', 'audit_failed'])

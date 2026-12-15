@@ -1,46 +1,57 @@
-# Private feedback sync
+# Private feedback inbox
 
-Both forms append to the Feedback tab. The workflow requests only A:D (time,
-text, build, page) with a short-lived Sheets read-only token. Google grants
-Viewer access to the whole spreadsheet. Share only this file with the dedicated
-account. Keep general access restricted. Do not publish CSV or create a JSON key.
+The existing form still appends to Feedback. Keep the spreadsheet restricted
+to trusted reviewers. Editors can approve public issues. Never publish the
+spreadsheet, share the inbox key or paste it into a GitHub issue.
 
-## Setup
+## One-time setup
 
-1. Select the intended Google Cloud project in Cloud Shell. Run
-   `bash tool/setup_feedback.sh` from this checkout once. It creates a new
-   service account and a dedicated Workload Identity Federation pool. Keep
-   this pool exclusive to this provider. Only the main branch feedback
-   workflow can exchange its GitHub identity for a Google token.
-2. Share the spreadsheet with the printed Viewer address. Set repository
-   Actions variables `FEEDBACK_PROJECT_ID` and `FEEDBACK_PROJECT_NUMBER`
-   to the printed values. Allow a few minutes for IAM propagation.
-3. Run **Feedback sync** manually on main. This previews the public output
-   without writing. Check the baseline against the December export (30 rows).
-   If a date format changed, reconcile fingerprints before enabling posts.
-4. Set `FEEDBACK_ENABLED=true` to allow scheduled comments on #74. Remove
-   the variable to pause. GitHub schedules four runs per hour and may delay
-   or drop a run. Each run reads the full tab. Failed reads fail the job.
+1. In a **new standalone** Apps Script project replace the sample code with
+   [Inbox.gs](Inbox.gs). Leave the existing form deployment untouched.
+2. Run `setupInbox` as the Sheet owner. Accept the Sheets permission.
+   Check the new Triage and StopReview tabs. In Project Settings find
+   `INBOX_KEY` under Script Properties. This key grants access to the
+   feedback text and queue updates. Keep the project private.
+3. Deploy as a web app, execute as Me, access Anyone. Only authenticated
+   POSTs with the generated key return data. The URL itself is reachable
+   publicly. Disable the deployment to revoke access or delete the key,
+   rerun setup and update the worker's private configuration.
+4. Use ~/athens-transit-app and ~/athens-transit-map on the mini PC. Enable
+   user lingering for timers after logout (already enabled here). Set INBOX_URL (the /exec URL) and INBOX_KEY in
+   ~/.config/staseis-inbox/env (0600). Install tool/staseis-inbox.{service,timer}
+   under ~/.config/systemd/user. Run systemctl --user daemon-reload, then
+   start staseis-inbox.service once. Check the two tabs before enabling
+   staseis-inbox.timer with --now. No Google Cloud project setup, GitHub
+   token in Apps Script or Apps Script trigger is needed.
 
 ## Review
 
-Rules group new submissions by topic. The public comment contains only fixed
-topic names, counts and fingerprints from the Sheet. The curated public
-status table is included when it changes. Review the original in the private
-tab before creating a child issue or assigning priority. No model receives
-the text. No automatic PRs.
+Every 15 minutes while online the mini PC reads A:D and H. It uses the
+original fingerprint and the 30-entry seen.json baseline. A change to a
+timestamp display format, text, page or version creates a new identity.
+Feedback row is a pointer refreshed at each poll. Keep complete rows together
+when sorting. Only edit F:J. Use plain text. Leave A:E and K to the worker.
 
-`docs/feedback/seen.json` stores the fingerprint as key, preserving the existing
-time + text + page + build hash. Identical submissions collapse. Editing one
-of those fields creates a new fingerprint. New records get `status=triaged`,
-`issue_url` and `last_checked` at processing time. Further work stays in
-`docs/feedback/status.json` and GitHub. Test rows are ignored. Each poll
-posts up to 100 new records. If the state push fails, the next run checks
-bot-authored comments before posting again.
+* Triage lists new ordinary submissions. The local model only suggests a topic.
+  A normalized exact text match suggests a possible duplicate. Check the
+  original and search GitHub before approving. To link several reports to an
+  existing issue, paste its full URL into J for each row. Closed issues show
+  done. To dismiss a report, put archive in F.
+* To publish, write the reviewed public title in H and description in I.
+  Set G to app, web or rt. Last, type `create <ID>` in F, using the full ID
+  from A. Only H and I and a tracking marker go into the issue. The worker
+  adds it to project 3 and writes the URL in K. Check GitHub manually for
+  check_request. A local intent in ~/.local/state/staseis-inbox prevents
+  another POST after a timeout. Do not remove it without verifying the result.
+* StopReview includes historical structured pins. The web repo's stopfix.ts
+  evaluates the pins together with the local GPS audit. proposal_review
+  requires human verification of pole, direction, evidence and correct side.
+  evidence_review includes conflicts, insufficient evidence and already
+  corrected stops. Mark done or rejected in F after checking. No coordinates
+  are changed and no issues are created for these rows.
 
-For a local preview use a private export outside the repository.
-
-```sh
-python3 tool/feedback_sync.py --csv /path/to/export.csv --no-github
-python3 -m unittest discover -s tool -p test_feedback_sync.py
-```
+The queues contain IDs, decisions and pointers, not copies of raw submissions.
+Rows removed by the form's retention policy stop syncing. The mini PC needs
+the map checkout and its GPS audit, Bun, local Ollama with qwen2.5:7b, and
+gh access to issues and project 3. GitHub Actions only runs synthetic checks.
+The previous CSV sync script remains available for offline diagnostics.

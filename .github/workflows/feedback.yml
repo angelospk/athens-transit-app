@@ -1,52 +1,16 @@
-name: Feedback sync
-
+name: Feedback checks
 on:
-  schedule:
-    - cron: "7,22,37,52 * * * *"
+  push:
+    paths: ['tool/*feedback*', 'docs/feedback/Inbox.gs', '.github/workflows/feedback.yml']
+  pull_request:
+    paths: ['tool/*feedback*', 'docs/feedback/Inbox.gs', '.github/workflows/feedback.yml']
   workflow_dispatch:
-
 permissions:
-  contents: write
-  issues: write
-  id-token: write
-
-concurrency:
-  group: feedback-sync
-  cancel-in-progress: false
-
+  contents: read
 jobs:
-  sync:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.FEEDBACK_ENABLED == 'true')
+  test:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-      - run: python3 -m unittest discover -s tool -p test_feedback_sync.py
-      - name: Get a short-lived read-only Sheets token
-        id: google
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
-        with:
-          workload_identity_provider: projects/${{ vars.FEEDBACK_PROJECT_NUMBER }}/locations/global/workloadIdentityPools/staseis-feedback/providers/github
-          service_account: staseis-feedback@${{ vars.FEEDBACK_PROJECT_ID }}.iam.gserviceaccount.com
-          token_format: access_token
-          access_token_scopes: https://www.googleapis.com/auth/spreadsheets.readonly
-          create_credentials_file: false
-      - name: Check feedback (manual runs only preview)
-        env:
-          SHEETS_TOKEN: ${{ steps.google.outputs.access_token }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
-            python3 tool/feedback_sync.py --post 74
-          else
-            python3 tool/feedback_sync.py
-          fi
-      - name: Save fingerprints
-        if: github.event_name == 'schedule'
-        run: |
-          if git diff --quiet -- docs/feedback/seen.json; then exit 0; fi
-          git config user.name "feedback-sync"
-          git config user.email "feedback-sync@users.noreply.github.com"
-          git add docs/feedback/seen.json
-          git commit -m "Remember reviewed feedback submissions (Refs #74) [skip ci]"
-          git push
+      - run: python3 -m unittest discover -s tool -p 'test_feedback*.py'
+      - run: node tool/test_feedback_apps.cjs
