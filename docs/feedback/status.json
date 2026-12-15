@@ -1,0 +1,97 @@
+{
+ "_doc": "The status table the daily sync prints on #74. Curated by hand on triage: `state` is the judgement, `issue` is a live link whose open/closed word is read from GitHub on every run. Keep one entry per report in the current megathread.",
+ "updated": "2026-12-15",
+ "pins": {
+  "in_export": 14,
+  "settled": 4,
+  "candidates": 4,
+  "conflicts": 2,
+  "insufficient": 3,
+  "new": 1,
+  "carried": 1
+ },
+ "items": [
+  {
+   "id": "ST-F021",
+   "title": "Ιπποκράτους: three platforms, one favourite",
+   "owner": "app",
+   "state": "fixed in main, iPhone check left",
+   "issue": 72
+  },
+  {
+   "id": "ST-F019",
+   "title": "Αριστοτέλους: Save unreachable",
+   "owner": "app",
+   "state": "fixed in main, iPhone check left",
+   "issue": 73
+  },
+  {
+   "id": "ST-F020",
+   "title": "41′ Ελληνικό → Βούλα",
+   "owner": "app + backend",
+   "state": "needs a pinned reproduction"
+  },
+  {
+   "id": "ST-F022",
+   "title": "Firefox aarch64: no basemap",
+   "owner": "web",
+   "state": "fallback shipped, this machine unproven"
+  },
+  {
+   "id": "ST-F023",
+   "title": "910 departures missing",
+   "owner": "web",
+   "state": "API has them, UI unverified"
+  },
+  {
+   "id": "ST-F024",
+   "title": "The old coast road",
+   "owner": "backend data + web",
+   "state": "partial: Χ96 absent at Markomichelakio"
+  },
+  {
+   "id": "ST-F025",
+   "title": "Live metro, not timetable",
+   "owner": "backend + clients",
+   "state": "needs a decision"
+  },
+  {
+   "id": "ST-F026",
+   "title": "Thessaloniki metro",
+   "owner": "backend",
+   "state": "waiting on upstream",
+   "issue": 91,
+   "repo": "angelospk/staseis-rt"
+  },
+  {
+   "id": "M1",
+   "title": "Metro marker one station behind",
+   "owner": "web + backend",
+   "state": "ready to build, one measurement decides"
+  },
+  {
+   "id": "040",
+   "title": "Line 040 route is the old one",
+   "owner": "backend data + web",
+   "state": "ready to build"
+  },
+  {
+   "id": "LOC",
+   "title": "Locate on open, without the button",
+   "owner": "web",
+   "state": "ready to build"
+  },
+  {
+   "id": "ST-F014",
+   "title": "Street View in the pin review",
+   "owner": "web",
+   "state": "ready to build"
+  },
+  {
+   "id": "ST-F018",
+   "title": "Google traffic",
+   "owner": "—",
+   "state": "needs a decision"
+  }
+ ]
+}
