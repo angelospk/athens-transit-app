@@ -44,6 +44,9 @@ python3 tool/feedback_sync.py --csv <csv-url> --post 74            # post it and
 python3 tool/feedback_sync.py --csv <csv-url> --seed               # mark everything as seen, post nothing
 ```
 
+If the state commit ever fails (a protected branch, a conflict), the next run comments the same rows a
+second time. That is visible on purpose: losing submissions silently would be worse.
+
 `--seed` is for the first setup only: it makes the existing export part of the baseline instead of posting
 every historical row at once. It is already seeded for the 15 December export.
 
