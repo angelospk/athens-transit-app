@@ -1,5 +1,5 @@
 // #60, background trip mode: «Ακολούθησε τη διαδρομή» also follows the trip with the app closed. A planned trip
-// (walk to Σύνταγμα, the 040 to Ομόνοια, walk on) starts trip focus mode, and the trip is saved for the
+// (walk to Στ. Αργυρούπολη, the 154 to Τράπεζα, walk on) starts trip focus mode, and the trip is saved for the
 // background service with the card it shows on the lock screen (minutes first, where the bus goes). «Επόμενο»
 // moves both on and nudges the card; the trip runs to «Έφτασες!»; the card's tap opens the same trip; «Σταμάτα»
 // clears it. The platform side (the foreground service, the Live Activity, the questions) is recorded, not run:
@@ -16,7 +16,8 @@ import 'package:integration_test/integration_test.dart';
 import 'backends.dart';
 import 'harness.dart';
 
-const _home = (37.9790, 23.7330), _syn = (37.9755, 23.7356), _omo = (37.9842, 23.7281), _end = (37.9850, 23.7270);
+const _home = (37.9053, 23.7450), _argyroupoli = (37.90289, 23.74566);
+const _trapeza = (37.89223, 23.75424), _end = (37.8910, 23.7553);
 
 Map<String, dynamic> _leg(String kind, String? a, String? b, (double, double) p, (double, double) q, int dep, int arr,
         {String? line, String? mode, String? head, int? hops, int? dist}) =>
@@ -37,7 +38,7 @@ Map<String, dynamic> _leg(String kind, String? a, String? b, (double, double) p,
       'distance_m': ?dist,
     };
 
-// One trip around now: walk 4′ to Σύνταγμα, the 040 to Ομόνοια, walk 3′ to the end.
+// A 154 trip with a planned wait after the walk to Στ. Αργυρούπολη.
 Map<String, dynamic> _plan() {
   final n = nowS() ~/ 60 * 60 + 120;
   return {
@@ -47,23 +48,23 @@ Map<String, dynamic> _plan() {
     'walk_only': null,
     'sources': [],
     'lines': {
-      'oasa:040': {'id': 'oasa:040', 'label': '040', 'mode': 'bus'},
+      'oasa:154': {'id': 'oasa:154', 'label': '154', 'mode': 'bus'},
     },
     'stops': {
-      'oasa:1': {'id': 'oasa:1', 'name': 'ΣΥΝΤΑΓΜΑ'},
-      'oasa:2': {'id': 'oasa:2', 'name': 'ΟΜΟΝΟΙΑ'},
+      'oasa:1': {'id': 'oasa:1', 'name': 'ΣΤ. ΑΡΓΥΡΟΥΠΟΛΗ'},
+      'oasa:2': {'id': 'oasa:2', 'name': 'ΤΡΑΠΕΖΑ'},
     },
     'itineraries': [
       {
         'depart_at': n,
-        'arrive_at': n + 1080,
-        'duration_s': 1080,
+        'arrive_at': n + 1680,
+        'duration_s': 1680,
         'transfers': 0,
         'walk_m': 500,
         'legs': [
-          _leg('walk', null, 'oasa:1', _home, _syn, n, n + 240, dist: 300),
-          _leg('ride', 'oasa:1', 'oasa:2', _syn, _omo, n + 300, n + 900, line: 'oasa:040', mode: 'bus', head: 'ΠΕΙΡΑΙΑΣ', hops: 6),
-          _leg('walk', 'oasa:2', null, _omo, _end, n + 900, n + 1080, dist: 200),
+          _leg('walk', null, 'oasa:1', _home, _argyroupoli, n, n + 240, dist: 300),
+          _leg('ride', 'oasa:1', 'oasa:2', _argyroupoli, _trapeza, n + 900, n + 1500, line: 'oasa:154', mode: 'bus', head: 'ΠΑΝ/ΜΑ ΒΟΥΛΑΣ', hops: 6),
+          _leg('walk', 'oasa:2', null, _trapeza, _end, n + 1500, n + 1680, dist: 200),
         ],
       },
     ],
@@ -102,7 +103,7 @@ void main() {
 
       Future<void> plan() async {
         await beat(t);
-        showPlanner(from: (label: 'Σπίτι', pts: [_home]), to: (label: 'Ομόνοια', pts: [_end]));
+        showPlanner(from: (label: 'Σπίτι', pts: [_home]), to: (label: 'Τράπεζα', pts: [_end]));
         await waitFor(t, find.text('Επόμενες διαδρομές'));
         await waitFor(t, find.byType(PlanRow));
         await t.tap(find.byType(PlanRow).first);
@@ -131,8 +132,8 @@ void main() {
       var s = await saved();
       expect(s.id, activeTrip.value!.id);
       expect((s.city, s.run.leg, s.run.phase), ('athens', 0, TripPhase.walk));
-      expect(ops.calls, ['ask', 'prefetch', 'ensure'], reason: 'permissions asked, the 040 kept offline, the service on');
-      expect(ops.lines, {'040'});
+      expect(ops.calls, ['ask', 'prefetch', 'ensure'], reason: 'permissions asked, the 154 kept offline, the service on');
+      expect(ops.lines, {'154'});
       // Both Next controls preview the same step, without boarding the rider.
       await t.tap(find.byKey(const ValueKey('tripNextBtn')));
       await beat(t);
@@ -157,7 +158,7 @@ void main() {
       var c = card(s);
       expect(c.title, startsWith(c.chip!), reason: 'minutes first: ${c.title}');
       expect(c.title, contains('Περπάτα'));
-      expect(c.text, startsWith('το 040 σε '));
+      expect(c.text, contains('το 154 σε '));
       expect(s.payload, 'trip:${s.id}');
       await idle(t, const Duration(seconds: 2));
 
@@ -168,15 +169,29 @@ void main() {
       await waitGone(t, find.text(l.tripFitTrip));
       expect(activeTrip.value!.id, s.id);
 
-      // «Επόμενο»: at the stop. The card waits for the 040 to Πειραιάς.
+      // EXT-01: already on the 154 while the app still says to walk to its stop.
+      final board = find.byKey(const ValueKey('tripBoardBtn'));
+      final approach = await saved();
+      expect(approach.plan.legs[1].departAt, greaterThan(nowS()));
+      await waitFor(t, board.hitTestable());
+      await t.tap(board);
+      await waitFor(t, find.text('Κατέβα: Τράπεζα'));
+      final riding = await saved();
+      expect((riding.run.leg, riding.run.phase), (1, TripPhase.ride));
+      expect(await commitTripTick(approach, approach.copyWith(run: approach.run.copyWith(missed: true))), isFalse);
+      await t.tap(find.byKey(const ValueKey('tripUndoBoardBtn')));
+      await waitFor(t, board.hitTestable());
+      expect((await saved()).run.phase, TripPhase.walk);
+
+      // «Επόμενο»: at the stop. The card waits for the 154 to Πειραιάς.
       await next();
       s = await saved();
       expect((s.run.leg, s.run.phase), (1, TripPhase.wait));
       expect(ops.calls.last, 'nudge');
       c = card(s);
-      expect(c.title, endsWith('Περιμένεις το 040'));
+      expect(c.title, endsWith('Περιμένεις το 154'));
       expect(c.text, startsWith('προς '));
-      expect(find.text('Περιμένεις το 040'), findsOneWidget, reason: screenText());
+      expect(find.text('Περιμένεις το 154'), findsOneWidget, reason: screenText());
 
         // The service saw the wait before this tap and finished computing its
       // timetable result afterwards. It cannot replace the rider's choice.
@@ -187,7 +202,7 @@ void main() {
       expect(await commitTripTick(waiting, waiting.copyWith(run: waiting.run.copyWith(missed: true))), isFalse);
       expect((await saved()).run.phase, TripPhase.ride);
       c = card(s);
-      expect(c.title, contains('Στο 040 → '));
+      expect(c.title, contains('Στο 154 → '));
       expect(c.text, startsWith('Κατεβαίνεις '));
 
       // The card's tap opens the same trip, where it is.
@@ -198,6 +213,7 @@ void main() {
 
       // Off, the walk on, and there.
       await next();
+      expect(board, findsNothing, reason: 'the destination walk cannot board a ride');
       await next();
       await waitFor(t, find.text(l.tripArrived));
       s = await saved();

@@ -71,6 +71,31 @@ class Itinerary {
     return ride == null ? 0 : trainAt - ride.departAt;
   }
 
+  /// Use leg times, including time between legs when the next one is a ride.
+  /// A direct train prediction shifts the boarding time, with the ride and
+  /// subsequent walk retaining their planned lengths.
+  ({int walk, int wait, int ride})? timeBreakdown({int shift = 0}) {
+    if (legs.isEmpty || legs.first.departAt != departAt || legs.last.arriveAt != arriveAt) return null;
+    var walk = 0, wait = 0, ride = 0, previous = departAt;
+    for (final leg in legs) {
+      final gap = leg.departAt - previous;
+      final elapsed = leg.arriveAt - leg.departAt;
+      if (gap < 0 || elapsed < 0) return null;
+      switch (leg.kind) {
+        case 'walk' when gap == 0:
+          walk += elapsed;
+        case 'ride':
+          wait += gap;
+          ride += elapsed;
+        default:
+          return null;
+      }
+      previous = leg.arriveAt;
+    }
+    wait += shift;
+    return wait < 0 ? null : (walk: walk, wait: wait, ride: ride);
+  }
+
   List<PlanLeg> get rides => [for (final l in legs) if (l.kind == 'ride') l];
 }
 

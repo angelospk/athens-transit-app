@@ -158,6 +158,41 @@ void main() {
       return trip;
     }
 
+    testWidgets('M2 boards directly from the wait before departure without GPS and can return to it', (t) async {
+      final trip = await pump(t, [
+        const RouteStep(kind: StepKind.walk, from: '', to: 'Άγιος Δημήτριος', toAt: _kifisia, min: 5),
+        const RouteStep(kind: StepKind.walk, from: 'Άγιος Δημήτριος', to: 'Άγιος Δημήτριος', fromAt: _kifisia, toAt: _kifisia, min: 1, entry: true),
+        const RouteStep(kind: StepKind.metro, line: 'M2', from: 'Άγιος Δημήτριος', to: 'Σύνταγμα', fromAt: _kifisia, toAt: _syntagma, min: 12, wait: 3),
+        _metroTrip[3],
+        _metroTrip[4],
+      ]);
+      final board = find.byKey(const ValueKey('tripBoardBtn'));
+      expect(board, findsNothing, reason: 'there is another approach leg before the ride');
+      await advanceStep(t);
+      await advanceStep(t);
+      expect(trip.run.phase, TripPhase.wait);
+      expect(trip.plan.legs[2].departAt, greaterThan(now));
+      expect(find.text('Περιμένεις το M2'), findsOneWidget);
+      await t.tap(board);
+      await t.pumpAndSettle();
+      expect((trip.run.leg, trip.run.phase), (2, TripPhase.ride));
+      expect(find.text('Κατέβα: Σύνταγμα'), findsOneWidget);
+      await t.tap(find.byKey(const ValueKey('tripUndoBoardBtn')));
+      await t.pumpAndSettle();
+      expect((trip.run.leg, trip.run.phase), (2, TripPhase.wait));
+      expect(find.text('Περιμένεις το M2'), findsOneWidget);
+    });
+
+    testWidgets('boarding is absent on a transfer walk with another walk before the next ride', (t) async {
+      final trip = await pump(t, [..._busTrip, ..._metroTrip]);
+      await advanceStep(t); // Reach the first bus.
+      await advanceStep(t); // Board.
+      await advanceStep(t); // Alight; the next ride is beyond several walks.
+      expect((trip.run.leg, trip.run.phase), (2, TripPhase.walk));
+      expect(find.byKey(const ValueKey('tripBoardBtn')), findsNothing);
+      expect(find.byKey(const ValueKey('tripUndoBoardBtn')), findsNothing);
+    });
+
     testWidgets('an open manual boarding action cannot advance a newer ride phase', (t) async {
       final trip = await pump(t, _busTrip);
       await advanceStep(t);
@@ -165,7 +200,7 @@ void main() {
       await t.tap(find.byKey(const ValueKey('tripAllStepsBtn')));
       await t.pumpAndSettle();
       final button = find.byKey(const ValueKey('tripAdvanceBtn'));
-      expect(find.text('Επιβιβάστηκα'), findsOneWidget);
+      expect(find.descendant(of: button, matching: find.text('Επιβιβάστηκα')), findsOneWidget);
       trip.run = tripAdvance(trip.plan, trip.run); // progress from the service while the sheet stays open
       expect(trip.run.phase, TripPhase.ride);
       await t.ensureVisible(button);

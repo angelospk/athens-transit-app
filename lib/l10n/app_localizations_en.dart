@@ -353,6 +353,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get plannerOneChange => 'One change';
 
   @override
+  String plannerTimeBreakdown(int walk, int wait, int ride) {
+    return 'Walk $walk′ · Wait $wait′ · Ride $ride′';
+  }
+
+  @override
   String get plannerTimesLive =>
       'Times: walking 4.5 km/h, bus 15 km/h with stops; the wait is live from the buses’ GPS.';
 
@@ -3710,6 +3715,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tripBoarded => 'I boarded';
+
+  @override
+  String get tripUndoBoarding => 'Undo boarding';
 
   @override
   String get tripAlighted => 'I got off';

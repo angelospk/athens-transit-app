@@ -154,6 +154,7 @@ Future<Set<String>> Function(
   List<RouteStep>? steps,
   int? liveAt,
   bool manual,
+  TripRun? expectedStage,
 })?
 tripSync;
 
@@ -223,12 +224,14 @@ class ActiveTrip {
 
   /// Applies an explicit stage choice, including a correction to an earlier
   /// stage, and asks the service to update the lock-screen card.
-  Future<void> setRunManually(TripRun next) async {
+  Future<void> setRunManually(TripRun next, {TripRun? expectedStage}) async {
     final sync = tripSync;
     if (sync == null || !background) {
-      applyLocal(next, null, null);
+      if (expectedStage == null || run.sameStage(expectedStage)) {
+        applyLocal(next.copyWith(fired: {...run.fired, ...next.fired}), null, null);
+      }
     } else {
-      await sync(this, run: next, manual: true, nudge: true);
+      await sync(this, run: next, manual: true, nudge: true, expectedStage: expectedStage);
     }
   }
 
@@ -276,6 +279,8 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
   Timer? _timer;
   late int _now = widget.nowS();
   bool _busy = false;
+  bool _changingStage = false;
+  ({ActiveTrip trip, TripRun previous, TripRun boarded})? _boarding;
   Pt? _cameraAt;
   int? _cameraLeg;
   Pt? _lastFix;
@@ -422,16 +427,39 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
 
   Future<void> _advance() async {
     final trip = widget.trip;
+    await _setStage(tripAdvance(trip.plan, trip.run), expected: trip.run);
+  }
+
+  Future<void> _board(TripRun shown) async {
+    final trip = widget.trip;
+    final previous = trip.run;
+    if (_changingStage || !previous.sameStage(shown)) return;
+    final next = tripBoard(trip.plan, previous);
+    if (next == null) return;
+    await _setStage(next, expected: previous);
+    if (!mounted || !identical(widget.trip, trip) || !trip.run.sameStage(next)) return;
+    setState(() => _boarding = (trip: trip, previous: previous, boarded: next));
+  }
+
+  Future<void> _setStage(TripRun next, {required TripRun expected}) async {
+    if (_changingStage) return;
+    final trip = widget.trip;
+    setState(() => _changingStage = true);
     unawaited(HapticFeedback.selectionClick());
-    await trip.setRunManually(tripAdvance(trip.plan, trip.run));
-    if (!mounted || !identical(widget.trip, trip)) return;
+    try {
+      await trip.setRunManually(next, expectedStage: expected);
+    } finally {
+      if (mounted) setState(() => _changingStage = false);
+    }
+    if (!mounted || !identical(widget.trip, trip) || !trip.run.sameStage(next)) return;
     trip.cameraFollowing.value = true;
     if (trip.activeStep case final step?) {
       if (_at(step) case final at?) widget.onFocusPoint(at);
     }
     setState(() {
       _now = widget.nowS();
-      _browseLeg = null; // Manual progress returns the card to the current step
+      _boarding = null;
+      _browseLeg = null; // Manual progress returns the card to the current step.
     });
   }
 
@@ -528,7 +556,12 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
                                     key: const ValueKey('tripAdvanceBtn'),
                                     onPressed: () {
                                       Navigator.of(ctx).pop();
-                                      if (trip.run.leg == shownRun.leg && trip.run.phase == shownRun.phase) _advance();
+                                      if (!trip.run.sameStage(shownRun)) return;
+                                      if (shownRun.phase == TripPhase.wait) {
+                                        _board(shownRun);
+                                      } else {
+                                        _advance();
+                                      }
                                     },
                                     child: Text(switch (trip.run.phase) {
                                       TripPhase.wait => ctx.l10n.tripBoarded,
@@ -648,6 +681,9 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
       }
     }
 
+    final boarding = _boarding;
+    final canUndoBoard = !preview && boarding != null && identical(boarding.trip, trip) && run.sameStage(boarding.boarded);
+    final canBoard = !preview && tripBoard(trip.plan, run) != null;
     final walkTo = (preview || run.phase == TripPhase.walk) && s != null && outdoorWalk(s) ? walkTarget(s, trip.to) : null;
     // The entrance or exit to head for: on the way out (or in, looking at it), or on the train before the way out.
     final exitAt = s == null
@@ -744,12 +780,34 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
                   unawaited(tripSync?.call(trip, nudge: true));
                 },
             )),
+          if (canBoard)
+            Padding(
+              padding: const EdgeInsets.only(top: 6, right: 8),
+              child: FilledButton(
+                key: const ValueKey('tripBoardBtn'),
+                style: FilledButton.styleFrom(backgroundColor: fg, foregroundColor: bg, minimumSize: const Size.fromHeight(44)),
+                onPressed: _changingStage ? null : () => _board(run),
+                child: Text(l.tripBoarded),
+              ),
+            ),
+          if (canUndoBoard)
+            TextButton(
+              key: const ValueKey('tripUndoBoardBtn'),
+              style: TextButton.styleFrom(foregroundColor: fg),
+              onPressed: _changingStage ? null : () => _setStage(boarding.previous, expected: boarding.boarded),
+              child: Text(l.tripUndoBoarding),
+            ),
           if (walkTo != null)
             Padding(
-              padding: const EdgeInsets.only(top: 10, right: 8),
-              child: FilledButton.icon(
+              padding: EdgeInsets.only(top: canBoard ? 4 : 10, right: 8),
+              child: OutlinedButton.icon(
                 key: const ValueKey('tripWalkMapsBtn'),
-                style: FilledButton.styleFrom(backgroundColor: fg, foregroundColor: bg, minimumSize: const Size.fromHeight(44)),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: canBoard ? fg : bg,
+                  backgroundColor: canBoard ? null : fg,
+                  side: BorderSide(color: canBoard ? sub : fg),
+                  minimumSize: const Size.fromHeight(44),
+                ),
                 onPressed: () => openWalk(walkTo),
                 icon: const Icon(Icons.directions_walk, size: 20),
                 label: Row(mainAxisSize: MainAxisSize.min, children: [

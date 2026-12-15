@@ -686,6 +686,12 @@ abstract class AppLocalizations {
   /// **'Με μία αλλαγή'**
   String get plannerOneChange;
 
+  /// No description provided for @plannerTimeBreakdown.
+  ///
+  /// In el, this message translates to:
+  /// **'Περπάτημα {walk}′ · Αναμονή {wait}′ · Διαδρομή {ride}′'**
+  String plannerTimeBreakdown(int walk, int wait, int ride);
+
   /// No description provided for @plannerTimesLive.
   ///
   /// In el, this message translates to:
@@ -5814,6 +5820,12 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Επιβιβάστηκα'**
   String get tripBoarded;
+
+  /// No description provided for @tripUndoBoarding.
+  ///
+  /// In el, this message translates to:
+  /// **'Αναίρεση επιβίβασης'**
+  String get tripUndoBoarding;
 
   /// No description provided for @tripAlighted.
   ///

@@ -362,6 +362,11 @@ class AppLocalizationsEl extends AppLocalizations {
   String get plannerOneChange => 'Με μία αλλαγή';
 
   @override
+  String plannerTimeBreakdown(int walk, int wait, int ride) {
+    return 'Περπάτημα $walk′ · Αναμονή $wait′ · Διαδρομή $ride′';
+  }
+
+  @override
   String get plannerTimesLive =>
       'Χρόνοι: περπάτημα 4,5 χλμ/ώ, λεωφορείο 15 χλμ/ώ με τις στάσεις· η αναμονή είναι live από το GPS των λεωφορείων.';
 
@@ -3707,6 +3712,9 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get tripBoarded => 'Επιβιβάστηκα';
+
+  @override
+  String get tripUndoBoarding => 'Αναίρεση επιβίβασης';
 
   @override
   String get tripAlighted => 'Κατέβηκα';

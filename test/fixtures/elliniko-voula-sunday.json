@@ -1,0 +1,324 @@
+{
+  "service_day": "2026-11-29",
+  "from": {
+    "lat": 37.8926,
+    "lon": 23.7471
+  },
+  "to": {
+    "lat": 37.84294,
+    "lon": 23.77152
+  },
+  "after": 1795978800,
+  "last": false,
+  "planner": "raptor",
+  "itineraries": [
+    {
+      "depart_at": 1795979016,
+      "arrive_at": 1795979929,
+      "duration_s": 913,
+      "transfers": 0,
+      "walk_m": 481,
+      "modes": [
+        "bus"
+      ],
+      "legs": [
+        {
+          "kind": "walk",
+          "from": {
+            "stop": null,
+            "lat": 37.8926,
+            "lon": 23.7471
+          },
+          "to": {
+            "stop": "oasa:590027",
+            "lat": 37.89275,
+            "lon": 23.74717
+          },
+          "depart_at": 1795979016,
+          "arrive_at": 1795979036,
+          "distance_m": 23
+        },
+        {
+          "kind": "ride",
+          "line": "oasa:Χ97",
+          "mode": "bus",
+          "headsign": "ΑΕΡΟΛΙΜΕΝΑΣ ΑΘΗΝΩΝ - ΣΤ.ΕΛΛΗΝΙΚΟ (EXPRESS)",
+          "run": "oasa:run:1547_day_7_4372_2020:2026-11-29",
+          "from": {
+            "stop": "oasa:590027",
+            "lat": 37.89275,
+            "lon": 23.74717
+          },
+          "to": {
+            "stop": "oasa:530041",
+            "lat": 37.84579,
+            "lon": 23.76977
+          },
+          "depart_at": 1795979036,
+          "arrive_at": 1795979547,
+          "hops": 4,
+          "source": "timetable"
+        },
+        {
+          "kind": "walk",
+          "from": {
+            "stop": "oasa:530041",
+            "lat": 37.84579,
+            "lon": 23.76977
+          },
+          "to": {
+            "stop": null,
+            "lat": 37.84294,
+            "lon": 23.77152
+          },
+          "depart_at": 1795979547,
+          "arrive_at": 1795979929,
+          "distance_m": 458
+        }
+      ]
+    },
+    {
+      "depart_at": 1795980447,
+      "arrive_at": 1795981672,
+      "duration_s": 1225,
+      "transfers": 0,
+      "walk_m": 309,
+      "modes": [
+        "bus"
+      ],
+      "legs": [
+        {
+          "kind": "walk",
+          "from": {
+            "stop": null,
+            "lat": 37.8926,
+            "lon": 23.7471
+          },
+          "to": {
+            "stop": "oasa:590027",
+            "lat": 37.89275,
+            "lon": 23.74717
+          },
+          "depart_at": 1795980447,
+          "arrive_at": 1795980467,
+          "distance_m": 23
+        },
+        {
+          "kind": "ride",
+          "line": "oasa:171",
+          "mode": "bus",
+          "headsign": "ΒΑΡΚΙΖΑ - ΣΤ. ΑΡΓΥΡΟΥΠΟΛΗ",
+          "run": "oasa:run:1489_day_7_3818_2050:2026-11-29",
+          "from": {
+            "stop": "oasa:590027",
+            "lat": 37.89275,
+            "lon": 23.74717
+          },
+          "to": {
+            "stop": "oasa:530074",
+            "lat": 37.84134,
+            "lon": 23.77299
+          },
+          "depart_at": 1795980467,
+          "arrive_at": 1795981433,
+          "hops": 17,
+          "source": "timetable"
+        },
+        {
+          "kind": "walk",
+          "from": {
+            "stop": "oasa:530074",
+            "lat": 37.84134,
+            "lon": 23.77299
+          },
+          "to": {
+            "stop": null,
+            "lat": 37.84294,
+            "lon": 23.77152
+          },
+          "depart_at": 1795981433,
+          "arrive_at": 1795981672,
+          "distance_m": 286
+        }
+      ]
+    },
+    {
+      "depart_at": 1795981079,
+      "arrive_at": 1795982804,
+      "duration_s": 1725,
+      "transfers": 0,
+      "walk_m": 1106,
+      "modes": [
+        "bus"
+      ],
+      "legs": [
+        {
+          "kind": "walk",
+          "from": {
+            "stop": null,
+            "lat": 37.8926,
+            "lon": 23.7471
+          },
+          "to": {
+            "stop": "oasa:590027",
+            "lat": 37.89275,
+            "lon": 23.74717
+          },
+          "depart_at": 1795981079,
+          "arrive_at": 1795981099,
+          "distance_m": 23
+        },
+        {
+          "kind": "ride",
+          "line": "oasa:122",
+          "mode": "bus",
+          "headsign": "ΣΤ. ΑΡΓΥΡΟΥΠΟΛΗ - ΣΑΡΩΝΙΔΑ (Προσωρινή λόγω έργων)",
+          "run": "oasa:run:1815_day_7_3811_2135:2026-11-29",
+          "from": {
+            "stop": "oasa:590027",
+            "lat": 37.89275,
+            "lon": 23.74717
+          },
+          "to": {
+            "stop": "oasa:530007",
+            "lat": 37.83552,
+            "lon": 23.77022
+          },
+          "depart_at": 1795981099,
+          "arrive_at": 1795981901,
+          "hops": 21,
+          "source": "timetable"
+        },
+        {
+          "kind": "walk",
+          "from": {
+            "stop": "oasa:530007",
+            "lat": 37.83552,
+            "lon": 23.77022
+          },
+          "to": {
+            "stop": null,
+            "lat": 37.84294,
+            "lon": 23.77152
+          },
+          "depart_at": 1795981901,
+          "arrive_at": 1795982804,
+          "distance_m": 1083
+        }
+      ]
+    }
+  ],
+  "walk_only": null,
+  "lines": {
+    "oasa:122": {
+      "id": "oasa:122",
+      "mode": "bus",
+      "label": "122",
+      "name": "ΣΤ. ΑΡΓΥΡΟΥΠΟΛΗ - ΣΑΡΩΝΙΔΑ",
+      "name_en": null,
+      "color": "#153ce0",
+      "text_color": "#ffffff",
+      "source": "oasa"
+    },
+    "oasa:171": {
+      "id": "oasa:171",
+      "mode": "bus",
+      "label": "171",
+      "name": "ΒΑΡΚΙΖΑ - ΣΤ. ΑΡΓΥΡΟΥΠΟΛΗ (ΚΥΚΛΙΚΗ)",
+      "name_en": null,
+      "color": "#153ce0",
+      "text_color": "#ffffff",
+      "source": "oasa"
+    },
+    "oasa:Χ97": {
+      "id": "oasa:Χ97",
+      "mode": "bus",
+      "label": "Χ97",
+      "name": "ΑΕΡΟΛΙΜΕΝΑΣ ΑΘΗΝΩΝ - ΣΤ. ΕΛΛΗΝΙΚΟ (EXPRESS) (ΚΥΚΛΙΚΗ)",
+      "name_en": null,
+      "color": "#153ce0",
+      "text_color": "#ffffff",
+      "source": "oasa"
+    }
+  },
+  "stops": {
+    "oasa:530007": {
+      "id": "oasa:530007",
+      "name": "Β' ΠΛΑΖ ΒΟΥΛΑΣ",
+      "name_en": null,
+      "code": "530007",
+      "lat": 37.83552,
+      "lon": 23.77022,
+      "modes": [
+        "bus"
+      ],
+      "lines": [
+        "oasa:115",
+        "oasa:116",
+        "oasa:117",
+        "oasa:122",
+        "oasa:Α2"
+      ],
+      "source": "oasa"
+    },
+    "oasa:530041": {
+      "id": "oasa:530041",
+      "name": "ΑΓ. ΙΩΑΝΝΗΣ",
+      "name_en": null,
+      "code": "530041",
+      "lat": 37.84579,
+      "lon": 23.76977,
+      "modes": [
+        "bus"
+      ],
+      "lines": [
+        "oasa:120",
+        "oasa:171",
+        "oasa:Χ97"
+      ],
+      "source": "oasa"
+    },
+    "oasa:530074": {
+      "id": "oasa:530074",
+      "name": "ΚΑΛΥΜΝΟΥ",
+      "name_en": null,
+      "code": "530074",
+      "lat": 37.84134,
+      "lon": 23.77299,
+      "modes": [
+        "bus"
+      ],
+      "lines": [
+        "oasa:120",
+        "oasa:171"
+      ],
+      "source": "oasa"
+    },
+    "oasa:590027": {
+      "id": "oasa:590027",
+      "name": "ΣΤ. ΕΛΛΗΝΙΚΟ",
+      "name_en": null,
+      "code": "590027",
+      "lat": 37.89275,
+      "lon": 23.74717,
+      "modes": [
+        "bus"
+      ],
+      "lines": [
+        "oasa:122",
+        "oasa:171",
+        "oasa:790",
+        "oasa:Α3",
+        "oasa:Χ97"
+      ],
+      "source": "oasa"
+    }
+  },
+  "sources": [
+    {
+      "id": "oasa",
+      "state": "warming_up",
+      "updated_at": null
+    }
+  ]
+}

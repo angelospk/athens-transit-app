@@ -592,8 +592,10 @@ class TripBg {
     List<RouteStep>? steps,
     int? liveAt,
     bool manual = false,
+    TripRun? expectedStage,
   }) async {
     if (!trip.background) {
+      if (expectedStage != null && !trip.run.sameStage(expectedStage)) return {};
       return trip.applyLocal(run, steps, liveAt, revision: revision);
     }
     final mute = trip.alightMuted;
@@ -606,7 +608,8 @@ class TripBg {
         return current;
       }
       final currentObservation = revision == current.revision;
-      final nextRun = run == null || (!manual && !currentObservation)
+      final manualStageMatches = expectedStage == null || current.run.sameStage(expectedStage);
+      final nextRun = run == null || (manual ? !manualStageMatches : !currentObservation)
           ? current.run
           : manual
           ? run.copyWith(fired: {...current.run.fired, ...run.fired})

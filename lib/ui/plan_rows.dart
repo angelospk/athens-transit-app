@@ -88,6 +88,7 @@ class PlanRow extends StatelessWidget {
     final l = context.l10n;
     final rides = it.rides;
     final shift = it.directShift(reading?.expectedAt);
+    final times = it.timeBreakdown(shift: shift);
     final ends = planWalkEnds(it);
     final first = rides.firstOrNull;
     final change = planChangeWords(context, it, r);
@@ -111,6 +112,14 @@ class PlanRow extends StatelessWidget {
               const Spacer(),
               Text('${((it.durationS + shift) / 60).round()}′', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, fontFeatures: Ds.tabular)),
             ]),
+            if (times != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  l.plannerTimeBreakdown((times.walk / 60).round(), (times.wait / 60).round(), (times.ride / 60).round()),
+                  style: TextStyle(fontSize: 13, color: t.muted, fontFeatures: Ds.tabular),
+                ),
+              ),
             const SizedBox(height: 8),
             Wrap(spacing: 4, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
               if (ends.first > 0) walk(ends.first),

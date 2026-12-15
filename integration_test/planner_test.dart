@@ -101,6 +101,7 @@ void main() {
       await waitFor(t, find.text('από Κηφισιά'));
       expect(find.text('αλλαγή άνετα'), findsOneWidget);
       expect(find.text('αλλαγή οριακά'), findsOneWidget);
+      expect(find.text('Περπάτημα 14′ · Αναμονή 4′ · Διαδρομή 36′'), findsOneWidget);
       expect(find.text('M1'), findsOneWidget);
       await idle(t, const Duration(seconds: 2));
 

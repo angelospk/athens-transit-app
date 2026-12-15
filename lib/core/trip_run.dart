@@ -55,6 +55,8 @@ class TripRun {
   final Set<String> fired; // '<leg>:<moment>': each moment once per leg
   final bool missed; // waiting, and the planned bus has gone
 
+  bool sameStage(TripRun other) => leg == other.leg && phase == other.phase;
+
   Map<String, dynamic> toJson() => {'leg': leg, 'phase': phase.name, 'fired': [...fired], 'missed': missed};
 
   TripRun copyWith({int? leg, TripPhase? phase, Set<String>? fired, bool? missed}) =>

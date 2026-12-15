@@ -625,6 +625,16 @@ void main() {
         expect(await commitTripTick(boarded, boarded.copyWith(run: reopened.run, liveAt: now)), isFalse);
         expect((trip.run.leg, trip.run.phase), (initial.leg, initial.phase));
         expect((await readSavedTrip())!.run.phase, initial.phase);
+
+        // An undo from the older ride card cannot overwrite a stage already
+        // advanced by the service, even before the app has synced that stage.
+        await trip.setRunManually(tripBoard(trip.plan, trip.run)!);
+        final observedRide = (await readSavedTrip())!;
+        final finalWalk = observedRide.run.copyWith(leg: 2, phase: TripPhase.walk);
+        expect(await commitTripTick(observedRide, observedRide.copyWith(run: finalWalk)), isTrue);
+        await trip.setRunManually(initial, expectedStage: observedRide.run);
+        expect((trip.run.leg, trip.run.phase), (2, TripPhase.walk));
+        expect((await readSavedTrip())!.run.leg, 2);
       });
     }
 

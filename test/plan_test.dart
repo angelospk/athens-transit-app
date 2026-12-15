@@ -1,5 +1,8 @@
 // The backend planner (/v2/plan, CONTRACT §9 in athens-transit-map): the request URL, the parse, and an
 // itinerary as the route screen's steps.
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:athens_transit/core/models.dart';
 import 'package:athens_transit/core/plan.dart';
 import 'package:athens_transit/core/route_steps.dart';
@@ -86,6 +89,29 @@ void main() {
     expect(parsePlan({'itineraries': 'x'}), isNull);
     expect(parsePlan(null), isNull);
     expect(parsePlan([1]), isNull);
+  });
+
+  test('the Sunday 21:00 Ελληνικό to Βούλα replay accounts for every second', () {
+    final raw = jsonDecode(File('test/fixtures/elliniko-voula-sunday.json').readAsStringSync());
+    final options = parsePlan(raw)!.itineraries;
+    expect(options.map((it) => it.durationS), [913, 1225, 1725]);
+    for (final it in options) {
+      final times = it.timeBreakdown()!;
+      expect(it.durationS, it.arriveAt - it.departAt);
+      expect(it.durationS, times.walk + times.wait + times.ride);
+      for (var i = 1; i < it.legs.length; i++) {
+        expect(it.legs[i].departAt, it.legs[i - 1].arriveAt);
+        expect(it.legs[i].fromAt, it.legs[i - 1].toAt);
+      }
+    }
+  });
+
+  test('the breakdown counts the gaps before rides independently of the reported total', () {
+    final raw = body();
+    (raw['itineraries'] as List).first['duration_s'] = 9999;
+    final it = parsePlan(raw)!.itineraries.single;
+    expect(it.timeBreakdown(), (walk: 660, wait: 540, ride: 1800));
+    expect(it.durationS, 9999);
   });
 
   test('rides in order, with labels: what a result row shows', () {

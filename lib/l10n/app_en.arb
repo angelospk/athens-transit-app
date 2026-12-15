@@ -98,6 +98,7 @@
   "plannerNoBusOnly": "No bus within 500 m of your start and destination, not even with one change. Try a nearby stop.",
   "plannerDirect": "No change",
   "plannerOneChange": "One change",
+  "plannerTimeBreakdown": "Walk {walk}′ · Wait {wait}′ · Ride {ride}′",
   "plannerTimesLive": "Times: walking 4.5 km/h, bus 15 km/h with stops; the wait is live from the buses’ GPS.",
   "plannerTimesLater": "For later we don’t know which bus will come: the times leave out the wait.",
   "plannerMetroWalk": "{walk}′ walk in total · a train every few minutes (timetable, not live)",
@@ -1131,6 +1132,7 @@
     }
   },
   "tripBoarded": "I boarded",
+  "tripUndoBoarding": "Undo boarding",
   "tripAlighted": "I got off",
   "tripReached": "I arrived",
   "tripAlightAlerts": "Alighting alerts",

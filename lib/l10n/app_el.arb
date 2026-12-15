@@ -220,6 +220,14 @@
   "plannerNoBusOnly": "Δεν βρέθηκε λεωφορείο σε 500 μ. από την αφετηρία και τον προορισμό σου, ούτε με μία αλλαγή. Δοκίμασε μια κοντινή στάση.",
   "plannerDirect": "Χωρίς αλλαγή",
   "plannerOneChange": "Με μία αλλαγή",
+  "plannerTimeBreakdown": "Περπάτημα {walk}′ · Αναμονή {wait}′ · Διαδρομή {ride}′",
+  "@plannerTimeBreakdown": {
+    "placeholders": {
+      "walk": {"type": "int"},
+      "wait": {"type": "int"},
+      "ride": {"type": "int"}
+    }
+  },
   "plannerTimesLive": "Χρόνοι: περπάτημα 4,5 χλμ/ώ, λεωφορείο 15 χλμ/ώ με τις στάσεις· η αναμονή είναι live από το GPS των λεωφορείων.",
   "plannerTimesLater": "Για αργότερα δεν ξέρουμε ποιο λεωφορείο θα έρθει: οι χρόνοι είναι χωρίς αναμονή.",
   "plannerMetroWalk": "Περπάτημα {walk}′ συνολικά · τρένο κάθε λίγα λεπτά (πρόγραμμα, όχι live)",
@@ -4132,6 +4140,7 @@
     }
   },
   "tripBoarded": "Επιβιβάστηκα",
+  "tripUndoBoarding": "Αναίρεση επιβίβασης",
   "tripAlighted": "Κατέβηκα",
   "tripReached": "Έφτασα",
   "tripAlightAlerts": "Ειδοποιήσεις αποβίβασης",
