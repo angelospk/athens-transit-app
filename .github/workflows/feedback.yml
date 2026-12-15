@@ -1,70 +1,16 @@
-name: Feedback sync
-
-# Reads the feedback tab of the Google Sheet and comments on the megathread (#74) with the rows that are new
-# since the last run, plus the current status table. Silent when nothing changed: no new rows and the status
-# table renders the same as last time. Setup and the sharing steps: docs/feedback/SYNC.md.
-
+name: Feedback checks
 on:
-  schedule:
-    - cron: "0 5 * * *" # 07:00 Athens in winter, 08:00 in summer
+  push:
+    paths: ['tool/*feedback*', 'docs/feedback/Inbox.gs', '.github/workflows/feedback.yml']
+  pull_request:
+    paths: ['tool/*feedback*', 'docs/feedback/Inbox.gs', '.github/workflows/feedback.yml']
   workflow_dispatch:
-    inputs:
-      csv_url:
-        description: CSV URL to read instead of the configured tab (for a manual test)
-        required: false
-        type: string
-
 permissions:
-  contents: write
-  issues: write
-
-concurrency:
-  group: feedback-sync
-  cancel-in-progress: false
-
+  contents: read
 jobs:
-  sync:
+  test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-
-      - name: Fetch the feedback tab
-        id: fetch
-        env:
-          # The tab in the Android/app feedback sheet. A repository variable overrides it without a commit.
-          SHEET: ${{ inputs.csv_url || vars.FEEDBACK_CSV_URL || 'https://docs.google.com/spreadsheets/d/1t0OIZ7bz-C6XjuJHWlGcQD86PrAkIVLf-gdoBkJ5hw8/export?format=csv&gid=1420436355' }}
-        run: |
-          set -euo pipefail
-          code=$(curl -sSL -o "$RUNNER_TEMP/feedback.csv" -w '%{http_code}' --max-time 60 "$SHEET" || true)
-          echo "HTTP $code from the sheet"
-          if [ "$code" != "200" ] || ! head -c 200 "$RUNNER_TEMP/feedback.csv" | grep -q 'Ώρα'; then
-            echo "::notice title=Feedback sync skipped::The tab is not readable (HTTP $code). Share it read-only or publish the tab, then run this workflow again. See docs/feedback/SYNC.md."
-            echo "ok=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          echo "ok=true" >> "$GITHUB_OUTPUT"
-
-      - name: Comment on the megathread
-        if: steps.fetch.outputs.ok == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          python3 tool/feedback_sync.py --csv "$RUNNER_TEMP/feedback.csv" --post 74 | tee "$RUNNER_TEMP/comment.md"
-          if [ -s "$RUNNER_TEMP/comment.md" ]; then
-            cat "$RUNNER_TEMP/comment.md" >> "$GITHUB_STEP_SUMMARY"
-          fi
-
-      - name: Remember the rows that were read
-        if: steps.fetch.outputs.ok == 'true'
-        run: |
-          set -euo pipefail
-          if git diff --quiet -- docs/feedback/seen.json; then
-            echo "No new rows, nothing to remember."
-            exit 0
-          fi
-          git config user.name "feedback-sync"
-          git config user.email "feedback-sync@users.noreply.github.com"
-          git add docs/feedback/seen.json
-          git commit -m "Feedback sync: remember today's rows [skip ci]"
-          git push
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - run: python3 -m unittest discover -s tool -p 'test_feedback*.py'
+      - run: node tool/test_feedback_apps.cjs

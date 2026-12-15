@@ -1,76 +1,47 @@
 #!/usr/bin/env python3
-"""Daily feedback sync: find rows the sheet gained since the last run, and print (or post) a comment for
-the megathread (#74).
-
-The export is a Google Sheets tab (the web and the app's feedback forms both write it). This script reads it
-from a local file or an http(s) CSV URL, so the same code serves a published tab, a link-shared tab or a
-downloaded copy. Nothing is fetched from Google with credentials: the workflow passes a CSV URL.
-
-What it decides, and what it refuses to decide: a row is new or seen, a pin or a report or our own test row.
-Importance, the ST-F0xx ID and the fix are for the triage step, never for a machine guessing.
-
-  tool/feedback_sync.py --csv <path|url>                 # what would be posted
-  tool/feedback_sync.py --csv <path|url> --post 74       # post it, then remember the rows
-  tool/feedback_sync.py --csv <path|url> --seed          # remember every row, post nothing
-"""
+"""Read private feedback, group it for human review and optionally update #74."""
 
 import argparse
 import csv
 import hashlib
-import io
 import json
 import os
 import re
 import subprocess
-import sys
 import urllib.request
 from datetime import datetime, timezone
-from typing import Dict, List, Optional
+from typing import Dict, Optional
 
-# The form's columns. Anything else in the sheet (an email, a name) is never read, so it never reaches a
-# public issue.
-COLUMNS = ["Ώρα", "Κείμενο", "Έκδοση", "Σελίδα", "Συσκευή", "Εικόνα", "Logs", "Verified"]
-
+SHEET = "1t0OIZ7bz-C6XjuJHWlGcQD86PrAkIVLf-gdoBkJ5hw8"
+COLUMNS = ["Ώρα", "Κείμενο", "Έκδοση", "Σελίδα"]
 PIN = re.compile(r"#stopfix\s+stop=(\S+)\s+lat=(-?[\d.]+)\s+lon=(-?[\d.]+)")
 TEST = re.compile(r"σβήσ|Δοκιμή|test row", re.IGNORECASE)
-MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+TOPICS = {
+    "Location": r"\bgps\b|τοποθεσ|εντοπισ|location",
+    "Arrivals": r"αφίξ|άφιξ|αφιξ|arrival|\beta\b",
+    "Route planning": r"διαδρομ|δρομολ|route|planner",
+    "App stability": r"crash|κρασάρ|κολλά|παγών",
+}
 
 
-def read_csv(src: str) -> str:
-    """The export as text. A URL may be a Sheets CSV export or a copy on disk."""
-    if src.startswith(("http://", "https://")):
-        req = urllib.request.Request(src, headers={"User-Agent": "staseis-feedback-sync"})
-        with urllib.request.urlopen(req, timeout=60) as fh:
-            return fh.read().decode("utf-8-sig")
-    with open(src, "rb") as fh:
-        return fh.read().decode("utf-8-sig")
-
-
-def parse_time(raw: str) -> Optional[datetime]:
-    """The form writes `31/10/2026 10:42:12 π.μ.` — a 12-hour clock, Greek meridiem."""
-    if not raw:
-        return None
-    text = raw.strip()
-    for greek, english in (("π.μ.", "AM"), ("μ.μ.", "PM")):
-        if greek in text:
-            try:
-                return datetime.strptime(text.replace(greek, english).strip(), "%d/%m/%Y %I:%M:%S %p")
-            except ValueError:
-                return None
-    for fmt in ("%d/%m/%Y %H:%M:%S", "%d/%m/%Y %H:%M"):
-        try:
-            return datetime.strptime(text, fmt)
-        except ValueError:
+def parse_rows(values):
+    if not values or values[0][:4] != COLUMNS:
+        raise ValueError("Expected Feedback columns A:D")
+    rows = []
+    for cells in values[1:]:
+        if not any(cells):
             continue
-    return None
+        if len(cells) < 2 or not cells[0] or not cells[1]:
+            raise ValueError("Incomplete feedback row, check the tab")
+        rows.append(dict(zip(COLUMNS, cells)))
+    return rows
 
 
-def surface(page: str) -> str:
-    if page.startswith("app/"):
-        return "app"
-    if "/stop/" in page:
-        return "web · stop"
-    return "web"
+def read_sheet(token):
+    url = f"https://sheets.googleapis.com/v4/spreadsheets/{SHEET}/values/Feedback!A:D"
+    req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"})
+    with urllib.request.urlopen(req, timeout=60) as response:
+        return parse_rows(json.loads(response.read()).get("values", []))
 
 
 def kind(row: Dict[str, str]) -> str:
@@ -86,12 +57,6 @@ def row_key(row: Dict[str, str]) -> str:
     """A stable identity for one submission: re-running, or a re-export that shifts row numbers, changes nothing."""
     raw = "|".join(row.get(f, "") for f in ("Ώρα", "Κείμενο", "Σελίδα", "Έκδοση"))
     return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:16]
-
-
-def one_line(text: str, n: int = 120) -> str:
-    text = PIN.sub("", text).split("\n")[0].strip().strip("·-")
-    text = re.sub(r"\s+", " ", text)
-    return text[: n - 1] + "…" if len(text) > n else text
 
 
 def load_json(path: str, default):
@@ -168,129 +133,105 @@ def status_block(status: Dict, repo: str, cache: Dict[int, str], check: bool = T
     return "\n".join(lines)
 
 
-def build_comment(new: List[Dict], status: Dict, repo: str, cache: Dict[int, str], status_changed: bool,
-                  check: bool = True) -> str:
-    today = datetime.now(timezone.utc).strftime("%d %b %Y")
-    reports = [r for r in new if r["kind"] == "report"]
-    pins = [r for r in new if r["kind"] == "pin"]
+def triage(rows, seen):
+    pending = {}
+    for row in rows:
+        key = row_key(row)
+        category = kind(row)
+        if key in seen or category == "test":
+            continue
+        topic = "Stop pin" if category == "pin" else next(
+            (name for name, pattern in TOPICS.items() if re.search(pattern, row["Κείμενο"], re.I)),
+            "Other")
+        pending[key] = {"kind": category, "topic": topic}
+    return pending
 
-    if not new:
-        head = f"**Feedback sync · {today}** — no new feedback since the last check. The tracked state changed."
-    else:
-        head = (
-            f"**Feedback sync · {today}** — {len(new)} new row(s): "
-            f"{len(reports)} report(s), {len(pins)} pin(s)."
-        )
 
-    lines = [head, ""]
-    if reports:
-        lines += ["| When | Where | Build | Report |", "| --- | --- | --- | --- |"]
-        for r in reports:
-            lines.append(f"| {r['when']} | {surface(r['page'])} | `{r['version'][:26]}` | {one_line(r['text'])} |")
-        lines.append("")
-    if pins:
-        listed = ", ".join(f"`{p['pin']['stop']}` ({p['pin']['lat']}, {p['pin']['lon']})" for p in pins[:12])
-        more = "" if len(pins) <= 12 else f" and {len(pins) - 12} more"
-        lines += [
-            f"Pins, under the 5 m rule and the independent-evidence policy: {listed}{more}.",
-            "",
-        ]
-    block = status_block(status, repo, cache, check=check)
-    if block and (new or status_changed):
-        lines += [block, ""]
-    lines += [
-        "_Detected by structure only (pin / report / test); importance and the `ST-F0xx` ID are assigned when "
-        "the row is triaged. The status table is curated in `docs/feedback/status.json`, and an issue link is "
-        "read live from GitHub. Nothing in the app or the web was changed._",
-    ]
+def summary(pending):
+    lines = ["**Feedback for human review**", "",
+             "Check the private Feedback tab before assigning priority or opening a child issue.", ""]
+    for topic in sorted({item["topic"] for item in pending.values()}):
+        keys = sorted(key for key, item in pending.items() if item["topic"] == topic)
+        lines.append(f"- {topic} · {len(keys)} · " + ", ".join(f"`{key}`" for key in keys))
     return "\n".join(lines)
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--csv", required=True, help="local path or http(s) CSV URL of the feedback tab")
-    ap.add_argument("--state", default="docs/feedback/seen.json", help="which rows are already known")
-    ap.add_argument("--status", default="docs/feedback/status.json", help="the curated status table")
-    ap.add_argument("--repo", default="angelospk/athens-transit-app")
-    ap.add_argument("--post", type=int, metavar="ISSUE", help="comment on this issue")
-    ap.add_argument("--seed", action="store_true", help="remember every row and post nothing")
-    ap.add_argument("--no-github", action="store_true", help="do not ask GitHub for issue states")
-    args = ap.parse_args()
+def posted_keys(comments):
+    return {key for comment in comments
+            if comment["user"]["login"] == "github-actions[bot]"
+            and comment["body"].startswith("**Feedback for human review**")
+            for key in re.findall(r"`([0-9a-f]{16})`", comment["body"])}
 
-    rows = [r for r in csv.DictReader(io.StringIO(read_csv(args.csv))) if r.get("Κείμενο")]
-    state = load_json(args.state, {"version": 1, "seen": {}, "status_hash": ""})
-    status = load_json(args.status, {})
-    gh_cache: Dict[int, str] = {}
 
-    rendered = status_block(status, args.repo, gh_cache, check=not args.no_github)
-    status_hash = hashlib.sha1(rendered.encode("utf-8")).hexdigest()[:16]
+def sync(rows, state, status, repo, issue, check):
+    pending = triage(rows, state["seen"])
+    rendered = status_block(status, repo, {}, check=check)
+    digest = hashlib.sha1(rendered.encode()).hexdigest()[:16]
+    changed = digest != state.get("status_hash")
 
-    if args.seed:
-        stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
-        for row in rows:
-            state["seen"][row_key(row)] = {"kind": kind(row), "seeded": stamp}
-        state["status_hash"] = status_hash
-        state["last_post"] = stamp
-        save_json(args.state, state)
-        print(f"Seeded {len(rows)} row(s) as already seen; nothing was posted.", file=sys.stderr)
-        return 0
+    stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    recovered = set()
+    marker = f"<!-- feedback-status:{digest} -->"
+    if issue:
+        result = subprocess.run(
+            ["gh", "api", "--paginate", "--slurp", f"repos/{repo}/issues/{issue}/comments?per_page=100"],
+            capture_output=True, text=True, check=True, timeout=60)
+        comments = [c for page in json.loads(result.stdout) for c in page]
+        recovered = posted_keys(comments)
+        # A comment can succeed while the state push fails. Only the latest
+        # published table is authoritative, even if a status later reverts.
+        for comment in reversed(comments):
+            if comment["user"]["login"] == "github-actions[bot]":
+                match = re.search(r"<!-- feedback-status:([0-9a-f]{16}) -->", comment["body"])
+                if match:
+                    changed = match[1] != digest
+                    break
+    if not pending and not changed and digest == state.get("status_hash"):
+        return False
 
-    new: List[Dict] = []
-    for row in rows:
-        k = row_key(row)
-        if k in state["seen"]:
+    unseen = {key: item for key, item in pending.items() if key not in recovered}
+    unseen = dict(list(unseen.items())[:100])
+    if unseen or changed:
+        body = summary(unseen) if unseen else "**Feedback status update**"
+        if changed:
+            body += f"\n\n{rendered}\n\n{marker}"
+        if issue:
+            subprocess.run(["gh", "issue", "comment", str(issue), "--repo", repo, "--body-file", "-"],
+                           input=body, text=True, check=True, timeout=60)
+        else:
+            print(body)
+    if not issue:
+        return False
+    for key, item in pending.items():
+        if key not in unseen and key not in recovered:
             continue
-        stamp = parse_time(row.get("Ώρα", ""))
-        pin = PIN.search(row["Κείμενο"])
-        new.append(
-            {
-                "key": k,
-                "kind": kind(row),
-                "when": f"{stamp.day:02d} {MONTHS[stamp.month - 1]} {stamp:%H:%M}" if stamp else row.get("Ώρα", ""),
-                "iso": stamp.isoformat() if stamp else "9999",
-                "version": row.get("Έκδοση", ""),
-                "page": row.get("Σελίδα", "/"),
-                "text": row["Κείμενο"],
-                "pin": {"stop": pin.group(1), "lat": pin.group(2), "lon": pin.group(3)} if pin else None,
-            }
-        )
-    new.sort(key=lambda r: r["iso"])
-    new = [r for r in new if r["kind"] != "test"]
+        state["seen"][key] = dict(item, status="triaged", last_checked=stamp,
+                                  issue_url=f"https://github.com/{repo}/issues/{issue}")
+    state.update(status_hash=digest, last_post=stamp)
+    return True
 
-    status_changed = bool(state.get("status_hash")) and state["status_hash"] != status_hash
 
-    if not new and not status_changed:
-        print(
-            f"No new rows and no status change ({len(rows)} rows in the export, "
-            f"{len(state['seen'])} seen). Nothing to post.",
-            file=sys.stderr,
-        )
-        return 0
-
-    body = build_comment(new, status, args.repo, gh_cache, status_changed, check=not args.no_github)
-    print(body)
-
-    if args.post:
-        out = subprocess.run(
-            ["gh", "issue", "comment", str(args.post), "--repo", args.repo, "--body-file", "-"],
-            input=body, text=True, capture_output=True,
-        )
-        if out.returncode != 0:
-            print(out.stderr.strip(), file=sys.stderr)
-            return 1
-        for r in new:
-            state["seen"][r["key"]] = {
-                "kind": r["kind"],
-                "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                "when": r["when"],
-            }
-        state["status_hash"] = status_hash
-        state["last_post"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--csv", help="local export for offline testing")
+    parser.add_argument("--state", default="docs/feedback/seen.json")
+    parser.add_argument("--status", default="docs/feedback/status.json")
+    parser.add_argument("--repo", default="angelospk/athens-transit-app")
+    parser.add_argument("--post", type=int, metavar="ISSUE")
+    parser.add_argument("--no-github", action="store_true")
+    args = parser.parse_args()
+    if args.csv:
+        with open(args.csv, encoding="utf-8-sig", newline="") as source:
+            rows = parse_rows(list(csv.reader(source)))
+    else:
+        rows = read_sheet(os.environ.pop("SHEETS_TOKEN"))
+    state = load_json(args.state, None)
+    if not state or not state.get("seen"):
+        parser.error("Missing feedback baseline")
+    status = load_json(args.status, {})
+    if sync(rows, state, status, args.repo, args.post, not args.no_github):
         save_json(args.state, state)
-        print(f"Commented on #{args.post} and remembered {len(new)} row(s).", file=sys.stderr)
-        print(out.stdout.strip(), file=sys.stderr)
-    return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    main()

@@ -68,6 +68,7 @@ void main() {
         );
         expect((await readSavedTrip())!.run.phase, TripPhase.ride);
 
+        net.offline = (_) => true;
         // Drop the foreground instance without ending the saved trip, then use
         // the same restore entry point the app uses when it starts again.
         TripBg.detach();
@@ -79,6 +80,13 @@ void main() {
         expect(activeTrip.value?.restored, isTrue);
         expect(activeTrip.value?.run.phase, TripPhase.ride);
         expect(board, findsNothing);
+        final undo = find.byKey(const ValueKey('tripUndoBoardBtn'));
+        await waitFor(t, undo.hitTestable());
+        await t.tap(undo);
+        await waitFor(t, find.text('Περιμένεις το M2'));
+        final corrected = (await readSavedTrip())!;
+        expect(corrected.run.phase, TripPhase.wait);
+        expect(await commitTripTick(waiting, waiting), isFalse);
       });
     },
   );

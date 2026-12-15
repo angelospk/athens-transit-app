@@ -37,7 +37,7 @@ const _railModes = {'metro', 'tram', 'suburban', 'rail'};
 
 /// Where the trip is. JSON for the background service.
 class TripRun {
-  const TripRun({required this.leg, required this.phase, this.fired = const {}, this.missed = false});
+  const TripRun({required this.leg, required this.phase, this.fired = const {}, this.missed = false, this.boarding});
 
   /// The first stage: the first leg's walk, or its wait when the trip starts at a stop.
   factory TripRun.start(Itinerary it) =>
@@ -48,6 +48,11 @@ class TripRun {
         phase: TripPhase.values.byName(j['phase'] as String),
         fired: {...(j['fired'] as List? ?? const []).cast<String>()},
         missed: j['missed'] == true,
+        boarding: switch (j['boardedFrom']) {
+          'walk' => (phase: TripPhase.walk, missed: false),
+          'wait' => (phase: TripPhase.wait, missed: j['boardedAfterMiss'] == true),
+          _ => null,
+        },
       );
 
   final int leg;
@@ -55,12 +60,30 @@ class TripRun {
   final Set<String> fired; // '<leg>:<moment>': each moment once per leg
   final bool missed; // waiting, and the planned bus has gone
 
+  // The stage a manual boarding can return to. A new stage clears the correction.
+  final ({TripPhase phase, bool missed})? boarding;
+
+  TripRun? undoBoarding() {
+    final prior = boarding;
+    if (phase != TripPhase.ride || prior == null) return null;
+    final previousLeg = prior.phase == TripPhase.walk ? leg - 1 : leg;
+    if (previousLeg < 0) return null;
+    return TripRun(leg: previousLeg, phase: prior.phase, missed: prior.missed, fired: fired);
+  }
+
   bool sameStage(TripRun other) => leg == other.leg && phase == other.phase;
 
-  Map<String, dynamic> toJson() => {'leg': leg, 'phase': phase.name, 'fired': [...fired], 'missed': missed};
+  Map<String, dynamic> toJson() => {
+    'leg': leg, 'phase': phase.name, 'fired': [...fired], 'missed': missed,
+    if (boarding case final prior?) 'boardedFrom': prior.phase.name,
+    if (boarding?.missed == true) 'boardedAfterMiss': true,
+  };
 
-  TripRun copyWith({int? leg, TripPhase? phase, Set<String>? fired, bool? missed}) =>
-      TripRun(leg: leg ?? this.leg, phase: phase ?? this.phase, fired: fired ?? this.fired, missed: missed ?? this.missed);
+  TripRun copyWith({int? leg, TripPhase? phase, Set<String>? fired, bool? missed}) {
+    final nextLeg = leg ?? this.leg, nextPhase = phase ?? this.phase;
+    return TripRun(leg: nextLeg, phase: nextPhase, fired: fired ?? this.fired, missed: missed ?? this.missed,
+      boarding: nextLeg == this.leg && nextPhase == this.phase ? boarding : null);
+  }
 }
 
 /// What the caller knows now. [onLine]: GPS puts the phone on a bus of this stage's line (board.dart).
@@ -152,7 +175,7 @@ TripRun? tripBoard(Itinerary it, TripRun run) {
     _ => it.legs.length,
   };
   if (leg >= it.legs.length || it.legs[leg].kind != 'ride') return null;
-  return run.copyWith(leg: leg, phase: TripPhase.ride, missed: false);
+  return TripRun(leg: leg, phase: TripPhase.ride, fired: run.fired, boarding: (phase: run.phase, missed: run.missed));
 }
 
 // The stage after this leg. Leaving a ride with another ride still ahead is a transfer.

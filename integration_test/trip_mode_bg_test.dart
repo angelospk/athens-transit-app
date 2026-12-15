@@ -179,7 +179,18 @@ void main() {
       final riding = await saved();
       expect((riding.run.leg, riding.run.phase), (1, TripPhase.ride));
       expect(await commitTripTick(approach, approach.copyWith(run: approach.run.copyWith(missed: true))), isFalse);
-      await t.tap(find.byKey(const ValueKey('tripUndoBoardBtn')));
+      net.offline = (_) => true;
+      // Use the same entry point as a lock-screen tap after the foreground was killed.
+      TripBg.detach();
+      stopTripFocus();
+      TripBg.attach(ops, city: () => 'athens');
+      expect(await TripBg.open(riding.payload), isTrue);
+      await waitFor(t, find.text('Κατέβα: Τράπεζα'));
+      expect(activeTrip.value?.restored, isTrue);
+      expect(card((await saved())).text, contains('Τράπεζα'));
+      final undo = find.byKey(const ValueKey('tripUndoBoardBtn'));
+      await waitFor(t, undo.hitTestable());
+      await t.tap(undo);
       await waitFor(t, board.hitTestable());
       expect((await saved()).run.phase, TripPhase.walk);
 

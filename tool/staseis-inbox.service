@@ -1,0 +1,12 @@
+[Unit]
+Description=Read private Staseis feedback and check approved issues
+ConditionPathExists=%h/.config/staseis-inbox/env
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.config/staseis-inbox/env
+Environment=PATH=%h/.local/bin:%h/.bun/bin:/usr/bin:/bin
+WorkingDirectory=%h/athens-transit-app
+ExecStart=/usr/bin/python3 tool/feedback_inbox.py
+TimeoutStartSec=12min
+UMask=0077
