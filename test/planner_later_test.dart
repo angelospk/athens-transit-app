@@ -1,4 +1,5 @@
 // Planner «Για αργότερα» (later) and distant same-name places (Koropi station vs Koropi area).
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -140,11 +141,13 @@ void main() {
         return null;
       });
       addTearDown(() => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+      final metroLoaded = Completer<void>();
       final client = MockClient((req) async {
         final p = req.url.path;
         if (p.endsWith('trips.json')) return jsonRes(tripsJson);
         if (p.endsWith('lines.json')) return jsonRes(linesJson);
         if (p.endsWith('metro.json')) {
+          await metroLoaded.future;
           return jsonRes(
             jsonEncode({
               'lines': {},
@@ -179,7 +182,13 @@ void main() {
       await pumpPlanner(t, client);
       await t.tap(find.text('Προς'));
       await settle(t);
-      expect(find.byKey(const ValueKey('nearestMetro')), findsOneWidget);
+      final nearestMetro = find.byKey(const ValueKey('nearestMetro'));
+      expect(nearestMetro, findsNothing);
+      metroLoaded.complete();
+      for (var i = 0; i < 10 && nearestMetro.evaluate().isEmpty; i++) {
+        await settle(t);
+      }
+      expect(nearestMetro, findsOneWidget);
       expect(find.widgetWithText(ListTile, 'Σύνταγμα'), findsOneWidget);
       await t.enterText(find.byType(TextField), 'Ομό');
       await t.pump();

@@ -182,15 +182,25 @@ class PlannerScreen extends StatefulWidget {
 
 // What the planner shows, kept for the page back reopens after a jump to the map (map_sel.dart).
 typedef _Shown = ({_End? from, _End? to, DateTime? at, bool metro});
+typedef _PlaceSources = ({
+  TripIndex? stops,
+  List<tp.MetroStation> metro,
+  Suburban? suburban,
+});
 
 class _PlannerScreenState extends State<PlannerScreen> {
   _End? _from, _to;
   bool _locating = false, _metro = true, _failed = false;
   DateTime? _at; // UTC instant; null: now
-  TripIndex? _ix;
+  final _placeSources = ValueNotifier<_PlaceSources>((
+    stops: null,
+    metro: const [],
+    suburban: null,
+  ));
+  TripIndex? get _ix => _placeSources.value.stops;
+  List<tp.MetroStation> get _stations => _placeSources.value.metro;
+  Suburban? get _sub => _placeSources.value.suburban;
   Set<String>? _known;
-  List<tp.MetroStation> _stations = [];
-  Suburban? _sub; // the Προαστιακός stations (assets/suburban.json), Athens only
   List<tp.MetroStation> _railSt = []; // the same as the offline planner takes them
 
   Timer? _tick; // «Now»: the timed trips leave; a rebuild each minute drops the gone ones and re-asks
@@ -208,6 +218,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
   void dispose() {
     _tick?.cancel();
     planRequest.removeListener(_request);
+    _placeSources.dispose();
     super.dispose();
   }
 
@@ -247,7 +258,11 @@ class _PlannerScreenState extends State<PlannerScreen> {
     _failed = false;
     try {
       final ix = await api.trips();
-      if (mounted) setState(() => _ix = ix);
+      if (mounted) {
+        setState(() {
+          _placeSources.value = (stops: ix, metro: _stations, suburban: _sub);
+        });
+      }
     } catch (_) {
       if (mounted) setState(() => _failed = true);
     }
@@ -262,8 +277,8 @@ class _PlannerScreenState extends State<PlannerScreen> {
       try {
         final m = await api.metro();
         if (mounted) {
-          setState(
-            () => _stations = [
+          setState(() {
+            final stations = [
               for (final s in m['stations'] as List)
                 (
                   name: s['name'] as String,
@@ -271,8 +286,9 @@ class _PlannerScreenState extends State<PlannerScreen> {
                   lon: (s['lon'] as num).toDouble(),
                   lines: [for (final l in s['lines'] as List) l as String],
                 ),
-            ],
-          );
+            ];
+            _placeSources.value = (stops: _ix, metro: stations, suburban: _sub);
+          });
         }
       } catch (_) {
         /* no metro suggestion */
@@ -281,7 +297,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
         final sub = await api.suburban();
         if (mounted) {
           setState(() {
-            _sub = sub;
+            _placeSources.value = (stops: _ix, metro: _stations, suburban: sub);
             _railSt = tp.railStations(sub);
           });
         }
@@ -309,7 +325,15 @@ class _PlannerScreenState extends State<PlannerScreen> {
       isScrollControlled: true,
       useSafeArea: true, // with the keyboard up the sheet reached under the status bar and the island
       showDragHandle: true,
-      builder: (_) => _PlacePicker(ix: _ix, stations: _stations, sub: _sub, from: from),
+      builder: (_) => ValueListenableBuilder<_PlaceSources>(
+        valueListenable: _placeSources,
+        builder: (_, sources, _) => _PlacePicker(
+          ix: sources.stops,
+          stations: sources.metro,
+          sub: sources.suburban,
+          from: from,
+        ),
+      ),
     );
     if (got == null || !mounted) return;
     setState(() => from ? _from = got : _to = got);
@@ -974,13 +998,34 @@ class _PlacePickerState extends State<_PlacePicker> {
   @override
   void initState() {
     super.initState();
-    final ix = widget.ix;
-    _all = [if (ix != null) ...tp.places(ix), ...tp.metroPlaces(widget.stations), if (widget.sub case final sub?) ...tp.suburbanPlaces(sub)];
     if (placesIndex == null) {
       loadPlacesIndex().then((_) {
         if (mounted && _c.text.trim().length >= 2) setState(() => _osm = _merged(_c.text.trim()));
       }).ignore();
     }
+  }
+
+  @override
+  void didUpdateWidget(covariant _PlacePicker oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.ix != oldWidget.ix ||
+        widget.stations != oldWidget.stations ||
+        widget.sub != oldWidget.sub) {
+      _updateLocalPlaces();
+    }
+  }
+
+  void _updateLocalPlaces() {
+    final city = Deps.of(context).api.city;
+    final places = [
+      if (widget.ix case final ix?) ...tp.places(ix),
+      ...tp.metroPlaces(widget.stations),
+      if (widget.sub case final sub?) ...tp.suburbanPlaces(sub),
+    ];
+    _all = places.where((p) => p.pts.any(city.containsPlace)).toList();
+    final query = _c.text.trim();
+    _hits = query.length < 2 ? [] : tp.searchPlaces(_all, query, 6);
+    _osm = query.length < 2 ? [] : _merged(query);
   }
 
   @override
@@ -995,13 +1040,8 @@ class _PlacePickerState extends State<_PlacePicker> {
     _offline = false;
     _searching = false;
     _remote = [];
-    _osm = [];
-    _hits = [];
     _c.clear();
-    _all = [
-      for (final p in _all)
-        if (p.pts.any(net.city.containsPlace)) p,
-    ];
+    _updateLocalPlaces();
     knownPosition().then((p) {
       if (mounted &&
           identical(_api, net) &&
