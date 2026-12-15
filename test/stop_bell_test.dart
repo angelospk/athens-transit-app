@@ -8,7 +8,6 @@ import 'package:athens_transit/core/eta.dart';
 import 'package:athens_transit/core/models.dart';
 import 'package:athens_transit/core/rules.dart';
 import 'package:athens_transit/data/api.dart';
-import 'package:athens_transit/data/cache.dart';
 import 'package:athens_transit/data/live.dart';
 import 'package:athens_transit/data/store.dart';
 import 'package:athens_transit/l10n/l10n.dart';
@@ -21,6 +20,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'memory_cache.dart';
 
 const _nowS = 1791187852;
 
@@ -40,7 +41,7 @@ Future<AppStore> _pump(WidgetTester t, {City city = City.athens, bool withAlert 
     client: MockClient((r) async => trips != null && r.url.path.endsWith('trips.json')
         ? http.Response.bytes(utf8.encode(jsonEncode(trips)), 200, headers: {'content-type': 'application/json'})
         : http.Response('', 503)),
-    cache: DiskCache(dir: Directory.systemTemp.createTempSync()),
+    cache: MemoryCache(),
   );
   final store = AppStore(prefs, city: city)..toggleMyLine('040');
   if (withAlert) {
@@ -93,10 +94,6 @@ void main() {
   // road is a link of its own under the name, so it squeezes neither the name nor «προς …».
   testWidgets('header: no route buttons, no line count, the stop across the road on its own row', (t) async {
     await _pump(t, across: true);
-    for (var k = 0; k < 10 && find.textContaining('Απέναντι').evaluate().isEmpty; k++) {
-      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50))); // the disk cache and the fetch
-      await t.pump();
-    }
     expect(find.text('Πώς πάω εκεί'), findsNothing);
     expect(find.text('Ταξίδι από εδώ'), findsNothing);
     expect(find.text('1 γραμμή'), findsNothing);
@@ -113,8 +110,6 @@ void main() {
     expect(find.byIcon(Icons.notifications_active), findsNothing);
     expect(find.byTooltip('Ειδοποίησέ με για το 040'), findsOneWidget);
     await t.tap(find.byIcon(Icons.notifications_outlined));
-    await t.pump();
-    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await t.pumpAndSettle();
     expect(find.byType(AlertSheet), findsOneWidget);
     expect(t.widget<AlertSheet>(find.byType(AlertSheet)).line, '040');
@@ -126,8 +121,6 @@ void main() {
     expect(find.byIcon(Icons.notifications_outlined), findsNothing);
     expect(find.byTooltip('Ειδοποίηση για το 040: ενεργή'), findsOneWidget);
     await t.tap(find.byIcon(Icons.notifications_active));
-    await t.pump();
-    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await t.pumpAndSettle();
     expect(find.byType(AlertSheet), findsOneWidget);
   });

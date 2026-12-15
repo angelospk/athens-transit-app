@@ -1,11 +1,9 @@
 // The planner results as one list: the timed trips, then «Άλλες διαδρομές» with the phone's own estimates,
 // without a bus line that a timed trip already rides alone. Offline (no timed trips) the old headings stay.
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:athens_transit/core/places_index.dart';
 import 'package:athens_transit/data/api.dart';
-import 'package:athens_transit/data/cache.dart';
 import 'package:athens_transit/data/live.dart';
 import 'package:athens_transit/data/store.dart';
 import 'package:athens_transit/l10n/l10n.dart';
@@ -20,6 +18,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'memory_cache.dart';
 
 const _a = (37.9755, 23.7355), _b = (37.9855, 23.7455);
 
@@ -114,18 +114,11 @@ MockClient _net(String? plan, {String? trips}) => MockClient((req) async {
       return http.Response('', 404);
     });
 
-Future<void> _settle(WidgetTester t) async {
-  for (var i = 0; i < 15; i++) {
-    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
-    await t.pump(const Duration(milliseconds: 50));
-  }
-}
-
 Future<void> _pump(WidgetTester t, MockClient client, {(double, double) to = _b}) async {
   debugLocale = greek;
   SharedPreferences.setMockInitialValues({});
   final store = AppStore(await SharedPreferences.getInstance());
-  final api = Api(client: client, cache: DiskCache(dir: Directory.systemTemp.createTempSync()));
+  final api = Api(client: client, cache: MemoryCache());
   t.view.physicalSize = const Size(1080, 4000);
   t.view.devicePixelRatio = 2.75;
   addTearDown(t.view.reset);
@@ -143,7 +136,7 @@ Future<void> _pump(WidgetTester t, MockClient client, {(double, double) to = _b}
       home: const Scaffold(body: PlannerScreen()),
     ),
   ));
-  await _settle(t);
+  await t.pumpAndSettle();
 }
 
 Finder _card(String line) => find.byKey(ValueKey('$line|Αφετηρία|Τέρμα'));
