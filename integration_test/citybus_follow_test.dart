@@ -145,13 +145,17 @@ void main() {
         net.offline = (_) => true;
         final initial = trip.run;
         if (trip.steps.length > 1) {
-          await t.tap(find.byKey(const ValueKey('tripNextBtn')));
+          final next = find.byKey(const ValueKey('tripNextBtn')).hitTestable();
+          await waitFor(t, next);
+          await t.tap(next);
           await t.pumpAndSettle();
           expect(trip.run, same(initial), reason: 'preview does not confirm boarding');
         }
         // Manual confirmation is available when GPS or live vehicles are unavailable.
+        final allSteps = find.byKey(const ValueKey('tripAllStepsBtn')).hitTestable();
         for (var k = 0; k < trip.steps.length * 2 + 1 && !trip.arrived; k++) {
-          await t.tap(find.byKey(const ValueKey('tripAllStepsBtn')));
+          await waitFor(t, allSteps);
+          await t.tap(allSteps);
           await t.pumpAndSettle();
           final advance = find.byKey(const ValueKey('tripAdvanceBtn'));
           await t.ensureVisible(advance);

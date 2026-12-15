@@ -3,6 +3,7 @@
 // beside «Επόμενες διαδρομές» puts the same trips on one time axis; a tap picks a bar, «Βήματα» opens it,
 // where the station's own minutes are steps: down to the platform, the change inside, the way out.
 import 'package:athens_transit/ui/map_sel.dart';
+import 'package:athens_transit/ui/route_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -121,7 +122,12 @@ void main() {
       expect(find.byKey(const ValueKey('routeWalkMaps0')), findsOneWidget);
       expect(find.byKey(const ValueKey('routeFollowTripBtn')), findsOneWidget);
       // Scroll down to reveal the Syntagma station exit (from assets/metro_exits.json).
-      await t.drag(find.byType(ListView), const Offset(0, -350));
+      final steps = find.descendant(
+        of: find.byType(RouteScreen),
+        matching: find.byType(ListView),
+      ).hitTestable();
+      await waitFor(t, steps);
+      await t.drag(steps, const Offset(0, -350));
       await t.pumpAndSettle();
       await waitFor(t, find.textContaining('Έξοδος:'));
       await idle(t, const Duration(seconds: 2));
@@ -129,6 +135,7 @@ void main() {
       // Enter Trip Focus Mode on the distraction-free map.
       await t.tap(find.byKey(const ValueKey('routeFollowTripBtn')));
       await waitFor(t, find.byKey(const ValueKey('tripFocusCard')));
+      await t.pumpAndSettle();
       expect(find.byKey(const ValueKey('tripWalkMapsBtn')), findsOneWidget);
       await idle(t, const Duration(seconds: 2));
 
