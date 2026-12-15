@@ -1,7 +1,7 @@
 name: athens_transit
 description: "Στάσεις (staseis.gr): live buses, arrivals and alerts."
 publish_to: 'none'
-version: 0.3.0+9
+version: 1.0.2+15
 
 environment:
   sdk: ^3.13.7
