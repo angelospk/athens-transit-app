@@ -175,13 +175,13 @@ class LiveHub extends ChangeNotifier {
   }
 
   // Arrivals at a saved stop (matched by name and place in each line's static file).
-  List<Arrival> arrivalsNear(String name, double lat, double lon, {Iterable<String>? only}) {
+  List<Arrival> arrivalsNear(String name, double lat, double lon, {Iterable<String>? only, String? stopId}) {
     final out = <Arrival>[];
     final seen = <String>{};
     for (final line in only ?? lives.keys) {
       final st = statics[line], live = lives[line];
       if (st == null || live == null) continue;
-      for (final id in stopIdsNear(st, name, lat, lon)) {
+      for (final id in stopIdsNear(st, name, lat, lon, stopId: stopId)) {
         for (final a in arrivalsAt(id, {line: st}, {line: live}, nowS)) {
           if (seen.add('${a.line}|${a.vehicleId}')) out.add(a);
         }

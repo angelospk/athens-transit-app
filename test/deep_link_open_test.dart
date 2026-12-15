@@ -90,12 +90,12 @@ void main() {
 
   Future<void> open(String url) => openDeepLink(store, parseDeepLink(Uri.parse(url))!, api: api);
 
-  test('a bus stop opens its card, with every line at its corner', () async {
+  test('a bus stop link opens only the physical platform it names', () async {
     await open('https://staseis.gr/athens/stop/oasa-60718');
     final sel = mapSel.value as StopSel;
     expect(sel.stop.name, 'ΣΥΝΤΑΓΜΑ');
     expect((sel.stop.lat, sel.stop.lon), (37.9755, 23.7348));
-    expect(sel.stop.lines, ['040', '550']);
+    expect(sel.stop.lines, ['040']);
   });
 
   test('a link to another city switches to it first', () async {

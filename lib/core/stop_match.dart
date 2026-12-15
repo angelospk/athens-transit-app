@@ -3,7 +3,9 @@ import 'dart:math';
 import 'models.dart';
 
 // Stops with the same name within 200 m, else the nearest within 60 m.
-List<String> stopIdsNear(LineStatic st, String name, double lat, double lon) {
+List<String> stopIdsNear(LineStatic st, String name, double lat, double lon, {String? stopId}) {
+  // The trip index identifies a physical platform. Do not fall back to its neighbour.
+  if (stopId != null) return st.stops.containsKey(stopId) ? [stopId] : [];
   final n = name.trim();
   final same = <String>[];
   String? nearest;

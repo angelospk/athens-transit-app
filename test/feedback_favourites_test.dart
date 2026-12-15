@@ -1,0 +1,78 @@
+import 'package:athens_transit/core/models.dart';
+import 'package:athens_transit/core/nearby.dart';
+import 'package:athens_transit/data/api.dart';
+import 'package:athens_transit/data/live.dart';
+import 'package:athens_transit/data/store.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+// Public stop coordinates and memberships from staseis.gr/trips.json, checked 2026-12-15.
+const stops = [
+  ('ΙΠΠΟΚΡΑΤΟΥΣ', 37.98832, 23.74753),
+  ('ΙΠΠΟΚΡΑΤΟΥΣ', 37.98932, 23.74744),
+  ('ΙΠΠΟΚΡΑΤΟΥΣ', 37.98885, 23.74825),
+];
+const ix = TripIndex(v: 'feedback', s: stops, ids: ['10179', '60617', '60071'], l: {
+  '025': {'a': [0]},
+  'Α7': {'a': [1], 'b': [2]},
+  '230': {'a': [2]},
+});
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  test('saving one Ippokratous platform does not star the other two', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final store = AppStore(prefs);
+    const saved = FavStop(name: 'ΙΠΠΟΚΡΑΤΟΥΣ', lat: 37.98832, lon: 23.74753, lines: ['025']);
+    store.addFav(saved);
+    expect(store.favNear(saved.name, saved.lat, saved.lon)?.key, saved.key);
+    for (final s in stops.skip(1)) {
+      expect(store.isFav(s.$1, s.$2, s.$3), isFalse);
+      expect(store.favNear(s.$1, s.$2, s.$3), isNull);
+    }
+    final other = FavStop(name: stops[1].$1, lat: stops[1].$2, lon: stops[1].$3, lines: ['Α7']);
+    store.addFav(other);
+    expect(store.favs, hasLength(2));
+    final restored = AppStore(prefs);
+    expect(restored.favNear(other.name, other.lat, other.lon)?.key, other.key);
+    restored.removeFav(other);
+    expect(restored.favs.single.key, saved.key);
+  });
+
+  test('025 belongs only to platform 10179, not its same-name neighbours', () {
+    expect(linesAt(ix, stops[0].$1, stops[0].$2, stops[0].$3), ['025']);
+    expect(linesAt(ix, stops[1].$1, stops[1].$2, stops[1].$3), ['Α7']);
+    expect(linesAt(ix, stops[2].$1, stops[2].$2, stops[2].$3), ['230', 'Α7']);
+  });
+  test('a known stop id never matches an opposite platform on the same line', () {
+    final st = LineStatic(id: 'Α7', variants: {}, stops: {
+      for (final (i, s) in stops.indexed)
+        ix.ids[i]: StopInfo(name: s.$1, lat: s.$2, lon: s.$3),
+    });
+    expect(stopIdsNear(st, stops[1].$1, stops[1].$2, stops[1].$3, stopId: '60617'), ['60617']);
+    expect(stopIdsNear(st, stops[1].$1, stops[1].$2, stops[1].$3, stopId: 'absent'), isEmpty);
+  });
+
+  test('live arrivals at one platform exclude the opposite direction', () {
+    const now = 10000;
+    final hub = LiveHub(Api(), clockMs: () => now * 1000);
+    addTearDown(hub.dispose);
+    hub.statics['Α7'] = LineStatic(id: 'Α7', variants: {
+      for (final k in [1, 2])
+        'v$k': Variant(headsign: 'END $k', direction: k - 1,
+          shape: [(stops[k].$2, stops[k].$3), (38.01, 23.75)], stops: [ix.ids[k], 'end']),
+    }, stops: {
+      for (final k in [1, 2]) ix.ids[k]: StopInfo(name: stops[k].$1, lat: stops[k].$2, lon: stops[k].$3),
+      'end': const StopInfo(name: 'END', lat: 38.01, lon: 23.75),
+    });
+    hub.lives['Α7'] = LineLive(line: 'Α7', updatedAt: now, nextUpdateAt: now + 30, vehicles: [
+      for (final k in [1, 2]) Vehicle(id: 'bus$k', lat: stops[k].$2, lon: stops[k].$3,
+        positionAt: now, variant: 'v$k', nextStopId: ix.ids[k], alongM: 0),
+    ]);
+    final selected = stops[1];
+    expect(hub.arrivalsNear(selected.$1, selected.$2, selected.$3, only: ['Α7']).map((a) => a.vehicleId), containsAll(['bus1', 'bus2']));
+    expect(hub.arrivalsNear(selected.$1, selected.$2, selected.$3, only: ['Α7'], stopId: '60617').map((a) => a.vehicleId), ['bus1']);
+    expect(hub.arrivalsNear(selected.$1, selected.$2, selected.$3, only: ['Α7'], stopId: '10179'), isEmpty);
+  });
+}

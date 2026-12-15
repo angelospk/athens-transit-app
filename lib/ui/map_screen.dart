@@ -1962,7 +1962,7 @@ class _HomeSheetState extends State<_HomeSheet> {
   List<Widget> _near(BuildContext context, List<NearPlace>? groups) {
     final d = Deps.of(context);
     final t = context.tones;
-    if (d.store.onlyMine) return [const _MyLines()];
+    if (d.store.onlyMine) return [_MyLines(ix: ix)];
     if (groups == null) {
       return [
         if (!widget.located)
@@ -2850,7 +2850,8 @@ class NearPlaceTile extends StatelessWidget {
 // «Κοντά σου» with "only my lines": "Οι γραμμές μου τώρα" — buses on the road, how many are late,
 // next at the stop.
 class _MyLines extends StatelessWidget {
-  const _MyLines();
+  const _MyLines({required this.ix});
+  final TripIndex? ix;
 
   // Its own listener: a const widget is not rebuilt with the sheet when the buses move.
   @override
@@ -2860,11 +2861,12 @@ class _MyLines extends StatelessWidget {
     final d = Deps.of(context);
     final t = context.tones;
     final fav = d.store.favs.isEmpty ? null : d.store.favsByTime(DateTime.now().toUtc()).first;
+    final id = fav == null || ix == null ? null : stopIdAt(ix!, fav.name, fav.lat, fav.lon);
     final rows = <Widget>[];
     for (final l in d.store.myLines.where((l) => !d.store.hiddenLines.contains(l))) {
       final vs = d.live.lives[l]?.vehicles ?? const <Vehicle>[];
       final late = vs.where((v) => (v.delayS ?? 0) > 300).length;
-      final next = fav == null ? null : d.live.arrivalsNear(fav.name, fav.lat, fav.lon, only: [l]).firstOrNull;
+      final next = fav == null ? null : d.live.arrivalsNear(fav.name, fav.lat, fav.lon, only: [l], stopId: id).firstOrNull;
       rows.add(InkWell(
         onTap: () => mapSel.value = LineSel(l),
         child: Padding(

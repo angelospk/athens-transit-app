@@ -25,12 +25,13 @@ class StopBoard {
   Map<String, LineLive> _nearby = {};
   bool loaded = false;
   String? code;
+  String? _stopId;
 
   Future<void> load() async {
     try {
       final ix = await hub.api.trips();
       lines = selected.isEmpty ? linesAt(ix, name, lat, lon) : selected;
-      final id = stopIdAt(ix, name, lat, lon);
+      final id = _stopId = stopIdAt(ix, name, lat, lon);
       if (id != null) {
         try {
           code = await hub.api.publicStopCode(id);
@@ -78,7 +79,7 @@ class StopBoard {
     for (final l in lines) {
       final st = hub.statics[l], live = all[l];
       if (st == null || live == null || hub.offline.contains(l)) continue;
-      for (final id in stopIdsNear(st, name, lat, lon)) {
+      for (final id in stopIdsNear(st, name, lat, lon, stopId: _stopId)) {
         for (final a in arrivalsAt(id, {l: st}, {l: live}, hub.nowS)) {
           if (hub.nowS - a.positionAt <= maxFixAgeS && seen.add('${a.line}|${a.vehicleId}')) out.add(a);
         }
@@ -92,6 +93,7 @@ class StopBoard {
       DateTime.fromMillisecondsSinceEpoch(hub.nowS * 1000, isUtc: true),
     );
     return plannedStopArrivals(
+      stopId: _stopId,
       lines: lines,
       name: name,
       lat: lat,

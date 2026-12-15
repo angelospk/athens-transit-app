@@ -423,16 +423,10 @@ _StopMeta _metaOf(TripIndex ix) {
   return _stopMetaCache[ix] = _StopMeta(byName, folded, adj, passes);
 }
 
-/// Every line that stops at a stop named [name] within 200 m of the point (both sides of the street,
-/// and same-name stops the 150 m merge keeps apart).
+/// The lines of the nearest physical stop, as on its search-result row.
 List<String> linesAt(TripIndex ix, String name, double lat, double lon) {
-  final per = _linesPerStop(ix);
-  final out = <String>{};
-  for (final i in _metaOf(ix).byName[name] ?? const <int>[]) {
-    final s = ix.s[i];
-    if (distM((s.$2, s.$3), (lat, lon)) <= 200) out.addAll(per[i]);
-  }
-  return sortLines(out);
+  final k = stopIndexAt(ix, name, lat, lon);
+  return k == null ? const [] : linesOfStop(ix, k);
 }
 
 Pt _at(TripIndex ix, int k) => (ix.s[k].$2, ix.s[k].$3);

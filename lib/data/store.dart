@@ -273,10 +273,10 @@ class AppStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  bool isFav(String name, double lat, double lon) => favs.any((f) => f.name == name && distTo(f, lat, lon) < 200);
+  bool isFav(String name, double lat, double lon) => favNear(name, lat, lon) != null;
 
   FavStop? favNear(String name, double lat, double lon) =>
-      favs.where((f) => f.name == name && distTo(f, lat, lon) < 200).firstOrNull;
+      favs.where((f) => f.key == FavStop(name: name, lat: lat, lon: lon).key).firstOrNull;
 
   SavedPlace? placeNamed(String name) => places.where((p) => p.name == name).firstOrNull;
   SavedPlace? get home => placeNamed(homeName);

@@ -17,7 +17,7 @@ import '../core/go_home.dart';
 import '../core/home_sheet.dart';
 import '../core/leave.dart';
 import '../core/models.dart';
-import '../core/nearby.dart' show greekCaps;
+import '../core/nearby.dart' show greekCaps, stopIdAt;
 import '../data/live.dart' show nextArrivalsAt;
 import '../l10n/l10n.dart';
 import 'alert_sheet.dart' show dayClock;
@@ -73,7 +73,7 @@ class _SmartCardState extends State<SmartCard> {
           title: context.l10n.favsWhereHome,
           lines: [context.l10n.goHomeAskHomeSub],
         ),
-      Smart.nextFav => const _NextFav(),
+      Smart.nextFav => _NextFav(ix: ix),
       Smart.none => null,
     };
     // Another card (morning to evening, home set): it appears, the old one goes at once.
@@ -83,7 +83,8 @@ class _SmartCardState extends State<SmartCard> {
 
 // The next bus of the saved stop for this time of day (home in the morning, work in the afternoon).
 class _NextFav extends StatelessWidget {
-  const _NextFav();
+  const _NextFav({required this.ix});
+  final TripIndex? ix;
 
   // Its own listener: a const card is not rebuilt with the sheet when new arrivals come.
   @override
@@ -95,7 +96,8 @@ class _NextFav extends StatelessWidget {
   Widget _card(BuildContext context, Deps d) {
     final tx = context.l10n;
     final fav = d.store.favsByTime(DateTime.now().toUtc()).where((f) => f.lines.isNotEmpty).first;
-    final a = d.live.arrivalsNear(fav.name, fav.lat, fav.lon, only: fav.lines).firstOrNull;
+    final id = ix == null ? null : stopIdAt(ix!, fav.name, fav.lat, fav.lon);
+    final a = d.live.arrivalsNear(fav.name, fav.lat, fav.lon, only: fav.lines, stopId: id).firstOrNull;
     return SmartShell(
       onTap: () => mapSel.value = StopSel(StopRef(name: fav.name, lat: fav.lat, lon: fav.lon, lines: fav.lines)),
       kicker: tx.goHomeKickerFrom(greekCaps(fav.name)),

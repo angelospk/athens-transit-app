@@ -14,6 +14,7 @@ typedef MissedStop = ({
 });
 
 List<PlannedStop> plannedStopArrivals({
+  String? stopId,
   required Iterable<String> lines,
   required String name,
   required double lat,
@@ -31,7 +32,7 @@ List<PlannedStop> plannedStopArrivals({
   for (final l in lines) {
     final j = schedules[l], st = statics[l];
     if (j == null || st == null || j['expired'] == true) continue;
-    final ids = stopIdsNear(st, name, lat, lon).toSet();
+    final ids = stopIdsNear(st, name, lat, lon, stopId: stopId).toSet();
     final best = <String, (String, int)>{};
     for (final e in st.variants.entries) {
       final i = e.value.stops.indexWhere(ids.contains);

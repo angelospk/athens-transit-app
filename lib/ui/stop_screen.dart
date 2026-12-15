@@ -68,6 +68,7 @@ class _StopPanelState extends State<StopPanel> {
   StopRef? _schedFor; // the stop whose timetables are loading: a second call for it waits for that one
 
   StopRef get s => widget.stop;
+  String? get _stopId => _ix == null ? null : stopIdAt(_ix!, s.name, s.lat, s.lon);
 
   @override
   void didChangeDependencies() {
@@ -146,7 +147,7 @@ class _StopPanelState extends State<StopPanel> {
     final w = athensWall(DateTime.now().toUtc());
     final nowWall = w.hour * 3600 + w.minute * 60 + w.second;
     return plannedStopArrivals(
-      lines: lines, name: s.name, lat: s.lat, lon: s.lon,
+      stopId: _stopId, lines: lines, name: s.name, lat: s.lat, lon: s.lon,
       statics: d.live.statics, schedules: _schedules, live: live,
       nowWallS: nowWall, byStop: d.store.city.service == Service.timetable,
       returnLabel: context.l10n.stopReturn, missed: missed,
@@ -225,13 +226,13 @@ class _StopPanelState extends State<StopPanel> {
   List<Arrival> _arrivals(bool everything) {
     final d = Deps.of(context);
     final mine = s.lines.where(d.store.myLines.contains).toList();
-    final out = d.live.arrivalsNear(s.name, s.lat, s.lon, only: mine);
+    final out = d.live.arrivalsNear(s.name, s.lat, s.lon, only: mine, stopId: _stopId);
     if (everything) {
       final now = d.live.nowS;
       for (final e in others.entries) {
         final st = d.live.statics[e.key];
         if (st == null) continue;
-        for (final id in stopIdsNear(st, s.name, s.lat, s.lon)) {
+        for (final id in stopIdsNear(st, s.name, s.lat, s.lon, stopId: _stopId)) {
           out.addAll(arrivalsAt(id, {e.key: st}, {e.key: e.value}, now));
         }
       }

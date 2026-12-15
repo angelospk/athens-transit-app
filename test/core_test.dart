@@ -188,9 +188,9 @@ void main() {
       expect(got[1].stopIndexes, [1]);
     });
 
-    test('linesAt: every line at stops of that name within 200 m', () {
-      expect(linesAt(ix, 'ΠΑΝΕΠΙΣΤΗΜΙΟ', 37.9800, 23.7330), ['040', '550']);
-      expect(linesAt(ix, 'ΑΚΑΔΗΜΙΑΣ', 37.9800, 23.7330), ['040'], reason: '~135 m away, same name');
+    test('linesAt: only the nearest physical stop within 40 m', () {
+      expect(linesAt(ix, 'ΠΑΝΕΠΙΣΤΗΜΙΟ', 37.9800, 23.7330), ['040']);
+      expect(linesAt(ix, 'ΑΚΑΔΗΜΙΑΣ', 37.9800, 23.7330), isEmpty, reason: '~135 m away is another stop');
       expect(linesAt(ix, 'ΜΑΚΡΙΑ', 37.9800, 23.7330), isEmpty);
     });
 

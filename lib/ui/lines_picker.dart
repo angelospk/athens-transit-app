@@ -10,6 +10,8 @@ Future<Set<String>?> pickLines(BuildContext context, List<String> lines, Set<Str
   return showModalBottomSheet<Set<String>>(
     context: context,
     showDragHandle: true,
+    isScrollControlled: true,
+    constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .85),
     builder: (context) => _Picker(lines: lines, initial: initial),
   );
 }
@@ -37,12 +39,12 @@ class _PickerState extends State<_Picker> {
         const SizedBox(height: 4),
         Text(context.l10n.linesPickerMax(maxLines), style: const TextStyle(fontSize: 13)),
         const SizedBox(height: 12),
-        Wrap(spacing: 8, runSpacing: 8, children: [
+        Flexible(child: SingleChildScrollView(child: Wrap(spacing: 8, runSpacing: 8, children: [
           for (final l in widget.lines)
             FilterChip(
               label: Text(l, style: const TextStyle(fontWeight: FontWeight.w700)),
               selected: sel.contains(l),
-              onSelected: (on) => setState(() {
+              onSelected: !sel.contains(l) && sel.length >= room ? null : (on) => setState(() {
                 if (!on) {
                   sel.remove(l);
                 } else if (sel.length < room) {
@@ -50,7 +52,7 @@ class _PickerState extends State<_Picker> {
                 }
               }),
             ),
-        ]),
+        ]))),
         const SizedBox(height: 16),
         SizedBox(
           width: double.infinity,
