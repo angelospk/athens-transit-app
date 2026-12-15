@@ -280,7 +280,6 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
   late int _now = widget.nowS();
   bool _busy = false;
   bool _changingStage = false;
-  ({ActiveTrip trip, TripRun previous, TripRun boarded})? _boarding;
   Pt? _cameraAt;
   int? _cameraLeg;
   Pt? _lastFix;
@@ -435,13 +434,11 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
     if (!previous.sameStage(shown)) return;
     final next = tripBoard(trip.plan, previous);
     if (next == null) return;
-    if (!await _setStage(trip, next, expected: previous)) return;
-    if (!mounted || !identical(widget.trip, trip) || !trip.run.sameStage(next)) return;
-    setState(() => _boarding = (trip: trip, previous: previous, boarded: next));
+    await _setStage(trip, next, expected: previous);
   }
 
-  Future<bool> _setStage(ActiveTrip trip, TripRun next, {required TripRun expected}) async {
-    if (_changingStage || !identical(widget.trip, trip)) return false;
+  Future<void> _setStage(ActiveTrip trip, TripRun next, {required TripRun expected}) async {
+    if (_changingStage || !identical(widget.trip, trip)) return;
     setState(() => _changingStage = true);
     unawaited(HapticFeedback.selectionClick());
     try {
@@ -449,17 +446,15 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
     } finally {
       if (mounted) setState(() => _changingStage = false);
     }
-    if (!mounted || !identical(widget.trip, trip) || !trip.run.sameStage(next)) return false;
+    if (!mounted || !identical(widget.trip, trip) || !trip.run.sameStage(next)) return;
     trip.cameraFollowing.value = true;
     if (trip.activeStep case final step?) {
       if (_at(step) case final at?) widget.onFocusPoint(at);
     }
     setState(() {
       _now = widget.nowS();
-      _boarding = null;
       _browseLeg = null; // Manual progress returns the card to the current step.
     });
-    return true;
   }
 
   // The step the card shows: the one looked at, else the step now (past the last one on arrival).
@@ -680,8 +675,7 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
       }
     }
 
-    final boarding = _boarding;
-    final canUndoBoard = !preview && boarding != null && identical(boarding.trip, trip) && run.sameStage(boarding.boarded);
+    final undoBoarding = preview ? null : run.undoBoarding();
     final canBoard = !preview && tripBoard(trip.plan, run) != null;
     final walkTo = (preview || run.phase == TripPhase.walk) && s != null && outdoorWalk(s) ? walkTarget(s, trip.to) : null;
     // The entrance or exit to head for: on the way out (or in, looking at it), or on the train before the way out.
@@ -789,11 +783,11 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
                 child: Text(l.tripBoarded),
               ),
             ),
-          if (canUndoBoard)
+          if (undoBoarding != null)
             TextButton(
               key: const ValueKey('tripUndoBoardBtn'),
               style: TextButton.styleFrom(foregroundColor: fg),
-              onPressed: _changingStage ? null : () => _setStage(trip, boarding.previous, expected: boarding.boarded),
+              onPressed: _changingStage ? null : () => _setStage(trip, undoBoarding, expected: run),
               child: Text(l.tripUndoBoarding),
             ),
           if (walkTo != null)

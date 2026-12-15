@@ -309,6 +309,7 @@ bool _sameRun(TripRun a, TripRun b) =>
     a.leg == b.leg &&
     a.phase == b.phase &&
     a.missed == b.missed &&
+    a.boarding == b.boarding &&
     a.fired.length == b.fired.length &&
     a.fired.containsAll(b.fired);
 
@@ -608,7 +609,8 @@ class TripBg {
         return current;
       }
       final currentObservation = revision == current.revision;
-      final manualStageMatches = expectedStage == null || current.run.sameStage(expectedStage);
+      final manualStageMatches = expectedStage == null ||
+          (current.run.sameStage(expectedStage) && current.run.boarding == expectedStage.boarding);
       final nextRun = run == null || (manual ? !manualStageMatches : !currentObservation)
           ? current.run
           : manual
