@@ -3,7 +3,7 @@
 // background service (service.dart, RuleTask) reads it every tick, moves it on by GPS (BoardWatch, core/board.dart),
 // the live bus or the stored timetable (the offline pack), shows the stage now on the live card (Android) or the
 // Live Activity (iOS), and posts a notification that vibrates at each moment. The app and the service both move
-// the same saved run on; the one further on wins (mergeRun), so neither undoes the other.
+// the same saved run on. Each tick commits only against the revision it observed.
 //
 // Here: the saved trip, the card's and the moments' text (minutes first, only where the bus goes, long names in
 // the text under the title so it never clips), the next bus at a step's stop (live, else the timetable), and the
@@ -31,6 +31,7 @@ import '../ui/map_sel.dart';
 import '../ui/route_screen.dart' show stepExit, tripLine;
 import '../ui/trip_focus.dart';
 import '../ui/plan_rows.dart' show planClock;
+import 'trip_lock.dart';
 
 const tripKey = 'trip_bg_v1';
 const tripPayloadPrefix = 'trip:'; // a tap on the trip's card opens the app with 'trip:<id>'
@@ -57,6 +58,7 @@ class SavedTrip {
     this.liveAt = 0,
     this.alightMuted = false,
     this.alertsChangedAt = 0,
+    this.revision = 0,
   });
 
   factory SavedTrip.of(ActiveTrip t, {required String city, MetroExits? exits}) => SavedTrip(
@@ -71,6 +73,7 @@ class SavedTrip {
         live: t.live,
         alightMuted: t.alightMuted,
         alertsChangedAt: t.alertsChangedAt,
+    liveAt: t.liveAt,
         exits: [for (var k = 0; k < t.steps.length; k++) stepExit(exits, t.steps, k, from: t.from, to: t.to)?.exit.name],
       );
 
@@ -83,6 +86,7 @@ class SavedTrip {
   final TripDraw? draw;
   final bool live;
   final bool alightMuted;
+  final int revision; // incremented by the store on every committed change
   final int alertsChangedAt; // microseconds: latest explicit UI choice wins across restores
   final String? bus; // the vehicle the phone rides on this leg (`<leg>|<id>`), once BoardWatch found it
   final int? arrivedAt; // Unix s: when the service first saw the arrival
@@ -94,7 +98,18 @@ class SavedTrip {
   String get payload => '$tripPayloadPrefix$id';
 
   /// The trip focus mode of this trip (a tap on the card, the app started again), where it is.
-  ActiveTrip toActive() => ActiveTrip(id: id, from: from, to: to, steps: steps, draw: draw, live: live, nowS: startS)
+  ActiveTrip toActive() =>
+      ActiveTrip(
+          id: id,
+          from: from,
+          to: to,
+          steps: steps,
+          draw: draw,
+          live: live,
+          nowS: startS,
+          restored: true,
+        )
+        ..revision = revision
     ..run = run
     ..liveAt = liveAt
     ..alightMuted = alightMuted
@@ -102,10 +117,19 @@ class SavedTrip {
 
   SavedTrip copyWith({TripRun? run, String? bus, int? arrivedAt, List<RouteStep>? steps, int? liveAt,
     bool? alightMuted,
-    int? alertsChangedAt}) => SavedTrip(
+    int? alertsChangedAt,
+    int? revision,
+    bool resetTracking = false,
+  }) => SavedTrip(
       id: id, city: city, from: from, to: to, steps: steps ?? this.steps, startS: startS, run: run ?? this.run, exits: exits, draw: draw,
-      live: live, bus: bus ?? this.bus, arrivedAt: arrivedAt ?? this.arrivedAt, liveAt: liveAt ?? this.liveAt,
-      alightMuted: alightMuted ?? this.alightMuted, alertsChangedAt: alertsChangedAt ?? this.alertsChangedAt);
+    live: live,
+    bus: resetTracking ? null : bus ?? this.bus,
+    arrivedAt: resetTracking ? null : arrivedAt ?? this.arrivedAt,
+    liveAt: liveAt ?? this.liveAt,
+    alightMuted: alightMuted ?? this.alightMuted,
+    alertsChangedAt: alertsChangedAt ?? this.alertsChangedAt,
+    revision: revision ?? this.revision,
+  );
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -120,6 +144,7 @@ class SavedTrip {
         'live': live,
         'alightMuted': alightMuted,
         'alertsChangedAt': alertsChangedAt,
+    'revision': revision,
         'bus': ?bus,
         'arrived': ?arrivedAt,
         if (liveAt != 0) 'liveAt': liveAt,
@@ -142,6 +167,7 @@ class SavedTrip {
         live: j['live'] == true,
         alightMuted: j['alightMuted'] == true,
         alertsChangedAt: (j['alertsChangedAt'] as num?)?.toInt() ?? 0,
+        revision: (j['revision'] as num?)?.toInt() ?? 0,
         bus: j['bus'] as String?,
         arrivedAt: (j['arrived'] as num?)?.toInt(),
         liveAt: (j['liveAt'] as num?)?.toInt() ?? 0,
@@ -223,24 +249,68 @@ SavedTrip? loadTrip(SharedPreferences p) {
   }
 }
 
-Future<void> saveTrip(SharedPreferences p, SavedTrip t) => p.setString(tripKey, jsonEncode(t.toJson()));
-Future<void> clearTrip(SharedPreferences p) => p.remove(tripKey);
+TripLock? _tripLock;
+
+@visibleForTesting
+void setTripLockForTest(String? path) =>
+    _tripLock = path == null ? null : TripLock(path);
+
+/// Edits one freshly read snapshot under the same lock in both engines. An
+/// unchanged object is a read, and returning null clears only that snapshot.
+Future<SavedTrip?> editSavedTrip(SavedTrip? Function(SavedTrip?) edit) =>
+    (_tripLock ??= TripLock.app()).run(() async {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.reload();
+      final before = loadTrip(prefs);
+      final after = edit(before);
+      if (identical(before, after)) return before;
+      if (after == null) {
+        if (!await prefs.remove(tripKey)) {
+          throw StateError('Cannot clear saved trip');
+        }
+        return null;
+      }
+      final saved = after.copyWith(
+        revision: (before?.id == after.id ? before!.revision : 0) + 1,
+      );
+      if (!await prefs.setString(tripKey, jsonEncode(saved.toJson()))) {
+        throw StateError('Cannot save trip');
+      }
+      return saved;
+    });
+
+Future<SavedTrip?> readSavedTrip() => editSavedTrip((saved) => saved);
+
+/// A result computed outside the lock only applies to the trip and revision it observed.
+Future<bool> commitTripTick(SavedTrip base, SavedTrip? next) async {
+  var accepted = false;
+  await editSavedTrip((saved) {
+    if (saved?.id != base.id || saved?.revision != base.revision) return saved;
+    accepted = true;
+    return next;
+  });
+  return accepted;
+}
+
+Future<bool> endSavedTrip(String id) async {
+  var ended = false;
+  await editSavedTrip((saved) {
+    if (saved?.id != id) return saved;
+    ended = true;
+    return null;
+  });
+  return ended;
+}
 
 /// A saved trip left over from an app that was killed: long past its arrival.
 bool tripLeftOver(SavedTrip t, int nowS) => nowS > t.plan.arriveAt + _staleAfterS && t.run.phase != TripPhase.arrived;
 
 bool _sameRun(TripRun a, TripRun b) =>
-    a.leg == b.leg && a.phase == b.phase && a.missed == b.missed && a.fired.length == b.fired.length && a.fired.containsAll(b.fired);
-
-int _rank(TripRun r) => r.phase == TripPhase.arrived ? 1 << 20 : r.leg * 4 + r.phase.index;
-
-/// Two runs of the same trip (the app's and the service's): the one further on, with the moments either fired.
-/// The stage only moves forward (tripStep, tripAdvance), so the further one is the newer.
-TripRun mergeRun(TripRun a, TripRun b) {
-  final ra = _rank(a), rb = _rank(b);
-  final far = rb > ra ? b : a;
-  return far.copyWith(fired: {...a.fired, ...b.fired}, missed: ra == rb ? a.missed || b.missed : far.missed);
-}
+    a.leg == b.leg &&
+    a.phase == b.phase &&
+    a.missed == b.missed &&
+    a.fired.length == b.fired.length &&
+    a.fired.containsAll(b.fired);
 
 /// What the live card and the Live Activity show: the title (minutes first, never clipped), the text under it,
 /// and the short minutes for the status bar chip.
@@ -442,81 +512,128 @@ class TripBg {
     if (identical(t, _current)) return;
     final was = _current;
     _current = t;
+    final previous = _saving;
     if (t != null) {
-      pending = _begin(t);
+      final city = _city();
+      final save = _after(previous, () => _save(t, city));
+      _saving = save.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+      pending = _begin(t, save);
     } else if (was != null) {
-      pending = _end();
+      final clear = _after(previous, () => endSavedTrip(was.id));
+      _saving = clear.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+      pending = clear.then((_) async {
+        if (_current == null) await _ops?.ended();
+      });
     }
   }
 
-  static Future<void> _begin(ActiveTrip t) async {
+  static Future<T> _after<T>(
+    Future<void>? previous,
+    Future<T> Function() action,
+  ) async {
+    try {
+      await previous;
+    } catch (_) {
+      // A failed start must still allow cleanup or a new trip.
+    }
+    return action();
+  }
+
+  static Future<void> _begin(ActiveTrip t, Future<bool?> save) async {
     final ops = _ops;
-    if (ops == null) return;
-    final save = _save(t);
-    _saving = save;
     final fresh = await save;
-    if (_current != t) return;
+    if (ops == null || _current != t) return;
+    if (fresh == null) {
+      stopTripFocus();
+      return;
+    }
     if (fresh) {
       await ops.askPermissions();
       if (_current != t) return;
       final lines = {for (final s in t.steps) if (s.kind == StepKind.bus && s.line != null) s.line!};
-      unawaited(ops.prefetch(lines, _city()).catchError((_) {})); // best effort: the timetables if the network drops later
+      unawaited(ops.prefetch(lines, _city()).catchError((_) {}));
     }
     await ops.ensureRunning();
   }
 
-  // true: a new trip was saved (not the saved one again, from the card).
-  static Future<bool> _save(ActiveTrip t) async {
-    final p = await SharedPreferences.getInstance();
-    await p.reload();
-    if (loadTrip(p)?.id == t.id) return false;
-    final exits = cachedMetroExits ?? await loadMetroExits();
-    if (_current != t) return false;
-    await saveTrip(p, SavedTrip.of(t, city: _city(), exits: exits));
-    return true;
+  static Future<bool?> _save(ActiveTrip t, String city) async {
+    final exits = t.restored
+        ? null
+        : cachedMetroExits ?? await loadMetroExits();
+    final saved = await editSavedTrip((current) {
+      if (current?.id == t.id || t.restored) return current;
+      return SavedTrip.of(t, city: city, exits: exits);
+    });
+    if (saved?.id != t.id) return null;
+    _apply(t, saved!);
+    return !t.restored;
   }
 
-  static Future<void> _end() async {
-    try {
-      await _saving;
-    } catch (_) {
-      // The start reports the save failure. Cleanup must still clear any older trip.
-    }
-    final p = await SharedPreferences.getInstance();
-    if (_current != null) return;
-    await clearTrip(p);
-    await _ops?.ended();
-  }
-
-  /// The app's run and the saved one merged, into both; the service ended the trip (the card's «Σταμάτα», the
-  /// arrival): trip focus mode ends too.
-  static Future<void> sync(ActiveTrip trip, {bool nudge = false}) async {
-    if (!trip.background) return;
-    await _saving;
-    final p = await SharedPreferences.getInstance();
-    await p.reload();
-    if (_current != trip) return;
-    final saved = loadTrip(p);
-    if (saved == null || saved.id != trip.id) {
-      if (identical(activeTrip.value, trip)) stopTripFocus();
-      return;
-    }
-    final run = mergeRun(saved.run, trip.run);
-    // The whole run, not only the stage: a missed bus or a moment either side gave counts too.
-    if (!_sameRun(run, trip.run)) trip.run = run;
-    // The newer train reading wins: the service's into the app, the app's out.
-    if (saved.liveAt > trip.liveAt) trip.retime(saved.steps, saved.liveAt);
-    final stepsOut = trip.liveAt > saved.liveAt;
-    final alertsOut = trip.alertsChangedAt > saved.alertsChangedAt;
-    if (saved.alertsChangedAt > trip.alertsChangedAt) {
+  static void _apply(ActiveTrip trip, SavedTrip saved) {
+    // Older async completions cannot move the foreground back either.
+    if (saved.revision < trip.revision) return;
+    trip.revision = saved.revision;
+    trip.run = saved.run;
+    if (trip.liveAt != saved.liveAt) trip.retime(saved.steps, saved.liveAt);
+    if (saved.alertsChangedAt >= trip.alertsChangedAt) {
       trip.alightMuted = saved.alightMuted;
       trip.alertsChangedAt = saved.alertsChangedAt;
     }
-    if (!_sameRun(run, saved.run) || stepsOut || alertsOut || nudge) {
-      await saveTrip(p, saved.copyWith(run: run, steps: stepsOut ? trip.steps : null, liveAt: stepsOut ? trip.liveAt : null,
-        alightMuted: alertsOut ? trip.alightMuted : null, alertsChangedAt: alertsOut ? trip.alertsChangedAt : null));
+  }
+
+  /// Pulls the current snapshot, or commits a proposal against the revision the
+  /// caller used to compute it. Manual stage choices can also correct backwards.
+  /// Only the writer that records a moment gets to deliver it.
+  static Future<Set<String>> sync(
+    ActiveTrip trip, {
+    bool nudge = false,
+    int? revision,
+    TripRun? run,
+    List<RouteStep>? steps,
+    int? liveAt,
+    bool manual = false,
+  }) async {
+    if (!trip.background) {
+      return trip.applyLocal(run, steps, liveAt, revision: revision);
     }
+    final mute = trip.alightMuted;
+    final muteAt = trip.alertsChangedAt;
+    await _saving;
+    if (_current != trip) return {};
+    var fired = <String>{};
+    final saved = await editSavedTrip((current) {
+      if (current == null || current.id != trip.id || _current != trip) {
+        return current;
+      }
+      final currentObservation = revision == current.revision;
+      final nextRun = run == null || (!manual && !currentObservation)
+          ? current.run
+          : manual
+          ? run.copyWith(fired: {...current.run.fired, ...run.fired})
+          : run;
+      final runChanged = !_sameRun(nextRun, current.run);
+      final timingChanged =
+          currentObservation && steps != null && liveAt! > current.liveAt;
+      final muteChanged = muteAt > current.alertsChangedAt;
+      if (!runChanged && !timingChanged && !muteChanged) return current;
+      if (!manual) fired = nextRun.fired.difference(current.run.fired);
+      return current.copyWith(
+        run: nextRun,
+        steps: timingChanged ? steps : null,
+        liveAt: timingChanged ? liveAt : null,
+        alightMuted: muteChanged ? mute : null,
+        alertsChangedAt: muteChanged ? muteAt : null,
+        resetTracking: manual && runChanged,
+      );
+    });
+    if (_current != trip) return {};
+    if (saved == null || saved.id != trip.id) {
+      if (identical(activeTrip.value, trip)) stopTripFocus();
+      return {};
+    }
+    _apply(trip, saved);
     if (nudge) await _ops?.nudge();
+    return fired;
   }
 
   /// The app is in front again: the trip the service ended (its card's «Σταμάτα», the arrival) leaves trip focus
@@ -524,7 +641,10 @@ class TripBg {
   static Future<void> resumed() async {
     if (_ops == null) return;
     final t = activeTrip.value;
-    if (t != null) return sync(t);
+    if (t != null) {
+      await sync(t);
+      return;
+    }
     await open();
   }
 
@@ -532,20 +652,17 @@ class TripBg {
   /// false when there is none (or it is not that one).
   static Future<bool> open([String? payload]) async {
     if (payload != null && !payload.startsWith(tripPayloadPrefix)) return false;
-    final p = await SharedPreferences.getInstance();
-    await p.reload();
-    final saved = loadTrip(p);
+    final saved = await readSavedTrip();
     if (saved == null || (payload != null && payload != saved.payload)) return false;
     if (tripLeftOver(saved, DateTime.now().millisecondsSinceEpoch ~/ 1000)) {
-      await clearTrip(p);
-      await _ops?.ended();
+      if (await commitTripTick(saved, null)) await _ops?.ended();
       return false;
     }
     // An alert tap may have opened a bus or a stop while the app was resuming.
     if (payload == null && mapSel.value != null) return false;
     final now = activeTrip.value;
     if (now != null && now.id == saved.id) {
-      now.run = mergeRun(now.run, saved.run);
+      _apply(now, saved);
       startTripFocus(now); // the map, in front of any page
       return true;
     }

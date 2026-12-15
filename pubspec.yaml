@@ -12,6 +12,7 @@ dependencies:
   android_alarm_manager_plus: ^5.1.2
   flutter:
     sdk: flutter
+  ffi: ^2.2.0
   flutter_foreground_task: ^11.0.3
   flutter_local_notifications: ^22.3.3
   geolocator: ^14.1.2

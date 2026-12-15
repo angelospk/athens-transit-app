@@ -1,10 +1,13 @@
 // #60, background trip mode: the saved trip and its round trip, the card's text for every stage (minutes first,
 // where the bus goes, long names under the title), the moments' text, the next bus live or from the stored
 // timetable (a missed bus offline too), and the app's side: start, sync with «Επόμενο», the card's tap, stop.
+import 'dart:async';
 import 'dart:convert';
+import 'dart:isolate';
 import 'dart:io';
 
 import 'package:athens_transit/background/trip_bg.dart';
+import 'package:athens_transit/background/trip_lock.dart';
 import 'package:athens_transit/core/geo.dart';
 import 'package:athens_transit/core/metro_exits.dart';
 import 'package:athens_transit/core/models.dart';
@@ -175,24 +178,6 @@ void main() {
     });
   });
 
-  group('mergeRun', () {
-    test('the run further on wins, with the moments of both', () {
-      const app = TripRun(leg: 1, phase: TripPhase.ride, fired: {'0:leaveNow'});
-      const svc = TripRun(leg: 1, phase: TripPhase.wait, fired: {'1:busComing'});
-      final m = mergeRun(svc, app);
-      expect((m.leg, m.phase), (1, TripPhase.ride));
-      expect(m.fired, {'0:leaveNow', '1:busComing'});
-      expect(mergeRun(app, svc).phase, TripPhase.ride); // either order
-      const done = TripRun(leg: 6, phase: TripPhase.arrived);
-      expect(mergeRun(app, done).phase, TripPhase.arrived);
-    });
-
-    test('at the same place, a missed bus stays missed', () {
-      final m = mergeRun(const TripRun(leg: 1, phase: TripPhase.wait), const TripRun(leg: 1, phase: TripPhase.wait, missed: true));
-      expect(m.missed, isTrue);
-    });
-  });
-
   group('the card', () {
     TripCardText card(TripRun r, int now, {int? bus, SavedTrip? trip}) =>
         tripCardText(l, trip ?? _trip(), r, TripTick(now: now, busEtaS: bus));
@@ -355,8 +340,8 @@ void main() {
       expect(first.moments, [TripMoment.busComing]);
       r = first.run;
       expect(tripStep(t.plan, r, const TripTick(now: 1340, busEtaS: 80)).moments, isEmpty);
-      // The app already gave it (its run, merged): the service gives it no more.
-      final svc = mergeRun(const TripRun(leg: 1, phase: TripPhase.wait), r);
+      // The service reads the run containing the already delivered moment.
+      final svc = TripRun.fromJson(r.toJson());
       expect(tripStep(t.plan, svc, const TripTick(now: 1350, busEtaS: 70)).moments, isEmpty);
     });
   });
@@ -440,23 +425,56 @@ void main() {
     });
   });
 
+  test('two isolates cannot enter the trip write lock together', () async {
+    final dir = Directory.systemTemp.createTempSync();
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final path = '${dir.path}/trip.lock';
+    final messages = ReceivePort();
+    addTearDown(messages.close);
+    final events = StreamIterator<Object?>(messages);
+    final release = Completer<void>();
+    final first = TripLock(path).run(() => release.future);
+    final worker = await Isolate.spawn((args) async {
+      final (path, send) = args;
+      send.send('trying');
+      await TripLock(path).run(() async => send.send('entered'));
+    }, (path, messages.sendPort));
+    addTearDown(worker.kill);
+    expect(await events.moveNext(), isTrue);
+    expect(events.current, 'trying');
+    final entry = events.moveNext();
+    try {
+      await expectLater(entry.timeout(const Duration(milliseconds: 75)), throwsA(isA<TimeoutException>()));
+    } finally {
+      release.complete();
+    }
+    await first;
+    expect(await entry, isTrue);
+    expect(events.current, 'entered');
+  });
+
   group('the app side (TripBg)', () {
     late _Ops ops;
+    late Directory lockDir;
 
     setUp(() {
       SharedPreferences.setMockInitialValues({});
+      lockDir = Directory.systemTemp.createTempSync();
+      setTripLockForTest("${lockDir.path}/trip.lock");
       setMetroExitsForTest(MetroExits.empty);
       ops = _Ops();
       TripBg.attach(ops, city: () => 'athens');
     });
 
     tearDown(() {
-      stopTripFocus();
       TripBg.detach();
+      stopTripFocus();
+      setTripLockForTest(null);
+      lockDir.deleteSync(recursive: true);
       setMetroExitsForTest(null);
     });
 
-    Future<SharedPreferences> prefs() => SharedPreferences.getInstance();
+    Future<void> put(SavedTrip saved) => editSavedTrip((_) => saved);
 
     test('turning off the lock screen keeps the trip in the app, even on resume', () async {
       final trip = ActiveTrip(from: _from, to: _to, steps: _steps, background: false);
@@ -465,7 +483,7 @@ void main() {
       await TripBg.sync(trip, nudge: true);
       expect(activeTrip.value, same(trip));
       expect(ops.calls, isEmpty);
-      expect(loadTrip(await prefs()), isNull);
+        expect((await readSavedTrip()), isNull);
     });
 
     test('a failed save cannot prevent stopping the background service', () async {
@@ -481,7 +499,7 @@ void main() {
       startTripFocus(ActiveTrip(from: _from, to: _to, steps: _steps));
       stopTripFocus();
       await TripBg.pending;
-      expect(loadTrip(await prefs()), isNull);
+        expect((await readSavedTrip()), isNull);
       expect(ops.calls, ['ended']);
     });
 
@@ -489,7 +507,7 @@ void main() {
       final trip = ActiveTrip(from: _from, to: _to, steps: _steps, nowS: 1000);
       startTripFocus(trip);
       await TripBg.pending;
-      final saved = loadTrip(await prefs())!;
+      final saved = (await readSavedTrip())!;
       expect((saved.id, saved.city, saved.startS, saved.steps.length), (trip.id, 'athens', 1000, 7));
       expect(saved.run.phase, TripPhase.walk);
       expect(ops.calls, ['ask', 'prefetch', 'ensure']);
@@ -500,10 +518,8 @@ void main() {
       final trip = ActiveTrip(from: _from, to: _to, steps: _steps, nowS: 1000);
       startTripFocus(trip);
       await TripBg.pending;
-      final p = await prefs();
-      await saveTrip(
-        p,
-        loadTrip(p)!.copyWith(
+      await put(
+        (await readSavedTrip())!.copyWith(
           run: const TripRun(leg: 1, phase: TripPhase.wait, fired: {'0:leaveNow'}),
         ),
       );
@@ -511,9 +527,8 @@ void main() {
       expect((trip.run.leg, trip.run.phase), (1, TripPhase.wait));
       expect(trip.run.fired, {'0:leaveNow'});
       expect(trip.currentLegIndex.value, 1);
-      trip.run = tripAdvance(trip.plan, trip.run); // on the bus
-      await TripBg.sync(trip, nudge: true);
-      expect(loadTrip(p)!.run.phase, TripPhase.ride);
+      await trip.setRunManually(tripAdvance(trip.plan, trip.run)); // on the bus
+      expect((await readSavedTrip())!.run.phase, TripPhase.ride);
       expect(ops.calls.last, 'nudge');
     });
 
@@ -521,17 +536,18 @@ void main() {
       final trip = ActiveTrip(from: _from, to: _to, steps: _steps, nowS: 1000);
       startTripFocus(trip);
       await TripBg.pending;
-      final p = await prefs();
-      await saveTrip(
-        p,
-        loadTrip(p)!.copyWith(alightMuted: true, alertsChangedAt: 10),
+      await put(
+        (await readSavedTrip())!.copyWith(
+          alightMuted: true,
+          alertsChangedAt: 10,
+        ),
       );
       await TripBg.sync(trip);
       expect((trip.alightMuted, trip.alertsChangedAt), (true, 10));
       trip.alightMuted = false;
       trip.alertsChangedAt = 20;
       await TripBg.sync(trip, nudge: true);
-      final saved = loadTrip(p)!;
+      final saved = (await readSavedTrip())!;
       expect((saved.alightMuted, saved.alertsChangedAt), (false, 20));
       expect(ops.calls.last, 'nudge');
     });
@@ -540,15 +556,18 @@ void main() {
       final trip = ActiveTrip(from: _from, to: _to, steps: _steps, nowS: 1000);
       startTripFocus(trip);
       await TripBg.pending;
-      final p = await prefs();
       final late = [..._steps]..[1] = _steps[1].live(late: 480, cancelled: false);
-      await saveTrip(p, loadTrip(p)!.copyWith(steps: late, liveAt: 2000));
+      await put((await readSavedTrip())!.copyWith(steps: late, liveAt: 2000));
       await TripBg.sync(trip);
       expect((trip.steps[1].late, trip.liveAt), (480, 2000));
       expect(trip.plan.legs[1].departAt, stepItinerary(late, from: _from, to: _to, startS: 1000).legs[1].departAt);
-      trip.retime([..._steps]..[1] = _steps[1].live(late: 0, cancelled: true), 2030);
-      await TripBg.sync(trip);
-      final saved = loadTrip(p)!;
+      await TripBg.sync(
+        trip,
+        revision: trip.revision,
+        steps: [..._steps]..[1] = _steps[1].live(late: 0, cancelled: true),
+        liveAt: 2030,
+      );
+      final saved = (await readSavedTrip())!;
       expect((saved.steps[1].late, saved.steps[1].cancelled, saved.liveAt), (0, true, 2030));
     });
 
@@ -556,11 +575,85 @@ void main() {
       final trip = ActiveTrip(from: _from, to: _to, steps: _steps, nowS: 1000)..run = const TripRun(leg: 1, phase: TripPhase.wait);
       startTripFocus(trip);
       await TripBg.pending;
-      final p = await prefs();
-      await saveTrip(p, loadTrip(p)!.copyWith(run: const TripRun(leg: 1, phase: TripPhase.wait, missed: true, fired: {'1:missed'})));
+        await put(
+          (await readSavedTrip())!.copyWith(
+            run: const TripRun(
+              leg: 1,
+              phase: TripPhase.wait,
+              missed: true,
+              fired: {'1:missed'},
+            ),
+          ),
+        );
       await TripBg.sync(trip);
       expect(trip.run.missed, isTrue);
       expect(trip.run.fired, {'1:missed'});
+    });
+
+    for (final (label, kind, initial, alight) in [
+      ('154', StepKind.bus, const TripRun(leg: 0, phase: TripPhase.walk), 'ΕΛΛΗΝΙΚΟ'),
+      ('M2', StepKind.metro, const TripRun(leg: 1, phase: TripPhase.wait), 'ΣΥΝΤΑΓΜΑ'),
+    ]) {
+      test('$label boards before departure without GPS and rejects in-flight ticks after correction', () async {
+        const now = 1000;
+        final steps = [
+          _steps[0],
+          RouteStep(kind: kind, line: label, from: 'ΑΦΕΤΗΡΙΑ', to: alight, toAt: north(1000), min: 10, wait: 17),
+          _steps.last,
+        ];
+        final trip = ActiveTrip(from: _from, to: _to, steps: steps, nowS: now)..run = initial;
+        startTripFocus(trip);
+        await TripBg.pending;
+        final observed = (await readSavedTrip())!;
+        expect(observed.plan.legs[1].departAt, greaterThan(now));
+        final release = Completer<void>();
+        final stale = release.future.then((_) => commitTripTick(observed, observed.copyWith(
+          run: const TripRun(leg: 2, phase: TripPhase.walk, fired: {'1:getOffNow'}),
+          liveAt: now,
+        )));
+        await trip.setRunManually(tripBoard(trip.plan, trip.run)!);
+        release.complete();
+        expect(await stale, isFalse);
+        final boarded = (await readSavedTrip())!;
+        final reopened = boarded.toActive();
+        expect((reopened.run.leg, reopened.run.phase, reopened.activeStep?.to), (1, TripPhase.ride, alight));
+        expect(tripStep(reopened.plan, reopened.run, const TripTick(now: now)).run.phase, TripPhase.ride);
+        expect(boarded.run.fired, isEmpty);
+        expect(tripBoard(reopened.plan, const TripRun(leg: 2, phase: TripPhase.walk)), isNull);
+
+        await trip.setRunManually(initial);
+        expect(await commitTripTick(boarded, boarded.copyWith(run: reopened.run, liveAt: now)), isFalse);
+        expect((trip.run.leg, trip.run.phase), (initial.leg, initial.phase));
+        expect((await readSavedTrip())!.run.phase, initial.phase);
+      });
+    }
+
+    test('an old arrival and stop cannot change a newly started trip', () async {
+      final first = ActiveTrip(from: _from, to: _to, steps: _steps);
+      startTripFocus(first);
+      await TripBg.pending;
+      final observed = (await readSavedTrip())!;
+      stopTripFocus();
+      final next = ActiveTrip(from: _from, to: _to, steps: _steps);
+      startTripFocus(next);
+      await TripBg.pending;
+      expect(await commitTripTick(observed, observed.copyWith(run: const TripRun(leg: 6, phase: TripPhase.arrived))), isFalse);
+      expect(await endSavedTrip(first.id), isFalse);
+      expect((await readSavedTrip())?.id, next.id);
+    });
+
+    test('one concurrent tick wins and owns the fired moment and train reading', () async {
+      final trip = ActiveTrip(from: _from, to: _to, steps: _steps, nowS: 1000);
+      startTripFocus(trip);
+      await TripBg.pending;
+      final start = (await readSavedTrip())!;
+      const run = TripRun(leg: 0, phase: TripPhase.walk, fired: {'0:leaveNow'});
+      final first = commitTripTick(start, start.copyWith(run: run, liveAt: 1000));
+      final second = TripBg.sync(trip, revision: start.revision, run: run, steps: _steps, liveAt: 1000);
+      expect(await first, isTrue);
+      expect(await second, isEmpty);
+      expect((trip.liveAt, trip.revision), (1000, start.revision + 1));
+      expect(trip.run.fired, run.fired);
     });
 
     test('«Σταμάτα» clears the trip and lets the service stop', () async {
@@ -568,7 +661,7 @@ void main() {
       await TripBg.pending;
       stopTripFocus();
       await TripBg.pending;
-      expect(loadTrip(await prefs()), isNull);
+      expect((await readSavedTrip()), isNull);
       expect(ops.calls.last, 'ended');
     });
 
@@ -576,7 +669,7 @@ void main() {
       final trip = ActiveTrip(from: _from, to: _to, steps: _steps, nowS: 1000);
       startTripFocus(trip);
       await TripBg.pending;
-      await clearTrip(await prefs());
+      await editSavedTrip((_) => null);
       await TripBg.sync(trip);
       expect(activeTrip.value, isNull);
     });
@@ -584,7 +677,7 @@ void main() {
     testWidgets('resume keeps a bus selected by a notification ahead of a saved trip', (t) async {
       await t.pumpWidget(MaterialApp(navigatorKey: navKey, home: const SizedBox()));
       final trip = ActiveTrip(from: _from, to: _to, steps: _steps);
-      await saveTrip(await prefs(), SavedTrip.of(trip, city: 'athens'));
+        await put(SavedTrip.of(trip, city: 'athens'));
       const bus = BusSel('040', 'b1');
       showOnMap(bus);
       addTearDown(() => mapSel.value = null);
@@ -597,16 +690,15 @@ void main() {
       final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
       final trip = ActiveTrip(from: _from, to: _to, steps: _steps, nowS: now);
       final saved = SavedTrip.of(trip, city: 'athens');
-      await saveTrip(await prefs(), saved);
-      var accepted = false;
-      final open = TripBg.open(saved.payload).then((value) => accepted = value);
-      await t.idle();
-      expect(accepted, isTrue, reason: 'main awaits notification handling before runApp');
-      await open;
+      await put(saved);
+        expect(await TripBg.open(saved.payload), isTrue,
+          reason: 'main awaits notification handling before runApp');
       await t.pumpWidget(MaterialApp(navigatorKey: navKey, home: const SizedBox()));
+      await t.pump();
       await t.pump();
       expect(activeTrip.value?.id, saved.id);
       expect(activeTrip.value?.background, isTrue);
+      await TripBg.pending;
     });
 
     testWidgets('a tap on the card opens trip focus mode on the saved trip, where it is', (t) async {
@@ -621,7 +713,7 @@ void main() {
         startS: now - 600,
         run: const TripRun(leg: 2, phase: TripPhase.walk),
       );
-      await saveTrip(await prefs(), saved);
+        await put(saved);
       expect(await TripBg.open('trip:other'), isFalse);
       expect(await TripBg.open('{"line":"040"}'), isFalse); // a bus card's payload
       expect(await TripBg.open('trip:tap'), isTrue);
@@ -629,13 +721,12 @@ void main() {
       final a = activeTrip.value!;
       expect((a.id, a.run.leg, a.plan.departAt), ('tap', 2, now - 600));
       expect(ops.calls, ['ensure']); // the same trip: not saved or asked again
-      expect(loadTrip(await prefs())!.run.leg, 2);
+        expect((await readSavedTrip())!.run.leg, 2);
     });
 
     testWidgets('a trip left over from a killed app is dropped, not opened', (t) async {
       await t.pumpWidget(MaterialApp(navigatorKey: navKey, home: const SizedBox()));
-      await saveTrip(
-        await prefs(),
+      await put(
         SavedTrip(
           id: 'old',
           city: 'athens',
@@ -648,7 +739,7 @@ void main() {
       );
       expect(await TripBg.open(), isFalse);
       expect(activeTrip.value, isNull);
-      expect(loadTrip(await prefs()), isNull);
+      expect((await readSavedTrip()), isNull);
     });
 
     testWidgets('«Επόμενο» in trip focus mode saves the run and asks the card to follow', (t) async {
@@ -695,7 +786,7 @@ void main() {
         await t.tap(find.byKey(const ValueKey('tripAdvanceBtn')));
       await t.pump();
       await t.pump();
-      expect(loadTrip(await prefs())!.run.leg, 1);
+        expect((await readSavedTrip())!.run.leg, 1);
       expect(ops.calls, contains('nudge'));
       await t.pumpWidget(const SizedBox()); // the overlay's timer goes
     });

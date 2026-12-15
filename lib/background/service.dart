@@ -267,9 +267,7 @@ class AlertService {
         stopTripFocus(); // TripBg ends the background trip, its card, and syncs
         await TripBg.pending;
       } else {
-        await p.reload();
-        if (loadTrip(p)?.ruleId == id) {
-          await clearTrip(p);
+        if (await endSavedTrip(id.substring(tripPayloadPrefix.length))) {
           await LiveCard.end();
         }
         await sync(store);
@@ -794,11 +792,13 @@ class RuleTask extends TaskHandler {
       final all = rules.where((r) => r.activeAt(now) && !stopped.contains(r.id) && serviceWatches(r, ios: Platform.isIOS)).toList();
       // #60: the trip followed in the background; «Σταμάτα» on its card ends it, and so does a trip left over
       // from an app that was killed long ago.
-      var trip = loadTrip(p);
+      var trip = await readSavedTrip();
       if (trip != null && (ended.contains(trip.ruleId) || tripLeftOver(trip, nowS))) {
-        await clearTrip(p);
-        trip = null;
-        if (Platform.isIOS) await LiveCard.end();
+        final cleared = ended.contains(trip.ruleId)
+            ? await endSavedTrip(trip.id)
+            : await commitTripTick(trip, null);
+        trip = await readSavedTrip();
+        if (cleared && trip == null && Platform.isIOS) await LiveCard.end();
       }
       if (all.isEmpty && trip == null) {
         await _shown(null);
@@ -887,7 +887,7 @@ class RuleTask extends TaskHandler {
         await p.setString(_watcherKey, watcherJson);
       }
       // A followed trip's card wins over an alert's (one card, the service's notification).
-      if (trip != null && await _tripTick(p, trip, nowS)) return;
+      if (trip != null && await _tripTick(trip, nowS)) return;
       if (all.isEmpty) {
         await _shown(null);
         await FlutterForegroundTask.stopService(); // the trip ended, and no alert runs
@@ -907,10 +907,11 @@ class RuleTask extends TaskHandler {
 
   // #60: one tick of the trip followed in the background. The phone's fix, whether it rides the bus of this
   // leg (BoardWatch, as for «Πες μου πότε να κατέβω»), the next bus at the stop (live, else the stored timetable)
-  // and the stops left; then the stage moves on (tripStep), merged with what the app did meanwhile, the moments
+  // and the stops left; then the stage moves on (tripStep) if its snapshot is still current, the moments
   // vibrate once each, and the card shows the stage now. false: the trip is over (stopped, or arrived a while ago).
-  Future<bool> _tripTick(SharedPreferences p, SavedTrip trip, int nowS) async {
+  Future<bool> _tripTick(SavedTrip trip, int nowS) async {
     if (_ended) return false;
+    final base = trip;
     final run = trip.run;
     // The Προαστιακός train the trip waits for or walks to, as the live board has it now (late, cancelled).
     if (run.phase != TripPhase.arrived) {
@@ -922,12 +923,17 @@ class RuleTask extends TaskHandler {
     if (run.phase == TripPhase.arrived) {
       final at = trip.arrivedAt ?? nowS;
       if (nowS - at >= arrivedHoldS) {
-        await clearTrip(p);
+        if (!await commitTripTick(base, null)) {
+          return await readSavedTrip() != null;
+        }
         if (Platform.isIOS) await LiveCard.end();
         return false;
       }
-      if (trip.arrivedAt == null) await saveTrip(p, trip.copyWith(arrivedAt: at));
-      await _showTrip(trip, run, TripTick(now: nowS));
+      final next = trip.arrivedAt == null ? trip.copyWith(arrivedAt: at) : trip;
+      if (!await commitTripTick(base, next)) {
+        return await readSavedTrip() != null;
+      }
+      await _showTrip(next, run, TripTick(now: nowS));
       return true;
     }
     final s = trip.steps[run.leg], leg = trip.plan.legs[run.leg];
@@ -968,23 +974,31 @@ class RuleTask extends TaskHandler {
     }
     final tick = TripTick(now: nowS, me: me, onLine: onLine, busEtaS: eta, stopsLeft: left, cancelled: cancelledSteps(trip.steps));
     final r = tripStep(trip.plan, run, tick);
-    // The app may have moved it on, or stopped it, while this tick waited on the network.
-    await p.reload();
-    final latest = loadTrip(p);
-    if (latest == null || latest.id != trip.id) return false;
-    // The app read the train meanwhile: this tick went by older times; the next one goes by the app's.
-    if (latest.liveAt > trip.liveAt) return true;
-    final merged = mergeRun(latest.run, r.run);
-    var next = latest.copyWith(run: merged, bus: bus);
-    if (trip.liveAt > latest.liveAt) next = next.copyWith(steps: trip.steps, liveAt: trip.liveAt);
-    if (merged.phase == TripPhase.arrived && next.arrivedAt == null) next = next.copyWith(arrivedAt: nowS);
-    await saveTrip(p, next);
-    // Each moment once: not one the app already gave (it vibrates itself while in front).
-    for (final k in r.run.fired.difference(latest.run.fired)) {
+    var next = trip;
+    if (!identical(r.run, run) || bus != trip.bus) {
+      next = trip.copyWith(run: r.run, bus: bus);
+    }
+    if (r.run.phase == TripPhase.arrived && next.arrivedAt == null) {
+      next = next.copyWith(arrivedAt: nowS);
+    }
+    // GPS and network I/O run outside the store lock. Discard the whole
+    // observation if the app changed any input while it was in flight.
+    if (!await commitTripTick(base, next)) return await readSavedTrip() != null;
+    for (final k in r.run.fired.difference(run.fired)) {
       final m = TripMoment.values.asNameMap()[k.substring(k.indexOf(':') + 1)];
-      if (m == null || !tripMomentAudible(m, k, merged, alightMuted: next.alightMuted)) continue;
+      if (m == null ||
+          !tripMomentAudible(m, k, r.run, alightMuted: next.alightMuted)) {
+        continue;
+      }
       final sourceLeg = int.tryParse(k.substring(0, k.indexOf(':')));
-      final t = tripMomentText(l10n, next, m, merged, tick, sourceLeg: sourceLeg);
+      final t = tripMomentText(
+        l10n,
+        next,
+        m,
+        r.run,
+        tick,
+        sourceLeg: sourceLeg,
+      );
       await _notes.show(
         id: 'trip|${trip.id}|$k'.hashCode & 0x7fffffff,
         title: t.title,
@@ -993,8 +1007,19 @@ class RuleTask extends TaskHandler {
         payload: next.payload,
       );
     }
-    // The card as the trip is now: the app may have moved it on to another step while this tick waited.
-    await _showTrip(next, merged, TripTick(now: nowS, me: me, onLine: onLine, busEtaS: eta, stopsLeft: left, cancelled: cancelledSteps(next.steps)));
+    // Show the stage committed by this tick.
+    await _showTrip(
+      next,
+      r.run,
+      TripTick(
+        now: nowS,
+        me: me,
+        onLine: onLine,
+        busEtaS: eta,
+        stopsLeft: left,
+        cancelled: cancelledSteps(next.steps),
+      ),
+    );
     return true;
   }
 

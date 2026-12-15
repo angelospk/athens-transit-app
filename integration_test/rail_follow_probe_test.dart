@@ -7,7 +7,6 @@ import 'package:athens_transit/ui/plan_rows.dart' show planClock;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'harness.dart';
 import 'rail_plan.dart';
@@ -54,9 +53,7 @@ void main() {
       final shown = screenText();
       await idle(t, const Duration(seconds: 2));
       await TripBg.pending;
-      final p = await SharedPreferences.getInstance();
-      await p.reload();
-      final s = loadTrip(p)!;
+      final s = (await readSavedTrip())!;
       final a = activeTrip.value!;
       final restored = s.toActive();
       final idx = a.steps.indexWhere((step) => step.suburban);
@@ -77,7 +74,7 @@ void main() {
       await t.tap(find.byKey(const ValueKey('tripStopBtn')));
       await waitFor(t, find.text('Κοντά σου'));
       await TripBg.pending;
-      expect(loadTrip(p), isNull);
+      expect(await readSavedTrip(), isNull);
       debugPrint('TRACE cleared ${ops.calls}');
       expect(net.missing, isEmpty);
       expect(shown, contains(arrival));

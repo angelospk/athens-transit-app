@@ -142,6 +142,17 @@ TripRun tripAdvance(Itinerary it, TripRun r) => switch (r.phase) {
       _ => _next(it, r, (_) {}),
     };
 
+/// The rider confirms boarding while waiting or walking directly to that ride.
+TripRun? tripBoard(Itinerary it, TripRun run) {
+  final leg = switch (run.phase) {
+    TripPhase.wait => run.leg,
+    TripPhase.walk => run.leg + 1,
+    _ => it.legs.length,
+  };
+  if (leg >= it.legs.length || it.legs[leg].kind != 'ride') return null;
+  return run.copyWith(leg: leg, phase: TripPhase.ride, missed: false);
+}
+
 // The stage after this leg. Leaving a ride with another ride still ahead is a transfer.
 TripRun _next(Itinerary it, TripRun r, void Function(TripMoment) fire) {
   final wasRide = it.legs[r.leg].kind == 'ride';

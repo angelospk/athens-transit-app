@@ -4,7 +4,6 @@ import 'package:athens_transit/ui/plan_rows.dart' show planClock;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'harness.dart';
 import 'rail_plan.dart';
@@ -39,9 +38,7 @@ void main() {
       expect(find.textContaining(planClock(n + 780)), findsNothing);
       await idle(t, const Duration(seconds: 1));
       await TripBg.pending;
-      final p = await SharedPreferences.getInstance();
-      await p.reload();
-      final s = loadTrip(p)!;
+      final s = (await readSavedTrip())!;
       final k = s.steps.indexWhere((x) => x.suburban);
       debugPrint('TRACE saved dep=${s.plan.legs[k].departAt} late=${s.steps[k].late} liveAt=${s.liveAt}');
       expect(s.plan.legs[k].departAt, n + 1140);

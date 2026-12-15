@@ -12,7 +12,6 @@ import 'package:athens_transit/ui/plan_rows.dart' show PlanRow;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'backends.dart';
 import 'harness.dart';
@@ -85,9 +84,7 @@ void main() {
       final l = lookupAppLocalizations(greek);
       Future<SavedTrip> saved() async {
         await TripBg.pending;
-        final p = await SharedPreferences.getInstance();
-        await p.reload();
-        return loadTrip(p)!;
+          return (await readSavedTrip())!;
       }
 
       TripCardText card(SavedTrip s) => tripCardText(l, s, s.run, TripTick(now: nowS()));
@@ -120,7 +117,7 @@ void main() {
       await waitFor(t, find.byKey(const ValueKey('tripFocusCard')));
       await TripBg.resumed();
       expect(ops.calls, isEmpty);
-      expect(loadTrip(await SharedPreferences.getInstance()), isNull);
+        expect(await readSavedTrip(), isNull);
       await next();
       expect(activeTrip.value!.run.phase, TripPhase.wait);
       expect(ops.calls, isEmpty);
@@ -140,17 +137,19 @@ void main() {
       await t.tap(find.byKey(const ValueKey('tripNextBtn')));
       await beat(t);
       expect(activeTrip.value!.run.leg, 0);
-      expect(find.text('Βήμα 2 από 3'), findsOneWidget);
+        await waitFor(t, find.text('Βήμα 2 από 3'));
       await t.tap(find.byKey(const ValueKey('tripPrevStep')));
-      await beat(t);
+        await t.pump();
       await t.tap(find.byKey(const ValueKey('tripNextStep')));
       await beat(t);
       expect(activeTrip.value!.run.leg, 0);
-      expect(find.text('Βήμα 2 από 3'), findsOneWidget);
+        await waitFor(t, find.text('Βήμα 2 από 3'));
       await t.tap(find.byKey(const ValueKey('tripPreviewBack')));
-      await beat(t);
+        await t.pumpAndSettle();
       await t.tap(find.byKey(const ValueKey('tripAlightAlerts')));
       await beat(t);
+        await waitFor(t, find.byKey(const ValueKey('tripAlightAlerts')));
+        await idle(t, const Duration(milliseconds: 300));
       expect((await saved()).alightMuted, isTrue);
       await t.tap(find.byKey(const ValueKey('tripAlightAlerts')));
       await beat(t);
@@ -179,10 +178,14 @@ void main() {
       expect(c.text, startsWith('προς '));
       expect(find.text('Περιμένεις το 040'), findsOneWidget, reason: screenText());
 
-      // On the bus: only where it goes, the stop to get off under it.
+        // The service saw the wait before this tap and finished computing its
+      // timetable result afterwards. It cannot replace the rider's choice.
+      final waiting = s;
       await next();
       s = await saved();
       expect((s.run.leg, s.run.phase), (1, TripPhase.ride));
+      expect(await commitTripTick(waiting, waiting.copyWith(run: waiting.run.copyWith(missed: true))), isFalse);
+      expect((await saved()).run.phase, TripPhase.ride);
       c = card(s);
       expect(c.title, contains('Στο 040 → '));
       expect(c.text, startsWith('Κατεβαίνεις '));
@@ -206,8 +209,7 @@ void main() {
       await t.tap(find.byKey(const ValueKey('tripStopBtn')));
       await waitFor(t, find.text('Κοντά σου'));
       await TripBg.pending;
-      final p = await SharedPreferences.getInstance();
-      expect(loadTrip(p), isNull);
+        expect(await readSavedTrip(), isNull);
       expect(ops.calls.last, 'ended');
       TripBg.detach();
     });

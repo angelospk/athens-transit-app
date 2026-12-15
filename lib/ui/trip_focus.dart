@@ -144,10 +144,18 @@ int _nowS() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
 String tripLinkText(AppLocalizations l, List<RouteStep> steps, ({int leg, String line, int lateMin}) link) =>
     '${l.tripLinkMissed(tripLine(l, link.line, steps[link.leg]))} · ${l.tripLinkWhy(link.lateMin)}';
 
-/// The background trip (background/trip_bg.dart, #60) hooks in here: it merges the run the background service
-/// moved on into [trip] and saves this one; [nudge] asks the service for a tick now (the lock-screen card at
-/// once). Null where nothing follows the trip in the background (widget tests).
-Future<void> Function(ActiveTrip trip, {bool nudge})? tripSync;
+/// The background store commits a proposed tick only against its source
+/// revision. Manual stage choices and lock-screen nudges use the same store.
+Future<Set<String>> Function(
+  ActiveTrip trip, {
+  bool nudge,
+  int? revision,
+  TripRun? run,
+  List<RouteStep>? steps,
+  int? liveAt,
+  bool manual,
+})?
+tripSync;
 
 /// The trip being followed (map_sel `activeTrip`).
 class ActiveTrip {
@@ -159,6 +167,7 @@ class ActiveTrip {
     this.planResponse,
     this.live = false,
     this.background = true,
+    this.restored = false,
     int? nowS,
     String? id}) : plan = stepItinerary(steps, from: from, to: to, startS: nowS ?? _nowS()) {
     this.id = id ?? '${plan.departAt}-${DateTime.now().microsecondsSinceEpoch}';
@@ -170,6 +179,7 @@ class ActiveTrip {
   List<RouteStep> steps; // its train's live delay moves it after «Ακολούθησε» ([retime])
   final TripDraw? draw;
   Itinerary plan; // one leg per step, also after restoring the trip
+  int revision = 0;
   int liveAt = 0; // unix s of the last live train reading in [steps]: the newer of app and service wins
 
   /// The steps as the followed train runs now, read at [at].
@@ -183,6 +193,7 @@ class ActiveTrip {
   bool alightMuted = false;
   int alertsChangedAt = 0; // latest explicit mute choice, shared with the service
   final cameraFollowing = ValueNotifier<bool>(true);
+  final bool restored;
   final bool background; // keep following on the lock screen
 
   /// The step now (an index into [steps]); on arrival it stays on the last one.
@@ -193,6 +204,32 @@ class ActiveTrip {
   set run(TripRun r) {
     _run = r;
     currentLegIndex.value = r.leg;
+  }
+
+  Set<String> applyLocal(
+    TripRun? next,
+    List<RouteStep>? steps,
+    int? liveAt, {
+    int? revision,
+  }) {
+    if (revision != null && revision != this.revision) return {};
+    if (steps != null) retime(steps, liveAt!);
+    if (next == null) return {};
+    final fired = next.fired.difference(run.fired);
+    run = next;
+    this.revision++;
+    return fired;
+  }
+
+  /// Applies an explicit stage choice, including a correction to an earlier
+  /// stage, and asks the service to update the lock-screen card.
+  Future<void> setRunManually(TripRun next) async {
+    final sync = tripSync;
+    if (sync == null || !background) {
+      applyLocal(next, null, null);
+    } else {
+      await sync(this, run: next, manual: true, nudge: true);
+    }
   }
 
   bool get arrived => _run.phase == TripPhase.arrived;
@@ -273,37 +310,88 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
     if (life == AppLifecycleState.paused || life == AppLifecycleState.hidden) return;
     _busy = true;
     try {
-      await tripSync?.call(widget.trip); // what the service did meanwhile, first
-      if (!mounted) return;
-      var me = await widget.locate();
-      if (!mounted) return;
-      _lastFix = me;
       final trip = widget.trip;
-      final now = widget.nowS();
+      await tripSync?.call(trip);
+      if (!mounted || !identical(widget.trip, trip)) return;
+      final base = trip.revision;
+      final run = trip.run;
       final s = trip.activeStep;
       if (s == null) return;
+      final now = widget.nowS();
+      var me = await widget.locate();
+      if (!mounted || !identical(widget.trip, trip) || trip.revision != base) {
+        return;
+      }
+      _lastFix = me;
       // No place to reach: GPS cannot say when it is reached, the timetable does.
       if ((s.kind == StepKind.walk ? walkTarget(s, trip.to) : s.toAt) == null) me = null;
-      final leg = trip.plan.legs[trip.run.leg];
-      // Waiting for a bus, and the phone left its stop after the bus's time: on it.
-      final onLine = trip.run.phase == TripPhase.wait &&
+      final leg = trip.plan.legs[run.leg];
+      final onLine =
+          run.phase == TripPhase.wait &&
           s.kind == StepKind.bus &&
           me != null &&
           now >= leg.departAt - 60 &&
           distM(me, leg.fromAt) > _leftStopM;
-      await _readTrain(trip, now);
-      if (!mounted) return;
-      final firedBefore = trip.run.fired;
-      final r = tripStep(trip.plan, trip.run, TripTick(now: now, me: me, onLine: onLine, cancelled: cancelledSteps(trip.steps)));
-      trip.run = r.run;
+      final api = Deps.maybeOf(context)?.api;
+      final steps = api == null
+          ? null
+          : await readTrain(
+              trip.steps,
+              run.leg,
+              run.phase == TripPhase.ride,
+              nowS: now,
+              liveAt: trip.liveAt,
+              suburban: api.suburban,
+              board: (id) => api.railDepartures(id),
+            );
+      if (!mounted || !identical(widget.trip, trip) || trip.revision != base) {
+        return;
+      }
+      final plan = steps == null
+          ? trip.plan
+          : stepItinerary(
+              steps,
+              from: trip.from,
+              to: trip.to,
+              startS: trip.plan.departAt,
+            );
+      final r = tripStep(
+        plan,
+        run,
+        TripTick(
+          now: now,
+          me: me,
+          onLine: onLine,
+          cancelled: cancelledSteps(steps ?? trip.steps),
+        ),
+      );
+      final sync = tripSync;
+      final fired = sync == null || !trip.background
+          ? trip.applyLocal(r.run, steps, now, revision: base)
+          : await sync(
+              trip,
+              revision: base,
+              run: r.run,
+              steps: steps,
+              liveAt: now,
+            );
+      if (!mounted || !identical(widget.trip, trip)) return;
       if (_browseLeg == trip.run.leg && !trip.arrived) {
         _browseLeg = null;
         trip.cameraFollowing.value = true;
       }
-      for (final key in r.run.fired.difference(firedBefore)) {
+      for (final key in fired) {
         final parts = key.split(':');
         final moment = TripMoment.values.where((m) => m.name == parts.last).firstOrNull;
-        if (moment == null || !tripMomentAudible(moment, key, r.run, alightMuted: trip.alightMuted)) continue;
+        if (moment == null ||
+            !tripMomentAudible(
+              moment,
+              key,
+              trip.run,
+              alightMuted: trip.alightMuted,
+            )) {
+          continue;
+        }
         unawaited(HapticFeedback.heavyImpact());
         if (tripAlightMoment(moment)) {
           final at = int.tryParse(parts.first);
@@ -318,8 +406,6 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
           ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(text)));
         }
       }
-      await tripSync?.call(trip); // the service's progress in, this one out
-      if (!mounted) return;
       if (trip.cameraFollowing.value && _browseLeg == null && !trip.arrived) {
         final target = me ?? (trip.activeStep == null ? null : _at(trip.activeStep!));
         if (target != null && (_cameraAt == null || _cameraLeg != trip.run.leg || distM(_cameraAt!, target) > 80)) {
@@ -334,22 +420,11 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
     }
   }
 
-  // The Προαστιακός train the trip waits for or walks to, off the live board (rail_live readTrain: every 30 s
-  // between the app and the service, also with the lock-screen card off). A failed read keeps the last one.
-  Future<void> _readTrain(ActiveTrip trip, int now) async {
-    final api = Deps.maybeOf(context)?.api;
-    if (api == null || trip.arrived) return;
-    final leg = trip.run.leg;
-    final s = await readTrain(trip.steps, leg, trip.run.phase == TripPhase.ride,
-        nowS: now, liveAt: trip.liveAt, suburban: api.suburban, board: (id) => api.railDepartures(id));
-    if (s != null && identical(widget.trip, trip) && trip.run.leg == leg) trip.retime(s, now);
-  }
-
-  void _advance() {
+  Future<void> _advance() async {
     final trip = widget.trip;
-    trip.run = tripAdvance(trip.plan, trip.run);
     unawaited(HapticFeedback.selectionClick());
-    tripSync?.call(trip, nudge: true); // the lock-screen card follows at once
+    await trip.setRunManually(tripAdvance(trip.plan, trip.run));
+    if (!mounted || !identical(widget.trip, trip)) return;
     trip.cameraFollowing.value = true;
     if (trip.activeStep case final step?) {
       if (_at(step) case final at?) widget.onFocusPoint(at);
