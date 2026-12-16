@@ -21,6 +21,7 @@ import '../core/models.dart';
 import '../core/muni.dart';
 import '../core/nearby.dart' show fold, nameMatches;
 import '../core/plan.dart';
+import '../core/train_marker.dart';
 import '../core/plan_retry.dart' show PlanTry;
 import '../core/rail.dart';
 import '../core/stats.dart';
@@ -586,6 +587,11 @@ class Api {
       if (date != null) rethrow;
       return null;
     }
+  }
+
+  Future<List<TrainMarker>> trains({required bool suburban}) async {
+    final path = suburban ? '/v1/rail/suburban/vehicles' : '/v2/vehicles/rail';
+    return TrainMarker.parse(await _get('${city.api}$path'), suburban: suburban);
   }
 
   // Metro and tram timetable at a station (backend, STASY GTFS): null until the backend serves it.

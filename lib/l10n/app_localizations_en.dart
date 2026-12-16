@@ -3718,10 +3718,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get mapTracks => 'Lines on the map';
+  String get mapTracks => 'Rail lines and trains';
 
   @override
-  String get mapTracksHint => 'Metro, tram and suburban rail';
+  String get mapTracksHint =>
+      'Metro and tram from timetables (~) · Suburban rail from GPS';
 
   @override
   String get stopArrivalsSchedule => 'Timetable';

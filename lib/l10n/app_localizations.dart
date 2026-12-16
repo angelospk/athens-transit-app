@@ -5818,13 +5818,13 @@ abstract class AppLocalizations {
   /// No description provided for @mapTracks.
   ///
   /// In el, this message translates to:
-  /// **'Γραμμές στον χάρτη'**
+  /// **'Γραμμές και συρμοί'**
   String get mapTracks;
 
   /// No description provided for @mapTracksHint.
   ///
   /// In el, this message translates to:
-  /// **'Μετρό, τραμ και Προαστιακός'**
+  /// **'Μετρό και τραμ από πρόγραμμα (~) · Προαστιακός από GPS'**
   String get mapTracksHint;
 
   /// No description provided for @stopArrivalsSchedule.

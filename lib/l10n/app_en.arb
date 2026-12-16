@@ -1117,8 +1117,8 @@
       }
     }
   },
-  "mapTracks": "Lines on the map",
-  "mapTracksHint": "Metro, tram and suburban rail",
+  "mapTracks": "Rail lines and trains",
+  "mapTracksHint": "Metro and tram from timetables (~) · Suburban rail from GPS",
   "stopArrivalsSchedule": "Timetable",
   "stopArrivalsLoading": "Loading arrivals…",
   "stopArrivalsUnknown": "No arrival data",

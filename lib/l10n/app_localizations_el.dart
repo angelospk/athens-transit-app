@@ -3715,10 +3715,11 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
-  String get mapTracks => 'Γραμμές στον χάρτη';
+  String get mapTracks => 'Γραμμές και συρμοί';
 
   @override
-  String get mapTracksHint => 'Μετρό, τραμ και Προαστιακός';
+  String get mapTracksHint =>
+      'Μετρό και τραμ από πρόγραμμα (~) · Προαστιακός από GPS';
 
   @override
   String get stopArrivalsSchedule => 'Πρόγραμμα';

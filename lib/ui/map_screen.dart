@@ -33,6 +33,7 @@ import '../core/near_home.dart';
 import '../core/nearby.dart';
 import '../core/plan.dart' show planWalkColor;
 import '../core/rail.dart';
+import '../core/train_marker.dart';
 import '../core/stopfix.dart';
 import '../core/style_loads.dart';
 import '../data/api.dart' show MuniData;
@@ -755,7 +756,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     // MapLibre iOS decodes at screen scale, Android at raw pixel size.
     // The station and stop artwork comes from staseis-map's mapIcons.ts.
     final px = (Platform.isIOS ? View.of(context).devicePixelRatio : 1.0) / 128;
-    for (final icon in ['stop', 'metro', 'tram', 'bus', 'darkbus']) {
+    for (final icon in ['stop', 'metro', 'tram', 'bus', 'darkbus', 'train', 'streetcar']) {
       final bytes = await rootBundle.load('assets/map/$icon.png');
       check();
       await m.addImage('staseis-$icon', bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes));
@@ -899,6 +900,20 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           SymbolLayerProperties(textField: ['get', 'name'], textFont: ['Noto Sans Regular'], textSize: 11, textOffset: [0, 1.2], textColor: dark ? '#C9CCD1' : '#43474E', textHaloColor: halo, textHaloWidth: 1.5),
           filter: pt, minzoom: 13, enableInteraction: false));
     }
+    await add('trains', () => m.addGeoJsonSource('trains', _empty));
+    await add('train-disc', () => m.addCircleLayer('trains', 'train-disc',
+        const CircleLayerProperties(circleRadius: 11, circleStrokeWidth: 1.5, circleStrokeColor: '#FFFFFF',
+          circleColor: ['get', 'color'], circleOpacity: ['get', 'op'], circleStrokeOpacity: ['get', 'op']),
+        minzoom: 12));
+    await add('train-icon', () => m.addSymbolLayer('trains', 'train-icon',
+        SymbolLayerProperties(
+          iconImage: ['get', 'icon'], iconSize: 24 * px, iconOpacity: ['get', 'op'],
+          iconAllowOverlap: true, iconIgnorePlacement: true,
+          textField: ['get', 'label'], textFont: ['Noto Sans Bold'], textSize: 11,
+          textAnchor: 'top', textOffset: [0, 1.2], textColor: dark ? '#FFFFFF' : '#1A1C1E',
+          textHaloColor: halo, textHaloWidth: 1.5, textOpacity: ['get', 'op'],
+          textAllowOverlap: true, textIgnorePlacement: true, iconOptional: true, textOptional: true,
+        ), minzoom: 12, enableInteraction: false));
     // Buses as on the web: filled with their line's colour (my lines) or blue, a ring outside for the live level, a
     // dark triangle ahead in travel direction, faded when the position is old, and its age beside.
     await add('vehicles', () => m.addGeoJsonSource('vehicles', _empty));
@@ -1233,6 +1248,59 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     await m.setGeoJsonSource('halos', {'type': 'FeatureCollection', 'features': r.features});
   }
 
+  final _trainFeeds = <bool, List<TrainMarker>>{};
+  final _trainPollAt = <bool, int>{};
+  final _trainLoading = <bool>{};
+  final _visibleTrains = <String, TrainMarker>{};
+
+  // Independent feeds: a failed GPS refresh must not stall timetable motion.
+  Future<void> _pollTrains(bool suburban, int now) async {
+    if (now < (_trainPollAt[suburban] ?? 0) || !_trainLoading.add(suburban)) return;
+    _trainPollAt[suburban] = now + 30;
+    try {
+      final rows = await Deps.of(context).api.trains(suburban: suburban);
+      if (mounted) _trainFeeds[suburban] = rows;
+    } catch (_) {
+      // Keep the previous snapshot only until its positions expire.
+    } finally {
+      _trainLoading.remove(suburban);
+    }
+  }
+
+  Future<void> _drawTrains(MapLibreMapController m, (bool, bool, bool) rail, bool enabled, double now) async {
+    final hadTrains = _visibleTrains.isNotEmpty;
+    _visibleTrains.clear();
+    final features = <Object>[];
+    if (enabled && (m.cameraPosition?.zoom ?? 14) >= 12) {
+      if (rail.$1 || rail.$2) unawaited(_pollTrains(false, now.floor()));
+      if (rail.$3) unawaited(_pollTrains(true, now.floor()));
+      for (final feed in _trainFeeds.values) {
+        for (final train in feed) {
+          final show = switch (train.mode) {
+            TrainMode.metro => rail.$1,
+            TrainMode.tram => rail.$2,
+            TrainMode.suburban => rail.$3,
+          };
+          if (!show) continue;
+          final p = train.position(now);
+          if (p == null) continue;
+          _visibleTrains[train.id] = train;
+          features.add({
+            'type': 'Feature', 'id': train.id,
+            'geometry': {'type': 'Point', 'coordinates': [p.$2, p.$1]},
+            'properties': {
+              'icon': train.mode == TrainMode.tram ? 'staseis-streetcar' : 'staseis-train',
+              'label': train.label, 'color': train.color, 'op': now - train.at > 90 ? .45 : 1.0,
+            },
+          });
+        }
+      }
+    }
+    if (hadTrains || features.isNotEmpty) {
+      await m.setGeoJsonSource('trains', {'type': 'FeatureCollection', 'features': features});
+    }
+  }
+
   // A draw runs on while the screen goes (a city switch rebuilds it): the map's calls and `context` then fail.
   // Only those failures are dropped; while the screen is up, an error still shows.
   Future<void> _draw({bool vehiclesOnly = false}) =>
@@ -1334,6 +1402,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     // Metro, tram and rail: Athens only, and not while a bus or a line is open (railLayers); the store keeps the choice.
     final rail = railLayers(sel, city: store.city.rail, metro: store.showMetro, tram: store.showTram, rail: store.showRail);
     final tracks = store.showTracks;
+    await _drawTrains(m, rail, tracks && trip == null && stopFix.value == null, nowS);
     if ((rail.$1, rail.$2, rail.$3, tracks) != _rail) {
       _rail = (rail.$1, rail.$2, rail.$3, tracks);
       for (final id in ['rail-track', 'rail-station', 'rail-name']) {
@@ -1477,6 +1546,14 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   void _tap(Point<double> point, LatLng at, String id, String layer, Annotation? annotation) {
     if (_fixTap(at)) return;
     if (activeTrip.value != null) return; // trip focus mode: no sheet to open anything in
+    if (_visibleTrains[id] case final train?) {
+      final age = max(0, DateTime.now().millisecondsSinceEpoch ~/ 1000 - train.at);
+      final source = train.gps ? 'GPS · ${ago(age)}' : context.l10n.eveningTimetable;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('${train.line} → ${titleCase(train.destination)} · $source')));
+      return;
+    }
     if (id.startsWith('hs|')) {
       _showSegment(id);
     } else if (id.startsWith('r|')) {

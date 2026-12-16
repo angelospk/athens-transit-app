@@ -4132,8 +4132,8 @@
       }
     }
   },
-  "mapTracks": "Γραμμές στον χάρτη",
-  "mapTracksHint": "Μετρό, τραμ και Προαστιακός",
+  "mapTracks": "Γραμμές και συρμοί",
+  "mapTracksHint": "Μετρό και τραμ από πρόγραμμα (~) · Προαστιακός από GPS",
   "stopArrivalsSchedule": "Πρόγραμμα",
   "stopArrivalsLoading": "Φόρτωση αφίξεων…",
   "stopArrivalsUnknown": "Δεν υπάρχουν στοιχεία αφίξεων",
