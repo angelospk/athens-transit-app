@@ -106,6 +106,9 @@ void main() {
         expect(q.x / k, closeTo(t.view.physicalSize.width / dpr / 2, 60));
       }
       await checkBus();
+      final visibleMap = Offset.zero & (t.getSize(find.byType(MapLibreMap)) * k.toDouble());
+      final icons = await map.controller!.queryRenderedFeaturesInRect(visibleMap, ['veh-bus'], null);
+      expect(icons.any((feature) => feature['id'] == 'v|040|44548'), isTrue);
 
       // A short upward drag with no fling returns the bus sheet to half
       // height. Check an intermediate frame here and the spring timing in

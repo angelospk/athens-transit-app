@@ -49,3 +49,4 @@ flutter:
     - assets/places_el.json
     - assets/suburban.json
     - assets/welcome/
+    - assets/map/

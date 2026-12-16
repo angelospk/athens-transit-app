@@ -12,6 +12,7 @@ import 'dart:math';
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:maplibre_gl/maplibre_gl.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -751,6 +752,14 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     _stopsShown = null; // a new style shows its stops: trip focus mode hides them again
     if (!mounted) return;
     final showTracks = Deps.of(context).store.showTracks;
+    // MapLibre iOS decodes at screen scale, Android at raw pixel size.
+    // The station and stop artwork comes from staseis-map's mapIcons.ts.
+    final px = (Platform.isIOS ? View.of(context).devicePixelRatio : 1.0) / 128;
+    for (final icon in ['stop', 'metro', 'tram', 'bus', 'darkbus']) {
+      final bytes = await rootBundle.load('assets/map/$icon.png');
+      check();
+      await m.addImage('staseis-$icon', bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes));
+    }
     await add('metro', () => m.addGeoJsonSource('metro', _empty));
     for (final tram in [false, true]) {
       final k = tram ? 'tram' : 'metro';
@@ -766,15 +775,14 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         filter: ['==', ['geometry-type'], 'LineString'], enableInteraction: false));
     await m.setLayerVisibility('rail-track', showTracks);
     await add('stops', () => m.addGeoJsonSource('stops', _empty));
-    await add('stop-dot', () => m.addCircleLayer('stops', 'stop-dot',
-        CircleLayerProperties(
-          circleRadius: ['interpolate', ['linear'], ['zoom'], 14, 2.5, 16, 5, 18, 7],
-          circleColor: dark ? '#2A2D33' : '#FFFFFF',
-          circleStrokeColor: dark ? '#A8ADB5' : '#5B5F66',
-          circleStrokeWidth: ['interpolate', ['linear'], ['zoom'], 14, 1, 16, 2],
+    await add('stop-sign', () => m.addSymbolLayer('stops', 'stop-sign',
+        SymbolLayerProperties(
+          iconImage: 'staseis-stop',
+          iconSize: ['interpolate', ['linear'], ['zoom'], 14, 11 * px, 16, 20 * px, 18, 26 * px],
+          iconAllowOverlap: true,
+          iconIgnorePlacement: true,
         ),
-        minzoom: 14,
-        enableInteraction: false));
+        minzoom: 14, enableInteraction: false));
     // A stop is a few pixels wide: a clear circle around it takes the taps.
     await add('stop-hit', () => m.addCircleLayer('stops', 'stop-hit',
         const CircleLayerProperties(circleRadius: ['interpolate', ['linear'], ['zoom'], 14, 9, 16, 14], circleColor: '#000000', circleOpacity: 0),
@@ -807,7 +815,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           lineJoin: 'round',
           lineCap: 'round',
         )));
-    // Arrows as a glyph: an image added with addImage is not drawn on Android (maplibre-native #4326).
+    // Rotate each arrow along its route.
     await add('route-arrows', () => m.addSymbolLayer('routes', 'route-arrows',
         const SymbolLayerProperties(
           symbolPlacement: 'line',
@@ -881,12 +889,10 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       // Keep the station circle as the tap target, including when glyphs are offline.
       await add('$k-mark', () => m.addSymbolLayer('metro', '$k-mark',
           SymbolLayerProperties(
-            textField: tram ? 'T' : 'M',
-            textFont: ['Noto Sans Bold'],
-            textSize: 10,
-            textColor: '#1A1C1E',
-            textAllowOverlap: true,
-            textIgnorePlacement: true,
+            iconImage: 'staseis-$k',
+            iconSize: 14 * px,
+            iconAllowOverlap: true,
+            iconIgnorePlacement: true,
           ),
           filter: pt, minzoom: 15, enableInteraction: false));
       await add('$k-name', () => m.addSymbolLayer('metro', '$k-name',
@@ -940,12 +946,25 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           circleOpacity: ['get', 'op'],
           circleStrokeOpacity: ['get', 'op'],
         )));
+    await add('veh-bus', () => m.addSymbolLayer('vehicles', 'veh-bus',
+        SymbolLayerProperties(
+          iconImage: ['get', 'icon'],
+          iconSize: ['interpolate', ['linear'], ['zoom'], 13, 11 * px, 16, 17 * px],
+          iconOpacity: ['get', 'op'],
+          iconAllowOverlap: true,
+          iconIgnorePlacement: true,
+        ),
+        minzoom: 13, enableInteraction: false));
     await add('veh-label', () => m.addSymbolLayer('vehicles', 'veh-label',
-        const SymbolLayerProperties(
+        SymbolLayerProperties(
           textField: ['get', 'line'],
           textFont: ['Noto Sans Bold'],
           textSize: ['interpolate', ['linear'], ['zoom'], 13, 8, 16, 11],
-          textColor: ['get', 'fg'],
+          textAnchor: 'top',
+          textOffset: [0, 1.45],
+          textColor: dark ? '#FFFFFF' : '#1A1C1E',
+          textHaloColor: halo,
+          textHaloWidth: 1.5,
           textOpacity: ['get', 'op'],
           textAllowOverlap: true,
           textIgnorePlacement: true,
@@ -1272,7 +1291,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         'properties': {
           'line': line,
           'bg': mine ? hex(c.bg) : hex(palette[0].bg),
-          'fg': mine ? hex(c.fg) : '#FFFFFF',
+          'icon': mine && c.fg == Colors.black ? 'staseis-darkbus' : 'staseis-bus',
           'ring': on ? '#1A73E8' : '#FFFFFF',
           'rw': on ? 3.5 : (mine ? 3.0 : 1.5),
           'lv': ?(lv == null ? null : hex(levelFill(lv))),
@@ -1308,7 +1327,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     await _drawHalos(m, live);
     if (_stopsShown != (trip == null)) {
       final show = _stopsShown = trip == null;
-      for (final id in ['stop-dot', 'stop-hit']) {
+      for (final id in ['stop-sign', 'stop-hit']) {
         await m.setLayerVisibility(id, show);
       }
     }

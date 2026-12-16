@@ -28,7 +28,29 @@ void main() {
       (stop['lat'] as num).toDouble(),
       (stop['lon'] as num).toDouble(),
     );
+    final stations = {
+      'M2': LatLng(at.latitude, at.longitude - .0004),
+      'T6': LatLng(at.latitude, at.longitude + .0004),
+    };
     final net = athens()
+      ..on(
+        r'/metro\.json$',
+        (_) => json({
+          'lines': [
+            for (final id in stations.keys)
+              {'id': id, 'color': '#0072B2', 'paths': []},
+          ],
+          'stations': [
+            for (final e in stations.entries)
+              {
+                'name': e.key,
+                'lat': e.value.latitude,
+                'lon': e.value.longitude,
+                'lines': [e.key],
+              },
+          ],
+        }),
+      )
       ..on(
         r'trips\.json$',
         (_) => json({
@@ -62,6 +84,25 @@ void main() {
       await idle(t, const Duration(seconds: 2));
       final screen = await controller.toScreenLocation(at);
       final point = Point(screen.x.toDouble(), screen.y.toDouble());
+      expect(
+        await controller.queryRenderedFeatures(point, ['stop-sign'], null),
+        isNotEmpty,
+      );
+      for (final entry in stations.entries) {
+        final p = await controller.toScreenLocation(entry.value);
+        final kind = entry.key == 'M2' ? 'metro' : 'tram';
+        for (final layer in ['$kind-mark', '$kind-station']) {
+          expect(
+            await controller.queryRenderedFeatures(
+              Point(p.x.toDouble(), p.y.toDouble()),
+              [layer],
+              null,
+            ),
+            isNotEmpty,
+            reason: layer,
+          );
+        }
+      }
       final hits = await controller.queryRenderedFeatures(point, [
         'stop-hit',
       ], null);
