@@ -6,8 +6,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Platform;
 
+import 'package:athens_transit/ui/line_panel.dart';
 import 'package:athens_transit/ui/map_screen.dart';
 import 'package:athens_transit/ui/map_sel.dart';
+import 'package:athens_transit/ui/vehicle_screen.dart';
 import 'package:athens_transit/ui/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -104,10 +106,47 @@ void main() {
       }
       await checkBus();
 
-      // Map-first with the bus open: the handle opens it all, then folds it to the bar; the bus stays open.
-      await t.tap(find.byKey(const ValueKey('sheetGrip')));
+      // A short upward drag with no fling returns the bus sheet to half
+      // height. Check an intermediate frame here and the spring timing in
+      // the deterministic widget test, independent of emulator load.
+      final grip = find.byKey(const ValueKey('sheetGrip'));
+      final middleHeight = sheetH();
+      final drag = await t.startGesture(t.getCenter(grip));
+      await drag.moveBy(const Offset(0, -20));
+      await drag.moveBy(const Offset(0, -60));
+      await t.pump(const Duration(milliseconds: 150));
+      final releaseHeight = sheetH();
+      expect(releaseHeight, greaterThan(middleHeight + 40));
+      await drag.up();
+      await t.pump();
+      for (var frame = 0; frame < 12 && sheetH() >= releaseHeight; frame++) {
+        await t.pump();
+      }
+      expect(sheetH(), allOf(greaterThan(middleHeight + 1), lessThan(releaseHeight)));
+      await idle(t, const Duration(milliseconds: 500));
+      expect(sheetH(), closeTo(middleHeight, 1));
+      expect(mapSel.value, isA<BusSel>());
+
+      // Touch the bus sheet away from the handle while it is opening. A
+      // stationary touch pauses it, and release finishes opening it.
+      final busList = find.descendant(of: find.byType(VehiclePanel), matching: find.byType(Scrollable));
+      Offset insideBusList(double dy) => t.getTopLeft(busList) + Offset(16, dy);
+      await t.tap(grip);
+      // Real frames can arrive late on the emulator. Interrupt the first
+      // visible movement instead of sleeping through most of the transition.
+      for (var frame = 0; frame < 12 && sheetH() <= middleHeight + 4; frame++) {
+        await t.pump();
+      }
+      final heldHeight = sheetH();
+      expect(heldHeight, inExclusiveRange(middleHeight + 4, mapH * .92 - 4));
+      final touch = await t.startGesture(insideBusList(12));
+      await t.pump(const Duration(milliseconds: 250));
+      expect(sheetH(), closeTo(heldHeight, 1));
+      await touch.up();
       await idle(t, const Duration(seconds: 1));
       expect(sheetH(), closeTo(mapH * .92, 4));
+
+      // Fold the full sheet and reopen it.
       await t.tap(find.byKey(const ValueKey('sheetGrip')));
       await idle(t, const Duration(seconds: 1));
       expect(sheetH(), lessThanOrEqualTo(_bar + nav + 2));
@@ -128,6 +167,36 @@ void main() {
         expect(pt.x / k, inInclusiveRange(0, t.view.physicalSize.width / dpr));
         expect(pt.y / k, inInclusiveRange(top - 8, mapH * .5));
       }
+      // Expand the line's stops for a list longer than the screen. A single
+      // pull through its leading edge must hand the rest of the drag to the sheet.
+      await t.tap(grip);
+      await idle(t, const Duration(seconds: 1));
+      final lineList = find.descendant(
+        of: find.byType(LinePanel),
+        matching: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down),
+      );
+      final scroll = t.state<ScrollableState>(lineList).position;
+      final expand = find.text('άνοιξε').first;
+      if (expand.evaluate().isNotEmpty) {
+        await t.ensureVisible(expand);
+        await t.tap(expand);
+        await idle(t, const Duration(milliseconds: 400));
+      }
+      final startPull = t.getCenter(find.byType(LinePanel));
+      await t.timedDragFrom(startPull, const Offset(0, -90), const Duration(milliseconds: 600));
+      await idle(t, const Duration(milliseconds: 500));
+      expect(scroll.pixels, greaterThan(0), reason: 'max offset ${scroll.maxScrollExtent}');
+      expect(sheetH(), closeTo(mapH * .92, 4));
+      final pull = await t.startGesture(startPull);
+      await pull.moveBy(const Offset(0, 25));
+      await pull.moveBy(Offset(0, scroll.pixels + mapH * .3));
+      await t.pump(const Duration(milliseconds: 150));
+      expect(scroll.pixels, 0);
+      expect(sheetH(), lessThan(mapH * .92 - 4));
+      await pull.up();
+      await idle(t, const Duration(seconds: 1));
+      expect(sheetH(), closeTo(middleHeight, 4));
+
       await t.binding.handlePopRoute();
       await waitFor(t, find.textContaining('εδώ τώρα'));
       await idle(t, const Duration(seconds: 2));

@@ -45,6 +45,7 @@ import 'help.dart';
 import 'favs_screen.dart';
 import 'levels.dart';
 import 'line_panel.dart';
+import 'map_draggable_sheet.dart';
 import 'map_sel.dart';
 import 'motion_fx.dart';
 import 'muni_panel.dart';
@@ -266,7 +267,11 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   Map<String, String> _corridorNames = const {}; // a suburban corridor's id → «Πειραιάς – Αεροδρόμιο»
   TripIndex? _ix;
   String? _styleFor;
-  final _sheet = DraggableScrollableController();
+  final _sheetKey = GlobalKey<MapDraggableSheetState>();
+  double? get _sheetSize {
+    final sheet = _sheetKey.currentState;
+    return sheet != null && sheet.isAttached ? sheet.size : null;
+  }
   // The sheet's size, set while it is dragged: only the map buttons and the search listen, so a drag never
   // rebuilds the map.
   final _extent = ValueNotifier<double>(0);
@@ -460,7 +465,6 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     _glide?.cancel();
     _boardTimer?.cancel();
     _bearing.dispose();
-    _sheet.dispose();
     super.dispose();
   }
 
@@ -544,13 +548,14 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     final browsed = _browsed;
     _browsed = null;
     // Over an open home tab: closing the selection comes back to the tab at the height it had.
-    if (_selWas == null && s != null && homeOpen.value && _sheet.isAttached) _homeAt = _sheet.size.clamp(_half, _full);
+    final size = _sheetSize;
+    if (_selWas == null && s != null && homeOpen.value && size != null) _homeAt = size.clamp(_half, _full);
     _selWas = s;
     followBus.value = s is BusSel; // the map follows an open bus until the user moves the map
     // Closed: the map as it was before, the home tab open or only its bar.
     final to = s != null ? sheetExtentFor(s) : homeOpen.value ? _homeAt : _collapsed;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_sheet.isAttached) _sheet.animateTo(to, duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
+      _sheetKey.currentState?.moveTo(to, duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
     });
     _routesKey = '';
     _haloKey = '';
@@ -567,7 +572,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     setState(() {});
     if (mapSel.value != null) return;
     _homeAt = _half;
-    if (!homeOpen.value && _sheet.isAttached && _sheet.size <= _collapsed + .03) return; // dragged down there already
+    if (!homeOpen.value && (_sheetSize ?? 1) <= _collapsed + .03) return; // dragged down there already
     _sheetTo(homeOpen.value ? _half : _collapsed);
   }
 
@@ -575,7 +580,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   // above it.
   double _cover() {
     if (mapSel.value == null && !homeOpen.value) return _barCover;
-    return viewExtent(_sheet.isAttached ? _sheet.size : _extent.value, _collapsed);
+    return viewExtent(_sheetSize ?? _extent.value, _collapsed);
   }
 
   // The camera goes to a selection, framed in the map its sheet leaves free (viewExtent). Before the map exists (a
@@ -1231,7 +1236,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         // Only after it moved: each focus ends in a camera-idle draw, which must not move the map again.
         if (_followedAt == null || distM(_followedAt!, p) > 40) {
           _followedAt = p;
-          _focus(p.$1, p.$2, m.cameraPosition?.zoom ?? 16, viewExtent(_sheet.isAttached ? _sheet.size : _extent.value, _collapsed));
+          _focus(p.$1, p.$2, m.cameraPosition?.zoom ?? 16, viewExtent(_sheetSize ?? _extent.value, _collapsed));
         }
       }
     } else {
@@ -1513,7 +1518,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                 if (_fixTap(at) || activeTrip.value != null) return;
                 if (mapSel.value != null) {
                   mapSel.value = null;
-                } else if (_sheet.isAttached && _sheet.size > _half + .05) {
+                } else if ((_sheetSize ?? 0) > _half + .05) {
                   _sheetTo(_half);
                 }
               },
@@ -1592,15 +1597,13 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                 return false;
               },
               child: RepaintBoundary(
-                child: DraggableScrollableSheet(
-                controller: _sheet,
-                initialChildSize: peek,
-                minChildSize: peek,
-                maxChildSize: _full,
+                child: MapDraggableSheet(
+                key: _sheetKey,
+                minExtent: peek,
+                maxExtent: _full,
                 // Three places, as the web's sheets (#27): the thin bar (home: folded to the home bar), the selection's
                 // own place (home: half), all of it.
-                snap: true,
-                snapSizes: [rest],
+                restExtent: rest,
                 builder: (context, scroll) => Material(
                   color: t.ground,
                   elevation: 8,
@@ -1668,7 +1671,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                             child: GestureDetector(
                               key: const ValueKey('sheetGrip'),
                               behavior: HitTestBehavior.translucent,
-                              onTap: () => _sheetTo(sheetTapExtent(_sheet.isAttached ? _sheet.size : e, collapsed: peek, rest: rest)),
+                              onTap: () => _sheetTo(sheetTapExtent(_sheetSize ?? e, collapsed: peek, rest: rest)),
                               child: const SizedBox(width: 120, height: 28),
                             ),
                           );
@@ -1726,9 +1729,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   }
 
   void _sheetTo(double to) {
-    if (!_sheet.isAttached) return;
-    if (MediaQuery.disableAnimationsOf(context)) return _sheet.jumpTo(to);
-    _sheet.animateTo(to, duration: const Duration(milliseconds: 220), curve: Curves.easeOutCubic);
+    _sheetKey.currentState?.moveTo(to, duration: const Duration(milliseconds: 220), curve: Curves.easeOutCubic);
   }
 
   // One «Χάρτης» sheet for everything the map shows: what buses (all, or my lines and which), metro,
