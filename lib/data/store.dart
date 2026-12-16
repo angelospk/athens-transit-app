@@ -206,6 +206,8 @@ class AppStore extends ChangeNotifier {
   /// Athens's stops, whatever city is on screen (the last-bus alarm is Athens-only).
   List<FavStop> get athensFavs => _city == City.athens ? favs : _cities[City.athens.id]!.favs;
 
+  List<String> get athensMyLines => _city == City.athens ? myLines : _cities[City.athens.id]!.myLines;
+
   void _keepCity() => _cities[_city.id] = (favs: favs, myLines: myLines, hidden: hiddenLines, onlyMine: onlyMine);
 
   Map<String, dynamic> toJson() {
@@ -264,8 +266,15 @@ class AppStore extends ChangeNotifier {
   }
 
   /// «Διαγραφή όλων των δεδομένων»: every saved choice and flag, as on a new install.
-  Future<void> reset() async {
-    await _prefs.clear();
+  Future<void> reset({String? pendingDeletionKey}) async {
+    if (pendingDeletionKey == null || !_prefs.containsKey(pendingDeletionKey)) {
+      await _prefs.clear();
+    } else {
+      // Never clear and restore the only key for a pending server deletion.
+      for (final key in _prefs.getKeys()..remove(pendingDeletionKey)) {
+        await _prefs.remove(key);
+      }
+    }
     _cities.clear();
     _city = City.athens;
     _load(const {});

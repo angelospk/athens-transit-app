@@ -34,7 +34,8 @@ class BusSel extends MapSel {
 }
 
 class LineSel extends MapSel {
-  const LineSel(this.line, {this.variants, this.stop});
+  const LineSel(this.line, {this.variants, this.stop, this.notice});
+  final Uri? notice;
   final String line;
   final Set<String>? variants; // one direction picked in the line's sheet; null: all
   final StopRef? stop; // the stop it was opened from: the card's own stop when the direction serves it

@@ -21,6 +21,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+import 'disruption_push.dart';
 import 'ios_push.dart';
 import 'live_pick.dart';
 import 'trip_bg.dart';
@@ -145,7 +146,7 @@ class AlertService {
   /// [onOpen] gets a tapped notification's bus: from the live card, from an alert, or the one that
   /// launched the app. [onRule] gets the rule of a card that knows no bus yet (`rule:<id>`, live_pick.dart): its
   /// stop, or its bus for a ride.
-  static Future<void> init(AppStore store, {required void Function(OpenBus) onOpen, void Function(Rule)? onRule}) async {
+  static Future<void> init(AppStore store, {required void Function(OpenBus) onOpen, void Function(Rule)? onRule, void Function(DisruptionLink)? onDisruption}) async {
     FlutterForegroundTask.initCommunicationPort();
     FlutterForegroundTask.init(
       androidNotificationOptions: AndroidNotificationOptions(
@@ -166,6 +167,7 @@ class AlertService {
       if (ruleOfPayload(payload) case final id?) {
         if (store.rules.where((r) => r.id == id).firstOrNull case final r?) onRule?.call(r);
       }
+      if (disruptionLink(payload) case final link?) onDisruption?.call(link);
       if (parseOpen(payload) case final o?) onOpen(o);
     }
 

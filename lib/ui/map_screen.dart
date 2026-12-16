@@ -1613,7 +1613,8 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                     StopSel(:final stop) => StopPanel(key: ObjectKey(stop), stop: stop, scroll: scroll),
                     BusSel(:final line, :final vehicleId, :final stop) =>
                       VehiclePanel(key: ValueKey('$line|$vehicleId'), line: line, vehicleId: vehicleId, stop: stop, scroll: scroll),
-                    LineSel(:final line, :final variants, :final stop) => LinePanel(key: ValueKey(line), line: line, variants: variants, from: stop, scroll: scroll),
+                    LineSel(:final line, :final variants, :final stop, :final notice) =>
+                      LinePanel(key: ValueKey(line), line: line, variants: variants, from: stop, notice: notice, scroll: scroll),
                     PlaceSel(:final name, :final at) => PlacePanel(
                         key: ValueKey('place|$name|$at'), // another place: its own mode filter
                         name: name,

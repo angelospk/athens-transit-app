@@ -2132,6 +2132,44 @@ class AppLocalizationsEl extends AppLocalizations {
       'Για νέες ειδοποιήσεις και διαδρομές. Η επιλογή αλλάζει και κάθε φορά χωριστά.';
 
   @override
+  String get settingsLineDisruptions => 'Αλλαγές στις αγαπημένες γραμμές';
+
+  @override
+  String get noticeOpenOasa => 'Διάβασε την ανακοίνωση του ΟΑΣΑ';
+
+  @override
+  String get noticeOpenFailed => 'Η ανακοίνωση δεν άνοιξε. Δοκίμασε ξανά.';
+
+  @override
+  String get settingsLineDisruptionsBody =>
+      'Για ανακοινώσεις του ΟΑΣΑ, στέλνουμε στο push.staseis.gr τους κωδικούς των αγαπημένων γραμμών λεωφορείων και τρόλεϊ στην Αθήνα και το αναγνωριστικό ειδοποιήσεων του iPhone.';
+
+  @override
+  String get settingsLineDisruptionsNoLines =>
+      'Πρόσθεσε μια γραμμή λεωφορείου ή τρόλεϊ στα αγαπημένα σου.';
+
+  @override
+  String settingsLineDisruptionsLimited(int limit) {
+    return 'Οι ανακοινώσεις καλύπτουν μόνο τις $limit πρώτες αγαπημένες γραμμές λεωφορείων και τρόλεϊ, με σειρά κωδικού.';
+  }
+
+  @override
+  String get settingsLineDisruptionsPending =>
+      'Η ενεργοποίηση εκκρεμεί. Θα δοκιμάσουμε ξανά όταν συνδεθείς ή ανοίξεις την εφαρμογή.';
+
+  @override
+  String get settingsLineDisruptionsRejected =>
+      'Η ενημέρωση απέτυχε. Τυχόν προηγούμενες ειδοποιήσεις μπορεί να συνεχιστούν. Άλλαξε τις αγαπημένες γραμμές για νέα δοκιμή.';
+
+  @override
+  String get settingsLineDisruptionsPermission =>
+      'Επίτρεψε τις ειδοποιήσεις στις Ρυθμίσεις του iPhone για ενεργοποίηση.';
+
+  @override
+  String get settingsLineDisruptionsRemoving =>
+      'Η απενεργοποίηση εκκρεμεί. Θα δοκιμάσουμε ξανά όταν συνδεθείς ή ανοίξεις την εφαρμογή.';
+
+  @override
   String get settingsLastBus => 'Τελευταίο λεωφορείο για το σπίτι';
 
   @override
@@ -2205,7 +2243,7 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get welcomePrivacyBody =>
-      'Η θέση σου, το σπίτι, η δουλειά και τα αγαπημένα μένουν μόνο στο κινητό σου.';
+      'Η θέση σου, το σπίτι και η δουλειά μένουν στο κινητό. Αν ενεργοποιήσεις τις ανακοινώσεις ΟΑΣΑ στο iPhone, στέλνουμε τους κωδικούς των αγαπημένων γραμμών σου στον διακομιστή ειδοποιήσεων.';
 
   @override
   String get welcomeLocationTitle => 'Τοποθεσία';

@@ -11,7 +11,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
-
+import 'package:url_launcher/url_launcher.dart';
 
 import '../core/athens_time.dart';
 import '../core/city.dart';
@@ -38,7 +38,8 @@ import 'theme.dart';
 import 'widgets.dart';
 
 class LinePanel extends StatefulWidget {
-  const LinePanel({super.key, required this.line, this.variants, this.from, required this.scroll});
+  const LinePanel({super.key, required this.line, this.variants, this.from, this.notice, required this.scroll});
+  final Uri? notice;
   final String line;
   final Set<String>? variants; // the direction on the map; null: all
   final StopRef? from; // the stop the card was opened from
@@ -179,6 +180,17 @@ class _LinePanelState extends State<LinePanel> {
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
             sliver: SliverList.list(children: [
+          if (widget.notice case final url?)
+            TextButton.icon(
+              onPressed: () async {
+                try {
+                  if (await launchUrl(url, mode: LaunchMode.externalApplication)) return;
+                } catch (_) {/* no browser */}
+                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.noticeOpenFailed)));
+              },
+              icon: const Icon(Icons.open_in_new),
+              label: Text(context.l10n.noticeOpenOasa),
+            ),
           if (_timetable) _schedule(t),
           if (!_timetable && s == null) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
           if (!_timetable && s != null) ..._directions(t, s, vs, mine ? d.live.lives[widget.line] ?? live : live),
@@ -198,7 +210,7 @@ class _LinePanelState extends State<LinePanel> {
   List<Widget> _directions(Tones t, LineStatic s, List<Vehicle> vs, LineLive? lineLive) {
     final groups = directionGroups(s);
     final picked = widget.variants;
-    void pick(Set<String>? v) => mapSel.value = LineSel(widget.line, variants: v, stop: widget.from);
+    void pick(Set<String>? v) => mapSel.value = LineSel(widget.line, variants: v, stop: widget.from, notice: widget.notice);
     // UX v2 2D: many routes to many ends (Heraklion 50, the school runs): one list of routes instead of the
     // direction chips; a picked route lists its stops.
     if (groups.length > 2) {

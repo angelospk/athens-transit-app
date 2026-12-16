@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/material.dart';
 import 'l10n/l10n.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'background/disruption_push.dart';
 import 'background/service.dart';
 import 'background/watch_sync.dart';
 import 'background/widget.dart';
@@ -38,7 +40,8 @@ Future<void> main() async {
   // Load accents (off the UI isolate) and SharedPreferences in parallel to shave cold-start latency.
   final (_, prefs) = await (loadAccents(), SharedPreferences.getInstance()).wait;
   final store = AppStore(prefs, city: cityOf(prefs));
-  await AlertService.init(store, onOpen: (o) => openBus(store, o), onRule: (r) => openRule(store, r));
+  await AlertService.init(store, onOpen: (o) => openBus(store, o), onRule: (r) => openRule(store, r),
+      onDisruption: (link) => openDisruption(store, link));
   showWelcome.value = needsWelcome(prefs);
   runApp(CityRoot(store: store, prefs: prefs));
   // #65: a staseis.gr link, at start and while the app runs; a place shared from a map app (share sheet, geo:).
@@ -66,7 +69,8 @@ Api apiOf(City c) => _apis[c] ??= Api(city: c);
 // One Api and LiveHub per city. A switch builds new ones, closes the pages and the sheet, and the map
 // starts again in the new city (TransitApp keys its home by the city).
 class CityRoot extends StatefulWidget {
-  const CityRoot({super.key, required this.store, required this.prefs});
+  const CityRoot({super.key, required this.store, required this.prefs, this.disruptions});
+  final DisruptionPush? disruptions;
   final AppStore store;
   final SharedPreferences prefs;
 
@@ -75,6 +79,8 @@ class CityRoot extends StatefulWidget {
 }
 
 class _CityRootState extends State<CityRoot> {
+  late final _disruptions = widget.disruptions ??
+      (Platform.isIOS ? DisruptionPush(widget.store, askPermission: AlertService.askNotifications) : null);
   late City _city = widget.store.city;
   late Api _api = apiOf(_city);
   late LiveHub _live = _hub(_api);
@@ -92,12 +98,14 @@ class _CityRootState extends State<CityRoot> {
   void initState() {
     super.initState();
     widget.store.addListener(_onStore);
+    _disruptions?.sync();
     syncWatch(widget.store, _api.trips); // the watches get the favourites at every start
   }
 
   @override
   void dispose() {
     widget.store.removeListener(_onStore);
+    if (widget.disruptions == null) _disruptions?.dispose();
     _live.dispose();
     super.dispose();
   }
@@ -118,12 +126,13 @@ class _CityRootState extends State<CityRoot> {
     } else {
       _live.watch(store.myLines);
     }
+    _disruptions?.sync();
     pushWidget(store, _live, force: true); // a removed or reordered stop shows at once
     syncWatch(store, _api.trips); // sends only when the favourites or the city changed
   }
 
   @override
-  Widget build(BuildContext context) => Deps(store: widget.store, live: _live, api: _api, child: TransitApp(prefs: widget.prefs));
+  Widget build(BuildContext context) => Deps(store: widget.store, live: _live, api: _api, disruptions: _disruptions, child: TransitApp(prefs: widget.prefs));
 }
 
 // A later alert tap replaces any bus or stop lookup still in flight.
@@ -251,9 +260,12 @@ void _snack(String text) {
   if (c != null) ScaffoldMessenger.maybeOf(c)?.showSnackBar(SnackBar(content: Text(text)));
 }
 
+Future<void> openDisruption(AppStore store, DisruptionLink link) =>
+    openDeepLink(store, DeepLink(city: City.athens, line: link.line), notice: link.notice);
+
 /// Opens [link]: its city first, then its card. A stop or line the city's data does not know leaves the city's
 /// map as it is. [api] gives each city's Api (tests fake it).
-Future<void> openDeepLink(AppStore store, DeepLink link, {Api Function(City) api = apiOf}) async {
+Future<void> openDeepLink(AppStore store, DeepLink link, {Api Function(City) api = apiOf, Uri? notice}) async {
   final city = link.city ?? store.city;
   if (store.city != city) {
     store.setCity(city);
@@ -263,7 +275,7 @@ Future<void> openDeepLink(AppStore store, DeepLink link, {Api Function(City) api
   }
   final sel = await deepLinkSel(api(city), link);
   if (sel == null || store.city != city) return; // the user switched city during the lookup
-  showOnMap(sel);
+  showOnMap(sel is LineSel && notice != null ? LineSel(sel.line, notice: notice) : sel);
 }
 
 /// The map's selection for [link] in [api]'s city; null when there is no card or the data does not know it.
@@ -441,6 +453,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   void _onNet() {
     final up = _api!.net.value;
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    if (up && _down) Deps.of(context).disruptions?.sync();
     if (up && _down && now - _lastNetPack > 300) {
       _lastNetPack = now;
       _pack();
@@ -479,6 +492,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       _map(); // on Wi-Fi now, or a new tile set
       AlertService.sync(d.store);
       AlertService.syncNudge(d.store); // iOS sets the evening alarms ahead: renew them
+      d.disruptions?.sync(refreshToken: true);
       AlertService.resumeOpen();
     }
     if (s == AppLifecycleState.paused) pushWidget(d.store, d.live, force: true);

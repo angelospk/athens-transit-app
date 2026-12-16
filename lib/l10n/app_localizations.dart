@@ -3433,6 +3433,66 @@ abstract class AppLocalizations {
   /// **'Για νέες ειδοποιήσεις και διαδρομές. Η επιλογή αλλάζει και κάθε φορά χωριστά.'**
   String get settingsLiveCardBody;
 
+  /// No description provided for @settingsLineDisruptions.
+  ///
+  /// In el, this message translates to:
+  /// **'Αλλαγές στις αγαπημένες γραμμές'**
+  String get settingsLineDisruptions;
+
+  /// No description provided for @noticeOpenOasa.
+  ///
+  /// In el, this message translates to:
+  /// **'Διάβασε την ανακοίνωση του ΟΑΣΑ'**
+  String get noticeOpenOasa;
+
+  /// No description provided for @noticeOpenFailed.
+  ///
+  /// In el, this message translates to:
+  /// **'Η ανακοίνωση δεν άνοιξε. Δοκίμασε ξανά.'**
+  String get noticeOpenFailed;
+
+  /// No description provided for @settingsLineDisruptionsBody.
+  ///
+  /// In el, this message translates to:
+  /// **'Για ανακοινώσεις του ΟΑΣΑ, στέλνουμε στο push.staseis.gr τους κωδικούς των αγαπημένων γραμμών λεωφορείων και τρόλεϊ στην Αθήνα και το αναγνωριστικό ειδοποιήσεων του iPhone.'**
+  String get settingsLineDisruptionsBody;
+
+  /// No description provided for @settingsLineDisruptionsNoLines.
+  ///
+  /// In el, this message translates to:
+  /// **'Πρόσθεσε μια γραμμή λεωφορείου ή τρόλεϊ στα αγαπημένα σου.'**
+  String get settingsLineDisruptionsNoLines;
+
+  /// No description provided for @settingsLineDisruptionsLimited.
+  ///
+  /// In el, this message translates to:
+  /// **'Οι ανακοινώσεις καλύπτουν μόνο τις {limit} πρώτες αγαπημένες γραμμές λεωφορείων και τρόλεϊ, με σειρά κωδικού.'**
+  String settingsLineDisruptionsLimited(int limit);
+
+  /// No description provided for @settingsLineDisruptionsPending.
+  ///
+  /// In el, this message translates to:
+  /// **'Η ενεργοποίηση εκκρεμεί. Θα δοκιμάσουμε ξανά όταν συνδεθείς ή ανοίξεις την εφαρμογή.'**
+  String get settingsLineDisruptionsPending;
+
+  /// No description provided for @settingsLineDisruptionsRejected.
+  ///
+  /// In el, this message translates to:
+  /// **'Η ενημέρωση απέτυχε. Τυχόν προηγούμενες ειδοποιήσεις μπορεί να συνεχιστούν. Άλλαξε τις αγαπημένες γραμμές για νέα δοκιμή.'**
+  String get settingsLineDisruptionsRejected;
+
+  /// No description provided for @settingsLineDisruptionsPermission.
+  ///
+  /// In el, this message translates to:
+  /// **'Επίτρεψε τις ειδοποιήσεις στις Ρυθμίσεις του iPhone για ενεργοποίηση.'**
+  String get settingsLineDisruptionsPermission;
+
+  /// No description provided for @settingsLineDisruptionsRemoving.
+  ///
+  /// In el, this message translates to:
+  /// **'Η απενεργοποίηση εκκρεμεί. Θα δοκιμάσουμε ξανά όταν συνδεθείς ή ανοίξεις την εφαρμογή.'**
+  String get settingsLineDisruptionsRemoving;
+
   /// No description provided for @settingsLastBus.
   ///
   /// In el, this message translates to:
@@ -3562,7 +3622,7 @@ abstract class AppLocalizations {
   /// No description provided for @welcomePrivacyBody.
   ///
   /// In el, this message translates to:
-  /// **'Η θέση σου, το σπίτι, η δουλειά και τα αγαπημένα μένουν μόνο στο κινητό σου.'**
+  /// **'Η θέση σου, το σπίτι και η δουλειά μένουν στο κινητό. Αν ενεργοποιήσεις τις ανακοινώσεις ΟΑΣΑ στο iPhone, στέλνουμε τους κωδικούς των αγαπημένων γραμμών σου στον διακομιστή ειδοποιήσεων.'**
   String get welcomePrivacyBody;
 
   /// A permission card.

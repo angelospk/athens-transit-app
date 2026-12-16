@@ -2050,6 +2050,23 @@
   "@settingsPlanViewNote": {},
   "settingsLiveCard": "Live στην οθόνη κλειδώματος",
   "settingsLiveCardBody": "Για νέες ειδοποιήσεις και διαδρομές. Η επιλογή αλλάζει και κάθε φορά χωριστά.",
+  "settingsLineDisruptions": "Αλλαγές στις αγαπημένες γραμμές",
+  "noticeOpenOasa": "Διάβασε την ανακοίνωση του ΟΑΣΑ",
+  "noticeOpenFailed": "Η ανακοίνωση δεν άνοιξε. Δοκίμασε ξανά.",
+  "settingsLineDisruptionsBody": "Για ανακοινώσεις του ΟΑΣΑ, στέλνουμε στο push.staseis.gr τους κωδικούς των αγαπημένων γραμμών λεωφορείων και τρόλεϊ στην Αθήνα και το αναγνωριστικό ειδοποιήσεων του iPhone.",
+  "settingsLineDisruptionsNoLines": "Πρόσθεσε μια γραμμή λεωφορείου ή τρόλεϊ στα αγαπημένα σου.",
+  "settingsLineDisruptionsLimited": "Οι ανακοινώσεις καλύπτουν μόνο τις {limit} πρώτες αγαπημένες γραμμές λεωφορείων και τρόλεϊ, με σειρά κωδικού.",
+  "@settingsLineDisruptionsLimited": {
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsLineDisruptionsPending": "Η ενεργοποίηση εκκρεμεί. Θα δοκιμάσουμε ξανά όταν συνδεθείς ή ανοίξεις την εφαρμογή.",
+  "settingsLineDisruptionsRejected": "Η ενημέρωση απέτυχε. Τυχόν προηγούμενες ειδοποιήσεις μπορεί να συνεχιστούν. Άλλαξε τις αγαπημένες γραμμές για νέα δοκιμή.",
+  "settingsLineDisruptionsPermission": "Επίτρεψε τις ειδοποιήσεις στις Ρυθμίσεις του iPhone για ενεργοποίηση.",
+  "settingsLineDisruptionsRemoving": "Η απενεργοποίηση εκκρεμεί. Θα δοκιμάσουμε ξανά όταν συνδεθείς ή ανοίξεις την εφαρμογή.",
   "settingsLastBus": "Τελευταίο λεωφορείο για το σπίτι",
   "settingsLastBusBody": "Παρασκευή και Σάββατο στις 21:00 θα λαμβάνεις ειδοποίηση για το τελευταίο λεωφορείο της στάσης «Σπίτι».",
   "settingsMapHelp": "Πώς διαβάζεται ο χάρτης",
@@ -2074,7 +2091,7 @@
   "welcomePermissionsTitle": "Δύο άδειες",
   "welcomePermissionsBody": "Και οι δύο είναι προαιρετικές. Τις αλλάζεις όποτε θέλεις από τις ρυθμίσεις του κινητού.",
   "welcomePrivacyTitle": "Χωρίς λογαριασμό, διαφημίσεις ή tracking",
-  "welcomePrivacyBody": "Η θέση σου, το σπίτι, η δουλειά και τα αγαπημένα μένουν μόνο στο κινητό σου.",
+  "welcomePrivacyBody": "Η θέση σου, το σπίτι και η δουλειά μένουν στο κινητό. Αν ενεργοποιήσεις τις ανακοινώσεις ΟΑΣΑ στο iPhone, στέλνουμε τους κωδικούς των αγαπημένων γραμμών σου στον διακομιστή ειδοποιήσεων.",
   "welcomeLocationTitle": "Τοποθεσία",
   "@welcomeLocationTitle": {
     "description": "A permission card."
