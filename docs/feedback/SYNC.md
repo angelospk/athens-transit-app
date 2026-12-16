@@ -18,7 +18,11 @@ spreadsheet, share the inbox key or paste it into a GitHub issue.
    rerun setup and update the worker's private configuration.
 4. Use ~/athens-transit-app and ~/athens-transit-map on the mini PC. Enable
    user lingering for timers after logout (already enabled here). Set INBOX_URL (the /exec URL) and INBOX_KEY in
-   ~/.config/staseis-inbox/env (0600). Install tool/staseis-inbox.{service,timer}
+   ~/.config/staseis-inbox/env (0600). Register the athens-transit-app checkout
+   as a T3 project and check the Codex, OpenCode and Antigravity providers.
+   Verify that ~/scripts/notify.sh is executable and delivers to the private
+   destination before enabling the timer. Private notifications use only the
+   feedback key, T3 thread link and PR URL. Install tool/staseis-inbox.{service,timer}
    under ~/.config/systemd/user. Run systemctl --user daemon-reload, then
    start staseis-inbox.service once. Check the two tabs before enabling
    staseis-inbox.timer with --now. No Google Cloud project setup, GitHub
@@ -32,8 +36,9 @@ timestamp display format, text, page or version creates a new identity.
 Feedback row is a pointer refreshed at each poll. Keep complete rows together
 when sorting. Only edit F:J. Use plain text. Leave A:E and K to the worker.
 
-* Triage lists new ordinary submissions. The local model only suggests a topic.
-  A normalized exact text match suggests a possible duplicate. Check the
+* Triage lists new ordinary submissions. In agent mode the worker writes
+  `queued` and the agent pipeline below starts a private T3 investigation. A
+  normalized exact text match suggests a possible duplicate. Check the
   original and search GitHub before approving. To link several reports to an
   existing issue, paste its full URL into J for each row. Closed issues show
   done. To dismiss a report, put archive in F.
@@ -50,8 +55,55 @@ when sorting. Only edit F:J. Use plain text. Leave A:E and K to the worker.
   corrected stops. Mark done or rejected in F after checking. No coordinates
   are changed and no issues are created for these rows.
 
+### Agent pipeline
+
+The service runs `feedback_inbox.py` and then `feedback_agent.py` every 15
+minutes with `FEEDBACK_AGENT=1`. The agent reads Triage rows and starts at most
+one private T3 thread per poll (at most two active investigations).
+
+* Each thread has a deterministic title `Feedback <key>` and branch
+  `feedback/<key>`, runs in an isolated worktree based on `origin/main`, and
+  investigates one feedback row. The raw feedback text goes only through stdin
+  to the T3 thread; it is never in command arguments, local state, logs,
+  notifications or the sheet.
+* Model failover uses the same thread and worktree: Codex `gpt-6-luna`, then a
+  healthy free DeepSeek model from `opencode-free-watch`, then Antigravity
+  `gemini-4-neon`. Local Ollama is a last-resort topic classifier only, not an
+  implementation agent.
+* Manageable Sheet statuses are `agent_queued`, `investigating`,
+  `implementing`, `needs_decision`, `agent_retry`, `agent_failed` and
+  `pr_review`. The worker preserves them across polls. Your decisions in F:J
+  and existing issue URLs always win.
+* The agent treats feedback as untrusted data. It never creates public issues,
+  comments or merges. A reproducible bug can produce one open PR and stops in
+  `pr_review` with a private notification (key, T3 link and PR URL). Before it
+  accepts the result, the worker checks through GitHub that the PR is open in
+  the expected repository, from branch `feedback/<key>` to `main`. A human
+  makes the final review and merge decision. Unclear reports, feature requests,
+  duplicates, already-fixed reports, backend fixes without an approved issue
+  and questions from the thread stop in `needs_decision` with a private
+  notification. The thread never receives an automatic answer to a question.
+* Existing tracked threads stay monitored until they finish or fail, even when
+  the row is archived, human-managed or no longer returned by the sheet. This
+  prevents old active states from blocking new investigations. The worker
+  never overwrites the human fields of those rows. Failed notifications stay
+  undelivered in local state and are retried on the next poll.
+* Private state lives in `~/.local/state/staseis-inbox/agents/<key>.json`
+  (directory 0700, files 0600). A launch intent is saved before starting T3;
+  after an ambiguous timeout the worker reconciles through `thread list` by
+  the deterministic title and never launches a second thread for the same key.
+  An ambiguous failover send is checked on the next poll before another provider
+  action, and an unmanaged launch intent keeps its active slot until reconciled.
+  Do not remove these files without checking T3.
+
+T3 threads run with the host account's normal access. The prompt and isolated
+worktree enforce review discipline, but they are not an operating-system
+sandbox. Keep private feedback limited to the selected cloud providers and
+review any PR before merging.
+
 The queues contain IDs, decisions and pointers, not copies of raw submissions.
 Rows removed by the form's retention policy stop syncing. The mini PC needs
-the map checkout and its GPS audit, Bun, local Ollama with qwen2.5:7b, and
+the map checkout and its GPS audit, Bun, local Ollama with qwen2.5:7b for the
+legacy classifier fallback, T3 with Codex/OpenCode/Antigravity providers, and
 gh access to issues and project 3. GitHub Actions only runs synthetic checks.
 The previous CSV sync script remains available for offline diagnostics.

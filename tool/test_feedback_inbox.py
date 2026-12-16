@@ -1,4 +1,5 @@
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -66,6 +67,24 @@ class InboxTest(unittest.TestCase):
         command.side_effect = app.subprocess.CalledProcessError(1, 'gh', stderr='gh: Not Found (HTTP 404)')
         self.assertEqual(app.issue_status('https://github.com/angelospk/staseis-map/issues/1'), 'invalid_link')
 
+    @patch('feedback_inbox.classify', return_value='location')
+    def test_agent_state_and_human_decision(self, classify):
+        item, = app.process(self.data, {})
+        key = item[1]
+        row = [key, '2', 'agent_queued', 'Waiting for provider', '', '', '', '', '', '', '']
+        self.data['queues'][0].append(row)
+        preserved = app.process(self.data, {})[0]
+        self.assertEqual(preserved[3:5], ['agent_queued', 'Waiting for provider'])
+        row[2], row[3] = 'needs_decision', 'Needs decision'
+        row[5] = 'archive'
+        archived = app.process(self.data, {})[0]
+        self.assertEqual(archived[3], 'archived')
+        classify.reset_mock()
+        row[5] = ''
+        row[2], row[3] = 'pr_review', 'app PR #123'
+        app.process(self.data, {})
+        classify.assert_not_called()
+
     @patch('feedback_inbox.classify', side_effect=TimeoutError)
     @patch('feedback_inbox.stop_check', side_effect=TimeoutError)
     @patch('feedback_inbox.issue_status', side_effect=TimeoutError)
@@ -83,3 +102,63 @@ class InboxTest(unittest.TestCase):
             [b, '3', 'review', 'other', '', '', '', '', '', 'link', '']]
         self.assertEqual([u[3] for u in app.process(self.data, {})],
                          ['create_failed', 'check_failed', 'review', 'audit_failed'])
+
+    @patch('feedback_inbox.classify', return_value='location')
+    def test_agent_status_is_preserved_until_human_decides(self, classify):
+        item, = app.process(self.data, {})
+        key = item[1]
+        old = [key, '2', 'investigating', 'location t3:abc-123', '', '', '', '', '', '', '']
+        self.data['queues'][0].append(old)
+        update, = app.process(self.data, {})
+        self.assertEqual(update[3], 'investigating')
+        self.assertEqual(update[4], 'location t3:abc-123')
+        old[5] = 'archive'
+        update, = app.process(self.data, {})
+        self.assertEqual(update[3], 'archived')
+
+    @patch('feedback_inbox.classify_local')
+    @patch('feedback_inbox.classify_gemini', side_effect=TimeoutError)
+    @patch('feedback_inbox.classify_deepseek', return_value=None)
+    @patch('feedback_inbox.classify_codex', return_value='arrivals')
+    def test_cloud_topic_used_before_local(self, codex, deepseek, gemini, local):
+        self.assertEqual(app.classify('some private report'), 'arrivals')
+        local.assert_not_called()
+
+    @patch('feedback_inbox.classify_local', return_value='other')
+    @patch('feedback_inbox.classify_gemini', side_effect=TimeoutError)
+    @patch('feedback_inbox.classify_deepseek', return_value='not-a-topic')
+    @patch('feedback_inbox.classify_codex', side_effect=TimeoutError)
+    def test_local_topic_is_last_resort(self, codex, deepseek, gemini, local):
+        self.assertEqual(app.classify('some private report'), 'other')
+        local.assert_called_once_with('some private report')
+
+    @patch('feedback_inbox.classify_local')
+    def test_agent_mode_does_not_call_local_model(self, local):
+        with patch.dict(os.environ, {'FEEDBACK_AGENT': '1'}):
+            item, = app.process(self.data, {})
+        self.assertEqual(item[3:5], ['review', 'queued'])
+        local.assert_not_called()
+
+    @patch('feedback_inbox.subprocess.run')
+    def test_deepseek_uses_stdin_not_process_arguments(self, run):
+        canary = 'PRIVATE_CANARY_DEEPSEEK_4431'
+        run.side_effect = [
+            app.subprocess.CompletedProcess(
+                [], 0, 'opencode/deepseek-v4.1-flash-free\n', ''),
+            app.subprocess.CompletedProcess([], 0, 'arrivals\n', ''),
+        ]
+        self.assertEqual(app.classify_deepseek('bus wait ' + canary), 'arrivals')
+        run_call = run.call_args_list[1]
+        args, kwargs = run_call.args[0], run_call.kwargs
+        self.assertNotIn(canary, ' '.join(args))
+        self.assertIn(canary, kwargs['input'])
+        self.assertEqual(kwargs['input'].count(canary), 1)
+
+    @patch('feedback_inbox.classify_local', return_value='arrivals')
+    @patch('feedback_inbox.classify_deepseek', return_value=None)
+    @patch('feedback_inbox.classify_codex', side_effect=TimeoutError)
+    @patch('feedback_inbox.subprocess.run')
+    def test_empty_gemini_candidates_falls_back_to_local(self, run, codex, deepseek, local):
+        run.return_value = app.subprocess.CompletedProcess([], 0, '{"candidates": []}', '')
+        self.assertEqual(app.classify('private report'), 'arrivals')
+        local.assert_called_once_with('private report')

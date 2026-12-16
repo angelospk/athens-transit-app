@@ -6,7 +6,9 @@ ConditionPathExists=%h/.config/staseis-inbox/env
 Type=oneshot
 EnvironmentFile=%h/.config/staseis-inbox/env
 Environment=PATH=%h/.local/bin:%h/.bun/bin:/usr/bin:/bin
+Environment=FEEDBACK_AGENT=1
 WorkingDirectory=%h/athens-transit-app
 ExecStart=/usr/bin/python3 tool/feedback_inbox.py
+ExecStart=/usr/bin/python3 tool/feedback_agent.py
 TimeoutStartSec=12min
 UMask=0077
