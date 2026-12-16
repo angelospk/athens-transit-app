@@ -869,6 +869,18 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       await add('$k-station', () => m.addCircleLayer('metro', '$k-station',
           const CircleLayerProperties(circleRadius: ['interpolate', ['linear'], ['zoom'], 10, 3, 15, 7], circleColor: '#FFFFFF', circleStrokeColor: ['get', 'color'], circleStrokeWidth: 3),
           filter: pt));
+      // At street scale distinguish modes even where the tracks are hidden.
+      // Keep the station circle as the tap target, including when glyphs are offline.
+      await add('$k-mark', () => m.addSymbolLayer('metro', '$k-mark',
+          SymbolLayerProperties(
+            textField: tram ? 'T' : 'M',
+            textFont: ['Noto Sans Bold'],
+            textSize: 10,
+            textColor: '#1A1C1E',
+            textAllowOverlap: true,
+            textIgnorePlacement: true,
+          ),
+          filter: pt, minzoom: 15, enableInteraction: false));
       await add('$k-name', () => m.addSymbolLayer('metro', '$k-name',
           SymbolLayerProperties(textField: ['get', 'name'], textFont: ['Noto Sans Regular'], textSize: 11, textOffset: [0, 1.2], textColor: dark ? '#C9CCD1' : '#43474E', textHaloColor: halo, textHaloWidth: 1.5),
           filter: pt, minzoom: 13, enableInteraction: false));
@@ -1300,10 +1312,10 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       for (final id in ['rail-track', 'rail-station', 'rail-name']) {
         await m.setLayerVisibility(id, rail.$3 && (id != 'rail-track' || tracks));
       }
-      for (final id in ['metro-track', 'metro-station', 'metro-name']) {
+      for (final id in ['metro-track', 'metro-station', 'metro-mark', 'metro-name']) {
         await m.setLayerVisibility(id, rail.$1 && (id != 'metro-track' || tracks));
       }
-      for (final id in ['tram-track', 'tram-station', 'tram-name']) {
+      for (final id in ['tram-track', 'tram-station', 'tram-mark', 'tram-name']) {
         await m.setLayerVisibility(id, rail.$2 && (id != 'tram-track' || tracks));
       }
     }

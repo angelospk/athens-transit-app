@@ -52,6 +52,7 @@ void main() {
       final map = t.state<MapScreenState>(find.byType(MapScreen));
       final store = Deps.of(t.element(find.byType(MapScreen))).store;
       await until(() => map.visibleRail != null, 'the map drew its layers');
+      expect(await map.controller!.getLayerIds(), containsAll(['metro-mark', 'tram-mark']));
       expect(map.visibleRail, (true, true, true));
       expect(map.visibleTracks, isFalse, reason: 'stations visible, background tracks hidden on upgrade');
       store.setRail(tracks: true);
