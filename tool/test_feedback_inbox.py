@@ -139,17 +139,41 @@ class InboxTest(unittest.TestCase):
         self.assertEqual(item[3:5], ['review', 'queued'])
         local.assert_not_called()
 
+    @patch('feedback_inbox.classify', return_value='location')
+    def test_agent_mode_env_is_strict(self, classify):
+        for value in ('0', 'false', 'no', ''):
+            with self.subTest(value=value), patch.dict(
+                    os.environ, {'FEEDBACK_AGENT': value}):
+                self.assertFalse(app.agent_mode())
+        for value in ('1', 'true', 'TRUE', 'yes', ' Yes '):
+            with self.subTest(value=value), patch.dict(
+                    os.environ, {'FEEDBACK_AGENT': value}):
+                self.assertTrue(app.agent_mode())
+        with patch.dict(os.environ, {'FEEDBACK_AGENT': '0'}):
+            item, = app.process(self.data, {})
+        self.assertEqual(item[3:5], ['review', 'location'])
+        classify.assert_called_once()
+
     @patch('feedback_inbox.subprocess.run')
     def test_deepseek_uses_stdin_not_process_arguments(self, run):
         canary = 'PRIVATE_CANARY_DEEPSEEK_4431'
-        run.side_effect = [
-            app.subprocess.CompletedProcess(
-                [], 0, 'opencode/deepseek-v4.1-flash-free\n', ''),
-            app.subprocess.CompletedProcess([], 0, 'arrivals\n', ''),
-        ]
+        seen = {}
+
+        def runner(args, **kwargs):
+            if args[0] == 'opencode-free-watch':
+                return app.subprocess.CompletedProcess(
+                    [], 0, 'opencode/deepseek-v4.1-flash-free\n', '')
+            seen['args'] = args
+            seen['kwargs'] = kwargs
+            cwd = Path(kwargs['cwd'])
+            self.assertTrue(cwd.is_dir())
+            self.assertEqual(list(cwd.iterdir()), [])
+            self.assertNotEqual(cwd, app.ROOT)
+            return app.subprocess.CompletedProcess([], 0, 'arrivals\n', '')
+
+        run.side_effect = runner
         self.assertEqual(app.classify_deepseek('bus wait ' + canary), 'arrivals')
-        run_call = run.call_args_list[1]
-        args, kwargs = run_call.args[0], run_call.kwargs
+        args, kwargs = seen['args'], seen['kwargs']
         self.assertNotIn(canary, ' '.join(args))
         self.assertIn(canary, kwargs['input'])
         self.assertEqual(kwargs['input'].count(canary), 1)

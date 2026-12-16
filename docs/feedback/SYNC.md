@@ -78,23 +78,37 @@ one private T3 thread per poll (at most two active investigations).
   comments or merges. A reproducible bug can produce one open PR and stops in
   `pr_review` with a private notification (key, T3 link and PR URL). Before it
   accepts the result, the worker checks through GitHub that the PR is open in
-  the expected repository, from branch `feedback/<key>` to `main`. A human
-  makes the final review and merge decision. Unclear reports, feature requests,
-  duplicates, already-fixed reports, backend fixes without an approved issue
-  and questions from the thread stop in `needs_decision` with a private
-  notification. The thread never receives an automatic answer to a question.
+  the expected repository, from branch `feedback/<key>` to `main`. Transient
+  GitHub check failures keep the state active and retry on the next poll for up
+  to three attempts; persistent failures stop in `needs_decision` with note
+  `Check PR`. A human makes the final review and merge decision. Unclear
+  reports, feature requests, duplicates, already-fixed reports, backend fixes
+  without an approved issue and questions from the thread stop in
+  `needs_decision` with a private notification. The thread never receives an
+  automatic answer to a question.
+* The agent writes only Triage rows it owns and new `review`/`queued` rows. It
+  does not echo archived rows, rows with human fields, legacy topic rows or
+  rows with unknown statuses; `feedback_inbox.py` owns those rows. This keeps
+  the Apps Script update batch valid and never overwrites human fields.
 * Existing tracked threads stay monitored until they finish or fail, even when
-  the row is archived, human-managed or no longer returned by the sheet. This
-  prevents old active states from blocking new investigations. The worker
-  never overwrites the human fields of those rows. Failed notifications stay
+  the row is archived, human-managed or no longer returned by the sheet, and
+  failed or stopped unmanaged threads retire locally without provider failover.
+  A managed thread that fails uses provider failover; a managed thread that
+  becomes `interrupted`, `cancelled` or `error` stops in `needs_decision` with a
+  private notification instead of restarting automatically. Repeated `thread
+  show` failures (three polls) mark the state `agent_failed` and release its
+  active slot. An unexpected thread status is bounded the same way and stops
+  in `needs_decision` with note `Check thread`. Failed notifications stay
   undelivered in local state and are retried on the next poll.
 * Private state lives in `~/.local/state/staseis-inbox/agents/<key>.json`
-  (directory 0700, files 0600). A launch intent is saved before starting T3;
-  after an ambiguous timeout the worker reconciles through `thread list` by
-  the deterministic title and never launches a second thread for the same key.
-  An ambiguous failover send is checked on the next poll before another provider
-  action, and an unmanaged launch intent keeps its active slot until reconciled.
-  Do not remove these files without checking T3.
+  (directory 0700, files 0600). A poll lock (`.lock`, non-blocking) prevents
+  overlapping manual and timer runs, and each poll runs a best-effort
+  `git fetch origin main` before syncing. A launch intent is saved before
+  starting T3; after an ambiguous timeout the worker reconciles through
+  `thread list` by the deterministic title and never launches a second thread
+  for the same key. An ambiguous failover send is checked on the next poll
+  before another provider action, and an unmanaged launch intent keeps its
+  active slot until reconciled. Do not remove these files without checking T3.
 
 T3 threads run with the host account's normal access. The prompt and isolated
 worktree enforce review discipline, but they are not an operating-system
@@ -102,7 +116,10 @@ sandbox. Keep private feedback limited to the selected cloud providers and
 review any PR before merging.
 
 The queues contain IDs, decisions and pointers, not copies of raw submissions.
-Rows removed by the form's retention policy stop syncing. The mini PC needs
+Rows removed by the form's retention policy stop syncing. When agent mode is
+off, `FEEDBACK_AGENT` counts only `1`, `true` or `yes` as enabled, and the
+legacy cloud topic classifier sends feedback over stdin and runs the DeepSeek
+fallback from an empty temporary working directory. The mini PC needs
 the map checkout and its GPS audit, Bun, local Ollama with qwen2.5:7b for the
 legacy classifier fallback, T3 with Codex/OpenCode/Antigravity providers, and
 gh access to issues and project 3. GitHub Actions only runs synthetic checks.

@@ -22,6 +22,10 @@ AGENT_STATUSES = {
 }
 
 
+def agent_mode():
+    return os.environ.get('FEEDBACK_AGENT', '').strip().lower() in ('1', 'true', 'yes')
+
+
 def post(url, data, timeout=90):
     req = urllib.request.Request(url, data=json.dumps(data).encode(), headers={'Content-Type': 'application/json'})
     with urllib.request.urlopen(req, timeout=timeout) as response:
@@ -71,9 +75,11 @@ def classify_deepseek(text):
     if not models:
         return None
     # Private feedback goes through stdin, never through process arguments.
-    result = subprocess.run(['opencode', 'run', '--archived', '-m', models[0]],
-                            input=TOPIC_PROMPT + text[:2000],
-                            capture_output=True, text=True, timeout=90, check=True)
+    with tempfile.TemporaryDirectory() as cwd:
+        result = subprocess.run(['opencode', 'run', '--archived', '-m', models[0]],
+                                input=TOPIC_PROMPT + text[:2000],
+                                cwd=cwd, capture_output=True, text=True,
+                                timeout=90, check=True)
     return _extract_topic(result.stdout)
 
 
@@ -225,7 +231,7 @@ def process(snapshot, baseline):
         if not old:
             if first != key:
                 note = 'Possible duplicate ' + first
-            elif os.environ.get('FEEDBACK_AGENT'):
+            elif agent_mode():
                 if not budget:
                     continue
                 note = 'queued'

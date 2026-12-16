@@ -30,6 +30,24 @@ def queue_row(key, row, status='review', note='queued'):
     return [key, str(row), status, note, '', '', '', '', '', '', '']
 
 
+def write_state(state_dir, key, **changes):
+    state = {'key': key, 'project': str(agent.ROOT), 'repo': 'app',
+             'branch': f'feedback/{key}', 'title': f'Feedback {key}',
+             'provider': 'codex', 'model': 'gpt-6-luna',
+             'options': ['reasoningEffort=medium'], 'attempt': 0,
+             'failed_providers': [], 'phase': 'investigating',
+             'thread_id': 'thr-old',
+             'link': 'https://app.t3.codes/threads/proj/thr-old',
+             'pr_url': '', 'notified': '', 'errors': 0,
+             'created_at': 1, 'updated_at': 1}
+    state.update(changes)
+    state_dir.mkdir(parents=True, exist_ok=True)
+    path = state_dir / f'{key}.json'
+    path.write_text(json.dumps(state))
+    path.chmod(0o600)
+    return path
+
+
 class FakeT3:
     def __init__(self, handler=None):
         self.calls = []
@@ -109,7 +127,7 @@ class AgentTest(unittest.TestCase):
         self.assertEqual(by_key[key][3], 'investigating')
         self.assertTrue(by_key[key][4].startswith('T3 '))
         self.assertEqual(by_key[dup][3], 'needs_decision')
-        self.assertEqual(by_key[archived][3], 'archived')
+        self.assertNotIn(archived, by_key)
         self.assertFalse(any(u[0] == 'StopReview' for u in updates))
         for update in updates:
             self.assertNotIn(CANARY, json.dumps(update))
@@ -252,7 +270,7 @@ class AgentTest(unittest.TestCase):
         t3 = FakeT3(completed)
         current = {'source': snapshot['source'],
                    'queues': [[queue_row(key, 2, 'investigating', 'T3 thr1234')], []]}
-        with patch.object(agent, 'verify_pr', return_value=True) as verify:
+        with patch.object(agent, 'verify_pr', return_value='valid') as verify:
             updates = agent.sync(current, state_dir=self.state_dir, runner=t3,
                                  notifier=self.notify, candidates=CANDS)
         verify.assert_called_once_with(
@@ -523,7 +541,7 @@ class AgentTest(unittest.TestCase):
             return False
 
         t3 = FakeT3(completed)
-        with patch.object(agent, 'verify_pr', return_value=True):
+        with patch.object(agent, 'verify_pr', return_value='valid'):
             updates = agent.sync(snapshot, state_dir=self.state_dir, runner=t3,
                                  notifier=failing, candidates=CANDS)
         self.check_updates(updates)
@@ -589,7 +607,7 @@ class AgentTest(unittest.TestCase):
                     'messages': [{'role': 'assistant', 'text': f'RESULT: {result}'}]}))
             self.fail(f'unexpected call: {args}')
 
-        with patch.object(agent, 'verify_pr', return_value=False):
+        with patch.object(agent, 'verify_pr', return_value='invalid'):
             updates = agent.sync(snapshot, state_dir=self.state_dir,
                                  runner=FakeT3(completed), notifier=self.notify,
                                  candidates=CANDS)
@@ -606,7 +624,7 @@ class AgentTest(unittest.TestCase):
                 'base': {'ref': 'main', 'repo': {'full_name': 'angelospk/athens-transit-app'}},
                 'head': {'ref': branch, 'repo': {'full_name': 'angelospk/athens-transit-app'}}}
         with patch.object(agent.subprocess, 'run', return_value=proc(0, json.dumps(data))):
-            self.assertTrue(agent.verify_pr(url, branch))
+            self.assertEqual(agent.verify_pr(url, branch), 'valid')
         for change in ({'state': 'closed'}, {'base': {'ref': 'develop',
                                                        'repo': {'full_name': 'angelospk/athens-transit-app'}}},
                        {'head': {'ref': 'other', 'repo': {'full_name': 'angelospk/athens-transit-app'}}},
@@ -614,9 +632,16 @@ class AgentTest(unittest.TestCase):
             bad = dict(data)
             bad.update(change)
             with patch.object(agent.subprocess, 'run', return_value=proc(0, json.dumps(bad))):
-                self.assertFalse(agent.verify_pr(url, branch))
+                self.assertEqual(agent.verify_pr(url, branch), 'invalid')
         with patch.object(agent.subprocess, 'run', return_value=proc(1, '', 'HTTP 404')):
-            self.assertFalse(agent.verify_pr(url, branch))
+            self.assertEqual(agent.verify_pr(url, branch), 'invalid')
+        with patch.object(agent.subprocess, 'run', return_value=proc(1, '', 'HTTP 500')):
+            self.assertEqual(agent.verify_pr(url, branch), 'error')
+        with patch.object(agent.subprocess, 'run', return_value=proc(0, 'not json')):
+            self.assertEqual(agent.verify_pr(url, branch), 'error')
+        with patch.object(agent.subprocess, 'run',
+                          side_effect=subprocess.TimeoutExpired(['gh'], 30)):
+            self.assertEqual(agent.verify_pr(url, branch), 'error')
 
     def test_archived_and_expired_states_retire_and_unblock_queue(self):
         snapshot = {'source': [], 'queues': [[], []]}
@@ -678,7 +703,7 @@ class AgentTest(unittest.TestCase):
         new_state = json.loads((self.state_dir / f'{new_key}.json').read_text())
         self.assertEqual(new_state['phase'], 'investigating')
         archived_updates = [u for u in updates if u[1] in archived_keys]
-        self.assertTrue(all(u[3] == 'archived' for u in archived_updates))
+        self.assertEqual(archived_updates, [])
 
 
     def test_unmanaged_launch_intents_reconcile_before_retirement(self):
@@ -840,7 +865,7 @@ class AgentTest(unittest.TestCase):
                              notifier=self.notify, candidates=CANDS)
         self.check_updates(updates)
         self.assertEqual(t3.calls, [])
-        self.assertEqual(updates, [['Triage', key, 2, 'review', 'location', '']])
+        self.assertEqual(updates, [])
         self.assertFalse((self.state_dir / f'{key}.json').exists())
 
     def test_confirmed_absent_launch_intents_need_decision_and_release_slots(self):
@@ -965,10 +990,712 @@ class AgentTest(unittest.TestCase):
             state = json.loads((self.state_dir / f'{key}.json').read_text())
             self.assertEqual(state['phase'], 'needs_decision')
         by_key = {u[1]: u for u in updates}
-        self.assertEqual(by_key[key1][3], 'archived')
-        self.assertEqual(by_key[key2][3], 'archived')
+        self.assertNotIn(key1, by_key)
+        self.assertNotIn(key2, by_key)
         self.assertEqual(by_key[key_new][3], 'investigating')
 
+    def test_unmanaged_failed_or_stopped_thread_never_fails_over(self):
+        for status in ('failed', 'interrupted', 'cancelled', 'error'):
+            with self.subTest(status=status), tempfile.TemporaryDirectory() as folder:
+                state_dir = Path(folder) / 'agents'
+                text = f'archived report {CANARY}'
+                key = key_for(text)
+                snapshot = {
+                    'source': [['16/12/2026 14:00', text, '1.0.1 (14)',
+                                'app/athens/about', False]],
+                    'queues': [[queue_row(key, 2, 'archived', 'location')], []],
+                }
+                write_state(state_dir, key)
+                notes = []
+
+                def handler(args, stdin):
+                    if args[:2] == ['thread', 'show']:
+                        return proc(0, json.dumps({'thread': {
+                            'threadId': 'thr-old', 'status': status,
+                            'link': 'https://app.t3.codes/threads/proj/thr-old',
+                            'pendingRequestCount': 0}, 'messages': []}))
+                    if args[:2] in (['thread', 'configure'], ['thread', 'send'],
+                                    ['thread', 'start']):
+                        self.fail(f'no failover for unmanaged {status}: {args}')
+                    return proc(1, '', 'unexpected')
+
+                t3 = FakeT3(handler)
+                updates = agent.sync(snapshot, state_dir=state_dir, runner=t3,
+                                     notifier=lambda m: notes.append(m) or True,
+                                     candidates=CANDS)
+                self.assertEqual(updates, [])
+                self.assertFalse(any(a[:2] in (['thread', 'configure'],
+                                                ['thread', 'send'],
+                                                ['thread', 'start'])
+                                     for a, _ in t3.calls))
+                saved = json.loads((state_dir / f'{key}.json').read_text())
+                self.assertEqual(saved['phase'], 'needs_decision')
+                self.assertEqual(saved['notified'], 'needs_decision')
+                self.assertEqual(len(notes), 1)
+                self.assertNotIn(CANARY, notes[0])
+
+    def test_managed_stopped_thread_needs_decision_without_failover(self):
+        for status in ('interrupted', 'cancelled', 'error'):
+            with self.subTest(status=status), tempfile.TemporaryDirectory() as folder:
+                state_dir = Path(folder) / 'agents'
+                text = f'stopped report {CANARY}'
+                key = key_for(text)
+                snapshot = {
+                    'source': [['16/12/2026 14:00', text, '1.0.1 (14)',
+                                'app/athens/about', False]],
+                    'queues': [[queue_row(key, 2, 'investigating', 'T3 thr-old')], []],
+                }
+                path = write_state(state_dir, key)
+                notes = []
+
+                def handler(args, stdin):
+                    if args[:2] == ['thread', 'show']:
+                        return proc(0, json.dumps({'thread': {
+                            'threadId': 'thr-old', 'status': status,
+                            'link': 'https://app.t3.codes/threads/proj/thr-old',
+                            'pendingRequestCount': 0}, 'messages': []}))
+                    if args[:2] in (['thread', 'configure'], ['thread', 'send']):
+                        self.fail(f'stopped managed thread must not fail over: {args}')
+                    return proc(1, '', 'unexpected')
+
+                t3 = FakeT3(handler)
+                updates = agent.sync(snapshot, state_dir=state_dir, runner=t3,
+                                     notifier=lambda m: notes.append(m) or True,
+                                     candidates=CANDS)
+                self.check_updates(updates)
+                self.assertEqual(updates[0][3], 'needs_decision')
+                self.assertEqual(updates[0][4], 'Needs decision')
+                saved = json.loads(path.read_text())
+                self.assertEqual(saved['phase'], 'needs_decision')
+                self.assertEqual(len(notes), 1)
+                self.assertNotIn(CANARY, notes[0])
+
+    def test_show_failures_retire_active_state_and_release_slot(self):
+        text = f'unavailable thread {CANARY}'
+        key = key_for(text)
+        fresh = f'next queued report {CANARY}'
+        key_new = key_for(fresh, when='16/12/2026 14:01')
+        snapshot = {
+            'source': [['16/12/2026 14:00', text, '1.0.1 (14)',
+                        'app/athens/about', False]],
+            'queues': [[queue_row(key, 2, 'investigating', 'T3 thr-old')], []],
+        }
+        path = write_state(self.state_dir, key)
+
+        def failing(args, stdin):
+            if args[:2] == ['thread', 'show']:
+                return proc(1, '', 'thread not found')
+            if args[:2] == ['thread', 'start']:
+                self.fail('no new start while active state still occupies the slot')
+            return proc(1, '', 'unexpected')
+
+        t3 = FakeT3(failing)
+        first = agent.sync(snapshot, state_dir=self.state_dir, runner=t3,
+                           notifier=self.notify, candidates=CANDS)
+        self.check_updates(first)
+        self.assertEqual(first[0][3], 'investigating')
+        saved = json.loads(path.read_text())
+        self.assertEqual(saved['show_errors'], 1)
+        self.assertEqual(saved['phase'], 'investigating')
+        agent.sync(snapshot, state_dir=self.state_dir, runner=FakeT3(failing),
+                   notifier=self.notify, candidates=CANDS)
+        third = agent.sync(snapshot, state_dir=self.state_dir, runner=FakeT3(failing),
+                           notifier=self.notify, candidates=CANDS)
+        self.check_updates(third)
+        self.assertEqual(third[0][3], 'agent_failed')
+        self.assertEqual(third[0][4], 'Check agent state')
+        saved = json.loads(path.read_text())
+        self.assertEqual(saved['phase'], 'agent_failed')
+        self.assertEqual(saved['show_errors'], 3)
+        self.assertEqual(len(self.notes), 1)
+        self.assertNotIn(CANARY, self.notes[0])
+
+        snapshot = {
+            'source': snapshot['source'] + [
+                ['16/12/2026 14:01', fresh, '1.0.1 (14)', 'app/athens/about', False]],
+            'queues': [[queue_row(key, 2, 'agent_failed', 'Check agent state'),
+                        queue_row(key_new, 3)], []],
+        }
+
+        def starting(args, stdin):
+            if args[:2] == ['thread', 'start']:
+                return proc(0, json.dumps({
+                    'threadId': 'thr-new',
+                    'link': 'https://app.t3.codes/threads/proj/thr-new'}))
+            if args[:2] == ['thread', 'show']:
+                self.fail('failed terminal state should not be shown')
+            return proc(1, '', 'unexpected')
+
+        t3 = FakeT3(starting)
+        fourth = agent.sync(snapshot, state_dir=self.state_dir, runner=t3,
+                            notifier=self.notify, candidates=CANDS)
+        self.check_updates(fourth)
+        starts = [a for a, _ in t3.calls if a[:2] == ['thread', 'start']]
+        self.assertEqual(len(starts), 1)
+        self.assertIn(f'Feedback {key_new}', starts[0])
+        self.assertEqual(json.loads(
+            (self.state_dir / f'{key_new}.json').read_text())['phase'], 'investigating')
+
+    def test_unmanaged_show_failures_retire_slot(self):
+        text = f'archived unavailable {CANARY}'
+        new = f'new after archive {CANARY}'
+        key = key_for(text)
+        key_new = key_for(new, when='16/12/2026 14:01')
+        snapshot = {
+            'source': [
+                ['16/12/2026 14:00', text, '1.0.1 (14)', 'app/athens/about', False],
+                ['16/12/2026 14:01', new, '1.0.1 (14)', 'app/athens/about', False],
+            ],
+            'queues': [[queue_row(key, 2, 'archived', 'location')], []],
+        }
+        path = write_state(self.state_dir, key)
+
+        def failing(args, stdin):
+            if args[:2] == ['thread', 'show']:
+                return proc(1, '', 'unavailable')
+            if args[:2] == ['thread', 'start']:
+                self.fail('active slot must stay while archived state is retried')
+            return proc(1, '', 'unexpected')
+
+        for _ in range(3):
+            updates = agent.sync(snapshot, state_dir=self.state_dir, runner=FakeT3(failing),
+                                 notifier=self.notify, candidates=CANDS)
+            self.assertEqual(updates, [])
+        saved = json.loads(path.read_text())
+        self.assertEqual(saved['phase'], 'agent_failed')
+        self.assertEqual(saved['show_errors'], 3)
+        self.assertEqual(len(self.notes), 1)
+
+        snapshot['queues'][0].append(queue_row(key_new, 3))
+
+        def starting(args, stdin):
+            if args[:2] == ['thread', 'start']:
+                return proc(0, json.dumps({
+                    'threadId': 'thr-new',
+                    'link': 'https://app.t3.codes/threads/proj/thr-new'}))
+            if args[:2] == ['thread', 'show']:
+                self.fail('no show expected')
+            return proc(1, '', 'unexpected')
+
+        t3 = FakeT3(starting)
+        updates = agent.sync(snapshot, state_dir=self.state_dir, runner=t3,
+                             notifier=self.notify, candidates=CANDS)
+        starts = [a for a, _ in t3.calls if a[:2] == ['thread', 'start']]
+        self.assertEqual(len(starts), 1)
+        self.assertIn(f'Feedback {key_new}', starts[0])
+
+    def test_unrecognized_thread_status_is_bounded(self):
+        text = f'stuck report {CANARY}'
+        key = key_for(text)
+        snapshot = {
+            'source': [['16/12/2026 14:00', text, '1.0.1 (14)',
+                        'app/athens/about', False]],
+            'queues': [[queue_row(key, 2, 'investigating', 'T3 thr-old')], []],
+        }
+        path = write_state(self.state_dir, key)
+
+        def handler(args, stdin):
+            if args[:2] == ['thread', 'show']:
+                return proc(0, json.dumps({'thread': {
+                    'threadId': 'thr-old', 'status': 'idle',
+                    'link': 'https://app.t3.codes/threads/proj/thr-old',
+                    'pendingRequestCount': 0}, 'messages': []}))
+            if args[:2] in (['thread', 'configure'], ['thread', 'send']):
+                self.fail(f'unexpected call: {args}')
+            return proc(1, '', 'unexpected')
+
+        for _ in range(2):
+            updates = agent.sync(snapshot, state_dir=self.state_dir,
+                                 runner=FakeT3(handler), notifier=self.notify,
+                                 candidates=CANDS)
+            self.assertEqual(updates[0][3], 'investigating')
+            self.assertEqual(json.loads(path.read_text())['phase'], 'investigating')
+        updates = agent.sync(snapshot, state_dir=self.state_dir,
+                             runner=FakeT3(handler), notifier=self.notify,
+                             candidates=CANDS)
+        self.check_updates(updates)
+        self.assertEqual(updates[0][3], 'needs_decision')
+        self.assertEqual(updates[0][4], 'Check thread')
+        saved = json.loads(path.read_text())
+        self.assertEqual(saved['phase'], 'needs_decision')
+        self.assertEqual(saved['sheet_note'], 'Check thread')
+        self.assertEqual(len(self.notes), 1)
+        self.assertNotIn(CANARY, self.notes[0])
+
+    def test_unmanaged_rows_are_not_echoed(self):
+        texts = [f'report one {CANARY}', f'report two {CANARY}',
+                 f'report three {CANARY}', f'report four {CANARY}']
+        keys = [key_for(text, when=f'16/12/2026 14:0{i}') for i, text in enumerate(texts)]
+        snapshot = {
+            'source': [
+                [f'16/12/2026 14:0{i}', text, '1.0.1 (14)', 'app/athens/about', False]
+                for i, text in enumerate(texts)
+            ],
+            'queues': [[
+                queue_row(keys[0], 2, status='', note=''),
+                queue_row(keys[1], 3, status='archived', note='location'),
+                [keys[2], '4', 'review', 'queued', '', 'archive', '', '', '', '', ''],
+                queue_row(keys[3], 5, status='review', note='location'),
+            ], []],
+        }
+        t3 = FakeT3()
+        updates = agent.sync(snapshot, state_dir=self.state_dir, runner=t3,
+                             notifier=self.notify, candidates=CANDS)
+        self.assertEqual(updates, [])
+        self.assertEqual(t3.calls, [])
+        self.assertEqual(list(self.state_dir.glob('*.json')), [])
+
+    def test_stale_result_from_previous_run_is_ignored(self):
+        text = f'failover report {CANARY}'
+        key = key_for(text)
+        snapshot = {
+            'source': [['16/12/2026 14:00', text, '1.0.1 (14)',
+                        'app/athens/about', False]],
+            'queues': [[queue_row(key, 2, 'investigating', 'T3 thr-old')], []],
+        }
+        self.state_dir.mkdir(parents=True)
+        path = self.state_dir / f'{key}.json'
+        path.write_text(json.dumps({
+            'key': key, 'project': str(agent.ROOT), 'repo': 'app',
+            'branch': f'feedback/{key}', 'title': f'Feedback {key}',
+            'provider': 'codex', 'model': 'gpt-6-luna',
+            'options': [], 'attempt': 0, 'phase': 'investigating',
+            'thread_id': 'thr-old',
+            'link': 'https://app.t3.codes/threads/proj/thr-old',
+            'pr_url': '', 'notified': '', 'errors': 0,
+            'created_at': 1, 'updated_at': 1}))
+        path.chmod(0o600)
+        messages = [
+            {'role': 'assistant', 'runId': 'run:1',
+             'text': 'RESULT: {"outcome":"pr","pr":"https://github.com/angelospk/athens-transit-app/pull/5"}'},
+            {'role': 'assistant', 'runId': 'run:2', 'text': 'No result in this run'},
+        ]
+        self.assertIsNone(agent._extract_result(messages, 'run:2'))
+        with_current = messages + [
+            {'role': 'assistant', 'runId': 'run:2',
+             'text': 'RESULT: {"outcome":"needs_human","summary":"short"}'}]
+        self.assertEqual(agent._extract_result(with_current, 'run:2')['outcome'],
+                         'needs_human')
+
+        def completed(args, stdin):
+            if args[:2] == ['thread', 'show']:
+                return proc(0, json.dumps({
+                    'thread': {'threadId': 'thr-old', 'status': 'completed',
+                               'latestRunId': 'run:2',
+                               'link': 'https://app.t3.codes/threads/proj/thr-old',
+                               'pendingRequestCount': 0},
+                    'messages': messages}))
+            self.fail(f'unexpected call: {args}')
+
+        with patch.object(agent, 'verify_pr') as verify:
+            updates = agent.sync(snapshot, state_dir=self.state_dir,
+                                 runner=FakeT3(completed), notifier=self.notify,
+                                 candidates=CANDS)
+        verify.assert_not_called()
+        self.check_updates(updates)
+        self.assertEqual(updates[0][3], 'needs_decision')
+        self.assertEqual(updates[0][4], 'Needs review')
+        self.assertEqual(len(self.notes), 1)
+        self.assertIn('invalid or missing result', self.notes[0])
+
+    def test_verify_pr_transient_errors_retry_then_succeed(self):
+        text = f'transient PR report {CANARY}'
+        key = key_for(text)
+        snapshot = {
+            'source': [['16/12/2026 14:00', text, '1.0.1 (14)',
+                        'app/athens/about', False]],
+            'queues': [[queue_row(key, 2, 'investigating', 'T3 thr-old')], []],
+        }
+        self.state_dir.mkdir(parents=True)
+        path = self.state_dir / f'{key}.json'
+        path.write_text(json.dumps({
+            'key': key, 'project': str(agent.ROOT), 'repo': 'app',
+            'branch': f'feedback/{key}', 'title': f'Feedback {key}',
+            'provider': 'codex', 'model': 'gpt-6-luna',
+            'options': [], 'attempt': 0, 'phase': 'investigating',
+            'thread_id': 'thr-old',
+            'link': 'https://app.t3.codes/threads/proj/thr-old',
+            'pr_url': '', 'notified': '', 'errors': 0,
+            'created_at': 1, 'updated_at': 1}))
+        path.chmod(0o600)
+        result = json.dumps({
+            'outcome': 'pr',
+            'pr': 'https://github.com/angelospk/athens-transit-app/pull/123'})
+
+        def completed(args, stdin):
+            if args[:2] == ['thread', 'show']:
+                return proc(0, json.dumps({
+                    'thread': {'threadId': 'thr-old', 'status': 'completed',
+                               'link': 'https://app.t3.codes/threads/proj/thr-old',
+                               'pendingRequestCount': 0},
+                    'messages': [{'role': 'assistant',
+                                  'text': f'RESULT: {result}'}]}))
+            self.fail(f'unexpected call: {args}')
+
+        with patch.object(agent, 'verify_pr', return_value='error') as verify:
+            first = agent.sync(snapshot, state_dir=self.state_dir,
+                               runner=FakeT3(completed), notifier=self.notify,
+                               candidates=CANDS)
+        self.check_updates(first)
+        self.assertEqual(first[0][3], 'investigating')
+        self.assertEqual(first[0][4], 'Check PR')
+        saved = json.loads(path.read_text())
+        self.assertEqual(saved['phase'], 'investigating')
+        self.assertEqual(saved['verify_errors'], 1)
+        self.assertEqual(self.notes, [])
+
+        with patch.object(agent, 'verify_pr', return_value='valid') as verify:
+            second = agent.sync(snapshot, state_dir=self.state_dir,
+                                runner=FakeT3(completed), notifier=self.notify,
+                                candidates=CANDS)
+        self.check_updates(second)
+        self.assertEqual(second[0][3], 'pr_review')
+        self.assertEqual(second[0][4], 'app PR #123')
+        saved = json.loads(path.read_text())
+        self.assertEqual(saved['phase'], 'pr_review')
+        self.assertEqual(saved['verify_errors'], 0)
+        self.assertEqual(len(self.notes), 1)
+        self.assertNotIn(CANARY, self.notes[0])
+
+    def test_verify_pr_persistent_error_falls_back_to_needs_decision(self):
+        text = f'broken GitHub report {CANARY}'
+        key = key_for(text)
+        snapshot = {
+            'source': [['16/12/2026 14:00', text, '1.0.1 (14)',
+                        'app/athens/about', False]],
+            'queues': [[queue_row(key, 2, 'investigating', 'T3 thr-old')], []],
+        }
+        self.state_dir.mkdir(parents=True)
+        path = self.state_dir / f'{key}.json'
+        path.write_text(json.dumps({
+            'key': key, 'project': str(agent.ROOT), 'repo': 'app',
+            'branch': f'feedback/{key}', 'title': f'Feedback {key}',
+            'provider': 'codex', 'model': 'gpt-6-luna',
+            'options': [], 'attempt': 0, 'phase': 'investigating',
+            'thread_id': 'thr-old',
+            'link': 'https://app.t3.codes/threads/proj/thr-old',
+            'pr_url': '', 'notified': '', 'errors': 0,
+            'created_at': 1, 'updated_at': 1}))
+        path.chmod(0o600)
+        result = json.dumps({
+            'outcome': 'pr',
+            'pr': 'https://github.com/angelospk/athens-transit-app/pull/123'})
+
+        def completed(args, stdin):
+            if args[:2] == ['thread', 'show']:
+                return proc(0, json.dumps({
+                    'thread': {'threadId': 'thr-old', 'status': 'completed',
+                               'link': 'https://app.t3.codes/threads/proj/thr-old',
+                               'pendingRequestCount': 0},
+                    'messages': [{'role': 'assistant',
+                                  'text': f'RESULT: {result}'}]}))
+            self.fail(f'unexpected call: {args}')
+
+        with patch.object(agent, 'verify_pr', return_value='error'):
+            for _ in range(2):
+                updates = agent.sync(snapshot, state_dir=self.state_dir,
+                                     runner=FakeT3(completed), notifier=self.notify,
+                                     candidates=CANDS)
+                self.assertEqual(updates[0][3], 'investigating')
+            final = agent.sync(snapshot, state_dir=self.state_dir,
+                               runner=FakeT3(completed), notifier=self.notify,
+                               candidates=CANDS)
+        self.check_updates(final)
+        self.assertEqual(final[0][3], 'needs_decision')
+        self.assertEqual(final[0][4], 'Check PR')
+        saved = json.loads(path.read_text())
+        self.assertEqual(saved['phase'], 'needs_decision')
+        self.assertEqual(saved['verify_errors'], 0)
+        self.assertEqual(len(self.notes), 1)
+        self.assertIn('PR check failed', self.notes[0])
+
+    def test_retry_restart_resets_attempt(self):
+        text = f'retry report {CANARY}'
+        key = key_for(text)
+        snapshot = {
+            'source': [['16/12/2026 14:00', text, '1.0.1 (14)',
+                        'app/athens/about', False]],
+            'queues': [[queue_row(key, 2, 'agent_retry', 'Provider unavailable')], []],
+        }
+        path = write_state(self.state_dir, key, phase='agent_retry',
+                           thread_id='', attempt=2, errors=1)
+
+        def handler(args, stdin):
+            if args[:2] == ['thread', 'start']:
+                return proc(0, json.dumps({
+                    'threadId': 'thr-retry',
+                    'link': 'https://app.t3.codes/threads/proj/thr-retry'}))
+            self.fail(f'unexpected call: {args}')
+
+        t3 = FakeT3(handler)
+        updates = agent.sync(snapshot, state_dir=self.state_dir, runner=t3,
+                             notifier=self.notify, candidates=CANDS)
+        self.check_updates(updates)
+        self.assertEqual(updates[0][3], 'investigating')
+        saved = json.loads(path.read_text())
+        self.assertEqual(saved['phase'], 'investigating')
+        self.assertEqual(saved['attempt'], 0)
+        self.assertEqual(saved['thread_id'], 'thr-retry')
+
+    def test_retry_launch_multiple_reconcile_notifies_immediately(self):
+        text = f'retry ambiguous {CANARY}'
+        key = key_for(text)
+        title = f'Feedback {key}'
+        snapshot = {
+            'source': [['16/12/2026 14:00', text, '1.0.1 (14)',
+                        'app/athens/about', False]],
+            'queues': [[queue_row(key, 2, 'agent_retry', 'Provider unavailable')], []],
+        }
+        write_state(self.state_dir, key, phase='agent_retry', thread_id='',
+                    attempt=1, errors=1)
+
+        def handler(args, stdin):
+            if args[:2] == ['thread', 'start']:
+                raise subprocess.TimeoutExpired(args, 60)
+            if args[:2] == ['thread', 'list']:
+                return proc(0, json.dumps([
+                    {'threadId': 'thr-a', 'title': title},
+                    {'threadId': 'thr-b', 'title': title}]))
+            self.fail(f'unexpected call: {args}')
+
+        updates = agent.sync(snapshot, state_dir=self.state_dir,
+                             runner=FakeT3(handler), notifier=self.notify,
+                             candidates=CANDS)
+        self.check_updates(updates)
+        self.assertEqual(updates[0][3], 'needs_decision')
+        self.assertEqual(updates[0][4], 'Check multiple threads')
+        self.assertEqual(len(self.notes), 1)
+        self.assertIn(key, self.notes[0])
+
+    def test_agent_retry_fails_after_three_start_errors(self):
+        text = f'no provider report {CANARY}'
+        key = key_for(text)
+        snapshot = {
+            'source': [['16/12/2026 14:00', text, '1.0.1 (14)',
+                        'app/athens/about', False]],
+            'queues': [[queue_row(key, 2, 'agent_retry', 'Provider unavailable')], []],
+        }
+        path = write_state(self.state_dir, key, phase='agent_retry',
+                           thread_id='', errors=0)
+
+        def handler(args, stdin):
+            if args[:2] == ['thread', 'start']:
+                raise OSError('t3 unavailable')
+            if args[:2] == ['thread', 'list']:
+                return proc(0, '[]')
+            self.fail(f'unexpected call: {args}')
+
+        statuses = []
+        for _ in range(3):
+            updates = agent.sync(snapshot, state_dir=self.state_dir,
+                                 runner=FakeT3(handler), notifier=self.notify,
+                                 candidates=[CANDS[0]])
+            self.check_updates(updates)
+            statuses.append(updates[0][3])
+        self.assertEqual(statuses, ['agent_retry', 'agent_retry', 'agent_failed'])
+        saved = json.loads(path.read_text())
+        self.assertEqual(saved['phase'], 'agent_failed')
+        self.assertEqual(saved['errors'], 3)
+        self.assertEqual(len(self.notes), 1)
+        self.assertNotIn(CANARY, self.notes[0])
+
+    def test_corrupt_local_state_recovery(self):
+        text = f'corrupt state report {CANARY}'
+        key = key_for(text)
+        snapshot = {
+            'source': [['16/12/2026 14:00', text, '1.0.1 (14)',
+                        'app/athens/about', False]],
+            'queues': [[queue_row(key, 2, 'investigating', 'T3 thr-old')], []],
+        }
+        self.state_dir.mkdir(parents=True)
+        path = self.state_dir / f'{key}.json'
+        path.write_text('{not valid json')
+        path.chmod(0o600)
+        t3 = FakeT3()
+        updates = agent.sync(snapshot, state_dir=self.state_dir, runner=t3,
+                             notifier=self.notify, candidates=CANDS)
+        self.check_updates(updates)
+        self.assertEqual(updates[0][3], 'needs_decision')
+        self.assertEqual(updates[0][4], 'Check local state')
+        saved = json.loads(path.read_text())
+        self.assertEqual(saved['phase'], 'needs_decision')
+        self.assertEqual(saved['sheet_note'], 'Check local state')
+        self.assertEqual(len(self.notes), 1)
+        self.assertEqual(t3.calls, [])
+
+    def test_multiple_matching_threads_need_decision(self):
+        text = f'duplicate threads report {CANARY}'
+        key = key_for(text)
+        title = f'Feedback {key}'
+        snapshot = {
+            'source': [['16/12/2026 14:00', text, '1.0.1 (14)',
+                        'app/athens/about', False]],
+            'queues': [[queue_row(key, 2, 'agent_queued', 'Launch pending')], []],
+        }
+        write_state(self.state_dir, key, phase='agent_queued', thread_id='', link='')
+
+        def handler(args, stdin):
+            if args[:2] == ['thread', 'list']:
+                return proc(0, json.dumps([
+                    {'threadId': 'thr-a', 'title': title,
+                     'link': 'https://app.t3.codes/threads/proj/thr-a'},
+                    {'threadId': 'thr-b', 'title': title,
+                     'link': 'https://app.t3.codes/threads/proj/thr-b'}]))
+            if args[:2] == ['thread', 'start']:
+                self.fail('must not start when multiple matching threads exist')
+            return proc(1, '', 'unexpected')
+
+        updates = agent.sync(snapshot, state_dir=self.state_dir,
+                             runner=FakeT3(handler), notifier=self.notify,
+                             candidates=CANDS)
+        self.check_updates(updates)
+        self.assertEqual(updates[0][3], 'needs_decision')
+        self.assertEqual(updates[0][4], 'Check multiple threads')
+        saved = json.loads((self.state_dir / f'{key}.json').read_text())
+        self.assertEqual(saved['phase'], 'needs_decision')
+        self.assertEqual(len(self.notes), 1)
+
+    def test_one_new_start_per_poll_then_active_limit(self):
+        texts = [f'queued one {CANARY}', f'queued two {CANARY}']
+        keys = [key_for(texts[0]), key_for(texts[1], when='16/12/2026 14:01')]
+        snapshot = {
+            'source': [
+                ['16/12/2026 14:00', texts[0], '1.0.1 (14)', 'app/athens/about', False],
+                ['16/12/2026 14:01', texts[1], '1.0.1 (14)', 'app/athens/about', False],
+            ],
+            'queues': [[queue_row(keys[0], 2), queue_row(keys[1], 3)], []],
+        }
+
+        def handler(args, stdin):
+            if args[:2] == ['thread', 'start']:
+                title = args[args.index('--title') + 1]
+                tid = 'thr-' + title.rsplit(' ', 1)[-1]
+                return proc(0, json.dumps({
+                    'threadId': tid,
+                    'link': f'https://app.t3.codes/threads/proj/{tid}'}))
+            if args[:2] == ['thread', 'show']:
+                return proc(0, json.dumps({'thread': {
+                    'threadId': args[2], 'status': 'running',
+                    'link': f'https://app.t3.codes/threads/proj/{args[2]}',
+                    'pendingRequestCount': 0}, 'messages': []}))
+            return proc(1, '', 'unexpected')
+
+        t3 = FakeT3(handler)
+        first = agent.sync(snapshot, state_dir=self.state_dir, runner=t3,
+                           notifier=self.notify, candidates=CANDS)
+        self.check_updates(first)
+        starts = [a for a, _ in t3.calls if a[:2] == ['thread', 'start']]
+        self.assertEqual(len(starts), 1)
+        self.assertTrue((self.state_dir / f'{keys[0]}.json').exists())
+        self.assertFalse((self.state_dir / f'{keys[1]}.json').exists())
+
+        t3 = FakeT3(handler)
+        second = agent.sync(snapshot, state_dir=self.state_dir, runner=t3,
+                            notifier=self.notify, candidates=CANDS)
+        self.check_updates(second)
+        starts = [a for a, _ in t3.calls if a[:2] == ['thread', 'start']]
+        self.assertEqual(len(starts), 1)
+        self.assertEqual(starts[0][starts[0].index('--title') + 1],
+                         f'Feedback {keys[1]}')
+        self.assertTrue((self.state_dir / f'{keys[1]}.json').exists())
+
+        third_key = key_for('queued three', when='16/12/2026 14:02')
+        snapshot = {
+            'source': snapshot['source'] + [
+                ['16/12/2026 14:02', 'queued three', '1.0.1 (14)',
+                 'app/athens/about', False]],
+            'queues': [[
+                queue_row(keys[0], 2, 'investigating', 'T3 thr'),
+                queue_row(keys[1], 3, 'investigating', 'T3 thr'),
+                queue_row(third_key, 4),
+            ], []],
+        }
+
+        def blocked(args, stdin):
+            if args[:2] == ['thread', 'show']:
+                return proc(0, json.dumps({'thread': {
+                    'threadId': args[2], 'status': 'running',
+                    'link': f'https://app.t3.codes/threads/proj/{args[2]}',
+                    'pendingRequestCount': 0}, 'messages': []}))
+            if args[:2] == ['thread', 'start']:
+                self.fail('two active investigations must block new starts')
+            return proc(1, '', 'unexpected')
+
+        t3 = FakeT3(blocked)
+        updates = agent.sync(snapshot, state_dir=self.state_dir, runner=t3,
+                             notifier=self.notify, candidates=CANDS)
+        self.check_updates(updates)
+        self.assertEqual([a for a, _ in t3.calls if a[:2] == ['thread', 'start']], [])
+        self.assertFalse((self.state_dir / f'{third_key}.json').exists())
+
+    def test_free_model_strips_variant_and_model_chain_falls_back(self):
+        with patch.object(agent.subprocess, 'run', return_value=proc(
+                0, 'other/model\nopencode/deepseek-v4.1-flash-free#max\n')):
+            self.assertEqual(agent.free_model(),
+                             'opencode/deepseek-v4.1-flash-free')
+        with patch.object(agent.subprocess, 'run', return_value=proc(
+                0, 'opencode/muse-ember-1.1-free\n')):
+            self.assertIsNone(agent.free_model())
+        with patch.object(agent.subprocess, 'run', return_value=proc(0, 'gpt-6-luna\n')):
+            self.assertEqual(agent.resolve_luna(), 'gpt-6-luna')
+        with patch.object(agent.subprocess, 'run', return_value=proc(0, 'bad model\n')):
+            self.assertIsNone(agent.resolve_luna())
+        with patch.object(agent.subprocess, 'run', side_effect=subprocess.TimeoutExpired(
+                ['latest-model'], 15)):
+            self.assertIsNone(agent.resolve_luna())
+
+        with patch.object(agent, 'resolve_luna', return_value=None), \
+                patch.object(agent, 'free_model', return_value=None):
+            self.assertEqual([c['provider'] for c in agent.model_chain()],
+                             ['antigravity'])
+        with patch.object(agent, 'resolve_luna', return_value='gpt-6-luna'), \
+                patch.object(agent, 'free_model', return_value='opencode/deepseek-v4.1-flash-free'):
+            chain = agent.model_chain()
+        self.assertEqual([c['provider'] for c in chain],
+                         ['codex', 'opencode', 'antigravity'])
+        self.assertEqual(chain[0]['model'], 'gpt-6-luna')
+        self.assertEqual(chain[1]['model'], 'opencode/deepseek-v4.1-flash-free')
+        self.assertEqual(chain[2]['options'], ['thought_level=medium'])
+
+    def test_poll_lock_and_fetch_origin(self):
+        with tempfile.TemporaryDirectory() as folder:
+            state_dir = Path(folder) / 'agents'
+            first = agent._acquire_lock(state_dir)
+            self.assertIsNotNone(first)
+            self.assertEqual((state_dir / '.lock').stat().st_mode & 0o777, 0o600)
+            self.assertIsNone(agent._acquire_lock(state_dir))
+            with patch.object(agent, 'DB_PATH', state_dir), \
+                    patch.object(agent, '_fetch_origin') as fetch, \
+                    patch('feedback_inbox.inbox') as inbox, \
+                    patch.object(agent, 'sync') as sync, \
+                    patch('builtins.print'):
+                agent.main()
+                fetch.assert_not_called()
+                inbox.assert_not_called()
+                sync.assert_not_called()
+            agent._release_lock(first)
+            with patch.object(agent, 'DB_PATH', state_dir), \
+                    patch.object(agent, '_fetch_origin') as fetch, \
+                    patch('feedback_inbox.inbox', return_value={
+                        'source': [], 'queues': [[], []]}) as inbox, \
+                    patch.object(agent, 'sync', return_value=[]) as sync, \
+                    patch('builtins.print'):
+                agent.main()
+                fetch.assert_called_once_with()
+                inbox.assert_called_once_with('read')
+                sync.assert_called_once()
+            handle = agent._acquire_lock(state_dir)
+            self.assertIsNotNone(handle)
+            agent._release_lock(handle)
+
+        with patch.object(agent.subprocess, 'run', return_value=proc(0)) as run:
+            agent._fetch_origin()
+        self.assertEqual(run.call_args.args[0][:5],
+                         ['git', '-C', str(agent.ROOT), 'fetch', '--quiet'])
+        self.assertEqual(run.call_args.kwargs['timeout'], 60)
+        with patch.object(agent.subprocess, 'run',
+                          side_effect=subprocess.TimeoutExpired(['git'], 60)):
+            agent._fetch_origin()
 
 
 if __name__ == '__main__':

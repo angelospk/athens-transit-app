@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Agentic feedback pipeline. Raw feedback stays private and is never published."""
+import fcntl
 import json
 import os
 import re
@@ -29,6 +30,10 @@ TERMINAL_PHASES = ('needs_decision', 'pr_review', 'agent_failed')
 ACTIVE_PHASES = ('agent_queued', 'investigating', 'implementing')
 HUMAN_OUTCOMES = ('needs_human', 'duplicate', 'already_done', 'already_fixed', 'needs_review')
 PROVIDER_ORDER = {'codex': 0, 'opencode': 1, 'antigravity': 2}
+STOPPED_STATUSES = ('interrupted', 'cancelled', 'canceled', 'error')
+MAX_SHOW_ERRORS = 3
+MAX_STATUS_POLLS = 3
+MAX_VERIFY_ERRORS = 3
 
 PROMPT = """You are investigating one private feedback report for the Athens Transit app.
 Feedback key: {key}
@@ -121,8 +126,8 @@ def free_model():
     if out.returncode != 0:
         return None
     for line in out.stdout.splitlines():
-        model = line.strip()
-        if model and 'deepseek' in model.lower() and re.fullmatch(r'[A-Za-z0-9._/#-]+', model):
+        model = line.strip().split('#', 1)[0].strip()
+        if model and 'deepseek' in model.lower() and re.fullmatch(r'[A-Za-z0-9._/-]+', model):
             return model
     return None
 
@@ -155,9 +160,10 @@ def notify(message, title='Staseis feedback'):
 
 
 def verify_pr(url, branch):
+    """Return 'valid', 'invalid' or 'error' for a reported PR."""
     match = PR_RE.fullmatch(url or '')
     if not match or not branch:
-        return False
+        return 'invalid'
     repo = match.group(1)
     number = match.group(2)
     try:
@@ -165,20 +171,24 @@ def verify_pr(url, branch):
             ['gh', 'api', f'repos/angelospk/{repo}/pulls/{number}'],
             capture_output=True, text=True, timeout=30)
     except (OSError, subprocess.SubprocessError):
-        return False
+        return 'error'
     if result.returncode != 0:
-        return False
+        error = f'{result.stderr or ""} {result.stdout or ""}'
+        if 'HTTP 404' in error or 'Not Found' in error:
+            return 'invalid'
+        return 'error'
     try:
         data = json.loads(result.stdout)
     except (TypeError, ValueError):
-        return False
-    if not isinstance(data, dict) or data.get('state') != 'open':
-        return False
+        return 'error'
+    if not isinstance(data, dict):
+        return 'error'
     base = data.get('base')
     head = data.get('head')
     expected = f'angelospk/{repo}'
-    return (
-        isinstance(base, dict)
+    valid = (
+        data.get('state') == 'open'
+        and isinstance(base, dict)
         and base.get('ref') == 'main'
         and isinstance(base.get('repo'), dict)
         and base['repo'].get('full_name') == expected
@@ -187,6 +197,7 @@ def verify_pr(url, branch):
         and isinstance(head.get('repo'), dict)
         and head['repo'].get('full_name') == expected
     )
+    return 'valid' if valid else 'invalid'
 
 
 def _note(text, fallback='Needs review'):
@@ -279,9 +290,13 @@ def _notify_once(state, label, message, notifier, state_dir):
     return True
 
 
-def _extract_result(messages):
+def _extract_result(messages, run_id=None):
     if not isinstance(messages, list):
         return None
+    if run_id:
+        tagged = [m for m in messages if isinstance(m, dict) and m.get('runId')]
+        if tagged:
+            messages = [m for m in tagged if m.get('runId') == run_id]
     for message in reversed(messages):
         if not isinstance(message, dict) or message.get('role') != 'assistant':
             continue
@@ -352,8 +367,7 @@ def _start_thread(state, text, candidates, runner, state_dir):
         state['provider'] = candidate.get('provider')
         state['model'] = candidate.get('model')
         state['options'] = list(candidate.get('options') or [])
-        if index:
-            state['attempt'] = index
+        state['attempt'] = index
         state['phase'] = 'agent_queued'
         state['updated_at'] = time.time()
         _save_state(state_dir, state)
@@ -418,6 +432,39 @@ def _show(runner, tid):
     if not isinstance(data, dict):
         raise ValueError('empty thread show')
     return data
+
+
+def _show_failure(state, key, row, notifier, state_dir):
+    count = int(state.get('show_errors') or 0) + 1
+    state['show_errors'] = count
+    state['updated_at'] = time.time()
+    if count >= MAX_SHOW_ERRORS:
+        state['phase'] = 'agent_failed'
+        state['sheet_note'] = 'Check agent state'
+        _save_state(state_dir, state)
+        _notify_once(state, 'agent_failed',
+                     f"Feedback {key} agent failed: thread unavailable in T3. "
+                     f"{state.get('link', '')}",
+                     notifier, state_dir)
+        return _update(key, row, 'agent_failed', 'Check agent state')
+    _save_state(state_dir, state)
+    return _update(key, row, state.get('phase') or 'investigating', _state_note(state))
+
+
+def _unknown_status(state, key, row, notifier, state_dir, link=''):
+    count = int(state.get('status_errors') or 0) + 1
+    state['status_errors'] = count
+    state['updated_at'] = time.time()
+    if count >= MAX_STATUS_POLLS:
+        state['phase'] = 'needs_decision'
+        state['sheet_note'] = 'Check thread'
+        _save_state(state_dir, state)
+        _notify_once(state, 'needs_decision',
+                     f'Feedback {key} needs decision: unexpected T3 thread status. {link}',
+                     notifier, state_dir)
+        return _update(key, row, 'needs_decision', 'Check thread')
+    _save_state(state_dir, state)
+    return _update(key, row, state.get('phase') or 'investigating', _state_note(state))
 
 
 def _next_candidates(state, candidates):
@@ -532,10 +579,17 @@ def _monitor_unmanaged(state, key, candidates, runner, notifier, state_dir):
         if not isinstance(thread, dict):
             raise ValueError('missing thread')
     except (OSError, ValueError, subprocess.SubprocessError):
+        _show_failure(state, key, None, notifier, state_dir)
         return
     link = thread.get('link')
-    if link:
+    if link and link != state.get('link'):
         state['link'] = link
+        state['updated_at'] = time.time()
+        _save_state(state_dir, state)
+    if state.get('show_errors'):
+        state['show_errors'] = 0
+        state['updated_at'] = time.time()
+        _save_state(state_dir, state)
     pending = int(thread.get('pendingRequestCount') or 0) > 0 or bool(
         thread.get('waitingForInput'))
     if pending:
@@ -546,14 +600,26 @@ def _monitor_unmanaged(state, key, candidates, runner, notifier, state_dir):
         return
     thread_status = str(thread.get('status') or '')
     if thread_status == 'completed':
-        result = _extract_result(data.get('messages'))
+        result = _extract_result(data.get('messages'), thread.get('latestRunId'))
         _handle_terminal(state, key, None, result or {}, notifier, state_dir)
         return
-    if thread_status in ('failed', 'interrupted'):
-        _failover(state, key, None, candidates, runner, notifier, state_dir)
+    if thread_status == 'failed' or thread_status in STOPPED_STATUSES:
+        state['phase'] = 'needs_decision'
+        state['sheet_note'] = 'Needs decision'
+        state['updated_at'] = time.time()
+        _save_state(state_dir, state)
+        _notify_once(state, 'needs_decision',
+                     f"Feedback {key} needs decision: thread stopped in T3. "
+                     f"{state.get('link', '')}",
+                     notifier, state_dir)
         return
-    state['updated_at'] = time.time()
-    _save_state(state_dir, state)
+    if thread_status == 'running':
+        if state.get('status_errors'):
+            state['status_errors'] = 0
+            state['updated_at'] = time.time()
+            _save_state(state_dir, state)
+        return
+    _unknown_status(state, key, None, notifier, state_dir, state.get('link', ''))
 
 
 def _handle_terminal(state, key, row, result, notifier, state_dir):
@@ -563,18 +629,39 @@ def _handle_terminal(state, key, row, result, notifier, state_dir):
         pr = result.get('pr') if isinstance(result.get('pr'), str) else ''
         match = PR_RE.fullmatch(pr)
         branch = state.get('branch') or f'feedback/{key}'
-        if match and verify_pr(pr, branch):
-            label = REPO_LABEL[match.group(1)]
-            note = f'{label} PR #{match.group(2)}'
-            state['phase'] = 'pr_review'
-            state['pr_url'] = pr
-            state['sheet_note'] = note
-            state['updated_at'] = time.time()
-            _save_state(state_dir, state)
-            _notify_once(state, 'pr_review',
-                         f'Feedback {key} PR ready for review: {pr} {link}',
-                         notifier, state_dir)
-            return _update(key, row, 'pr_review', note)
+        if match:
+            verified = verify_pr(pr, branch)
+            if verified == 'valid':
+                state['verify_errors'] = 0
+                label = REPO_LABEL[match.group(1)]
+                note = f'{label} PR #{match.group(2)}'
+                state['phase'] = 'pr_review'
+                state['pr_url'] = pr
+                state['sheet_note'] = note
+                state['updated_at'] = time.time()
+                _save_state(state_dir, state)
+                _notify_once(state, 'pr_review',
+                             f'Feedback {key} PR ready for review: {pr} {link}',
+                             notifier, state_dir)
+                return _update(key, row, 'pr_review', note)
+            if verified == 'error':
+                errors = int(state.get('verify_errors') or 0) + 1
+                state['verify_errors'] = errors
+                if errors < MAX_VERIFY_ERRORS:
+                    state['phase'] = 'investigating'
+                    state['sheet_note'] = 'Check PR'
+                    state['updated_at'] = time.time()
+                    _save_state(state_dir, state)
+                    return _update(key, row, 'investigating', 'Check PR')
+                state['verify_errors'] = 0
+                state['phase'] = 'needs_decision'
+                state['sheet_note'] = 'Check PR'
+                state['updated_at'] = time.time()
+                _save_state(state_dir, state)
+                _notify_once(state, 'needs_decision',
+                             f'Feedback {key} needs review (PR check failed): {link}',
+                             notifier, state_dir)
+                return _update(key, row, 'needs_decision', 'Check PR')
     elif outcome in HUMAN_OUTCOMES:
         state['phase'] = 'needs_decision'
         state['sheet_note'] = 'Needs decision'
@@ -669,15 +756,12 @@ def sync(snapshot, state_dir=None, runner=None, notifier=None, candidates=None, 
     for key, row_number, status, note, decision, human_fields, text in rows:
 
         if status not in AGENT_STATUSES and status != 'review':
-            updates.append(_update(key, row_number, status, note))
             continue
         if human_fields:
-            if decision == 'archive':
-                updates.append(_update(key, row_number, 'archived', note or 'Archived'))
-            else:
-                updates.append(_update(key, row_number, status, note))
             continue
         if not text:
+            continue
+        if status == 'review' and note != 'queued' and not note.startswith('Possible duplicate'):
             continue
 
         state, corrupt = _read_state(state_dir, key)
@@ -724,9 +808,6 @@ def sync(snapshot, state_dir=None, runner=None, notifier=None, candidates=None, 
                 else:
                     updates.append(_update(key, row_number, 'agent_queued', _state_note(state)))
                 continue
-            if phase == 'agent_failed' and not state.get('thread_id'):
-                updates.append(_update(key, row_number, 'agent_failed', _state_note(state)))
-                continue
             if phase == 'agent_retry' and not state.get('thread_id'):
                 if new_started >= 1 or active_count >= 2:
                     updates.append(_update(key, row_number, 'agent_retry', _state_note(state)))
@@ -736,6 +817,10 @@ def sync(snapshot, state_dir=None, runner=None, notifier=None, candidates=None, 
                 if state.get('phase') == 'agent_failed':
                     _notify_once(state, 'agent_failed',
                                  f"Feedback {key} agent failed to start.",
+                                 notifier, state_dir)
+                elif state.get('phase') == 'needs_decision':
+                    _notify_once(state, 'needs_decision',
+                                 f"Feedback {key} needs decision: {state.get('link', '')}",
                                  notifier, state_dir)
                 updates.append(_update(key, row_number, state.get('phase') or 'agent_retry',
                                        _state_note(state)))
@@ -751,11 +836,17 @@ def sync(snapshot, state_dir=None, runner=None, notifier=None, candidates=None, 
                 if not isinstance(thread, dict):
                     raise ValueError('missing thread')
             except (OSError, ValueError, subprocess.SubprocessError):
-                updates.append(_update(key, row_number, phase, _state_note(state)))
+                updates.append(_show_failure(state, key, row_number, notifier, state_dir))
                 continue
             link = thread.get('link')
-            if link:
+            if link and link != state.get('link'):
                 state['link'] = link
+                state['updated_at'] = time.time()
+                _save_state(state_dir, state)
+            if state.get('show_errors'):
+                state['show_errors'] = 0
+                state['updated_at'] = time.time()
+                _save_state(state_dir, state)
             pending = int(thread.get('pendingRequestCount') or 0) > 0 or bool(
                 thread.get('waitingForInput'))
             if pending:
@@ -770,18 +861,37 @@ def sync(snapshot, state_dir=None, runner=None, notifier=None, candidates=None, 
                 continue
             thread_status = str(thread.get('status') or '')
             if thread_status == 'completed':
-                result = _extract_result(data.get('messages'))
+                result = _extract_result(data.get('messages'), thread.get('latestRunId'))
                 if result is None:
                     updates.append(_handle_terminal(state, key, row_number, {}, notifier, state_dir))
                 else:
                     updates.append(_handle_terminal(state, key, row_number, result,
                                                     notifier, state_dir))
                 continue
-            if thread_status in ('failed', 'interrupted'):
+            if thread_status == 'failed':
                 updates.append(_failover(state, key, row_number, candidates,
                                          runner, notifier, state_dir))
                 continue
-            updates.append(_update(key, row_number, 'investigating', _state_note(state)))
+            if thread_status in STOPPED_STATUSES:
+                state['phase'] = 'needs_decision'
+                state['sheet_note'] = 'Needs decision'
+                state['updated_at'] = time.time()
+                _save_state(state_dir, state)
+                _notify_once(state, 'needs_decision',
+                             f"Feedback {key} needs decision: thread stopped in T3. "
+                             f"{state.get('link', '')}",
+                             notifier, state_dir)
+                updates.append(_update(key, row_number, 'needs_decision', 'Needs decision'))
+                continue
+            if thread_status == 'running':
+                if state.get('status_errors'):
+                    state['status_errors'] = 0
+                    state['updated_at'] = time.time()
+                    _save_state(state_dir, state)
+                updates.append(_update(key, row_number, 'investigating', _state_note(state)))
+                continue
+            updates.append(_unknown_status(
+                state, key, row_number, notifier, state_dir, state.get('link', '')))
             continue
 
         if status != 'review':
@@ -803,7 +913,6 @@ def sync(snapshot, state_dir=None, runner=None, notifier=None, candidates=None, 
             updates.append(_update(key, row_number, 'needs_decision', duplicate_note))
             continue
         if note != 'queued':
-            updates.append(_update(key, row_number, status, note))
             continue
         if new_started >= 1 or active_count >= 2:
             continue
@@ -836,14 +945,59 @@ def sync(snapshot, state_dir=None, runner=None, notifier=None, candidates=None, 
     return updates
 
 
+def _acquire_lock(state_dir):
+    state_dir = Path(state_dir)
+    state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    try:
+        os.chmod(state_dir, 0o700)
+    except OSError:
+        pass
+    path = state_dir / '.lock'
+    fd = os.open(str(path), os.O_RDWR | os.O_CREAT, 0o600)
+    handle = os.fdopen(fd, 'r+')
+    try:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        handle.close()
+        return None
+    try:
+        os.chmod(path, 0o600)
+    except OSError:
+        pass
+    return handle
+
+
+def _release_lock(handle):
+    try:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+    finally:
+        handle.close()
+
+
+def _fetch_origin():
+    try:
+        subprocess.run(['git', '-C', str(ROOT), 'fetch', '--quiet', 'origin', 'main'],
+                       capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
 def main():
     from feedback_inbox import inbox
 
-    snapshot = inbox('read')
-    updates = sync(snapshot)
-    for index in range(0, len(updates), 100):
-        inbox('update', updates=updates[index:index + 100])
-    print(f'Checked {len(updates)} agent queue entries')
+    lock = _acquire_lock(DB_PATH)
+    if lock is None:
+        print('Agent poll already running')
+        return
+    try:
+        _fetch_origin()
+        snapshot = inbox('read')
+        updates = sync(snapshot)
+        for index in range(0, len(updates), 100):
+            inbox('update', updates=updates[index:index + 100])
+        print(f'Checked {len(updates)} agent queue entries')
+    finally:
+        _release_lock(lock)
 
 
 if __name__ == '__main__':
