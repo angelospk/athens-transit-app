@@ -3,11 +3,9 @@
 // a button; a recent pick has its own ×.
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:athens_transit/core/models.dart';
 import 'package:athens_transit/data/api.dart';
-import 'package:athens_transit/data/cache.dart';
 import 'package:athens_transit/data/live.dart';
 import 'package:athens_transit/data/store.dart';
 import 'package:athens_transit/l10n/l10n.dart';
@@ -19,6 +17,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'memory_cache.dart';
 
 const _ix = TripIndex(v: '', s: [('ΔΟΚΙΜΑΣΤΙΚΗ ΣΤΑΣΗ', 37.98, 23.73)], l: {});
 
@@ -42,9 +42,8 @@ Future<AppStore> _pump(WidgetTester t,
     }
     return http.Response('{"features": []}', 200);
   });
-  final api = Api(client: client, cache: DiskCache(dir: Directory.systemTemp.createTempSync()));
+  final api = Api(client: client, cache: MemoryCache());
   final store = AppStore(p);
-  if (linesWait == null) await t.runAsync(() => api.lines()); // the disk cache and the fetch, in real time
   await t.pumpWidget(Deps(
     store: store,
     live: LiveHub(api),
@@ -61,15 +60,8 @@ Future<AppStore> _pump(WidgetTester t,
       ),
     ),
   ));
-  await _settle(t);
+  await t.pump();
   return store;
-}
-
-Future<void> _settle(WidgetTester t) async {
-  for (var k = 0; k < 10; k++) {
-    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
-    await t.pump();
-  }
 }
 
 Future<void> _type(WidgetTester t, String q) async {
@@ -89,8 +81,6 @@ void main() {
     ix.value = _ix; // trips.json is in
     await t.pump();
     expect(find.textContaining('Δοκιμαστικη Σταση'), findsOneWidget);
-    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300))); // the places timer
-    await t.pump();
   });
 
   testWidgets('the lines load after typing: they show at once', (t) async {
@@ -99,10 +89,8 @@ void main() {
     await _type(t, '040');
     expect(find.text('Συνταγμα - Πειραιας'), findsNothing);
     wait.complete();
-    await _settle(t);
-    expect(find.text('Συνταγμα - Πειραιας'), findsOneWidget);
-    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
     await t.pump();
+    expect(find.text('Συνταγμα - Πειραιας'), findsOneWidget);
   });
 
   testWidgets('lines and stops together: a heading over each; one kind alone: none', (t) async {
@@ -118,8 +106,6 @@ void main() {
     await _type(t, '040');
     expect(find.text('Συνταγμα - Πειραιας'), findsOneWidget);
     expect(find.text('Γραμμές'), findsNothing);
-    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
-    await t.pump();
   });
 
   testWidgets('the star of a line result adds it to «Οι γραμμές μου» and takes it out again', (t) async {
@@ -135,8 +121,6 @@ void main() {
     await t.pump();
     expect(store.myLines, isNot(contains('040')));
     expect(find.byIcon(Icons.star_outline), findsOneWidget);
-    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
-    await t.pump();
   });
 
   testWidgets('× on a recent pick removes it, from the list and for good', (t) async {

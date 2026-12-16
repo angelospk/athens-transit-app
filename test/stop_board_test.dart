@@ -9,22 +9,13 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:athens_transit/core/city.dart';
 import 'package:athens_transit/data/api.dart';
-import 'package:athens_transit/data/cache.dart';
 import 'package:athens_transit/data/live.dart';
 import 'package:athens_transit/data/stop_board.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-class MemoryCache extends DiskCache {
-  final entries = <String, Object?>{};
-  @override
-  Future<Object?> read(String key) async => entries[key];
-  @override
-  Future<void> write(String key, Object? json) async {
-    entries[key] = json;
-  }
-}
+import 'memory_cache.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

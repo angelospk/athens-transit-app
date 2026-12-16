@@ -7,7 +7,6 @@ import 'package:athens_transit/core/athens_time.dart';
 import 'package:athens_transit/core/city.dart';
 import 'package:athens_transit/core/models.dart';
 import 'package:athens_transit/data/api.dart';
-import 'package:athens_transit/data/cache.dart';
 import 'package:athens_transit/data/live.dart';
 import 'package:athens_transit/data/store.dart';
 import 'package:athens_transit/l10n/l10n.dart';
@@ -19,6 +18,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'memory_cache.dart';
 
 const lat0 = 38.0, lon0 = 23.7;
 List<double> north(double m) => [lat0 + m / 111195, lon0];
@@ -57,19 +58,6 @@ Map<String, dynamic> sched(String id, List<String> deps) => {
       ],
     };
 
-// Keep real file I/O out of the panel's widget tests.
-class _MemoryCache extends DiskCache {
-  final _entries = <String, Object?>{};
-
-  @override
-  Future<Object?> read(String key) async => _entries[key];
-
-  @override
-  Future<void> write(String key, Object? json) async {
-    _entries[key] = json;
-  }
-}
-
 Future<void> pump(WidgetTester t, {required City city, required Map<String, List<String>> runs, Map<String, LineLive> lives = const {}, int? nowS}) async {
   debugLocale = greek;
   SharedPreferences.setMockInitialValues({});
@@ -83,7 +71,7 @@ Future<void> pump(WidgetTester t, {required City city, required Map<String, List
       }
       return http.Response('', 503);
     }),
-    cache: _MemoryCache(),
+    cache: MemoryCache(),
   );
   final ids = {...runs.keys, ...lives.keys}.toList();
   final store = AppStore(prefs, city: city);

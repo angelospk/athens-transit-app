@@ -11,9 +11,9 @@ Rule rule(String id, RuleKind kind) => Rule(
     );
 
 void main() {
-  test('a trip or ride only displaces a push activity when it can keep a local activity updated', () {
+  test('a trip owns the activity without location, while a live ride needs location', () {
     final ride = rule('r', RuleKind.ride);
-    expect(usesLocalActivity([], trip: true, canLocate: false), isFalse);
+    expect(usesLocalActivity([], trip: true, canLocate: false), isTrue);
     expect(usesLocalActivity([ride], trip: false, canLocate: false), isFalse);
     expect(usesLocalActivity([ride], trip: false, canLocate: true), isTrue);
     expect(usesLocalActivity([], trip: true, canLocate: true), isTrue);

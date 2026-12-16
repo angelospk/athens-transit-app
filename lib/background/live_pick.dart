@@ -37,9 +37,10 @@ LiveShown? liveShownOf(String id, List<Rule> rules) {
 
 bool rideKind(Rule r) => r.kind == RuleKind.ride || r.kind == RuleKind.board;
 
-/// On iOS only the location stream can keep a local card current when the phone locks.
+/// A planned trip can show its saved stage and let ActivityKit expire its estimate
+/// without location. A live ride card still needs the location stream.
 bool usesLocalActivity(Iterable<Rule> active, {required bool trip, required bool canLocate}) =>
-    canLocate && (trip || active.any((r) => r.live && rideKind(r)));
+    trip || (canLocate && active.any((r) => r.live && rideKind(r)));
 
 /// One rule that may have the card: [ride] ranks it first; [etaS] is its next useful bus at its stop (seconds,
 /// null when no bus is known).
