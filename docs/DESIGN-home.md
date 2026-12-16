@@ -206,6 +206,11 @@ Trial with `flutter_animate` (branch try/flutter-animate, `lib/ui/motion_fx.dart
 
 ## Decisions
 
+- Issue #6: away from a saved home, the evening card runs from 19:00 until the
+  03:00 Athens service-day boundary. The first catchable option shows when to
+  leave, and the trip list shows walks, transfers and the next distinct ride if
+  the first is missed. The last trip supports an opt-in local leave reminder.
+
 - harold: direction C (stop list) over A (colour rows) and B (quiet map), 2026-10-29.
 - harold: no bottom navigation bar; menu top left; no profile button.
 - harold: no square icons before stop names; kind text instead.

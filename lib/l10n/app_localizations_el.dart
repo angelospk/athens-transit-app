@@ -3786,4 +3786,38 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get searchLocalOffline => 'Χωρίς σύνδεση · Τοπικά αποτελέσματα';
+
+  @override
+  String get eveningHomeTitle => 'Τελευταία για σπίτι';
+
+  @override
+  String get eveningOptions => 'Επιλογές για το σπίτι';
+
+  @override
+  String get eveningUnavailable => 'Οι ώρες αναχώρησης δεν είναι διαθέσιμες.';
+
+  @override
+  String get eveningNoTrips => 'Δεν βρέθηκε άλλη διαδρομή για απόψε.';
+
+  @override
+  String get eveningTimetable => 'βάσει προγράμματος';
+
+  @override
+  String eveningWalk(int min) {
+    return 'Περπάτημα $min′ · Google Maps';
+  }
+
+  @override
+  String eveningPlanB(String lines, String time) {
+    return 'Αν το χάσεις, πάρε $lines · φύγε στις $time';
+  }
+
+  @override
+  String get eveningAlert => 'Ειδοποίηση αναχώρησης για το τελευταίο';
+
+  @override
+  String get eveningCancelAlert => 'Ακύρωση ειδοποίησης';
+
+  @override
+  String get eveningAlertFailed => 'Δεν ορίστηκε ειδοποίηση αναχώρησης.';
 }

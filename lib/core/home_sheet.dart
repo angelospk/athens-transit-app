@@ -30,7 +30,7 @@ String kindLabel(NearKind k) => switch (k) {
 Uri walkUri(double lat, double lon) => Uri.parse('google.navigation:q=$lat,$lon&mode=w');
 Uri walkWebUri(double lat, double lon) => Uri.parse('https://www.google.com/maps/dir/?api=1&destination=$lat,$lon&travelmode=walking');
 
-enum Smart { toWork, goHome, askHome, nextFav, none }
+enum Smart { toWork, goHome, eveningHome, askHome, nextFav, none }
 
 const homeNearM = 500.0; // closer than this the user is home
 
@@ -41,8 +41,10 @@ Smart pickSmart({required DateTime utc, required Pt? me, required Pt? home, requ
   final rest = hasFav ? Smart.nextFav : Smart.none;
   if (me == null) return rest;
   if (home == null) return hasFav ? Smart.nextFav : Smart.askHome;
-  if (distM(me, home) >= homeNearM) return Smart.goHome;
   final w = athensWall(utc);
+  if (distM(me, home) >= homeNearM) {
+    return w.hour >= 19 || w.hour < 3 ? Smart.eveningHome : Smart.goHome;
+  }
   if (work != null && w.weekday <= DateTime.friday && w.hour >= 6 && w.hour < 10) return Smart.toWork;
   return rest;
 }

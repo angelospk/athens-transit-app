@@ -48,12 +48,14 @@ void openRoute(BuildContext context,
         TripDraw? draw,
         ({DateTime depart, DateTime arrive})? timed,
         Itinerary? itinerary,
-        PlanResponse? planResponse}) {
-  tripDraw.value = draw; // on the map under the page: a step that opens its stop there shows the trip too
+        PlanResponse? planResponse,
+        bool evening = false}) {
+  // A preview opened during trip focus leaves the followed route on the map.
+  if (activeTrip.value == null) tripDraw.value = draw;
   Navigator.of(context).push(MaterialPageRoute<void>(
     settings: RouteSettings(name: context.l10n.plannerTitle),
     builder: (_) => RouteScreen(
-        ix: ix, steps: steps, from: from, to: to, live: live, stations: stations, timed: timed, draw: draw, itinerary: itinerary, planResponse: planResponse),
+        ix: ix, steps: steps, from: from, to: to, live: live, stations: stations, timed: timed, draw: draw, itinerary: itinerary, planResponse: planResponse, evening: evening),
   ));
 }
 
@@ -69,9 +71,11 @@ class RouteScreen extends StatelessWidget {
     this.timed,
     this.draw,
     this.itinerary,
+    this.evening = false,
     this.planResponse,
   });
   final TripDraw? draw; // the trip's legs for the map; null: not drawn
+  final bool evening;
   final Itinerary? itinerary; // a timed trip: the planner's itinerary
   final PlanResponse? planResponse; // a timed trip: the planner's answer (line colours)
   final TripIndex ix;
@@ -98,7 +102,10 @@ class RouteScreen extends StatelessWidget {
       exits ??= await loadMetroExits();
     }
     final sel = routeStepSel(steps, k, ix: ix, from: from, to: to, stations: stations, exits: exits, sub: sub);
-    if (sel != null) showOnMap(sel);
+    if (sel != null) {
+      if (activeTrip.value != null) tripDraw.value = draw;
+      showOnMap(sel);
+    }
   }
 
   static String hm(DateTime d) {
@@ -174,7 +181,7 @@ class RouteScreen extends StatelessWidget {
     }
     final arrive = athensWall((tm?.arrive ?? DateTime.now().add(Duration(minutes: total))).toUtc()); // as the planner's cards
     final bus = firstBus < 0 ? null : steps[firstBus];
-    // Back from the page takes the trip off the map; a jump to the map (a step) keeps it.
+    // Back leaves the followed trip on the map. A jump to the map keeps the preview.
     return PopScope(
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) leftTripPage();
@@ -206,6 +213,7 @@ class RouteScreen extends StatelessWidget {
                   nowS: when ?? (tm == null ? null : tm.depart.millisecondsSinceEpoch ~/ 1000),
                   live: live,
                   background: background,
+                  evening: evening,
                 ));
               },
             ),
@@ -272,6 +280,12 @@ class RouteScreen extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
               children: [
                 ...tiles,
+                if (evening)
+                  TextButton.icon(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.alt_route),
+                    label: Text(context.l10n.eveningOptions),
+                  ),
                 // A bus the planner found but the stop index does not know (no variant): no live follow.
                 if (live && bus != null && bus.variant != null) ...[
                   const SizedBox(height: 16),

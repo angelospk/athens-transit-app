@@ -68,7 +68,7 @@ class PlanRow extends StatelessWidget {
   const PlanRow({super.key, required this.it, required this.r, required this.ix, required this.now, required this.onTap});
   final Itinerary it;
   final PlanResponse r;
-  final TripIndex ix;
+  final TripIndex? ix;
   final bool now; // leaving now: a live bus may stand for the first ride
   final VoidCallback onTap;
 
@@ -157,7 +157,7 @@ class _FirstRide extends StatefulWidget {
   const _FirstRide({required this.train, required this.it, required this.r, required this.ix, required this.now});
   final Itinerary it;
   final PlanResponse r;
-  final TripIndex ix;
+  final TripIndex? ix;
   final bool now;
   final RailDeparture? train;
 

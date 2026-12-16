@@ -1172,5 +1172,15 @@
       }
     }
   },
-  "searchLocalOffline": "Offline · Local results"
+  "searchLocalOffline": "Offline · Local results",
+  "eveningHomeTitle": "Last trips home",
+  "eveningOptions": "Trips home",
+  "eveningUnavailable": "Departure times are unavailable.",
+  "eveningNoTrips": "No more trips found for tonight.",
+  "eveningTimetable": "timetable estimate",
+  "eveningWalk": "Walk {min} min · Google Maps",
+  "eveningPlanB": "If you miss it, take {lines} · leave at {time}",
+  "eveningAlert": "Set leave alert for the last trip",
+  "eveningCancelAlert": "Cancel leave alert",
+  "eveningAlertFailed": "Couldn’t set the leave alert."
 }

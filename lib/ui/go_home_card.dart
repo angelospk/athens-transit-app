@@ -20,6 +20,7 @@ import '../core/models.dart';
 import '../core/nearby.dart' show greekCaps, stopIdAt;
 import '../data/live.dart' show nextArrivalsAt;
 import '../l10n/l10n.dart';
+import 'evening_home.dart';
 import 'alert_sheet.dart' show dayClock;
 import 'map_sel.dart';
 import 'motion_fx.dart';
@@ -31,8 +32,9 @@ import 'widgets.dart';
 const _lastSoonS = 30 * 60; // the first last run within this: the warning colour
 
 class SmartCard extends StatefulWidget {
-  const SmartCard({super.key, required this.me, required this.ix});
+  const SmartCard({super.key, required this.me, required this.ix, this.visible = true});
   final Pt? me;
+  final bool visible;
   final TripIndex? ix;
 
   @override
@@ -57,15 +59,17 @@ class _SmartCardState extends State<SmartCard> {
   @override
   Widget build(BuildContext context) {
     final me = widget.me, ix = widget.ix;
-    final store = Deps.of(context).store;
+    final d = Deps.of(context);
+    final store = d.store;
     final home = store.homePt, work = store.workPt;
     final hasFav = store.favs.any((f) => f.lines.isNotEmpty);
     // The trip cards plan the trip: in a city without the planner, only the next bus of a saved stop.
     final kind = !store.city.plan
         ? (hasFav ? Smart.nextFav : Smart.none)
-        : pickSmart(utc: DateTime.now().toUtc(), me: me, home: home, work: work, hasFav: hasFav);
+        : pickSmart(utc: DateTime.fromMillisecondsSinceEpoch(d.live.nowS * 1000, isUtc: true), me: me, home: home, work: work, hasFav: hasFav);
     final card = switch (kind) {
       Smart.toWork => TripCard(key: const ValueKey('work'), me: me!, ix: ix, to: work!, home: false),
+      Smart.eveningHome => EveningHome(me: me!, home: home!, ix: ix, visible: widget.visible),
       Smart.goHome => TripCard(key: const ValueKey('home'), me: me!, ix: ix, to: home!, home: true),
       Smart.askHome => SmartShell(
           onTap: () => askHome(context),
@@ -109,9 +113,10 @@ class _NextFav extends StatelessWidget {
 
 /// The card's frame: a small kicker, a title, lines under it, and the minutes large on the right.
 class SmartShell extends StatelessWidget {
-  const SmartShell({super.key, required this.onTap, required this.kicker, required this.title, this.lines = const [], this.minutesLabel, this.minutes, this.foot});
+  const SmartShell({super.key, required this.onTap, this.kicker, required this.title, this.lines = const [], this.minutesLabel, this.minutes, this.foot});
   final VoidCallback onTap;
-  final String kicker, title;
+  final String? kicker;
+  final String title;
   final List<String> lines;
   final String? minutesLabel, minutes;
   final Widget? foot;
@@ -132,8 +137,8 @@ class SmartShell extends StatelessWidget {
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(kicker, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, letterSpacing: .3, fontWeight: FontWeight.w600, color: t.accent)),
-                  const SizedBox(height: 2),
+                  if (kicker != null) Text(kicker!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, letterSpacing: .3, fontWeight: FontWeight.w600, color: t.accent)),
+                  if (kicker != null) const SizedBox(height: 2),
                   Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                   for (final l in lines)
                     Padding(padding: const EdgeInsets.only(top: 2), child: Text(l, style: TextStyle(fontSize: 12.5, color: t.muted))),

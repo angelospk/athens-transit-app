@@ -267,7 +267,7 @@ void _toMap({bool keepTrip = false}) {
 
 /// A route screen was left (its pop callback also fires for the jump to the map, which keeps the trip).
 void leftTripPage() {
-  if (!_toMapping) tripDraw.value = null;
+  if (!_toMapping) tripDraw.value = activeTrip.value?.draw;
 }
 
 /// Trip focus mode: the map alone (the pages over it close, its sheet too), the trip drawn on it and followed

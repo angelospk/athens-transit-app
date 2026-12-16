@@ -13,6 +13,7 @@ import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
 
+import '../core/evening_plan.dart';
 import '../core/athens_time.dart';
 import '../core/city.dart';
 import '../core/geo.dart';
@@ -297,10 +298,10 @@ class Api {
 
   // One request for timed trips from the backend's planner (/v2/plan, CONTRACT §9): up to three, with
   // changes. No plan: its HTTP status (0: no answer) says whether asking again is worth it (planRetrying).
-  Future<PlanTry> planTry(Pt from, Pt to, {int? afterS}) async {
+  Future<PlanTry> planTry(Pt from, Pt to, {int? afterS, bool last = false}) async {
     if (!city.plan) return (plan: null, status: 404);
     try {
-      return (plan: parsePlan(await _get(planUrl(city.api, from, to, afterS: afterS))), status: 200);
+      return (plan: parsePlan(await _get(planUrl(city.api, from, to, afterS: afterS, last: last))), status: 200);
     } on ApiError catch (e) {
       return (plan: null, status: e.status);
     } on SocketException {
@@ -309,6 +310,15 @@ class Api {
       return (plan: null, status: 0);
     } on http.ClientException {
       return (plan: null, status: 0);
+    }
+  }
+
+  /// The current boarding predictions, without the static stop cache.
+  Future<List<Boarding>?> boardings(String stop) async {
+    try {
+      return parseBoardings(await _get('${city.api}/v2/stops/${Uri.encodeComponent(stop)}'));
+    } catch (_) {
+      return null;
     }
   }
 
@@ -372,6 +382,32 @@ class Api {
       return (status: r.statusCode, body: body);
     } catch (_) {
       return (status: 0, body: null);
+    }
+  }
+
+  /// The vehicle named by a v2 boarding prediction. Timetable-only runs may have no position.
+  Future<Vehicle?> plannedVehicle(PlanVehicle tracked) async {
+    var id = tracked.id;
+    final (stop, run) = (tracked.stop, tracked.run);
+    if (stop != null && run != null) {
+      final rows = await boardings(stop);
+      if (rows != null) id = rows.where((row) => row.run == run && row.live && !row.cancelled).firstOrNull?.vehicle;
+    }
+    if (id == null) return null;
+    final endpoint = switch (tracked.mode) {
+      'suburban' || 'rail' => '/v2/vehicles/suburban',
+      'metro' || 'tram' => '/v2/vehicles/rail',
+      _ => '/v2/lines/${Uri.encodeComponent(tracked.line)}/vehicles',
+    };
+    try {
+      final data = await _get('${city.api}$endpoint');
+      final vehicles = data is Map ? data['vehicles'] : null;
+      if (vehicles is! List) return null;
+      final v = vehicles.whereType<Map<String, dynamic>>().where((v) => v['id'] == id).firstOrNull;
+      if (v == null || v['lat'] is! num || v['lon'] is! num) return null;
+      return Vehicle.fromJson(v).withLine(tracked.line.substring(tracked.line.indexOf(':') + 1));
+    } catch (_) {
+      return null;
     }
   }
 

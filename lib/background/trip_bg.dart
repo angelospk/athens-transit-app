@@ -53,6 +53,7 @@ class SavedTrip {
     this.exits = const [],
     this.draw,
     this.live = false,
+    this.evening = false,
     this.bus,
     this.arrivedAt,
     this.liveAt = 0,
@@ -71,6 +72,7 @@ class SavedTrip {
         run: t.run,
         draw: t.draw,
         live: t.live,
+        evening: t.evening,
         alightMuted: t.alightMuted,
         alertsChangedAt: t.alertsChangedAt,
     liveAt: t.liveAt,
@@ -84,7 +86,7 @@ class SavedTrip {
   final TripRun run;
   final List<String?> exits; // per step: the station entrance or exit it names (route_screen stepExit)
   final TripDraw? draw;
-  final bool live;
+  final bool live, evening;
   final bool alightMuted;
   final int revision; // incremented by the store on every committed change
   final int alertsChangedAt; // microseconds: latest explicit UI choice wins across restores
@@ -106,6 +108,7 @@ class SavedTrip {
           steps: steps,
           draw: draw,
           live: live,
+          evening: evening,
           nowS: startS,
           restored: true,
         )
@@ -123,6 +126,7 @@ class SavedTrip {
   }) => SavedTrip(
       id: id, city: city, from: from, to: to, steps: steps ?? this.steps, startS: startS, run: run ?? this.run, exits: exits, draw: draw,
     live: live,
+    evening: evening,
     bus: resetTracking ? null : bus ?? this.bus,
     arrivedAt: resetTracking ? null : arrivedAt ?? this.arrivedAt,
     liveAt: liveAt ?? this.liveAt,
@@ -142,6 +146,7 @@ class SavedTrip {
         'exits': exits,
         if (draw case final d?) 'draw': {'geo': d.geo, 'pts': [for (final p in d.points) _pt(p)]},
         'live': live,
+        if (evening) 'evening': true,
         'alightMuted': alightMuted,
         'alertsChangedAt': alertsChangedAt,
     'revision': revision,
@@ -165,6 +170,7 @@ class SavedTrip {
         exits: [for (final e in j['exits'] as List? ?? const []) e as String?],
         draw: d is Map ? TripDraw(Map<String, Object>.from(d['geo'] as Map), [for (final p in d['pts'] as List) _ptOf(p)!]) : null,
         live: j['live'] == true,
+        evening: j['evening'] == true,
         alightMuted: j['alightMuted'] == true,
         alertsChangedAt: (j['alertsChangedAt'] as num?)?.toInt() ?? 0,
         revision: (j['revision'] as num?)?.toInt() ?? 0,

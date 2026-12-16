@@ -69,10 +69,11 @@ Api apiOf(City c) => _apis[c] ??= Api(city: c);
 // One Api and LiveHub per city. A switch builds new ones, closes the pages and the sheet, and the map
 // starts again in the new city (TransitApp keys its home by the city).
 class CityRoot extends StatefulWidget {
-  const CityRoot({super.key, required this.store, required this.prefs, this.disruptions});
+  const CityRoot({super.key, required this.store, required this.prefs, this.disruptions, this.clockMs});
   final DisruptionPush? disruptions;
   final AppStore store;
   final SharedPreferences prefs;
+  final int Function()? clockMs;
 
   @override
   State<CityRoot> createState() => _CityRootState();
@@ -89,7 +90,7 @@ class _CityRootState extends State<CityRoot> {
   LiveHub _hub(Api api) {
     final store = widget.store;
     loadLineColors(api); // line badges in their operator colours, as on the web
-    final live = LiveHub(api)..watch(store.myLines);
+    final live = LiveHub(api, clockMs: widget.clockMs)..watch(store.myLines);
     live.addListener(() => pushWidget(store, live));
     return live;
   }

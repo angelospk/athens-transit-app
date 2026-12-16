@@ -90,9 +90,9 @@ class FakeNet extends http.BaseClient {
 /// globals (the Apis above, the open screens).
 ///
 /// Runs [body] with the app started in [city] on [net]: the welcome already seen, no saved state.
-Future<void> startApp(WidgetTester t, FakeNet net, Future<void> Function() body, {City city = City.athens, DisruptionPush Function(AppStore)? disruptions}) =>
+Future<void> startApp(WidgetTester t, FakeNet net, Future<void> Function() body, {City city = City.athens, DisruptionPush Function(AppStore)? disruptions, Map<String, Object> initial = const {}, int Function()? clockMs}) =>
     http.runWithClient(() async {
-      SharedPreferences.setMockInitialValues({welcomeKey: true, cityKey: city.id});
+      SharedPreferences.setMockInitialValues({welcomeKey: true, cityKey: city.id, ...initial});
       await loadAccents();
       final prefs = await SharedPreferences.getInstance();
       final store = AppStore(prefs, city: cityOf(prefs));
@@ -102,7 +102,7 @@ Future<void> startApp(WidgetTester t, FakeNet net, Future<void> Function() body,
         apiOf(c);
       }
       await apiOf(city).clearCache(); // one disk cache for every city: no answers from an earlier run
-      await t.pumpWidget(CityRoot(store: store, prefs: prefs, disruptions: disruptions?.call(store)));
+      await t.pumpWidget(CityRoot(store: store, prefs: prefs, disruptions: disruptions?.call(store), clockMs: clockMs));
       await body();
       if (filmed) await idle(t, const Duration(seconds: 3)); // the film ends on the result
     }, () => net);

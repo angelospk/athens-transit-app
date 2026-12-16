@@ -5940,6 +5940,66 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Χωρίς σύνδεση · Τοπικά αποτελέσματα'**
   String get searchLocalOffline;
+
+  /// No description provided for @eveningHomeTitle.
+  ///
+  /// In el, this message translates to:
+  /// **'Τελευταία για σπίτι'**
+  String get eveningHomeTitle;
+
+  /// No description provided for @eveningOptions.
+  ///
+  /// In el, this message translates to:
+  /// **'Επιλογές για το σπίτι'**
+  String get eveningOptions;
+
+  /// No description provided for @eveningUnavailable.
+  ///
+  /// In el, this message translates to:
+  /// **'Οι ώρες αναχώρησης δεν είναι διαθέσιμες.'**
+  String get eveningUnavailable;
+
+  /// No description provided for @eveningNoTrips.
+  ///
+  /// In el, this message translates to:
+  /// **'Δεν βρέθηκε άλλη διαδρομή για απόψε.'**
+  String get eveningNoTrips;
+
+  /// No description provided for @eveningTimetable.
+  ///
+  /// In el, this message translates to:
+  /// **'βάσει προγράμματος'**
+  String get eveningTimetable;
+
+  /// No description provided for @eveningWalk.
+  ///
+  /// In el, this message translates to:
+  /// **'Περπάτημα {min}′ · Google Maps'**
+  String eveningWalk(int min);
+
+  /// No description provided for @eveningPlanB.
+  ///
+  /// In el, this message translates to:
+  /// **'Αν το χάσεις, πάρε {lines} · φύγε στις {time}'**
+  String eveningPlanB(String lines, String time);
+
+  /// No description provided for @eveningAlert.
+  ///
+  /// In el, this message translates to:
+  /// **'Ειδοποίηση αναχώρησης για το τελευταίο'**
+  String get eveningAlert;
+
+  /// No description provided for @eveningCancelAlert.
+  ///
+  /// In el, this message translates to:
+  /// **'Ακύρωση ειδοποίησης'**
+  String get eveningCancelAlert;
+
+  /// No description provided for @eveningAlertFailed.
+  ///
+  /// In el, this message translates to:
+  /// **'Δεν ορίστηκε ειδοποίηση αναχώρησης.'**
+  String get eveningAlertFailed;
 }
 
 class _AppLocalizationsDelegate

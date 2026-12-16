@@ -59,6 +59,8 @@ const _tickNow = 'tick'; // app → service: run a tick now
 // iOS runs no code at an alarm: ready notifications, set ahead and renewed each time the app opens.
 // Ids above the Android note alarms (_noteAlarmBase + up to 100000).
 const _iosStartBase = 200000, _iosStarts = 40; // weekly rule starts of the next two weeks
+const _homeLeaveNote = 200110;
+const _homeLeaveKey = 'home_leave_note_v1';
 const _iosNudgeBase = 200100, _iosNudges = 4; // two Fridays and two Saturdays
 const _tickMs = 10000; // the card is recounted this often; each line is polled when its data is due
 const _serviceId = 7; // also the id of the service's notification, which the live card replaces
@@ -84,6 +86,8 @@ Future<void> _initNotes({void Function(String payload)? onOpen}) => _notes.initi
       ),
       onDidReceiveNotificationResponse: onOpen == null ? null : (r) => r.payload == null ? null : onOpen(r.payload!),
     );
+
+typedef HomeLeave = ({String trip, int at});
 
 // What a tapped notification opens: the bus on its way to the rule's stop.
 // The bus's place and variant then: the map centres on it even outside the tiles it has loaded.
@@ -410,6 +414,7 @@ class AlertService {
   static Future<void> forgetAll(AppStore store) async {
     await sync(store); // no rules: stops the service and its next start
     await syncNudge(store);
+    await cancelHomeLeave();
     await _notes.cancelAll();
   }
 
@@ -451,10 +456,100 @@ class AlertService {
     final n = p.getInt(_noteNextKey) ?? 0; // two notes for one minute are two alarms
     await p.setInt(_noteNextKey, (n + 1) % 100000);
     final id = _noteAlarmBase + n;
-    if (!Platform.isAndroid) return _iosAt(id, utc, title, body, payload: payload);
-    await p.setString('$_notePrefix$id', jsonEncode({'title': title, 'body': body, 'payload': payload}));
-    await AndroidAlarmManager.oneShotAt(utc.toLocal(), id, noteFired,
-        exact: await exactAllowed(), wakeup: true, allowWhileIdle: true, rescheduleOnReboot: true);
+    await _noteAt(id, utc, title, body, payload: payload);
+  }
+
+  static Future<bool> _noteAt(int id, DateTime utc, String title, String body, {String? payload}) async {
+    if (!Platform.isAndroid) {
+      await _iosAt(id, utc, title, body, payload: payload);
+      return true;
+    }
+    final exact = await exactAllowed();
+    return scheduleAndroidNote(id, title, body, payload, () =>
+        AndroidAlarmManager.oneShotAt(utc.toLocal(), id, noteFired,
+            exact: exact, wakeup: true, allowWhileIdle: true, rescheduleOnReboot: true));
+  }
+
+  @visibleForTesting
+  static Future<bool> scheduleAndroidNote(
+      int id, String title, String body, String? payload, Future<bool> Function() schedule) async {
+    final p = await SharedPreferences.getInstance();
+    final key = '$_notePrefix$id';
+    final previous = p.getString(key);
+    var scheduled = false;
+    try {
+      if (!await p.setString(key, jsonEncode({'title': title, 'body': body, 'payload': payload}))) {
+        throw StateError('Could not save notification payload');
+      }
+      scheduled = await schedule();
+      return scheduled;
+    } finally {
+      if (!scheduled) {
+        if (previous == null) {
+          await p.remove(key);
+        } else {
+          await p.setString(key, previous);
+        }
+      }
+    }
+  }
+
+  static Future<HomeLeave?> homeLeave() async {
+    final p = await SharedPreferences.getInstance();
+    final data = p.getStringList(_homeLeaveKey);
+    if (data == null || data.length != 2) return null;
+    final at = int.tryParse(data.last);
+    return at == null ? null : (trip: data.first, at: at);
+  }
+
+  static Future<void>? _homeLeaveWrite;
+
+  // The card and its details share one notification. Check a poll's snapshot
+  // inside the write queue so it can't overwrite a newer explicit choice.
+  static Future<void> _writeHomeLeave(
+      Future<void> Function() write, bool Function(HomeLeave?)? ifCurrent) async {
+    final previous = _homeLeaveWrite;
+    final done = Completer<void>();
+    _homeLeaveWrite = done.future;
+    try {
+      if (previous != null) await previous;
+      if (ifCurrent != null && !ifCurrent(await homeLeave())) return;
+      await write();
+    } finally {
+      if (identical(_homeLeaveWrite, done.future)) _homeLeaveWrite = null;
+      done.complete();
+    }
+  }
+
+  /// Update the one explicitly enabled leave reminder. Only a run identity and time stay on disk.
+  static Future<void> setHomeLeave(String trip, int at, String title, String body,
+      {bool Function(HomeLeave?)? ifCurrent}) => _writeHomeLeave(() async {
+    final p = await SharedPreferences.getInstance();
+    final utc = DateTime.fromMillisecondsSinceEpoch(at * 1000, isUtc: true);
+    if (utc.isAfter(DateTime.now())) {
+      if (!await _noteAt(_homeLeaveNote, utc, title, body)) throw StateError('Could not schedule notification');
+    } else {
+      await _cancelHomeLeave();
+      await _notes.show(id: _homeLeaveNote, title: title, body: body,
+          notificationDetails: NotificationDetails(android: _hitChannel));
+    }
+    await p.setStringList(_homeLeaveKey, [trip, '$at']);
+  }, ifCurrent);
+
+  static Future<void> cancelHomeLeave({bool Function(HomeLeave?)? ifCurrent}) =>
+      _writeHomeLeave(_cancelHomeLeave, ifCurrent);
+
+  static Future<void> _cancelHomeLeave() async {
+    final p = await SharedPreferences.getInstance();
+    if (Platform.isAndroid) {
+      if (!await AndroidAlarmManager.cancel(_homeLeaveNote)) {
+        throw StateError('Could not cancel notification');
+      }
+      await p.remove('$_notePrefix$_homeLeaveNote');
+      await p.remove(_homeLeaveKey);
+    }
+    await _notes.cancel(id: _homeLeaveNote);
+    if (!Platform.isAndroid) await p.remove(_homeLeaveKey);
   }
 
   /// The evening suggestion: an alarm at the next Friday or Saturday 21:00 while there is a home stop

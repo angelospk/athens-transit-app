@@ -3789,4 +3789,38 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get searchLocalOffline => 'Offline · Local results';
+
+  @override
+  String get eveningHomeTitle => 'Last trips home';
+
+  @override
+  String get eveningOptions => 'Trips home';
+
+  @override
+  String get eveningUnavailable => 'Departure times are unavailable.';
+
+  @override
+  String get eveningNoTrips => 'No more trips found for tonight.';
+
+  @override
+  String get eveningTimetable => 'timetable estimate';
+
+  @override
+  String eveningWalk(int min) {
+    return 'Walk $min min · Google Maps';
+  }
+
+  @override
+  String eveningPlanB(String lines, String time) {
+    return 'If you miss it, take $lines · leave at $time';
+  }
+
+  @override
+  String get eveningAlert => 'Set leave alert for the last trip';
+
+  @override
+  String get eveningCancelAlert => 'Cancel leave alert';
+
+  @override
+  String get eveningAlertFailed => 'Couldn’t set the leave alert.';
 }

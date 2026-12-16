@@ -4187,5 +4187,32 @@
       }
     }
   },
-  "searchLocalOffline": "Χωρίς σύνδεση · Τοπικά αποτελέσματα"
+  "searchLocalOffline": "Χωρίς σύνδεση · Τοπικά αποτελέσματα",
+  "eveningHomeTitle": "Τελευταία για σπίτι",
+  "eveningOptions": "Επιλογές για το σπίτι",
+  "eveningUnavailable": "Οι ώρες αναχώρησης δεν είναι διαθέσιμες.",
+  "eveningNoTrips": "Δεν βρέθηκε άλλη διαδρομή για απόψε.",
+  "eveningTimetable": "βάσει προγράμματος",
+  "eveningWalk": "Περπάτημα {min}′ · Google Maps",
+  "eveningPlanB": "Αν το χάσεις, πάρε {lines} · φύγε στις {time}",
+  "eveningAlert": "Ειδοποίηση αναχώρησης για το τελευταίο",
+  "eveningCancelAlert": "Ακύρωση ειδοποίησης",
+  "eveningAlertFailed": "Δεν ορίστηκε ειδοποίηση αναχώρησης.",
+  "@eveningWalk": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "@eveningPlanB": {
+    "placeholders": {
+      "lines": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  }
 }

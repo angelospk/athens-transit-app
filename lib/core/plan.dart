@@ -14,10 +14,10 @@ const _walkMps = 1.33; // the planner's walking speed (staseis-rt #216)
 
 double _r4(double x) => (x * 1e4).round() / 1e4;
 
-String planUrl(String base, Pt from, Pt to, {int? afterS}) {
+String planUrl(String base, Pt from, Pt to, {int? afterS, bool last = false}) {
   String point(Pt p) => '${_r4(p.$1)},${_r4(p.$2)}';
   final after = afterS == null ? '' : '&after=${(afterS ~/ 60) * 60}';
-  return '$base/v2/plan?from=${point(from)}&to=${point(to)}&n=3$after';
+  return '$base/v2/plan?from=${point(from)}&to=${point(to)}&n=3$after${last ? '&last=true' : ''}';
 }
 
 class PlanLeg {
@@ -102,7 +102,8 @@ class Itinerary {
 class PlanResponse {
   final List<Itinerary> itineraries;
   final Map<String, Map<String, dynamic>> lines, stops; // by id, as the response sends them
-  const PlanResponse({required this.itineraries, this.lines = const {}, this.stops = const {}});
+  final int? walkOnlyS;
+  const PlanResponse({required this.itineraries, this.lines = const {}, this.stops = const {}, this.walkOnlyS});
 
   /// The line's label, else its id after the source prefix ("oasa:122" -> "122").
   String lineLabel(String id) {
@@ -206,6 +207,7 @@ PlanResponse? parsePlan(Object? body) {
       for (final it in body['itineraries'] as List)
         ?_itinerary(it),
     ],
+    walkOnlyS: body['walk_only'] is Map ? _int(body['walk_only']['duration_s']) : null,
     lines: _byId(body['lines']),
     stops: _byId(body['stops']),
   );
@@ -362,11 +364,14 @@ bool changeTight(int slackS) => slackS < 180;
 const planWalkColor = '#5F6368';
 const planRideFallback = '#1A73E8';
 
+typedef PlanVehicle = ({String? id, String line, String? mode, String? stop, String? run});
+
 /// A planned trip ready for the map: GeoJSON (lon, lat) of its legs and pins, and every point to frame.
 class TripDraw {
   final Map<String, Object> geo;
   final List<Pt> points;
-  const TripDraw(this.geo, this.points);
+  final PlanVehicle? firstVehicle;
+  const TripDraw(this.geo, this.points, {this.firstVehicle});
 }
 
 String _rideColor(String? s) => s != null && RegExp(r'^#?[0-9a-fA-F]{6}$').hasMatch(s) ? '#${s.replaceFirst('#', '').toUpperCase()}' : planRideFallback;
@@ -374,7 +379,7 @@ String _rideColor(String? s) => s != null && RegExp(r'^#?[0-9a-fA-F]{6}$').hasMa
 /// An itinerary as map features: each leg a LineString (`kind` walk or ride, `color`), drawn through all its
 /// shape points (straight from end to end when it has none); a walk of 0 m is left out. Then a Point (`kind`
 /// pin) at each stop to get on, change at or get off (a change at one stop is one pin).
-TripDraw planDraw(Itinerary it, PlanResponse r) {
+TripDraw planDraw(Itinerary it, PlanResponse r, {String? firstVehicle, bool trackFirst = false}) {
   final features = <Map<String, Object>>[];
   final points = <Pt>[];
   List<double> lonLat(Pt p) => [p.$2, p.$1];
@@ -402,5 +407,10 @@ TripDraw planDraw(Itinerary it, PlanResponse r) {
       prev = id;
     }
   }
-  return TripDraw({'type': 'FeatureCollection', 'features': features}, points);
+  final first = it.rides.firstOrNull;
+  final line = first?.line;
+  return TripDraw({'type': 'FeatureCollection', 'features': features}, points,
+      firstVehicle: line == null || (!trackFirst && firstVehicle == null)
+          ? null
+          : (id: firstVehicle, line: line, mode: first?.mode ?? r.lineMode(line), stop: first?.fromStop, run: first?.run));
 }

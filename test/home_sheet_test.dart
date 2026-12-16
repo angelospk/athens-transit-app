@@ -132,7 +132,9 @@ void main() {
     });
     test('away from home: home', () {
       expect(pickSmart(utc: athens(2, 8), me: away, home: home, work: work, hasFav: true), Smart.goHome);
-      expect(pickSmart(utc: athens(2, 22), me: away, home: home, work: null, hasFav: false), Smart.goHome);
+      expect(pickSmart(utc: athens(2, 19), me: away, home: home, work: null, hasFav: false).name, 'eveningHome');
+      expect(pickSmart(utc: athens(3, 1), me: away, home: home, work: null, hasFav: false).name, 'eveningHome');
+      expect(pickSmart(utc: athens(3, 3), me: away, home: home, work: null, hasFav: false), Smart.goHome);
     });
     test('no «Σπίτι»: the next favourite line, or a question for it', () {
       expect(pickSmart(utc: athens(2, 8), me: away, home: null, work: null, hasFav: true), Smart.nextFav);

@@ -18,6 +18,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/geo.dart';
 import '../core/home_sheet.dart' show walkUri, walkWebUri;
+import '../core/models.dart' show TripIndex;
 import '../core/plan.dart';
 import '../core/rail_live.dart' show missedLink, railTrainOf, readTrain;
 import '../core/route_steps.dart';
@@ -26,6 +27,7 @@ import '../data/locate.dart' show quietPosition;
 import '../l10n/l10n.dart';
 import 'map_sel.dart' show PlanEnd;
 import 'plan_rows.dart' show planClock;
+import 'evening_home.dart' show showEveningBackup;
 import 'route_screen.dart' show StepExitLine, routeStepTitle, tripLine, walkToStation;
 import 'theme.dart';
 import 'widgets.dart';
@@ -169,6 +171,7 @@ class ActiveTrip {
     this.live = false,
     this.background = true,
     this.restored = false,
+    this.evening = false,
     int? nowS,
     String? id}) : plan = stepItinerary(steps, from: from, to: to, startS: nowS ?? _nowS()) {
     this.id = id ?? '${plan.departAt}-${DateTime.now().microsecondsSinceEpoch}';
@@ -194,7 +197,7 @@ class ActiveTrip {
   bool alightMuted = false;
   int alertsChangedAt = 0; // latest explicit mute choice, shared with the service
   final cameraFollowing = ValueNotifier<bool>(true);
-  final bool restored;
+  final bool restored, evening;
   final bool background; // keep following on the lock screen
 
   /// The step now (an index into [steps]); on arrival it stays on the last one.
@@ -258,11 +261,13 @@ class TripFocusOverlay extends StatefulWidget {
     required this.onFocusPoint,
     required this.onFitTrip,
     required this.onStop,
+    this.ix,
     this.locate = quietPosition,
     this.nowS = _nowS,
     this.every = const Duration(seconds: 10),
   });
   final ActiveTrip trip;
+  final TripIndex? ix;
   final ValueChanged<Pt> onFocusPoint;
   final VoidCallback onFitTrip, onStop;
   final Future<Pt?> Function() locate; // the phone's fix, never asking (null: none, the timetable leads)
@@ -773,6 +778,15 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
                   unawaited(tripSync?.call(trip, nudge: true));
                 },
             )),
+          if (trip.evening && (run.missed || link != null))
+            if ((_lastFix ?? trip.activeStep?.fromAt ?? trip.from.pts.firstOrNull) case final from?)
+            if (trip.to.pts.firstOrNull case final home?)
+              TextButton.icon(
+                style: TextButton.styleFrom(foregroundColor: fg),
+                onPressed: () => showEveningBackup(context, from, home, ix: widget.ix),
+                icon: const Icon(Icons.alt_route),
+                label: Text(l.eveningOptions),
+              ),
           if (canBoard)
             Padding(
               padding: const EdgeInsets.only(top: 6, right: 8),

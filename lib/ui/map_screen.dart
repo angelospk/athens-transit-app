@@ -16,6 +16,7 @@ import 'package:maplibre_gl/maplibre_gl.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/plan.dart' show TripDraw;
 import '../core/board.dart';
 import '../core/city.dart' show cityInName, inAnyCity, nearestCity;
 import '../core/directions.dart';
@@ -506,9 +507,43 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     if (mounted) setState(() {});
   }
 
+  TripDraw? _vehicleDraw;
+  Vehicle? _plannedVehicle;
+  bool _plannedVehicleBusy = false;
+  int _plannedVehicleAsked = 0;
+  TripDraw? _askedVehicleDraw;
+
+  Future<void> _loadPlannedVehicle() async {
+    final draw = tripDraw.value;
+    final tracked = draw?.firstVehicle;
+    final selection = mapSel.value;
+    if (tracked == null || _plannedVehicleBusy || !mapShown(context)) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (_askedVehicleDraw == draw && now - _plannedVehicleAsked < 20000) return;
+    _askedVehicleDraw = draw;
+    _plannedVehicleAsked = now;
+    _plannedVehicleBusy = true;
+    try {
+      final vehicle = await Deps.of(context).api.plannedVehicle(tracked);
+      if (!mounted || tripDraw.value != draw) return;
+      final first = _vehicleDraw != draw;
+      _vehicleDraw = draw;
+      _plannedVehicle = vehicle;
+      if (first && vehicle != null && draw != null && identical(mapSel.value, selection) && selection is PlaceSel) {
+        _fitPts([...draw.points, (vehicle.lat, vehicle.lon)], extent: viewExtent(sheetExtentFor(selection), _collapsed));
+      }
+      _draw();
+    } finally {
+      _plannedVehicleBusy = false;
+    }
+  }
+
   void _drawTrip() {
     if (!_styled) return; // the style's setup draws it once it is ready
     _map?.setGeoJsonSource('trip-plan', tripDraw.value?.geo ?? _empty);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_loadPlannedVehicle());
+    });
     final trip = activeTrip.value;
     _map?.setGeoJsonSource('trip-stops', {
       'type': 'FeatureCollection',
@@ -968,7 +1003,10 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       _retrySetup = false;
       _onStyle().ignore();
     }
-    if (m != null && _styled && mounted) _fillStatics(m).ignore();
+    if (m != null && _styled && mounted) {
+      _fillStatics(m).ignore();
+      unawaited(_loadPlannedVehicle());
+    }
     if (m == null || !_styled || Deps.of(context).store.onlyMine) {
       _draw();
       return;
@@ -1179,12 +1217,16 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     // No network (UX v2, 4A): every bus is an estimate. Faded, «~» beside it, running on along its route from its last
     // fix for up to 30′ (offlineHorizonS); older than that it is hidden, as the estimate is no longer worth it.
     final offline = live.isOffline || !Deps.of(context).api.net.value;
-    final vehicles = _vehicles(store);
+    final tracked = _vehicleDraw == tripDraw.value ? _plannedVehicle : null;
+    final vehicles = [
+      ..._vehicles(store).where((v) => tracked == null || v.id != tracked.id || v.line != tracked.line),
+      ?tracked,
+    ];
     for (final v in vehicles) {
       final line = v.line ?? '';
       if (offline && now - v.positionAt > offlineHorizonS) continue;
       if (trip != null && !vehicleShownInTrip(v, trip)) continue;
-      final on = trip != null || switch (sel) {
+      final on = identical(v, tracked) || trip != null || switch (sel) {
         BusSel(line: final l, :final vehicleId) => l == line && vehicleId == v.id,
         LineSel(line: final l, :final variants) => l == line && (variants == null || variants.contains(v.variant)),
         _ => false,
@@ -1634,6 +1676,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                         listenable: d.live,
                         builder: (context, _) => _HomeSheet(
                           me: _me,
+                          visible: !folded && trip == null && stopFix.value == null,
                           memo: _near,
                           located: _located,
                           ix: _ix,
@@ -1715,6 +1758,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                   child: TripFocusOverlay(
                     key: ObjectKey(trip),
                     trip: trip,
+                    ix: _ix,
                     onFocusPoint: _focusTripPoint,
                     onFitTrip: () => _fitTripFocus(trip),
                     onStop: stopTripFocus,
@@ -1889,6 +1933,7 @@ bool mapShown(BuildContext context) =>
 class _HomeSheet extends StatefulWidget {
   const _HomeSheet(
       {required this.me,
+      required this.visible,
       required this.memo,
       required this.located,
       required this.ix,
@@ -1897,6 +1942,7 @@ class _HomeSheet extends StatefulWidget {
       required this.onFold,
       required this.onLocate});
   final Pt? me;
+  final bool visible;
   final NearMemo memo;
   final bool located;
   final TripIndex? ix;
@@ -1944,7 +1990,7 @@ class _HomeSheetState extends State<_HomeSheet> {
       const SheetHandle(),
       HomeHeader(tab: _tab, onFold: widget.onFold),
       const SizedBox(height: 8),
-      SmartCard(me: me, ix: ix),
+      SmartCard(me: me, ix: ix, visible: widget.visible),
       ..._tab == 0 ? _near(context, groups) : _favs(context),
     ]);
   }
