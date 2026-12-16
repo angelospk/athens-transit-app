@@ -1734,6 +1734,200 @@ class AgentTest(unittest.TestCase):
             models.assert_called_once_with()
             inbox.assert_called_once_with('read')
 
+    def test_stuck_running_thread_alerts_once_per_run(self):
+        text = f'stuck report {CANARY}'
+        key = key_for(text)
+        snapshot = {
+            'source': [['16/12/2026 14:00', text, '1.0.1 (14)',
+                        'app/athens/about', False]],
+            'queues': [[queue_row(key, 2, 'investigating', 'T3 thr-old')], []],
+        }
+        write_state(self.state_dir, key)
+        current_run = 'run:1'
+
+        def handler(args, stdin):
+            if args[:2] == ['thread', 'show']:
+                return proc(0, json.dumps({'thread': {
+                    'threadId': 'thr-old', 'status': 'running',
+                    'link': 'https://app.t3.codes/threads/proj/thr-old',
+                    'latestRunId': current_run, 'pendingRequestCount': 0},
+                    'messages': []}))
+            self.fail(f'unexpected call: {args}')
+
+        start = 1000
+        for now in (start, start + 7199):
+            updates = agent.sync(snapshot, state_dir=self.state_dir,
+                                 runner=FakeT3(handler), notifier=self.notify,
+                                 candidates=CANDS, now=now)
+            self.check_updates(updates)
+            self.assertEqual(updates[0][3], 'investigating')
+            self.assertEqual(self.notes, [])
+        updates = agent.sync(snapshot, state_dir=self.state_dir,
+                             runner=FakeT3(handler), notifier=self.notify,
+                             candidates=CANDS, now=start + 7200)
+        self.check_updates(updates)
+        self.assertEqual(updates[0][3], 'investigating')
+        saved = json.loads((self.state_dir / f'{key}.json').read_text())
+        self.assertEqual(saved['phase'], 'investigating')
+        self.assertEqual(saved['running_run_id'], 'run:1')
+        self.assertEqual(saved['stuck_notified'], 'run:1')
+        self.assertEqual(len(self.notes), 1)
+        self.assertIn(key, self.notes[0])
+        self.assertIn('2 hours', self.notes[0])
+        self.assertNotIn(CANARY, self.notes[0])
+
+        agent.sync(snapshot, state_dir=self.state_dir,
+                   runner=FakeT3(handler), notifier=self.notify,
+                   candidates=CANDS, now=start + 8100)
+        self.assertEqual(len(self.notes), 1)
+
+        current_run = 'run:2'
+        agent.sync(snapshot, state_dir=self.state_dir,
+                   runner=FakeT3(handler), notifier=self.notify,
+                   candidates=CANDS, now=start + 8200)
+        self.assertEqual(len(self.notes), 1)
+        agent.sync(snapshot, state_dir=self.state_dir,
+                   runner=FakeT3(handler), notifier=self.notify,
+                   candidates=CANDS, now=start + 8200 + 7200)
+        self.assertEqual(len(self.notes), 2)
+        self.assertIn(key, self.notes[1])
+        saved = json.loads((self.state_dir / f'{key}.json').read_text())
+        self.assertEqual(saved['stuck_notified'], 'run:2')
+
+    def test_unmanaged_stuck_running_thread_alerts_once(self):
+        text = f'unmanaged stuck report {CANARY}'
+        key = key_for(text)
+        snapshot = {
+            'source': [['16/12/2026 14:00', text, '1.0.1 (14)',
+                        'app/athens/about', False]],
+            'queues': [[queue_row(key, 2, 'archived', 'location')], []],
+        }
+        write_state(self.state_dir, key)
+
+        def handler(args, stdin):
+            if args[:2] == ['thread', 'show']:
+                return proc(0, json.dumps({'thread': {
+                    'threadId': 'thr-old', 'status': 'running',
+                    'link': 'https://app.t3.codes/threads/proj/thr-old',
+                    'latestRunId': 'run:u1', 'pendingRequestCount': 0},
+                    'messages': []}))
+            self.fail(f'unexpected call: {args}')
+
+        start = 500
+        updates = agent.sync(snapshot, state_dir=self.state_dir,
+                             runner=FakeT3(handler), notifier=self.notify,
+                             candidates=CANDS, now=start)
+        self.assertEqual(updates, [])
+        self.assertEqual(self.notes, [])
+        agent.sync(snapshot, state_dir=self.state_dir,
+                   runner=FakeT3(handler), notifier=self.notify,
+                   candidates=CANDS, now=start + 7200)
+        self.assertEqual(len(self.notes), 1)
+        self.assertIn(key, self.notes[0])
+        self.assertNotIn(CANARY, self.notes[0])
+        saved = json.loads((self.state_dir / f'{key}.json').read_text())
+        self.assertEqual(saved['phase'], 'investigating')
+        self.assertEqual(saved['stuck_notified'], 'run:u1')
+        agent.sync(snapshot, state_dir=self.state_dir,
+                   runner=FakeT3(handler), notifier=self.notify,
+                   candidates=CANDS, now=start + 7300)
+        self.assertEqual(len(self.notes), 1)
+
+    def test_failed_stuck_alert_is_retried_after_thread_completes(self):
+        text = f'failed alert report {CANARY}'
+        key = key_for(text)
+        snapshot = {
+            'source': [['16/12/2026 14:00', text, '1.0.1 (14)',
+                        'app/athens/about', False]],
+            'queues': [[queue_row(key, 2, 'investigating', 'T3 thr-old')], []],
+        }
+        write_state(self.state_dir, key)
+        status = 'running'
+        result = json.dumps({'outcome': 'needs_human', 'summary': 'done'})
+
+        def handler(args, stdin):
+            if args[:2] == ['thread', 'show']:
+                thread = {
+                    'threadId': 'thr-old', 'status': status,
+                    'link': 'https://app.t3.codes/threads/proj/thr-old',
+                    'latestRunId': 'run:1', 'pendingRequestCount': 0}
+                messages = ([{'role': 'assistant', 'text': f'RESULT: {result}'}]
+                            if status == 'completed' else [])
+                return proc(0, json.dumps({'thread': thread, 'messages': messages}))
+            self.fail(f'unexpected call: {args}')
+
+        def flaky_notifier(message):
+            self.notes.append(message)
+            return len(self.notes) > 1
+
+        start = 1000
+        agent.sync(snapshot, state_dir=self.state_dir, runner=FakeT3(handler),
+                   notifier=flaky_notifier, candidates=CANDS, now=start)
+        agent.sync(snapshot, state_dir=self.state_dir, runner=FakeT3(handler),
+                   notifier=flaky_notifier, candidates=CANDS, now=start + 7200)
+        self.assertEqual(len(self.notes), 1)
+        saved = json.loads((self.state_dir / f'{key}.json').read_text())
+        self.assertEqual(saved['stuck_pending'], 'run:1')
+        self.assertNotIn('stuck_notified', saved)
+
+        status = 'completed'
+        updates = agent.sync(snapshot, state_dir=self.state_dir,
+                             runner=FakeT3(handler), notifier=flaky_notifier,
+                             candidates=CANDS, now=start + 7300)
+        self.assertEqual(updates[0][3], 'needs_decision')
+        self.assertEqual(len(self.notes), 3)
+        self.assertIn(key, self.notes[1])
+        self.assertNotIn(CANARY, self.notes[1])
+        saved = json.loads((self.state_dir / f'{key}.json').read_text())
+        self.assertEqual(saved['phase'], 'needs_decision')
+        self.assertEqual(saved['stuck_notified'], 'run:1')
+        self.assertNotIn('stuck_pending', saved)
+
+    def test_failed_stuck_alert_survives_run_change(self):
+        text = f'run change report {CANARY}'
+        key = key_for(text)
+        snapshot = {
+            'source': [['16/12/2026 14:00', text, '1.0.1 (14)',
+                        'app/athens/about', False]],
+            'queues': [[queue_row(key, 2, 'investigating', 'T3 thr-old')], []],
+        }
+        write_state(self.state_dir, key)
+        current_run = 'run:1'
+
+        def handler(args, stdin):
+            if args[:2] == ['thread', 'show']:
+                return proc(0, json.dumps({'thread': {
+                    'threadId': 'thr-old', 'status': 'running',
+                    'link': 'https://app.t3.codes/threads/proj/thr-old',
+                    'latestRunId': current_run, 'pendingRequestCount': 0},
+                    'messages': []}))
+            self.fail(f'unexpected call: {args}')
+
+        def flaky_notifier(message):
+            self.notes.append(message)
+            return len(self.notes) > 1
+
+        start = 2000
+        agent.sync(snapshot, state_dir=self.state_dir, runner=FakeT3(handler),
+                   notifier=flaky_notifier, candidates=CANDS, now=start)
+        agent.sync(snapshot, state_dir=self.state_dir, runner=FakeT3(handler),
+                   notifier=flaky_notifier, candidates=CANDS, now=start + 7200)
+        self.assertEqual(len(self.notes), 1)
+        current_run = 'run:2'
+        agent.sync(snapshot, state_dir=self.state_dir, runner=FakeT3(handler),
+                   notifier=flaky_notifier, candidates=CANDS, now=start + 7300)
+        self.assertEqual(len(self.notes), 2)
+        saved = json.loads((self.state_dir / f'{key}.json').read_text())
+        self.assertEqual(saved['running_run_id'], 'run:2')
+        self.assertEqual(saved['running_since'], start + 7300)
+        self.assertEqual(saved['stuck_notified'], 'run:1')
+        self.assertNotIn('stuck_pending', saved)
+        agent.sync(snapshot, state_dir=self.state_dir, runner=FakeT3(handler),
+                   notifier=flaky_notifier, candidates=CANDS, now=start + 7300 + 7200)
+        self.assertEqual(len(self.notes), 3)
+        saved = json.loads((self.state_dir / f'{key}.json').read_text())
+        self.assertEqual(saved['stuck_notified'], 'run:2')
+
     def test_poll_lock_and_fetch_origin(self):
         with tempfile.TemporaryDirectory() as folder:
             state_dir = Path(folder) / 'agents'

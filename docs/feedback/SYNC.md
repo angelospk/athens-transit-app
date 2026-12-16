@@ -101,8 +101,11 @@ one private T3 thread per poll (at most two active investigations).
   private notification instead of restarting automatically. Repeated `thread
   show` failures (three polls) mark the state `agent_failed` and release its
   active slot. An unexpected thread status is bounded the same way and stops
-  in `needs_decision` with note `Check thread`. Failed notifications stay
-  undelivered in local state and are retried on the next poll.
+  in `needs_decision` with note `Check thread`. Any active thread that stays
+  `running` on the same run ID sends one private alert after two hours; it
+  keeps its active slot until the thread stops. Failed notifications stay
+  undelivered in local state and are retried on the next poll; this includes a
+  pending stuck alert.
 * Private state lives in `~/.local/state/staseis-inbox/agents/<key>.json`
   (directory 0700, files 0600). A poll lock (`.lock`, non-blocking) prevents
   overlapping agent runs. A key mismatch in a managed state file triggers

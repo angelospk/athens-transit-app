@@ -35,6 +35,7 @@ STOPPED_STATUSES = ('interrupted', 'cancelled', 'canceled', 'error')
 MAX_SHOW_ERRORS = 3
 MAX_STATUS_POLLS = 3
 MAX_VERIFY_ERRORS = 3
+STUCK_ALERT_SECONDS = 2 * 60 * 60
 
 PROMPT = """You are investigating one private feedback report for the Athens Transit app.
 Feedback key: {key}
@@ -553,7 +554,41 @@ def _retry_terminal_notify(state, key, notifier, state_dir):
                      notifier, state_dir)
 
 
-def _monitor_unmanaged(state, key, runner, notifier, state_dir):
+def _deliver_stuck(state, key, notifier, state_dir):
+    pending = state.get('stuck_pending')
+    if not pending:
+        return
+    try:
+        delivered = bool(notifier(
+            f"Feedback {key} thread ran over 2 hours without finishing: "
+            f"{state.get('link', '')}"))
+    except Exception:
+        delivered = False
+    if delivered:
+        state['stuck_notified'] = pending
+        state.pop('stuck_pending', None)
+        state['updated_at'] = time.time()
+        _save_state(state_dir, state)
+
+
+def _track_running(state, key, thread, notifier, state_dir, now):
+    run_id = str(thread.get('latestRunId') or thread.get('activeRunId') or '')
+    if not run_id:
+        return
+    if state.get('running_run_id') != run_id:
+        state['running_run_id'] = run_id
+        state['running_since'] = now
+        state['updated_at'] = time.time()
+        _save_state(state_dir, state)
+    elif state.get('stuck_notified') != run_id and not state.get('stuck_pending') and (
+            now - float(state.get('running_since') or now) >= STUCK_ALERT_SECONDS):
+        state['stuck_pending'] = run_id
+        state['updated_at'] = time.time()
+        _save_state(state_dir, state)
+    _deliver_stuck(state, key, notifier, state_dir)
+
+
+def _monitor_unmanaged(state, key, runner, notifier, state_dir, now=None):
     """Monitor/retire an active state whose sheet row is archived or human-managed."""
     phase = state.get('phase')
     if phase not in ACTIVE_PHASES:
@@ -608,6 +643,8 @@ def _monitor_unmanaged(state, key, runner, notifier, state_dir):
                      notifier, state_dir)
         return
     if thread_status == 'running':
+        _track_running(state, key, thread, notifier, state_dir,
+                       time.time() if now is None else now)
         if state.get('status_errors'):
             state['status_errors'] = 0
             state['updated_at'] = time.time()
@@ -748,8 +785,9 @@ def sync(snapshot, state_dir=None, runner=None, notifier=None, candidates=None, 
     for key, existing in states.items():
         if key in managed_keys:
             continue
+        _deliver_stuck(existing, key, notifier, state_dir)
         if existing.get('phase') in ACTIVE_PHASES:
-            _monitor_unmanaged(existing, key, runner, notifier, state_dir)
+            _monitor_unmanaged(existing, key, runner, notifier, state_dir, stamp)
         elif existing.get('phase') in TERMINAL_PHASES:
             _retry_terminal_notify(existing, key, notifier, state_dir)
 
@@ -776,6 +814,7 @@ def sync(snapshot, state_dir=None, runner=None, notifier=None, candidates=None, 
             continue
 
         if state is not None:
+            _deliver_stuck(state, key, notifier, state_dir)
             phase = state.get('phase') or 'agent_queued'
             if phase in TERMINAL_PHASES:
                 _retry_terminal_notify(state, key, notifier, state_dir)
@@ -881,6 +920,7 @@ def sync(snapshot, state_dir=None, runner=None, notifier=None, candidates=None, 
                 updates.append(_update(key, row_number, 'needs_decision', 'Needs decision'))
                 continue
             if thread_status == 'running':
+                _track_running(state, key, thread, notifier, state_dir, stamp)
                 if state.get('status_errors'):
                     state['status_errors'] = 0
                     state['updated_at'] = time.time()
