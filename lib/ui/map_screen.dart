@@ -608,7 +608,15 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     if (mapSel.value != null) return;
     _homeAt = _half;
     if (!homeOpen.value && (_sheetSize ?? 1) <= _collapsed + .03) return; // dragged down there already
-    _sheetTo(homeOpen.value ? _half : _collapsed);
+    if (!homeOpen.value) {
+      _sheetTo(_collapsed);
+      return;
+    }
+    // A changed tab restores its list offset after layout. That jump cancels
+    // motion on the shared scroll position, so start opening after it.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && homeOpen.value && mapSel.value == null) _sheetTo(_half);
+    });
   }
 
   // How much of the map's foot the sheet or the folded home bar covers now, as a sheet extent: a framed point stays
@@ -1988,7 +1996,9 @@ class _HomeSheetState extends State<_HomeSheet> {
     if (c.hasClients) _offsets[_tab] = c.offset;
     setState(() => _tab = homeTab.value);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && c.hasClients) c.jumpTo(min(_offsets[_tab], c.position.maxScrollExtent));
+      if (!mounted || !c.hasClients) return;
+      final target = min(_offsets[_tab], c.position.maxScrollExtent);
+      if (c.offset != target) c.jumpTo(target);
     });
   }
 

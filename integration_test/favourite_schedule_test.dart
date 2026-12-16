@@ -90,6 +90,13 @@ void main() {
         ),
       );
       await t.tap(find.byKey(const ValueKey('homeTab|Αγαπημένα')));
+      await idle(t, const Duration(milliseconds: 900));
+      final map = find.byType(MapScreen);
+      final grip = find.byKey(const ValueKey('sheetGrip'));
+      expect(
+        t.getBottomLeft(map).dy - t.getTopLeft(grip).dy,
+        closeTo(t.getSize(map).height / 2, 4),
+      );
       await waitFor(t, find.textContaining('· Πρόγραμμα'));
       expect(find.textContaining('Κωδ. 040054'), findsOneWidget);
       expect(find.textContaining('κανένα λεωφορείο με GPS'), findsNothing);
