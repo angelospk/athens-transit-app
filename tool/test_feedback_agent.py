@@ -838,6 +838,7 @@ class AgentTest(unittest.TestCase):
                 return proc(0, json.dumps({'ok': True}))
             if args[:2] == ['thread', 'send']:
                 sent.append(args)
+                self.assertEqual(json.loads(path.read_text())['provider'], 'opencode')
                 raise subprocess.TimeoutExpired(args, 120)
             return proc(1, '', 'unexpected')
 
@@ -1657,6 +1658,82 @@ class AgentTest(unittest.TestCase):
         self.assertEqual(chain[1]['model'], 'opencode/deepseek-v4.1-flash-free')
         self.assertEqual(chain[2]['options'], ['thought_level=medium'])
 
+    def test_duplicate_suggestion_must_only_contain_a_key(self):
+        key = key_for(CANARY)
+        row = queue_row(key, 2, note='Possible duplicate ' + CANARY)
+        snapshot = {'source': [['16/12/2026 14:00', CANARY, '1.0.1 (14)', 'app/athens/about']],
+                    'queues': [[row], []]}
+        self.assertEqual(agent.sync(snapshot, self.state_dir, FakeT3(), self.notify, CANDS), [])
+        self.assertFalse(self.notes)
+        self.assertFalse(self.state_dir.exists())
+
+    def test_existing_duplicate_thread_is_monitored_once_without_failover(self):
+        key = key_for(CANARY)
+        row = queue_row(key, 2, note='Possible duplicate ' + 'a' * 16)
+        snapshot = {'source': [['16/12/2026 14:00', CANARY, '1.0.1 (14)', 'app/athens/about']],
+                    'queues': [[row], []]}
+        write_state(self.state_dir, key)
+        runner = FakeT3(lambda *args: proc(0, '{"thread":{"status":"failed"}}'))
+        agent.sync(snapshot, self.state_dir, runner, self.notify, CANDS)
+        self.assertEqual([a[1] for a, _ in runner.calls], ['show'])
+
+    def test_duplicate_queue_id_with_human_decision_blocks_launch(self):
+        key = key_for(CANARY)
+        row = queue_row(key, 2)
+        human = row.copy()
+        human[5] = 'archive'
+        snapshot = {'source': [['16/12/2026 14:00', CANARY, '1.0.1 (14)', 'app/athens/about']],
+                    'queues': [[row, human], []]}
+        runner = FakeT3()
+        self.assertEqual(agent.sync(snapshot, self.state_dir, runner, self.notify, CANDS), [])
+        self.assertEqual(runner.calls, [])
+
+    def test_incomplete_listing_never_authorizes_second_launch(self):
+        key = key_for(CANARY)
+        snapshot = {'source': [['16/12/2026 14:00', CANARY, '1.0.1 (14)', 'app/athens/about']],
+                    'queues': [[queue_row(key, 2)], []]}
+        for index, listing in enumerate(('', '{}', '{"threads":null}', '[{}]')):
+            with self.subTest(index=index):
+                runner = FakeT3(lambda args, stdin: proc(1) if args[1] == 'start' else proc(0, listing))
+                updates = agent.sync(snapshot, self.state_dir / str(index), runner,
+                                     self.notify, CANDS)
+                self.assertEqual([a[1] for a, _ in runner.calls], ['start', 'list'])
+                self.assertEqual(updates[0][3], 'agent_queued')
+
+    def test_mismatched_state_cannot_write_another_key(self):
+        key = key_for(CANARY)
+        other = 'a' * 16
+        path = write_state(self.state_dir, key)
+        path.write_text(json.dumps(dict(json.loads(path.read_text()), key=other)))
+        runner = FakeT3()
+        snapshot = {'source': [['16/12/2026 14:00', CANARY, '1.0.1 (14)', 'app/athens/about']],
+                    'queues': [[queue_row(key, 2)], []]}
+        updates = agent.sync(snapshot, self.state_dir, runner, self.notify, CANDS)
+        self.assertFalse((self.state_dir / f'{other}.json').exists())
+        self.assertEqual(runner.calls, [])
+        self.assertEqual(updates[0][3:5], ['needs_decision', 'Check local state'])
+
+    def test_launch_preparation_and_unchanged_running_poll(self):
+        key = key_for(CANARY)
+        row = queue_row(key, 2)
+        snapshot = {'source': [['16/12/2026 14:00', CANARY, '1.0.1 (14)', 'app/athens/about']],
+                    'queues': [[row], []]}
+        with patch.object(agent, 'DB_PATH', self.state_dir), patch('builtins.print'), \
+                patch('feedback_inbox.inbox', return_value=snapshot) as inbox, \
+                patch.object(agent, 'model_chain', return_value=CANDS) as models, \
+                patch.object(agent, '_fetch_origin') as fetch, \
+                patch.object(agent, 'call_t3', side_effect=FakeT3()) as t3:
+            agent.main()
+            fetch.assert_called_once_with()
+            models.assert_called_once_with()
+            row[2:4] = inbox.call_args.kwargs['updates'][0][3:5]
+            inbox.reset_mock()
+            t3.side_effect = lambda *a, **kw: proc(0, '{"thread":{"status":"running"}}')
+            agent.main()
+            fetch.assert_called_once_with()
+            models.assert_called_once_with()
+            inbox.assert_called_once_with('read')
+
     def test_poll_lock_and_fetch_origin(self):
         with tempfile.TemporaryDirectory() as folder:
             state_dir = Path(folder) / 'agents'
@@ -1678,12 +1755,12 @@ class AgentTest(unittest.TestCase):
                     patch.object(agent, '_fetch_origin') as fetch, \
                     patch('feedback_inbox.inbox', return_value={
                         'source': [], 'queues': [[], []]}) as inbox, \
-                    patch.object(agent, 'sync', return_value=[]) as sync, \
+                    patch.object(agent, 'model_chain') as models, \
                     patch('builtins.print'):
                 agent.main()
-                fetch.assert_called_once_with()
+                fetch.assert_not_called()
                 inbox.assert_called_once_with('read')
-                sync.assert_called_once()
+                models.assert_not_called()
             handle = agent._acquire_lock(state_dir)
             self.assertIsNotNone(handle)
             agent._release_lock(handle)

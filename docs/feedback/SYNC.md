@@ -90,6 +90,9 @@ one private T3 thread per poll (at most two active investigations).
   does not echo archived rows, rows with human fields, legacy topic rows or
   rows with unknown statuses; `feedback_inbox.py` owns those rows. This keeps
   the Apps Script update batch valid and never overwrites human fields.
+  Repeated Triage IDs block launches for that ID. A duplicate suggestion must
+  contain exactly `Possible duplicate <key>`. It cannot trigger failover.
+  The inbox pass refreshes Last checked. The agent skips unchanged writes.
 * Existing tracked threads stay monitored until they finish or fail, even when
   the row is archived, human-managed or no longer returned by the sheet, and
   failed or stopped unmanaged threads retire locally without provider failover.
@@ -102,11 +105,15 @@ one private T3 thread per poll (at most two active investigations).
   undelivered in local state and are retried on the next poll.
 * Private state lives in `~/.local/state/staseis-inbox/agents/<key>.json`
   (directory 0700, files 0600). A poll lock (`.lock`, non-blocking) prevents
-  overlapping manual and timer runs, and each poll runs a best-effort
-  `git fetch origin main` before syncing. A launch intent is saved before
+  overlapping agent runs. A key mismatch in a managed state file triggers
+  `Check local state`. The agent resolves models only for launches and failover.
+  It runs a best-effort `git fetch origin main` only before a new worktree
+  launch. A launch intent is saved before
   starting T3; after an ambiguous timeout the worker reconciles through
   `thread list` by the deterministic title and never launches a second thread
-  for the same key. An ambiguous failover send is checked on the next poll
+  for the same key. Missing or malformed list output leaves the intent pending.
+  The worker records the configured provider before sending a failover prompt.
+  An ambiguous failover send is checked on the next poll
   before another provider action, and an unmanaged launch intent keeps its
   active slot until reconciled. Do not remove these files without checking T3.
 

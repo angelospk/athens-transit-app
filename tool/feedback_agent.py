@@ -6,6 +6,7 @@ import os
 import re
 import subprocess
 import time
+from collections import Counter
 from pathlib import Path
 
 from feedback_sync import COLUMNS, row_key
@@ -239,13 +240,13 @@ def _save_state(state_dir, state):
 
 def _read_state(state_dir, key):
     path = _state_path(state_dir, key)
-    if not path.exists():
-        return None, False
     try:
         data = json.loads(path.read_text(encoding='utf-8'))
+    except FileNotFoundError:
+        return None, False
     except (OSError, ValueError):
         return None, True
-    if not isinstance(data, dict):
+    if not isinstance(data, dict) or data.get('key') != key:
         return None, True
     return data, False
 
@@ -325,15 +326,17 @@ def _reconcile(state, runner, state_dir):
     args = ['thread', 'list', '--project', str(state.get('project', ROOT)), '--json']
     try:
         out = _invoke(runner, args)
-        items = json.loads(out) if out.strip() else []
+        items = json.loads(out)
     except (OSError, ValueError, subprocess.SubprocessError):
         return 'uncertain'
     if isinstance(items, dict):
-        items = items.get('threads') or items.get('items') or []
-    if not isinstance(items, list):
+        items = items.get('threads', items.get('items'))
+    # Only a complete listing can rule out an already accepted launch.
+    if not isinstance(items, list) or any(
+            not isinstance(item, dict) or not isinstance(item.get('title'), str)
+            for item in items):
         return 'uncertain'
-    matches = [item for item in items
-               if isinstance(item, dict) and item.get('title') == state.get('title')]
+    matches = [item for item in items if item['title'] == state.get('title')]
     if len(matches) == 1:
         tid = _thread_id(matches[0])
         if tid:
@@ -505,22 +508,8 @@ def _failover(state, key, row, candidates, runner, notifier, state_dir):
             state['updated_at'] = time.time()
             _save_state(state_dir, state)
             continue
-        try:
-            _invoke(runner, ['thread', 'send', tid, '-', '--json'],
-                    stdin=FAILOVER_PROMPT)
-        except (OSError, subprocess.SubprocessError):
-            # The configure succeeded and the send may have been accepted before
-            # the timeout/error. Keep this provider and let the next poll show the
-            # thread before any further failover action.
-            state['provider'] = provider
-            state['model'] = candidate.get('model')
-            state['options'] = list(candidate.get('options') or [])
-            state['attempt'] = int(state.get('attempt') or 0) + 1
-            state['phase'] = 'investigating'
-            state['sheet_note'] = _note(f'T3 {tid}')
-            state['updated_at'] = time.time()
-            _save_state(state_dir, state)
-            return _update(key, row, 'investigating', state['sheet_note'])
+        # Record the configured provider before send, even if the worker dies
+        # after T3 accepts it. The next poll always checks the thread first.
         state['provider'] = provider
         state['model'] = candidate.get('model')
         state['options'] = list(candidate.get('options') or [])
@@ -529,6 +518,11 @@ def _failover(state, key, row, candidates, runner, notifier, state_dir):
         state['sheet_note'] = _note(f'T3 {tid}')
         state['updated_at'] = time.time()
         _save_state(state_dir, state)
+        try:
+            _invoke(runner, ['thread', 'send', tid, '-', '--json'],
+                    stdin=FAILOVER_PROMPT)
+        except (OSError, subprocess.SubprocessError):
+            pass  # Delivery is ambiguous. Do not send again this poll.
         return _update(key, row, 'investigating', state['sheet_note'])
     state['phase'] = 'agent_failed'
     state['sheet_note'] = 'Check agent state'
@@ -559,7 +553,7 @@ def _retry_terminal_notify(state, key, notifier, state_dir):
                      notifier, state_dir)
 
 
-def _monitor_unmanaged(state, key, candidates, runner, notifier, state_dir):
+def _monitor_unmanaged(state, key, runner, notifier, state_dir):
     """Monitor/retire an active state whose sheet row is archived or human-managed."""
     phase = state.get('phase')
     if phase not in ACTIVE_PHASES:
@@ -681,13 +675,23 @@ def _handle_terminal(state, key, row, result, notifier, state_dir):
     return _update(key, row, 'needs_decision', 'Needs review')
 
 
-def sync(snapshot, state_dir=None, runner=None, notifier=None, candidates=None, now=None):
+def sync(snapshot, state_dir=None, runner=None, notifier=None, candidates=None, now=None,
+         before_start=None):
     state_dir = Path(state_dir) if state_dir is not None else Path(DB_PATH)
     runner = runner or call_t3
     notifier = notifier or notify
-    if candidates is None:
-        candidates = model_chain()
-    candidates = [dict(candidate) for candidate in candidates]
+
+    def providers():
+        nonlocal candidates
+        if candidates is None:
+            candidates = model_chain()
+        return candidates
+
+    def start(state, text):
+        if before_start:
+            before_start()
+        return _start_thread(state, text, providers(), runner, state_dir)
+
     stamp = now if now is not None else time.time()
 
     source = {}
@@ -704,6 +708,7 @@ def sync(snapshot, state_dir=None, runner=None, notifier=None, candidates=None, 
 
     queues = snapshot.get('queues') or [[], []]
     triage = queues[0] if queues else []
+    counts = Counter(str(r[0] or '').strip() for r in triage if isinstance(r, (list, tuple)) and r)
     rows = []
     managed_keys = set()
     for raw in triage:
@@ -719,32 +724,32 @@ def sync(snapshot, state_dir=None, runner=None, notifier=None, candidates=None, 
             continue
         status = str(row[2] or '')
         note = str(row[3] or '')
-        decision = str(row[5] or '').strip()
         human_fields = any(str(row[i] or '').strip() for i in (5, 6, 7, 8, 9, 10))
         text = source.get(key)
-        rows.append((key, row_number, status, note, decision, human_fields, text))
-        if text and not human_fields and (
-                status in AGENT_STATUSES or (status == 'review' and note == 'queued')):
+        if not text or human_fields or counts[key] != 1:
+            continue
+        if status in AGENT_STATUSES or (status == 'review' and note == 'queued'):
             managed_keys.add(key)
+        elif status != 'review' or not re.fullmatch(r'Possible duplicate [a-f0-9]{16}', note):
+            continue
+        rows.append((key, row_number, status, note, text))
 
     states = {}
-    if state_dir.exists():
-        for path in state_dir.glob('*.json'):
-            key = path.stem
-            if not KEY_RE.fullmatch(key):
-                continue
-            try:
-                existing = json.loads(path.read_text(encoding='utf-8'))
-            except (OSError, ValueError):
-                continue
-            if isinstance(existing, dict):
-                states[key] = existing
+    corrupt_keys = set()
+    keys = managed_keys.union(path.stem for path in state_dir.glob('*.json')
+                              if KEY_RE.fullmatch(path.stem))
+    for key in sorted(keys):
+        existing, corrupt = _read_state(state_dir, key)
+        if corrupt:
+            corrupt_keys.add(key)
+        elif existing is not None:
+            states[key] = existing
 
-    for key, existing in list(states.items()):
+    for key, existing in states.items():
         if key in managed_keys:
             continue
         if existing.get('phase') in ACTIVE_PHASES:
-            _monitor_unmanaged(existing, key, candidates, runner, notifier, state_dir)
+            _monitor_unmanaged(existing, key, runner, notifier, state_dir)
         elif existing.get('phase') in TERMINAL_PHASES:
             _retry_terminal_notify(existing, key, notifier, state_dir)
 
@@ -753,19 +758,9 @@ def sync(snapshot, state_dir=None, runner=None, notifier=None, candidates=None, 
     active_count = sum(1 for existing in states.values()
                        if existing.get('phase') in ACTIVE_PHASES)
 
-    for key, row_number, status, note, decision, human_fields, text in rows:
-
-        if status not in AGENT_STATUSES and status != 'review':
-            continue
-        if human_fields:
-            continue
-        if not text:
-            continue
-        if status == 'review' and note != 'queued' and not note.startswith('Possible duplicate'):
-            continue
-
-        state, corrupt = _read_state(state_dir, key)
-        if corrupt:
+    for key, row_number, status, note, text in rows:
+        state = states.get(key)
+        if key in corrupt_keys:
             fresh = {
                 'key': key, 'project': str(ROOT), 'repo': 'app',
                 'branch': f'feedback/{key}', 'title': f'Feedback {key}',
@@ -787,6 +782,8 @@ def sync(snapshot, state_dir=None, runner=None, notifier=None, candidates=None, 
                 if status != phase:
                     updates.append(_update(key, row_number, phase, _state_note(state)))
                 continue
+            if key not in managed_keys:
+                continue  # An existing duplicate was already monitored above.
             if phase == 'agent_queued' and not state.get('thread_id'):
                 outcome = _reconcile(state, runner, state_dir)
                 if outcome == 'found':
@@ -812,7 +809,7 @@ def sync(snapshot, state_dir=None, runner=None, notifier=None, candidates=None, 
                 if new_started >= 1 or active_count >= 2:
                     updates.append(_update(key, row_number, 'agent_retry', _state_note(state)))
                     continue
-                state = _start_thread(state, text, candidates, runner, state_dir)
+                state = start(state, text)
                 new_started += 1
                 if state.get('phase') == 'agent_failed':
                     _notify_once(state, 'agent_failed',
@@ -869,7 +866,7 @@ def sync(snapshot, state_dir=None, runner=None, notifier=None, candidates=None, 
                                                     notifier, state_dir))
                 continue
             if thread_status == 'failed':
-                updates.append(_failover(state, key, row_number, candidates,
+                updates.append(_failover(state, key, row_number, providers(),
                                          runner, notifier, state_dir))
                 continue
             if thread_status in STOPPED_STATUSES:
@@ -895,42 +892,32 @@ def sync(snapshot, state_dir=None, runner=None, notifier=None, candidates=None, 
             continue
 
         if status != 'review':
-            updates.append(_update(key, row_number, status, note))
             continue
         if note.startswith('Possible duplicate'):
-            duplicate_note = _note(note, 'Needs decision')
             fresh = {
                 'key': key, 'project': str(ROOT), 'repo': 'app',
                 'branch': f'feedback/{key}', 'title': f'Feedback {key}',
-                'phase': 'needs_decision', 'sheet_note': duplicate_note,
+                'phase': 'needs_decision', 'sheet_note': note,
                 'link': '', 'pr_url': '', 'notified': '', 'errors': 0,
                 'created_at': stamp, 'updated_at': stamp,
             }
             _save_state(state_dir, fresh)
             _notify_once(fresh, 'needs_decision',
-                         f'Feedback {key} needs decision: {duplicate_note}',
+                         f'Feedback {key} needs decision: {note}',
                          notifier, state_dir)
-            updates.append(_update(key, row_number, 'needs_decision', duplicate_note))
-            continue
-        if note != 'queued':
+            updates.append(_update(key, row_number, 'needs_decision', note))
             continue
         if new_started >= 1 or active_count >= 2:
             continue
-        candidate = candidates[0] if candidates else {
-            'provider': 'antigravity', 'model': 'gemini-4-neon',
-            'options': ['thought_level=medium']}
         state = {
             'key': key, 'project': str(ROOT), 'repo': 'app',
             'branch': f'feedback/{key}', 'title': f'Feedback {key}',
-            'provider': candidate.get('provider'),
-            'model': candidate.get('model'),
-            'options': list(candidate.get('options') or []),
             'attempt': 0, 'failed_providers': [],
             'phase': 'agent_queued', 'link': '', 'pr_url': '',
             'notified': '', 'errors': 0,
             'created_at': stamp, 'updated_at': stamp,
         }
-        state = _start_thread(state, text, candidates, runner, state_dir)
+        state = start(state, text)
         new_started += 1
         phase = state.get('phase') or 'agent_queued'
         if phase == 'agent_failed':
@@ -990,12 +977,14 @@ def main():
         print('Agent poll already running')
         return
     try:
-        _fetch_origin()
         snapshot = inbox('read')
-        updates = sync(snapshot)
+        updates = sync(snapshot, before_start=_fetch_origin)
+        # The inbox pass already refreshes Last checked on every poll.
+        current = {tuple(row[:4]) for row in snapshot['queues'][0]}
+        updates = [u for u in updates if (u[1], str(u[2]), u[3], u[4]) not in current]
         for index in range(0, len(updates), 100):
             inbox('update', updates=updates[index:index + 100])
-        print(f'Checked {len(updates)} agent queue entries')
+        print(f'Updated {len(updates)} agent queue entries')
     finally:
         _release_lock(lock)
 
