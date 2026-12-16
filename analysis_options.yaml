@@ -5,3 +5,6 @@ analyzer:
     - build/**
     - android/**
     - ios/**
+    # A vendored plugin, kept as upstream ships it (packages/flutter_foreground_task/PATCH.md): its
+    # deprecations are theirs to fix, and test/ios_terminate_guard_test.dart reads the one patch.
+    - packages/flutter_foreground_task/**

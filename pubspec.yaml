@@ -13,7 +13,10 @@ dependencies:
   flutter:
     sdk: flutter
   ffi: ^2.2.0
-  flutter_foreground_task: ^11.0.3
+  # 11.0.3 with one iOS fix (PATCH.md): it slept 5 s while terminating, exactly the time iOS allows, so a
+  # swipe during a ride was killed as 0x8BADF00D after a 5 s freeze.
+  flutter_foreground_task:
+    path: packages/flutter_foreground_task
   flutter_local_notifications: ^22.3.3
   geolocator: ^14.1.2
   home_widget: ^0.10.0
