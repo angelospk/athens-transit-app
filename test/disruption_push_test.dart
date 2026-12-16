@@ -23,6 +23,7 @@ void main() {
       );
       final store = AppStore(prefs);
       final posts = <Map<String, dynamic>>[];
+      final keys = <String?>[];
       final push = DisruptionPush(
         store,
         askPermission: () async => true,
@@ -30,6 +31,7 @@ void main() {
         client: MockClient((req) async {
           final body = jsonDecode(req.body) as Map<String, dynamic>;
           posts.add(body);
+          keys.add(req.headers['authorization']);
           return http.Response(
             '',
             (body['lines'] as List).length <= 30 ? 201 : 400,
@@ -55,7 +57,13 @@ void main() {
       expect(posts.last['lines'], [
         for (final line in lines.skip(1)) 'oasa:$line',
       ]);
-      expect(posts.last['id'], posts.first['id']);
+      expect(keys.first, matches(RegExp(r'^Bearer [a-f0-9]{64}$')));
+      expect(keys.last, keys.first);
+      expect(posts.last.containsKey('id'), isFalse);
+      expect(
+        posts.last['revision'],
+        greaterThan(posts.first['revision'] as int),
+      );
       expect(posts, hasLength(2));
       expect(push.value, DisruptionStatus.active);
     },
@@ -100,14 +108,23 @@ void main() {
         'oasa:Τ1',
       ]);
       for (final line in rail) {
-        expect(disruptionLine('disruption:oasa:$line'), isNull);
+        expect(
+          disruptionLink(
+            'disruption:oasa:$line|https://www.oasa.gr/blog/news/',
+          ),
+          isNull,
+        );
       }
 
       store.myLines = rail.toList();
       await push.sync();
       expect(requests, hasLength(2));
       expect(requests.last.method, 'DELETE');
-      expect(requests.last.url.path, '/line-disruptions/${registered['id']}');
+      expect(requests.last.url.path, '/line-disruptions');
+      expect(
+        requests.last.headers['authorization'],
+        requests.first.headers['authorization'],
+      );
       expect(push.value, DisruptionStatus.waitingForLines);
       expect(push.enabled, isTrue);
     },
@@ -136,7 +153,7 @@ void main() {
 
     final first = create();
     await first.setEnabled(true);
-    final id = jsonDecode(requests.single.body)['id'];
+    final id = requests.single.headers['authorization'];
     store.toggleMyLine('227');
     status = 400;
     await first.sync();
@@ -157,7 +174,7 @@ void main() {
     status = 201;
     await restored.sync();
     expect(restored.value, DisruptionStatus.active);
-    expect(jsonDecode(requests.last.body)['id'], id);
+    expect(requests.last.headers['authorization'], id);
     expect(serverLines, ['oasa:040', 'oasa:154', 'oasa:227']);
 
     store.toggleMyLine('550');
@@ -165,7 +182,7 @@ void main() {
     await restored.sync();
     await restored.setEnabled(false);
     expect(requests.last.method, 'DELETE');
-    expect(requests.last.url.path, '/line-disruptions/$id');
+    expect(requests.last.headers['authorization'], id);
     expect(serverLines, isNull);
     expect(restored.value, DisruptionStatus.idle);
   });
@@ -182,7 +199,7 @@ void main() {
           askPermission: () async => true,
           register: () async => (token: 'ab' * 32, env: 'sandbox'),
           client: MockClient((req) async {
-            ids.add(jsonDecode(req.body)['id']);
+            ids.add(req.headers['authorization']);
             return http.Response('', ids.length == 1 ? status : 201);
           }),
         );
@@ -219,7 +236,7 @@ void main() {
       expect(requests, isEmpty);
       await first.setEnabled(true);
       expect(first.value, DisruptionStatus.pending);
-      final id = (jsonDecode(requests.single.body) as Map)['id'];
+      final id = requests.single.headers['authorization'];
       first.dispose();
 
       final restored = create();
@@ -228,15 +245,112 @@ void main() {
       await restored.setEnabled(false);
       expect(restored.enabled, isFalse);
       expect(requests.last.method, 'DELETE');
-      expect(requests.last.url.path, '/line-disruptions/$id');
+      expect(requests.last.headers['authorization'], id);
       expect(restored.value, DisruptionStatus.idle);
     },
   );
 
+  test(
+    'offline Delete All retains only the pending deletion until restart',
+    () async {
+      final prefs = await SharedPreferences.getInstance();
+      final store = AppStore(prefs)..toggleMyLine('154');
+      final requests = <http.Request>[];
+      var offline = true;
+      DisruptionPush create() => DisruptionPush(
+        store,
+        askPermission: () async => true,
+        register: () async => (token: 'ab' * 32, env: 'sandbox'),
+        client: MockClient((req) async {
+          requests.add(req);
+          if (req.method == 'POST') return http.Response('', 201);
+          if (offline) throw http.ClientException('lost response');
+          return http.Response('', 204);
+        }),
+      );
+      final push = create();
+      await push.setEnabled(true);
+      final original = requests.single.headers['authorization'];
+      await push.reset();
+      push.dispose();
+      await prefs.reload();
+      expect(prefs.getKeys(), {'disruption_push_key'});
+      expect(store.myLines, isEmpty);
+      final restored = create();
+      addTearDown(restored.dispose);
+      expect(restored.enabled, isFalse);
+      offline = false;
+      await restored.sync();
+      expect(requests.last.method, 'DELETE');
+      expect(requests.last.headers['authorization'], original);
+      expect(prefs.getKeys(), isEmpty);
+      store.toggleMyLine('154');
+      await restored.setEnabled(true);
+      expect(requests.last.headers['authorization'], isNot(original));
+    },
+  );
+
+  test(
+    'a lost DELETE is confirmed before opting back in under a new key',
+    () async {
+      final store = AppStore(await SharedPreferences.getInstance())
+        ..toggleMyLine('154');
+      final requests = <http.Request>[];
+      final push = DisruptionPush(
+        store,
+        askPermission: () async => true,
+        register: () async => (token: 'ab' * 32, env: 'sandbox'),
+        client: MockClient((req) async {
+          requests.add(req);
+          return http.Response(
+            '',
+            req.method == 'POST'
+                ? 201
+                : requests.length == 2
+                ? 503
+                : 204,
+          );
+        }),
+      );
+      addTearDown(push.dispose);
+      await push.setEnabled(true);
+      await push.setEnabled(false);
+      await push.setEnabled(true);
+      expect(requests.map((r) => r.method), [
+        'POST',
+        'DELETE',
+        'DELETE',
+        'POST',
+      ]);
+      expect(
+        requests[2].headers['authorization'],
+        requests.first.headers['authorization'],
+      );
+      expect(
+        requests.last.headers['authorization'],
+        isNot(requests.first.headers['authorization']),
+      );
+    },
+  );
+
   test('favourite line push routes accept only OASA line IDs', () {
-    expect(disruptionLine('disruption:oasa:Α1'), 'oasa:Α1');
-    expect(disruptionLine('disruption:stasy:M2'), isNull);
-    expect(disruptionLine('disruption:oasa:154/other'), isNull);
-    expect(disruptionLine('trip:1234'), isNull);
+    const url = 'https://www.oasa.gr/blog/notice/';
+    expect(disruptionLink('disruption:oasa:Α1|$url'), (
+      line: 'oasa:Α1',
+      notice: Uri.parse(url),
+    ));
+    expect(disruptionLink('disruption:stasy:M2|$url'), isNull);
+    expect(disruptionLink('disruption:oasa:154/other|$url'), isNull);
+    expect(
+      disruptionLink(
+        'disruption:oasa:154|https://www.oasa.gr.example.com/blog/a',
+      ),
+      isNull,
+    );
+    expect(
+      disruptionLink('disruption:oasa:154|http://www.oasa.gr/blog/a'),
+      isNull,
+    );
+    expect(disruptionLink('trip:1234'), isNull);
   });
 }

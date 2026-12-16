@@ -3439,10 +3439,22 @@ abstract class AppLocalizations {
   /// **'Αλλαγές στις αγαπημένες γραμμές'**
   String get settingsLineDisruptions;
 
+  /// No description provided for @noticeOpenOasa.
+  ///
+  /// In el, this message translates to:
+  /// **'Διάβασε την ανακοίνωση του ΟΑΣΑ'**
+  String get noticeOpenOasa;
+
+  /// No description provided for @noticeOpenFailed.
+  ///
+  /// In el, this message translates to:
+  /// **'Η ανακοίνωση δεν άνοιξε. Δοκίμασε ξανά.'**
+  String get noticeOpenFailed;
+
   /// No description provided for @settingsLineDisruptionsBody.
   ///
   /// In el, this message translates to:
-  /// **'Λάβε ανακοινώσεις του ΟΑΣΑ για τα αγαπημένα σου λεωφορεία και τρόλεϊ στην Αθήνα.'**
+  /// **'Για ανακοινώσεις του ΟΑΣΑ, στέλνουμε στο push.staseis.gr τους κωδικούς των αγαπημένων γραμμών λεωφορείων και τρόλεϊ στην Αθήνα και το αναγνωριστικό ειδοποιήσεων του iPhone.'**
   String get settingsLineDisruptionsBody;
 
   /// No description provided for @settingsLineDisruptionsNoLines.
@@ -3610,7 +3622,7 @@ abstract class AppLocalizations {
   /// No description provided for @welcomePrivacyBody.
   ///
   /// In el, this message translates to:
-  /// **'Η θέση σου, το σπίτι, η δουλειά και τα αγαπημένα μένουν μόνο στο κινητό σου.'**
+  /// **'Η θέση σου, το σπίτι και η δουλειά μένουν στο κινητό. Αν ενεργοποιήσεις τις ανακοινώσεις ΟΑΣΑ στο iPhone, στέλνουμε τους κωδικούς των αγαπημένων γραμμών σου στον διακομιστή ειδοποιήσεων.'**
   String get welcomePrivacyBody;
 
   /// A permission card.

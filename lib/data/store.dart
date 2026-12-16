@@ -266,8 +266,15 @@ class AppStore extends ChangeNotifier {
   }
 
   /// «Διαγραφή όλων των δεδομένων»: every saved choice and flag, as on a new install.
-  Future<void> reset() async {
-    await _prefs.clear();
+  Future<void> reset({String? pendingDeletionKey}) async {
+    if (pendingDeletionKey == null || !_prefs.containsKey(pendingDeletionKey)) {
+      await _prefs.clear();
+    } else {
+      // Never clear and restore the only key for a pending server deletion.
+      for (final key in _prefs.getKeys()..remove(pendingDeletionKey)) {
+        await _prefs.remove(key);
+      }
+    }
     _cities.clear();
     _city = City.athens;
     _load(const {});

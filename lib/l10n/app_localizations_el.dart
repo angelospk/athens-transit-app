@@ -2135,8 +2135,14 @@ class AppLocalizationsEl extends AppLocalizations {
   String get settingsLineDisruptions => 'Αλλαγές στις αγαπημένες γραμμές';
 
   @override
+  String get noticeOpenOasa => 'Διάβασε την ανακοίνωση του ΟΑΣΑ';
+
+  @override
+  String get noticeOpenFailed => 'Η ανακοίνωση δεν άνοιξε. Δοκίμασε ξανά.';
+
+  @override
   String get settingsLineDisruptionsBody =>
-      'Λάβε ανακοινώσεις του ΟΑΣΑ για τα αγαπημένα σου λεωφορεία και τρόλεϊ στην Αθήνα.';
+      'Για ανακοινώσεις του ΟΑΣΑ, στέλνουμε στο push.staseis.gr τους κωδικούς των αγαπημένων γραμμών λεωφορείων και τρόλεϊ στην Αθήνα και το αναγνωριστικό ειδοποιήσεων του iPhone.';
 
   @override
   String get settingsLineDisruptionsNoLines =>
@@ -2237,7 +2243,7 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get welcomePrivacyBody =>
-      'Η θέση σου, το σπίτι, η δουλειά και τα αγαπημένα μένουν μόνο στο κινητό σου.';
+      'Η θέση σου, το σπίτι και η δουλειά μένουν στο κινητό. Αν ενεργοποιήσεις τις ανακοινώσεις ΟΑΣΑ στο iPhone, στέλνουμε τους κωδικούς των αγαπημένων γραμμών σου στον διακομιστή ειδοποιήσεων.';
 
   @override
   String get welcomeLocationTitle => 'Τοποθεσία';

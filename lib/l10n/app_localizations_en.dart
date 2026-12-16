@@ -2109,8 +2109,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsLineDisruptions => 'Favourite line disruptions';
 
   @override
+  String get noticeOpenOasa => 'Read the OASA notice';
+
+  @override
+  String get noticeOpenFailed => 'Could not open the notice. Try again.';
+
+  @override
   String get settingsLineDisruptionsBody =>
-      'Get OASA notices for your starred Athens bus and trolley lines.';
+      'For OASA notices, we send your starred Athens bus and trolley line IDs and your iPhone push token to push.staseis.gr.';
 
   @override
   String get settingsLineDisruptionsNoLines =>
@@ -2211,7 +2217,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get welcomePrivacyBody =>
-      'Your location, home, work and favourites stay only on your phone.';
+      'Your location, home and work stay on your phone. If you enable OASA notices on iPhone, we send your favourite line IDs to the push server.';
 
   @override
   String get welcomeLocationTitle => 'Location';

@@ -41,7 +41,7 @@ Future<void> main() async {
   final (_, prefs) = await (loadAccents(), SharedPreferences.getInstance()).wait;
   final store = AppStore(prefs, city: cityOf(prefs));
   await AlertService.init(store, onOpen: (o) => openBus(store, o), onRule: (r) => openRule(store, r),
-      onDisruption: (id) => openDeepLink(store, DeepLink(city: City.athens, line: id)));
+      onDisruption: (link) => openDisruption(store, link));
   showWelcome.value = needsWelcome(prefs);
   runApp(CityRoot(store: store, prefs: prefs));
   // #65: a staseis.gr link, at start and while the app runs; a place shared from a map app (share sheet, geo:).
@@ -260,9 +260,12 @@ void _snack(String text) {
   if (c != null) ScaffoldMessenger.maybeOf(c)?.showSnackBar(SnackBar(content: Text(text)));
 }
 
+Future<void> openDisruption(AppStore store, DisruptionLink link) =>
+    openDeepLink(store, DeepLink(city: City.athens, line: link.line), notice: link.notice);
+
 /// Opens [link]: its city first, then its card. A stop or line the city's data does not know leaves the city's
 /// map as it is. [api] gives each city's Api (tests fake it).
-Future<void> openDeepLink(AppStore store, DeepLink link, {Api Function(City) api = apiOf}) async {
+Future<void> openDeepLink(AppStore store, DeepLink link, {Api Function(City) api = apiOf, Uri? notice}) async {
   final city = link.city ?? store.city;
   if (store.city != city) {
     store.setCity(city);
@@ -272,7 +275,7 @@ Future<void> openDeepLink(AppStore store, DeepLink link, {Api Function(City) api
   }
   final sel = await deepLinkSel(api(city), link);
   if (sel == null || store.city != city) return; // the user switched city during the lookup
-  showOnMap(sel);
+  showOnMap(sel is LineSel && notice != null ? LineSel(sel.line, notice: notice) : sel);
 }
 
 /// The map's selection for [link] in [api]'s city; null when there is no card or the data does not know it.
@@ -450,9 +453,9 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   void _onNet() {
     final up = _api!.net.value;
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    if (up && _down) Deps.of(context).disruptions?.sync();
     if (up && _down && now - _lastNetPack > 300) {
       _lastNetPack = now;
-      Deps.of(context).disruptions?.sync();
       _pack();
     }
     _down = !up;

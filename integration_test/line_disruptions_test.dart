@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:athens_transit/background/disruption_push.dart';
 import 'package:athens_transit/l10n/l10n.dart';
+import 'package:athens_transit/main.dart' show openDisruption;
+import 'package:athens_transit/ui/map_sel.dart';
 import 'package:athens_transit/ui/settings_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,7 +30,7 @@ void main() {
       final requests = <http.Request>[];
       var rejectUpdate = false;
       final net = athens()
-        ..on(r'/line-disruptions(?:/\w+)?$', (r) {
+        ..on(r'/line-disruptions$', (r) {
           requests.add(r as http.Request);
           if (r.method == 'DELETE') return json(null, 204);
           final lines = jsonDecode(r.body)['lines'] as List;
@@ -79,6 +81,9 @@ void main() {
           await t.pump();
           expect(t.widget<SwitchListTile>(toggle).value, isTrue);
           final registered = jsonDecode(requests.first.body) as Map;
+          final authorization = requests.first.headers['authorization'];
+          expect(authorization, matches(RegExp(r'^Bearer [a-f0-9]{64}$')));
+          expect(registered.containsKey('id'), isFalse);
           expect(registered['lines'], [
             for (final line in favourites.take(30)) 'oasa:$line',
           ]);
@@ -93,7 +98,11 @@ void main() {
           expect(jsonDecode(requests.last.body)['lines'], [
             for (final line in favourites.skip(1)) 'oasa:$line',
           ]);
-          expect(jsonDecode(requests.last.body)['id'], registered['id']);
+          expect(requests.last.headers['authorization'], authorization);
+          expect(
+            jsonDecode(requests.last.body)['revision'],
+            greaterThan(registered['revision'] as int),
+          );
           await waitFor(t, find.text(l.settingsLineDisruptionsBody));
 
           rejectUpdate = true;
@@ -103,7 +112,7 @@ void main() {
           await push.sync(refreshToken: true);
           expect(requests, hasLength(3));
 
-          net.offline = (url) => url.path.startsWith('/line-disruptions/');
+          net.offline = (url) => url.path == '/line-disruptions';
           await tapToggle();
           await waitFor(t, find.text(l.settingsLineDisruptionsRemoving));
           expect(t.widget<SwitchListTile>(toggle).value, isFalse);
@@ -112,11 +121,16 @@ void main() {
           await push.sync();
           await waitFor(t, find.text(l.settingsLineDisruptionsBody));
           expect(requests.last.method, 'DELETE');
-          expect(
-            requests.last.url.path,
-            '/line-disruptions/${registered['id']}',
-          );
+          expect(requests.last.url.path, '/line-disruptions');
+          expect(requests.last.headers['authorization'], authorization);
           expect(prompts, 2);
+          const url = 'https://www.oasa.gr/blog/notice/';
+          final link = disruptionLink('disruption:oasa:040|$url')!;
+          await openDisruption(push.store, link);
+          await waitFor(t, find.text(l.noticeOpenOasa).hitTestable());
+          final selection = mapSel.value as LineSel;
+          expect(selection.line, '040');
+          expect(selection.notice, Uri.parse(url));
         },
         disruptions: (store) {
           store.myLines = ['Τ6', 'M2', ...favourites.reversed];

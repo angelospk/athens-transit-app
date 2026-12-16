@@ -28,11 +28,23 @@ final _railId = RegExp(r'^oasa:(?:[MΜ][1-3]|[TΤ][67])$');
 bool _isBusOrTrolley(String id) =>
     _lineId.hasMatch(id) && !_railId.hasMatch(id);
 
-String? disruptionLine(String? payload) {
+typedef DisruptionLink = ({String line, Uri notice});
+
+DisruptionLink? disruptionLink(String? payload) {
   const prefix = 'disruption:';
   if (payload == null || !payload.startsWith(prefix)) return null;
-  final id = payload.substring(prefix.length);
-  return _isBusOrTrolley(id) ? id : null;
+  final parts = payload.substring(prefix.length).split('|');
+  if (parts.length != 2 || !_isBusOrTrolley(parts.first)) return null;
+  final url = Uri.tryParse(parts.last);
+  if (url == null ||
+      url.scheme != 'https' ||
+      !const {'www.oasa.gr', 'oasa.gr'}.contains(url.host) ||
+      url.userInfo.isNotEmpty ||
+      url.hasPort ||
+      !url.path.startsWith('/blog/')) {
+    return null;
+  }
+  return (line: parts.first, notice: url);
 }
 
 /// Opt-in and server deletion survive a failed request or an app restart.
@@ -50,6 +62,8 @@ class DisruptionPush extends ValueNotifier<DisruptionStatus> {
        ),
        super(DisruptionStatus.idle);
 
+  static const _deleting = 'delete:';
+  static const _revision = 'disruption_push_revision';
   static const _enabled = 'disruption_push_enabled';
   static const _key = 'disruption_push_key';
   static const _rejectedRequest = 'disruption_push_rejected_request';
@@ -95,9 +109,7 @@ class DisruptionPush extends ValueNotifier<DisruptionStatus> {
   Future<void> reset() => _enqueue(() async {
     await store.prefs.setBool(_enabled, false);
     await _sync();
-    final pendingDelete = store.prefs.getString(_key);
-    await store.reset();
-    if (pendingDelete != null) await store.prefs.setString(_key, pendingDelete);
+    await store.reset(pendingDeletionKey: _key);
   });
 
   void _show(DisruptionStatus status) {
@@ -111,7 +123,8 @@ class DisruptionPush extends ValueNotifier<DisruptionStatus> {
       for (final l in store.athensMyLines)
         if (_isBusOrTrolley('oasa:$l')) 'oasa:$l',
     }.toList()..sort();
-    if (!enabled || favourites.isEmpty) {
+    final wantsPush = enabled && favourites.isNotEmpty;
+    if (!wantsPush || (id?.startsWith(_deleting) ?? false)) {
       final status = enabled
           ? DisruptionStatus.waitingForLines
           : DisruptionStatus.idle;
@@ -121,18 +134,26 @@ class DisruptionPush extends ValueNotifier<DisruptionStatus> {
       }
       _show(DisruptionStatus.removing);
       _lastSent = null; // A lost DELETE response may still mean removal.
+      // Finish an uncertain DELETE before subscribing with a new key.
+      if (id.startsWith(_deleting)) {
+        id = id.substring(_deleting.length);
+      } else if (!await prefs.setString(_key, '$_deleting$id')) {
+        return;
+      }
       try {
         final response = await _client
-            .delete(_endpoint.replace(path: '${_endpoint.path}/$id'))
+            .delete(_endpoint, headers: {'authorization': 'Bearer $id'})
             .timeout(const Duration(seconds: 8));
         if (response.statusCode != 204) return;
         await prefs.remove(_key);
         await prefs.remove(_rejectedRequest);
-        _show(status);
+        await prefs.remove(_revision);
+        if (!wantsPush) return _show(status);
+        id = null;
       } catch (_) {
         // Keep the capability offline and try again on resume or reconnection.
+        return;
       }
-      return;
     }
 
     _device ??= await _register();
@@ -158,13 +179,14 @@ class DisruptionPush extends ValueNotifier<DisruptionStatus> {
         return _show(DisruptionStatus.pending);
       }
     }
-    final body = jsonEncode({
-      'id': id,
+    final body = {
       'lines': lines,
       'apns': {'token': device.token, 'env': device.env, 'lang': lang},
-    });
+    };
     // Remember validation failures across launches without persisting the APNs token.
-    final requestHash = sha256.convert(utf8.encode(body)).toString();
+    final requestHash = sha256
+        .convert(utf8.encode(jsonEncode(body)))
+        .toString();
     final now = DateTime.now();
     if (_lastSent == requestHash &&
         now.difference(_lastRegistered!) < const Duration(days: 7)) {
@@ -176,11 +198,22 @@ class DisruptionPush extends ValueNotifier<DisruptionStatus> {
 
     _show(DisruptionStatus.syncing);
     try {
+      // Bound the lifetime of an in-flight POST and order edits across restarts.
+      final revision = max(
+        now.millisecondsSinceEpoch,
+        (prefs.getInt(_revision) ?? 0) + 1,
+      );
+      if (!await prefs.setInt(_revision, revision)) {
+        return _show(DisruptionStatus.pending);
+      }
       final response = await _client
           .post(
             _endpoint,
-            headers: {'content-type': 'application/json'},
-            body: body,
+            headers: {
+              'content-type': 'application/json',
+              'authorization': 'Bearer $id',
+            },
+            body: jsonEncode({...body, 'revision': revision}),
           )
           .timeout(const Duration(seconds: 8));
       if (response.statusCode == 201) {
