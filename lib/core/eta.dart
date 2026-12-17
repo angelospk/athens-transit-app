@@ -137,27 +137,18 @@ List<Arrival> arrivalsAt(String stopId, Map<String, LineStatic> statics, Map<Str
       final variant = vid == null ? null : st.variants[vid];
       if (vid == null || variant == null) continue;
       final stops = variant.stops;
-      final occurrences = [for (var k = 0; k < stops.length; k++) if (stops[k] == stopId) k];
-      int i = -1;
-      var byAlong = false;
-      if (occurrences.length > 1) {
-        final along = vehicleAlongM(st, v);
-        if (along != null) {
-          byAlong = true;
-          final offs = st.offsetsFor(vid);
-          for (final k in occurrences) {
-            if (offs[k] >= along - _passedM) {
-              i = k;
-              break;
-            }
-          }
+      final nextK = v.nextStopId == null ? 0 : stops.indexOf(v.nextStopId!);
+      var i = stops.indexOf(stopId, nextK < 0 ? 0 : nextK);
+      if (i < 0) continue;
+      final hits = [for (var k = i; k < stops.length; k++) if (stops[k] == stopId) k];
+      if (hits.length > 1) {
+        // A loop can list a stop twice: take the upcoming occurrence from the server's along_m.
+        final along = _serverAlong(variant, v);
+        final offs = st.offsetsFor(vid);
+        if (along != null && hits.every((k) => k < offs.length)) {
+          i = hits.firstWhere((k) => offs[k] >= along - _passedM, orElse: () => hits.last);
         }
       }
-      if (!byAlong) {
-        final nextK = v.nextStopId == null ? 0 : stops.indexOf(v.nextStopId!);
-        i = stops.indexOf(stopId, nextK < 0 ? 0 : nextK);
-      }
-      if (i < 0) continue;
       final eta = etaSeconds(st, v, i, nowS);
       if (eta == null) continue;
       out.add(Arrival(

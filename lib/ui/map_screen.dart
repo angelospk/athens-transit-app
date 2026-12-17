@@ -197,6 +197,19 @@ List<Map<String, Object>> lineRouteFeatures(Iterable<DrawnLine> lines, {bool oth
   ];
 }
 
+/// The stop of a line's route tap: its stop id stays explicit even without a trips index.
+@visibleForTesting
+StopRef routeStopRef(LineStatic st, String stopId, TripIndex? ix) {
+  final s = st.stops[stopId]!;
+  return StopRef(
+    name: s.name,
+    lat: s.lat,
+    lon: s.lon,
+    lines: ix == null ? [st.id] : linesAt(ix, s.name, s.lat, s.lon, stopId: stopId),
+    stopId: stopId,
+  );
+}
+
 /// Trip focus mode: the map shows only the buses of the line ridden now or next; none while the next ride is a
 /// train, or the trip is over.
 bool vehicleShownInTrip(Vehicle v, ActiveTrip trip) {
@@ -1581,10 +1594,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       final sid = i < _ix!.ids.length && _ix!.ids[i].isNotEmpty ? _ix!.ids[i] : null;
       mapSel.value = StopSel(StopRef(name: s.$1, lat: s.$2, lon: s.$3, lines: linesAt(_ix!, s.$1, s.$2, s.$3, stopId: sid), stopId: sid));
     } else if (id.startsWith('rs|') && _routeSt?.stops[id.substring(3)] != null) {
-      final s = _routeSt!.stops[id.substring(3)]!;
-      final raw = id.substring(3);
-      final sid = _ix != null && _ix!.ids.contains(raw) ? raw : null;
-      mapSel.value = StopSel(StopRef(name: s.name, lat: s.lat, lon: s.lon, lines: _ix == null ? [_routeSt!.id] : linesAt(_ix!, s.name, s.lat, s.lon, stopId: sid), stopId: sid));
+      mapSel.value = StopSel(routeStopRef(_routeSt!, id.substring(3), _ix));
     } else if (layer == 'route') {
       // The halo lies under the route, and the map gives a tap to the topmost layer: the route takes every tap on a
       // slow segment. As the web, the segment's speeds come first.

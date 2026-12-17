@@ -3,6 +3,7 @@ import 'package:athens_transit/core/nearby.dart';
 import 'package:athens_transit/data/api.dart';
 import 'package:athens_transit/data/live.dart';
 import 'package:athens_transit/data/store.dart';
+import 'package:athens_transit/ui/map_screen.dart' show routeStopRef;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -77,6 +78,18 @@ void main() {
     final merged = nearbyStops(ix, (stops[0].$2, stops[0].$3), radiusM: 600).single;
     expect(merged.stopIndexes, hasLength(3));
     expect(merged.stopId, isNull);
+  });
+
+  test('a route stop tap keeps its stop id without a trips index', () {
+    final st = LineStatic(id: 'Α7', variants: const {}, stops: {
+      '60617': StopInfo(name: 'ΙΠΠΟΚΡΑΤΟΥΣ', lat: stops[1].$2, lon: stops[1].$3),
+    });
+    final noIndex = routeStopRef(st, '60617', null);
+    expect(noIndex.stopId, '60617');
+    expect(noIndex.lines, ['Α7']);
+    final withIndex = routeStopRef(st, '60617', ix);
+    expect(withIndex.stopId, '60617');
+    expect(withIndex.lines, ['Α7']);
   });
 
   test('live arrivals at one platform exclude the opposite direction', () {

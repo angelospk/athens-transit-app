@@ -201,5 +201,20 @@ void main() {
       // Past the second A: no upcoming occurrence, so no arrival.
       expect(arrivalsAt('A', {'L': st}, {'L': live(bus(fixM: 200, alongM: 1800, next: 'A'))}, now), isEmpty);
     });
+
+    test('a repeated loop stop keeps next_stop_id when along_m is missing', () {
+      final loop = [atM(0), atM(1000), atM(0)];
+      final st = LineStatic(id: 'L', variants: {
+        'v': Variant(headsign: 'A - B', direction: 0, shape: loop, stops: const ['A', 'B', 'A']),
+      }, stops: {
+        'A': StopInfo(name: 'A', lat: atM(300).$1, lon: atM(300).$2),
+        'B': StopInfo(name: 'B', lat: atM(1000).$1, lon: atM(1000).$2),
+      });
+      // 10 m past the first A, next stop B: the bus is heading to the return A, not the first one.
+      final v = Vehicle(id: 'b', lat: atM(310).$1, lon: atM(310).$2, positionAt: now, variant: 'v', nextStopId: 'B');
+      final a = arrivalsAt('A', {'L': st}, {'L': live(v)}, now).single;
+      expect(a.stopIndex, 2);
+      expect(a.etaS, greaterThan(60));
+    });
   });
 }
