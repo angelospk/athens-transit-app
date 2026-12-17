@@ -140,6 +140,27 @@ void main() {
       expect((st.name, st.focusLine), ('Δ. ΠΛΑΚΕΝΤΙΑΣ', null));
       expect(st.focusExit, isNotNull);
     });
+
+    test('same-name stations at different places keep the tapped station\'s lines', () {
+      const metroAt = (38.0200, 23.8100), tramAt = (37.9400, 23.7100), endAt = (37.9500, 23.7200);
+      const steps = [
+        RouteStep(kind: StepKind.metro, line: 'T6', from: 'Κέντρο', to: 'Πικροδάφνη', fromAt: tramAt, toAt: endAt, min: 10),
+      ];
+      final st = _station(routeStepSel(
+        steps,
+        0,
+        ix: _ix,
+        from: (label: 'a', pts: const [tramAt]),
+        to: (label: 'b', pts: const [endAt]),
+        stations: const [
+          (name: 'ΚΕΝΤΡΟ', lat: 38.0200, lon: 23.8100, lines: ['M3']),
+          (name: 'Κέντρο', lat: 37.9400, lon: 23.7100, lines: ['T6']),
+        ],
+      ));
+      expect(st.at, tramAt);
+      expect(st.lines, ['T6']);
+      expect(metroAt, isNot(tramAt));
+    });
   });
 
   testWidgets('route screen: every step of the station tapped opens the station on the map, never a bus stop', (t) async {

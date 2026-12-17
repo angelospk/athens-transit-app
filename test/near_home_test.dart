@@ -160,6 +160,13 @@ void main() {
       expect(got.map((d) => d.towards), ['Πικροδάφνη']);
     });
 
+    test('filters departures to the station\'s own lines when stations share a name', () {
+      final got = nextByDirection([
+        [dep('M3', 'ΑΕΡΟΔΡΟΜΙΟ', 120), dep('Τ6', 'Πικροδάφνη', 240)],
+      ], elapsedS: 0, lines: const ['T6']);
+      expect(got.map((d) => '${d.line} ${d.towards}'), ['Τ6 Πικροδάφνη']);
+    });
+
     // Issue #7: after the last train a pill said 250′ (the first train of the morning) or 1435′ (a
     // direction that runs only late in the evening): an hour or more away, the clock says it better.
     test('an hour or more away: the clock time, not minutes', () {

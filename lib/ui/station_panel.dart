@@ -377,7 +377,11 @@ class _StationPanelState extends State<StationPanel> {
   List<Widget> _metroRows(Tones t, {bool trip = false}) {
     final j = _metro;
     if (j == null) return [_note(t, context.l10n.stationNoMetroTimes)];
-    final all = [for (final d in j['departures'] as List? ?? const []) d as Map<String, dynamic>];
+    final lines = widget.sel.lines;
+    final all = [
+      for (final d in j['departures'] as List? ?? const [])
+        if (d is Map<String, dynamic> && (lines.isEmpty || lines.any((l) => sameRailLine('${d['line'] ?? ''}', l)))) d,
+    ];
     if (all.isEmpty) return [_note(t, context.l10n.stationNoDeparture)];
     final deps = trip ? _tripDepartures(all) : all;
     return [

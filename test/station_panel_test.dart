@@ -73,4 +73,40 @@ void main() {
     await open(t, const StationSel('ΣΥΝΤΑΓΜΑ', (37.975, 23.735), lines: ['M2', 'M3']), client);
     expect(find.textContaining('δεν είναι ακόμη διαθέσιμα'), findsOneWidget);
   });
+
+  testWidgets('same-name tram and metro stops show only the tapped station lines', (t) async {
+    final client = MockClient((r) async => http.Response.bytes(
+          utf8.encode(jsonEncode({
+            'stop': 'ΚΕΝΤΡΟ',
+            'indicative': false,
+            'departures': [
+              {'line': 'M3', 'headsign': 'ΑΕΡΟΔΡΟΜΙΟ', 't': '10:05', 'in_s': 300, 'route_color': '#0072bc'},
+              {'line': 'T6', 'headsign': 'ΠΙΚΡΟΔΑΦΝΗ', 't': '10:07', 'in_s': 420, 'route_color': '#f39200'},
+            ],
+          })),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        ));
+    await open(t, const StationSel('Κέντρο', (37.94, 23.71), lines: ['T6']), client);
+    expect(find.textContaining('Πικροδαφνη'), findsOneWidget);
+    expect(find.textContaining('Αεροδρομιο'), findsNothing);
+    expect(find.text('M3'), findsNothing);
+  });
+
+  testWidgets('same-name stop with only another station\'s lines shows no departures', (t) async {
+    final client = MockClient((r) async => http.Response.bytes(
+          utf8.encode(jsonEncode({
+            'stop': 'ΚΕΝΤΡΟ',
+            'indicative': false,
+            'departures': [
+              {'line': 'M3', 'headsign': 'ΑΕΡΟΔΡΟΜΙΟ', 't': '10:05', 'in_s': 300, 'route_color': '#0072bc'},
+            ],
+          })),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        ));
+    await open(t, const StationSel('Κέντρο', (37.94, 23.71), lines: ['T6']), client);
+    expect(find.textContaining('Αεροδρομιο'), findsNothing);
+    expect(find.text('M3'), findsNothing);
+  });
 }

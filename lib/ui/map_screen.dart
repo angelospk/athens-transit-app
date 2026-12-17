@@ -2794,7 +2794,12 @@ class _StationNextState extends State<_StationNext> {
       }
     } else {
       final elapsed = now.millisecondsSinceEpoch ~/ 1000 - _at;
-      for (final d in nextByDirection(_answers, elapsedS: elapsed, here: widget.place.names.isEmpty ? [widget.place.name] : widget.place.names)) {
+      for (final d in nextByDirection(
+        _answers,
+        elapsedS: elapsed,
+        here: widget.place.names.isEmpty ? [widget.place.name] : widget.place.names,
+        lines: widget.place.lines,
+      )) {
         final c = int.tryParse((d.color ?? '').replaceFirst('#', ''), radix: 16);
         pills.add(_Pill(
           key: ValueKey('${d.line}|${d.towards}'),

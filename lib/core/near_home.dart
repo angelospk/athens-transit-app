@@ -9,6 +9,7 @@ import 'geo.dart';
 import 'models.dart';
 import 'nearby.dart';
 import 'rail.dart';
+import 'rail_live.dart' show sameRailLine;
 
 enum NearKind { bus, metro, tram, rail }
 
@@ -171,14 +172,19 @@ class StationDep {
 /// Metro/tram: the next departure of each line and direction, soonest first, from the backend's
 /// timetable answers for each name of a station; [elapsedS] since the fetch is taken off. A run that
 /// ends at the station itself (its headsign one of [here]) leaves nobody from it and is left out.
-List<StationDep> nextByDirection(List<List<Map<String, dynamic>>> answers, {required int elapsedS, int max = 6, Iterable<String> here = const []}) {
+/// When [lines] is non-empty, only departures of those lines stay (the backend merges stops of one name).
+List<StationDep> nextByDirection(List<List<Map<String, dynamic>>> answers,
+    {required int elapsedS, int max = 6, Iterable<String> here = const [], Iterable<String> lines = const []}) {
   final first = <String, StationDep>{};
   final ends = {for (final n in here) fold(n)};
+  final allowed = lines.toList();
   for (final deps in answers) {
     for (final d in deps) {
+      final line = '${d['line'] ?? ''}';
+      if (allowed.isNotEmpty && !allowed.any((l) => sameRailLine(line, l))) continue;
       final inS = ((d['in_s'] as num?) ?? 0).toInt() - elapsedS;
       if (inS < 0 || ends.contains(fold('${d['headsign'] ?? ''}'))) continue;
-      final dep = StationDep(line: '${d['line'] ?? ''}', towards: '${d['headsign'] ?? ''}', inS: inS, color: d['route_color'] as String?, t: d['t'] as String?);
+      final dep = StationDep(line: line, towards: '${d['headsign'] ?? ''}', inS: inS, color: d['route_color'] as String?, t: d['t'] as String?);
       final k = '${dep.line}|${dep.towards}';
       if (first[k] == null || inS < first[k]!.inS) first[k] = dep;
     }
