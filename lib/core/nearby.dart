@@ -448,7 +448,8 @@ Map<String, List<double>> _headingsAt(TripIndex ix, int k) {
 
 /// The stop across the road from the card of [name] at (lat, lon), when OASA gives it another name (a loop
 /// line's «1η/2η ΚΟΜΒΟΣ»): another name within 100 m, not the next stop on any variant, where a line of both
-/// runs the other way. As on the web (twins, v0.2.6). m is the distance, in metres.
+/// runs the other way. With an explicit [stopId] the card is one platform, so its same-name opposite
+/// platform can be across the road too. As on the web (twins, v0.2.6). m is the distance, in metres.
 ({String name, double lat, double lon, int m, String? stopId})? acrossStop(TripIndex ix, String name, double lat, double lon, {String? stopId}) {
   final meta = _metaOf(ix);
   final key = fold(name);
@@ -474,7 +475,7 @@ Map<String, List<double>> _headingsAt(TripIndex ix, int k) {
     final sj = ix.s[j];
     if ((sj.$2 - lat).abs() > dLat || (sj.$3 - lon).abs() > dLon) continue;
     if (members.contains(j)) continue; // the same name is this card already
-    if (meta.folded[j] == key) continue;
+    if (stopId == null && meta.folded[j] == key) continue;
     final pj = (sj.$2, sj.$3);
     var near = double.infinity;
     for (final k in members) {

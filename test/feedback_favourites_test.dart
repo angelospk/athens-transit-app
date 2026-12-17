@@ -41,6 +41,25 @@ void main() {
     expect(restored.favs.single.key, saved.key);
   });
 
+  test('two platforms at the same rounded point keep separate favourites', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final store = AppStore(prefs);
+    const a = FavStop(name: 'ΙΠΠΟΚΡΑΤΟΥΣ', lat: 37.98832, lon: 23.74753, lines: ['025'], stopId: '10179');
+    const b = FavStop(name: 'ΙΠΠΟΚΡΑΤΟΥΣ', lat: 37.98832, lon: 23.74753, lines: ['Α7'], stopId: '60617');
+    store.addFav(a);
+    store.addFav(b);
+    expect(store.favs, hasLength(2));
+    expect(store.favNear(a.name, a.lat, a.lon, stopId: a.stopId)?.key, a.key);
+    expect(store.favNear(b.name, b.lat, b.lon, stopId: b.stopId)?.key, b.key);
+    expect(store.isFav(a.name, a.lat, a.lon, stopId: '60071'), isFalse);
+    const legacy = FavStop(name: 'ΠΑΛΙΑ', lat: 37.9, lon: 23.7);
+    store.addFav(legacy);
+    expect(store.favNear('ΠΑΛΙΑ', 37.9, 23.7, stopId: 'old')?.key, legacy.key);
+    store.removeFav(a);
+    expect(store.favs.map((f) => f.key), [b.key, legacy.key]);
+  });
+
   test('025 belongs only to platform 10179, not its same-name neighbours', () {
     expect(linesAt(ix, stops[0].$1, stops[0].$2, stops[0].$3), ['025']);
     expect(linesAt(ix, stops[1].$1, stops[1].$2, stops[1].$3), ['Α7']);

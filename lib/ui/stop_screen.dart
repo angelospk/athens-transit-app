@@ -265,7 +265,7 @@ class _StopPanelState extends State<StopPanel> {
     return ListenableBuilder(
       listenable: Listenable.merge([d.store, d.live, d.api.net]),
       builder: (context, _) {
-        final fav = d.store.favNear(s.name, s.lat, s.lon);
+        final fav = d.store.favNear(s.name, s.lat, s.lon, stopId: _stopId);
         // The stop as trips.json has it (GTFS id, position): one O(1) lookup feeds both direction and «Λάθος θέση στάσης;».
         final k = _ix == null ? null : stopIndexAt(_ix!, s.name, s.lat, s.lon, stopId: _stopId);
         final toward = k == null ? null : towardOf(_ix!, k);

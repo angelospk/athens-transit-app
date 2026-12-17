@@ -44,6 +44,14 @@ void main() {
     expect(acrossStop(_ix(s: s), '1η ΚΟΜΒΟΣ', 37.9005, 23.905), isNull);
   });
 
+  test('a pinned platform still links its same-name opposite platform', () {
+    final s = [..._s]..[3] = ('1η ΚΟΜΒΟΣ', 37.9, 23.9052);
+    final a = acrossStop(_ix(s: s), '1η ΚΟΜΒΟΣ', 37.9005, 23.905, stopId: 'id1')!;
+    expect(a.name, '1η ΚΟΜΒΟΣ');
+    expect(a.stopId, 'id3');
+    expect(acrossStop(_ix(s: s), '1η ΚΟΜΒΟΣ', 37.9005, 23.905), isNull);
+  });
+
   test('farther than 100 m: not across the road', () {
     final s = [..._s]..[3] = ('2η ΚΟΜΒΟΣ', 37.8985, 23.9052); // ~225 m south
     expect(acrossStop(_ix(s: s), '1η ΚΟΜΒΟΣ', 37.9005, 23.905), isNull);
