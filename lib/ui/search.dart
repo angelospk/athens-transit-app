@@ -667,7 +667,7 @@ class _Recent {
 
   MapSel get sel => switch (kind) {
         'line' => LineSel(line!),
-        'stop' => StopSel(StopRef(name: name, lat: lat, lon: lon, lines: lines)),
+        'stop' => StopSel(StopRef(name: name, lat: lat, lon: lon, lines: lines, stopId: stopId)),
         'station' => StationSel(name, (lat, lon), lines: lines, railId: railId),
         _ => PlaceSel(name, (lat, lon)),
       };

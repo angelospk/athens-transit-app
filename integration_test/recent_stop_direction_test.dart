@@ -42,6 +42,7 @@ void main() {
         await t.tap(way(label));
         await t.pump();
         expect(mapSel.value, isA<StopSel>());
+        expect((mapSel.value as StopSel).stop.stopId, label == 'προς ΜΟΥΣΕΙΟ' ? 'west' : 'east');
         await t.tap(find.byTooltip('Καθαρισμός').first);
         await t.pump();
       }
@@ -52,6 +53,7 @@ void main() {
       await t.tap(way('προς ΜΟΥΣΕΙΟ'));
       await t.pump();
       expect((mapSel.value as StopSel).stop.lon, 23.73);
+      expect((mapSel.value as StopSel).stop.stopId, 'west');
     });
   });
 }
