@@ -34,7 +34,8 @@ class NearPlace {
       this.railId,
       this.names = const [],
       this.bearingDeg,
-      this.towards = const []});
+      this.towards = const [],
+      this.stopId});
   final NearKind kind;
   final String name;
   final List<String> names; // a station's names (see Station.names); empty for a bus stop
@@ -43,6 +44,7 @@ class NearPlace {
   final String? railId;
   final double? bearingDeg; // from the user to the place, clockwise from north; null when unknown or at it
   final List<String> towards; // a bus stop: where its buses go (NearbyStop.towards); empty for a station
+  final String? stopId; // a bus stop: its GTFS id when it is one stop (NearbyStop.stopId)
 }
 
 /// metro.json's stations; entries of one name within 150 m, or with the same lines within 100 m (one
@@ -80,7 +82,7 @@ NearKind _kindOf(Station s) => s.railId != null
         : NearKind.metro;
 
 NearPlace _busPlace(NearbyStop s) =>
-    NearPlace(kind: NearKind.bus, name: s.name, lat: s.lat, lon: s.lon, distM: s.distM, lines: s.lines, bearingDeg: s.bearingDeg, towards: s.towards);
+    NearPlace(kind: NearKind.bus, name: s.name, lat: s.lat, lon: s.lon, distM: s.distM, lines: s.lines, bearingDeg: s.bearingDeg, towards: s.towards, stopId: s.stopId);
 
 NearPlace _stationPlace(Station s, Pt from, double d) => NearPlace(
     kind: _kindOf(s),

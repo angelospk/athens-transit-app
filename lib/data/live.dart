@@ -251,13 +251,13 @@ class LiveHub extends ChangeNotifier {
 // nearest stop within 60 m (the trip index and the static file may spell a name differently).
 /// The buses of one variant of [line] coming to a stop (name, lat, lon), soonest first, from the
 /// citywide tiles around it. Empty without data.
-Future<List<Arrival>> nextArrivalsAt(LiveHub live, String line, String variant, (String, double, double) stop) async {
+Future<List<Arrival>> nextArrivalsAt(LiveHub live, String line, String variant, (String, double, double) stop, {String? stopId}) async {
   final (name, lat, lon) = stop;
   final lives = await live.nearbyLives(lat, lon, [line]);
   final st = live.statics[line];
   if (st == null || lives[line] == null) return <Arrival>[];
   return [
-    for (final id in stopIdsNear(st, name, lat, lon)) ...arrivalsAt(id, {line: st}, {line: lives[line]!}, live.nowS),
+    for (final id in stopIdsNear(st, name, lat, lon, stopId: stopId)) ...arrivalsAt(id, {line: st}, {line: lives[line]!}, live.nowS),
   ].where((a) => a.variant == variant).toList()
     ..sort((a, b) => a.etaS.compareTo(b.etaS));
 }

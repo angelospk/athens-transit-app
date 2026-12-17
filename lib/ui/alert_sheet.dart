@@ -45,7 +45,7 @@ Future<void> showAlertSheet(BuildContext context, {required StopRef stop, requir
   final st = d.live.statics[arrival.line] ?? await d.api.lineStatic(arrival.line);
   final variant = st.variants[arrival.variant];
   if (variant == null || !context.mounted) return;
-  final ids = stopIdsNear(st, stop.name, stop.lat, stop.lon).toSet();
+  final ids = stopIdsNear(st, stop.name, stop.lat, stop.lon, stopId: stop.stopId).toSet();
   // The arrival knows its own pass (a loop lists its first stop twice): the first match of the id would bind the other.
   final own = arrival.stopIndex;
   final i = own != null && own >= 0 && own < variant.stops.length && ids.contains(variant.stops[own]) ? own : variant.stops.indexWhere(ids.contains);

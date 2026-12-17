@@ -164,7 +164,7 @@ class _VehiclePanelState extends State<VehiclePanel> {
     final variant = s.variants[v.variant];
     final stops = variant?.stops ?? const <String>[];
     final nextK = v.nextStopId == null ? -1 : stops.indexOf(v.nextStopId!);
-    final myIds = widget.stop == null ? <String>{} : stopIdsNear(s, widget.stop!.name, widget.stop!.lat, widget.stop!.lon).toSet();
+    final myIds = widget.stop == null ? <String>{} : stopIdsNear(s, widget.stop!.name, widget.stop!.lat, widget.stop!.lon, stopId: widget.stop!.stopId).toSet();
     final usual = v.pathSpeeds?.firstWhere((x) => x != null, orElse: () => null);
     final age = now - v.positionAt;
     final delay = v.delayS;
@@ -360,7 +360,7 @@ class _VehiclePanelState extends State<VehiclePanel> {
     final name = titleCase(info?.name ?? stops[k]);
     return InkWell(
       borderRadius: BorderRadius.circular(12),
-      onTap: info == null ? null : () => _openStop(info),
+      onTap: info == null ? null : () => _openStop(info, stops[k]),
       child: Container(
         key: const ValueKey('busStop'), // a stop row (the tests count them)
         margin: const EdgeInsets.symmetric(vertical: 1),
@@ -417,15 +417,15 @@ class _VehiclePanelState extends State<VehiclePanel> {
   }
 
   // A stop of the bus's way opens in the sheet with every line that stops there.
-  Future<void> _openStop(StopInfo info) async {
+  Future<void> _openStop(StopInfo info, String stopId) async {
     final from = widget.stop;
-    if (from != null && from.name == info.name) {
+    if (from != null && from.stopId == stopId) {
       mapSel.value = StopSel(from);
       return;
     }
     final ix = await Deps.of(context).api.trips();
-    final all = linesAt(ix, info.name, info.lat, info.lon);
-    mapSel.value = StopSel(StopRef(name: info.name, lat: info.lat, lon: info.lon, lines: all.isEmpty ? [widget.line] : all));
+    final all = linesAt(ix, info.name, info.lat, info.lon, stopId: stopId);
+    mapSel.value = StopSel(StopRef(name: info.name, lat: info.lat, lon: info.lon, lines: all.isEmpty ? [widget.line] : all, stopId: stopId));
   }
 
   // «Φύγε εγκαίρως» for a stop: this bus's arrival there, less the walk.
@@ -435,7 +435,7 @@ class _VehiclePanelState extends State<VehiclePanel> {
     final arr = arrivalsAt(stopId, {widget.line: s}, {widget.line: LineLive(line: widget.line, updatedAt: now, nextUpdateAt: now, vehicles: [v])}, now);
     if (arr.isEmpty) return;
     final from = widget.stop; // the stop the bus was opened from keeps its full line list
-    final same = from != null && stopIdsNear(s, from.name, from.lat, from.lon).contains(stopId);
-    showAlertSheet(context, stop: same ? from : StopRef(name: info.name, lat: info.lat, lon: info.lon, lines: [widget.line]), arrival: arr.first, leave: true);
+    final same = from != null && from.stopId == stopId;
+    showAlertSheet(context, stop: same ? from : StopRef(name: info.name, lat: info.lat, lon: info.lon, lines: [widget.line], stopId: stopId), arrival: arr.first, leave: true);
   }
 }

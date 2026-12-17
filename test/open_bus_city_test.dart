@@ -9,7 +9,7 @@ import 'package:athens_transit/ui/map_sel.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const OpenBus _open = (line: '040', vehicleId: 'b1', stop: 'ΣΤΑΣΗ', lat: 37.97, lon: 23.73, busLat: null, busLon: null, variant: null, city: 'athens');
+const OpenBus _open = (line: '040', vehicleId: 'b1', stop: 'ΣΤΑΣΗ', lat: 37.97, lon: 23.73, busLat: null, busLon: null, variant: null, city: 'athens', stopId: null);
 
 const _alert = Rule(
   id: 'a', line: '040', variant: '5512', stopIndex: 14, stopId: '380107', stopName: 'ΔΕΛΤΑ',
@@ -63,7 +63,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final store = AppStore(await SharedPreferences.getInstance());
     expect(store.city, City.athens);
-    const axd = (line: '1', vehicleId: 'trip-9', stop: 'ΣΤΑΣΗ', lat: 40.85, lon: 25.87, busLat: null, busLon: null, variant: null, city: 'alexandroupoli');
+    const axd = (line: '1', vehicleId: 'trip-9', stop: 'ΣΤΑΣΗ', lat: 40.85, lon: 25.87, busLat: null, busLon: null, variant: null, city: 'alexandroupoli', stopId: null);
     await openBus(store, axd).timeout(const Duration(seconds: 5));
     expect(store.city, City.alexandroupoli);
     expect(mapSel.value, isA<BusSel>());

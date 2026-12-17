@@ -206,7 +206,13 @@ class _FirstRideState extends State<_FirstRide> {
     final s = _bus!;
     final live = Deps.of(context).live;
     try {
-      final got = await nextArrivalsAt(live, s.line!, s.variant!, (s.from, s.fromAt!.$1, s.fromAt!.$2));
+      final got = await nextArrivalsAt(
+        live,
+        s.line!,
+        s.variant!,
+        (s.from, s.fromAt!.$1, s.fromAt!.$2),
+        stopId: widget.ix == null ? null : stopIdForStep(widget.ix!, s),
+      );
       final now = live.nowS;
       final first = widget.it.legs.first;
       final reach = max(0, (first.kind == 'walk' ? first.arriveAt : widget.it.departAt) - now);

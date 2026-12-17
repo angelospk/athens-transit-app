@@ -1578,10 +1578,17 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       final i = int.tryParse(id.substring(1));
       if (i == null || i >= _ix!.s.length) return;
       final s = _ix!.s[i];
-      mapSel.value = StopSel(StopRef(name: s.$1, lat: s.$2, lon: s.$3, lines: linesAt(_ix!, s.$1, s.$2, s.$3)));
+      final stopId = stopIdForIndex(_ix!, i);
+      mapSel.value = StopSel(StopRef(name: s.$1, lat: s.$2, lon: s.$3, lines: linesAt(_ix!, s.$1, s.$2, s.$3, stopId: stopId), stopId: stopId));
     } else if (id.startsWith('rs|') && _routeSt?.stops[id.substring(3)] != null) {
-      final s = _routeSt!.stops[id.substring(3)]!;
-      mapSel.value = StopSel(StopRef(name: s.name, lat: s.lat, lon: s.lon, lines: _ix == null ? [_routeSt!.id] : linesAt(_ix!, s.name, s.lat, s.lon)));
+      final sid = id.substring(3);
+      final s = _routeSt!.stops[sid]!;
+      mapSel.value = StopSel(StopRef(
+          name: s.name,
+          lat: s.lat,
+          lon: s.lon,
+          lines: _ix == null ? [_routeSt!.id] : linesAt(_ix!, s.name, s.lat, s.lon, stopId: sid),
+          stopId: sid));
     } else if (layer == 'route') {
       // The halo lies under the route, and the map gives a tap to the topmost layer: the route takes every tap on a
       // slow segment. As the web, the segment's speeds come first.
@@ -2195,7 +2202,14 @@ class _HomeSheetState extends State<_HomeSheet> {
           key: ValueKey('fav|${f.name}|${f.lat},${f.lon}'),
           i: i,
           child: _StopGroup(
-            place: NearPlace(kind: NearKind.bus, name: f.name, lat: f.lat, lon: f.lon, distM: me == null ? -1 : distM(me!, (f.lat, f.lon)), lines: f.lines),
+            place: NearPlace(
+                kind: NearKind.bus,
+                name: f.name,
+                lat: f.lat,
+                lon: f.lon,
+                distM: me == null ? -1 : distM(me!, (f.lat, f.lon)),
+                lines: f.lines,
+                stopId: ix == null ? null : stopIdAt(ix!, f.name, f.lat, f.lon)),
             ix: ix,
             mine: f.lines,
             others: false,
@@ -2494,8 +2508,8 @@ class _StopGroup extends StatelessWidget {
   void _open() {
     final p = place;
     if (p.kind == NearKind.bus) {
-      final all = ix == null ? const <String>[] : linesAt(ix!, p.name, p.lat, p.lon);
-      mapSel.value = StopSel(StopRef(name: p.name, lat: p.lat, lon: p.lon, lines: all.isEmpty ? p.lines : all));
+      final all = ix == null ? const <String>[] : linesAt(ix!, p.name, p.lat, p.lon, stopId: p.stopId);
+      mapSel.value = StopSel(StopRef(name: p.name, lat: p.lat, lon: p.lon, lines: all.isEmpty ? p.lines : all, stopId: p.stopId));
     } else {
       mapSel.value = StationSel(p.name, (p.lat, p.lon), lines: p.lines, railId: p.railId);
     }
@@ -2546,9 +2560,10 @@ class _StopGroup extends StatelessWidget {
             _StationNext(key: ValueKey('${p.kind.name}|${p.name}'), place: p)
           else
             StopArrivalSummary(
-              key: ValueKey('${p.name}|${p.lat}|${p.lon}|${mine.join(',')}'),
+              key: ValueKey('${p.name}|${p.lat}|${p.lon}|${mine.join(',')}|${p.stopId ?? ''}'),
               name: p.name, lat: p.lat, lon: p.lon,
               lines: mine.isEmpty ? (others ? p.lines : const []) : mine,
+              stopId: p.stopId,
             ),
         ]),
       ),
@@ -2951,8 +2966,8 @@ class NearPlaceTile extends StatelessWidget {
   void _open() {
     final p = place;
     if (p.kind == NearKind.bus) {
-      final all = ix == null ? const <String>[] : linesAt(ix!, p.name, p.lat, p.lon);
-      mapSel.value = StopSel(StopRef(name: p.name, lat: p.lat, lon: p.lon, lines: all.isEmpty ? p.lines : all));
+      final all = ix == null ? const <String>[] : linesAt(ix!, p.name, p.lat, p.lon, stopId: p.stopId);
+      mapSel.value = StopSel(StopRef(name: p.name, lat: p.lat, lon: p.lon, lines: all.isEmpty ? p.lines : all, stopId: p.stopId));
     } else {
       mapSel.value = StationSel(p.name, (p.lat, p.lon), lines: p.lines, railId: p.railId);
     }

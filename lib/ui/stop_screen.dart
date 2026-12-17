@@ -64,7 +64,7 @@ class _StopPanelState extends State<StopPanel> {
   Timer? _timer;
   TripIndex? _ix;
   String? _code;
-  ({String name, double lat, double lon, int m})? _across; // the stop across the road, another name
+  ({String name, double lat, double lon, int m, String? stopId})? _across; // the stop across the road, another name
   bool _askedAcross = false;
   StopRef? _schedFor; // the stop whose timetables are loading: a second call for it waits for that one
 
@@ -98,11 +98,11 @@ class _StopPanelState extends State<StopPanel> {
     try {
       final ix = await Deps.of(context).api.trips();
       if (!mounted || stop != s) return;
+      final id = stop.stopId ?? stopIdAt(ix, stop.name, stop.lat, stop.lon);
       setState(() {
         _ix = ix;
-        _across = acrossStop(ix, stop.name, stop.lat, stop.lon);
+        _across = acrossStop(ix, stop.name, stop.lat, stop.lon, stopId: id);
       });
-      final id = stop.stopId ?? stopIdAt(ix, stop.name, stop.lat, stop.lon);
       if (id != null) {
         final code = await Deps.of(context).api.publicStopCode(id);
         if (mounted && stop == s) setState(() => _code = code);
@@ -267,7 +267,7 @@ class _StopPanelState extends State<StopPanel> {
       builder: (context, _) {
         final fav = d.store.favNear(s.name, s.lat, s.lon);
         // The stop as trips.json has it (GTFS id, position): one O(1) lookup feeds both direction and «Λάθος θέση στάσης;».
-        final k = _ix == null ? null : stopIndexAt(_ix!, s.name, s.lat, s.lon);
+        final k = _ix == null ? null : stopIndexAt(_ix!, s.name, s.lat, s.lon, stopId: _stopId);
         final toward = k == null ? null : towardOf(_ix!, k);
         // The report's #stopfix line names no city: Athens only, as the web's stop ids are Athens's.
         final fix = k == null || d.store.city != City.athens || k >= _ix!.ids.length || _ix!.ids[k].isEmpty
@@ -331,8 +331,12 @@ class _StopPanelState extends State<StopPanel> {
                 alignment: Alignment.centerLeft,
                 child: InkWell(
                   borderRadius: BorderRadius.circular(6),
-                  onTap: () => mapSel.value =
-                      StopSel(StopRef(name: a.name, lat: a.lat, lon: a.lon, lines: linesAt(_ix!, a.name, a.lat, a.lon))),
+                  onTap: () => mapSel.value = StopSel(StopRef(
+                      name: a.name,
+                      lat: a.lat,
+                      lon: a.lon,
+                      lines: linesAt(_ix!, a.name, a.lat, a.lon, stopId: a.stopId),
+                      stopId: a.stopId)),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 6),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [

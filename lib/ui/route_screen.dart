@@ -438,13 +438,16 @@ MapSel? routeStepSel(List<RouteStep> steps, int k,
         focusExitAt: e?.at,
         fromTrip: true);
   }
-  StopSel stop(String name, Pt at) => StopSel(StopRef(name: name, lat: at.$1, lon: at.$2, lines: linesAt(ix, name, at.$1, at.$2)));
+  StopSel stop(String name, Pt at, [String? stopId]) => StopSel(StopRef(
+      name: name, lat: at.$1, lon: at.$2, lines: linesAt(ix, name, at.$1, at.$2, stopId: stopId), stopId: stopId));
   if (s.kind == StepKind.bus) {
     final at = s.fromAt ?? s.toAt;
-    return at == null ? null : stop(s.fromAt != null ? s.from : s.to, at);
+    return at == null ? null : stop(s.fromAt != null ? s.from : s.to, at, stopIdForStep(ix, s));
   }
   // A street walk: to the stop of the bus after it, else to where it ends (the trip's end, a place).
-  if (k + 1 < steps.length && steps[k + 1].kind == StepKind.bus && s.toAt != null && s.to.isNotEmpty) return stop(s.to, s.toAt!);
+  if (k + 1 < steps.length && steps[k + 1].kind == StepKind.bus && s.toAt != null && s.to.isNotEmpty) {
+    return stop(s.to, s.toAt!, stopIdForStep(ix, steps[k + 1]));
+  }
   final target = walkTarget(s, to);
   if (s.to.isEmpty || s.toAt == null) return target == null ? null : PlaceSel(titleCase(s.to.isEmpty ? to.label : s.to), target);
   return stop(s.to, s.toAt!);
@@ -791,11 +794,12 @@ class _NextBusState extends State<_NextBus> {
   }
 
   (String, double, double) get _stop => (widget.step.from, widget.step.fromAt!.$1, widget.step.fromAt!.$2);
+  String? get _stopId => stopIdForStep(widget.ix, widget.step);
 
   Future<void> _load() async {
     final live = Deps.of(context).live;
     try {
-      final got = await nextArrivalsAt(live, widget.step.line!, widget.step.variant!, _stop);
+      final got = await nextArrivalsAt(live, widget.step.line!, widget.step.variant!, _stop, stopId: _stopId);
       if (mounted) {
         setState(() {
           _arrivals = got;
@@ -852,7 +856,12 @@ class _NextBusState extends State<_NextBus> {
               label: Text(context.l10n.routeLeaveInTime),
               onPressed: () => showAlertSheet(
                 context,
-                stop: StopRef(name: name, lat: lat, lon: lon, lines: linesAt(widget.ix, name, lat, lon)),
+                stop: StopRef(
+                    name: name,
+                    lat: lat,
+                    lon: lon,
+                    lines: linesAt(widget.ix, name, lat, lon, stopId: _stopId),
+                    stopId: _stopId),
                 arrival: next.a,
                 leave: true,
               ),

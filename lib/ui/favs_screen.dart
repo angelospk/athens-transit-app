@@ -229,6 +229,7 @@ class _FavCard extends StatefulWidget {
 
 class _FavCardState extends State<_FavCard> {
   List<String> _all = []; // every line at the stop
+  String? _id; // the platform's stop id from the trip index, when found
   Timer? _timer;
 
   FavStop get fav => widget.fav;
@@ -253,15 +254,27 @@ class _FavCardState extends State<_FavCard> {
     final d = Deps.of(context);
     try {
       final ix = await d.api.trips();
-      if (_toward == null && mounted) setState(() => _toward = towardAt(ix, fav.name, fav.lat, fav.lon));
-      if (_all.isEmpty) _all = linesAt(ix, fav.name, fav.lat, fav.lon);
+      final id = stopIdAt(ix, fav.name, fav.lat, fav.lon);
+      if (!mounted) return;
+      if (_id != id) setState(() => _id = id);
+      if (_toward == null) {
+        final w = towardAt(ix, fav.name, fav.lat, fav.lon, stopId: id);
+        if (mounted) setState(() => _toward = w);
+      }
+      if (_all.isEmpty) _all = linesAt(ix, fav.name, fav.lat, fav.lon, stopId: id);
     } catch (_) {/* offline: only the saved lines */}
   }
 
   Future<void> _open() async {
     final d = Deps.of(context);
-    final all = _all.isNotEmpty ? _all : linesAt(await d.api.trips(), fav.name, fav.lat, fav.lon);
-    showOnMap(StopSel(StopRef(name: fav.name, lat: fav.lat, lon: fav.lon, lines: all.isEmpty ? fav.lines : all)));
+    var all = _all;
+    var id = _id;
+    if (all.isEmpty) {
+      final ix = await d.api.trips();
+      id ??= stopIdAt(ix, fav.name, fav.lat, fav.lon);
+      all = linesAt(ix, fav.name, fav.lat, fav.lon, stopId: id);
+    }
+    showOnMap(StopSel(StopRef(name: fav.name, lat: fav.lat, lon: fav.lon, lines: all.isEmpty ? fav.lines : all, stopId: id)));
   }
 
   @override
@@ -303,8 +316,8 @@ class _FavCardState extends State<_FavCard> {
           ]),
         ),
         StopArrivalSummary(
-          key: ValueKey('${fav.key}|${fav.lines.join(',')}'),
-          name: fav.name, lat: fav.lat, lon: fav.lon, lines: fav.lines,
+          key: ValueKey('${fav.key}|${fav.lines.join(',')}|${_id ?? ''}'),
+          name: fav.name, lat: fav.lat, lon: fav.lon, lines: fav.lines, stopId: _id,
         ),
         if (_all.length > fav.lines.length)
           Align(

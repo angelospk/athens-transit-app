@@ -13,6 +13,8 @@ class NearbyStop {
   final double? bearingDeg;
   /// Where the buses from this stop go: up to two terminus names (as OASA writes them), most lines first.
   final List<String> towards;
+  /// The GTFS id of this physical stop when the group is one stop, else null.
+  final String? stopId;
   const NearbyStop({
     required this.name,
     required this.lat,
@@ -22,6 +24,7 @@ class NearbyStop {
     required this.lines,
     this.bearingDeg,
     this.towards = const [],
+    this.stopId,
   });
 }
 
@@ -158,6 +161,7 @@ List<NearbyStop> nearbyStops(TripIndex ix, Pt p, {double radiusM = 600, int max 
         lines: sortLines({for (final k in g.members) ...perStop[k]}),
         bearingDeg: bearingOrNull(p, (ix.s[g.seed].$2, ix.s[g.seed].$3), g.dist),
         towards: _towardsOf(ix, g.members),
+        stopId: g.members.length == 1 ? stopIdForIndex(ix, g.members.single) : null,
       ),
   ];
 }
@@ -380,12 +384,13 @@ String _noZeros(String s) => s.replaceFirst(_noZerosRe, '');
 // Cached per-TripIndex reverse structures: exact-name lookup, folded stop names, adjacency and directional passes.
 class _StopMeta {
   final Map<String, List<int>> byName;
+  final Map<String, List<int>> byId;
   final List<String> folded;
   final Map<int, Set<int>> adj;
   final Map<int, List<(String, int, int)>> passes;
   List<Map<String, _End>>? ends; // built on first use (stopDirections)
   late final List<List<String>> words = [for (final f in folded) _words(f)]; // built on first use (stopHits)
-  _StopMeta(this.byName, this.folded, this.adj, this.passes);
+  _StopMeta(this.byName, this.byId, this.folded, this.adj, this.passes);
 }
 
 final _stopMetaCache = Expando<_StopMeta>();
@@ -393,11 +398,13 @@ _StopMeta _metaOf(TripIndex ix) {
   var meta = _stopMetaCache[ix];
   if (meta != null) return meta;
   final byName = <String, List<int>>{};
+  final byId = <String, List<int>>{};
   final folded = List<String>.filled(ix.s.length, '');
   for (var i = 0; i < ix.s.length; i++) {
     final name = ix.s[i].$1;
     (byName[name] ??= []).add(i);
     folded[i] = fold(name);
+    if (i < ix.ids.length && ix.ids[i].isNotEmpty) (byId[ix.ids[i]] ??= []).add(i);
   }
   final adj = <int, Set<int>>{};
   final passes = <int, List<(String, int, int)>>{};
@@ -420,12 +427,17 @@ _StopMeta _metaOf(TripIndex ix) {
       }
     }
   }
-  return _stopMetaCache[ix] = _StopMeta(byName, folded, adj, passes);
+  return _stopMetaCache[ix] = _StopMeta(byName, byId, folded, adj, passes);
 }
 
-/// The lines of the nearest physical stop, as on its search-result row.
-List<String> linesAt(TripIndex ix, String name, double lat, double lon) {
-  final k = stopIndexAt(ix, name, lat, lon);
+/// The GTFS id of stop [k], or null when the index has none.
+String? stopIdForIndex(TripIndex ix, int k) =>
+    k >= 0 && k < ix.s.length && k < ix.ids.length && ix.ids[k].isNotEmpty ? ix.ids[k] : null;
+
+/// The lines of the nearest physical stop, as on its search-result row. With an explicit [stopId],
+/// only that platform (never a same-name neighbour).
+List<String> linesAt(TripIndex ix, String name, double lat, double lon, {String? stopId}) {
+  final k = stopIndexAt(ix, name, lat, lon, stopId: stopId);
   return k == null ? const [] : linesOfStop(ix, k);
 }
 
@@ -445,11 +457,12 @@ Map<String, List<double>> _headingsAt(TripIndex ix, int k) {
 /// The stop across the road from the card of [name] at (lat, lon), when OASA gives it another name (a loop
 /// line's «1η/2η ΚΟΜΒΟΣ»): another name within 100 m, not the next stop on any variant, where a line of both
 /// runs the other way. As on the web (twins, v0.2.6). m is the distance, in metres.
-({String name, double lat, double lon, int m})? acrossStop(TripIndex ix, String name, double lat, double lon) {
+({String name, double lat, double lon, int m, String? stopId})? acrossStop(TripIndex ix, String name, double lat, double lon, {String? stopId}) {
   final meta = _metaOf(ix);
   final key = fold(name);
   final members = <int>[];
-  for (final k in meta.byName[name] ?? const <int>[]) {
+  final candidates = stopId != null ? (meta.byId[stopId] ?? const <int>[]) : (meta.byName[name] ?? const <int>[]);
+  for (final k in candidates) {
     final s = ix.s[k];
     if (distM((s.$2, s.$3), (lat, lon)) <= 200) members.add(k);
   }
@@ -505,7 +518,7 @@ Map<String, List<double>> _headingsAt(TripIndex ix, int k) {
   }
   if (bestJ < 0) return null;
   final s = ix.s[bestJ];
-  return (name: s.$1, lat: s.$2, lon: s.$3, m: bestM.round());
+  return (name: s.$1, lat: s.$2, lon: s.$3, m: bestM.round(), stopId: stopIdForIndex(ix, bestJ));
 }
 
 
@@ -544,7 +557,21 @@ Toward? towardOf(TripIndex ix, int k) {
 }
 
 /// The stop named [name] nearest to the point, within 40 m (one side of the road): its index, or null.
-int? stopIndexAt(TripIndex ix, String name, double lat, double lon) {
+/// With an explicit [stopId], that platform alone, or null when the index has no such stop id.
+int? stopIndexAt(TripIndex ix, String name, double lat, double lon, {String? stopId}) {
+  if (stopId != null) {
+    final hits = _metaOf(ix).byId[stopId] ?? const <int>[];
+    if (hits.isEmpty) return null;
+    if (hits.length == 1) return hits.first;
+    int? best;
+    var bestM = double.infinity;
+    for (final i in hits) {
+      final s = ix.s[i];
+      final m = distM((s.$2, s.$3), (lat, lon));
+      if (m < bestM) (best, bestM) = (i, m);
+    }
+    return best;
+  }
   int? best;
   var bestM = 40.0;
   for (final i in _metaOf(ix).byName[name] ?? const <int>[]) {
@@ -556,15 +583,17 @@ int? stopIndexAt(TripIndex ix, String name, double lat, double lon) {
 }
 
 /// The direction of the stop at the point (see [stopIndexAt]).
-Toward? towardAt(TripIndex ix, String name, double lat, double lon) {
-  final k = stopIndexAt(ix, name, lat, lon);
+Toward? towardAt(TripIndex ix, String name, double lat, double lon, {String? stopId}) {
+  final k = stopIndexAt(ix, name, lat, lon, stopId: stopId);
   return k == null ? null : towardOf(ix, k);
 }
 
-/// The GTFS id of the stop at the point (see [stopIndexAt]), or null.
-String? stopIdAt(TripIndex ix, String name, double lat, double lon) {
+/// The GTFS id of the stop at the point (see [stopIndexAt]), or null. An explicit [stopId] is checked
+/// against the index; an unknown one returns null instead of falling back to a same-name stop.
+String? stopIdAt(TripIndex ix, String name, double lat, double lon, {String? stopId}) {
+  if (stopId != null) return (_metaOf(ix).byId[stopId] ?? const <int>[]).isEmpty ? null : stopId;
   final k = stopIndexAt(ix, name, lat, lon);
-  return k == null || k >= ix.ids.length || ix.ids[k].isEmpty ? null : ix.ids[k];
+  return stopIdForIndex(ix, k ?? -1);
 }
 
 String towardText(Toward t) => t.names.isEmpty ? '' : l10n.coreToward(t.names.join(' · '));

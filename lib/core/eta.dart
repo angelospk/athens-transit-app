@@ -1,11 +1,19 @@
 import 'geo.dart';
 import 'models.dart';
+import 'motion.dart' show ShapeRoute, alongS, cumulative;
 import 'nearby.dart' show fold;
 
 const maxFixAgeS = 120; // an older position says nothing about where the bus is now
 const _fallbackSpeed = 4.2; // m/s
 const _stepM = 200.0;
 const _passedM = 30.0;
+
+final _shapeRoutes = Expando<Map<String, ShapeRoute>>();
+
+ShapeRoute _shapeRoute(LineStatic st, String vid, Variant variant) {
+  final cache = _shapeRoutes[st] ??= {};
+  return cache[vid] ??= ShapeRoute(shape: variant.shape, cum: cumulative(variant.shape), lengthM: variant.lengthM, stopS: st.offsetsFor(vid));
+}
 
 /// Stops left to the boarding stop stops[i], itself included (1 = the bus's next stop is yours), or
 /// null: passed, unknown next stop, or an old fix. A next stop the variant passes twice (loops) says
@@ -23,6 +31,11 @@ double? vehicleAlongM(LineStatic st, Vehicle v) {
   final vid = v.variant;
   final variant = vid == null ? null : st.variants[vid];
   if (vid == null || variant == null) return null;
+  final along = v.alongM;
+  if (along != null) {
+    final s = alongS(_shapeRoute(st, vid, variant), along, (v.lat, v.lon));
+    if (s != null) return s;
+  }
   final offs = st.offsetsFor(vid);
   final cands = projectCandidates(variant.shape, (v.lat, v.lon));
   if (cands.isEmpty) return null;
@@ -62,6 +75,11 @@ bool pastByPosition(LineStatic st, Vehicle v, int stopIndex) {
   if (vid == null || variant == null) return false;
   final offs = st.offsetsFor(vid);
   if (stopIndex < 0 || stopIndex >= offs.length) return false;
+  final along = v.alongM;
+  if (along != null) {
+    final s = alongS(_shapeRoute(st, vid, variant), along, (v.lat, v.lon));
+    if (s != null) return s - offs[stopIndex] > _passedM;
+  }
   final cands = projectCandidates(variant.shape, (v.lat, v.lon));
   return cands.isNotEmpty && cands.every((c) => c.s - offs[stopIndex] > _passedM);
 }
@@ -127,8 +145,17 @@ List<Arrival> arrivalsAt(String stopId, Map<String, LineStatic> statics, Map<Str
       if (vid == null || variant == null) continue;
       final stops = variant.stops;
       final nextK = v.nextStopId == null ? 0 : stops.indexOf(v.nextStopId!);
-      final i = stops.indexOf(stopId, nextK < 0 ? 0 : nextK);
+      var i = stops.indexOf(stopId, nextK < 0 ? 0 : nextK);
       if (i < 0) continue;
+      final hits = [for (var k = i; k < stops.length; k++) if (stops[k] == stopId) k];
+      if (hits.length > 1) {
+        // A loop can list a stop twice: take the occurrence the bus is heading to.
+        final s = vehicleAlongM(st, v);
+        final offs = st.offsetsFor(vid);
+        if (s != null && hits.every((k) => k < offs.length)) {
+          i = hits.firstWhere((k) => offs[k] >= s - _passedM, orElse: () => hits.last);
+        }
+      }
       final eta = etaSeconds(st, v, i, nowS);
       if (eta == null) continue;
       out.add(Arrival(

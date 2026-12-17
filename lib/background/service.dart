@@ -91,13 +91,13 @@ typedef HomeLeave = ({String trip, int at});
 
 // What a tapped notification opens: the bus on its way to the rule's stop.
 // The bus's place and variant then: the map centres on it even outside the tiles it has loaded.
-typedef OpenBus = ({String line, String vehicleId, String stop, double lat, double lon, double? busLat, double? busLon, String? variant, String city});
+typedef OpenBus = ({String line, String vehicleId, String stop, double lat, double lon, double? busLat, double? busLon, String? variant, String city, String? stopId});
 
 String _openPayload(Rule r, String vehicleId, StopInfo? at, LineLive? live) {
   final v = live?.vehicles.where((x) => x.id == vehicleId).firstOrNull;
   return jsonEncode({
     'line': r.line, 'vehicle': vehicleId, 'stop': r.stopName, 'lat': at?.lat ?? 0, 'lon': at?.lon ?? 0,
-    'busLat': v?.lat, 'busLon': v?.lon, 'variant': v?.variant ?? r.variant, 'city': r.city,
+    'busLat': v?.lat, 'busLon': v?.lon, 'variant': v?.variant ?? r.variant, 'city': r.city, 'stopId': r.stopId,
   });
 }
 
@@ -115,6 +115,7 @@ OpenBus? parseOpen(String? payload) {
       busLon: (j['busLon'] as num?)?.toDouble(),
       variant: j['variant'] as String?,
       city: j['city'] as String? ?? 'athens',
+      stopId: j['stopId'] as String?,
     );
   } catch (_) {
     return null;

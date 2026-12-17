@@ -152,12 +152,12 @@ Future<void> openBus(AppStore store, OpenBus o) async {
   final api = apiOf(city);
   var lines = [o.line];
   try {
-    final all = linesAt(await api.trips(), o.stop, o.lat, o.lon);
+    final all = linesAt(await api.trips(), o.stop, o.lat, o.lon, stopId: o.stopId);
     if (all.isNotEmpty) lines = all;
   } catch (_) {/* the stop opens with the alert's line only */}
   if (tap != _alertTap || store.city != city) return;
   final at = o.busLat == null || o.busLon == null ? null : (o.busLat!, o.busLon!);
-  showOnMap(BusSel(o.line, o.vehicleId, at: at, variant: o.variant, stop: StopRef(name: o.stop, lat: o.lat, lon: o.lon, lines: lines)));
+  showOnMap(BusSel(o.line, o.vehicleId, at: at, variant: o.variant, stop: StopRef(name: o.stop, lat: o.lat, lon: o.lon, lines: lines, stopId: o.stopId)));
 }
 
 /// A tapped live card that knew no bus yet (`rule:<id>`): a ride's bus on the map, else the alert's stop (back opens
@@ -176,15 +176,15 @@ Future<void> openRule(AppStore store, Rule r) async {
   if (tap != _alertTap || store.city != city) return;
   if (at == null) return showOnMap(LineSel(r.line));
   if (r.vehicle case final v?) {
-    return openBus(store, (line: r.line, vehicleId: v, stop: r.stopName, lat: at.lat, lon: at.lon, busLat: null, busLon: null, variant: r.variant, city: r.city));
+    return openBus(store, (line: r.line, vehicleId: v, stop: r.stopName, lat: at.lat, lon: at.lon, busLat: null, busLon: null, variant: r.variant, city: r.city, stopId: r.stopId));
   }
   var lines = [r.line];
   try {
-    final all = linesAt(await apiOf(city).trips(), r.stopName, at.lat, at.lon);
+    final all = linesAt(await apiOf(city).trips(), r.stopName, at.lat, at.lon, stopId: r.stopId);
     if (all.isNotEmpty) lines = all;
   } catch (_) {/* the stop opens with the alert's line only */}
   if (tap != _alertTap || store.city != city) return;
-  showOnMap(StopSel(StopRef(name: r.stopName, lat: at.lat, lon: at.lon, lines: lines)));
+  showOnMap(StopSel(StopRef(name: r.stopName, lat: at.lat, lon: at.lon, lines: lines, stopId: r.stopId)));
 }
 
 /// #65: a staseis.gr link opens what the web page shows: its city, and the stop or line on the map. A link the
@@ -295,7 +295,7 @@ Future<MapSel?> deepLinkSel(Api api, DeepLink link) async {
         final k = ix.ids.indexOf(id);
         if (k < 0 || k >= ix.s.length) return null;
         final s = ix.s[k];
-        return StopSel(StopRef(name: s.$1, lat: s.$2, lon: s.$3, lines: linesAt(ix, s.$1, s.$2, s.$3)));
+        return StopSel(StopRef(name: s.$1, lat: s.$2, lon: s.$3, lines: linesAt(ix, s.$1, s.$2, s.$3, stopId: id), stopId: id));
       }
       if (ns == 'stasy' && city.rail) {
         // The web's STASY id: the station's folded name and its mode (web legacy.ts stationCard).
