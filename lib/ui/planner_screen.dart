@@ -1078,6 +1078,8 @@ class _PlacePickerState extends State<_PlacePicker> {
   // The gazetteer's places and Tachyon's, without a place the network's own rows already have nearby by name
   // (< 400 m: the suburban station Κορωπί and the town 2.5 km away stay two distinct destinations).
   List<api.Place> _merged(String q) {
+    final addresses = _api?.numberedPlaces(q);
+    if (addresses != null) return addresses.take(5).toList();
     bool fresh(api.Place p) {
       if (!Deps.of(context).api.city.containsPlace((p.lat, p.lon))) return false;
       final name = fold(p.name);
@@ -1216,7 +1218,9 @@ class _PlacePickerState extends State<_PlacePicker> {
                     ListTile(
                       leading: const Icon(Icons.place_outlined),
                       title: PlaceTitle(p.name, query: _c.text),
-                      subtitle: p.detail.isEmpty ? null : Text(p.detail, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      subtitle: _api!.checkAddress(_c.text, p)
+                          ? Text([context.l10n.addressCheck, if (p.detail.isNotEmpty) p.detail].join('\n'))
+                          : p.detail.isEmpty ? null : Text(p.detail, maxLines: 1, overflow: TextOverflow.ellipsis),
                       // The name into the field, to go on typing from it (a street, then its number).
                       trailing: IconButton(
                         tooltip: context.l10n.searchComplete,
@@ -1226,7 +1230,24 @@ class _PlacePickerState extends State<_PlacePicker> {
                           _search(p.name);
                         },
                       ),
-                      onTap: () => Navigator.pop(context, (label: p.name, pts: [(p.lat, p.lon)])),
+                      onTap: () async {
+                        if (_api!.checkAddress(_c.text, p)) {
+                          final tx = context.l10n;
+                          final use = await showDialog<bool>(
+                            context: context,
+                            builder: (ctx) => AlertDialog(
+                              title: Text(p.name),
+                              content: Text([tx.addressCheck, if (p.detail.isNotEmpty) p.detail].join('\n')),
+                              actions: [
+                                TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tx.commonCancel)),
+                                TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tx.commonOk)),
+                              ],
+                            ),
+                          );
+                          if (!context.mounted || use != true) return;
+                        }
+                        Navigator.pop(context, (label: p.name, pts: [(p.lat, p.lon)]));
+                      },
                     ),
                   if (_offline)
                     Padding(

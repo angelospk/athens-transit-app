@@ -230,7 +230,7 @@ Future<bool> openSharedPlace(AppStore store, String raw, {String? subject, Api F
     final q = p.query ?? p.name;
     if (q != null) {
       try {
-        final found = (await api(store.city).places(q)).firstOrNull;
+        final found = await api(store.city).sharedDestination(q);
         if (gen != _shareGen) return false;
         if (found != null) {
           at = (found.lat, found.lon);

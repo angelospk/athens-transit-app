@@ -243,6 +243,115 @@ void main() {
       ]);
     });
 
+    test('numbered address: use the structured point, not the street, another number or a different city', () async {
+      final api = Api(
+        city: City.thessaloniki,
+        cache: DiskCache(dir: Directory.systemTemp.createTempSync()),
+        client: MockClient((r) async => http.Response.bytes(utf8.encode(jsonEncode({
+          'features': [
+            for (final (number, lon) in [('10', 22.95), ('10Α', 22.96), ('10Α', 23.73)])
+              {
+                'properties': {'street': 'Τσιμισκή', 'housenumber': number, 'city': 'Θεσσαλονίκη'},
+                'geometry': {'coordinates': [lon, 40.63]},
+              },
+          ],
+        })), 200)),
+      );
+      const q = 'Τσιμισκη 10 Α, Θεσσαλονικη';
+      final p = (await api.places(q)).single;
+      expect((p.lat, p.lon), (40.63, 22.96));
+      expect(api.checkAddress(q, p), isFalse);
+      expect(api.checkAddress('Τσιμισκή 10', p), isTrue);
+      expect(await api.sharedDestination(q), p);
+      expect(await api.sharedDestination('Τσιμισκή 10-12'), isNull);
+      expect(await api.sharedDestination('Τσιμισκή 10, Αθήνα'), isNull);
+      expect(await api.sharedDestination('Εγνατία 10'), isNull);
+    });
+
+    test('Greeklish street, locality and Latin suffix match the Greek structured address', () async {
+      final api = _api(MockClient((_) async => http.Response.bytes(utf8.encode(jsonEncode({
+        'features': [
+          for (final (number, lon) in [('15', 23.726), ('15Α', 23.727)])
+            {
+              'properties': {'type': 'house', 'street': 'Ερμού', 'housenumber': number, 'city': 'Αθήνα'},
+              'geometry': {'coordinates': [lon, 37.977]},
+            },
+        ],
+      })), 200)));
+      for (final (q, expected) in [
+        ('Ermou 15', (37.977, 23.726)),
+        ('Ermou 15, Athina', (37.977, 23.726)),
+        ('Ερμού 15', (37.977, 23.726)),
+        ('Ermou 15A', (37.977, 23.727)),
+        ('Ερμού 15Α', (37.977, 23.727)),
+      ]) {
+        final p = (await api.places(q)).single;
+        expect((p.lat, p.lon), expected, reason: q);
+        expect(api.checkAddress(q, p), isFalse, reason: q);
+        expect(await api.sharedDestination(q), p, reason: q);
+      }
+    });
+
+    test('conflicting points with identical labels need a choice before a share can open', () async {
+      final api = _api(MockClient((_) async => http.Response.bytes(utf8.encode(jsonEncode({
+        'features': [
+          for (final lon in [23.74, 23.746])
+            {
+              'properties': {'street': 'Ριζάρη', 'housenumber': '2', 'city': 'Αθήνα'},
+              'geometry': {'coordinates': [lon, 37.98]},
+            },
+        ],
+      })), 200)));
+      expect(await api.sharedDestination('Ριζάρη 2'), isNull);
+      expect(api.numberedPlaces('Ριζάρη 2'), hasLength(2));
+    });
+
+    test('never trust interpolated, name-only or ambiguous address formats; no GPS in address requests', () async {
+      final api = _api(MockClient((r) async {
+        expect(r.url.queryParameters['lat'], '${City.athens.centre.$1}');
+        expect(r.url.queryParameters['lon'], '${City.athens.centre.$2}');
+        return http.Response.bytes(utf8.encode(jsonEncode({
+          'features': [
+            for (final fields in [
+              {'street': 'Ερμού', 'housenumber': '15', 'interpolated': true},
+              {'street': 'Ερμού', 'housenumber': '15', 'match': {'interpolated': true}},
+              {'street': 'Ερμού', 'housenumber': '15', 'osm_key': 'boundary'},
+              {'street': 'Ερμού', 'housenumber': '15', 'osm_value': 'bus_stop'},
+              {'type': 'street', 'street': 'Ερμού', 'housenumber': '15'},
+              {'name': 'Ερμού 15'},
+              {'street': 'Ερμού', 'housenumber': '150'},
+              {'street': 'Ερμού', 'housenumber': '15Α'},
+              {'street': 'Ερμού', 'housenumber': '15-17'},
+            ])
+              {
+                'properties': {'type': 'house', ...fields},
+                'geometry': {'coordinates': [23.74, 37.98]},
+              },
+          ],
+        })), 200);
+      }));
+      for (final q in ['ΕΡΜΟΥ 15', 'Ermou 15', 'Ερμού 15 Αθήνα', 'Ερμού 15, Αθήνα, Ελλάδα', 'Ερμού 9876']) {
+        final hits = await api.places(q);
+        expect(hits, isNotEmpty);
+        expect(hits.every((p) => api.checkAddress(q, p)), isTrue, reason: q);
+        expect(await api.sharedDestination(q), isNull, reason: q);
+      }
+      expect(await api.sharedDestination('Ερμού'), isNotNull);
+    });
+
+    test('an empty numbered reply can only fall back to a checked preview, never a shared destination', () async {
+      final queries = <String>[];
+      final api = _api(MockClient((r) async {
+        queries.add(r.url.queryParameters['q']!);
+        return _tachyon(queries.last == 'Ερμού' ? [('Ερμού', 37.98, 23.74)] : []);
+      }));
+      const q = 'Ερμού 9876';
+      final hit = (await api.places(q)).single;
+      expect(api.checkAddress(q, hit), isTrue);
+      expect(await api.sharedDestination(q), isNull);
+      expect(queries, [q, 'Ερμού']);
+    });
+
     test('a failed request is not kept', () async {
       var fail = true;
       final api = _api(
@@ -332,6 +441,19 @@ void main() {
         ),
       );
     }
+
+    testWidgets('no direct route button for a street when the user asked for a number', (t) async {
+      final api = _api(MockClient((r) async => r.url.host == 'geocode.haroldpoi.dev'
+          ? _tachyon([('Οδός Δοκιμής', 37.9790, 23.7570)])
+          : http.Response('{"lines": []}', 200)));
+      await pumpSearch(t, api);
+      await t.enterText(find.byType(TextField), 'Οδός Δοκιμής 11');
+      await t.pump(const Duration(milliseconds: 150));
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await t.pump();
+      expect(find.textContaining('Έλεγξε το σημείο'), findsOneWidget);
+      expect(find.byIcon(Icons.directions), findsNothing);
+    });
 
     testWidgets('switching Athens to Volos rejects a delayed Athens reply for the same query', (t) async {
       final athensReply = Completer<http.Response>();
@@ -530,6 +652,74 @@ void main() {
       expect(find.text('Χωρίς σύνδεση · Τοπικά αποτελέσματα'), findsOneWidget);
       expect(find.text('Αναζήτηση…'), findsNothing);
       expect(find.text('Αθήνα · Δεν βρέθηκε μέρος με αυτό το όνομα.'), findsOneWidget);
+    });
+
+    testWidgets('the planner picker asks before using an uncertain street number', (t) async {
+      final api = _api(
+        MockClient((r) async {
+          if (r.url.host == 'geocode.haroldpoi.dev') {
+            return http.Response.bytes(utf8.encode(jsonEncode({
+              'features': [
+                {
+                  'properties': {'type': 'house', 'street': 'Δοκιμής', 'housenumber': '13', 'city': 'Αθήνα'},
+                  'geometry': {'coordinates': [23.74, 37.98]},
+                },
+              ],
+            })), 200);
+          }
+          throw const SocketException('offline');
+        }),
+      );
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      await t.runAsync(loadPlacesIndex);
+      String? picked;
+      await t.pumpWidget(
+        Deps(
+          store: AppStore(prefs),
+          live: LiveHub(api),
+          api: api,
+          child: MaterialApp(
+            theme: buildTheme(Brightness.light),
+            home: Scaffold(
+              body: Builder(
+                builder: (c) => TextButton(
+                  onPressed: () async => picked = (await askPlace(c, 'Δουλειά'))?.label,
+                  child: const Text('ask'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.tap(find.text('ask'));
+      for (var i = 0; i < 50 && find.byType(TextField).evaluate().isEmpty; i++) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await t.pump(const Duration(milliseconds: 50));
+      }
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextField), 'Δοκιμής 11');
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 150));
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await t.pump();
+      expect(find.textContaining('Έλεγξε το σημείο'), findsOneWidget);
+      final row = find.ancestor(of: find.byIcon(Icons.place_outlined), matching: find.byType(ListTile));
+      await t.tap(row);
+      await t.pump();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.textContaining('Έλεγξε το σημείο'), findsWidgets);
+      await t.tap(find.text('Άκυρο'));
+      await t.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(TextField), findsOneWidget);
+      expect(picked, isNull);
+      await t.tap(row);
+      await t.pump();
+      await t.tap(find.text('Εντάξει'));
+      await t.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(picked, 'Δοκιμής 13');
     });
 
     testWidgets('the complete arrow puts the name in the field and searches it', (t) async {

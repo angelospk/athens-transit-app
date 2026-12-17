@@ -518,6 +518,12 @@ abstract class AppLocalizations {
   /// **'Από εδώ'**
   String get mapPlanFromPlace;
 
+  /// No description provided for @addressCheck.
+  ///
+  /// In el, this message translates to:
+  /// **'Έλεγξε το σημείο: η διεύθυνση δεν είναι βέβαιη.'**
+  String get addressCheck;
+
   /// Snack bar: a place shared from Google Maps or another map app could not be found (no coordinates, no network)
   ///
   /// In el, this message translates to:
