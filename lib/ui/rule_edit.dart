@@ -71,7 +71,7 @@ class _RuleEditScreenState extends State<RuleEditScreen> {
     try {
       final st = await Deps.of(context).api.lineStatic(r.line);
       final s = st.stops[r.stopId];
-      if (s != null && mounted && fav == null && line == r.line) setState(() => fav = FavStop(name: r.stopName, lat: s.lat, lon: s.lon));
+      if (s != null && mounted && fav == null && line == r.line) setState(() => fav = FavStop(name: r.stopName, lat: s.lat, lon: s.lon, stopId: r.stopId));
     } catch (_) {}
   }
 
@@ -97,7 +97,7 @@ class _RuleEditScreenState extends State<RuleEditScreen> {
     } catch (_) {
       return;
     }
-    final ids = stopIdsNear(st, f.name, f.lat, f.lon).toSet();
+    final ids = stopIdsNear(st, f.name, f.lat, f.lon, stopId: f.stopId).toSet();
     final out = <String, (int, String, String)>{};
     st.variants.forEach((id, v) {
       final i = v.stops.indexWhere(ids.contains);

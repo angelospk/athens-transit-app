@@ -76,16 +76,6 @@ class RouteStep {
 /// The steps whose train the live board cancelled (TripTick.cancelled).
 Set<int> cancelledSteps(List<RouteStep> steps) => {for (var i = 0; i < steps.length; i++) if (steps[i].cancelled) i};
 
-/// The GTFS stop id of a bus step's boarding stop (or its alighting stop with [alight]). Null when
-/// the index has no id for it.
-String? stopIdForStep(TripIndex ix, RouteStep s, {bool alight = false}) {
-  final seq = ix.l[s.line]?[s.variant];
-  final k = alight ? s.j : s.i;
-  if (seq == null || k == null || k < 0 || k >= seq.length) return null;
-  final stop = seq[k];
-  return stop >= 0 && stop < ix.ids.length && ix.ids[stop].isNotEmpty ? ix.ids[stop] : null;
-}
-
 /// A step's line as a rider reads it: [RouteStep.lineName], else a Προαστιακός corridor's name by its code
 /// («PIRAIR» → «Πειραιάς – Αεροδρόμιο»: a trip planned offline or saved before names), else [RouteStep.line]. Never
 /// for matching: [RouteStep.line] stays the id (a station's focus line, a bus's live data).
@@ -93,6 +83,22 @@ String stepLineName(RouteStep s) => s.lineName ?? suburbanCorridorName(s.line) ?
 
 /// A Προαστιακός ride, or a change to one.
 bool stepSuburban(RouteStep s) => s.suburban || suburbanCorridorName(s.line) != null;
+
+/// The city's GTFS id of a bus step's boarding ([board]) or get-off stop, or null when unknown.
+String? stopIdOfStep(TripIndex ix, RouteStep s, {bool board = true}) {
+  final plan = board ? s.fromStop : s.toStop;
+  if (plan != null) {
+    final local = plan.substring(plan.indexOf(':') + 1);
+    if (ix.ids.contains(local)) return local;
+  }
+  final seq = s.line == null || s.variant == null ? null : ix.l[s.line!]?[s.variant!];
+  final at = board ? s.i : s.j;
+  if (seq != null && at != null && at >= 0 && at < seq.length) {
+    final k = seq[at];
+    if (k >= 0 && k < ix.ids.length && ix.ids[k].isNotEmpty) return ix.ids[k];
+  }
+  return null;
+}
 
 /// The bus a step's live box follows, of [xs] (soonest first, eta in s from now): with no plan time the first
 /// there is time to reach ([reachS]); with one ([plannedInS], s from now) the reachable bus nearest to it, at most

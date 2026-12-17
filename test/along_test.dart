@@ -1,6 +1,7 @@
 // Contract rev 20: a vehicle with along_m moves along its variant's static shape, past the end of
 // its path, from the server's place on the shape (no projection of the fix on loops).
 
+import 'package:athens_transit/core/eta.dart';
 import 'package:athens_transit/core/geo.dart';
 import 'package:athens_transit/core/models.dart';
 import 'package:athens_transit/core/motion.dart';
@@ -133,6 +134,72 @@ void main() {
         p = mv.step('v', i / 10);
       }
       expect(p!.$2, lessThan(atM(300).$2)); // heading west, back to the start
+    });
+  });
+
+  group('arrivals use along_m', () {
+    const now = 1000;
+    LineLive live(Vehicle v) => LineLive(line: 'L', updatedAt: now, nextUpdateAt: now + 30, vehicles: [v]);
+    Vehicle bus({required double fixM, int? alongM, String? next}) => Vehicle(
+          id: 'b',
+          lat: atM(fixM).$1,
+          lon: atM(fixM).$2,
+          positionAt: now,
+          variant: 'v',
+          alongM: alongM,
+          nextStopId: next,
+        );
+
+    test('excludes an out-and-back return pass already past the platform', () {
+      final back = [atM(0), atM(1000), atM(0)];
+      final st = LineStatic(id: 'L', variants: {
+        'v': Variant(headsign: 'A - B', direction: 0, shape: back, stops: const ['S', 'T']),
+      }, stops: {
+        'S': StopInfo(name: 'S', lat: atM(300).$1, lon: atM(300).$2),
+        'T': StopInfo(name: 'T', lat: atM(1000).$1, lon: atM(1000).$2),
+      });
+      // On the way out, before S: arrives at S.
+      final before = bus(fixM: 200, alongM: 200);
+      expect(arrivalsAt('S', {'L': st}, {'L': live(before)}, now).single.stopIndex, 0);
+      // On the way back at the same point (along_m 1700), past S by 1.4 km: not arriving at S.
+      final returning = bus(fixM: 300, alongM: 1700);
+      expect(arrivalsAt('S', {'L': st}, {'L': live(returning)}, now), isEmpty);
+    });
+
+    test('invalid along_m falls back to GPS projection', () {
+      final st = LineStatic(id: 'L', variants: {
+        'v': Variant(headsign: 'A - B', direction: 0, shape: long, stops: const ['S', 'T']),
+      }, stops: {
+        'S': StopInfo(name: 'S', lat: atM(2000).$1, lon: atM(2000).$2),
+        'T': StopInfo(name: 'T', lat: atM(6000).$1, lon: atM(6000).$2),
+      });
+      // The fix is 4 km from along_m 1000: invalid, so project the fix at 5000 m.
+      final v = bus(fixM: 5000, alongM: 1000);
+      expect(vehicleAlongM(st, v), closeTo(5000, 1));
+      expect(arrivalsAt('S', {'L': st}, {'L': live(v)}, now), isEmpty); // past S
+      expect(arrivalsAt('T', {'L': st}, {'L': live(v)}, now).single.vehicleId, 'b');
+    });
+
+    test('a repeated loop stop picks the upcoming occurrence from along_m', () {
+      final loop = [atM(0), atM(1000), atM(0)];
+      final st = LineStatic(id: 'L', variants: {
+        'v': Variant(headsign: 'A - B', direction: 0, shape: loop, stops: const ['A', 'B', 'A']),
+      }, stops: {
+        'A': StopInfo(name: 'A', lat: atM(300).$1, lon: atM(300).$2),
+        'B': StopInfo(name: 'B', lat: atM(1000).$1, lon: atM(1000).$2),
+      });
+      // Before the first A (outward): occurrence 0.
+      final before = bus(fixM: 200, alongM: 200);
+      expect(arrivalsAt('A', {'L': st}, {'L': live(before)}, now).single.stopIndex, 0);
+      // Between the two A passes, heading back: occurrence 2 (the return pass).
+      for (final next in [null, 'A', 'B']) {
+        final v = bus(fixM: 400, alongM: 1600, next: next);
+        final a = arrivalsAt('A', {'L': st}, {'L': live(v)}, now);
+        expect(a.single.stopIndex, 2, reason: 'next_stop_id=$next');
+        expect(a.single.etaS, greaterThan(0));
+      }
+      // Past the second A: no upcoming occurrence, so no arrival.
+      expect(arrivalsAt('A', {'L': st}, {'L': live(bus(fixM: 200, alongM: 1800, next: 'A'))}, now), isEmpty);
     });
   });
 }

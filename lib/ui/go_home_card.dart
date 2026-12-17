@@ -100,10 +100,10 @@ class _NextFav extends StatelessWidget {
   Widget _card(BuildContext context, Deps d) {
     final tx = context.l10n;
     final fav = d.store.favsByTime(DateTime.now().toUtc()).where((f) => f.lines.isNotEmpty).first;
-    final id = ix == null ? null : stopIdAt(ix!, fav.name, fav.lat, fav.lon);
+    final id = fav.stopId ?? (ix == null ? null : stopIdAt(ix!, fav.name, fav.lat, fav.lon));
     final a = d.live.arrivalsNear(fav.name, fav.lat, fav.lon, only: fav.lines, stopId: id).firstOrNull;
     return SmartShell(
-      onTap: () => mapSel.value = StopSel(StopRef(name: fav.name, lat: fav.lat, lon: fav.lon, lines: fav.lines, stopId: id)),
+      onTap: () => mapSel.value = StopSel(StopRef(name: fav.name, lat: fav.lat, lon: fav.lon, lines: fav.lines, stopId: fav.stopId)),
       kicker: tx.goHomeKickerFrom(greekCaps(fav.name)),
       title: a == null ? tx.goHomeNoneComing(fav.lines.join(', ')) : tx.goHomeNext(a.line, towards(a)),
       minutes: a == null ? null : '${d.live.isOffline ? '~' : ''}${mins(a.etaS)}',

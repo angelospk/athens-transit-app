@@ -105,9 +105,11 @@ void main() {
           'lat': 40.6,
           'lon': 22.9,
           'city': 'thessaloniki',
+          'stopId': 'stop-1',
         }),
       )!;
       expect(o.city, 'thessaloniki');
+      expect(o.stopId, 'stop-1');
       final old = parseOpen(
         jsonEncode({
           'line': '040',
@@ -118,6 +120,7 @@ void main() {
         }),
       )!;
       expect(old.city, 'athens');
+      expect(old.stopId, isNull);
     },
   );
 

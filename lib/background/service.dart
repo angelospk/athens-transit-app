@@ -713,7 +713,7 @@ Future<void> nudgeFired() async {
     final line = home.lines.first;
     final st = await api.lineStatic(line);
     final sched = await api.lineSchedule(line);
-    final h = sched == null ? null : homeLast(sched, st, stopIdsNear(st, home.name, home.lat, home.lon));
+    final h = sched == null ? null : homeLast(sched, st, stopIdsNear(st, home.name, home.lat, home.lon, stopId: home.stopId));
     if (h != null) body = l10n.serviceNudgeLastRun(line, gtfsClock(h.t), titleCase(h.from));
   } catch (_) {/* the general text */}
   await _initNotes();

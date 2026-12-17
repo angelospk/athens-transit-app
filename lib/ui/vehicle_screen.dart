@@ -419,7 +419,7 @@ class _VehiclePanelState extends State<VehiclePanel> {
   // A stop of the bus's way opens in the sheet with every line that stops there.
   Future<void> _openStop(StopInfo info, String stopId) async {
     final from = widget.stop;
-    if (from != null && from.stopId == stopId) {
+    if (from != null && (from.stopId != null ? from.stopId == stopId : from.name == info.name)) {
       mapSel.value = StopSel(from);
       return;
     }
@@ -435,7 +435,7 @@ class _VehiclePanelState extends State<VehiclePanel> {
     final arr = arrivalsAt(stopId, {widget.line: s}, {widget.line: LineLive(line: widget.line, updatedAt: now, nextUpdateAt: now, vehicles: [v])}, now);
     if (arr.isEmpty) return;
     final from = widget.stop; // the stop the bus was opened from keeps its full line list
-    final same = from != null && from.stopId == stopId;
+    final same = from != null && stopIdsNear(s, from.name, from.lat, from.lon, stopId: from.stopId).contains(stopId);
     showAlertSheet(context, stop: same ? from : StopRef(name: info.name, lat: info.lat, lon: info.lon, lines: [widget.line], stopId: stopId), arrival: arr.first, leave: true);
   }
 }

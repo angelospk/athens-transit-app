@@ -148,12 +148,7 @@ class _StationPanelState extends State<StationPanel> {
               title: Text(titleCase(s.name)),
               subtitle: Text(context.l10n.mapStopDistLines(s.distM.round(), s.lines.take(8).join(', ')), maxLines: 1, overflow: TextOverflow.ellipsis),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () => mapSel.value = StopSel(StopRef(
-                  name: s.name,
-                  lat: s.lat,
-                  lon: s.lon,
-                  lines: linesAt(ix!, s.name, s.lat, s.lon, stopId: s.stopId),
-                  stopId: s.stopId)),
+              onTap: () => mapSel.value = StopSel(StopRef(name: s.name, lat: s.lat, lon: s.lon, lines: linesAt(ix!, s.name, s.lat, s.lon, stopId: s.stopId), stopId: s.stopId)),
             ),
         ],
       ],

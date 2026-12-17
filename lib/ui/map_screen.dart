@@ -1578,17 +1578,13 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       final i = int.tryParse(id.substring(1));
       if (i == null || i >= _ix!.s.length) return;
       final s = _ix!.s[i];
-      final stopId = stopIdForIndex(_ix!, i);
-      mapSel.value = StopSel(StopRef(name: s.$1, lat: s.$2, lon: s.$3, lines: linesAt(_ix!, s.$1, s.$2, s.$3, stopId: stopId), stopId: stopId));
+      final sid = i < _ix!.ids.length && _ix!.ids[i].isNotEmpty ? _ix!.ids[i] : null;
+      mapSel.value = StopSel(StopRef(name: s.$1, lat: s.$2, lon: s.$3, lines: linesAt(_ix!, s.$1, s.$2, s.$3, stopId: sid), stopId: sid));
     } else if (id.startsWith('rs|') && _routeSt?.stops[id.substring(3)] != null) {
-      final sid = id.substring(3);
-      final s = _routeSt!.stops[sid]!;
-      mapSel.value = StopSel(StopRef(
-          name: s.name,
-          lat: s.lat,
-          lon: s.lon,
-          lines: _ix == null ? [_routeSt!.id] : linesAt(_ix!, s.name, s.lat, s.lon, stopId: sid),
-          stopId: sid));
+      final s = _routeSt!.stops[id.substring(3)]!;
+      final raw = id.substring(3);
+      final sid = _ix != null && _ix!.ids.contains(raw) ? raw : null;
+      mapSel.value = StopSel(StopRef(name: s.name, lat: s.lat, lon: s.lon, lines: _ix == null ? [_routeSt!.id] : linesAt(_ix!, s.name, s.lat, s.lon, stopId: sid), stopId: sid));
     } else if (layer == 'route') {
       // The halo lies under the route, and the map gives a tap to the topmost layer: the route takes every tap on a
       // slow segment. As the web, the segment's speeds come first.
@@ -2202,14 +2198,7 @@ class _HomeSheetState extends State<_HomeSheet> {
           key: ValueKey('fav|${f.name}|${f.lat},${f.lon}'),
           i: i,
           child: _StopGroup(
-            place: NearPlace(
-                kind: NearKind.bus,
-                name: f.name,
-                lat: f.lat,
-                lon: f.lon,
-                distM: me == null ? -1 : distM(me!, (f.lat, f.lon)),
-                lines: f.lines,
-                stopId: ix == null ? null : stopIdAt(ix!, f.name, f.lat, f.lon)),
+            place: NearPlace(kind: NearKind.bus, name: f.name, lat: f.lat, lon: f.lon, distM: me == null ? -1 : distM(me!, (f.lat, f.lon)), lines: f.lines, stopId: f.stopId),
             ix: ix,
             mine: f.lines,
             others: false,
@@ -3042,7 +3031,7 @@ class _MyLines extends StatelessWidget {
     final d = Deps.of(context);
     final t = context.tones;
     final fav = d.store.favs.isEmpty ? null : d.store.favsByTime(DateTime.now().toUtc()).first;
-    final id = fav == null || ix == null ? null : stopIdAt(ix!, fav.name, fav.lat, fav.lon);
+    final id = fav == null ? null : fav.stopId ?? (ix == null ? null : stopIdAt(ix!, fav.name, fav.lat, fav.lon));
     final rows = <Widget>[];
     for (final l in d.store.myLines.where((l) => !d.store.hiddenLines.contains(l))) {
       final vs = d.live.lives[l]?.vehicles ?? const <Vehicle>[];

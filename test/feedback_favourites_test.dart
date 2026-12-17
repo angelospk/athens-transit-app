@@ -54,6 +54,31 @@ void main() {
     expect(stopIdsNear(st, stops[1].$1, stops[1].$2, stops[1].$3, stopId: 'absent'), isEmpty);
   });
 
+  test('an explicit stop id pins the platform and an unknown one gives nothing', () {
+    expect(linesAt(ix, stops[0].$1, stops[0].$2, stops[0].$3, stopId: '60617'), ['Α7']);
+    expect(linesAt(ix, stops[0].$1, stops[0].$2, stops[0].$3, stopId: 'absent'), isEmpty);
+    expect(stopIndexAt(ix, stops[0].$1, stops[0].$2, stops[0].$3, stopId: '60617'), 1);
+    expect(stopIndexAt(ix, stops[0].$1, stops[0].$2, stops[0].$3, stopId: 'absent'), isNull);
+    expect(stopIdAt(ix, stops[0].$1, stops[0].$2, stops[0].$3, stopId: '60617'), '60617');
+    expect(stopIdAt(ix, stops[0].$1, stops[0].$2, stops[0].$3, stopId: 'absent'), isNull);
+  });
+
+  test('a favourite keeps its stop id in JSON and copyWith', () {
+    const f = FavStop(name: 'ΙΠΠΟΚΡΑΤΟΥΣ', lat: 37.98932, lon: 23.74744, lines: ['Α7'], stopId: '60617');
+    final restored = FavStop.fromJson(f.toJson());
+    expect(restored.stopId, '60617');
+    expect(f.copyWith(lines: ['230']).stopId, '60617');
+  });
+
+  test('nearby groups carry a stop id only when they are one platform', () {
+    final one = nearbyStops(ix, (stops[0].$2, stops[0].$3), radiusM: 60).single;
+    expect(one.stopIndexes, [0]);
+    expect(one.stopId, '10179');
+    final merged = nearbyStops(ix, (stops[0].$2, stops[0].$3), radiusM: 600).single;
+    expect(merged.stopIndexes, hasLength(3));
+    expect(merged.stopId, isNull);
+  });
+
   test('live arrivals at one platform exclude the opposite direction', () {
     const now = 10000;
     final hub = LiveHub(Api(), clockMs: () => now * 1000);

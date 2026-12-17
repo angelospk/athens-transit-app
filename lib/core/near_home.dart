@@ -42,9 +42,9 @@ class NearPlace {
   final double lat, lon, distM;
   final List<String> lines;
   final String? railId;
+  final String? stopId; // a single-platform bus stop's GTFS id
   final double? bearingDeg; // from the user to the place, clockwise from north; null when unknown or at it
   final List<String> towards; // a bus stop: where its buses go (NearbyStop.towards); empty for a station
-  final String? stopId; // a bus stop: its GTFS id when it is one stop (NearbyStop.stopId)
 }
 
 /// metro.json's stations; entries of one name within 150 m, or with the same lines within 100 m (one

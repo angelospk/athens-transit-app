@@ -394,7 +394,7 @@ class _LinePanelState extends State<LinePanel> {
     final fromIds = f == null ? const <String>{} : stopIdsNear(s, f.name, f.lat, f.lon, stopId: f.stopId).toSet();
     final me = lineStopFor(s, dir, fromIds: fromIds, pos: _me);
     final meStop = me == null ? null : s.stops[me.id];
-    final markIds = me == null ? const <String>{} : {me.id};
+    final markIds = me == null || meStop == null ? const <String>{} : stopIdsNear(s, meStop.name, meStop.lat, meStop.lon, stopId: me.id).toSet();
     final mark = order.indexWhere(markIds.contains);
     final yours = me != null && fromIds.contains(me.id);
     final focus = mark >= 0 ? mark : (onRail.isEmpty ? null : at(onRail.first));
@@ -428,8 +428,8 @@ class _LinePanelState extends State<LinePanel> {
     arrivals.retainWhere((a) => seen.add(a.vehicleId));
     final ref = me == null || meStop == null
         ? null
-        : (f != null && yours && f.stopId == me.id
-            ? f
+        : (f != null && yours
+            ? StopRef(name: f.name, lat: f.lat, lon: f.lon, lines: f.lines, stopId: f.stopId ?? me.id)
             : StopRef(name: meStop.name, lat: meStop.lat, lon: meStop.lon, lines: [widget.line], stopId: me.id));
 
     Widget bus(int i) {
@@ -588,7 +588,7 @@ class _LinePanelState extends State<LinePanel> {
 
   // A stop on the line's rail: a dot, the name («· αφετηρία», «· τέρμα», «· η στάση σου»), the way in.
   // The rider's stop: a bigger ink ring in a highlighted box.
-  Widget _stopRow(Tones t, Color rail, StopInfo st, {String? stopId, bool first = false, bool last = false, String Function(String)? mark, Widget? trailing}) {
+  Widget _stopRow(Tones t, Color rail, StopInfo st, {required String stopId, bool first = false, bool last = false, String Function(String)? mark, Widget? trailing}) {
     final tx = context.l10n;
     final name = titleCase(st.name);
     final here = mark != null;

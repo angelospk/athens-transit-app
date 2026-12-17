@@ -30,7 +30,7 @@ class StopRef {
   final String name;
   final double lat, lon;
   final List<String> lines; // every line that stops here
-  final String? stopId; // the selected platform, when it came from the trip index
+  final String? stopId; // the platform's GTFS id, when known
 }
 
 class StopPanel extends StatefulWidget {
@@ -98,11 +98,11 @@ class _StopPanelState extends State<StopPanel> {
     try {
       final ix = await Deps.of(context).api.trips();
       if (!mounted || stop != s) return;
-      final id = stop.stopId ?? stopIdAt(ix, stop.name, stop.lat, stop.lon);
       setState(() {
         _ix = ix;
-        _across = acrossStop(ix, stop.name, stop.lat, stop.lon, stopId: id);
+        _across = acrossStop(ix, stop.name, stop.lat, stop.lon, stopId: stop.stopId);
       });
+      final id = stopIdAt(ix, stop.name, stop.lat, stop.lon, stopId: stop.stopId);
       if (id != null) {
         final code = await Deps.of(context).api.publicStopCode(id);
         if (mounted && stop == s) setState(() => _code = code);
@@ -331,12 +331,8 @@ class _StopPanelState extends State<StopPanel> {
                 alignment: Alignment.centerLeft,
                 child: InkWell(
                   borderRadius: BorderRadius.circular(6),
-                  onTap: () => mapSel.value = StopSel(StopRef(
-                      name: a.name,
-                      lat: a.lat,
-                      lon: a.lon,
-                      lines: linesAt(_ix!, a.name, a.lat, a.lon, stopId: a.stopId),
-                      stopId: a.stopId)),
+                  onTap: () => mapSel.value =
+                      StopSel(StopRef(name: a.name, lat: a.lat, lon: a.lon, lines: linesAt(_ix!, a.name, a.lat, a.lon, stopId: a.stopId), stopId: a.stopId)),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 6),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -483,7 +479,7 @@ class _StopPanelState extends State<StopPanel> {
     final d = Deps.of(context);
     final picked = await pickLines(context, s.lines, s.lines.where(d.store.myLines.contains).toSet());
     if (picked == null) return;
-    d.store.addFav(FavStop(name: s.name, lat: s.lat, lon: s.lon, lines: picked.toList()));
+    d.store.addFav(FavStop(name: s.name, lat: s.lat, lon: s.lon, lines: picked.toList(), stopId: _stopId));
   }
 }
 

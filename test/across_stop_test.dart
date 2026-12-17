@@ -17,7 +17,7 @@ const _s = [
   ('ΑΛΛΗ', 37.9004, 23.9051), // close to 1, on another line only
 ];
 
-TripIndex _ix({List<(String, double, double)> s = _s}) => TripIndex(v: 't', s: s, l: {
+TripIndex _ix({List<(String, double, double)> s = _s}) => TripIndex(v: 't', s: s, ids: [for (var i = 0; i < s.length; i++) 'id$i'], l: {
       'L': {'v': [0, 1, 4, 2, 3, 0]},
       'M': {'m': [5, 4]},
     });
@@ -51,5 +51,14 @@ void main() {
 
   test('a name the index does not know: none', () {
     expect(acrossStop(_ix(), 'ΚΑΜΙΑ', 37.9005, 23.905), isNull);
+  });
+
+  test('an explicit stop id anchors the chosen platform and is returned', () {
+    final a = acrossStop(_ix(), '1η ΚΟΜΒΟΣ', 37.9005, 23.905, stopId: 'id1')!;
+    expect(a.name, '2η ΚΟΜΒΟΣ');
+    expect(a.stopId, 'id3');
+    // The chosen id wins over the given name and point (ΑΛΛΗ has no stop across the road).
+    expect(acrossStop(_ix(), 'ΑΛΛΗ', 37.9004, 23.9051, stopId: 'id1')?.name, '2η ΚΟΜΒΟΣ');
+    expect(acrossStop(_ix(), 'ΑΛΛΗ', 37.9004, 23.9051, stopId: 'absent'), isNull);
   });
 }

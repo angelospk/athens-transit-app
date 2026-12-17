@@ -24,25 +24,27 @@ City cityOf(SharedPreferences p) => City.byId(p.getString(cityKey));
 enum Place { home, work }
 
 class FavStop {
-  const FavStop({required this.name, required this.lat, required this.lon, this.place, this.lines = const []});
+  const FavStop({required this.name, required this.lat, required this.lon, this.place, this.lines = const [], this.stopId});
 
   final String name;
   final double lat, lon;
   final Place? place;
   final List<String> lines; // the lines the user cares about here
+  final String? stopId; // the platform's GTFS id, when known
 
-  FavStop copyWith({Place? place, bool clearPlace = false, List<String>? lines}) =>
-      FavStop(name: name, lat: lat, lon: lon, place: clearPlace ? null : place ?? this.place, lines: lines ?? this.lines);
+  FavStop copyWith({Place? place, bool clearPlace = false, List<String>? lines, String? stopId}) =>
+      FavStop(name: name, lat: lat, lon: lon, place: clearPlace ? null : place ?? this.place, lines: lines ?? this.lines, stopId: stopId ?? this.stopId);
 
   String get key => '$name|${lat.toStringAsFixed(4)}|${lon.toStringAsFixed(4)}';
 
-  Map<String, dynamic> toJson() => {'name': name, 'lat': lat, 'lon': lon, 'place': place?.name, 'lines': lines};
+  Map<String, dynamic> toJson() => {'name': name, 'lat': lat, 'lon': lon, 'place': place?.name, 'lines': lines, 'stopId': stopId};
   factory FavStop.fromJson(Map<String, dynamic> j) => FavStop(
         name: j['name'] as String,
         lat: (j['lat'] as num).toDouble(),
         lon: (j['lon'] as num).toDouble(),
         place: Place.values.where((p) => p.name == j['place']).firstOrNull,
         lines: [for (final l in j['lines'] as List? ?? const []) l as String],
+        stopId: j['stopId'] as String?,
       );
 }
 

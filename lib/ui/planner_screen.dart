@@ -791,7 +791,10 @@ class _DirectCardState extends State<_DirectCard> {
   int _gen = 0; // a reply for an earlier trip or start is dropped
 
   (String, double, double) get _board => widget.ix.s[widget.trip.variants.first.from];
-  String? get _stopId => stopIdForIndex(widget.ix, widget.trip.variants.first.from);
+  String? get _boardStopId {
+    final k = widget.trip.variants.first.from;
+    return k >= 0 && k < widget.ix.ids.length && widget.ix.ids[k].isNotEmpty ? widget.ix.ids[k] : null;
+  }
 
   @override
   void didChangeDependencies() {
@@ -828,7 +831,7 @@ class _DirectCardState extends State<_DirectCard> {
     final live = Deps.of(context).live;
     final gen = _gen;
     try {
-      final got = await nextArrivalsAt(live, widget.trip.line, widget.trip.variants.first.id, _board, stopId: _stopId);
+      final got = await nextArrivalsAt(live, widget.trip.line, widget.trip.variants.first.id, _board, stopId: _boardStopId);
       if (mounted && gen == _gen) {
         setState(() {
           _arrivals = got;
@@ -916,12 +919,7 @@ class _DirectCardState extends State<_DirectCard> {
                         label: Text(context.l10n.routeLeaveInTime),
                         onPressed: () => showAlertSheet(
                           context,
-                          stop: StopRef(
-                              name: name,
-                              lat: lat,
-                              lon: lon,
-                              lines: linesAt(widget.ix, name, lat, lon, stopId: _stopId),
-                              stopId: _stopId),
+                          stop: StopRef(name: name, lat: lat, lon: lon, lines: linesAt(widget.ix, name, lat, lon, stopId: _boardStopId), stopId: _boardStopId),
                           arrival: next.a,
                           leave: true,
                         ),
