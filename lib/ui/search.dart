@@ -279,6 +279,7 @@ class _SearchFieldState extends State<SearchField> {
 
   // The gazetteer's places for [q] and Tachyon's ([_remote]) in one list.
   List<Place> _mergedPlaces(String q) =>
+      Deps.of(context).api.numberedPlaces(q)?.take(_placeMax).toList() ??
       mergePlaces(searchLocalPlaces(Deps.of(context).api.city.id, q, max: 20)
         .where((p) => Deps.of(context).api.city.containsPlace((p.lat, p.lon)))
         .toList(), _remote
@@ -373,6 +374,7 @@ class _SearchFieldState extends State<SearchField> {
     final t = context.tones;
     final store = Deps.of(context).store;
     final tx = context.l10n;
+    bool check(Place p) => Deps.of(context).api.checkAddress(_c.text, p);
     // A heading over each kind of result when more than one kind has hits: stops, lines and places never blend.
     final kinds = [_lineHits.isNotEmpty || _muniHits.isNotEmpty, _stationHits.isNotEmpty, _stopHits.isNotEmpty, _placeHits.isNotEmpty]
         .where((x) => x)
@@ -545,7 +547,8 @@ class _SearchFieldState extends State<SearchField> {
                 ListTile(
                   leading: const Icon(Icons.place_outlined),
                   title: PlaceTitle(p.name, query: _c.text),
-                  subtitle: p.detail.isEmpty ? null : Text(p.detail, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  subtitle: check(p) ? Text([tx.addressCheck, if (p.detail.isNotEmpty) p.detail].join('\n'))
+                      : p.detail.isEmpty ? null : Text(p.detail, maxLines: 1, overflow: TextOverflow.ellipsis),
                   trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                     // The name into the field, to go on typing from it (an address: the street, then its number).
                     IconButton(
@@ -553,7 +556,7 @@ class _SearchFieldState extends State<SearchField> {
                       icon: Icon(Icons.north_west, size: 20, color: t.muted),
                       onPressed: () => _complete(p.name),
                     ),
-                    if (store.city.plan)
+                    if (store.city.plan && !check(p))
                       IconButton(
                         tooltip: context.l10n.mapPlanToPlace,
                         icon: Icon(Icons.directions, color: Theme.of(context).colorScheme.primary),

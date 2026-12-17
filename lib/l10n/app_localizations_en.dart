@@ -242,6 +242,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mapPlanFromPlace => 'From here';
 
   @override
+  String get addressCheck => 'Check the pin: this address is uncertain.';
+
+  @override
   String get shareNoPlace => 'Couldn\'t find the place you shared.';
 
   @override

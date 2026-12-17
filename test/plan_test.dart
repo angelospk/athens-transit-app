@@ -6,6 +6,8 @@ import 'dart:io';
 import 'package:athens_transit/core/models.dart';
 import 'package:athens_transit/core/plan.dart';
 import 'package:athens_transit/core/route_steps.dart';
+import 'package:athens_transit/data/store.dart' show approxPoint;
+import 'package:athens_transit/ui/trip_focus.dart' show walkTarget;
 import 'package:flutter_test/flutter_test.dart';
 
 const ix = TripIndex(v: '', s: [
@@ -133,6 +135,22 @@ void main() {
     expect((m.line, m.variant, m.from, m.to, m.min, m.wait), ('M2', null, 'Σύνταγμα', 'Ελληνικό', 20, 5));
     // The minutes add up to the trip, the waits included (the 1 min walk under 40 m is folded into the wait).
     expect(totalMinutes(steps), 4 + 5 + 10 + 5 + 20);
+  });
+
+  test('same planner cell, different final walking targets; an intermediate stop never moves', () {
+    const a = (37.96853, 23.72847), b = (37.96891, 23.72902);
+    final raw = body();
+    raw['itineraries'][0]['legs'].last['distance_m'] = 120;
+    final p = parsePlan(raw)!;
+    final steps = planSteps(p.itineraries.single, p, ix);
+    expect(approxPoint(a), approxPoint(b));
+    expect(approxPoint(a), isNot(a));
+    expect(steps.last.kind, StepKind.walk);
+    for (final pin in [a, b]) {
+      final end = (label: 'Δοκιμή', pts: [pin]);
+      expect(walkTarget(steps.last, end), pin);
+      expect(walkTarget(steps.first, end), (38.02, 23.7));
+    }
   });
 
   test('a bus the index does not know keeps no variant (no live «next bus» for it)', () {

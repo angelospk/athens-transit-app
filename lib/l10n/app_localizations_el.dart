@@ -250,6 +250,9 @@ class AppLocalizationsEl extends AppLocalizations {
   String get mapPlanFromPlace => 'Από εδώ';
 
   @override
+  String get addressCheck => 'Έλεγξε το σημείο: η διεύθυνση δεν είναι βέβαιη.';
+
+  @override
   String get shareNoPlace => 'Δεν βρήκαμε το μέρος που κοινοποίησες.';
 
   @override

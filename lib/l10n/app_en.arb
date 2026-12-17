@@ -70,6 +70,7 @@
   "mapStopsNear": "Stops nearby",
   "mapPlanToPlace": "Directions here",
   "mapPlanFromPlace": "From here",
+  "addressCheck": "Check the pin: this address is uncertain.",
   "shareNoPlace": "Couldn't find the place you shared.",
   "mapNoStopWithin600": "No stops within 600 m.",
   "mapStopDistLines": "{dist} m · {lines}",

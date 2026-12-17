@@ -54,6 +54,24 @@ final _dateRe = RegExp(r'^\d{4}-\d{2}-\d{2}$'); // a day file name
 
 typedef Place = ({String name, String detail, double lat, double lon});
 
+// Evidence must come from the address fields, never a POI title or the rank of the first hit.
+final _addressQuery = RegExp(r'^(.+?)\s+(\d{1,4}(?:\s*[-–]\s*\d{1,4})?(?:\s*[α-ωa-z])?)(?:\s*,\s*([^,]+))?$', caseSensitive: false);
+// Extra city/postal text (or the number first) is not safe to auto-select.
+final _numberToken = RegExp(r'(?:^|\s)\d{1,4}(?:[-–]\d{1,4})?[α-ωa-z]?(?=\s|,|$)', caseSensitive: false);
+final _letter = RegExp(r'[α-ωa-z]');
+String _norm(Object? s) => s is String ? fold(s).trim().replaceAll(RegExp(r'\s+'), ' ') : '';
+String _numberKey(Object? s) => _norm(s).replaceAll(' ', '').replaceAll('–', '-');
+
+bool _matchesAddress(RegExpMatch a, Map p) =>
+    p['type'] != 'street' && p['interpolated'] != true &&
+    !(p['match'] is Map && p['match']['interpolated'] == true) &&
+    p['osm_key'] != 'boundary' && p['osm_value'] != 'bus_stop' &&
+    _norm(p['street']) == _norm(a[1]) &&
+    _numberKey(p['housenumber']) == _numberKey(a[2]) &&
+    (a[3] == null || [p['city'], p['district'], p['locality']].any((s) => _norm(s) == _norm(a[3])));
+
+typedef _Geocoded = ({List<Place> hits, Set<Place>? numbered});
+
 // Words too common to tell two places apart («Πλατεία Ομονοίας» and «Πλατεία Κολωνακίου» are two places).
 const _commonWords = {
   'πλατεια', 'οδος', 'λεωφορος', 'αγιος', 'αγια', 'αγιοι', 'αγιου', 'αγιας', 'νοσοκομειο', 'γενικο', 'πανεπιστημιο',
@@ -442,7 +460,7 @@ class Api {
 
   // Tachyon's answers per (city, folded query), the last used last: typing «Κολω» → «Κολωνάκι» and back asks once.
   static const placeCacheMax = 64;
-  final _placeCache = <String, List<Place>>{};
+  final _placeCache = <String, _Geocoded>{};
   final _placeFlight = <String, Future<List<Place>>>{};
 
   String _placeKey(String folded) => '${city.id}|$folded';
@@ -455,12 +473,32 @@ class Api {
     if (f.isEmpty) return null;
     final k = _placeKey(f);
     final hit = _placeCache.remove(k);
-    if (hit != null) return _placeCache[k] = hit;
+    if (hit != null) return (_placeCache[k] = hit).hits;
     for (var n = f.length - 1; n >= 1; n--) {
       final prev = _placeCache[_placeKey(f.substring(0, n))];
-      if (prev != null) return [for (final p in prev) if (nameMatches(p.name, query) || nameMatches(p.detail, query)) p];
+      if (prev != null) return [for (final p in prev.hits) if (nameMatches(p.name, query) || nameMatches(p.detail, query)) p];
     }
     return null;
+  }
+
+  /// Exact query only: a local place or a prefix from a previous query must not hide an address.
+  List<Place>? numberedPlaces(String q) {
+    final hit = _placeCache[_placeKey(fold(q.trim()))];
+    return hit != null && hit.numbered?.isNotEmpty == true ? hit.hits : null;
+  }
+
+  /// Prefix/local hits have no structured evidence yet. Multiple distinct pins also need a choice.
+  bool checkAddress(String q, Place p) {
+    final query = q.trim();
+    if (!_addressQuery.hasMatch(query) && !(_numberToken.hasMatch(query) && _letter.hasMatch(fold(query)))) return false;
+    final matches = _placeCache[_placeKey(fold(query))]?.numbered;
+    return matches == null || !matches.contains(p) || matches.map((x) => (x.lat, x.lon)).toSet().length != 1;
+  }
+
+  /// A share has no picker. Don't silently turn a typed house number into a different address.
+  Future<Place?> sharedDestination(String q) async {
+    final first = (await places(q)).firstOrNull;
+    return first == null || checkAddress(q, first) ? null : first;
   }
 
   // Places and addresses in the city that match the text, nearest to the centre first. Kept per query (above);
@@ -468,20 +506,22 @@ class Api {
   Future<List<Place>> places(String q) {
     final query = q.trim(), k = _placeKey(fold(query));
     final hit = _placeCache.remove(k);
-    if (hit != null) return Future.value(_placeCache[k] = hit);
+    if (hit != null) return Future.value((_placeCache[k] = hit).hits);
     return _placeFlight[k] ??= _places(query).then((ps) {
       _placeCache.remove(k);
       _placeCache[k] = ps;
       while (_placeCache.length > placeCacheMax) {
         _placeCache.remove(_placeCache.keys.first);
       }
-      return ps;
+      return ps.hits;
     }).whenComplete(() {
       _placeFlight.remove(k); // not `=> remove(k)`: that returns this future, and whenComplete would wait on itself
     });
   }
 
-  Future<List<Place>> _places(String q) async {
+  Future<_Geocoded> _places(String q, {bool streetOnly = false}) async {
+    final address = streetOnly ? null : _addressQuery.firstMatch(q);
+    final numbered = address == null ? null : <Place>{};
     final u = Uri.parse(placesUrl).replace(queryParameters: {
       'q': q,
       'limit': '8',
@@ -503,11 +543,22 @@ class Api {
       final detail = [if (street != name) street, p['locality'] ?? p['district'] ?? p['city']].whereType<String>().where((x) => x.isNotEmpty).join(', ');
       final at = ((c[1] as num).toDouble(), (c[0] as num).toDouble());
       if (!city.containsPlace(at)) continue;
+      final place = (name: name, detail: detail, lat: at.$1, lon: at.$2);
+      if (address != null && _matchesAddress(address, p)) {
+        // Keep even identically named entries at different locations for explicit selection.
+        numbered!.add(place);
+        continue;
+      }
       // OSM often has one place twice (node and way); two shops of a chain are further apart.
       if (out.any((o) => o.name == name && o.detail == detail && distM((o.lat, o.lon), at) < 50)) continue;
-      out.add((name: name, detail: detail, lat: at.$1, lon: at.$2));
+      out.add(place);
     }
-    return out;
+    if (address != null && numbered!.isEmpty && out.isEmpty) {
+      // Ask the same provider once without the number. The result is a preview, not a match.
+      final street = [address[1], address[3]].whereType<String>().join(', ');
+      return _places(street, streetOnly: true);
+    }
+    return (hits: numbered != null && numbered.isNotEmpty ? numbered.toList() : out, numbered: numbered);
   }
 
   /// A shared map short link (maps.app.goo.gl, goo.gl/maps, g.co/kgs) followed to the long Google Maps link that
