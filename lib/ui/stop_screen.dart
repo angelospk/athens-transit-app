@@ -26,10 +26,11 @@ import 'stop_arrival_summary.dart' show StopCode;
 import 'widgets.dart';
 
 class StopRef {
-  const StopRef({required this.name, required this.lat, required this.lon, required this.lines});
+  const StopRef({required this.name, required this.lat, required this.lon, required this.lines, this.stopId});
   final String name;
   final double lat, lon;
   final List<String> lines; // every line that stops here
+  final String? stopId; // the platform's GTFS id, when known
 }
 
 class StopPanel extends StatefulWidget {
@@ -63,12 +64,12 @@ class _StopPanelState extends State<StopPanel> {
   Timer? _timer;
   TripIndex? _ix;
   String? _code;
-  ({String name, double lat, double lon, int m})? _across; // the stop across the road, another name
+  ({String name, double lat, double lon, int m, String? stopId})? _across; // the stop across the road, another name
   bool _askedAcross = false;
   StopRef? _schedFor; // the stop whose timetables are loading: a second call for it waits for that one
 
   StopRef get s => widget.stop;
-  String? get _stopId => _ix == null ? null : stopIdAt(_ix!, s.name, s.lat, s.lon);
+  String? get _stopId => s.stopId ?? (_ix == null ? null : stopIdAt(_ix!, s.name, s.lat, s.lon));
 
   @override
   void didChangeDependencies() {
@@ -99,9 +100,9 @@ class _StopPanelState extends State<StopPanel> {
       if (!mounted || stop != s) return;
       setState(() {
         _ix = ix;
-        _across = acrossStop(ix, stop.name, stop.lat, stop.lon);
+        _across = acrossStop(ix, stop.name, stop.lat, stop.lon, stopId: stop.stopId);
       });
-      final id = stopIdAt(ix, stop.name, stop.lat, stop.lon);
+      final id = stopIdAt(ix, stop.name, stop.lat, stop.lon, stopId: stop.stopId);
       if (id != null) {
         final code = await Deps.of(context).api.publicStopCode(id);
         if (mounted && stop == s) setState(() => _code = code);
@@ -264,9 +265,9 @@ class _StopPanelState extends State<StopPanel> {
     return ListenableBuilder(
       listenable: Listenable.merge([d.store, d.live, d.api.net]),
       builder: (context, _) {
-        final fav = d.store.favNear(s.name, s.lat, s.lon);
+        final fav = d.store.favNear(s.name, s.lat, s.lon, stopId: _stopId);
         // The stop as trips.json has it (GTFS id, position): one O(1) lookup feeds both direction and «Λάθος θέση στάσης;».
-        final k = _ix == null ? null : stopIndexAt(_ix!, s.name, s.lat, s.lon);
+        final k = _ix == null ? null : stopIndexAt(_ix!, s.name, s.lat, s.lon, stopId: _stopId);
         final toward = k == null ? null : towardOf(_ix!, k);
         // The report's #stopfix line names no city: Athens only, as the web's stop ids are Athens's.
         final fix = k == null || d.store.city != City.athens || k >= _ix!.ids.length || _ix!.ids[k].isEmpty
@@ -331,7 +332,7 @@ class _StopPanelState extends State<StopPanel> {
                 child: InkWell(
                   borderRadius: BorderRadius.circular(6),
                   onTap: () => mapSel.value =
-                      StopSel(StopRef(name: a.name, lat: a.lat, lon: a.lon, lines: linesAt(_ix!, a.name, a.lat, a.lon))),
+                      StopSel(StopRef(name: a.name, lat: a.lat, lon: a.lon, lines: linesAt(_ix!, a.name, a.lat, a.lon, stopId: a.stopId), stopId: a.stopId)),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 6),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -478,7 +479,7 @@ class _StopPanelState extends State<StopPanel> {
     final d = Deps.of(context);
     final picked = await pickLines(context, s.lines, s.lines.where(d.store.myLines.contains).toSet());
     if (picked == null) return;
-    d.store.addFav(FavStop(name: s.name, lat: s.lat, lon: s.lon, lines: picked.toList()));
+    d.store.addFav(FavStop(name: s.name, lat: s.lat, lon: s.lon, lines: picked.toList(), stopId: _stopId));
   }
 }
 

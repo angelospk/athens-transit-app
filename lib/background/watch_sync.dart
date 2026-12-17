@@ -24,6 +24,8 @@ final _control = RegExp(r'[\x00-\x1F\x7F]');
 /// The stop id of a favourite: the stop of the index with its name within 200 m (the index is what the
 /// backend's `/v1/stops/{id}` knows). null when none matches.
 String? stopIdOf(FavStop f, TripIndex idx) {
+  final explicit = f.stopId;
+  if (explicit != null) return idx.ids.contains(explicit) ? explicit : null;
   String? best;
   var bestM = 200.0;
   for (var i = 0; i < idx.s.length && i < idx.ids.length; i++) {

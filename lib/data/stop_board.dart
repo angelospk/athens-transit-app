@@ -15,8 +15,10 @@ class StopBoard {
     required this.lat,
     required this.lon,
     required this.selected,
-  });
+    this.stopId,
+  }) : _stopId = stopId;
   final LiveHub hub;
+  final String? stopId;
   final String name;
   final double lat, lon;
   final List<String> selected;
@@ -30,8 +32,13 @@ class StopBoard {
   Future<void> load() async {
     try {
       final ix = await hub.api.trips();
-      lines = selected.isEmpty ? linesAt(ix, name, lat, lon) : selected;
-      final id = _stopId = stopIdAt(ix, name, lat, lon);
+      final id = stopIdAt(ix, name, lat, lon, stopId: _stopId);
+      if (_stopId != null && id == null) {
+        lines = const [];
+      } else {
+        _stopId = id;
+        lines = selected.isEmpty ? linesAt(ix, name, lat, lon, stopId: id) : selected;
+      }
       if (id != null) {
         try {
           code = await hub.api.publicStopCode(id);

@@ -58,6 +58,15 @@ void main() {
       final restored = AppStore(d.store.prefs);
       expect(restored.favs, hasLength(2));
       expect(restored.isFav('ΙΠΠΟΚΡΑΤΟΥΣ', 37.98885, 23.74825), isFalse);
+
+      // Two platforms at the same rounded point render together in «Αγαπημένα».
+      d.store.addFav(const FavStop(name: 'ΙΠΠΟΚΡΑΤΟΥΣ', lat: 37.98832, lon: 23.74753, lines: ['230'], stopId: '60071'));
+      d.store.addFav(const FavStop(name: 'ΙΠΠΟΚΡΑΤΟΥΣ', lat: 37.98832, lon: 23.74753, lines: ['Α7'], stopId: '60617'));
+      mapSel.value = null;
+      await idle(t, const Duration(seconds: 1));
+      await t.tap(find.byKey(const ValueKey('homeTab|Αγαπημένα')));
+      await idle(t, const Duration(seconds: 1));
+      expect(t.takeException(), isNull);
       await beat(t);
     });
   });

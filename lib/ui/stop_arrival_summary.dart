@@ -16,10 +16,12 @@ class StopArrivalSummary extends StatefulWidget {
     required this.lat,
     required this.lon,
     required this.lines,
+    this.stopId,
   });
   final String name;
   final double lat, lon;
   final List<String> lines;
+  final String? stopId;
   @override
   State<StopArrivalSummary> createState() => _StopArrivalSummaryState();
 }
@@ -48,6 +50,7 @@ class _StopArrivalSummaryState extends State<StopArrivalSummary> {
         board.name != widget.name ||
         board.lat != widget.lat ||
         board.lon != widget.lon ||
+        board.stopId != widget.stopId ||
         !listEquals(board.selected, widget.lines)) {
       _board = StopBoard(
         hub,
@@ -55,6 +58,7 @@ class _StopArrivalSummaryState extends State<StopArrivalSummary> {
         lat: widget.lat,
         lon: widget.lon,
         selected: List.of(widget.lines),
+        stopId: widget.stopId,
       );
       _load();
     }

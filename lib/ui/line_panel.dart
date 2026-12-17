@@ -231,7 +231,7 @@ class _LinePanelState extends State<LinePanel> {
       // Two directions: one is always picked. The one through the stop the card came from, else the first;
       // the map follows after this frame (another direction of one line replaces the step back).
       final from = widget.from;
-      final at = from == null ? const <String>{} : stopIdsNear(s, from.name, from.lat, from.lon).toSet();
+      final at = from == null ? const <String>{} : stopIdsNear(s, from.name, from.lat, from.lon, stopId: from.stopId).toSet();
       on = groups.where((g) => g.variants.any((v) => s.variants[v]!.stops.any(at.contains))).firstOrNull ?? groups.first;
       final v = on.variants;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -391,10 +391,10 @@ class _LinePanelState extends State<LinePanel> {
     final offRail = vs.where((v) => dir.contains(v.variant) && v.nextStopId != null && at(v) < 0).toList();
     // The rider's stop: the one the card came from, else the nearest (core/line_stop.dart).
     final f = widget.from;
-    final fromIds = f == null ? const <String>{} : stopIdsNear(s, f.name, f.lat, f.lon).toSet();
+    final fromIds = f == null ? const <String>{} : stopIdsNear(s, f.name, f.lat, f.lon, stopId: f.stopId).toSet();
     final me = lineStopFor(s, dir, fromIds: fromIds, pos: _me);
     final meStop = me == null ? null : s.stops[me.id];
-    final markIds = meStop == null ? const <String>{} : stopIdsNear(s, meStop.name, meStop.lat, meStop.lon).toSet();
+    final markIds = me == null || meStop == null ? const <String>{} : stopIdsNear(s, meStop.name, meStop.lat, meStop.lon, stopId: me.id).toSet();
     final mark = order.indexWhere(markIds.contains);
     final yours = me != null && fromIds.contains(me.id);
     final focus = mark >= 0 ? mark : (onRail.isEmpty ? null : at(onRail.first));
@@ -426,7 +426,11 @@ class _LinePanelState extends State<LinePanel> {
           ..sort((a, b) => a.etaS.compareTo(b.etaS)));
     final seen = <String>{};
     arrivals.retainWhere((a) => seen.add(a.vehicleId));
-    final ref = meStop == null ? null : (f != null && yours ? f : StopRef(name: meStop.name, lat: meStop.lat, lon: meStop.lon, lines: [widget.line]));
+    final ref = me == null || meStop == null
+        ? null
+        : (f != null && yours
+            ? StopRef(name: f.name, lat: f.lat, lon: f.lon, lines: f.lines, stopId: f.stopId ?? me.id)
+            : StopRef(name: meStop.name, lat: meStop.lat, lon: meStop.lon, lines: [widget.line], stopId: me.id));
 
     Widget bus(int i) {
       final v = onRail[i];
@@ -530,7 +534,7 @@ class _LinePanelState extends State<LinePanel> {
         if (r.stop case final k?) ...[
           for (final i in byStop[k] ?? const <int>[]) bus(i),
           if (s.stops[order[k]] case final st?)
-            _stopRow(t, rail, st, first: k == 0, last: k == order.length - 1, mark: k == mark ? (yours ? tx.lineYourStop : tx.lineNearYou) : null,
+            _stopRow(t, rail, st, stopId: order[k], first: k == 0, last: k == order.length - 1, mark: k == mark ? (yours ? tx.lineYourStop : tx.lineNearYou) : null,
                 trailing: k != mark
                     ? null
                     : Row(mainAxisSize: MainAxisSize.min, children: [
@@ -584,7 +588,7 @@ class _LinePanelState extends State<LinePanel> {
 
   // A stop on the line's rail: a dot, the name («· αφετηρία», «· τέρμα», «· η στάση σου»), the way in.
   // The rider's stop: a bigger ink ring in a highlighted box.
-  Widget _stopRow(Tones t, Color rail, StopInfo st, {bool first = false, bool last = false, String Function(String)? mark, Widget? trailing}) {
+  Widget _stopRow(Tones t, Color rail, StopInfo st, {required String stopId, bool first = false, bool last = false, String Function(String)? mark, Widget? trailing}) {
     final tx = context.l10n;
     final name = titleCase(st.name);
     final here = mark != null;
@@ -595,10 +599,10 @@ class _LinePanelState extends State<LinePanel> {
         final before = mapSel.value;
         var all = const <String>[];
         try {
-          all = linesAt(await d.api.trips(), st.name, st.lat, st.lon);
+          all = linesAt(await d.api.trips(), st.name, st.lat, st.lon, stopId: stopId);
         } catch (_) {/* no index (offline): the stop opens with this line */}
         if (mapSel.value != before) return; // the user picked something else meanwhile (#38)
-        mapSel.value = StopSel(StopRef(name: st.name, lat: st.lat, lon: st.lon, lines: all.isEmpty ? [widget.line] : all));
+        mapSel.value = StopSel(StopRef(name: st.name, lat: st.lat, lon: st.lon, lines: all.isEmpty ? [widget.line] : all, stopId: stopId));
       },
       child: Container(
         decoration: here ? BoxDecoration(color: t.indicator, borderRadius: BorderRadius.circular(12)) : null,

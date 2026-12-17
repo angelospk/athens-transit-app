@@ -118,7 +118,7 @@ class _LastHomeState extends State<_LastHome> {
     final f = widget.fav, line = f.lines.first;
     final st = d.live.statics[line] ?? await d.api.lineStatic(line);
     final sched = await d.api.lineSchedule(line);
-    final h = sched == null ? null : homeLast(sched, st, stopIdsNear(st, f.name, f.lat, f.lon));
+    final h = sched == null ? null : homeLast(sched, st, stopIdsNear(st, f.name, f.lat, f.lon, stopId: f.stopId));
     return h == null ? null : (st, h);
   }
 
@@ -253,15 +253,15 @@ class _FavCardState extends State<_FavCard> {
     final d = Deps.of(context);
     try {
       final ix = await d.api.trips();
-      if (_toward == null && mounted) setState(() => _toward = towardAt(ix, fav.name, fav.lat, fav.lon));
-      if (_all.isEmpty) _all = linesAt(ix, fav.name, fav.lat, fav.lon);
+      if (_toward == null && mounted) setState(() => _toward = towardAt(ix, fav.name, fav.lat, fav.lon, stopId: fav.stopId));
+      if (_all.isEmpty) _all = linesAt(ix, fav.name, fav.lat, fav.lon, stopId: fav.stopId);
     } catch (_) {/* offline: only the saved lines */}
   }
 
   Future<void> _open() async {
     final d = Deps.of(context);
-    final all = _all.isNotEmpty ? _all : linesAt(await d.api.trips(), fav.name, fav.lat, fav.lon);
-    showOnMap(StopSel(StopRef(name: fav.name, lat: fav.lat, lon: fav.lon, lines: all.isEmpty ? fav.lines : all)));
+    final all = _all.isNotEmpty ? _all : linesAt(await d.api.trips(), fav.name, fav.lat, fav.lon, stopId: fav.stopId);
+    showOnMap(StopSel(StopRef(name: fav.name, lat: fav.lat, lon: fav.lon, lines: all.isEmpty ? fav.lines : all, stopId: fav.stopId)));
   }
 
   @override
@@ -304,7 +304,7 @@ class _FavCardState extends State<_FavCard> {
         ),
         StopArrivalSummary(
           key: ValueKey('${fav.key}|${fav.lines.join(',')}'),
-          name: fav.name, lat: fav.lat, lon: fav.lon, lines: fav.lines,
+          name: fav.name, lat: fav.lat, lon: fav.lon, lines: fav.lines, stopId: fav.stopId,
         ),
         if (_all.length > fav.lines.length)
           Align(

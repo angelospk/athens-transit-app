@@ -60,6 +60,45 @@ void main() {
     expect((steps[2].line, steps[2].from, steps[2].to), ('550', 'ΑΠΕΝΑΝΤΙ', 'ΤΕΡΜΑ'));
   });
 
+  test('a plan stop id with an empty local part is ignored', () {
+    const step = RouteStep(
+      kind: StepKind.bus,
+      line: '040',
+      variant: 'v1',
+      from: 'ΑΡΧΗ',
+      to: 'ΑΛΛΑΓΗ',
+      i: 0,
+      j: 2,
+      min: 0,
+      fromStop: 'oasa:',
+    );
+    final withEmpty = TripIndex(
+      v: '',
+      s: ix.s,
+      l: ix.l,
+      ids: const ['', '', '', '', '', ''],
+    );
+    expect(stopIdOfStep(withEmpty, step), isNull);
+    const ok = RouteStep(
+      kind: StepKind.bus,
+      line: '040',
+      variant: 'v1',
+      from: 'ΑΡΧΗ',
+      to: 'ΑΛΛΑΓΗ',
+      i: 0,
+      j: 2,
+      min: 0,
+      fromStop: 'oasa:100',
+    );
+    final withId = TripIndex(
+      v: '',
+      s: ix.s,
+      l: ix.l,
+      ids: const ['100', '', '', '', '', ''],
+    );
+    expect(stopIdOfStep(withId, ok), '100');
+  });
+
   test('the total adds every step and the wait', () {
     const from = [(38.000, 23.700)], to = [(38.040, 23.702)];
     const c = TripTransfer(

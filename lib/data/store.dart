@@ -24,25 +24,28 @@ City cityOf(SharedPreferences p) => City.byId(p.getString(cityKey));
 enum Place { home, work }
 
 class FavStop {
-  const FavStop({required this.name, required this.lat, required this.lon, this.place, this.lines = const []});
+  const FavStop({required this.name, required this.lat, required this.lon, this.place, this.lines = const [], this.stopId});
 
   final String name;
   final double lat, lon;
   final Place? place;
   final List<String> lines; // the lines the user cares about here
+  final String? stopId; // the platform's GTFS id, when known
 
-  FavStop copyWith({Place? place, bool clearPlace = false, List<String>? lines}) =>
-      FavStop(name: name, lat: lat, lon: lon, place: clearPlace ? null : place ?? this.place, lines: lines ?? this.lines);
+  FavStop copyWith({Place? place, bool clearPlace = false, List<String>? lines, String? stopId}) =>
+      FavStop(name: name, lat: lat, lon: lon, place: clearPlace ? null : place ?? this.place, lines: lines ?? this.lines, stopId: stopId ?? this.stopId);
 
-  String get key => '$name|${lat.toStringAsFixed(4)}|${lon.toStringAsFixed(4)}';
+  String get key => '$legacyKey${stopId == null ? '' : '|$stopId'}';
+  String get legacyKey => '$name|${lat.toStringAsFixed(4)}|${lon.toStringAsFixed(4)}';
 
-  Map<String, dynamic> toJson() => {'name': name, 'lat': lat, 'lon': lon, 'place': place?.name, 'lines': lines};
+  Map<String, dynamic> toJson() => {'name': name, 'lat': lat, 'lon': lon, 'place': place?.name, 'lines': lines, 'stopId': stopId};
   factory FavStop.fromJson(Map<String, dynamic> j) => FavStop(
         name: j['name'] as String,
         lat: (j['lat'] as num).toDouble(),
         lon: (j['lon'] as num).toDouble(),
         place: Place.values.where((p) => p.name == j['place']).firstOrNull,
         lines: [for (final l in j['lines'] as List? ?? const []) l as String],
+        stopId: j['stopId'] as String?,
       );
 }
 
@@ -282,10 +285,13 @@ class AppStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  bool isFav(String name, double lat, double lon) => favNear(name, lat, lon) != null;
+  bool isFav(String name, double lat, double lon, {String? stopId}) => favNear(name, lat, lon, stopId: stopId) != null;
 
-  FavStop? favNear(String name, double lat, double lon) =>
-      favs.where((f) => f.key == FavStop(name: name, lat: lat, lon: lon).key).firstOrNull;
+  FavStop? favNear(String name, double lat, double lon, {String? stopId}) {
+    final k = FavStop(name: name, lat: lat, lon: lon, stopId: stopId).key;
+    final legacy = FavStop(name: name, lat: lat, lon: lon).key;
+    return favs.where((f) => f.key == k).firstOrNull ?? (k == legacy ? null : favs.where((f) => f.key == legacy).firstOrNull);
+  }
 
   SavedPlace? placeNamed(String name) => places.where((p) => p.name == name).firstOrNull;
   SavedPlace? get home => placeNamed(homeName);

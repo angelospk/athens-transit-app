@@ -197,6 +197,20 @@ List<Map<String, Object>> lineRouteFeatures(Iterable<DrawnLine> lines, {bool oth
   ];
 }
 
+/// The stop of a line's route tap: its stop id stays explicit even without a trips index.
+@visibleForTesting
+StopRef routeStopRef(LineStatic st, String stopId, TripIndex? ix) {
+  final s = st.stops[stopId]!;
+  final lines = ix == null ? const <String>[] : linesAt(ix, s.name, s.lat, s.lon, stopId: stopId);
+  return StopRef(
+    name: s.name,
+    lat: s.lat,
+    lon: s.lon,
+    lines: lines.isEmpty ? [st.id] : lines,
+    stopId: stopId,
+  );
+}
+
 /// Trip focus mode: the map shows only the buses of the line ridden now or next; none while the next ride is a
 /// train, or the trip is over.
 bool vehicleShownInTrip(Vehicle v, ActiveTrip trip) {
@@ -1578,10 +1592,10 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       final i = int.tryParse(id.substring(1));
       if (i == null || i >= _ix!.s.length) return;
       final s = _ix!.s[i];
-      mapSel.value = StopSel(StopRef(name: s.$1, lat: s.$2, lon: s.$3, lines: linesAt(_ix!, s.$1, s.$2, s.$3)));
+      final sid = i < _ix!.ids.length && _ix!.ids[i].isNotEmpty ? _ix!.ids[i] : null;
+      mapSel.value = StopSel(StopRef(name: s.$1, lat: s.$2, lon: s.$3, lines: linesAt(_ix!, s.$1, s.$2, s.$3, stopId: sid), stopId: sid));
     } else if (id.startsWith('rs|') && _routeSt?.stops[id.substring(3)] != null) {
-      final s = _routeSt!.stops[id.substring(3)]!;
-      mapSel.value = StopSel(StopRef(name: s.name, lat: s.lat, lon: s.lon, lines: _ix == null ? [_routeSt!.id] : linesAt(_ix!, s.name, s.lat, s.lon)));
+      mapSel.value = StopSel(routeStopRef(_routeSt!, id.substring(3), _ix));
     } else if (layer == 'route') {
       // The halo lies under the route, and the map gives a tap to the topmost layer: the route takes every tap on a
       // slow segment. As the web, the segment's speeds come first.
@@ -2192,10 +2206,10 @@ class _HomeSheetState extends State<_HomeSheet> {
         ),
       for (final (i, f) in favs.indexed) ...[
         Enter(
-          key: ValueKey('fav|${f.name}|${f.lat},${f.lon}'),
+          key: ValueKey('fav|${f.key}'),
           i: i,
           child: _StopGroup(
-            place: NearPlace(kind: NearKind.bus, name: f.name, lat: f.lat, lon: f.lon, distM: me == null ? -1 : distM(me!, (f.lat, f.lon)), lines: f.lines),
+            place: NearPlace(kind: NearKind.bus, name: f.name, lat: f.lat, lon: f.lon, distM: me == null ? -1 : distM(me!, (f.lat, f.lon)), lines: f.lines, stopId: f.stopId),
             ix: ix,
             mine: f.lines,
             others: false,
@@ -2494,8 +2508,8 @@ class _StopGroup extends StatelessWidget {
   void _open() {
     final p = place;
     if (p.kind == NearKind.bus) {
-      final all = ix == null ? const <String>[] : linesAt(ix!, p.name, p.lat, p.lon);
-      mapSel.value = StopSel(StopRef(name: p.name, lat: p.lat, lon: p.lon, lines: all.isEmpty ? p.lines : all));
+      final all = ix == null ? const <String>[] : linesAt(ix!, p.name, p.lat, p.lon, stopId: p.stopId);
+      mapSel.value = StopSel(StopRef(name: p.name, lat: p.lat, lon: p.lon, lines: all.isEmpty ? p.lines : all, stopId: p.stopId));
     } else {
       mapSel.value = StationSel(p.name, (p.lat, p.lon), lines: p.lines, railId: p.railId);
     }
@@ -2546,9 +2560,10 @@ class _StopGroup extends StatelessWidget {
             _StationNext(key: ValueKey('${p.kind.name}|${p.name}'), place: p)
           else
             StopArrivalSummary(
-              key: ValueKey('${p.name}|${p.lat}|${p.lon}|${mine.join(',')}'),
+              key: ValueKey('${p.name}|${p.lat}|${p.lon}|${mine.join(',')}|${p.stopId ?? ''}'),
               name: p.name, lat: p.lat, lon: p.lon,
               lines: mine.isEmpty ? (others ? p.lines : const []) : mine,
+              stopId: p.stopId,
             ),
         ]),
       ),
@@ -2956,8 +2971,8 @@ class NearPlaceTile extends StatelessWidget {
   void _open() {
     final p = place;
     if (p.kind == NearKind.bus) {
-      final all = ix == null ? const <String>[] : linesAt(ix!, p.name, p.lat, p.lon);
-      mapSel.value = StopSel(StopRef(name: p.name, lat: p.lat, lon: p.lon, lines: all.isEmpty ? p.lines : all));
+      final all = ix == null ? const <String>[] : linesAt(ix!, p.name, p.lat, p.lon, stopId: p.stopId);
+      mapSel.value = StopSel(StopRef(name: p.name, lat: p.lat, lon: p.lon, lines: all.isEmpty ? p.lines : all, stopId: p.stopId));
     } else {
       mapSel.value = StationSel(p.name, (p.lat, p.lon), lines: p.lines, railId: p.railId);
     }
@@ -3032,7 +3047,7 @@ class _MyLines extends StatelessWidget {
     final d = Deps.of(context);
     final t = context.tones;
     final fav = d.store.favs.isEmpty ? null : d.store.favsByTime(DateTime.now().toUtc()).first;
-    final id = fav == null || ix == null ? null : stopIdAt(ix!, fav.name, fav.lat, fav.lon);
+    final id = fav == null ? null : fav.stopId ?? (ix == null ? null : stopIdAt(ix!, fav.name, fav.lat, fav.lon));
     final rows = <Widget>[];
     for (final l in d.store.myLines.where((l) => !d.store.hiddenLines.contains(l))) {
       final vs = d.live.lives[l]?.vehicles ?? const <Vehicle>[];

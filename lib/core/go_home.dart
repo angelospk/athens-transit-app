@@ -8,7 +8,7 @@ import 'geo.dart';
 import 'models.dart';
 import 'trip.dart';
 
-typedef HomeBoard = ({String line, String variant, int i, String stop, Pt at, double min});
+typedef HomeBoard = ({String line, String variant, int i, String stop, Pt at, double min, String? stopId});
 
 /// The direct ways home from [from]: per line its quickest variant and the stop to board at, best
 /// first, at most [max].
@@ -18,7 +18,8 @@ List<HomeBoard> homeBoards(TripIndex ix, Pt from, Pt home, {Set<String>? known, 
           () {
             final v = l.variants.reduce((a, b) => b.min < a.min ? b : a);
             final s = ix.s[v.from];
-            return (line: l.line, variant: v.id, i: v.i, stop: s.$1, at: (s.$2, s.$3), min: l.min);
+            final id = v.from < ix.ids.length && ix.ids[v.from].isNotEmpty ? ix.ids[v.from] : null;
+            return (line: l.line, variant: v.id, i: v.i, stop: s.$1, at: (s.$2, s.$3), min: l.min, stopId: id);
           }(),
     ];
 

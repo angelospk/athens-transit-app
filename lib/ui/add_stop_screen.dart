@@ -66,6 +66,7 @@ class _AddStopScreenState extends State<AddStopScreen> {
         lat: p.lat,
         lon: p.lon,
         lines: sel.toList(),
+        stopId: p.stopId,
       ));
     }
     Navigator.pop(context);

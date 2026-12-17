@@ -61,7 +61,7 @@ Future<void> pushWidget(AppStore store, LiveHub live, {bool force = false}) asyn
     return _serial(() => gen == _generation && request == _pushRequest ? _clearStop() : Future.value());
   }
   final selectedLines = List<String>.of(f.lines);
-  final board = StopBoard(live, name: f.name, lat: f.lat, lon: f.lon, selected: selectedLines);
+  final board = StopBoard(live, name: f.name, lat: f.lat, lon: f.lon, selected: selectedLines, stopId: f.stopId);
   final title = titleCase(f.name);
   Future<void> write(List<Map<String, Object?>> rows, String sub) => _serial(() async {
     if (gen != _generation || request != _pushRequest || store.city.id != city || store.widgetStop?.key != f.key || !listEquals(store.widgetStop?.lines, selectedLines)) return;

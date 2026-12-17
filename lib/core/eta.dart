@@ -1,5 +1,6 @@
 import 'geo.dart';
 import 'models.dart';
+import 'motion.dart';
 import 'nearby.dart' show fold;
 
 const maxFixAgeS = 120; // an older position says nothing about where the bus is now
@@ -18,11 +19,22 @@ int? stopsLeft(List<String> stops, int i, Vehicle v, int nowS) {
   return i - k + 1;
 }
 
+final _shapeRoutes = Expando<ShapeRoute>();
+
+double? _serverAlong(Variant variant, Vehicle v) {
+  final along = v.alongM;
+  if (along == null) return null;
+  final route = _shapeRoutes[variant] ??= ShapeRoute(shape: variant.shape, cum: cumulative(variant.shape), lengthM: variant.lengthM);
+  return alongS(route, along, (v.lat, v.lon));
+}
+
 /// Projects [v] onto its variant shape once, returning its position `s` (metres along the shape), or null.
 double? vehicleAlongM(LineStatic st, Vehicle v) {
   final vid = v.variant;
   final variant = vid == null ? null : st.variants[vid];
   if (vid == null || variant == null) return null;
+  final along = _serverAlong(variant, v);
+  if (along != null) return along;
   final offs = st.offsetsFor(vid);
   final cands = projectCandidates(variant.shape, (v.lat, v.lon));
   if (cands.isEmpty) return null;
@@ -62,6 +74,8 @@ bool pastByPosition(LineStatic st, Vehicle v, int stopIndex) {
   if (vid == null || variant == null) return false;
   final offs = st.offsetsFor(vid);
   if (stopIndex < 0 || stopIndex >= offs.length) return false;
+  final along = _serverAlong(variant, v);
+  if (along != null) return along - offs[stopIndex] > _passedM;
   final cands = projectCandidates(variant.shape, (v.lat, v.lon));
   return cands.isNotEmpty && cands.every((c) => c.s - offs[stopIndex] > _passedM);
 }
@@ -127,8 +141,17 @@ List<Arrival> arrivalsAt(String stopId, Map<String, LineStatic> statics, Map<Str
       if (vid == null || variant == null) continue;
       final stops = variant.stops;
       final nextK = v.nextStopId == null ? 0 : stops.indexOf(v.nextStopId!);
-      final i = stops.indexOf(stopId, nextK < 0 ? 0 : nextK);
+      var i = stops.indexOf(stopId, nextK < 0 ? 0 : nextK);
       if (i < 0) continue;
+      final hits = [for (var k = i; k < stops.length; k++) if (stops[k] == stopId) k];
+      if (hits.length > 1) {
+        // A loop can list a stop twice: take the upcoming occurrence from the server's along_m.
+        final along = _serverAlong(variant, v);
+        final offs = st.offsetsFor(vid);
+        if (along != null && hits.every((k) => k < offs.length)) {
+          i = hits.firstWhere((k) => offs[k] >= along - _passedM, orElse: () => hits.last);
+        }
+      }
       final eta = etaSeconds(st, v, i, nowS);
       if (eta == null) continue;
       out.add(Arrival(

@@ -84,6 +84,22 @@ String stepLineName(RouteStep s) => s.lineName ?? suburbanCorridorName(s.line) ?
 /// A Προαστιακός ride, or a change to one.
 bool stepSuburban(RouteStep s) => s.suburban || suburbanCorridorName(s.line) != null;
 
+/// The city's GTFS id of a bus step's boarding ([board]) or get-off stop, or null when unknown.
+String? stopIdOfStep(TripIndex ix, RouteStep s, {bool board = true}) {
+  final plan = board ? s.fromStop : s.toStop;
+  if (plan != null) {
+    final local = plan.substring(plan.indexOf(':') + 1);
+    if (local.isNotEmpty && ix.ids.contains(local)) return local;
+  }
+  final seq = s.line == null || s.variant == null ? null : ix.l[s.line!]?[s.variant!];
+  final at = board ? s.i : s.j;
+  if (seq != null && at != null && at >= 0 && at < seq.length) {
+    final k = seq[at];
+    if (k >= 0 && k < ix.ids.length && ix.ids[k].isNotEmpty) return ix.ids[k];
+  }
+  return null;
+}
+
 /// The bus a step's live box follows, of [xs] (soonest first, eta in s from now): with no plan time the first
 /// there is time to reach ([reachS]); with one ([plannedInS], s from now) the reachable bus nearest to it, at most
 /// [_runSlackS] off, else none (no claim which bus is the planned one).

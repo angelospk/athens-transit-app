@@ -62,6 +62,63 @@ void main() {
     );
     expect(await api.publicStopCode('40054'), isNull);
   });
+  test('an explicit stop id survives a failed trips index', () async {
+    const now = 10000;
+    final api = Api(cache: MemoryCache(), client: MockClient((r) async => http.Response('down', 500)));
+    final hub = LiveHub(api, clockMs: () => now * 1000);
+    addTearDown(hub.dispose);
+    hub.statics['Α7'] = LineStatic(id: 'Α7', variants: {
+      'v1': const Variant(headsign: 'END', direction: 0, shape: [(37.98932, 23.74744), (38.01, 23.75)], stops: ['60617', 'end']),
+      'v2': const Variant(headsign: 'END', direction: 1, shape: [(37.98885, 23.74825), (38.01, 23.75)], stops: ['60071', 'end']),
+    }, stops: const {
+      '60617': StopInfo(name: 'ΙΠΠΟΚΡΑΤΟΥΣ', lat: 37.98932, lon: 23.74744),
+      '60071': StopInfo(name: 'ΙΠΠΟΚΡΑΤΟΥΣ', lat: 37.98885, lon: 23.74825),
+      'end': StopInfo(name: 'END', lat: 38.01, lon: 23.75),
+    });
+    hub.lives['Α7'] = LineLive(line: 'Α7', updatedAt: now, nextUpdateAt: now + 30, vehicles: [
+      const Vehicle(id: 'bus1', lat: 37.98932, lon: 23.74744, positionAt: now, variant: 'v1', nextStopId: '60617', alongM: 0),
+      const Vehicle(id: 'bus2', lat: 37.98885, lon: 23.74825, positionAt: now, variant: 'v2', nextStopId: '60071', alongM: 0),
+    ]);
+    final board = StopBoard(hub, name: 'ΙΠΠΟΚΡΑΤΟΥΣ', lat: 37.98932, lon: 23.74744, selected: ['Α7'], stopId: '60617');
+    await board.load();
+    expect(board.lines, ['Α7']);
+    expect(board.stopId, '60617');
+    expect(board.arrivals.map((a) => a.vehicleId), ['bus1']);
+  });
+
+  test('an unknown explicit stop id gives no lines, arrivals or planned rows', () async {
+    final now = DateTime.utc(2026, 12, 12, 11);
+    final api = Api(
+      city: City.athens,
+      cache: MemoryCache(),
+      client: MockClient((r) async {
+        if (r.url.path.endsWith('trips.json')) {
+          return http.Response.bytes(
+            utf8.encode(jsonEncode({
+              's': [
+                ['ΔΗΜΑΡΧΕΙΟ', 38.0, 23.7, '40054'],
+              ],
+              'l': {
+                '040': {'v': [0]},
+              },
+              'v': 't',
+            })),
+            200,
+          );
+        }
+        return http.Response('{}', 404);
+      }),
+    );
+    final hub = LiveHub(api, clockMs: () => now.millisecondsSinceEpoch);
+    addTearDown(hub.dispose);
+    final board = StopBoard(hub, name: 'ΔΗΜΑΡΧΕΙΟ', lat: 38, lon: 23.7, selected: ['040'], stopId: 'missing');
+    await board.load();
+    expect(board.lines, isEmpty);
+    expect(board.stopId, 'missing');
+    expect(board.arrivals, isEmpty);
+    expect(board.planned, isEmpty);
+  });
+
   test('empty favourite line selection loads all stop lines and scheduled times; code preserves zeroes', () async {
     final now = DateTime.utc(2026, 12, 12, 11); // 13:00 Athens
     final api = Api(

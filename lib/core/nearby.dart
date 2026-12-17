@@ -13,6 +13,8 @@ class NearbyStop {
   final double? bearingDeg;
   /// Where the buses from this stop go: up to two terminus names (as OASA writes them), most lines first.
   final List<String> towards;
+  /// The stop's GTFS id when the group is one platform; null for a merged group.
+  final String? stopId;
   const NearbyStop({
     required this.name,
     required this.lat,
@@ -22,6 +24,7 @@ class NearbyStop {
     required this.lines,
     this.bearingDeg,
     this.towards = const [],
+    this.stopId,
   });
 }
 
@@ -158,6 +161,7 @@ List<NearbyStop> nearbyStops(TripIndex ix, Pt p, {double radiusM = 600, int max 
         lines: sortLines({for (final k in g.members) ...perStop[k]}),
         bearingDeg: bearingOrNull(p, (ix.s[g.seed].$2, ix.s[g.seed].$3), g.dist),
         towards: _towardsOf(ix, g.members),
+        stopId: g.members.length == 1 && g.seed < ix.ids.length && ix.ids[g.seed].isNotEmpty ? ix.ids[g.seed] : null,
       ),
   ];
 }
@@ -424,8 +428,8 @@ _StopMeta _metaOf(TripIndex ix) {
 }
 
 /// The lines of the nearest physical stop, as on its search-result row.
-List<String> linesAt(TripIndex ix, String name, double lat, double lon) {
-  final k = stopIndexAt(ix, name, lat, lon);
+List<String> linesAt(TripIndex ix, String name, double lat, double lon, {String? stopId}) {
+  final k = stopIndexAt(ix, name, lat, lon, stopId: stopId);
   return k == null ? const [] : linesOfStop(ix, k);
 }
 
@@ -444,14 +448,20 @@ Map<String, List<double>> _headingsAt(TripIndex ix, int k) {
 
 /// The stop across the road from the card of [name] at (lat, lon), when OASA gives it another name (a loop
 /// line's «1η/2η ΚΟΜΒΟΣ»): another name within 100 m, not the next stop on any variant, where a line of both
-/// runs the other way. As on the web (twins, v0.2.6). m is the distance, in metres.
-({String name, double lat, double lon, int m})? acrossStop(TripIndex ix, String name, double lat, double lon) {
+/// runs the other way. With an explicit [stopId] the card is one platform, so its same-name opposite
+/// platform can be across the road too. As on the web (twins, v0.2.6). m is the distance, in metres.
+({String name, double lat, double lon, int m, String? stopId})? acrossStop(TripIndex ix, String name, double lat, double lon, {String? stopId}) {
   final meta = _metaOf(ix);
   final key = fold(name);
   final members = <int>[];
-  for (final k in meta.byName[name] ?? const <int>[]) {
-    final s = ix.s[k];
-    if (distM((s.$2, s.$3), (lat, lon)) <= 200) members.add(k);
+  if (stopId != null) {
+    final k = stopIndexAt(ix, name, lat, lon, stopId: stopId);
+    if (k != null) members.add(k);
+  } else {
+    for (final k in meta.byName[name] ?? const <int>[]) {
+      final s = ix.s[k];
+      if (distM((s.$2, s.$3), (lat, lon)) <= 200) members.add(k);
+    }
   }
   if (members.isEmpty) return null;
 
@@ -465,7 +475,7 @@ Map<String, List<double>> _headingsAt(TripIndex ix, int k) {
     final sj = ix.s[j];
     if ((sj.$2 - lat).abs() > dLat || (sj.$3 - lon).abs() > dLon) continue;
     if (members.contains(j)) continue; // the same name is this card already
-    if (meta.folded[j] == key) continue;
+    if (stopId == null && meta.folded[j] == key) continue;
     final pj = (sj.$2, sj.$3);
     var near = double.infinity;
     for (final k in members) {
@@ -505,7 +515,8 @@ Map<String, List<double>> _headingsAt(TripIndex ix, int k) {
   }
   if (bestJ < 0) return null;
   final s = ix.s[bestJ];
-  return (name: s.$1, lat: s.$2, lon: s.$3, m: bestM.round());
+  final id = bestJ < ix.ids.length && ix.ids[bestJ].isNotEmpty ? ix.ids[bestJ] : null;
+  return (name: s.$1, lat: s.$2, lon: s.$3, m: bestM.round(), stopId: id);
 }
 
 
@@ -544,7 +555,13 @@ Toward? towardOf(TripIndex ix, int k) {
 }
 
 /// The stop named [name] nearest to the point, within 40 m (one side of the road): its index, or null.
-int? stopIndexAt(TripIndex ix, String name, double lat, double lon) {
+/// With [stopId], only the platform with that id, or null when the index does not know it.
+int? stopIndexAt(TripIndex ix, String name, double lat, double lon, {String? stopId}) {
+  if (stopId != null) {
+    if (stopId.isEmpty) return null;
+    final k = ix.ids.indexOf(stopId);
+    return k >= 0 && k < ix.s.length ? k : null;
+  }
   int? best;
   var bestM = 40.0;
   for (final i in _metaOf(ix).byName[name] ?? const <int>[]) {
@@ -556,14 +573,14 @@ int? stopIndexAt(TripIndex ix, String name, double lat, double lon) {
 }
 
 /// The direction of the stop at the point (see [stopIndexAt]).
-Toward? towardAt(TripIndex ix, String name, double lat, double lon) {
-  final k = stopIndexAt(ix, name, lat, lon);
+Toward? towardAt(TripIndex ix, String name, double lat, double lon, {String? stopId}) {
+  final k = stopIndexAt(ix, name, lat, lon, stopId: stopId);
   return k == null ? null : towardOf(ix, k);
 }
 
 /// The GTFS id of the stop at the point (see [stopIndexAt]), or null.
-String? stopIdAt(TripIndex ix, String name, double lat, double lon) {
-  final k = stopIndexAt(ix, name, lat, lon);
+String? stopIdAt(TripIndex ix, String name, double lat, double lon, {String? stopId}) {
+  final k = stopIndexAt(ix, name, lat, lon, stopId: stopId);
   return k == null || k >= ix.ids.length || ix.ids[k].isEmpty ? null : ix.ids[k];
 }
 

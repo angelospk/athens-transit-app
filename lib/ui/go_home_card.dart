@@ -100,10 +100,10 @@ class _NextFav extends StatelessWidget {
   Widget _card(BuildContext context, Deps d) {
     final tx = context.l10n;
     final fav = d.store.favsByTime(DateTime.now().toUtc()).where((f) => f.lines.isNotEmpty).first;
-    final id = ix == null ? null : stopIdAt(ix!, fav.name, fav.lat, fav.lon);
+    final id = fav.stopId ?? (ix == null ? null : stopIdAt(ix!, fav.name, fav.lat, fav.lon));
     final a = d.live.arrivalsNear(fav.name, fav.lat, fav.lon, only: fav.lines, stopId: id).firstOrNull;
     return SmartShell(
-      onTap: () => mapSel.value = StopSel(StopRef(name: fav.name, lat: fav.lat, lon: fav.lon, lines: fav.lines)),
+      onTap: () => mapSel.value = StopSel(StopRef(name: fav.name, lat: fav.lat, lon: fav.lon, lines: fav.lines, stopId: id)),
       kicker: tx.goHomeKickerFrom(greekCaps(fav.name)),
       title: a == null ? tx.goHomeNoneComing(fav.lines.join(', ')) : tx.goHomeNext(a.line, towards(a)),
       minutes: a == null ? null : '${d.live.isOffline ? '~' : ''}${mins(a.etaS)}',
@@ -244,7 +244,7 @@ class _TripCardState extends State<TripCard> {
       ({HomeBoard b, Arrival a, int leaveS})? best;
       for (final b in boards) {
         final walkS = walkMinutes(distM(widget.me, b.at)) * 60;
-        for (final a in await nextArrivalsAt(d.live, b.line, b.variant, (b.stop, b.at.$1, b.at.$2))) {
+        for (final a in await nextArrivalsAt(d.live, b.line, b.variant, (b.stop, b.at.$1, b.at.$2), stopId: b.stopId)) {
           if (a.etaS < walkS) continue;
           if (best == null || a.etaS - walkS < best.leaveS) best = (b: b, a: a, leaveS: a.etaS - walkS);
           break;
