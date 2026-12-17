@@ -142,7 +142,10 @@ class _SearchFieldState extends State<SearchField> {
   @override
   void didUpdateWidget(SearchField old) {
     super.didUpdateWidget(old);
-    if (old.ix != widget.ix) _local();
+    if (old.ix != widget.ix) {
+      _local();
+      if (_recent.isNotEmpty || _focus.hasFocus) _recent = _loadRecent();
+    }
   }
 
   @override
@@ -179,7 +182,9 @@ class _SearchFieldState extends State<SearchField> {
 
   String get _recentKey => 'search.recent.${Deps.of(context).api.city.id}';
 
-  List<_Recent> _loadRecent() {
+  List<_Recent> _loadRecent() => _history().map((r) => r.resolve(widget.ix)).whereType<_Recent>().toList();
+
+  List<_Recent> _history() {
     try {
       final raw = Deps.of(context).store.prefs.getString(_recentKey);
       if (raw == null) return [];
@@ -195,17 +200,18 @@ class _SearchFieldState extends State<SearchField> {
     }
   }
 
-  // × on a recent pick: it leaves the list.
-  void _forget(_Recent r) {
-    final list = [for (final x in _loadRecent()) if (x.key != r.key) x];
-    Deps.of(context).store.prefs.setString(_recentKey, jsonEncode([for (final x in list) x.toJson()])).ignore();
-    setState(() => _recent = list);
-  }
+  void _remember(_Recent r) => _updateRecent(r);
 
-  void _remember(_Recent r) {
-    final list = [r, for (final x in _loadRecent()) if (x.key != r.key) x].take(5).toList();
-    _recent = list;
+  // Keep unavailable poles in storage: a partial index or a removed stop must not redirect
+  // a tap to its twin, nor should an unrelated pick silently erase it before the index returns.
+  void _updateRecent(_Recent r, {bool remove = false}) {
+    final list = [
+      if (!remove) r,
+      for (final x in _history())
+        if ((x.resolve(widget.ix) ?? x).key != r.key) x,
+    ].take(5).toList();
     Deps.of(context).store.prefs.setString(_recentKey, jsonEncode([for (final x in list) x.toJson()])).ignore();
+    _recent = list.map((x) => x.resolve(widget.ix)).whereType<_Recent>().toList();
   }
 
   /// Opens [r] on the map: its name stays in the field, the query behind it for back (UX v2, 5A).
@@ -433,12 +439,12 @@ class _SearchFieldState extends State<SearchField> {
           child: Text(context.l10n.searchLocalOffline, style: TextStyle(fontSize: 13, color: t.muted))),
       // Before typing: the last picks (UX v2, 5A).
       if (_focus.hasFocus && _c.text.isEmpty && _recent.isNotEmpty)
-        Material(
+        Flexible(child: Material(
           color: t.ground,
           elevation: 3,
           borderRadius: BorderRadius.circular(20),
           clipBehavior: Clip.antiAlias,
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child: ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 2),
               child: Text(context.l10n.searchRecent, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.muted)),
@@ -447,16 +453,19 @@ class _SearchFieldState extends State<SearchField> {
               ListTile(
                 leading: r.line != null ? LineBadge(r.line!) : Icon(r.icon),
                 title: Text(r.shown, maxLines: 1, overflow: TextOverflow.ellipsis),
-                subtitle: r.detail.isEmpty ? null : Text(r.detail, maxLines: 1, overflow: TextOverflow.ellipsis),
+                subtitle: r.toward == null && r.detail.isEmpty ? null : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  if (r.toward case final w?) TowardRow(w),
+                  if (r.detail.isNotEmpty) Text(r.detail, maxLines: 1, overflow: TextOverflow.ellipsis),
+                ]),
                 trailing: IconButton(
                   tooltip: tx.searchRecentRemove,
                   icon: Icon(Icons.close, size: 18, color: t.muted),
-                  onPressed: () => _forget(r),
+                  onPressed: () => setState(() => _updateRecent(r, remove: true)),
                 ),
                 onTap: () => _pick(r),
               ),
           ]),
-        ),
+        )),
       if (!_picked && _hidden > 0 && _lineHits.isEmpty && _muniHits.isEmpty && _stopHits.isEmpty && _stationHits.isEmpty)
         Material(
           color: t.ground,
@@ -529,10 +538,7 @@ class _SearchFieldState extends State<SearchField> {
                       if (towardOf(ix, k) case final w?) TowardRow(w),
                       Text(linesOfStop(ix, k).join(', '), maxLines: 1, overflow: TextOverflow.ellipsis),
                     ]),
-                    onTap: () {
-                      final (name, lat, lon) = ix.s[k];
-                      _pick(_Recent.stop(name, lat, lon, linesAt(ix, name, lat, lon)));
-                    },
+                    onTap: () => _pick(_Recent.stop(ix, k)),
                   ),
               if (kinds > 1 && _placeHits.isNotEmpty) head(tx.searchSectionPlaces),
               for (final p in _placeHits)
@@ -615,20 +621,43 @@ class _Station {
 
 /// A pick of the search, kept among «Πρόσφατα» (per city, the last 5) and reopened from there.
 class _Recent {
-  const _Recent(this.kind, this.name, {this.line, this.lat = 0, this.lon = 0, this.lines = const [], this.railId, this.detail = ''});
+  const _Recent(this.kind, this.name, {this.line, this.lat = 0, this.lon = 0, this.lines = const [], this.railId, this.detail = '', this.stopId, this.toward});
   _Recent.line(String id, String name) : this('line', name, line: id);
-  _Recent.stop(String name, double lat, double lon, List<String> lines)
-      : this('stop', name, lat: lat, lon: lon, lines: lines, detail: lines.join(', '));
+  factory _Recent.stop(TripIndex ix, int k) {
+    final (name, lat, lon) = ix.s[k];
+    final lines = linesOfStop(ix, k);
+    final id = k < ix.ids.length && ix.ids[k].isNotEmpty ? ix.ids[k] : null;
+    return _Recent('stop', name, lat: lat, lon: lon, lines: lines, detail: lines.join(', '), stopId: id, toward: towardOf(ix, k));
+  }
   _Recent.station(String name, double lat, double lon, List<String> lines, String? railId, String detail)
       : this('station', name, lat: lat, lon: lon, lines: lines, railId: railId, detail: detail);
   _Recent.place(String name, double lat, double lon, String detail) : this('place', name, lat: lat, lon: lon, detail: detail);
 
   final String kind, name, detail;
-  final String? line, railId;
+  final String? line, railId, stopId;
+  final Toward? toward; // always from the current index, never a saved bearing or translated label
   final double lat, lon;
   final List<String> lines;
 
-  String get key => '$kind|$name|${line ?? ''}|${lat.toStringAsFixed(4)}';
+  // History is already per city. Never identify a pole by a rounded latitude alone.
+  String get key => kind == 'stop'
+      ? (stopId == null ? 'stop|point|$name|$lat|$lon' : 'stop|id|$stopId')
+      : '$kind|$name|${line ?? ''}|${lat.toStringAsFixed(4)}';
+
+  // Refresh at load time (and when the index changes), not on every rebuild. Old entries
+  // have no id: require an exact name and point, not the nearest pole across the street.
+  _Recent? resolve(TripIndex? ix) {
+    if (kind != 'stop' || ix == null || ix.s.isEmpty) return this;
+    final id = stopId;
+    final k = id == null ? ix.s.indexOf((name, lat, lon)) : ix.ids.indexOf(id);
+    if (k < 0 || k >= ix.s.length) return null;
+    // A duplicated id, or a point the coordinate-based card would resolve to another
+    // stop, is not a safe match. Never borrow that other stop's direction.
+    if (id != null && ix.ids.indexOf(id, k + 1) >= 0) return null;
+    final (n, a, o) = ix.s[k];
+    if (stopIndexAt(ix, n, a, o) != k) return null;
+    return _Recent.stop(ix, k);
+  }
 
   IconData get icon => switch (kind) {
         'stop' => Icons.directions_bus_outlined,
@@ -647,7 +676,7 @@ class _Recent {
   String get shown => kind == 'stop' ? titleCase(name) : name;
 
   Map<String, Object?> toJson() =>
-      {'k': kind, 'n': name, 'd': detail, if (line != null) 'l': line, 'a': lat, 'o': lon, 'ls': lines, if (railId != null) 'r': railId};
+      {'k': kind, 'n': name, 'd': detail, if (line != null) 'l': line, 'a': lat, 'o': lon, 'ls': lines, if (railId != null) 'r': railId, if (stopId != null) 'sid': stopId};
 
   factory _Recent.fromJson(Map<String, dynamic> j) => _Recent(
         j['k'] as String,
@@ -658,5 +687,6 @@ class _Recent {
         lon: (j['o'] as num?)?.toDouble() ?? 0,
         lines: [for (final x in (j['ls'] as List?) ?? const []) x as String],
         railId: j['r'] as String?,
+        stopId: j['sid'] as String?,
       );
 }

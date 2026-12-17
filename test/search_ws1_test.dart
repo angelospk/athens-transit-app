@@ -4,11 +4,13 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:athens_transit/core/city.dart';
 import 'package:athens_transit/core/models.dart';
 import 'package:athens_transit/data/api.dart';
 import 'package:athens_transit/data/live.dart';
 import 'package:athens_transit/data/store.dart';
 import 'package:athens_transit/l10n/l10n.dart';
+import 'package:athens_transit/ui/map_sel.dart';
 import 'package:athens_transit/ui/search.dart';
 import 'package:athens_transit/ui/theme.dart';
 import 'package:athens_transit/ui/widgets.dart';
@@ -23,7 +25,7 @@ import 'memory_cache.dart';
 const _ix = TripIndex(v: '', s: [('ΔΟΚΙΜΑΣΤΙΚΗ ΣΤΑΣΗ', 37.98, 23.73)], l: {});
 
 Future<AppStore> _pump(WidgetTester t,
-    {required ValueNotifier<TripIndex?> ix, Future<void>? linesWait, Map<String, Object> prefs = const {}}) async {
+    {required ValueNotifier<TripIndex?> ix, City city = City.athens, Future<void>? linesWait, Map<String, Object> prefs = const {}}) async {
   debugLocale = greek;
   SharedPreferences.setMockInitialValues(prefs);
   final p = await SharedPreferences.getInstance();
@@ -42,8 +44,8 @@ Future<AppStore> _pump(WidgetTester t,
     }
     return http.Response('{"features": []}', 200);
   });
-  final api = Api(client: client, cache: MemoryCache());
-  final store = AppStore(p);
+  final api = Api(client: client, cache: MemoryCache(), city: city);
+  final store = AppStore(p, city: city);
   await t.pumpWidget(Deps(
     store: store,
     live: LiveHub(api),
@@ -55,7 +57,7 @@ Future<AppStore> _pump(WidgetTester t,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       home: Scaffold(
         body: SafeArea(
-          child: ValueListenableBuilder(valueListenable: ix, builder: (_, x, _) => Column(children: [SearchField(ix: x)])),
+          child: ValueListenableBuilder(valueListenable: ix, builder: (_, x, _) => Column(children: [Flexible(child: SearchField(ix: x))])),
         ),
       ),
     ),
@@ -138,5 +140,129 @@ void main() {
     expect(find.text('Δεύτερο μέρος'), findsOneWidget);
     final kept = jsonDecode(store.prefs.getString('search.recent.athens')!) as List;
     expect([for (final x in kept) (x as Map)['n']], ['Δεύτερο μέρος']);
+  });
+
+  // Both poles have the same latitude and the same line. Only the direction tells them apart.
+  for (final city in [City.athens, City.thessaloniki]) {
+    testWidgets('${city.id}: same-name poles reopen separately with their current direction after reload', (t) async {
+      final (lat, lon) = city == City.athens ? (37.98, 23.73) : (40.63, 22.95);
+      final key = 'search.recent.${city.id}';
+      const name = 'ΔΟΚΙΜΑΣΤΙΚΗ ΣΤΑΣΗ';
+      final ix = ValueNotifier<TripIndex?>(TripIndex(
+        v: 'first',
+        s: [(name, lat, lon), (name, lat, lon + .0007)],
+        ids: const ['s-west', 's-east'],
+        l: const {'025': {'a': [0, 1]}},
+        dn: const ['ΜΟΥΣΕΙΟ', 'ΚΕΝΤΡΟ'],
+        ds: const [[null, 0], [null, 1]],
+      ));
+      final store = await _pump(t, ix: ix, city: city);
+      for (final toward in ['προς ΜΟΥΣΕΙΟ', 'προς ΚΕΝΤΡΟ']) {
+        await _type(t, 'δοκιμαστικη στ');
+        await t.tap(find.text(toward));
+        await t.pump();
+        expect((mapSel.value as StopSel).stop.lon, toward == 'προς ΜΟΥΣΕΙΟ' ? lon : lon + .0007);
+        mapSel.value = null;
+        await t.pump();
+      }
+      final saved = store.prefs.getString(key)!;
+      expect((jsonDecode(saved) as List).length, 2);
+      await t.pumpWidget(const SizedBox.shrink());
+      await t.pump();
+      ix.value = null; // fresh process: the trip index has not arrived yet
+      final reloaded = await _pump(t, ix: ix, city: city, prefs: {key: saved});
+      await _type(t, '');
+      expect(find.byType(TowardRow), findsNothing);
+      ix.value = TripIndex(
+        v: 'next',
+        s: [(name, lat, lon + .0007), (name, lat, lon + .0001)],
+        ids: const ['s-east', 's-west'], // order, position and destination changed
+        l: const {'025': {'a': [0, 1]}},
+        dn: const ['ΛΙΜΑΝΙ', 'ΚΕΝΤΡΟ'],
+        ds: const [[null, 1], [null, 0]],
+      );
+      await t.pump();
+      expect(find.text('προς ΜΟΥΣΕΙΟ'), findsNothing);
+      expect(find.text('προς ΚΕΝΤΡΟ'), findsOneWidget);
+      expect(find.text('προς ΛΙΜΑΝΙ'), findsOneWidget);
+      expect(find.textContaining('s-west'), findsNothing);
+      await t.tap(find.text('προς ΛΙΜΑΝΙ'));
+      await t.pump();
+      expect((mapSel.value as StopSel).stop.lon, lon + .0001);
+      mapSel.value = null;
+      await t.pump();
+      await _type(t, '');
+      expect(find.byTooltip('Αφαίρεση από τα πρόσφατα'), findsNWidgets(2)); // no third row after the move
+      await t.tap(find.byTooltip('Αφαίρεση από τα πρόσφατα').first);
+      await t.pump();
+      expect(find.text('προς ΛΙΜΑΝΙ'), findsNothing);
+      expect((jsonDecode(reloaded.prefs.getString(key)!) as List).length, 1);
+      await t.tap(find.text('προς ΚΕΝΤΡΟ'));
+      await t.pump();
+      expect((mapSel.value as StopSel).stop.lon, lon + .0007);
+      mapSel.value = null;
+      await t.pump();
+    });
+  }
+
+  testWidgets('legacy stop history without ids keeps both coordinates and never borrows a nearby direction', (t) async {
+    const key = 'search.recent.athens';
+    const name = 'ΔΟΚΙΜΑΣΤΙΚΗ ΣΤΑΣΗ';
+    Map<String, Object> old(double lon) => {'k': 'stop', 'n': name, 'a': 37.98, 'o': lon, 'ls': ['025'], 'd': '025'};
+    final ix = ValueNotifier<TripIndex?>(const TripIndex(
+      v: 'no-ids',
+      s: [(name, 37.98, 23.73), (name, 37.98, 23.7302)],
+      l: {'025': {'a': [0, 1]}},
+      dn: ['ΚΕΝΤΡΟ'],
+      ds: [[], [null, 0]],
+    ));
+    final store = await _pump(t, ix: ix, prefs: {key: jsonEncode([old(23.73), old(23.7302)])});
+    await _type(t, '');
+    expect(find.text('προς ΚΕΝΤΡΟ'), findsOneWidget);
+    expect(find.byType(TowardRow), findsOneWidget);
+    await t.tap(find.byTooltip('Αφαίρεση από τα πρόσφατα').last);
+    await t.pump();
+    expect((jsonDecode(store.prefs.getString(key)!) as List).single['o'], 23.73);
+    expect(find.byType(TowardRow), findsNothing);
+    await t.tap(find.text('025'));
+    await t.pump();
+    expect((mapSel.value as StopSel).stop.lon, 23.73);
+    mapSel.value = null;
+    await t.pump();
+  });
+
+  testWidgets('a missing stop id is not silently rebound, deleted or guessed from the other pole', (t) async {
+    const key = 'search.recent.athens';
+    const name = 'ΔΟΚΙΜΑΣΤΙΚΗ ΣΤΑΣΗ';
+    final ix = ValueNotifier<TripIndex?>(const TripIndex(
+      v: 'partial',
+      s: [(name, 37.98, 23.73)],
+      ids: ['other'],
+      l: {},
+      dn: ['ΚΕΝΤΡΟ'],
+      ds: [[null, 0]],
+    ));
+    final store = await _pump(t, ix: ix, prefs: {
+      key: jsonEncode([
+        {'k': 'stop', 'n': name, 'a': 37.98, 'o': 23.73, 'sid': 'original'},
+        {'k': 'place', 'n': 'Μέρος', 'a': 37.98, 'o': 23.73},
+      ]),
+    });
+    await _type(t, '');
+    expect(find.byType(TowardRow), findsNothing);
+    expect(find.byTooltip('Αφαίρεση από τα πρόσφατα'), findsOneWidget);
+    await t.tap(find.byTooltip('Αφαίρεση από τα πρόσφατα'));
+    await t.pump();
+    expect((jsonDecode(store.prefs.getString(key)!) as List).single['sid'], 'original');
+    ix.value = const TripIndex(
+      v: 'restored',
+      s: [(name, 37.98, 23.731)],
+      ids: ['original'],
+      l: {},
+      dn: ['ΛΙΜΑΝΙ'],
+      ds: [[null, 0]],
+    );
+    await t.pump();
+    expect(find.text('προς ΛΙΜΑΝΙ'), findsOneWidget);
   });
 }
