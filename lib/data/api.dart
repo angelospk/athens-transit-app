@@ -19,7 +19,7 @@ import '../core/city.dart';
 import '../core/geo.dart';
 import '../core/models.dart';
 import '../core/muni.dart';
-import '../core/nearby.dart' show fold, nameMatches;
+import '../core/nearby.dart' show fold, greeklish, nameMatches;
 import '../core/plan.dart';
 import '../core/train_marker.dart';
 import '../core/plan_retry.dart' show PlanTry;
@@ -61,14 +61,18 @@ final _numberToken = RegExp(r'(?:^|\s)\d{1,4}(?:[-–]\d{1,4})?[α-ωa-z]?(?=\s|
 final _letter = RegExp(r'[α-ωa-z]');
 String _norm(Object? s) => s is String ? fold(s).trim().replaceAll(RegExp(r'\s+'), ' ') : '';
 String _numberKey(Object? s) => _norm(s).replaceAll(' ', '').replaceAll('–', '-');
+final _greekRe = RegExp('[α-ω]'), _latinRe = RegExp('[a-z]');
+bool _sameAddressText(String a, String b) =>
+    a.isNotEmpty && b.isNotEmpty &&
+    (a == b || ((_greekRe.hasMatch(a) && _latinRe.hasMatch(b) || _latinRe.hasMatch(a) && _greekRe.hasMatch(b)) && greeklish(a) == greeklish(b)));
 
 bool _matchesAddress(RegExpMatch a, Map p) =>
     p['type'] != 'street' && p['interpolated'] != true &&
     !(p['match'] is Map && p['match']['interpolated'] == true) &&
     p['osm_key'] != 'boundary' && p['osm_value'] != 'bus_stop' &&
-    _norm(p['street']) == _norm(a[1]) &&
-    _numberKey(p['housenumber']) == _numberKey(a[2]) &&
-    (a[3] == null || [p['city'], p['district'], p['locality']].any((s) => _norm(s) == _norm(a[3])));
+    _sameAddressText(_norm(p['street']), _norm(a[1])) &&
+    _sameAddressText(_numberKey(p['housenumber']), _numberKey(a[2])) &&
+    (a[3] == null || [p['city'], p['district'], p['locality']].any((s) => _sameAddressText(_norm(s), _norm(a[3]))));
 
 typedef _Geocoded = ({List<Place> hits, Set<Place>? numbered});
 
