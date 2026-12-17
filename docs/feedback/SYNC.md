@@ -8,10 +8,10 @@ spreadsheet, share the inbox key or paste it into a GitHub issue.
 
 1. In a **new standalone** Apps Script project replace the sample code with
    [Inbox.gs](Inbox.gs). Leave the existing form deployment untouched.
-2. Run `setupInbox` as the Sheet owner. Accept the Sheets permission.
+2. Run `setupInbox` as the Sheet owner. Accept Sheets and Drive access.
    Check the new Triage and StopReview tabs. In Project Settings find
    `INBOX_KEY` under Script Properties. This key grants access to the
-   feedback text and queue updates. Keep the project private.
+   feedback text, private images and approval fields. Keep the project private.
 3. Deploy as a web app, execute as Me, access Anyone. Only authenticated
    POSTs with the generated key return data. The URL itself is reachable
    publicly. Disable the deployment to revoke access or delete the key,
@@ -27,6 +27,48 @@ spreadsheet, share the inbox key or paste it into a GitHub issue.
    start staseis-inbox.service once. Check the two tabs before enabling
    staseis-inbox.timer with --now. No Google Cloud project setup, GitHub
    token in Apps Script or Apps Script trigger is needed.
+
+## Upgrade the standalone inbox
+
+1. As the owner with access to the private uploads, open the **inbox** Apps
+   Script project, replace its code with Inbox.gs and save. Leave the form alone.
+2. Select `setupInbox` → Run → Review permissions. Choose the owner account
+   and allow Sheets and Drive access. DriveApp needs fresh authorization.
+   Setup keeps the existing key and queues.
+3. Choose Deploy → Manage deployments → select the existing web app → Edit
+   (pencil) → Version → New version. Keep Execute as Me and access Anyone.
+   Click Deploy, authorize if prompted, then Done. The /exec URL stays the same.
+
+## Owner commands
+
+Run from the app checkout. The CLI reads missing INBOX_URL and INBOX_KEY
+from `~/.config/staseis-inbox/env`. No arguments runs the usual poll.
+Replace the sample ID with column A and the image row with the Feedback row.
+
+```sh
+python3 tool/feedback_inbox.py decide Triage 0123456789abcdef archive
+python3 tool/feedback_inbox.py decide StopReview 0123456789abcdef done
+python3 tool/feedback_inbox.py decide Triage 0123456789abcdef --area app --title 'Public title' --body 'Reviewed public description'
+python3 tool/feedback_inbox.py decide Triage 0123456789abcdef --issue ''
+python3 tool/feedback_inbox.py image 42
+python3 tool/feedback_inbox.py image 42 review.png
+```
+
+Authenticated `decide` takes queue, id and any subset of decision, area, title,
+body and issue (F:J). It only edits an existing unique ID. Omit a field to
+keep it or pass `''` to clear it. Formula prefixes are rejected. Only pass
+reviewed public copy in shell arguments. A matching `create <ID>` can publish
+on the next poll. The worker uses `update` for A:E and K only. Both actions
+share one key, so anyone with that key can approve publication.
+
+Authenticated `image` takes a row and reads Feedback F only. It returns null
+or private JPEG, PNG or WebP data up to 2 MiB. Drive sharing stays unchanged.
+The optional filename must be new and stays inside
+`~/.local/state/staseis-inbox/images/` (0700, files 0600). Without a name
+the tool generates one with the correct extension. Keep these files private.
+New investigations receive only the local path via stdin as untrusted visual
+evidence. Missing images and download or save errors leave launches unchanged.
+Local copies remain until manually removed.
 
 ## Review
 

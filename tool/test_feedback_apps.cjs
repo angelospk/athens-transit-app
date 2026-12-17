@@ -48,4 +48,58 @@ assert.equal(tabs.Triage.rows[1][5],'archive');
 row[4]='=1+1';
 assert.equal(update(),false);
 assert.equal(tabs.StopReview.rows.length,1);
+
+const issue = 'https://github.com/angelospk/staseis-map/issues/12';
+const target = {action:'decide', queue:'Triage', id:row[1]};
+const decision = {...target, decision:'create ' + row[1], area:'web', title:'Title', body:'Body', issue};
+const current = tabs.Triage.rows[1];
+current[10] = issue;
+const before = current.slice();
+assert.equal(request(decision).ok, false);
+assert.deepEqual(current, before);
+assert.equal(request({key,...decision}).ok, true);
+assert.deepEqual(current, [...before.slice(0,5), decision.decision,'web','Title','Body',issue,issue]);
+assert.equal(request({key,...target,issue:''}).ok, true);
+const human = [decision.decision,'web','Title','Body',''];
+assert.deepEqual(current.slice(5,10), human);
+row[4] = 'queued';
+assert.equal(request({key,action:'update',updates:[[...row,'archive','rt','bad','bad',issue]]}).ok,true);
+assert.deepEqual(current.slice(5,10), human);
+const unchanged = JSON.stringify(tabs.Triage.rows);
+for (const bad of [{queue:'Feedback'}, {id:'bad'}, {id:'a'.repeat(16)}, {area:'bad'},
+                   {decision:'x'.repeat(201)}, {title:'x'.repeat(301)}, {body:'x'.repeat(10001)},
+                   {issue:issue+'?bad'}, {body:null}, {status:'done'}, {title:'=1'}, {body:' +1'},
+                   {decision:'-1'}, {body:'@bad'}]) {
+  assert.equal(request({key,...decision,decision:'archive',...bad}).ok,false);
+  assert.equal(JSON.stringify(tabs.Triage.rows), unchanged);
+}
+assert.equal(request({key,action:'update',updates:[['StopReview',...row.slice(1)]]}).ok,true);
+assert.equal(request({key,...target,queue:'StopReview',decision:'done'}).ok,true);
+assert.equal(tabs.StopReview.rows[1][5],'done');
+
+const image = {action:'image',row:2};
+const url = 'https://drive.google.com/file/d/synthetic_id-123/view?usp=drivesdk';
+const bytes = Buffer.from('synthetic image');
+let mime = 'image/png', size = bytes.length, reads = 0;
+ctx.DriveApp = {getFileById(id) {
+  assert.equal(id,'synthetic_id-123');
+  return {getMimeType:()=>mime, getSize:()=>size, getBlob:()=>{reads++;return {getBytes:()=>bytes}}};
+}};
+ctx.Utilities.base64Encode = b => b.toString('base64');
+tabs.Feedback.rows[1][5] = url;
+assert.equal(request(image).ok,false);
+for (const row of [1,3,2.1,'2']) assert.equal(request({key,...image,row}).ok,false);
+assert.equal(reads,0);
+assert.deepEqual(request({key,...image}),{ok:true,image:{type:mime,url,data:bytes.toString('base64')}});
+mime = 'text/html';
+assert.equal(request({key,...image}).ok,false);
+mime = 'image/jpeg';
+size = 2*1024*1024+1;
+assert.equal(request({key,...image}).ok,false);
+assert.equal(reads,1);
+size = bytes.length;
+tabs.Feedback.rows[1][5] = 'https://drive.google.com/file/d/!/view';
+assert.equal(request({key,...image}).ok,false);
+tabs.Feedback.rows[1][5] = '';
+assert.deepEqual(request({key,...image}),{ok:true,image:null});
 console.log('Apps Script inbox checks passed');

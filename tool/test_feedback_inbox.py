@@ -1,3 +1,4 @@
+import base64
 import json
 import os
 import tempfile
@@ -11,6 +12,48 @@ import feedback_inbox as app
 class InboxTest(unittest.TestCase):
     def setUp(self):
         self.data = {'source': [['1', 'private GPS', 'build', 'page', False]], 'queues': [[], []]}
+
+    @patch('feedback_inbox.inbox')
+    def test_decide_cli_and_validation(self, inbox):
+        key = '0123456789abcdef'
+        with tempfile.TemporaryDirectory() as tmp, patch.object(Path, 'home', return_value=Path(tmp)), \
+                patch.dict(os.environ, {'INBOX_URL': 'existing'}, clear=True):
+            env = Path(tmp) / '.config/staseis-inbox/env'
+            env.parent.mkdir(parents=True)
+            env.write_text('INBOX_URL=ignored\nINBOX_KEY="synthetic"\n')
+            app.main(['decide', 'Triage', key, 'archive', '--issue', ''])
+            self.assertEqual(os.environ['INBOX_URL'], 'existing')
+            self.assertEqual(os.environ['INBOX_KEY'], 'synthetic')
+        inbox.assert_called_once_with('decide', queue='Triage', id=key, decision='archive', issue='')
+        for fields in [{}, {'body': '+1'}, {'title': ' =1'}, {'area': 'other'}, {'issue': 'bad'},
+                       {'decision': 'a'*201}, {'title': 'a'*301}, {'body': 'a'*10001}, {'note': ''}]:
+            with self.assertRaises(ValueError):
+                app.decide('StopReview', key, **fields)
+        self.assertEqual(inbox.call_count, 1)
+
+    @patch('feedback_inbox.inbox')
+    def test_private_image_cli(self, inbox):
+        data = b'synthetic image'
+        encoded = base64.b64encode(data).decode()
+        inbox.return_value = {'image': {'type': 'image/png', 'data': encoded}}
+        with tempfile.TemporaryDirectory() as tmp, patch.object(Path, 'home', return_value=Path(tmp)), \
+                patch('feedback_inbox.load_env'), patch('builtins.print') as output:
+            app.main(['image', '2', 'test.png'])
+            inbox.assert_called_once_with('image', row=2)
+            path = Path(tmp) / '.local/state/staseis-inbox/images/test.png'
+            self.assertEqual(path.read_bytes(), data)
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(path.parent.stat().st_mode & 0o777, 0o700)
+            self.assertIn(str(path), str(output.call_args))
+            self.assertNotIn(encoded, str(output.call_args))
+            with self.assertRaises(FileExistsError):
+                app.fetch_image(2, 'test.png')
+            with self.assertRaises(ValueError):
+                app.fetch_image(2, '../test.png')
+            with self.assertRaises(ValueError):
+                app.fetch_image(1)
+            inbox.return_value = {'image': None}
+            self.assertIsNone(app.fetch_image(2))
 
     @patch('feedback_inbox.classify', return_value='stop_location')
     @patch('feedback_inbox.create_issue')

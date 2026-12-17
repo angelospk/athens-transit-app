@@ -1,10 +1,13 @@
 """Private Apps Script inbox. Only manually approved public fields may leave for GitHub."""
+import argparse
+import base64
 import csv
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
 import urllib.request
 
@@ -272,7 +275,87 @@ def process(snapshot, baseline):
     return updates
 
 
-def main():
+def load_env():
+    missing = {'INBOX_URL', 'INBOX_KEY'} - os.environ.keys()
+    if missing:
+        for line in (Path.home() / '.config/staseis-inbox/env').read_text().splitlines():
+            name, _, value = line.partition('=')
+            if name.strip() in missing:
+                os.environ[name.strip()] = value.strip().strip('"\'')
+
+
+def decide(queue, id, **fields):
+    if (queue not in ('Triage', 'StopReview') or not isinstance(id, str)
+            or not re.fullmatch('[a-f0-9]{16}', id) or not fields):
+        raise ValueError('Invalid decision target')
+    for field, value in fields.items():
+        if (field not in ('decision', 'area', 'title', 'body', 'issue')
+                or not isinstance(value, str) or re.match(r'\s*[=+@-]', value)
+                or field == 'decision' and not re.fullmatch(r'[A-Za-z0-9 .:#_()-]{0,200}', value)
+                or field == 'area' and value and value not in REPOS
+                or field == 'title' and len(value.encode('utf-16-le')) > 600
+                or field == 'body' and len(value.encode('utf-16-le')) > 20000
+                or field == 'issue' and value and not re.fullmatch(
+                    r'https://github\.com/angelospk/(athens-transit-app|staseis-map|staseis-rt)/issues/[0-9]+', value)):
+            raise ValueError('Invalid decision field')
+    return inbox('decide', queue=queue, id=id, **fields)
+
+
+def fetch_image(row, name=None):
+    if type(row) is not int or row < 2:
+        raise ValueError('Invalid row')
+    if name is not None and not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9_.-]*', name):
+        raise ValueError('Expected a filename')
+    image = inbox('image', row=row)['image']
+    if image is None:
+        return None
+    suffix = {'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp'}[image['type']]
+    data = base64.b64decode(image['data'], validate=True)
+    if not data or len(data) > 2 * 1024 * 1024:
+        raise ValueError('Invalid image size')
+    folder = Path.home() / '.local/state/staseis-inbox/images'
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if folder.is_symlink():
+        raise ValueError('Invalid image directory')
+    folder.chmod(0o700)
+    if name is None:
+        fd, filename = tempfile.mkstemp(dir=folder, prefix=f'{row}-', suffix=suffix)
+        path = Path(filename)
+    else:
+        path = folder / name
+        fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    try:
+        with os.fdopen(fd, 'wb') as out:
+            out.write(data)
+    except OSError:
+        path.unlink(missing_ok=True)
+        raise
+    return path
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(allow_abbrev=False)
+    commands = parser.add_subparsers(dest='command')
+    review = commands.add_parser('decide', allow_abbrev=False)
+    review.add_argument('queue')
+    review.add_argument('id')
+    review.add_argument('decision', nargs='?')
+    for field in ('area', 'title', 'body', 'issue'):
+        review.add_argument('--' + field)
+    image = commands.add_parser('image')
+    image.add_argument('row', type=int)
+    image.add_argument('name', nargs='?')
+    args = vars(parser.parse_args(argv))
+    command = args.pop('command')
+    load_env()
+    if command == 'decide':
+        decide(**{k: v for k, v in args.items() if v is not None})
+        return
+    if command == 'image':
+        path = fetch_image(**args)
+        print(f'{path} ({path.stat().st_size} bytes)' if path else 'No image')
+        return
+
     baseline = json.loads((ROOT / 'docs/feedback/seen.json').read_text())['seen']
     updates = process(inbox('read'), baseline)
     for i in range(0, len(updates), 100):
@@ -281,4 +364,7 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    try:
+        main()
+    except Exception:
+        sys.exit('Inbox operation failed')
