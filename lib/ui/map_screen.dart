@@ -201,11 +201,12 @@ List<Map<String, Object>> lineRouteFeatures(Iterable<DrawnLine> lines, {bool oth
 @visibleForTesting
 StopRef routeStopRef(LineStatic st, String stopId, TripIndex? ix) {
   final s = st.stops[stopId]!;
+  final lines = ix == null ? const <String>[] : linesAt(ix, s.name, s.lat, s.lon, stopId: stopId);
   return StopRef(
     name: s.name,
     lat: s.lat,
     lon: s.lon,
-    lines: ix == null ? [st.id] : linesAt(ix, s.name, s.lat, s.lon, stopId: stopId),
+    lines: lines.isEmpty ? [st.id] : lines,
     stopId: stopId,
   );
 }
@@ -2205,7 +2206,7 @@ class _HomeSheetState extends State<_HomeSheet> {
         ),
       for (final (i, f) in favs.indexed) ...[
         Enter(
-          key: ValueKey('fav|${f.name}|${f.lat},${f.lon}'),
+          key: ValueKey('fav|${f.key}'),
           i: i,
           child: _StopGroup(
             place: NearPlace(kind: NearKind.bus, name: f.name, lat: f.lat, lon: f.lon, distM: me == null ? -1 : distM(me!, (f.lat, f.lon)), lines: f.lines, stopId: f.stopId),

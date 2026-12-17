@@ -19,10 +19,13 @@ int? stopsLeft(List<String> stops, int i, Vehicle v, int nowS) {
   return i - k + 1;
 }
 
+final _shapeRoutes = Expando<ShapeRoute>();
+
 double? _serverAlong(Variant variant, Vehicle v) {
   final along = v.alongM;
   if (along == null) return null;
-  return alongS(ShapeRoute(shape: variant.shape, cum: cumulative(variant.shape), lengthM: variant.lengthM), along, (v.lat, v.lon));
+  final route = _shapeRoutes[variant] ??= ShapeRoute(shape: variant.shape, cum: cumulative(variant.shape), lengthM: variant.lengthM);
+  return alongS(route, along, (v.lat, v.lon));
 }
 
 /// Projects [v] onto its variant shape once, returning its position `s` (metres along the shape), or null.

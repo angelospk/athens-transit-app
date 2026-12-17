@@ -109,6 +109,9 @@ void main() {
     final withIndex = routeStopRef(st, '60617', ix);
     expect(withIndex.stopId, '60617');
     expect(withIndex.lines, ['Α7']);
+    final stale = routeStopRef(st, '60617', const TripIndex(v: 'stale', s: [], l: {}));
+    expect(stale.stopId, '60617');
+    expect(stale.lines, ['Α7']);
   });
 
   test('live arrivals at one platform exclude the opposite direction', () {

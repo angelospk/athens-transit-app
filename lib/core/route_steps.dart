@@ -89,7 +89,7 @@ String? stopIdOfStep(TripIndex ix, RouteStep s, {bool board = true}) {
   final plan = board ? s.fromStop : s.toStop;
   if (plan != null) {
     final local = plan.substring(plan.indexOf(':') + 1);
-    if (ix.ids.contains(local)) return local;
+    if (local.isNotEmpty && ix.ids.contains(local)) return local;
   }
   final seq = s.line == null || s.variant == null ? null : ix.l[s.line!]?[s.variant!];
   final at = board ? s.i : s.j;
