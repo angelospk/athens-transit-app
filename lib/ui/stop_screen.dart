@@ -313,7 +313,6 @@ class _StopPanelState extends State<StopPanel> {
               const CloseSel(),
             ]),
             Text(titleCase(s.name), style: Theme.of(context).textTheme.headlineSmall),
-            if (_code case final code?) StopCode(code),
             // Home/work and which way the buses leave here (as the web); no line count (UX v2, 3A).
             if ([if (fav?.place == Place.home) tx.commonHome, if (fav?.place == Place.work) tx.commonWork] case final words
                 when words.isNotEmpty || toward != null)
@@ -464,6 +463,12 @@ class _StopPanelState extends State<StopPanel> {
               ),
             const SizedBox(height: 16),
             const LiveNote(),
+            // Give the sign code its own footer line, even when the label wraps.
+            if (_code case final code? when code.trim().isNotEmpty)
+              Align(
+                alignment: Alignment.centerRight,
+                child: DefaultTextStyle.merge(textAlign: TextAlign.right, child: StopCode(code)),
+              ),
           ]);
       },
     );
