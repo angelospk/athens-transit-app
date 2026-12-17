@@ -429,7 +429,9 @@ MapSel? routeStepSel(List<RouteStep> steps, int k,
             fromTrip: true);
       }
     }
-    final known = stations.where((x) => x.name == name).firstOrNull;
+    final known = stations
+        .where((x) => fold(x.name) == fold(name) && distM((x.lat, x.lon), at) <= 250)
+        .fold<MetroStation?>(null, (best, x) => best == null || distM((x.lat, x.lon), at) < distM((best.lat, best.lon), at) ? x : best);
     return StationSel(name, at,
         lines: known?.lines ?? [if (ride.line case final l? when !ride.suburban) l],
         focusLine: out ? null : ride.line,
