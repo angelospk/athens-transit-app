@@ -13,7 +13,9 @@ import '../core/models.dart';
 import '../core/nearby.dart';
 import '../core/rules.dart';
 import '../core/stop_arrivals.dart';
+import '../data/api.dart' show ServerStopBoard;
 import '../data/live.dart';
+import '../data/stop_board.dart' show mergeArrivals;
 import '../data/stopfix_store.dart';
 import '../data/store.dart';
 import '../l10n/l10n.dart';
@@ -67,6 +69,10 @@ class _StopPanelState extends State<StopPanel> {
   ({String name, double lat, double lon, int m, String? stopId})? _across; // the stop across the road, another name
   bool _askedAcross = false;
   StopRef? _schedFor; // the stop whose timetables are loading: a second call for it waits for that one
+  ServerStopBoard? _server;
+  Timer? _boardTimer;
+  int _boardQuick = 0;
+  String? _boardId;
 
   StopRef get s => widget.stop;
   String? get _stopId => s.stopId ?? (_ix == null ? null : stopIdAt(_ix!, s.name, s.lat, s.lon));
@@ -75,9 +81,9 @@ class _StopPanelState extends State<StopPanel> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     // The timetable too, now and then: a run that did not start is known only some minutes after it.
-    _timer ??= Timer.periodic(const Duration(seconds: 30), (t) {
+    _timer ??= Timer.periodic(const Duration(seconds: 20), (t) {
       _loadOthers();
-      if (t.tick % 10 == 0) _loadSchedules();
+      if (t.tick % 15 == 0) _loadSchedules();
     });
     if (!_askedAcross) {
       _askedAcross = true;
@@ -86,6 +92,38 @@ class _StopPanelState extends State<StopPanel> {
     }
     if (others.isEmpty) _loadOthers();
     if (_schedules.isEmpty) _loadSchedules();
+    _syncBoard();
+  }
+
+  // The backend's stop board: every 20 s, or again in 2 s while warming/refreshing, at most 3 quick retries
+  // in a row. The local arrivals stay the fallback when the board is unavailable.
+  void _syncBoard() {
+    final id = _stopId;
+    if (id == null || id == _boardId) return;
+    _boardTimer?.cancel();
+    _boardId = id;
+    _boardQuick = 0;
+    _server = null;
+    _pollBoard();
+  }
+
+  Future<void> _pollBoard() async {
+    final id = _boardId;
+    if (id == null || !mounted) return;
+    final d = Deps.of(context);
+    final b = await d.api.stopBoard(id);
+    if (!mounted || id != _boardId) return;
+    if (_server != b) setState(() => _server = b);
+    final int wait;
+    if (b?.pending == true && _boardQuick < 3) {
+      _boardQuick++;
+      wait = 2;
+    } else {
+      _boardQuick = 0;
+      wait = 20;
+    }
+    _boardTimer?.cancel();
+    _boardTimer = Timer(Duration(seconds: wait), _pollBoard);
   }
 
   // Every line's route, asked at once beside the tiles and the timetables: the planned rows and the
@@ -102,6 +140,7 @@ class _StopPanelState extends State<StopPanel> {
         _ix = ix;
         _across = acrossStop(ix, stop.name, stop.lat, stop.lon, stopId: stop.stopId);
       });
+      _syncBoard();
       final id = stopIdAt(ix, stop.name, stop.lat, stop.lon, stopId: stop.stopId);
       if (id != null) {
         final code = await Deps.of(context).api.publicStopCode(id);
@@ -211,16 +250,22 @@ class _StopPanelState extends State<StopPanel> {
       _ix = null;
       _code = null;
       _across = null;
+      _boardTimer?.cancel();
+      _boardId = null;
+      _boardQuick = 0;
+      _server = null;
       _warmStatics();
       _loadOthers();
       _loadSchedules();
       _loadAcross();
+      _syncBoard();
     }
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    _boardTimer?.cancel();
     super.dispose();
   }
 
@@ -237,9 +282,19 @@ class _StopPanelState extends State<StopPanel> {
           out.addAll(arrivalsAt(id, {e.key: st}, {e.key: e.value}, now));
         }
       }
-      out.sort((a, b) => a.etaS.compareTo(b.etaS));
     }
-    return out;
+    final server = <Arrival>[];
+    final b = _server;
+    if (b != null && d.api.net.value && !d.live.isOffline) {
+      final now = d.live.nowS;
+      for (final row in b.arrivals) {
+        if (!everything && !mine.contains(row.line)) continue;
+        if (row.at < now - 60) continue;
+        final a = row.toArrival(now);
+        if (a != null) server.add(a);
+      }
+    }
+    return mergeArrivals(server, out);
   }
 
   // The row's bell: outlined with no alert for its line at this stop, filled with one. It opens the alert sheet
@@ -358,8 +413,18 @@ class _StopPanelState extends State<StopPanel> {
                 ]),
               ),
             const SizedBox(height: 4),
+            // After a backend restart a line has no poll yet: its buses may still come.
+            if (groups.isEmpty && _server?.warming == true && d.api.net.value && !d.live.isOffline)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 24),
+                child: Row(children: [
+                  SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: t.muted)),
+                  const SizedBox(width: 10),
+                  Text(tx.stopArrivalsLoading, style: TextStyle(color: t.muted)),
+                ]),
+              )
             // A city whose buses send no position (app#61): no «no GPS bus» lines, the service note says it.
-            if (groups.isEmpty && d.store.city.service != Service.timetable)
+            else if (groups.isEmpty && d.store.city.service != Service.timetable)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 24),
                 child: Text(tx.stopNoBus, style: TextStyle(color: t.muted)),

@@ -18,6 +18,7 @@ import '../core/evening_plan.dart';
 import '../core/athens_time.dart';
 import '../core/city.dart';
 import '../core/clock.dart';
+import '../core/eta.dart' show Arrival;
 import '../core/geo.dart';
 import '../core/models.dart';
 import '../core/muni.dart';
@@ -129,6 +130,87 @@ class ApiError implements Exception {
   bool get warmingUp => status == 503 && errorCode == 'warming_up';
   @override
   String toString() => 'HTTP $status $url';
+}
+
+/// One row of `/v1/stops/{id}`: a live bus, or a timetable run (`source: "schedule"`).
+class ServerArrival {
+  const ServerArrival({
+    required this.line,
+    required this.variant,
+    required this.headsign,
+    required this.vehicle,
+    required this.etaS,
+    required this.at,
+    required this.source,
+    this.delayS,
+    this.positionAt = 0,
+    this.stopsAway,
+  });
+  final String line, variant, headsign, vehicle, source;
+  final int etaS, at, positionAt;
+  final int? delayS, stopsAway;
+
+  /// The app's arrival at server time [nowS] (seconds until [at], never past 0), or null for a timetable run.
+  Arrival? toArrival(int nowS) {
+    if (source == 'schedule') return null;
+    final left = at - nowS;
+    return Arrival(
+      line: line,
+      variant: variant,
+      headsign: headsign,
+      vehicleId: vehicle,
+      etaS: left < 0 ? 0 : left,
+      stopsLeft: stopsAway,
+      delayS: delayS,
+      positionAt: positionAt,
+    );
+  }
+}
+
+/// The backend's stop board (`GET /v1/stops/{id}`).
+class ServerStopBoard {
+  const ServerStopBoard({
+    required this.arrivals,
+    required this.usual,
+    required this.warming,
+    required this.refreshing,
+    required this.updatedAt,
+  });
+  final List<ServerArrival> arrivals;
+  final List<Map<String, dynamic>> usual;
+  final bool warming, refreshing;
+  final int updatedAt;
+  bool get pending => warming || refreshing;
+}
+
+ServerStopBoard? parseServerStopBoard(Object? body) {
+  if (body is! Map || body['arrivals'] is! List) return null;
+  int? integer(Object? v) => v is int ? v : (v is num ? v.round() : null);
+  final arrivals = <ServerArrival>[];
+  for (final row in body['arrivals'] as List) {
+    if (row is! Map) continue;
+    final line = row['line'], at = integer(row['at']);
+    if (line is! String || line.isEmpty || at == null) continue;
+    arrivals.add(ServerArrival(
+      line: line,
+      variant: row['variant'] is String ? row['variant'] as String : '',
+      headsign: row['headsign'] is String ? row['headsign'] as String : '',
+      vehicle: row['vehicle'] is String ? row['vehicle'] as String : '',
+      etaS: integer(row['eta_s']) ?? 0,
+      at: at,
+      delayS: integer(row['delay_s']),
+      positionAt: integer(row['position_at']) ?? 0,
+      stopsAway: integer(row['stops_away']),
+      source: row['source'] == 'schedule' ? 'schedule' : 'live',
+    ));
+  }
+  return ServerStopBoard(
+    arrivals: arrivals,
+    usual: [for (final u in body['usual'] is List ? body['usual'] as List : const []) if (u is Map) Map<String, dynamic>.from(u)],
+    warming: body['warming'] == true,
+    refreshing: body['refreshing'] == true,
+    updatedAt: integer(body['updated_at']) ?? 0,
+  );
 }
 
 class Api {
@@ -378,6 +460,32 @@ class Api {
     } catch (_) {
       return null;
     }
+  }
+
+  final _stopBoards = <String, ({ServerStopBoard board, int until})>{};
+  final _stopBoardFlights = <String, Future<ServerStopBoard?>>{};
+
+  /// The stop's board from `/v1/stops/{id}` (CONTRACT rev 22): cached for 15 s when settled, never when
+  /// warming or refreshing (the caller retries those in 2 s). Null on a failed or malformed answer.
+  Future<ServerStopBoard?> stopBoard(String stopId) {
+    final hit = _stopBoards[stopId];
+    if (hit != null && nowMs < hit.until) return Future.value(hit.board);
+    final flight = _stopBoardFlights[stopId];
+    if (flight != null) return flight;
+    final f = () async {
+      try {
+        final b = parseServerStopBoard(await _get('${city.api}/v1/stops/${Uri.encodeComponent(stopId)}'));
+        if (b != null) _stopBoards[stopId] = (board: b, until: b.pending ? 0 : nowMs + 15000);
+        return b;
+      } catch (_) {
+        return null;
+      }
+    }();
+    _stopBoardFlights[stopId] = f;
+    f.whenComplete(() {
+      if (identical(_stopBoardFlights[stopId], f)) _stopBoardFlights.remove(stopId);
+    }).ignore();
+    return f;
   }
 
   Future<TripIndex> trips() => _once('trips', () => _static('trips', city.trips).then((j) => TripIndex.fromJson(j)));
