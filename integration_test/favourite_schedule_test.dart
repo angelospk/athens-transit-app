@@ -98,7 +98,7 @@ void main() {
         closeTo(t.getSize(map).height / 2, 4),
       );
       await waitFor(t, find.textContaining('· Πρόγραμμα'));
-      expect(find.textContaining('Κωδ. 040054'), findsOneWidget);
+      expect(find.textContaining('Κωδ. 040054'), findsNothing);
       expect(find.textContaining('κανένα λεωφορείο με GPS'), findsNothing);
       await beat(t);
       mapSel.value = StopSel(

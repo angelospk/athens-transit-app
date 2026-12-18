@@ -104,7 +104,6 @@ class _StopArrivalSummaryState extends State<StopArrivalSummary> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (board.code case final code?) StopCode(code),
             if (board.offline)
               Text(l.widgetsOffline, style: Ds.meta.copyWith(color: t.muted)),
             for (final g in live)

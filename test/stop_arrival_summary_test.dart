@@ -81,15 +81,16 @@ void main() {
       await pump(first, 'A', 38);
       expect(oldCode.isCompleted, isFalse);
       await pump(first, 'B', 39);
-      expect(find.text('Κωδ. 200'), findsOneWidget);
+      expect(find.textContaining('Κωδ.'), findsNothing);
+      expect(find.byType(StopCode), findsNothing);
       oldCode.complete(
         json({
           'stop': {'code': '100'},
         }),
       );
       await t.pumpAndSettle();
-      expect(find.text('Κωδ. 100'), findsNothing);
-      expect(find.text('Κωδ. 200'), findsOneWidget);
+      expect(find.textContaining('Κωδ.'), findsNothing);
+      expect(find.byType(StopCode), findsNothing);
       await pump(first, 'B', 39, lines: ['040']);
       expect(
         paths.any((p) => p.endsWith('/lines/040.json')),
@@ -97,8 +98,8 @@ void main() {
         reason: 'Changing the selected lines must load the new line.',
       );
       await pump(second, 'B', 39);
-      expect(find.text('Κωδ. 900'), findsOneWidget);
-      expect(find.text('Κωδ. 200'), findsNothing);
+      expect(find.textContaining('Κωδ.'), findsNothing);
+      expect(find.byType(StopCode), findsNothing);
       await t.pumpWidget(const SizedBox());
       first.dispose();
       second.dispose();
