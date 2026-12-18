@@ -49,22 +49,22 @@ class TrainMarker {
   }
 
   static List<TrainMarker> parse(Object? body, {required bool suburban}) {
-    final rows = body is Map ? body[suburban ? 'trains' : 'vehicles'] : null;
+    final rows = body is Map ? body['vehicles'] : null;
     if (rows is! List) throw const FormatException('rail vehicles');
     final result = <TrainMarker>[];
     for (final row in rows) {
       if (row is! Map) continue;
       if (suburban) {
         if (row case {
-          'train': String number,
-          'position_at': int at,
-          'lat': num lat,
-          'lon': num lon,
-          'to': String to,
+          'id': String id,
+          'mode': 'suburban',
+          'label': String number,
+          'position': {'kind': 'gps', 'at': int at, 'lat': num lat, 'lon': num lon},
         }) {
-          if (number.isNotEmpty && _valid(lat, lon)) {
+          final to = row['headsign'];
+          if (id.isNotEmpty && number.isNotEmpty && _valid(lat, lon)) {
             result.add(
-              TrainMarker._('gps|$number', number, TrainMode.suburban, to, at, [
+              TrainMarker._('gps|$number', number, TrainMode.suburban, to is String ? to : '', at, [
                 (lat.toDouble(), lon.toDouble()),
               ], []),
             );

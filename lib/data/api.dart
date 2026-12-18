@@ -713,7 +713,7 @@ class Api {
   }
 
   Future<List<TrainMarker>> trains({required bool suburban}) async {
-    final path = suburban ? '/v1/rail/suburban/vehicles' : '/v2/vehicles/rail';
+    final path = suburban ? '/v2/vehicles/suburban' : '/v2/vehicles/rail';
     return TrainMarker.parse(await _get('${city.api}$path'), suburban: suburban);
   }
 

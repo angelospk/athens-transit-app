@@ -50,15 +50,21 @@ void main() {
           });
         })
         ..on(
-          r'/rail/suburban/vehicles$',
+          r'/v2/vehicles/suburban$',
           (_) => json({
-            'trains': [
+            'vehicles': [
               {
-                'train': '1222',
-                'lat': 37.9755,
-                'lon': 23.731,
-                'position_at': nowS(),
-                'to': 'Αεροδρόμιο',
+                'id': 'proastiakos:1222',
+                'line': 'proastiakos:PIRAIR',
+                'mode': 'suburban',
+                'label': '1222',
+                'headsign': 'Αεροδρόμιο',
+                'position': {
+                  'kind': 'gps',
+                  'lat': 37.9755,
+                  'lon': 23.731,
+                  'at': nowS(),
+                },
               },
             ],
           }),

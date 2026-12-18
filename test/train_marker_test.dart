@@ -62,23 +62,74 @@ void main() {
     expect(train.position(900), isNull);
   });
   test(
-    'suburban markers hold the measured fix and expire after ten minutes',
+    'suburban markers read /v2/vehicles/suburban, hold the GPS fix and expire after ten minutes',
     () {
       final gps = TrainMarker.parse({
-        'trains': [
+        'updated_at': 100,
+        'next_update_at': 105,
+        'vehicles': [
           {
-            'train': '1222',
-            'position_at': 100,
-            'lat': 38,
-            'lon': 23.1,
-            'to': 'Αεροδρόμιο',
-            'speed_kmh': 50,
+            'id': 'proastiakos:1222',
+            'line': 'proastiakos:PIRAIR',
+            'run': 'proastiakos:run:1222:2026-10-29',
+            'mode': 'suburban',
+            'headsign': 'Αεροδρόμιο',
+            'label': '1222',
+            'position': {'kind': 'gps', 'lat': 38, 'lon': 23.1, 'bearing': 270, 'at': 100},
+            'delay_s': 60,
+            'next_stop': 'proastiakos:6928c3c150ab5bc72b39cee5',
+            'at_terminus': false,
+            'direction': 0,
+            'motion': {
+              'path': [
+                [38, 23.1],
+                [38.001, 23.2],
+              ],
+              'knots': null,
+            },
+            'source': 'proastiakos',
+          },
+          run,
+          {
+            'id': 'proastiakos:9',
+            'line': 'proastiakos:PIRAIR',
+            'mode': 'suburban',
+            'label': '9',
+            'position': {'kind': 'estimate', 'lat': 38, 'lon': 23.1, 'at': 100},
           },
         ],
+        'sources': [],
       }, suburban: true).single;
+      expect(gps.id, 'gps|1222');
       expect(gps.label, '1222');
+      expect(gps.mode, TrainMode.suburban);
+      expect(gps.destination, 'Αεροδρόμιο');
       expect(gps.position(135), (38.0, 23.1));
       expect(gps.position(701), isNull);
     },
   );
+  test('a suburban row without a headsign or with bad coordinates is dropped or kept safely', () {
+    final rows = TrainMarker.parse({
+      'vehicles': [
+        {
+          'id': 'proastiakos:1301',
+          'line': 'proastiakos:KIATO',
+          'mode': 'suburban',
+          'headsign': null,
+          'label': '1301',
+          'position': {'kind': 'gps', 'lat': 38, 'lon': 23.1, 'at': 100},
+        },
+        {
+          'id': 'proastiakos:1302',
+          'line': 'proastiakos:KIATO',
+          'mode': 'suburban',
+          'headsign': 'Κιάτο',
+          'label': '1302',
+          'position': {'kind': 'gps', 'lat': 91, 'lon': 23.1, 'at': 100},
+        },
+      ],
+    }, suburban: true);
+    expect(rows.single.id, 'gps|1301');
+    expect(rows.single.destination, '');
+  });
 }
