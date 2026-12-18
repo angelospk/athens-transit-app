@@ -48,6 +48,34 @@ void main() {
     expect(board.arrivals, isEmpty);
     hub.dispose();
   });
+  test('per-line offline lines are reported while working lines keep their arrivals', () {
+    const now = 10000;
+    final hub = LiveHub(Api(cache: MemoryCache()), clockMs: () => now * 1000);
+    addTearDown(hub.dispose);
+    LineStatic statics(String id) => LineStatic(id: id, variants: {
+      'v': const Variant(headsign: 'END', direction: 0, shape: [(38, 23.7), (38.01, 23.7)], stops: ['a', 'b']),
+    }, stops: {
+      'a': const StopInfo(name: 'STOP', lat: 38, lon: 23.7),
+      'b': const StopInfo(name: 'END', lat: 38.01, lon: 23.7),
+    });
+    LineLive live(String line) => LineLive(line: line, updatedAt: now, nextUpdateAt: now + 30, vehicles: [
+      Vehicle(id: 'bus-$line', lat: 38, lon: 23.7, positionAt: now, variant: 'v', nextStopId: 'a', alongM: 0),
+    ]);
+    hub.statics['040'] = statics('040');
+    hub.statics['024'] = statics('024');
+    hub.lives['040'] = live('040');
+    hub.lives['024'] = live('024');
+    final board = StopBoard(hub, name: 'STOP', lat: 38, lon: 23.7, selected: ['040', '024']);
+    board.lines = ['040', '024'];
+    hub.offline.add('024');
+    expect(board.offline, isFalse);
+    expect(board.offlineLines, {'024'});
+    expect(board.arrivals.map((a) => a.line), ['040']);
+    hub.offline.add('040');
+    expect(board.offline, isTrue);
+    expect(board.offlineLines, {'040', '024'});
+    expect(board.arrivals, isEmpty);
+  });
   test('a stop without a public code never exposes its internal id', () async {
     final api = Api(
       cache: MemoryCache(),

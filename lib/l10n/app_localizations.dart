@@ -5851,6 +5851,12 @@ abstract class AppLocalizations {
   /// **'Δεν υπάρχουν επόμενες αφίξεις'**
   String get stopArrivalsEmpty;
 
+  /// No description provided for @stopArrivalsStale.
+  ///
+  /// In el, this message translates to:
+  /// **'Παλιά δεδομένα'**
+  String get stopArrivalsStale;
+
   /// No description provided for @stopArrivalsCode.
   ///
   /// In el, this message translates to:

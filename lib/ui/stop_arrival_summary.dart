@@ -109,6 +109,16 @@ class _StopArrivalSummaryState extends State<StopArrivalSummary> {
               Text(l.widgetsOffline, style: Ds.meta.copyWith(color: t.muted)),
             for (final g in live)
               ArrivalRow(first: g.$1, then: g.$2, minutesOnly: true),
+            if (!board.offline)
+              for (final line in board.offlineLines)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Row(children: [
+                    LineBadge(line),
+                    const SizedBox(width: 8),
+                    Text(l.stopArrivalsStale, style: Ds.meta.copyWith(color: t.muted)),
+                  ]),
+                ),
             for (final p in planned.take(4))
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),

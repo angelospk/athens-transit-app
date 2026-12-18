@@ -77,6 +77,9 @@ class StopBoard {
 
   bool get offline => !hub.api.net.value || (lines.isNotEmpty && lines.every(hub.offline.contains));
 
+  /// Lines of this stop whose last live fetch failed: shown stale instead of silently dropped.
+  Set<String> get offlineLines => {for (final l in lines) if (hub.offline.contains(l)) l};
+
   List<Arrival> get arrivals {
     // Saved GPS fixes must not count down as if they were fresh live predictions.
     if (offline) return const [];

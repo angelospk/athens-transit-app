@@ -3737,6 +3737,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stopArrivalsEmpty => 'No upcoming arrivals';
 
   @override
+  String get stopArrivalsStale => 'Stale data';
+
+  @override
   String stopArrivalsCode(String code) {
     return 'Code $code';
   }

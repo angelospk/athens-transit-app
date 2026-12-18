@@ -4135,6 +4135,7 @@
   "stopArrivalsLoading": "Φόρτωση αφίξεων…",
   "stopArrivalsUnknown": "Δεν υπάρχουν στοιχεία αφίξεων",
   "stopArrivalsEmpty": "Δεν υπάρχουν επόμενες αφίξεις",
+  "stopArrivalsStale": "Παλιά δεδομένα",
   "stopArrivalsCode": "Κωδ. {code}",
   "widgetStopPick": "Στάση widget · {name}",
   "widgetStopAdd": "Προσθήκη στην αρχική οθόνη",

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:athens_transit/core/models.dart';
 import 'package:athens_transit/data/api.dart';
 import 'package:athens_transit/data/live.dart';
 import 'package:athens_transit/data/store.dart';
@@ -103,4 +104,76 @@ void main() {
       second.dispose();
     },
   );
+
+  testWidgets('a stop card marks the stale lines while working lines still show', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = AppStore(await SharedPreferences.getInstance());
+    const now = 10000;
+    http.Response json(Object value) => http.Response(jsonEncode(value), 200);
+    final hub = LiveHub(
+      Api(
+        cache: MemoryCache(),
+        client: MockClient((r) async {
+          if (r.url.path.endsWith('trips.json')) {
+            return json({
+              'v': 'test',
+              's': [
+                ['STOP', 38.0, 23.7, 's1'],
+              ],
+              'l': {
+                '040': {
+                  'v': [0],
+                },
+                '024': {
+                  'v': [0],
+                },
+              },
+            });
+          }
+          return http.Response('', 404);
+        }),
+      ),
+      clockMs: () => now * 1000,
+    );
+    addTearDown(hub.dispose);
+    LineStatic statics(String id) => LineStatic(id: id, variants: {
+      'v': const Variant(headsign: 'END', direction: 0, shape: [(38, 23.7), (38.01, 23.7)], stops: ['s1', 'b']),
+    }, stops: {
+      's1': const StopInfo(name: 'STOP', lat: 38, lon: 23.7),
+      'b': const StopInfo(name: 'END', lat: 38.01, lon: 23.7),
+    });
+    LineLive live(String line) => LineLive(line: line, updatedAt: now, nextUpdateAt: now + 30, vehicles: [
+      Vehicle(id: 'bus-$line', lat: 38, lon: 23.7, positionAt: now, variant: 'v', nextStopId: 's1', alongM: 0),
+    ]);
+    hub.statics['040'] = statics('040');
+    hub.statics['024'] = statics('024');
+    hub.lives['040'] = live('040');
+    hub.lives['024'] = live('024');
+    hub.offline.add('024');
+    await t.pumpWidget(
+      Deps(
+        store: store,
+        live: hub,
+        api: hub.api,
+        child: MaterialApp(
+          theme: buildTheme(Brightness.light),
+          home: const Scaffold(
+            body: StopArrivalSummary(name: 'STOP', lat: 38, lon: 23.7, lines: ['040', '024'], stopId: 's1'),
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.text('040'), findsOneWidget);
+    expect(find.text('024'), findsOneWidget);
+    expect(find.text('Παλιά δεδομένα'), findsOneWidget);
+    expect(find.text('Χωρίς σύνδεση'), findsNothing);
+    hub.offline.add('040');
+    hub.markOk();
+    await t.pump();
+    expect(find.text('Χωρίς σύνδεση'), findsOneWidget);
+    expect(find.text('Παλιά δεδομένα'), findsNothing);
+    expect(find.text('024'), findsNothing);
+    await t.pumpWidget(const SizedBox());
+  });
 }
