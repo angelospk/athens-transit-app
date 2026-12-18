@@ -297,7 +297,7 @@ class _VehiclePanelState extends State<VehiclePanel> {
         // A citybus.gr id identifies a trip slot, not a vehicle.
         if (d.store.city.code == null) Text(tx.vehicleId(v.id), style: muted),
         if (delay != null && ph != null && ph.level.live)
-          Text(delayWords(delay), style: TextStyle(fontSize: 14, color: delay >= 90 ? t.late : t.onTime)),
+          Text(delayWords(delay), style: TextStyle(fontSize: 14, color: delay >= 60 ? t.late : t.onTime)),
         TextButton(
           onPressed: () => showLineSpeed(context, line: widget.line, vehicle: v),
           child: Text(tx.vehicleLineSpeeds),

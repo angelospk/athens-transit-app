@@ -36,7 +36,7 @@ int _generation = 0;
 int get widgetGeneration => _generation;
 
 /// The widget's lines: colours, headsign, the next arrivals as clock times, and the delay of the first bus in the
-/// app's words («αργεί 7′», «νωρίτερα 3′») when it is 90 s or more off the timetable. No `delay` key when the bus is
+/// app's words («αργεί 7′», «νωρίτερα 3′») when it is 60 s or more off the timetable. No `delay` key when the bus is
 /// on time or the backend sends none (citybus.gr buses: delay_s is null), so the widget shows nothing.
 List<Map<String, Object?>> widgetRows(AppStore store, List<(Arrival, List<Arrival>)> groups, int now) => [
       for (final (first, then) in groups)
@@ -46,7 +46,7 @@ List<Map<String, Object?>> widgetRows(AppStore store, List<(Arrival, List<Arriva
           'fg': hex(lineColor(store, first.line).fg),
           'note': '→ ${titleCase(first.headsign)}',
           'at': [for (final a in [first, ...then].take(3)) now + a.etaS],
-          if (first.delayS case final d? when d.abs() >= 90) ...{'delay': delayWords(d), 'late': d > 0},
+          if (first.delayS case final d? when d.abs() >= 60) ...{'delay': delayWords(d), 'late': d > 0},
         }
     ];
 

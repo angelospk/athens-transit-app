@@ -45,11 +45,12 @@ void main() {
     expect(r['late'], isFalse);
   });
 
-  test('on time (under 90 s either way) shows nothing: no delay key', () {
-    expect(rows([(_a('040', 120, 89), const [])]).single.containsKey('delay'), isFalse);
-    expect(rows([(_a('040', 120, -89), const [])]).single.containsKey('delay'), isFalse);
+  test('on time (under 60 s either way) shows nothing: no delay key', () {
+    expect(rows([(_a('040', 120, 59), const [])]).single.containsKey('delay'), isFalse);
+    expect(rows([(_a('040', 120, -59), const [])]).single.containsKey('delay'), isFalse);
     expect(rows([(_a('040', 120, 0), const [])]).single.containsKey('delay'), isFalse);
-    expect(rows([(_a('040', 120, 90), const [])]).single['delay'], 'αργεί 2′'); // 90 s is the app's threshold
+    expect(rows([(_a('040', 120, 60), const [])]).single['delay'], 'αργεί 1′'); // 60 s is the app's threshold
+    expect(rows([(_a('040', 120, -60), const [])]).single['delay'], 'νωρίτερα 1′');
   });
 
   test('no delay from the backend (citybus.gr: delay_s is null): nothing shown, and the payload stays valid JSON', () {

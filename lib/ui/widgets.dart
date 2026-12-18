@@ -255,10 +255,10 @@ String ago(int s) => s < 60 ? '$s″' : '${s ~/ 60}′';
 // In the device's language (also in the background service): «τώρα» under 45 s, else «5′».
 String mins(int s) => l10n.countdown(s);
 
-// A delay as words under the minutes: "αργεί 20′", "νωρίτερα 3′", "στην ώρα του" within 90 s.
-String delayWords(int delayS) => delayS >= 90
+// A delay as words under the minutes: "αργεί 20′", "νωρίτερα 3′", "στην ώρα του" within ±60 s.
+String delayWords(int delayS) => delayS >= 60
     ? l10n.widgetsLate((delayS / 60).round())
-    : delayS <= -90
+    : delayS <= -60
         ? l10n.widgetsEarly((-delayS / 60).round())
         : l10n.commonOnTime;
 
@@ -266,7 +266,7 @@ String delayWords(int delayS) => delayS >= 90
 (String, Color)? delayNote(BuildContext c, int? delayS) {
   final t = c.tones;
   if (delayS == null) return null;
-  if (delayS >= 90) return (delayWords(delayS), t.late);
+  if (delayS >= 60) return (delayWords(delayS), t.late);
   return (l10n.commonOnTime, t.onTime);
 }
 
@@ -290,7 +290,7 @@ class ArrivalRow extends StatelessWidget {
     final left = first.stopsLeft;
     // One fact under the headsign: an estimate, or a delay, or how far the bus is.
     final live = !estimate && !timetable;
-    final late = live && (first.delayS ?? 0) >= 90;
+    final late = live && (first.delayS ?? 0) >= 60;
     final far = live && !late && left != null;
     final l = context.l10n;
     final fact = timetable

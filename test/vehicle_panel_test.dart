@@ -173,11 +173,43 @@ void main() {
     expect(find.textContaining('στάσεις'), findsNothing);
   });
 
-  test('the delay reads as words, not as a signed number', () {
-    expect(delayWords(30), 'στην ώρα του');
-    expect(delayWords(-60), 'στην ώρα του');
+  test('the delay reads as words, not as a signed number; on time within ±60 s', () {
+    expect(delayWords(0), 'στην ώρα του');
+    expect(delayWords(59), 'στην ώρα του');
+    expect(delayWords(-59), 'στην ώρα του');
+    expect(delayWords(60), 'αργεί 1′');
+    expect(delayWords(-60), 'νωρίτερα 1′');
     expect(delayWords(20 * 60), 'αργεί 20′');
     expect(delayWords(-3 * 60), 'νωρίτερα 3′');
+  });
+
+  testWidgets('delayNote: on time within ±59 s, late from +60 s', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final api = Api(client: MockClient((_) async => http.Response('{}', 404)), cache: DiskCache(dir: Directory.systemTemp.createTempSync()));
+    final got = <int?, (String, Color)?>{};
+    Color? lateColor;
+    await t.pumpWidget(Deps(
+      store: AppStore(prefs),
+      live: LiveHub(api),
+      api: api,
+      child: MaterialApp(
+        theme: buildTheme(Brightness.light),
+        home: Builder(builder: (c) {
+          lateColor = c.tones.late;
+          for (final d in [null, 0, 59, -59, 60]) {
+            got[d] = delayNote(c, d);
+          }
+          return const SizedBox();
+        }),
+      ),
+    ));
+    expect(got[null], isNull);
+    for (final d in [0, 59, -59]) {
+      expect(got[d]!.$1, 'στην ώρα του', reason: '$d s');
+    }
+    expect(got[60]!.$1, 'αργεί 1′');
+    expect(got[60]!.$2, lateColor);
   });
 }
 
