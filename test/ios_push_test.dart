@@ -104,6 +104,23 @@ void main() {
     push = PushAlerts(prefs: prefs, device: device, index: (_) async => ix, client: server.client, url: 'https://push.test/');
   });
 
+  test('a suspended stop in the index still allows iOS registration and retry', () async {
+    final closed = TripIndex(v: '2026-11-18-closed-400507', s: ix.s, l: ix.l);
+    push = PushAlerts(prefs: prefs, device: device, index: (_) async => closed, client: server.client, url: 'https://push.test/');
+    final rules = [stopRule('a')];
+    server.postStatus = 503;
+    await push.sync(rules, now: now);
+    expect(server.posts.single['p'], '31qw7nod0xsp86300002');
+    expect(push.statusOf('a'), PushStatus.pending);
+    server.postStatus = 201;
+    await push.sync(rules, now: now);
+    expect(push.statusOf('a'), PushStatus.registered);
+    expect(server.posts, hasLength(2));
+    final weekly = encodeRule(closed, stopRule('w', days: 31, start: 480, end: 540))!;
+    expect(decodeAlert(closed, weekly).rep, (days: 31, start: 480, len: 60));
+    expect(decodeAlert(ix, weekly).why, 'old');
+  });
+
   test('a new stop alert goes to the server once: payload, city, rule, device token, Live Activity, language', () async {
     final r = stopRule('a');
     await push.sync([r], now: now, lang: 'en');
