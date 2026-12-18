@@ -3861,4 +3861,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get eveningAlertFailed => 'Couldn’t set the leave alert.';
+
+  @override
+  String searchCityBar(String city) {
+    return 'City: $city · Change city';
+  }
+
+  @override
+  String get searchCityHint => 'City · tap to change city';
+
+  @override
+  String routeShareStart(String time) {
+    return 'Start at $time';
+  }
 }

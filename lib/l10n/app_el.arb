@@ -4253,5 +4253,27 @@
         "type": "String"
       }
     }
+  },
+  "searchCityBar": "Πόλη: {city} · Αλλαγή πόλης",
+  "searchCityHint": "Πόλη · πάτα για αλλαγή πόλης",
+  "routeShareStart": "Ξεκίνα στις {time}",
+  "@searchCityBar": {
+    "description": "Search: a chip that opens the city picker, with the current city.",
+    "placeholders": {
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "@searchCityHint": {
+    "description": "Search: the subtitle of a suggested city to switch to."
+  },
+  "@routeShareStart": {
+    "description": "Route screen: the shared Telegram message names when to start.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
   }
 }

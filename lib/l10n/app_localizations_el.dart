@@ -3858,4 +3858,17 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get eveningAlertFailed => 'Δεν ορίστηκε ειδοποίηση αναχώρησης.';
+
+  @override
+  String searchCityBar(String city) {
+    return 'Πόλη: $city · Αλλαγή πόλης';
+  }
+
+  @override
+  String get searchCityHint => 'Πόλη · πάτα για αλλαγή πόλης';
+
+  @override
+  String routeShareStart(String time) {
+    return 'Ξεκίνα στις $time';
+  }
 }

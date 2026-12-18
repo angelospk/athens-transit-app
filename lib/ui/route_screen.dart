@@ -396,6 +396,7 @@ String routeShareText(AppLocalizations l, List<RouteStep> steps, PlanEnd from, P
   final changes = max(0, rides.length - 1);
   final parts = <String>[
     l.routeShareHeader(titleCase(from.label), titleCase(to.label)),
+    if (timed != null) l.routeShareStart(RouteScreen.hm(timed.depart)),
     [
       if (timed != null) '${RouteScreen.hm(timed.depart)} → ${RouteScreen.hm(timed.arrive)}',
       '~${total ?? totalMinutes(steps)}′',

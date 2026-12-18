@@ -6066,6 +6066,24 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Δεν ορίστηκε ειδοποίηση αναχώρησης.'**
   String get eveningAlertFailed;
+
+  /// Search: a chip that opens the city picker, with the current city.
+  ///
+  /// In el, this message translates to:
+  /// **'Πόλη: {city} · Αλλαγή πόλης'**
+  String searchCityBar(String city);
+
+  /// Search: the subtitle of a suggested city to switch to.
+  ///
+  /// In el, this message translates to:
+  /// **'Πόλη · πάτα για αλλαγή πόλης'**
+  String get searchCityHint;
+
+  /// Route screen: the shared Telegram message names when to start.
+  ///
+  /// In el, this message translates to:
+  /// **'Ξεκίνα στις {time}'**
+  String routeShareStart(String time);
 }
 
 class _AppLocalizationsDelegate

@@ -17,6 +17,7 @@ import 'about.dart';
 import 'map_sel.dart';
 import 'planner_screen.dart';
 import 'rules_screen.dart';
+import 'search.dart' show openSearchAfterCitySwitch;
 import 'settings_screen.dart';
 import 'stats_screen.dart';
 import 'theme.dart';
@@ -104,7 +105,7 @@ class AppMenu extends StatelessWidget {
 /// «Πόλη»: the cities the app knows. A pick opens the map of that city (main.dart CityRoot).
 /// Athens and Thessaloniki are two big buttons; the 28 citybus.gr cities are a list under them, with a
 /// search and a tag when we cannot show their buses live (as the web's picker, NearbyPanel.svelte).
-Future<void> pickCity(BuildContext context) async {
+Future<void> pickCity(BuildContext context, {bool reopenSearch = false}) async {
   final store = Deps.of(context).store;
   final c = await showModalBottomSheet<City>(
     context: context,
@@ -112,7 +113,10 @@ Future<void> pickCity(BuildContext context) async {
     useSafeArea: true,
     builder: (_) => _CityPicker(current: store.city),
   );
-  if (c != null && c != store.city) store.setCity(c);
+  if (c != null && c != store.city) {
+    if (reopenSearch) openSearchAfterCitySwitch();
+    store.setCity(c);
+  }
 }
 
 class _CityPicker extends StatefulWidget {

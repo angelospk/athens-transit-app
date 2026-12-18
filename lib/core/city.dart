@@ -288,6 +288,25 @@ List<City> findCities(String q) {
   ];
 }
 
+/// A searched city name as a switch suggestion for the search: other cities only, whole names and aliases
+/// (as findCities), matched without accents or case.
+List<City> findCitySuggestions(String q, City current) {
+  final raw = q.trim();
+  if (raw.isEmpty) return const [];
+  final exact = resolveCity(raw);
+  if (exact != null) return exact == current ? const [] : [exact];
+  final f = fold(raw), low = raw.toLowerCase();
+  return [
+    for (final c in City.values)
+      if (c != current &&
+          (fold(c.name).contains(f) ||
+              c.id.contains(low) ||
+              c.nameEn.toLowerCase().contains(low) ||
+              (cityAliases[c]?.any((a) => fold(a).contains(f)) ?? false)))
+        c,
+  ];
+}
+
 /// The name of [c] in the app's language ([t]: a widget's `context.l10n`; else the device's).
 String cityName(City c, [AppLocalizations? t]) {
   final l = t ?? l10n;

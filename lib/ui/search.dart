@@ -11,6 +11,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../data/api.dart';
+import '../core/city.dart';
 import '../core/map_geo.dart' show isTram;
 import '../core/models.dart';
 import '../core/muni.dart';
@@ -28,6 +29,16 @@ import 'widgets.dart';
 final searchOpen = ValueNotifier<bool>(false);
 VoidCallback? _closeSearch;
 
+// A city chosen from a search suggestion reopens the search in the new city (a new SearchField is built).
+bool _reopenSearchAfterCity = false;
+void openSearchAfterCitySwitch() => _reopenSearchAfterCity = true;
+// One-shot: true once for the SearchField that consumes it.
+bool takeReopenSearchAfterCity() {
+  final v = _reopenSearchAfterCity;
+  _reopenSearchAfterCity = false;
+  return v;
+}
+
 /// Closes the open search (text, results, keyboard). False when none is open: back goes on to its other jobs.
 bool closeSearchIfOpen() {
   if (!searchOpen.value) return false;
@@ -36,9 +47,10 @@ bool closeSearchIfOpen() {
 }
 
 class SearchField extends StatefulWidget {
-  const SearchField({super.key, required this.ix, this.leading});
+  const SearchField({super.key, required this.ix, this.leading, this.onChangeCity});
   final TripIndex? ix;
   final Widget? leading; // inside the field, on the left: the menu button
+  final VoidCallback? onChangeCity; // «Πόλη: Αθήνα · Αλλαγή πόλης» opens the city picker
 
   @override
   State<SearchField> createState() => _SearchFieldState();
@@ -56,6 +68,7 @@ class _SearchFieldState extends State<SearchField> {
   List<Place> _remote = []; // Tachyon's places for the query as typed: cached, or still matching from an earlier one
   List<_Station> _stations = [];
   List<_Station> _stationHits = [];
+  List<City> _cityHits = [];
   int _hidden = 0; // hits left out because their mode is off
   bool _buses = true; // bus lines and stops in the results (the map always shows buses)
   Timer? _wait; // places are asked once typing pauses
@@ -85,6 +98,7 @@ class _SearchFieldState extends State<SearchField> {
       _stopHits = [];
       _remote = [];
       _placeHits = [];
+      _cityHits = [];
       _recent = [];
       _picked = false;
       _hidden = 0;
@@ -154,6 +168,11 @@ class _SearchFieldState extends State<SearchField> {
     _focus.addListener(_onFocus);
     _closeSearch = _clear;
     mapSel.addListener(_onSel);
+    if (takeReopenSearchAfterCity()) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _focus.requestFocus();
+      });
+    }
   }
 
   void _onFocus() {
@@ -300,6 +319,7 @@ class _SearchFieldState extends State<SearchField> {
         _placeHits = [];
         _remote = [];
         _stationHits = [];
+        _cityHits = [];
         _hidden = 0;
       });
       return;
@@ -337,11 +357,13 @@ class _SearchFieldState extends State<SearchField> {
     final q = query ?? _c.text, ix = widget.ix;
     final f = fold(q.trim());
     if (_picked || f.isEmpty) return;
+    final cityHits = findCitySuggestions(q, Deps.of(context).api.city);
     final lines = lineHits(_lines, q).take(5).toList();
     final muni = f.length > 1 ? findMuniCards(_muni, q).take(4).toList() : <MuniCard>[];
     final stations = f.length > 1 ? _stations.where((st) => nameMatches(st.name, q)).toList() : <_Station>[];
     final stops = ix != null && f.length > 1 ? stopHits(ix, q) : <int>[];
     final shownStations = [for (final st in stations) if (_on(st.mode)) st];
+    _cityHits = cityHits.take(4).toList();
     _lineHits = _buses ? lines : [];
     _muniHits = _buses ? muni : [];
     _stopHits = _buses ? stops : [];
@@ -367,6 +389,13 @@ class _SearchFieldState extends State<SearchField> {
       searchReturn = null;
       mapSel.value = null; // × on a pick: the field and its card go together
     }
+  }
+
+  // A city suggestion: switch city and reopen the search there (the map rebuilds with the new city).
+  void _switchCity(City c) {
+    openSearchAfterCitySwitch();
+    _clear();
+    Deps.of(context).store.setCity(c);
   }
 
   @override
@@ -436,6 +465,20 @@ class _SearchFieldState extends State<SearchField> {
               ),
           ]),
         ),
+      if (widget.onChangeCity != null && (_focus.hasFocus || (_c.text.isNotEmpty && !_picked)))
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: ActionChip(
+              key: const ValueKey('searchCityBar'),
+              avatar: const Icon(Icons.location_city_outlined, size: 18),
+              label: Text(tx.searchCityBar(Deps.of(context).api.city.localName)),
+              backgroundColor: t.ground,
+              onPressed: widget.onChangeCity,
+            ),
+          ),
+        ),
       if (_offline && _c.text.isNotEmpty && !_picked)
         Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           child: Text(context.l10n.searchLocalOffline, style: TextStyle(fontSize: 13, color: t.muted))),
@@ -479,7 +522,7 @@ class _SearchFieldState extends State<SearchField> {
             trailing: TextButton(onPressed: _showAll, child: Text(context.l10n.searchShow)),
           ),
         ),
-      if (!_picked && (_lineHits.isNotEmpty || _muniHits.isNotEmpty || _stopHits.isNotEmpty || _placeHits.isNotEmpty || _stationHits.isNotEmpty))
+      if (!_picked && (_cityHits.isNotEmpty || _lineHits.isNotEmpty || _muniHits.isNotEmpty || _stopHits.isNotEmpty || _placeHits.isNotEmpty || _stationHits.isNotEmpty))
         // Above the keyboard, and scrolls when lines, stops and places do not fit: the room left in the
         // map's body, which the Scaffold already shrinks for the keyboard (viewInsets read 0 here).
         Flexible(
@@ -489,6 +532,25 @@ class _SearchFieldState extends State<SearchField> {
           borderRadius: BorderRadius.circular(20),
           clipBehavior: Clip.antiAlias,
           child: ListView(shrinkWrap: true, padding: const EdgeInsets.symmetric(vertical: 6), children: [
+              for (final c in _cityHits)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 4, 8, 6),
+                  child: Material(
+                    color: t.accentSoft,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      side: BorderSide(color: t.accent, width: 1.5),
+                    ),
+                    child: ListTile(
+                      key: ValueKey('searchCity-${c.id}'),
+                      leading: CircleAvatar(backgroundColor: t.accent, foregroundColor: t.onAccent, child: const Icon(Icons.location_city, size: 20)),
+                      title: Text(cityName(c, tx), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                      subtitle: Text(tx.searchCityHint, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: t.accent)),
+                      trailing: Icon(Icons.chevron_right, color: t.accent),
+                      onTap: () => _switchCity(c),
+                    ),
+                  ),
+                ),
               if (kinds > 1 && (_lineHits.isNotEmpty || _muniHits.isNotEmpty)) head(tx.searchSectionLines),
               for (final l in _lineHits)
                 ListTile(

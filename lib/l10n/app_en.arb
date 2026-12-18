@@ -1193,5 +1193,8 @@
   "eveningPlanB": "If you miss it, take {lines} · leave at {time}",
   "eveningAlert": "Set leave alert for the last trip",
   "eveningCancelAlert": "Cancel leave alert",
-  "eveningAlertFailed": "Couldn’t set the leave alert."
+  "eveningAlertFailed": "Couldn’t set the leave alert.",
+  "searchCityBar": "City: {city} · Change city",
+  "searchCityHint": "City · tap to change city",
+  "routeShareStart": "Start at {time}"
 }
