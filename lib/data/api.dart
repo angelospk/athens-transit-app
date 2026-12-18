@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show HttpDate, SocketException;
 import 'dart:isolate';
+import 'dart:math' show Random, max, min;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show ValueNotifier;
@@ -131,9 +132,12 @@ class ApiError implements Exception {
 }
 
 class Api {
-  Api({http.Client? client, DiskCache? cache, this.city = City.athens, this.tileTtlMs = 10000, int Function()? clockMs, int Function()? monoMs})
+  Api({http.Client? client, DiskCache? cache, this.city = City.athens, int? tileTtlMs, int Function()? clockMs, int Function()? monoMs})
       : _client = DiagClient(client ?? http.Client()), // every request in the feedback's log (diag.dart)
         _cache = cache ?? DiskCache(),
+        tileTtlMs = tileTtlMs ?? 10000,
+        _tileTtlExplicit = tileTtlMs != null,
+        _clockExplicit = clockMs != null,
         _clockMs = clockMs ?? (() => DateTime.now().millisecondsSinceEpoch),
         _monoOverride = monoMs;
 
@@ -143,6 +147,7 @@ class Api {
   /// How long a vehicle tile is served again without a request (the map and a stop's other lines ask
   /// for the same z 13 tiles seconds apart). 0: only a request in flight is shared.
   final int tileTtlMs;
+  final bool _tileTtlExplicit, _clockExplicit;
   final int Function() _clockMs;
   final int Function()? _monoOverride;
   final _monoWatch = Stopwatch()..start();
@@ -472,23 +477,40 @@ class Api {
     }
   }
 
-  // z/x/y -> (ms the answer came, null while in flight; the answer). A failed one is dropped at once, so the
-  // next call asks again and an offline error is never served.
-  final _tiles = <String, (int?, Future<VehicleTile>)>{};
+  // z/x/y -> the answer and when it expires. A failed one is dropped at once, so the next call asks
+  // again and an offline error is never served.
+  final _tiles = <String, _CachedTile>{};
+  final _rng = Random();
+  static const _tileFloorMs = 5000;
+
+  // tileTtlMs stays the flat fallback for tests with an injected clock or an explicit TTL.
+  bool get _fixedTileTtl => _clockExplicit || _tileTtlExplicit;
 
   Future<VehicleTile> tile(int z, int x, int y) {
-    final k = '$z/$x/$y', now = _clockMs();
+    final k = '$z/$x/$y', nowWall = _clockMs(), nowMono = _monoMs();
     final hit = _tiles[k];
-    if (hit != null && (hit.$1 == null || now - hit.$1! < tileTtlMs)) return hit.$2;
-    _tiles.removeWhere((_, e) => e.$1 != null && now - e.$1! >= tileTtlMs); // old tiles of a view left behind
+    if (hit != null && !hit.expired(nowWall, nowMono, tileTtlMs)) return hit.f;
+    _tiles.removeWhere((_, e) => e.expired(nowWall, nowMono, tileTtlMs)); // old tiles of a view left behind
     final f = _tile(z, x, y);
-    _tiles[k] = (null, f);
-    f.then((_) {
-      if (identical(_tiles[k]?.$2, f)) _tiles[k] = (_clockMs(), f);
+    _tiles[k] = _CachedTile.inFlight(f);
+    f.then((t) {
+      if (!identical(_tiles[k]?.f, f)) return;
+      final receiptWall = _clockMs(), receiptMono = _monoMs();
+      final delay = _fixedTileTtl ? null : _tileDelayMs(t);
+      _tiles[k] = _CachedTile.done(f, receiptWall, delay == null ? null : receiptMono + delay);
     }, onError: (_) {
-      if (identical(_tiles[k]?.$2, f)) _tiles.remove(k);
+      if (identical(_tiles[k]?.f, f)) _tiles.remove(k);
     });
     return f;
+  }
+
+  // Server pace of a tile: until next_update_at (at most one interval) + 1-3 s jitter, never under 5 s.
+  int? _tileDelayMs(VehicleTile t) {
+    final interval = validInterval(t.nextUpdateAt, t.updatedAt);
+    if (interval == null) return null;
+    final untilNext = t.nextUpdateAt * 1000 - nowMs;
+    final wait = min(max(untilNext, 0), interval * 1000) + 1000 + _rng.nextInt(2000);
+    return max(wait, _tileFloorMs);
   }
 
   Future<VehicleTile> _tile(int z, int x, int y) async {
@@ -712,4 +734,17 @@ class VehicleTile {
   VehicleTile({required this.updatedAt, required this.nextUpdateAt, required this.vehicles});
   final int updatedAt, nextUpdateAt;
   final List<Vehicle> vehicles;
+}
+
+class _CachedTile {
+  _CachedTile.inFlight(this.f) : atWallMs = null, dueMonoMs = null;
+  _CachedTile.done(this.f, this.atWallMs, this.dueMonoMs);
+  final Future<VehicleTile> f;
+  final int? atWallMs, dueMonoMs;
+
+  bool expired(int nowWall, int nowMono, int ttlMs) {
+    if (atWallMs == null) return false;
+    if (dueMonoMs != null) return nowMono >= dueMonoMs!;
+    return nowWall - atWallMs! >= ttlMs;
+  }
 }

@@ -230,7 +230,7 @@ class LiveHub extends ChangeNotifier {
     final latR = lat * pi / 180;
     final y = ((1 - log(tan(latR) + 1 / cos(latR)) / pi) / 2 * n).floor();
     final want = lines.toSet();
-    final byLine = <String, List<Vehicle>>{};
+    final best = <String, ({Vehicle v, int at})>{};
     var updated = 0, next = 0;
     var ok = false;
     await Future.wait([
@@ -241,10 +241,18 @@ class LiveHub extends ChangeNotifier {
             updated = max(updated, t.updatedAt);
             next = max(next, t.nextUpdateAt);
             for (final v in t.vehicles) {
-              if (want.contains(v.line)) (byLine[v.line!] ??= []).add(v);
+              if (!want.contains(v.line)) continue;
+              final b = best[v.id];
+              if (b == null || v.positionAt > b.v.positionAt || (v.positionAt == b.v.positionAt && t.updatedAt > b.at)) {
+                best[v.id] = (v: v, at: t.updatedAt);
+              }
             }
           }).catchError((_) {}),
     ]);
+    final byLine = <String, List<Vehicle>>{};
+    for (final b in best.values) {
+      (byLine[b.v.line!] ??= []).add(b.v);
+    }
     await loadStatics(byLine.keys); // all at once, not one line after the other
     if (ok) markOk();
     return {for (final e in byLine.entries) e.key: LineLive(line: e.key, updatedAt: updated, nextUpdateAt: next, vehicles: e.value)};
