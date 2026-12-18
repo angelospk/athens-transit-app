@@ -35,6 +35,13 @@ void main() {
       expect(titleCase('ΠΑΡΝΗΘΟΣ'), 'Πάρνηθος');
     });
 
+    test('Heraklion place names keep their own accent', () {
+      expect(titleCase('ΛΙΜΑΝΙ-ΓΑΖΙ'), 'Λιμάνι-Γάζι');
+      expect(titleCase('ΑΕΡΟΔΡΟΜΙΟ-ΓΑΖΙ'), 'Αεροδρόμιο-Γάζι');
+      expect(titleCase('ΓΑΖΙΑΣ'), 'Γαζίας');
+      expect(titleCase('ΓΑΖΊ'), 'Γαζί');
+    });
+
     test('acronyms stay in capitals', () {
       expect(titleCase('ΙΚΑ ΚΥΨΕΛΗΣ'), 'ΙΚΑ Κυψέλης');
       expect(titleCase('ΣΤ. ΗΣΑΠ'), 'Στ. ΗΣΑΠ');
