@@ -1,0 +1,49 @@
+pluginManagement {
+    def properties = new Properties()
+    file("local.properties").withInputStream { properties.load(it) }
+    def flutterSdkPath = properties.getProperty("flutter.sdk")
+    if (!flutterSdkPath) throw new GradleException("flutter.sdk not set in local.properties")
+
+    includeBuild("$flutterSdkPath/packages/flutter_tools/gradle")
+
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+plugins {
+    id("dev.flutter.flutter-plugin-loader") version "1.0.0"
+    id("com.android.application") version "9.3.1" apply false
+    id("org.jetbrains.kotlin.plugin.compose") version "2.4.20" apply false
+    id("io.github.takahirom.roborazzi") version "1.82.0" apply false
+}
+
+include(":app")
+include(":wear")
+
+// These locked releases still use Gradle's deprecated property-call syntax. Adapt
+// only their build scripts, leaving package sources and the shared pub cache intact.
+def legacyPlugins = ['flutter_compass-0.8.1', 'flutter_local_notifications-22.3.3',
+    'geolocator_android-5.2.1', 'home_widget-0.10.0', 'maplibre_gl-0.27.1']
+rootProject.children.each { plugin ->
+    def androidDir = plugin.projectDir
+    if (!legacyPlugins.contains(androidDir.parentFile.name)) return
+    // A project on another Windows drive cannot reference a relative adapter.
+    if (androidDir.toPath().root != settingsDir.toPath().root) return
+    def script = new File(androidDir, 'build.gradle').getText('UTF-8').replace('\r\n', '\n')
+        .replaceAll(/(?m)^(\s*)(group|version|namespace|coreLibraryDesugaringEnabled|multiDexEnabled|ndkVersion) (['"a-z])/, '$1$2 = $3')
+        .replace('namespace("com.baseflow.geolocator")', 'namespace = "com.baseflow.geolocator"')
+    if (plugin.name == 'geolocator_android') {
+        script = script.replace('Compatibility JavaVersion.VERSION_1_8', 'Compatibility = JavaVersion.VERSION_17')
+    }
+    if (plugin.name == 'home_widget') {
+        // Built-in Kotlin supplies the extension on AGP 9.
+        script = script.replace("if (!useBuiltInKotlin) {\n    apply plugin: 'kotlin-android'\n}", '')
+    }
+    def adapter = new File(settingsDir, ".gradle/plugin-builds/${plugin.name}.gradle")
+    adapter.parentFile.mkdirs()
+    if (!adapter.exists() || adapter.getText('UTF-8') != script) adapter.setText(script, 'UTF-8')
+    plugin.buildFileName = androidDir.toPath().relativize(adapter.toPath()).toString()
+}

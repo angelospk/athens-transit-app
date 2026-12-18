@@ -1,8 +1,14 @@
+import com.android.build.api.artifact.SingleArtifact
+import javax.xml.parsers.DocumentBuilderFactory
+import javax.xml.transform.TransformerFactory
+import javax.xml.transform.dom.DOMSource
+import javax.xml.transform.stream.StreamResult
+import org.w3c.dom.Element
+
 // Wear OS app for Στάσεις: standalone for data (calls the backend itself), favourites synced from the
 // phone over the Data Layer. Same applicationId and signing key as the phone (android/app).
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     // Screenshot tests (JVM, Robolectric): ./gradlew :wear:recordRoborazziDebug
     id("io.github.takahirom.roborazzi")
@@ -92,9 +98,6 @@ dependencies {
     testImplementation("org.robolectric:robolectric:4.18.1")
     testImplementation(composeBom)
     testImplementation("androidx.compose.ui:ui-test-junit4")
-    // Hosts composables in the screenshot tests; debug builds only, and not exported (src/debug manifest).
-    debugImplementation(composeBom)
-    debugImplementation("androidx.compose.ui:ui-test-manifest")
     // Renders the tile in the screenshot tests; its resources must be merged, so debug only (not release).
     debugImplementation("androidx.wear.tiles:tiles-renderer:1.6.2")
     testImplementation("io.github.takahirom.roborazzi:roborazzi:1.82.0")
@@ -104,4 +107,39 @@ dependencies {
 
 roborazzi {
     outputDir.set(file("src/test/screenshots"))
+}
+
+// Unit tests merge the app manifest without the library declarations. Apply exclusions
+// to the actual merged APK/bundle manifest, where the component names are resolved.
+@CacheableTask
+abstract class WearManifest : DefaultTask() {
+    @get:InputFile @get:PathSensitive(PathSensitivity.NONE)
+    abstract val source: RegularFileProperty
+    @get:OutputFile abstract val output: RegularFileProperty
+
+    @TaskAction
+    fun filterComponents() {
+        val document = DocumentBuilderFactory.newNSInstance().newDocumentBuilder().parse(source.get().asFile)
+        val exclusions = mapOf(
+            "uses-permission" to setOf("android.permission.RECEIVE_BOOT_COMPLETED", "android.permission.FOREGROUND_SERVICE"),
+            "service" to setOf("androidx.work.impl.foreground.SystemForegroundService"),
+            "receiver" to setOf("androidx.work.impl.diagnostics.DiagnosticsReceiver", "androidx.profileinstaller.ProfileInstallReceiver"),
+        )
+        for ((tag, names) in exclusions) {
+            val nodes = document.getElementsByTagName(tag)
+            for (i in nodes.length - 1 downTo 0) {
+                val node = nodes.item(i) as Element
+                if (node.getAttributeNS("http://schemas.android.com/apk/res/android", "name") in names) {
+                    node.parentNode.removeChild(node)
+                }
+            }
+        }
+        TransformerFactory.newInstance().newTransformer().transform(DOMSource(document), StreamResult(output.get().asFile))
+    }
+}
+
+androidComponents.onVariants { variant ->
+    val filter = tasks.register<WearManifest>("filter${variant.name.replaceFirstChar { it.uppercase() }}WearManifest")
+    variant.artifacts.use(filter).wiredWithFiles(WearManifest::source, WearManifest::output)
+        .toTransform(SingleArtifact.MERGED_MANIFEST)
 }
