@@ -1271,7 +1271,7 @@ class RuleTask extends TaskHandler {
       } else {
         final a = arr.first;
         final left = a.stopsLeft;
-        final late = (a.delayS ?? 0) >= 90 ? '+${(a.delayS! / 60).round()}′' : l10n.commonOnTime;
+        final late = (a.delayS ?? 0) >= 60 ? '+${(a.delayS! / 60).round()}′' : l10n.commonOnTime;
         final stop = titleCase(r.stopName);
         final at = athensWall(DateTime.fromMillisecondsSinceEpoch((nowS + a.etaS) * 1000, isUtc: true));
         final tilde = offline ? '~' : '';
