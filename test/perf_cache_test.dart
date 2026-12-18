@@ -51,6 +51,7 @@ void main() {
       var hits = 0, now = 0;
       final api = Api(
         clockMs: () => now,
+        tileTtlMs: 10000,
         cache: _disk(),
         client: MockClient((r) async {
           hits++;

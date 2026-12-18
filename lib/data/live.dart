@@ -27,6 +27,8 @@ class LiveHub extends ChangeNotifier {
   final _backoff = <String, int>{};
   final _due = <String, int>{}; // ms epoch: the earliest next poll, kept across pause/resume
   final _inFlight = <String>{};
+  final _attempted = <String>{}; // lines that have already made at least one live network attempt
+  final _dead = <String>{}; // lines that returned 404 unknown_line: never poll again until unwatched
   final _rng = Random();
   Set<String> _watched = {};
   bool _paused = false;
@@ -101,6 +103,8 @@ class LiveHub extends ChangeNotifier {
       _timers.remove(l)?.cancel();
       lives.remove(l); // no longer polled: a screen showing it polls it itself
       offline.remove(l);
+      _attempted.remove(l);
+      _dead.remove(l);
     }
     final added = next.difference(_watched);
     _watched = next;
@@ -141,17 +145,21 @@ class LiveHub extends ChangeNotifier {
 
   // Never before the line's deadline, so a quick pause/resume or re-watch stays within the contract.
   void _pollWhenDue(String line) {
+    if (_dead.contains(line)) return;
     final wait = max(0, (_due[line] ?? 0) - DateTime.now().millisecondsSinceEpoch);
     _timers[line]?.cancel();
     _timers[line] = Timer(Duration(milliseconds: wait), () => _poll(line));
   }
 
   Future<void> _poll(String line) async {
-    if (!_watched.contains(line) || _paused || !_inFlight.add(line)) return;
+    if (!_watched.contains(line) || _paused || _dead.contains(line) || !_inFlight.add(line)) return;
     int delayMs;
+    var pollingLive = false;
     try {
       statics[line] ??= await api.lineStatic(line);
-      final l = await api.live(line, timeout: !lives.containsKey(line) ? const Duration(seconds: 5) : null);
+      pollingLive = true;
+      final first = _attempted.add(line);
+      final l = await api.live(line, timeout: first ? const Duration(seconds: 5) : null);
       if (!_watched.contains(line)) return; // unwatched while the request ran: its screen polls it now
       lives[line] = l;
       offline.remove(line);
@@ -161,9 +169,11 @@ class LiveHub extends ChangeNotifier {
       delayMs = max(wait, 5000);
       if (delayMs > 300000) delayMs = 300000;
     } catch (e) {
-      if (e is ApiError && e.status == 404) {
-        // Unknown line: no retry can succeed. Stop polling it.
+      if (pollingLive && e is ApiError && e.status == 404) {
+        // Unknown line: no retry can succeed. Stop polling it until unwatched.
+        _dead.add(line);
         _timers.remove(line)?.cancel();
+        lives.remove(line);
         _backoff.remove(line);
         _due.remove(line);
         offline.remove(line);
@@ -172,6 +182,7 @@ class LiveHub extends ChangeNotifier {
       }
       if (e is ApiError && e.warmingUp) {
         // The backend is warming up: keep the line online and retry at a fixed short delay.
+        offline.remove(line);
         delayMs = 10000 + _rng.nextInt(2000);
       } else {
         offline.add(line);
@@ -241,7 +252,6 @@ class LiveHub extends ChangeNotifier {
             updated = max(updated, t.updatedAt);
             next = max(next, t.nextUpdateAt);
             for (final v in t.vehicles) {
-              if (!want.contains(v.line)) continue;
               final b = best[v.id];
               if (b == null || v.positionAt > b.v.positionAt || (v.positionAt == b.v.positionAt && t.updatedAt > b.at)) {
                 best[v.id] = (v: v, at: t.updatedAt);
@@ -251,6 +261,7 @@ class LiveHub extends ChangeNotifier {
     ]);
     final byLine = <String, List<Vehicle>>{};
     for (final b in best.values) {
+      if (!want.contains(b.v.line)) continue;
       (byLine[b.v.line!] ??= []).add(b.v);
     }
     await loadStatics(byLine.keys); // all at once, not one line after the other

@@ -262,11 +262,11 @@ String delayWords(int delayS) => delayS >= 60
         ? l10n.widgetsEarly((-delayS / 60).round())
         : l10n.commonOnTime;
 
-// "αργεί 2′", "στην ώρα του", or null when unmatched.
+// "αργεί 2′", "νωρίτερα 2′", "στην ώρα του", or null when unmatched.
 (String, Color)? delayNote(BuildContext c, int? delayS) {
   final t = c.tones;
   if (delayS == null) return null;
-  if (delayS >= 60) return (delayWords(delayS), t.late);
+  if (delayS.abs() >= 60) return (delayWords(delayS), delayS >= 60 ? t.late : t.onTime);
   return (l10n.commonOnTime, t.onTime);
 }
 

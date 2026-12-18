@@ -1,12 +1,12 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:athens_transit/core/train_marker.dart';
 import 'package:athens_transit/data/api.dart';
-import 'package:athens_transit/data/cache.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+
+import 'memory_cache.dart';
 
 void main() {
   test('trains(suburban: true) asks /v2/vehicles/suburban and parses its markers', () async {
@@ -40,7 +40,7 @@ void main() {
         headers: {'content-type': 'application/json; charset=utf-8'},
       );
     });
-    final api = Api(client: client, cache: DiskCache(dir: Directory.systemTemp.createTempSync()));
+    final api = Api(client: client, cache: MemoryCache());
     final rows = await api.trains(suburban: true);
     expect(asked, hasLength(1));
     expect(Uri.parse(asked.single).path, endsWith('/v2/vehicles/suburban'));

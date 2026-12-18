@@ -10,11 +10,33 @@ import 'api.dart';
 import 'live.dart';
 
 /// Server rows first, then local rows for buses not already listed, soonest first.
+/// Preserves local route metadata (`back`, `stopIndex`, `stopsLeft`, `headsign`, `variant`) when a
+/// server row matches the same `line|vehicleId`.
 List<Arrival> mergeArrivals(List<Arrival> server, List<Arrival> local) {
+  final localByKey = <String, Arrival>{for (final a in local) '${a.line}|${a.vehicleId}': a};
   final seen = <String>{};
   final out = <Arrival>[];
-  for (final a in [...server, ...local]) {
-    if (seen.add('${a.line}|${a.vehicleId}')) out.add(a);
+  for (final s in server) {
+    final key = '${s.line}|${s.vehicleId}';
+    if (!seen.add(key)) continue;
+    final l = localByKey[key];
+    out.add(l == null
+        ? s
+        : Arrival(
+            line: s.line,
+            vehicleId: s.vehicleId,
+            etaS: s.etaS,
+            stopsLeft: s.stopsLeft ?? l.stopsLeft,
+            delayS: s.delayS ?? l.delayS,
+            headsign: s.headsign.isNotEmpty ? s.headsign : l.headsign,
+            variant: s.variant.isNotEmpty ? s.variant : l.variant,
+            stopIndex: l.stopIndex,
+            positionAt: s.positionAt,
+            back: l.back,
+          ));
+  }
+  for (final l in local) {
+    if (seen.add('${l.line}|${l.vehicleId}')) out.add(l);
   }
   return out..sort((a, b) => a.etaS.compareTo(b.etaS));
 }
@@ -42,7 +64,7 @@ class StopBoard {
   ServerStopBoard? server;
 
   Future<void> load() async {
-    String? id;
+    String? id = _stopId;
     try {
       final ix = await hub.api.trips();
       id = stopIdAt(ix, name, lat, lon, stopId: _stopId);
@@ -65,7 +87,7 @@ class StopBoard {
     await Future.wait([
       hub.loadStatics(lines),
       () async {
-        if (id != null) server = await hub.api.stopBoard(id);
+        server = id != null ? await hub.api.stopBoard(id) : null;
       }(),
       () async {
         final rest = lines.where((l) => !hub.lives.containsKey(l)).toList();
@@ -93,8 +115,11 @@ class StopBoard {
 
   bool get offline => !hub.api.net.value || (lines.isNotEmpty && lines.every(hub.offline.contains));
 
-  /// Lines of this stop whose last live fetch failed: shown stale instead of silently dropped.
-  Set<String> get offlineLines => {for (final l in lines) if (hub.offline.contains(l)) l};
+  /// Lines of this stop whose last live fetch failed and have no fresh server arrival.
+  Set<String> get offlineLines {
+    final liveServer = {for (final a in _serverArrivals(hub.nowS)) a.line};
+    return {for (final l in lines) if (hub.offline.contains(l) && !liveServer.contains(l)) l};
+  }
 
   List<Arrival> _serverArrivals(int nowS) {
     final b = server;

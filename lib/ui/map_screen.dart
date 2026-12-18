@@ -1324,15 +1324,15 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     final m = _map;
     if (m == null || !_styled || !mounted) return;
     final store = Deps.of(context).store;
+    final live = Deps.of(context).live;
     final trip = activeTrip.value; // trip focus mode: the trip alone, with the bus to ride
     final sel = trip == null ? mapSel.value : null;
-    final nowS = DateTime.now().millisecondsSinceEpoch / 1000;
-    final now = nowS ~/ 1;
+    final nowS = live.api.nowMs / 1000;
+    final now = live.nowS;
     final features = <Object>[];
     final shown = <String>{};
     final focus = sel is BusSel || sel is LineSel || sel is MuniSel; // «the others» setting dims the rest
     // Live levels (contract rev 23) of the lines in detail: the open line and my lines.
-    final live = Deps.of(context).live;
     final detail = _detailLines(store, sel);
     if (!vehiclesOnly) _askLevels(live, detail);
     // No network (UX v2, 4A): every bus is an estimate. Faded, «~» beside it, running on along its route from its last

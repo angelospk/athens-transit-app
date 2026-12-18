@@ -927,11 +927,11 @@ class RuleTask extends TaskHandler {
             _statics[line] ??= await api.lineStatic(id);
             final l = _lives[line] = await api.live(id);
             _offline.remove(line);
-            final done = DateTime.now().millisecondsSinceEpoch ~/ 1000; // a slow answer must not shorten the gap
+            final done = api.nowS; // a slow answer must not shorten the gap
             _due[line] = max(l.nextUpdateAt + 1 + _rng.nextInt(3), done + 5);
           } catch (_) {
             _offline.add(line);
-            _due[line] = DateTime.now().millisecondsSinceEpoch ~/ 1000 + 20;
+            _due[line] = api.nowS + 20;
             if (!_lives.containsKey(line)) {
               final saved = await api.savedLive(id);
               if (saved != null) _lives[line] = saved;
@@ -1271,7 +1271,12 @@ class RuleTask extends TaskHandler {
       } else {
         final a = arr.first;
         final left = a.stopsLeft;
-        final late = (a.delayS ?? 0) >= 60 ? '+${(a.delayS! / 60).round()}′' : l10n.commonOnTime;
+        final d = a.delayS ?? 0;
+        final late = d >= 60
+            ? '+${(d / 60).round()}′'
+            : d <= -60
+                ? '−${(-d / 60).round()}′'
+                : l10n.commonOnTime;
         final stop = titleCase(r.stopName);
         final at = athensWall(DateTime.fromMillisecondsSinceEpoch((nowS + a.etaS) * 1000, isUtc: true));
         final tilde = offline ? '~' : '';

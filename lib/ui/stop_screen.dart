@@ -285,7 +285,7 @@ class _StopPanelState extends State<StopPanel> {
     }
     final server = <Arrival>[];
     final b = _server;
-    if (b != null && d.api.net.value && !d.live.isOffline) {
+    if (b != null && d.api.net.value) {
       final now = d.live.nowS;
       for (final row in b.arrivals) {
         if (!everything && !mine.contains(row.line)) continue;

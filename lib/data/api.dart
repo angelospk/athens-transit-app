@@ -219,9 +219,8 @@ class Api {
         _cache = cache ?? DiskCache(),
         tileTtlMs = tileTtlMs ?? 10000,
         _tileTtlExplicit = tileTtlMs != null,
-        _clockExplicit = clockMs != null,
         _clockMs = clockMs ?? (() => DateTime.now().millisecondsSinceEpoch),
-        _monoOverride = monoMs;
+        _monoOverride = monoMs ?? clockMs;
 
   final http.Client _client;
   final DiskCache _cache;
@@ -229,7 +228,7 @@ class Api {
   /// How long a vehicle tile is served again without a request (the map and a stop's other lines ask
   /// for the same z 13 tiles seconds apart). 0: only a request in flight is shared.
   final int tileTtlMs;
-  final bool _tileTtlExplicit, _clockExplicit;
+  final bool _tileTtlExplicit;
   final int Function() _clockMs;
   final int Function()? _monoOverride;
   final _monoWatch = Stopwatch()..start();
@@ -469,14 +468,19 @@ class Api {
   /// warming or refreshing (the caller retries those in 2 s). Null on a failed or malformed answer.
   Future<ServerStopBoard?> stopBoard(String stopId) {
     final hit = _stopBoards[stopId];
-    if (hit != null && nowMs < hit.until) return Future.value(hit.board);
+    if (hit != null && _monoMs() < hit.until) return Future.value(hit.board);
     final flight = _stopBoardFlights[stopId];
     if (flight != null) return flight;
     final f = () async {
       try {
         final b = parseServerStopBoard(await _get('${city.api}/v1/stops/${Uri.encodeComponent(stopId)}'));
-        if (b != null) _stopBoards[stopId] = (board: b, until: b.pending ? 0 : nowMs + 15000);
+        if (b != null) _stopBoards[stopId] = (board: b, until: b.pending ? 0 : _monoMs() + 15000);
         return b;
+      } on ApiError catch (e) {
+        if (e.warmingUp) {
+          return const ServerStopBoard(arrivals: [], usual: [], warming: true, refreshing: false, updatedAt: 0);
+        }
+        return null;
       } catch (_) {
         return null;
       }
@@ -591,8 +595,8 @@ class Api {
   final _rng = Random();
   static const _tileFloorMs = 5000;
 
-  // tileTtlMs stays the flat fallback for tests with an injected clock or an explicit TTL.
-  bool get _fixedTileTtl => _clockExplicit || _tileTtlExplicit;
+  // tileTtlMs stays the flat fallback only when explicitly set by a caller/test.
+  bool get _fixedTileTtl => _tileTtlExplicit;
 
   Future<VehicleTile> tile(int z, int x, int y) {
     final k = '$z/$x/$y', nowWall = _clockMs(), nowMono = _monoMs();
