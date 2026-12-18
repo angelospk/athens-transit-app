@@ -132,7 +132,11 @@ class Api {
   Api({http.Client? client, DiskCache? cache, this.city = City.athens, this.tileTtlMs = 10000, int Function()? clockMs})
       : _client = DiagClient(client ?? http.Client()), // every request in the feedback's log (diag.dart)
         _cache = cache ?? DiskCache(),
-        _clockMs = clockMs ?? (() => DateTime.now().millisecondsSinceEpoch);
+        _clockMs = clockMs ?? (() => DateTime.now().millisecondsSinceEpoch) {
+    net.addListener(() {
+      if (net.value) _networkRecoveries++;
+    });
+  }
 
   final http.Client _client;
   final DiskCache _cache;
@@ -147,6 +151,7 @@ class Api {
 
   Future<void> clearCache() {
     _tiles.clear();
+    _schedules.clear();
     return _cache.clear();
   }
 
@@ -170,6 +175,8 @@ class Api {
 
   /// false while the network is down: the last request could not connect. Any answer sets it back.
   final net = ValueNotifier<bool>(true);
+  int _networkRecoveries = 0;
+  int get networkRecoveries => _networkRecoveries;
 
   Future<dynamic> _get(String url) async {
     final http.Response r;
@@ -611,25 +618,65 @@ class Api {
   Future<List<RailDeparture>> railDepartures(String stationId, {int limit = 12}) async =>
       parseRailDepartures(await _get('$railUrl/stations/${Uri.encodeComponent(stationId)}/departures?limit=$limit'));
 
-  // A line's timetable for today, by direction (backend, OASA GTFS): null until the backend serves it.
-  // The timetable for the stops' "not started yet" rows: kept 10 minutes per line, failures too.
-  final _schedules = <String, (int, Future<Map<String, dynamic>?>)>{};
+  // Successful timetables are shared for ten minutes. Failures get a shorter
+  // backoff and one early retry after a recovery, even when disk supplied a copy.
+  final _schedules = <String, _ScheduleEntry>{};
   Future<Map<String, dynamic>?> cachedSchedule(String line) {
-    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final hit = _schedules[line];
-    if (hit != null && now - hit.$1 < 600) return hit.$2;
-    final f = lineSchedule(line).catchError((Object _) => null);
-    _schedules[line] = (now, f);
-    return f;
+    final now = _clockMs();
+    final day = athensDay(DateTime.fromMillisecondsSinceEpoch(now, isUtc: true));
+    var entry = _schedules[line];
+    if (entry == null || entry.day != day) {
+      entry = _schedules[line] = _ScheduleEntry(day);
+    }
+    if (entry.pending case final pending?) return pending;
+    final recovery = entry.retryAfterRecovery;
+    final early = now < entry.retryAt;
+    if (early && !(net.value && recovery != null && networkRecoveries > recovery)) {
+      return Future.value(entry.value);
+    }
+    if (!early) entry.retryAt = now + 30000;
+    entry.retryAfterRecovery = early ? null : networkRecoveries;
+    return entry.pending = _refreshSchedule(line, entry, now);
+  }
+
+  Future<Map<String, dynamic>?> _refreshSchedule(String line, _ScheduleEntry entry, int now) async {
+    final key = 'sched_${line}_${entry.day}';
+    try {
+      final j = await _requestSchedule(line);
+      if ((j['date'] != null && j['date'] != entry.day) ||
+          (j['expired'] != true && j['directions'] is! List)) {
+        throw const FormatException('Unexpected timetable');
+      }
+      entry.value = j;
+      entry.retryAt = now + 600000;
+      entry.retryAfterRecovery = null;
+      if (identical(_schedules[line], entry)) {
+        await writeSaved(key, j).catchError((_) {});
+      }
+    } catch (_) {
+      entry.value ??= await _savedSchedule(key, entry.day);
+    } finally {
+      entry.pending = null;
+    }
+    return entry.value;
+  }
+
+  Future<Map<String, dynamic>?> _savedSchedule(String key, String day) async {
+    final saved = await readSaved(key).catchError((_) => null);
+    return saved is Map<String, dynamic> && (saved['date'] == null || saved['date'] == day) ? saved : null;
+  }
+
+  Future<Map<String, dynamic>> _requestSchedule(String line, {String? date}) async {
+    final q = date == null ? '' : '?date=$date';
+    return (await _get('${city.api}/v1/lines/${Uri.encodeComponent(line)}/schedule$q')) as Map<String, dynamic>;
   }
 
   /// A line's timetable for [date] (YYYY-MM-DD, today..+7; today by default). Saved on disk: without a
   /// network, today's saved copy (the offline pack keeps 8 days of the user's lines).
   Future<Map<String, dynamic>?> lineSchedule(String line, {String? date}) async {
-    final day = date ?? athensDay(DateTime.now().toUtc());
+    final day = date ?? athensDay(DateTime.fromMillisecondsSinceEpoch(_clockMs(), isUtc: true));
     try {
-      final q = date == null ? '' : '?date=$date';
-      final j = (await _get('${city.api}/v1/lines/${Uri.encodeComponent(line)}/schedule$q')) as Map<String, dynamic>;
+      final j = await _requestSchedule(line, date: date);
       await writeSaved('sched_${line}_${j['date'] ?? day}', j).catchError((_) {});
       return j;
     } on ApiError catch (e) {
@@ -660,6 +707,16 @@ class Api {
   }
 
   Future<Map<String, dynamic>> status() async => (await _get('${city.api}/v1/status')) as Map<String, dynamic>;
+}
+
+class _ScheduleEntry {
+  _ScheduleEntry(this.day);
+
+  final String day;
+  Map<String, dynamic>? value;
+  Future<Map<String, dynamic>?>? pending;
+  int retryAt = 0;
+  int? retryAfterRecovery;
 }
 
 class VehicleTile {

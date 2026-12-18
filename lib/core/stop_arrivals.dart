@@ -23,16 +23,16 @@ List<PlannedStop> plannedStopArrivals({
   required Map<String, Map<String, dynamic>> schedules,
   required List<Arrival> live,
   required int nowWallS,
-  required bool byStop,
+  required bool Function(String) byStop,
   required String Function(String) returnLabel,
   List<MissedStop>? missed,
-  int Function(String line, String head)? lastDelay,
 }) {
   final by = <String, PlannedStop>{};
   for (final l in lines) {
     final j = schedules[l], st = statics[l];
     if (j == null || st == null || j['expired'] == true) continue;
-    final ids = stopIdsNear(st, name, lat, lon, stopId: stopId).toSet();
+    final timetableOnly = byStop(l);
+    final ids = platformStopIds(st, name, lat, lon, stopId: stopId).toSet();
     final best = <String, (String, int)>{};
     for (final e in st.variants.entries) {
       final i = e.value.stops.indexWhere(ids.contains);
@@ -53,7 +53,7 @@ List<PlannedStop> plannedStopArrivals({
       final dir = directionFor(j, st.variants[vid]!);
       if (dir == null || !used.add(dir)) continue;
       final deps = departuresFor(j, st.variants[vid]!)!;
-      if (missed != null) {
+      if (missed != null && !timetableOnly) {
         final end = st.stops[st.variants[vid]!.stops.last];
         for (final m in missedRuns(j, st, vid, i, nowWallS)) {
           if (end != null) {
@@ -73,15 +73,14 @@ List<PlannedStop> plannedStopArrivals({
       final shown = back == null
           ? headsignTo(h).to
           : returnLabel(titleCase(back));
-      final late = lastDelay?.call(l, h) ?? 0;
       final etas = plannedEtas(
         deps,
         st,
         vid,
         i,
-        nowWallS - late,
+        nowWallS,
         afterS: after,
-        byStop: byStop,
+        byStop: timetableOnly,
       ).take(3);
       if (etas.isEmpty) continue;
       final key = '$l|${fold(shown)}';

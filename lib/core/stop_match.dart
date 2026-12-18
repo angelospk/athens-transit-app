@@ -21,6 +21,19 @@ List<String> stopIdsNear(LineStatic st, String name, double lat, double lon, {St
   return same.isNotEmpty ? same : [?nearest];
 }
 
+/// A board represents one physical platform. Legacy saved stops without an id use the
+/// closest route stop within 40 m, and suppress times when the side cannot be resolved.
+List<String> platformStopIds(LineStatic st, String name, double lat, double lon, {String? stopId}) {
+  final ids = stopIdsNear(st, name, lat, lon, stopId: stopId);
+  if (stopId != null) return ids;
+  final close = [
+    for (final id in ids)
+      (id, _dist(lat, lon, st.stops[id]!.lat, st.stops[id]!.lon)),
+  ].where((p) => p.$2 <= 40).toList()..sort((a, b) => a.$2.compareTo(b.$2));
+  if (close.isEmpty || (close.length > 1 && close[1].$2 - close.first.$2 < 1)) return const [];
+  return [close.first.$1];
+}
+
 double _dist(double a, double b, double c, double d) {
   final dy = (a - c) * 111195, dx = (b - d) * 111195 * cos(a * pi / 180);
   return sqrt(dx * dx + dy * dy);

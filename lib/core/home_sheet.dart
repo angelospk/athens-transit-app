@@ -32,6 +32,9 @@ Uri walkWebUri(double lat, double lon) => Uri.parse('https://www.google.com/maps
 
 enum Smart { toWork, goHome, eveningHome, askHome, nextFav, none }
 
+/// Saved stops remain visible at any distance, with walking actions within 1.5 km.
+const favouriteWalkRadiusM = 1500.0;
+
 const homeNearM = 500.0; // closer than this the user is home
 
 /// The one smart card: a weekday morning (06:00-10:00) at home with a «Δουλειά» place, to work; away

@@ -313,7 +313,7 @@ class ArrivalRow extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('→ ${towards(first)}', style: Ds.bodyStrong, maxLines: 2, overflow: TextOverflow.ellipsis),
-              if (!minutesOnly) ...[
+              if (!minutesOnly || estimate) ...[
                 const SizedBox(height: 3),
                 Row(children: [
                   if (far) ...[StopsDots(left, color: lineColor(Deps.of(context).store, first.line).bg), const SizedBox(width: 6)],
@@ -333,7 +333,7 @@ class ArrivalRow extends StatelessWidget {
             if (then.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 2),
-                child: Text(l.widgetsThen(then.take(2).map((a) => mins(a.etaS)).join(', ')), style: TextStyle(fontSize: 12, color: t.muted)),
+                child: Text(l.widgetsThen(then.take(2).map((a) => '$tilde${mins(a.etaS)}').join(', ')), style: TextStyle(fontSize: 12, color: t.muted)),
               ),
           ]),
           if (trailing != null) ...[const SizedBox(width: 10), trailing!],

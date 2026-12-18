@@ -2183,7 +2183,7 @@ class _HomeSheetState extends State<_HomeSheet> {
     }
     return [
       for (final (i, p) in groups.indexed) ...[
-        Enter(key: ValueKey('near|${p.kind.name}|${p.name}|${p.lat},${p.lon}'), i: i, child: _StopGroup(place: p, ix: ix, mine: myLinesHere(p, d.store.myLines), others: true)),
+        Enter(key: ValueKey('near|${p.kind.name}|${p.name}|${p.lat},${p.lon}'), i: i, child: _StopGroup(place: p, ix: ix, mine: myLinesHere(p, d.store.myLines))),
         if (i == 1 && groups.length > 2)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
@@ -2204,7 +2204,7 @@ class _HomeSheetState extends State<_HomeSheet> {
           padding: const EdgeInsets.symmetric(vertical: 12),
           child: Text(context.l10n.mapNoSavedStops, style: TextStyle(color: t.muted)),
         ),
-      for (final (i, f) in favs.indexed) ...[
+      for (final (i, f) in favs.indexed)
         Enter(
           key: ValueKey('fav|${f.key}'),
           i: i,
@@ -2212,10 +2212,9 @@ class _HomeSheetState extends State<_HomeSheet> {
             place: NearPlace(kind: NearKind.bus, name: f.name, lat: f.lat, lon: f.lon, distM: me == null ? -1 : distM(me!, (f.lat, f.lon)), lines: f.lines, stopId: f.stopId),
             ix: ix,
             mine: f.lines,
-            others: false,
+            favourite: true,
           ),
         ),
-      ],
       if (d.store.widgetStop case final stop? when Platform.isAndroid)
         Align(alignment: Alignment.centerLeft, child: TextButton.icon(
           icon: const Icon(Icons.widgets_outlined, size: 18),
@@ -2499,11 +2498,11 @@ class MapControls extends StatelessWidget {
 // lines there; a station, the next departure of each line and direction. A tap opens it, as a tap on
 // the map does.
 class _StopGroup extends StatelessWidget {
-  const _StopGroup({required this.place, required this.ix, required this.mine, required this.others});
+  const _StopGroup({required this.place, required this.ix, required this.mine, this.favourite = false});
   final NearPlace place;
   final TripIndex? ix;
   final List<String> mine;
-  final bool others;
+  final bool favourite;
 
   void _open() {
     final p = place;
@@ -2553,8 +2552,10 @@ class _StopGroup extends StatelessWidget {
                 ],
               ]),
             ),
-            const SizedBox(width: 8),
-            _WalkButton(place: p),
+            if (!favourite || (p.distM >= 0 && p.distM <= favouriteWalkRadiusM)) ...[
+              const SizedBox(width: 8),
+              _WalkButton(place: p),
+            ],
           ]),
           if (p.kind != NearKind.bus)
             _StationNext(key: ValueKey('${p.kind.name}|${p.name}'), place: p)
@@ -2562,8 +2563,9 @@ class _StopGroup extends StatelessWidget {
             StopArrivalSummary(
               key: ValueKey('${p.name}|${p.lat}|${p.lon}|${mine.join(',')}|${p.stopId ?? ''}'),
               name: p.name, lat: p.lat, lon: p.lon,
-              lines: mine.isEmpty ? (others ? p.lines : const []) : mine,
+              lines: mine.isEmpty ? p.lines : mine,
               stopId: p.stopId,
+              knownLines: p.lines,
             ),
         ]),
       ),

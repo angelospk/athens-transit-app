@@ -19,6 +19,7 @@ import '../core/leave.dart';
 import '../core/models.dart';
 import '../core/nearby.dart' show greekCaps, stopIdAt;
 import '../data/live.dart' show nextArrivalsAt;
+import '../data/stop_board.dart';
 import '../l10n/l10n.dart';
 import 'evening_home.dart';
 import 'alert_sheet.dart' show dayClock;
@@ -77,7 +78,7 @@ class _SmartCardState extends State<SmartCard> {
           title: context.l10n.favsWhereHome,
           lines: [context.l10n.goHomeAskHomeSub],
         ),
-      Smart.nextFav => _NextFav(ix: ix),
+      Smart.nextFav => me == null ? null : _NextFav(me: me, ix: ix),
       Smart.none => null,
     };
     // Another card (morning to evening, home set): it appears, the old one goes at once.
@@ -85,29 +86,44 @@ class _SmartCardState extends State<SmartCard> {
   }
 }
 
-// The next bus of the saved stop for this time of day (home in the morning, work in the afternoon).
+// The first saved stop in time-of-day order with a departure the user can catch on foot.
 class _NextFav extends StatelessWidget {
-  const _NextFav({required this.ix});
+  const _NextFav({required this.me, required this.ix});
+  final Pt me;
   final TripIndex? ix;
 
-  // Its own listener: a const card is not rebuilt with the sheet when new arrivals come.
   @override
   Widget build(BuildContext context) {
     final d = Deps.of(context);
-    return ListenableBuilder(listenable: d.live, builder: (context, _) => _card(context, d));
+    return ListenableBuilder(
+      listenable: Listenable.merge([d.live, d.api.net]),
+      builder: (context, _) => _card(context, d),
+    );
   }
 
   Widget _card(BuildContext context, Deps d) {
+    if (!d.api.net.value) return const SizedBox.shrink();
     final tx = context.l10n;
-    final fav = d.store.favsByTime(DateTime.now().toUtc()).where((f) => f.lines.isNotEmpty).first;
-    final id = fav.stopId ?? (ix == null ? null : stopIdAt(ix!, fav.name, fav.lat, fav.lon));
-    final a = d.live.arrivalsNear(fav.name, fav.lat, fav.lon, only: fav.lines, stopId: id).firstOrNull;
-    return SmartShell(
-      onTap: () => mapSel.value = StopSel(StopRef(name: fav.name, lat: fav.lat, lon: fav.lon, lines: fav.lines, stopId: id)),
-      kicker: tx.goHomeKickerFrom(greekCaps(fav.name)),
-      title: a == null ? tx.goHomeNoneComing(fav.lines.join(', ')) : tx.goHomeNext(a.line, towards(a)),
-      minutes: a == null ? null : '${d.live.isOffline ? '~' : ''}${mins(a.etaS)}',
-    );
+    final now = d.live.nowS;
+    final at = DateTime.fromMillisecondsSinceEpoch(now * 1000, isUtc: true);
+    for (final fav in d.store.favsByTime(at)) {
+      final distance = distM(me, (fav.lat, fav.lon));
+      if (distance > favouriteWalkRadiusM) continue;
+      final walkS = (walkMinutes(distance) + 1) * 60; // time to reach the boarding point
+      final id = fav.stopId ?? (ix == null ? null : stopIdAt(ix!, fav.name, fav.lat, fav.lon));
+      final board = StopBoard(
+        d.live, name: fav.name, lat: fav.lat, lon: fav.lon, selected: fav.lines, stopId: id,
+      );
+      final a = board.arrivals.where((a) => a.etaS >= walkS).firstOrNull;
+      if (a == null) continue;
+      return SmartShell(
+        onTap: () => mapSel.value = StopSel(StopRef(name: fav.name, lat: fav.lat, lon: fav.lon, lines: fav.lines, stopId: id)),
+        kicker: tx.goHomeKickerFrom(greekCaps(fav.name)),
+        title: tx.goHomeNext(a.line, towards(a)),
+        minutes: mins(a.etaS),
+      );
+    }
+    return const SizedBox.shrink();
   }
 }
 

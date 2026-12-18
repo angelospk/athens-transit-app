@@ -48,6 +48,66 @@ void main() {
     expect(board.arrivals, isEmpty);
     hub.dispose();
   });
+  test('a stop keeps its saved schedule and estimates when opened offline', () async {
+    final day = athensDay(DateTime.now().toUtc());
+    final utc = DateTime.parse('${day}T08:00:00Z');
+    final now = utc.millisecondsSinceEpoch ~/ 1000;
+    final wall = athensWall(utc);
+    final hour = wall.hour.toString().padLeft(2, '0');
+    final asked = <Uri>[];
+    var connected = false;
+    final api = Api(cache: MemoryCache(), client: MockClient((r) async {
+      asked.add(r.url);
+      if (!connected) throw http.ClientException('offline', r.url);
+      if (r.url.path.contains('/vehicles/tiles/')) {
+        return http.Response(jsonEncode({'updated_at': now, 'next_update_at': now + 30, 'vehicles': []}), 200);
+      }
+      return http.Response('{}', 404);
+    }));
+    final hub = LiveHub(api, clockMs: () => now * 1000);
+    addTearDown(hub.dispose);
+    final line = LineStatic(id: '054', variants: const {
+      'out': Variant(headsign: 'START - END', direction: 0, shape: [(37.99, 23.7), (38.01, 23.7)], stops: ['start', 'here', 'end']),
+      'back': Variant(headsign: 'END - START', direction: 1, shape: [(38.01, 23.7), (37.99, 23.7)], stops: ['end', 'across', 'start']),
+    }, stops: const {
+      'start': StopInfo(name: 'START', lat: 37.99, lon: 23.7),
+      'here': StopInfo(name: 'STOP', lat: 38, lon: 23.7),
+      'across': StopInfo(name: 'STOP', lat: 38.0003, lon: 23.7),
+      'end': StopInfo(name: 'END', lat: 38.01, lon: 23.7),
+    });
+    hub.statics['054'] = line;
+    await api.writeSaved('live_054', {
+      'line': '054', 'updated_at': now - 60, 'next_update_at': now - 30,
+      'vehicles': [
+        {'id': 'out-bus', 'lat': 37.99, 'lon': 23.7, 'position_at': now - 60, 'variant': 'out', 'along_m': 0},
+        {'id': 'back-bus', 'lat': 38.01, 'lon': 23.7, 'position_at': now - 60, 'variant': 'back', 'along_m': 0},
+      ],
+    });
+    await api.writeSaved('sched_054_$day', {
+      'date': day,
+      'directions': [
+        {'direction': 0, 'headsign': 'END', 'departures': [{'t': '$hour:20'}]},
+        {'direction': 1, 'headsign': 'START', 'departures': [{'t': '$hour:10'}]},
+      ],
+    });
+
+    final board = StopBoard(hub, name: 'STOP', lat: 38, lon: 23.7, selected: ['054'], stopId: 'here');
+    await board.load();
+    expect(board.offline, isTrue);
+    expect(board.hasLiveCoverage, isFalse);
+    expect(board.arrivals, isEmpty);
+    final estimates = board.displayArrivals;
+    expect(estimates.single.vehicleId, 'out-bus');
+    expect(estimates.single.estimate, isTrue);
+    expect(board.plannedAfter(estimates).single.head, 'END');
+    connected = true;
+    await board.load();
+    expect(board.offline, isFalse);
+    expect(board.displayArrivals, isEmpty);
+    expect(board.hasLiveCoverage, isTrue);
+    expect(asked.where((u) => u.path.endsWith('/v1/lines/054')), isEmpty);
+  });
+
   test('a stop without a public code never exposes its internal id', () async {
     final api = Api(
       cache: MemoryCache(),
