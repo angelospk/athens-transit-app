@@ -665,6 +665,9 @@ class _LinePanelState extends State<LinePanel> {
             return p.length < 2 ? 0 : (int.tryParse(p[0]) ?? 0) * 60 + (int.tryParse(p[1]) ?? 0);
           }
 
+          // When clocks roll back, a confirmed run can look future by wall time.
+          bool isPast(Map<String, dynamic> run) => run['seen'] == true || minOf(run['t'] as String? ?? '') < nowMin;
+
           final dirs = [for (final x in j['directions'] as List? ?? const []) x as Map<String, dynamic>];
           if (dirs.isEmpty) return Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(context.l10n.lineNoRunsToday, style: TextStyle(color: t.muted)));
           final agency = cityAgency(Deps.of(context).store.city, context.l10n);
@@ -676,7 +679,7 @@ class _LinePanelState extends State<LinePanel> {
               ),
             for (final dir in dirs) ...() {
               final deps = [for (final x in dir['departures'] as List? ?? const []) x as Map<String, dynamic>];
-              final gone = deps.where((x) => minOf(x['t'] as String? ?? '') < nowMin).toList();
+              final gone = deps.where(isPast).toList();
               final seen = gone.where((x) => x['seen'] == true).length, known = gone.where((x) => x['seen'] != null).length;
               return [
                 Padding(
@@ -695,7 +698,7 @@ class _LinePanelState extends State<LinePanel> {
                   for (final x in deps)
                     () {
                       final hm = x['t'] as String? ?? '';
-                      final past = minOf(hm) < nowMin;
+                      final past = isPast(x);
                       final missed = past && x['seen'] == false;
                       final shown = gtfsClock(hm);
                       return Text(shown,

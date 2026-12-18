@@ -24,6 +24,8 @@ void main() {
                 'headsign': 'ΣΥΝΤΑΓΜΑ',
                 'departures': [
                   {'t': '19:43'},
+                  {'t': '24:10', 'seen': true},
+                  {'t': '24:20', 'seen': false},
                 ],
               },
             ],
@@ -45,6 +47,7 @@ void main() {
         await waitFor(t, find.text('→ Σύνταγμα'));
         await t.tap(find.text('Δρομολόγια').first);
         await waitFor(t, find.text('19:43'));
+        expect(find.textContaining('έγιναν 1 από 1 ως τώρα'), findsOneWidget);
         expect(net.asked.any((u) => u.endsWith('/lines/040/schedule')), isTrue);
       });
     },

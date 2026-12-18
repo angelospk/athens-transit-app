@@ -1,4 +1,4 @@
-// Today's timetable on the line card: only runs whose minute has passed count in «έγιναν X από Y ως
+// Today's timetable on the line card: confirmed departures and elapsed runs count in «έγιναν X από Y ως
 // τώρα»; a future seen:false run stays upcoming, as on the web (staseis-map timetable.ts, #89).
 import 'dart:convert';
 import 'dart:io';
@@ -168,5 +168,21 @@ void main() {
     expect(current.style!.decoration, isNull);
     expect(current.style!.fontWeight, FontWeight.w600);
     expect(current.style!.color, isNot(Tones.light.late));
+  });
+
+  testWidgets('a confirmed departure stays past when the clock goes back', (t) async {
+    late String confirmed;
+    await _pump(t, () {
+      confirmed = _future(20);
+      return _schedule([
+        {'t': confirmed, 'seen': true},
+        {'t': _future(30), 'seen': false},
+      ]);
+    });
+    expect(find.text('2 δρομολόγια σήμερα · έγιναν 1 από 1 ως τώρα'), findsOneWidget);
+    final style = t.widget<Text>(find.text(gtfsClock(confirmed))).style!;
+    expect(style.fontWeight, FontWeight.w400);
+    expect(style.color, Tones.light.muted);
+    expect(style.decoration, isNull);
   });
 }
