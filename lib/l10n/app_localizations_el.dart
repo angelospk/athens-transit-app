@@ -201,6 +201,18 @@ class AppLocalizationsEl extends AppLocalizations {
   String get mapAllFavorites => 'Όλα τα αγαπημένα · προσθήκη, σπίτι, δουλειά';
 
   @override
+  String get mapNearPin => 'Κοντά στην πινέζα';
+
+  @override
+  String get mapAreaSearch => 'Σε ποια περιοχή ψάχνεις;';
+
+  @override
+  String get mapTapPoint => 'Ή πάτησε ένα σημείο στον χάρτη.';
+
+  @override
+  String get mapAreaEmpty => 'Δεν βρέθηκε περιοχή.';
+
+  @override
   String get mapNearYou => 'Κοντά σου';
 
   @override
@@ -3224,6 +3236,19 @@ class AppLocalizationsEl extends AppLocalizations {
   String get routeShowOnMap => 'Δες τη διαδρομή στον χάρτη';
 
   @override
+  String get routeShareTelegram => 'Στείλε το στο Telegram';
+
+  @override
+  String routeShareHeader(String from, String to) {
+    return 'Διαδρομή: $from → $to';
+  }
+
+  @override
+  String routeShareRide(String line, String toward, String from, String to) {
+    return '$line προς $toward: $from → $to';
+  }
+
+  @override
   String routeStopWait(int wait) {
     return 'Αναμονή στη στάση ~$wait′';
   }
@@ -3863,4 +3888,17 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get eveningAlertFailed => 'Δεν ορίστηκε ειδοποίηση αναχώρησης.';
+
+  @override
+  String searchCityBar(String city) {
+    return 'Πόλη: $city · Αλλαγή πόλης';
+  }
+
+  @override
+  String get searchCityHint => 'Πόλη · πάτα για αλλαγή πόλης';
+
+  @override
+  String routeShareStart(String time) {
+    return 'Ξεκίνα στις $time';
+  }
 }

@@ -199,6 +199,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mapAllFavorites => 'All favourites · add, home, work';
 
   @override
+  String get mapNearPin => 'Near the pin';
+
+  @override
+  String get mapAreaSearch => 'Search an area';
+
+  @override
+  String get mapTapPoint => 'Or tap a point on the map.';
+
+  @override
+  String get mapAreaEmpty => 'No area found.';
+
+  @override
   String get mapNearYou => 'Near you';
 
   @override
@@ -3226,6 +3238,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get routeShowOnMap => 'Show the trip on the map';
 
   @override
+  String get routeShareTelegram => 'Send it to Telegram';
+
+  @override
+  String routeShareHeader(String from, String to) {
+    return 'Route: $from → $to';
+  }
+
+  @override
+  String routeShareRide(String line, String toward, String from, String to) {
+    return '$line toward $toward: $from → $to';
+  }
+
+  @override
   String routeStopWait(int wait) {
     return 'Wait at the stop ~$wait′';
   }
@@ -3865,4 +3890,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get eveningAlertFailed => 'Couldn’t set the leave alert.';
+
+  @override
+  String searchCityBar(String city) {
+    return 'City: $city · Change city';
+  }
+
+  @override
+  String get searchCityHint => 'City · tap to change city';
+
+  @override
+  String routeShareStart(String time) {
+    return 'Start at $time';
+  }
 }

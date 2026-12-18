@@ -36,6 +36,14 @@ void main() {
   });
 
   group('the home bar', () {
+    testWidgets('no city tab: only «Κοντά σου» and «Αγαπημένα» (city is in the menu)', (t) async {
+      await _pump(t, const HomeBar());
+      expect(find.textContaining('Αθήνα'), findsNothing);
+      expect(find.byKey(const ValueKey('homeTab|Αγαπημένα')), findsOneWidget);
+      expect(find.byKey(const ValueKey('homeTab|Κοντά σου')), findsOneWidget);
+      expect(find.byKey(const ValueKey('homeTab|Αθήνα ▾')), findsNothing);
+    });
+
     testWidgets('folded: the bar with its handle, no tab selected', (t) async {
       final h = t.ensureSemantics();
       await _pump(t, const HomeBar());

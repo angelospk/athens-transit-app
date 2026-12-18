@@ -57,6 +57,10 @@
   "mapNoSavedStops": "No saved stops yet. Open a stop and tap the star.",
   "mapFavorites": "Favourites",
   "mapAllFavorites": "All favourites · add, home, work",
+  "mapNearPin": "Near the pin",
+  "mapAreaSearch": "Search an area",
+  "mapTapPoint": "Or tap a point on the map.",
+  "mapAreaEmpty": "No area found.",
   "mapNearYou": "Near you",
   "mapQuietLines": "{lines}: no bus with GPS right now",
   "mapWalkDirections": "Walking directions",
@@ -973,6 +977,9 @@
   "plannerWalkM": "{m} m on foot",
   "routeTimedNote": "Times from the timetable, not live.",
   "routeShowOnMap": "Show the trip on the map",
+  "routeShareTelegram": "Send it to Telegram",
+  "routeShareHeader": "Route: {from} → {to}",
+  "routeShareRide": "{line} toward {toward}: {from} → {to}",
   "routeStopWait": "Wait at the stop ~{wait}′",
   "netDown": "No network · updates when it is back",
   "netDownData": "Offline · data {when}",
@@ -1194,5 +1201,8 @@
   "eveningPlanB": "If you miss it, take {lines} · leave at {time}",
   "eveningAlert": "Set leave alert for the last trip",
   "eveningCancelAlert": "Cancel leave alert",
-  "eveningAlertFailed": "Couldn’t set the leave alert."
+  "eveningAlertFailed": "Couldn’t set the leave alert.",
+  "searchCityBar": "City: {city} · Change city",
+  "searchCityHint": "City · tap to change city",
+  "routeShareStart": "Start at {time}"
 }

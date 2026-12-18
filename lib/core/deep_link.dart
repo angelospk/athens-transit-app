@@ -38,8 +38,6 @@ class DeepLink {
   String toString() => 'DeepLink(${city?.id}, stop: $stop, line: $line, dir: $dir, vehicle: $vehicle)';
 }
 
-City? _city(String? id) => City.values.where((c) => c.id == id).firstOrNull;
-
 /// "oasa-040" -> "oasa:040"; null without a namespace or an id.
 String? _unslug(String s) {
   final i = s.indexOf('-');
@@ -74,8 +72,8 @@ DeepLink? parseDeepLink(Uri uri) {
     if (uri.host.toLowerCase() != linkHost) return null;
     final parts = uri.pathSegments.where((p) => p.isNotEmpty).toList();
     final q = uri.queryParameters;
-    if (parts.isEmpty) return _fromQuery(_city(q['city']), q);
-    final city = _city(parts.first);
+    if (parts.isEmpty) return _fromQuery(resolveCity(q['city']), q);
+    final city = resolveCity(parts.first);
     if (city == null) return null;
     if (parts.length == 1) return _fromQuery(city, q);
     final kind = parts[1];

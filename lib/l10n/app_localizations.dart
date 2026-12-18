@@ -440,6 +440,30 @@ abstract class AppLocalizations {
   /// **'Όλα τα αγαπημένα · προσθήκη, σπίτι, δουλειά'**
   String get mapAllFavorites;
 
+  /// No description provided for @mapNearPin.
+  ///
+  /// In el, this message translates to:
+  /// **'Κοντά στην πινέζα'**
+  String get mapNearPin;
+
+  /// No description provided for @mapAreaSearch.
+  ///
+  /// In el, this message translates to:
+  /// **'Σε ποια περιοχή ψάχνεις;'**
+  String get mapAreaSearch;
+
+  /// No description provided for @mapTapPoint.
+  ///
+  /// In el, this message translates to:
+  /// **'Ή πάτησε ένα σημείο στον χάρτη.'**
+  String get mapTapPoint;
+
+  /// No description provided for @mapAreaEmpty.
+  ///
+  /// In el, this message translates to:
+  /// **'Δεν βρέθηκε περιοχή.'**
+  String get mapAreaEmpty;
+
   /// Tab of the home sheet; also the back label to it
   ///
   /// In el, this message translates to:
@@ -5071,6 +5095,24 @@ abstract class AppLocalizations {
   /// **'Δες τη διαδρομή στον χάρτη'**
   String get routeShowOnMap;
 
+  /// Route screen: shares the trip as a Telegram message.
+  ///
+  /// In el, this message translates to:
+  /// **'Στείλε το στο Telegram'**
+  String get routeShareTelegram;
+
+  /// Route screen: first line of the shared Telegram message.
+  ///
+  /// In el, this message translates to:
+  /// **'Διαδρομή: {from} → {to}'**
+  String routeShareHeader(String from, String to);
+
+  /// Route screen: one ride in the shared Telegram message (line, direction, boarding and alighting stops).
+  ///
+  /// In el, this message translates to:
+  /// **'{line} προς {toward}: {from} → {to}'**
+  String routeShareRide(String line, String toward, String from, String to);
+
   /// Route step: minutes waiting at the first stop or station of a timed trip.
   ///
   /// In el, this message translates to:
@@ -6072,6 +6114,24 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Δεν ορίστηκε ειδοποίηση αναχώρησης.'**
   String get eveningAlertFailed;
+
+  /// Search: a chip that opens the city picker, with the current city.
+  ///
+  /// In el, this message translates to:
+  /// **'Πόλη: {city} · Αλλαγή πόλης'**
+  String searchCityBar(String city);
+
+  /// Search: the subtitle of a suggested city to switch to.
+  ///
+  /// In el, this message translates to:
+  /// **'Πόλη · πάτα για αλλαγή πόλης'**
+  String get searchCityHint;
+
+  /// Route screen: the shared Telegram message names when to start.
+  ///
+  /// In el, this message translates to:
+  /// **'Ξεκίνα στις {time}'**
+  String routeShareStart(String time);
 }
 
 class _AppLocalizationsDelegate

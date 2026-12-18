@@ -17,6 +17,7 @@ import 'about.dart';
 import 'map_sel.dart';
 import 'planner_screen.dart';
 import 'rules_screen.dart';
+import 'search.dart' show openSearchAfterCitySwitch;
 import 'settings_screen.dart';
 import 'stats_screen.dart';
 import 'theme.dart';
@@ -104,7 +105,7 @@ class AppMenu extends StatelessWidget {
 /// «Πόλη»: the cities the app knows. A pick opens the map of that city (main.dart CityRoot).
 /// Athens and Thessaloniki are two big buttons; the 28 citybus.gr cities are a list under them, with a
 /// search and a tag when we cannot show their buses live (as the web's picker, NearbyPanel.svelte).
-Future<void> pickCity(BuildContext context) async {
+Future<void> pickCity(BuildContext context, {bool reopenSearch = false}) async {
   final store = Deps.of(context).store;
   final c = await showModalBottomSheet<City>(
     context: context,
@@ -112,7 +113,10 @@ Future<void> pickCity(BuildContext context) async {
     useSafeArea: true,
     builder: (_) => _CityPicker(current: store.city),
   );
-  if (c != null && c != store.city) store.setCity(c);
+  if (c != null && c != store.city) {
+    if (reopenSearch) openSearchAfterCitySwitch();
+    store.setCity(c);
+  }
 }
 
 class _CityPicker extends StatefulWidget {
@@ -174,7 +178,7 @@ class _CityPickerState extends State<_CityPicker> {
           padding: const EdgeInsets.fromLTRB(4, 4, 4, 12),
           child: Text(l.menuCity, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
         ),
-        IntrinsicHeight(
+        if (_q.trim().isNotEmpty) const SizedBox.shrink() else IntrinsicHeight(
           child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             _main(City.athens),
             const SizedBox(width: 10),
@@ -183,7 +187,7 @@ class _CityPickerState extends State<_CityPicker> {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
-          child: Text(l.menuCityOthers, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.muted)),
+          child: Text(_q.trim().isEmpty ? l.menuCityOthers : l.menuCity, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.muted)),
         ),
         TextField(
           decoration: InputDecoration(

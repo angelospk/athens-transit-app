@@ -106,6 +106,10 @@
     "description": "Tab and page title: saved stops, lines and places"
   },
   "mapAllFavorites": "Όλα τα αγαπημένα · προσθήκη, σπίτι, δουλειά",
+  "mapNearPin": "Κοντά στην πινέζα",
+  "mapAreaSearch": "Σε ποια περιοχή ψάχνεις;",
+  "mapTapPoint": "Ή πάτησε ένα σημείο στον χάρτη.",
+  "mapAreaEmpty": "Δεν βρέθηκε περιοχή.",
   "mapNearYou": "Κοντά σου",
   "@mapNearYou": {
     "description": "Tab of the home sheet; also the back label to it"
@@ -3359,6 +3363,40 @@
     "description": "Route screen of a timed trip: its times are the timetable's."
   },
   "routeShowOnMap": "Δες τη διαδρομή στον χάρτη",
+  "routeShareTelegram": "Στείλε το στο Telegram",
+  "@routeShareTelegram": {
+    "description": "Route screen: shares the trip as a Telegram message."
+  },
+  "routeShareHeader": "Διαδρομή: {from} → {to}",
+  "@routeShareHeader": {
+    "description": "Route screen: first line of the shared Telegram message.",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "routeShareRide": "{line} προς {toward}: {from} → {to}",
+  "@routeShareRide": {
+    "description": "Route screen: one ride in the shared Telegram message (line, direction, boarding and alighting stops).",
+    "placeholders": {
+      "line": {
+        "type": "String"
+      },
+      "toward": {
+        "type": "String"
+      },
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
   "@routeShowOnMap": {
     "description": "Route screen of a timed trip: shows the whole trip on the map, walks dotted and rides in the line colour."
   },
@@ -4230,6 +4268,28 @@
       "lines": {
         "type": "String"
       },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "searchCityBar": "Πόλη: {city} · Αλλαγή πόλης",
+  "searchCityHint": "Πόλη · πάτα για αλλαγή πόλης",
+  "routeShareStart": "Ξεκίνα στις {time}",
+  "@searchCityBar": {
+    "description": "Search: a chip that opens the city picker, with the current city.",
+    "placeholders": {
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "@searchCityHint": {
+    "description": "Search: the subtitle of a suggested city to switch to."
+  },
+  "@routeShareStart": {
+    "description": "Route screen: the shared Telegram message names when to start.",
+    "placeholders": {
       "time": {
         "type": "String"
       }
