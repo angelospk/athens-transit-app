@@ -47,6 +47,7 @@ flutter:
   generate: true
   uses-material-design: true
   assets:
+    - assets/app_icon.png
     - assets/accents.json
     - assets/metro_exits.json
     - assets/places_el.json

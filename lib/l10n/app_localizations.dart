@@ -3373,6 +3373,54 @@ abstract class AppLocalizations {
   /// **'Όλες οι εκδόσεις ›'**
   String get aboutWhatsNewAll;
 
+  /// No description provided for @updateTitle.
+  ///
+  /// In el, this message translates to:
+  /// **'Νέα έκδοση διαθέσιμη'**
+  String get updateTitle;
+
+  /// The launch update prompt: installed version and available store version.
+  ///
+  /// In el, this message translates to:
+  /// **'Έκδοση {installed} → {available}'**
+  String updateVersions(String installed, String available);
+
+  /// No description provided for @updateFallback.
+  ///
+  /// In el, this message translates to:
+  /// **'Διορθώσεις και βελτιώσεις. Δες όλα όσα άλλαξαν στο κατάστημα.'**
+  String get updateFallback;
+
+  /// No description provided for @updateNow.
+  ///
+  /// In el, this message translates to:
+  /// **'Ενημέρωση'**
+  String get updateNow;
+
+  /// No description provided for @updateLater.
+  ///
+  /// In el, this message translates to:
+  /// **'Αργότερα'**
+  String get updateLater;
+
+  /// No description provided for @updateFailed.
+  ///
+  /// In el, this message translates to:
+  /// **'Η ενημέρωση δεν ξεκίνησε. Άνοιξε το κατάστημα για να δοκιμάσεις ξανά.'**
+  String get updateFailed;
+
+  /// No description provided for @updateFlexibleReady.
+  ///
+  /// In el, this message translates to:
+  /// **'Η ενημέρωση κατέβηκε. Γίνεται επανεκκίνηση…'**
+  String get updateFlexibleReady;
+
+  /// No description provided for @updateCompleteFailed.
+  ///
+  /// In el, this message translates to:
+  /// **'Η εγκατάσταση δεν ολοκληρώθηκε. Δοκίμασε ξανά.'**
+  String get updateCompleteFailed;
+
   /// A release's date in «Τι νέο»: «10 Δεκεμβρίου», “10 December” (month: statsMonthName).
   ///
   /// In el, this message translates to:

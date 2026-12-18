@@ -3,9 +3,13 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/hroot"
     android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical"
     android:background="@drawable/widget_bg" android:paddingHorizontal="14dp" android:paddingVertical="10dp">
-    <TextView android:id="@+id/htitle" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:textColor="@color/widget_ink" android:textSize="15sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end"
-        android:text="@string/home_last_head" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="center_vertical">
+        <TextView android:id="@+id/htitle" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:textColor="@color/widget_ink" android:textSize="15sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end"
+            android:text="@string/home_last_head" />
+        <ImageView android:layout_width="20dp" android:layout_height="20dp" android:src="@mipmap/ic_launcher" android:contentDescription="@null" />
+    </LinearLayout>
     <TextView android:id="@+id/hsub" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:textColor="@color/widget_muted" android:textSize="12sp" android:maxLines="1" android:ellipsize="end"
         android:text="@string/preview_home_from" />

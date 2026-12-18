@@ -4,6 +4,7 @@
 
 const releasesUrl = 'https://api.github.com/repos/angelospk/athens-transit-app/releases?per_page=10';
 const releasesPage = 'https://github.com/angelospk/athens-transit-app/releases';
+const appStoreLookupUrl = 'https://itunes.apple.com/lookup?bundleId=gr.staseis.app&country=gr';
 
 class Release {
   const Release({required this.tag, required this.title, required this.date, required this.url, required this.notes});
@@ -12,7 +13,7 @@ class Release {
   final List<String> notes;
 }
 
-final _bullet = RegExp(r'^\s*[-*+]\s+');
+final _bullet = RegExp(r'^\s*[-*+•]\s+');
 
 /// The release body as items: each bullet is one, a paragraph is one, and a wrapped line joins its item.
 List<String> releaseNotes(String? body) {

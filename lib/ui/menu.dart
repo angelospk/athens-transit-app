@@ -566,10 +566,19 @@ class _AboutScreenState extends State<AboutScreen> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(l.appName, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 2),
-                Text(v == null ? ' ' : l.menuVersion(v), style: TextStyle(fontSize: 14, color: t.muted)),
+              child: Row(children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Image.asset('assets/app_icon.png', key: const ValueKey('about-app-icon'), width: 48, height: 48, fit: BoxFit.cover),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(l.appName, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 2),
+                    Text(v == null ? ' ' : l.menuVersion(v), style: TextStyle(fontSize: 14, color: t.muted)),
+                  ]),
+                ),
               ]),
             ),
             section(Material(

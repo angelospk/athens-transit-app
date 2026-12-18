@@ -2016,6 +2016,25 @@
   "aboutWhatsNewOnGitHub": "Δες τες στο GitHub ›",
   "aboutWhatsNewEmpty": "Καμία έκδοση ακόμα.",
   "aboutWhatsNewAll": "Όλες οι εκδόσεις ›",
+  "updateTitle": "Νέα έκδοση διαθέσιμη",
+  "updateVersions": "Έκδοση {installed} → {available}",
+  "@updateVersions": {
+    "description": "The launch update prompt: installed version and available store version.",
+    "placeholders": {
+      "installed": {
+        "type": "String"
+      },
+      "available": {
+        "type": "String"
+      }
+    }
+  },
+  "updateFallback": "Διορθώσεις και βελτιώσεις. Δες όλα όσα άλλαξαν στο κατάστημα.",
+  "updateNow": "Ενημέρωση",
+  "updateLater": "Αργότερα",
+  "updateFailed": "Η ενημέρωση δεν ξεκίνησε. Άνοιξε το κατάστημα για να δοκιμάσεις ξανά.",
+  "updateFlexibleReady": "Η ενημέρωση κατέβηκε. Γίνεται επανεκκίνηση…",
+  "updateCompleteFailed": "Η εγκατάσταση δεν ολοκληρώθηκε. Δοκίμασε ξανά.",
   "aboutDate": "{day} {month}",
   "@aboutDate": {
     "description": "A release's date in «Τι νέο»: «10 Δεκεμβρίου», “10 December” (month: statsMonthName).",

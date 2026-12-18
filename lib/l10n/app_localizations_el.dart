@@ -2098,6 +2098,36 @@ class AppLocalizationsEl extends AppLocalizations {
   String get aboutWhatsNewAll => 'Όλες οι εκδόσεις ›';
 
   @override
+  String get updateTitle => 'Νέα έκδοση διαθέσιμη';
+
+  @override
+  String updateVersions(String installed, String available) {
+    return 'Έκδοση $installed → $available';
+  }
+
+  @override
+  String get updateFallback =>
+      'Διορθώσεις και βελτιώσεις. Δες όλα όσα άλλαξαν στο κατάστημα.';
+
+  @override
+  String get updateNow => 'Ενημέρωση';
+
+  @override
+  String get updateLater => 'Αργότερα';
+
+  @override
+  String get updateFailed =>
+      'Η ενημέρωση δεν ξεκίνησε. Άνοιξε το κατάστημα για να δοκιμάσεις ξανά.';
+
+  @override
+  String get updateFlexibleReady =>
+      'Η ενημέρωση κατέβηκε. Γίνεται επανεκκίνηση…';
+
+  @override
+  String get updateCompleteFailed =>
+      'Η εγκατάσταση δεν ολοκληρώθηκε. Δοκίμασε ξανά.';
+
+  @override
   String aboutDate(int day, String month) {
     return '$day $month';
   }

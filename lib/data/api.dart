@@ -281,6 +281,19 @@ class Api {
     return parseReleases(jsonDecode(utf8.decode(r.bodyBytes)));
   }
 
+  /// The App Store lookup for the update prompt (app_update.dart): the first result for this bundle, or null.
+  Future<Map<String, dynamic>?> appStoreLookup() async {
+    final r = await _client.get(Uri.parse(appStoreLookupUrl), headers: _ua).timeout(const Duration(seconds: 10));
+    if (r.statusCode != 200) throw ApiError(r.statusCode, appStoreLookupUrl);
+    final body = jsonDecode(utf8.decode(r.bodyBytes));
+    if (body is! Map) return null;
+    final results = body['results'];
+    if (results is! List || results.isEmpty) return null;
+    final first = results.first;
+    if (first is! Map || first['bundleId'] != 'gr.staseis.app') return null;
+    return Map<String, dynamic>.from(first);
+  }
+
   /// false while the network is down: the last request could not connect. Any answer sets it back.
   final net = ValueNotifier<bool>(true);
   int _networkRecoveries = 0;

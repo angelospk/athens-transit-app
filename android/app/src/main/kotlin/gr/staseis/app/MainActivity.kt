@@ -1,9 +1,20 @@
 package gr.staseis.app
 
+import android.app.Activity
 import android.content.Intent
+import android.content.IntentSender
 import android.os.Bundle
 import com.google.android.gms.wearable.PutDataMapRequest
 import com.google.android.gms.wearable.Wearable
+import com.google.android.play.core.appupdate.AppUpdateInfo
+import com.google.android.play.core.appupdate.AppUpdateManager
+import com.google.android.play.core.appupdate.AppUpdateManagerFactory
+import com.google.android.play.core.appupdate.AppUpdateOptions
+import com.google.android.play.core.install.InstallStateUpdatedListener
+import com.google.android.play.core.install.model.ActivityResult as PlayActivityResult
+import com.google.android.play.core.install.model.AppUpdateType
+import com.google.android.play.core.install.model.InstallStatus
+import com.google.android.play.core.install.model.UpdateAvailability
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -16,6 +27,17 @@ class MainActivity : FlutterActivity() {
     // A place shared from a map app (the share sheet's text and subject, or a geo: link): as a link, with
     // "takeShare" and "share" (lib/data/links.dart).
     private var pendingShare: Map<String, String?>? = null
+    // The launch update prompt (lib/platform/app_update_platform.dart): Play In-App Updates owns the flow and
+    // the activity result; one request can wait at a time.
+    private var updateChannel: MethodChannel? = null
+    private var appUpdateManager: AppUpdateManager? = null
+    private var pendingUpdateResult: MethodChannel.Result? = null
+    private var dartUpdateReady = false
+    private var pendingFlexibleDownloaded = false
+    private val immediateRecovery = UpdateRecovery.ImmediateRecoveryGate()
+    private val updateListener = InstallStateUpdatedListener { state ->
+        if (state.installStatus() == InstallStatus.DOWNLOADED) notifyFlexibleDownloaded()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Not again for a recreated activity, nor for a start from the recent apps (it carries the old intent).
@@ -74,10 +96,143 @@ class MainActivity : FlutterActivity() {
                 result.success(null)
             }
         }
+        // The launch update prompt: Play In-App Updates availability and the immediate/flexible flows.
+        val manager = AppUpdateManagerFactory.create(applicationContext)
+        appUpdateManager = manager
+        val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "gr.staseis.app/update")
+        updateChannel = channel
+        channel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "checkPlayUpdate" -> {
+                    dartUpdateReady = true
+                    manager.appUpdateInfo
+                        .addOnSuccessListener { info ->
+                            val downloaded = info.installStatus() == InstallStatus.DOWNLOADED
+                            if (UpdateRecovery.action(info.updateAvailability(), info.installStatus(), info.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE)) == UpdateRecovery.Action.RESUME_IMMEDIATE) {
+                                resumeImmediateUpdate(manager, info)
+                            }
+                            val deliverFlexible = pendingFlexibleDownloaded || downloaded
+                            pendingFlexibleDownloaded = false
+                            result.success(mapOf(
+                                "updateAvailable" to (info.updateAvailability() == UpdateAvailability.UPDATE_AVAILABLE),
+                                "availableVersionCode" to info.availableVersionCode(),
+                                "immediateAllowed" to info.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE),
+                                "flexibleAllowed" to info.isUpdateTypeAllowed(AppUpdateType.FLEXIBLE),
+                                "downloaded" to downloaded,
+                            ))
+                            if (deliverFlexible) updateChannel?.invokeMethod("flexibleDownloaded", null)
+                        }
+                        .addOnFailureListener { result.success(null) }
+                }
+                "startImmediateUpdate" -> startUpdateFlow(manager, AppUpdateType.IMMEDIATE, result)
+                "startFlexibleUpdate" -> startUpdateFlow(manager, AppUpdateType.FLEXIBLE, result)
+                "completeFlexibleUpdate" -> manager.completeUpdate()
+                    .addOnSuccessListener { result.success("ok") }
+                    .addOnFailureListener { result.success("failed") }
+                else -> result.notImplemented()
+            }
+        }
+        manager.registerListener(updateListener)
+    }
+
+    private fun notifyFlexibleDownloaded() {
+        if (dartUpdateReady) {
+            pendingFlexibleDownloaded = false
+            updateChannel?.invokeMethod("flexibleDownloaded", null)
+        } else {
+            pendingFlexibleDownloaded = true
+        }
+    }
+
+    private fun resumeImmediateUpdate(manager: AppUpdateManager, info: AppUpdateInfo) {
+        if (pendingUpdateResult != null || !info.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE)) return
+        if (!immediateRecovery.tryStart()) return
+        try {
+            if (!manager.startUpdateFlowForResult(info, this, AppUpdateOptions.defaultOptions(AppUpdateType.IMMEDIATE), UPDATE_REQUEST_CODE)) {
+                immediateRecovery.finish()
+            }
+        } catch (_: Exception) {
+            immediateRecovery.finish() // A resume that Play cannot start now is retried on the next foreground check.
+        }
+    }
+
+    private fun checkUpdateState() {
+        val manager = appUpdateManager ?: return
+        manager.appUpdateInfo.addOnSuccessListener { info ->
+            when (UpdateRecovery.action(info.updateAvailability(), info.installStatus(), info.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE))) {
+                UpdateRecovery.Action.RESUME_IMMEDIATE -> resumeImmediateUpdate(manager, info)
+                UpdateRecovery.Action.FLEXIBLE_DOWNLOADED -> notifyFlexibleDownloaded()
+                UpdateRecovery.Action.NONE -> {}
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        checkUpdateState()
+    }
+
+    private fun startUpdateFlow(manager: AppUpdateManager, type: Int, result: MethodChannel.Result) {
+        if (pendingUpdateResult != null) {
+            result.success("failed")
+            return
+        }
+        manager.appUpdateInfo
+            .addOnSuccessListener { info ->
+                if (info.updateAvailability() != UpdateAvailability.UPDATE_AVAILABLE || !info.isUpdateTypeAllowed(type)) {
+                    result.success("failed")
+                    return@addOnSuccessListener
+                }
+                pendingUpdateResult = result
+                try {
+                    val started = manager.startUpdateFlowForResult(
+                        info,
+                        this,
+                        AppUpdateOptions.defaultOptions(type),
+                        UPDATE_REQUEST_CODE,
+                    )
+                    if (!started) {
+                        pendingUpdateResult = null
+                        result.success("failed")
+                    }
+                } catch (e: IntentSender.SendIntentException) {
+                    pendingUpdateResult = null
+                    result.success("failed")
+                } catch (e: Exception) {
+                    pendingUpdateResult = null
+                    result.success("failed")
+                }
+            }
+            .addOnFailureListener { result.success("failed") }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != UPDATE_REQUEST_CODE) return
+        immediateRecovery.finish()
+        val result = pendingUpdateResult ?: return
+        pendingUpdateResult = null
+        val value = when (resultCode) {
+            Activity.RESULT_OK -> "ok"
+            Activity.RESULT_CANCELED -> "canceled"
+            PlayActivityResult.RESULT_IN_APP_UPDATE_FAILED -> "failed"
+            else -> "failed"
+        }
+        result.success(value)
+    }
+
+    override fun onDestroy() {
+        appUpdateManager?.unregisterListener(updateListener)
+        updateChannel?.setMethodCallHandler(null)
+        pendingUpdateResult = null
+        dartUpdateReady = false
+        immediateRecovery.finish()
+        super.onDestroy()
     }
 
     companion object {
         const val WATCH_FAVS_PATH = "/staseis/favs"
+        const val UPDATE_REQUEST_CODE = 1001
 
         /// The https link of a VIEW intent (the manifest lets in only staseis.gr's app pages); null for any other.
         fun linkOf(intent: Intent?): String? {

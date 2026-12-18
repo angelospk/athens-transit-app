@@ -81,4 +81,7 @@ dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     // The favourites for the Wear OS app (MainActivity.kt): the Wearable Data Layer.
     implementation("com.google.android.gms:play-services-wearable:19.0.0")
+    // The launch update prompt (MainActivity.kt): Play In-App Updates.
+    implementation("com.google.android.play:app-update:2.1.0")
+    testImplementation("junit:junit:4.13.2")
 }

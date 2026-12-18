@@ -12,6 +12,7 @@ import 'package:athens_transit/background/disruption_push.dart';
 import 'package:athens_transit/background/trip_bg.dart';
 import 'package:athens_transit/core/city.dart';
 import 'package:athens_transit/core/names.dart';
+import 'package:athens_transit/data/app_update.dart';
 import 'package:athens_transit/data/store.dart';
 import 'package:athens_transit/l10n/l10n.dart';
 import 'package:athens_transit/main.dart';
@@ -87,11 +88,29 @@ class FakeNet extends http.BaseClient {
   }
 }
 
+class _NoUpdates implements UpdatePlatform {
+  @override
+  Future<PlayUpdateInfo?> checkPlayUpdate() async => null;
+  @override
+  Future<UpdateFlowResult> startImmediateUpdate() async => UpdateFlowResult.failed;
+  @override
+  Future<UpdateFlowResult> startFlexibleUpdate() async => UpdateFlowResult.failed;
+  @override
+  Future<UpdateFlowResult> completeFlexibleUpdate() async => UpdateFlowResult.failed;
+  @override
+  Future<bool> openUrl(String url) async => false;
+  @override
+  Stream<void> get flexibleDownloaded => const Stream<void>.empty();
+  @override
+  void dispose() {}
+}
+
 /// One scenario per file: the files run as separate launches of the app, the tests of one file share its
 /// globals (the Apis above, the open screens).
 ///
 /// Runs [body] with the app started in [city] on [net]: the welcome already seen, no saved state.
-Future<void> startApp(WidgetTester t, FakeNet net, Future<void> Function() body, {City city = City.athens, DisruptionPush Function(AppStore)? disruptions, Map<String, Object> initial = const {}, int Function()? clockMs}) =>
+Future<void> startApp(WidgetTester t, FakeNet net, Future<void> Function() body,
+        {City city = City.athens, DisruptionPush Function(AppStore)? disruptions, Map<String, Object> initial = const {}, int Function()? clockMs, AppUpdateService? updates}) =>
     http.runWithClient(() async {
       SharedPreferences.setMockInitialValues({welcomeKey: true, cityKey: city.id, ...initial});
       await loadAccents();
@@ -103,7 +122,19 @@ Future<void> startApp(WidgetTester t, FakeNet net, Future<void> Function() body,
         apiOf(c);
       }
       await apiOf(city).clearCache(); // one disk cache for every city: no answers from an earlier run
-      await t.pumpWidget(CityRoot(store: store, prefs: prefs, disruptions: disruptions?.call(store), clockMs: clockMs));
+      await t.pumpWidget(CityRoot(
+        store: store,
+        prefs: prefs,
+        disruptions: disruptions?.call(store),
+        clockMs: clockMs,
+        updates: updates ??
+            AppUpdateService(
+              platform: _NoUpdates(),
+              packageInfo: () async => throw UnsupportedError('no package info in this scenario'),
+              releases: () async => const [],
+              appStoreLookup: () async => null,
+            ),
+      ));
       await body();
       if (filmed) await idle(t, const Duration(seconds: 3)); // the film ends on the result
     }, () => net);

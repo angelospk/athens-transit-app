@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Android 12+ splash background: the icon's deep accent blue. -->
+    <color name="launch_bg">#123F9C</color>
     <!-- Widgets follow the system theme: these, and values-night for the dark one. -->
     <color name="widget_bg">#FCFCFA</color>
     <color name="widget_ink">#16181A</color>

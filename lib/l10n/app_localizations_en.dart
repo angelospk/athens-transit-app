@@ -2072,6 +2072,35 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aboutWhatsNewAll => 'All releases ›';
 
   @override
+  String get updateTitle => 'New version available';
+
+  @override
+  String updateVersions(String installed, String available) {
+    return 'Version $installed → $available';
+  }
+
+  @override
+  String get updateFallback =>
+      'Fixes and improvements. See everything that changed in the store.';
+
+  @override
+  String get updateNow => 'Update';
+
+  @override
+  String get updateLater => 'Later';
+
+  @override
+  String get updateFailed =>
+      'The update did not start. Open the store to try again.';
+
+  @override
+  String get updateFlexibleReady => 'The update is downloaded. Restarting…';
+
+  @override
+  String get updateCompleteFailed =>
+      'The installation did not finish. Try again.';
+
+  @override
   String aboutDate(int day, String month) {
     return '$day $month';
   }

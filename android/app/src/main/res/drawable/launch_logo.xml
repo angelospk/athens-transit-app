@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launch mark: the official icon foreground on the accent blue launch background. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp" android:height="160dp" android:viewportWidth="160" android:viewportHeight="160">
+    <group android:scaleX="0.15625" android:scaleY="0.15625">
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="84" android:strokeLineCap="round"
+            android:pathData="M150,830 C380,830 360,512 512,512 S650,194 874,194" />
+        <path android:fillColor="#FF1E58C6" android:strokeColor="#FFFFFFFF" android:strokeWidth="52"
+            android:pathData="M408,512 a104,104 0 1,0 208,0 a104,104 0 1,0 -208,0 z" />
+        <path android:fillColor="#FFFFB000" android:strokeColor="#FF1B4FB5" android:strokeWidth="22"
+            android:pathData="M236,790 a64,64 0 1,0 128,0 a64,64 0 1,0 -128,0 z" />
+    </group>
+</vector>

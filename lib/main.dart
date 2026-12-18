@@ -4,6 +4,7 @@ import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/material.dart';
 import 'l10n/l10n.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'background/disruption_push.dart';
@@ -20,17 +21,20 @@ import 'core/names.dart';
 import 'core/nearby.dart';
 import 'core/shared_place.dart';
 import 'data/api.dart';
+import 'data/app_update.dart';
 import 'data/diag.dart';
 import 'data/links.dart';
 import 'data/live.dart';
 import 'data/offline_map.dart';
 import 'data/offline_pack.dart';
 import 'data/store.dart';
+import 'platform/app_update_platform.dart';
 import 'ui/map_screen.dart';
 import 'ui/map_sel.dart';
 import 'ui/menu.dart';
 import 'ui/stop_screen.dart';
 import 'ui/theme.dart';
+import 'ui/update_prompt.dart';
 import 'ui/welcome.dart';
 import 'ui/widgets.dart';
 
@@ -69,11 +73,12 @@ Api apiOf(City c) => _apis[c] ??= Api(city: c);
 // One Api and LiveHub per city. A switch builds new ones, closes the pages and the sheet, and the map
 // starts again in the new city (TransitApp keys its home by the city).
 class CityRoot extends StatefulWidget {
-  const CityRoot({super.key, required this.store, required this.prefs, this.disruptions, this.clockMs});
+  const CityRoot({super.key, required this.store, required this.prefs, this.disruptions, this.clockMs, this.updates});
   final DisruptionPush? disruptions;
   final AppStore store;
   final SharedPreferences prefs;
   final int Function()? clockMs;
+  final AppUpdateService? updates;
 
   @override
   State<CityRoot> createState() => _CityRootState();
@@ -85,6 +90,14 @@ class _CityRootState extends State<CityRoot> {
   late City _city = widget.store.city;
   late Api _api = apiOf(_city);
   late LiveHub _live = _hub(_api);
+  late final bool _ownsUpdates = widget.updates == null;
+  late final AppUpdateService _updates = widget.updates ??
+      AppUpdateService(
+        platform: MethodChannelUpdatePlatform(),
+        packageInfo: PackageInfo.fromPlatform,
+        releases: () => _api.releases(),
+        appStoreLookup: _api.appStoreLookup,
+      );
 
 
   LiveHub _hub(Api api) {
@@ -107,6 +120,7 @@ class _CityRootState extends State<CityRoot> {
   void dispose() {
     widget.store.removeListener(_onStore);
     if (widget.disruptions == null) _disruptions?.dispose();
+    if (_ownsUpdates) _updates.dispose();
     _live.dispose();
     super.dispose();
   }
@@ -133,7 +147,12 @@ class _CityRootState extends State<CityRoot> {
   }
 
   @override
-  Widget build(BuildContext context) => Deps(store: widget.store, live: _live, api: _api, disruptions: _disruptions, child: TransitApp(prefs: widget.prefs));
+  Widget build(BuildContext context) => Deps(
+      store: widget.store,
+      live: _live,
+      api: _api,
+      disruptions: _disruptions,
+      child: TransitApp(prefs: widget.prefs, updates: _updates));
 }
 
 // A later alert tap replaces any bus or stop lookup still in flight.
@@ -341,8 +360,9 @@ Future<MapSel?> deepLinkSel(Api api, DeepLink link) async {
 // The app rebuilds only for what it shows: the theme, the language and the city. Any other store change (a
 // starred line, a filter) is for the screens that listen to the store themselves.
 class TransitApp extends StatefulWidget {
-  const TransitApp({super.key, required this.prefs});
+  const TransitApp({super.key, required this.prefs, this.updates});
   final SharedPreferences prefs;
+  final AppUpdateService? updates;
 
   @override
   State<TransitApp> createState() => _TransitAppState();
@@ -391,7 +411,12 @@ class _TransitAppState extends State<TransitApp> {
       localeListResolutionCallback: (locales, _) => store.locale ?? debugLocale ?? resolveLocale(locales),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       builder: (context, child) => NetBar(child: child!),
-      home: _Start(widget.prefs, key: ValueKey(store.city)), // a new city: a new map
+      home: widget.updates == null
+          ? _Start(widget.prefs, key: ValueKey(store.city))
+          : UpdateGate(
+              updates: widget.updates!,
+              child: _Start(widget.prefs, key: ValueKey(store.city)),
+            ), // a new city: a new map
     );
   }
 }
