@@ -26,6 +26,15 @@ void main() {
     expect(headingOf(bus(), (37.98, 23.72)), isNull);
   });
 
+  test('gone online after 10′ with no fix (600 s), unless it is the open one', () {
+    final v = bus(at: 1000);
+    expect(goneS, 600);
+    expect(goneOnline(v, 1599), isFalse);
+    expect(goneOnline(v, 1600), isFalse);
+    expect(goneOnline(v, 1601), isTrue);
+    expect(goneOnline(v, 99999, on: true), isFalse);
+  });
+
   test('filters: recent position (1½′) and on time (5′); no trip is not on time', () {
     expect(keptBy(bus(at: 1000), 1090, fresh: true, onTime: false), isTrue);
     expect(keptBy(bus(at: 1000), 1091, fresh: true, onTime: false), isFalse);

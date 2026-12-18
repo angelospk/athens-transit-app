@@ -1352,6 +1352,8 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         LineSel(line: final l, :final variants) => l == line && (variants == null || variants.contains(v.variant)),
         _ => false,
       };
+      // Online, a bus with no fix for over 10′ is gone (the web's GONE_POS_S = 600); the open one still shows.
+      if (!offline && goneOnline(v, now, on: on)) continue;
       // The open bus or line always shows; the filters and "the others" apply to the rest.
       if (!on && !keptBy(v, now, fresh: store.onlyFresh, onTime: store.onlyOnTime)) continue;
       if (focus && !on && store.others == Others.hide) continue;

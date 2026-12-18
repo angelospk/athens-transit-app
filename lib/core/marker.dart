@@ -7,6 +7,10 @@ import 'geo.dart';
 import 'models.dart';
 
 const staleS = 90; // an older position is drawn faded, with its age
+const goneS = 600; // online, a bus with no fix for longer is hidden (the web's GONE_POS_S = 600)
+
+/// Online, a bus with no fix for longer than [goneS] is hidden, unless it is [on] (the open bus, line or trip).
+bool goneOnline(Vehicle v, int nowS, {bool on = false}) => !on && nowS - v.positionAt > goneS;
 
 /// What the other buses do while one bus or line is open ("Όταν πατάς ένα, τα άλλα").
 enum Others { normal, dim, hide }
