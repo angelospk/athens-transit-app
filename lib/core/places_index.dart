@@ -7,10 +7,21 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 
+import 'address_rules.dart' show AddressCheck;
+import 'geo.dart' show Pt;
 import 'nearby.dart' show fold, greeklish, greeklishKeys;
 
 /// A place of the gazetteer, as the search shows it (the same record as the API's Place).
-typedef LocalPlace = ({String name, String detail, double lat, double lon});
+typedef LocalPlace = ({
+  String name,
+  String detail,
+  double lat,
+  double lon,
+  AddressCheck? address,
+  String? number,
+  String? requested,
+  List<Pt>? candidates,
+});
 
 class _Entry {
   _Entry(this.name, this.detail, this.lat, this.lon, this.aliases);
@@ -23,7 +34,16 @@ class _Entry {
   late final List<List<String>> words = [for (final f in folded) f.split(_nonWord)];
   late final List<String> keys = [for (final t in terms) greeklish(t)];
 
-  LocalPlace get place => (name: name, detail: detail, lat: lat, lon: lon);
+  LocalPlace get place => (
+        name: name,
+        detail: detail,
+        lat: lat,
+        lon: lon,
+        address: null,
+        number: null,
+        requested: null,
+        candidates: null,
+      );
 }
 
 final _nonWord = RegExp(r'[^\p{L}\p{N}]+', unicode: true);

@@ -17,6 +17,7 @@ import 'package:maplibre_gl/maplibre_gl.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/address_rules.dart' show AddressCheck;
 import '../core/plan.dart' show TripDraw;
 import '../core/board.dart';
 import '../core/city.dart' show cityInName, inAnyCity, nearestCity;
@@ -391,6 +392,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     activeTrip.addListener(_onActiveTrip);
     _trip = activeTrip.value?..currentLegIndex.addListener(_onLeg);
     stopFix.addListener(_onFix);
+    addressPin.addListener(_onAddrPin);
     WidgetsBinding.instance.addObserver(this);
     knownPosition(anywhere: true).then((p) {
       if (!mounted) return;
@@ -502,6 +504,8 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     _extent.dispose();
     stopFix.removeListener(_onFix);
     stopFix.value = null;
+    addressPin.removeListener(_onAddrPin);
+    addressPin.value = null;
     WidgetsBinding.instance.removeObserver(this);
     _refresh?.cancel();
     _glide?.cancel();
@@ -546,6 +550,34 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       ],
     });
     if (mounted) setState(() {});
+  }
+
+  // Address confirmation (PlacePanel): a blue pin the user moves by tapping the map. It starts at the result's
+  // point (or the first Cadastre candidate) and the map closes in above the card. Only a confirmed point routes.
+  AddressPin? _addrWas;
+  void _onAddrPin() {
+    final a = addressPin.value;
+    if (a != null && _addrWas == null) {
+      _focus(a.at.$1, a.at.$2, 17, viewExtent(sheetExtentFor(mapSel.value), _collapsed));
+    }
+    _addrWas = a;
+    _map?.setGeoJsonSource('addrpin', {
+      'type': 'FeatureCollection',
+      'features': [
+        if (a != null) {'type': 'Feature', 'properties': <String, Object>{}, 'geometry': {'type': 'Point', 'coordinates': [a.at.$2, a.at.$1]}},
+      ],
+    });
+    if (mounted) {
+      setState(() {});
+      _draw();
+    }
+  }
+
+  bool _addrTap(LatLng at) {
+    final a = addressPin.value;
+    if (a == null) return false;
+    addressPin.value = (place: a.place, at: (at.latitude, at.longitude));
+    return true;
   }
 
   TripDraw? _vehicleDraw;
@@ -914,6 +946,10 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     await add('fixpin-dot', () => m.addCircleLayer('fixpin', 'fixpin-dot',
         const CircleLayerProperties(circleRadius: 9, circleColor: '#1A73E8', circleStrokeColor: '#FFFFFF', circleStrokeWidth: 3),
         enableInteraction: false));
+    await add('addrpin', () => m.addGeoJsonSource('addrpin', _empty)); // address confirmation: the chosen map point
+    await add('addrpin-dot', () => m.addCircleLayer('addrpin', 'addrpin-dot',
+        const CircleLayerProperties(circleRadius: 10, circleColor: '#1A73E8', circleStrokeColor: '#FFFFFF', circleStrokeWidth: 3),
+        enableInteraction: false));
     await add('rail-station', () => m.addCircleLayer('rail', 'rail-station',
         const CircleLayerProperties(circleRadius: ['interpolate', ['linear'], ['zoom'], 9, 2.5, 15, 7], circleColor: '#FFFFFF', circleStrokeColor: ['get', 'color'], circleStrokeWidth: 3),
         filter: ['==', ['geometry-type'], 'Point']));
@@ -1045,6 +1081,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     check();
     _styled = true;
     _drawTrip();
+    _onAddrPin();
     _loadTiles(force: true).ignore(); // fills the metro, rail and stops too; not awaited, so slow tiles never hold up the next style's setup
   }
 
@@ -1489,7 +1526,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     final picked = switch (sel) {
       null when pin != null && !focusMode => (name: 'pin|$pin', lat: pin.$1, lon: pin.$2),
       StopSel(:final stop) => (name: stop.name, lat: stop.lat, lon: stop.lon),
-      PlaceSel(:final name, :final at) => (name: name, lat: at.$1, lon: at.$2),
+      PlaceSel(:final name, :final at) when addressPin.value == null => (name: name, lat: at.$1, lon: at.$2),
       StationSel(:final name, :final at) => (name: name, lat: at.$1, lon: at.$2),
       MuniStopSel(:final id, :final stop) => (name: 'muni|$id', lat: stop.lat, lon: stop.lon),
       _ => null,
@@ -1588,7 +1625,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   }
 
   void _tap(Point<double> point, LatLng at, String id, String layer, Annotation? annotation) {
-    if (_fixTap(at)) return;
+    if (_addrTap(at) || _fixTap(at)) return;
     if (activeTrip.value != null) return; // trip focus mode: no sheet to open anything in
     if (_visibleTrains[id] case final train?) {
       final age = max(0, DateTime.now().millisecondsSinceEpoch ~/ 1000 - train.at);
@@ -1719,7 +1756,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
               },
               // Feature taps go to _tap. Empty map taps move the nearby origin.
               onMapClick: (_, at) {
-                if (_fixTap(at) || activeTrip.value != null) return;
+                if (_addrTap(at) || _fixTap(at) || activeTrip.value != null) return;
                 _pinNearby((at.latitude, at.longitude));
               },
               onStyleLoadedCallback: _onStyle,
@@ -1818,10 +1855,15 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                       VehiclePanel(key: ValueKey('$line|$vehicleId'), line: line, vehicleId: vehicleId, stop: stop, scroll: scroll),
                     LineSel(:final line, :final variants, :final stop, :final notice) =>
                       LinePanel(key: ValueKey(line), line: line, variants: variants, from: stop, notice: notice, scroll: scroll),
-                    PlaceSel(:final name, :final at) => PlacePanel(
-                        key: ValueKey('place|$name|$at'), // another place: its own mode filter
-                        name: name,
-                        at: at,
+                    final PlaceSel p => PlacePanel(
+                        key: ValueKey('place|${p.name}|${p.at}'), // another place: its own mode filter
+                        place: p,
+                        name: p.name,
+                        at: p.at,
+                        detail: p.detail,
+                        address: p.address,
+                        number: p.number,
+                        requested: p.requested,
                         me: _me,
                         ix: _ix,
                         stations: d.store.city.rail ? [..._metroSt, ..._railSt] : const <Station>[],
@@ -2948,7 +2990,19 @@ class _StationNextState extends State<_StationNext> {
 // it (bus, metro, tram, suburban), nearest first. With two modes or more, chips above the list show one mode.
 class PlacePanel extends StatefulWidget {
   const PlacePanel(
-      {super.key, required this.name, required this.at, required this.me, required this.ix, required this.stations, required this.corridorNames, required this.scroll});
+      {super.key,
+      required this.name,
+      required this.at,
+      required this.me,
+      required this.ix,
+      required this.stations,
+      required this.corridorNames,
+      required this.scroll,
+      this.detail = '',
+      this.address,
+      this.number,
+      this.requested,
+      this.place});
   final String name;
   final Pt at;
   final Pt? me;
@@ -2956,6 +3010,10 @@ class PlacePanel extends StatefulWidget {
   final List<Station> stations;
   final Map<String, String> corridorNames;
   final ScrollController scroll;
+  final String detail;
+  final AddressCheck? address;
+  final String? number, requested;
+  final PlaceSel? place; // the map's selection: its identity ties the map pin to this card
 
   @override
   State<PlacePanel> createState() => _PlacePanelState();
@@ -2969,8 +3027,11 @@ class _PlacePanelState extends State<PlacePanel> {
     final d = Deps.of(context);
     final t = context.tones;
     final tx = context.l10n;
-    final PlacePanel(:name, :at, :me, :ix, :corridorNames, :scroll) = widget;
-    final near = nearbyForPlace(ix, widget.stations, at);
+    final PlacePanel(:name, :at, :me, :ix, :corridorNames, :scroll, :detail, :address, :number, :requested, :place) = widget;
+    final sel = place ?? PlaceSel(name, at, detail: detail, address: address, number: number, requested: requested);
+    final draft = sel.needsPin;
+    final warning = placeSelWarning(context, sel);
+    final near = draft ? const <NearPlace>[] : nearbyForPlace(ix, widget.stations, at);
     final modes = [for (final k in NearKind.values) if (near.any((p) => p.kind == k)) k];
     final mode = modes.length > 1 && modes.contains(_mode) ? _mode : null;
     final shown = mode == null ? near : [for (final p in near) if (p.kind == mode) p];
@@ -2992,62 +3053,113 @@ class _PlacePanelState extends State<PlacePanel> {
             onSelected: (_) => setState(() => _mode = k),
           ),
         );
-    return ListView(controller: scroll, padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
-      const SheetHandle(),
-      Row(children: [
-        const BackSel(),
-        Expanded(
-          child: Text(name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
-        ),
-        const CloseSel(),
-      ]),
-      if (d.store.city.plan) ...[
-        const SizedBox(height: 12),
-        Row(children: [
-          Expanded(
-            child: FilledButton.icon(
-              key: const ValueKey('placePlanTo'),
-              onPressed: () => showPlanner(
-                from: me == null ? null : (label: tx.plannerMyLocation, pts: [me]),
-                to: (label: name, pts: [at]),
-              ),
-              icon: const Icon(Icons.directions, size: 18),
-              label: Text(tx.mapPlanToPlace),
+    return ValueListenableBuilder<AddressPin?>(
+      valueListenable: addressPin,
+      builder: (context, pin, _) {
+        final chosen = pin != null && identical(pin.place, sel) ? pin : null;
+        return ListView(controller: scroll, padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
+          const SheetHandle(),
+          Row(children: [
+            const BackSel(),
+            Expanded(
+              child: Text(sel.name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
             ),
-          ),
-          const SizedBox(width: 8),
-          OutlinedButton(
-            key: const ValueKey('placePlanFrom'),
-            onPressed: () => showPlanner(from: (label: name, pts: [at])),
-            child: Text(tx.mapPlanFromPlace),
-          ),
-        ]),
-      ],
-      ListenableBuilder(
-        listenable: d.store,
-        builder: (context, _) {
-          final saved = d.store.places.where((p) => p.lat == at.$1 && p.lon == at.$2).firstOrNull;
-          return Align(alignment: Alignment.centerLeft, child: TextButton.icon(
-            key: const ValueKey('placeSave'),
-            icon: Icon(saved == null ? Icons.bookmark_outline : Icons.bookmark),
-            label: Text(saved == null ? tx.placeSaveAction : tx.placeSavedAs(saved.name == homeName ? tx.commonHome : saved.name == workName ? tx.commonWork : saved.name)),
-            onPressed: () => savePlaceAt(context, label: name, lat: at.$1, lon: at.$2),
-          ));
-        },
-      ),
-      const SizedBox(height: 14),
-      Text(tx.mapStopsNear, style: TextStyle(fontSize: 13, color: t.muted, fontWeight: FontWeight.w600)),
-      const SizedBox(height: 4),
-      if (modes.length > 1)
-        SingleChildScrollView(
-          key: const ValueKey('placeModes'),
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.only(bottom: 4),
-          child: Row(children: [chip(null), for (final k in modes) chip(k)]),
-        ),
-      if (near.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(tx.mapNoStopWithin600, style: TextStyle(color: t.muted))),
-      for (final p in shown) NearPlaceTile(key: ValueKey('placeStop|${p.kind.name}|${p.name}|${p.lat},${p.lon}'), place: p, ix: ix, corridorNames: corridorNames),
-    ]);
+            const CloseSel(),
+          ]),
+          if (warning != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(warning, key: const ValueKey('placeAddressWarning'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.late)),
+            ),
+          if (sel.detail.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(sel.detail, key: const ValueKey('placeDetail'), style: TextStyle(fontSize: 13, color: draft ? t.late : t.muted)),
+            ),
+          if (draft) ...[
+            const SizedBox(height: 12),
+            if (chosen != null) ...[
+              Text(tx.addressPinHint, key: const ValueKey('placePinHint'), style: const TextStyle(fontSize: 13)),
+              const SizedBox(height: 10),
+              Row(children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    key: const ValueKey('placeConfirmPin'),
+                    onPressed: () {
+                      final label = sel.requested?.trim().isNotEmpty == true ? sel.requested!.trim() : sel.name;
+                      final confirmed = [if (sel.detail.trim().isNotEmpty) sel.detail.trim(), tx.addressSelectedPoint].join(' · ');
+                      addressPin.value = null;
+                      mapSel.value = PlaceSel(label, chosen.at, detail: confirmed);
+                    },
+                    icon: const Icon(Icons.push_pin_outlined, size: 18),
+                    label: Text(tx.addressConfirmPin),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton(
+                  key: const ValueKey('placeCancelPin'),
+                  onPressed: () => addressPin.value = null,
+                  child: Text(tx.commonCancel),
+                ),
+              ]),
+            ] else
+              FilledButton.icon(
+                key: const ValueKey('placePickPin'),
+                onPressed: () => addressPin.value = (place: sel, at: sel.at),
+                icon: const Icon(Icons.push_pin_outlined, size: 18),
+                label: Text(tx.addressPickPin),
+              ),
+          ] else ...[
+            if (d.store.city.plan) ...[
+              const SizedBox(height: 12),
+              Row(children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    key: const ValueKey('placePlanTo'),
+                    onPressed: () => showPlanner(
+                      from: me == null ? null : (label: tx.plannerMyLocation, pts: [me]),
+                      to: (label: sel.name, pts: [at]),
+                    ),
+                    icon: const Icon(Icons.directions, size: 18),
+                    label: Text(tx.mapPlanToPlace),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton(
+                  key: const ValueKey('placePlanFrom'),
+                  onPressed: () => showPlanner(from: (label: sel.name, pts: [at])),
+                  child: Text(tx.mapPlanFromPlace),
+                ),
+              ]),
+            ],
+            ListenableBuilder(
+              listenable: d.store,
+              builder: (context, _) {
+                final saved = d.store.places.where((p) => p.lat == at.$1 && p.lon == at.$2).firstOrNull;
+                return Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+                  key: const ValueKey('placeSave'),
+                  icon: Icon(saved == null ? Icons.bookmark_outline : Icons.bookmark),
+                  label: Text(saved == null ? tx.placeSaveAction : tx.placeSavedAs(saved.name == homeName ? tx.commonHome : saved.name == workName ? tx.commonWork : saved.name)),
+                  onPressed: () => savePlaceAt(context, label: sel.name, lat: at.$1, lon: at.$2),
+                ));
+              },
+            ),
+            const SizedBox(height: 14),
+            Text(tx.mapStopsNear, style: TextStyle(fontSize: 13, color: t.muted, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 4),
+            if (modes.length > 1)
+              SingleChildScrollView(
+                key: const ValueKey('placeModes'),
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Row(children: [chip(null), for (final k in modes) chip(k)]),
+              ),
+            if (near.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(tx.mapNoStopWithin600, style: TextStyle(color: t.muted))),
+            for (final p in shown) NearPlaceTile(key: ValueKey('placeStop|${p.kind.name}|${p.name}|${p.lat},${p.lon}'), place: p, ix: ix, corridorNames: corridorNames),
+          ],
+        ]);
+      },
+    );
   }
 }
 

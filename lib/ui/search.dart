@@ -11,6 +11,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../data/api.dart';
+import '../core/address_rules.dart';
 import '../core/city.dart';
 import '../core/map_geo.dart' show isTram;
 import '../core/models.dart';
@@ -233,6 +234,30 @@ class _SearchFieldState extends State<SearchField> {
     _recent = list.map((x) => x.resolve(widget.ix)).whereType<_Recent>().toList();
   }
 
+  /// Opens an unconfirmed or ambiguous result on the map for manual pin confirmation. It is not kept in recents
+  /// until a point is confirmed; the requested label and number warning travel with the selection.
+  void _openDraftPlace(Place p) {
+    final api = Deps.of(context).api;
+    final query = _c.text.trim();
+    final address = p.address == AddressCheck.ambiguous ? AddressCheck.ambiguous : AddressCheck.unconfirmed;
+    _query = _c.text;
+    _picked = true;
+    _wait?.cancel();
+    _c.text = p.name;
+    _focus.unfocus();
+    _sync();
+    setState(() {});
+    mapSel.value = PlaceSel(
+      p.name,
+      (p.lat, p.lon),
+      detail: p.detail,
+      address: address,
+      number: address == AddressCheck.ambiguous ? null : (p.number ?? api.numberInQuery(query)),
+      requested: address == AddressCheck.ambiguous ? null : (p.requested ?? query),
+    );
+    searchReturn = _restore;
+  }
+
   /// Opens [r] on the map: its name stays in the field, the query behind it for back (UX v2, 5A).
   void _pick(_Recent r) {
     _remember(r);
@@ -403,7 +428,7 @@ class _SearchFieldState extends State<SearchField> {
     final t = context.tones;
     final store = Deps.of(context).store;
     final tx = context.l10n;
-    bool check(Place p) => Deps.of(context).api.checkAddress(_c.text, p);
+    final api = Deps.of(context).api;
     // A heading over each kind of result when more than one kind has hits: stops, lines and places never blend.
     final kinds = [_lineHits.isNotEmpty || _muniHits.isNotEmpty, _stationHits.isNotEmpty, _stopHits.isNotEmpty, _placeHits.isNotEmpty]
         .where((x) => x)
@@ -412,6 +437,37 @@ class _SearchFieldState extends State<SearchField> {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
           child: Text(x, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: t.muted)),
         );
+    Widget placeRow(Place p) {
+      final warn = addressWarning(context, api, _c.text, p);
+      return ListTile(
+        leading: const Icon(Icons.place_outlined),
+        title: PlaceTitle(p.name, query: _c.text),
+        subtitle: warn != null
+            ? Text([warn, if (p.detail.isNotEmpty) p.detail].join('\n'))
+            : p.detail.isEmpty
+            ? null
+            : Text(p.detail, maxLines: 1, overflow: TextOverflow.ellipsis),
+        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+          // The name into the field, to go on typing from it (an address: the street, then its number).
+          IconButton(
+            tooltip: context.l10n.searchComplete,
+            icon: Icon(Icons.north_west, size: 20, color: t.muted),
+            onPressed: () => _complete(p.name),
+          ),
+          if (store.city.plan && warn == null)
+            IconButton(
+              tooltip: context.l10n.mapPlanToPlace,
+              icon: Icon(Icons.directions, color: Theme.of(context).colorScheme.primary),
+              onPressed: () {
+                _remember(_Recent.place(p.name, p.lat, p.lon, p.detail));
+                _clear();
+                showPlanner(to: (label: p.name, pts: [(p.lat, p.lon)]));
+              },
+            ),
+        ]),
+        onTap: () => warn != null ? _openDraftPlace(p) : _pick(_Recent.place(p.name, p.lat, p.lon, p.detail)),
+      );
+    }
     final field = Material(
         color: t.ground,
         elevation: 3,
@@ -605,32 +661,7 @@ class _SearchFieldState extends State<SearchField> {
                     onTap: () => _pick(_Recent.stop(ix, k)),
                   ),
               if (kinds > 1 && _placeHits.isNotEmpty) head(tx.searchSectionPlaces),
-              for (final p in _placeHits)
-                ListTile(
-                  leading: const Icon(Icons.place_outlined),
-                  title: PlaceTitle(p.name, query: _c.text),
-                  subtitle: check(p) ? Text([tx.addressCheck, if (p.detail.isNotEmpty) p.detail].join('\n'))
-                      : p.detail.isEmpty ? null : Text(p.detail, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                    // The name into the field, to go on typing from it (an address: the street, then its number).
-                    IconButton(
-                      tooltip: context.l10n.searchComplete,
-                      icon: Icon(Icons.north_west, size: 20, color: t.muted),
-                      onPressed: () => _complete(p.name),
-                    ),
-                    if (store.city.plan && !check(p))
-                      IconButton(
-                        tooltip: context.l10n.mapPlanToPlace,
-                        icon: Icon(Icons.directions, color: Theme.of(context).colorScheme.primary),
-                        onPressed: () {
-                          _remember(_Recent.place(p.name, p.lat, p.lon, p.detail));
-                          _clear();
-                          showPlanner(to: (label: p.name, pts: [(p.lat, p.lon)]));
-                        },
-                      ),
-                  ]),
-                  onTap: () => _pick(_Recent.place(p.name, p.lat, p.lon, p.detail)),
-                ),
+              for (final p in _placeHits) placeRow(p),
             ]),
         )),
     ]));
@@ -734,7 +765,7 @@ class _Recent {
         'line' => LineSel(line!),
         'stop' => StopSel(StopRef(name: name, lat: lat, lon: lon, lines: lines, stopId: stopId)),
         'station' => StationSel(name, (lat, lon), lines: lines, railId: railId),
-        _ => PlaceSel(name, (lat, lon)),
+        _ => PlaceSel(name, (lat, lon), detail: detail),
       };
 
   // A stop is shown in title case but kept with its own name: the card finds its arrivals by it.

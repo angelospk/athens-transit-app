@@ -548,6 +548,54 @@ abstract class AppLocalizations {
   /// **'Έλεγξε το σημείο: η διεύθυνση δεν είναι βέβαιη.'**
   String get addressCheck;
 
+  /// Warning on a numbered address result when more than one point matches
+  ///
+  /// In el, this message translates to:
+  /// **'Έλεγξε το σημείο'**
+  String get addressAmbiguous;
+
+  /// Warning on a numbered address result when the requested house number was not confirmed
+  ///
+  /// In el, this message translates to:
+  /// **'Δεν επιβεβαιώθηκε ο αριθμός {number}'**
+  String addressNumberUnconfirmed(String number);
+
+  /// Warning on a numbered address result when no house number can be named
+  ///
+  /// In el, this message translates to:
+  /// **'Δεν επιβεβαιώθηκε ο αριθμός'**
+  String get addressNumberUnknown;
+
+  /// Button on an unconfirmed address place card: start choosing the exact point on the map
+  ///
+  /// In el, this message translates to:
+  /// **'Επιλογή σημείου στον χάρτη'**
+  String get addressPickPin;
+
+  /// Hint under an unconfirmed address place card while the map pin can be moved
+  ///
+  /// In el, this message translates to:
+  /// **'Επίλεξε το ακριβές σημείο στον χάρτη.'**
+  String get addressPinHint;
+
+  /// Button: confirm the chosen map point for an unconfirmed address
+  ///
+  /// In el, this message translates to:
+  /// **'Επιβεβαίωση σημείου'**
+  String get addressConfirmPin;
+
+  /// Detail text on a confirmed address place card
+  ///
+  /// In el, this message translates to:
+  /// **'Επιλεγμένο σημείο'**
+  String get addressSelectedPoint;
+
+  /// Planner field refusal for an unconfirmed or ambiguous address: reason, then what to do
+  ///
+  /// In el, this message translates to:
+  /// **'{reason}. Άνοιξε την αναζήτηση και επίλεξε σημείο στον χάρτη.'**
+  String addressPlannerChoose(String reason);
+
   /// Snack bar: a place shared from Google Maps or another map app could not be found (no coordinates, no network)
   ///
   /// In el, this message translates to:
@@ -3238,7 +3286,7 @@ abstract class AppLocalizations {
   /// No description provided for @menuDataSources.
   ///
   /// In el, this message translates to:
-  /// **'Πηγές δεδομένων: ΟΑΣΑ (GTFS, άδεια CC BY-NC, και δημόσια δεδομένα telematics) · ΟΑΣΘ (δημόσια δεδομένα, data.gov.gr) · ΣΤΑΣΥ (GTFS) · Hellenic Train (railway.gov.gr). Χάρτης: OpenFreeMap, © OpenStreetMap contributors. Αναζήτηση διευθύνσεων: Tachyon, © OpenStreetMap contributors.'**
+  /// **'Πηγές δεδομένων: ΟΑΣΑ (GTFS, άδεια CC BY-NC, και δημόσια δεδομένα telematics) · ΟΑΣΘ (δημόσια δεδομένα, data.gov.gr) · ΣΤΑΣΥ (GTFS) · Hellenic Train (railway.gov.gr). Χάρτης: OpenFreeMap, © OpenStreetMap contributors. Αναζήτηση διευθύνσεων: Tachyon, © OpenStreetMap contributors. Δηλώσεις διευθύνσεων: Ελληνικό Κτηματολόγιο, CC BY 4.0, μέσω OpenAddresses.'**
   String get menuDataSources;
 
   /// No description provided for @aboutFeedbackTitle.

@@ -998,6 +998,7 @@ class _PlacePickerState extends State<_PlacePicker> {
   Pt? _position;
   bool _offline = false;
   bool _searching = false; // Tachyon's answer for the query as typed still on the way
+  String? _error; // refusal for an unconfirmed or ambiguous address: choose a point on the map
 
   @override
   void initState() {
@@ -1043,6 +1044,7 @@ class _PlacePickerState extends State<_PlacePicker> {
     _position = null;
     _offline = false;
     _searching = false;
+    _error = null;
     _remote = [];
     _c.clear();
     _updateLocalPlaces();
@@ -1105,6 +1107,7 @@ class _PlacePickerState extends State<_PlacePicker> {
     _wait?.cancel();
     final net = Deps.of(context).api;
     setState(() {
+      _error = null;
       _hits = query.length < 2 ? [] : tp.searchPlaces(_all, q, 6);
       _remote = query.isEmpty
           ? []
@@ -1138,6 +1141,7 @@ class _PlacePickerState extends State<_PlacePicker> {
   @override
   Widget build(BuildContext context) {
     final t = context.tones;
+    final net = _api!;
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SizedBox(
@@ -1162,6 +1166,11 @@ class _PlacePickerState extends State<_PlacePicker> {
                 ),
               ),
             ),
+            if (_error case final error?)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Text(error, key: const ValueKey('plannerPickerError'), style: TextStyle(fontSize: 13, color: t.late)),
+              ),
             Expanded(
               child: ListView(
                 keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag, // a scroll shows the rest of the list
@@ -1218,9 +1227,11 @@ class _PlacePickerState extends State<_PlacePicker> {
                     ListTile(
                       leading: const Icon(Icons.place_outlined),
                       title: PlaceTitle(p.name, query: _c.text),
-                      subtitle: _api!.checkAddress(_c.text, p)
-                          ? Text([context.l10n.addressCheck, if (p.detail.isNotEmpty) p.detail].join('\n'))
-                          : p.detail.isEmpty ? null : Text(p.detail, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      subtitle: () {
+                        final warning = addressWarning(context, net, _c.text, p);
+                        if (warning != null) return Text([warning, if (p.detail.isNotEmpty) p.detail].join('\n'));
+                        return p.detail.isEmpty ? null : Text(p.detail, maxLines: 1, overflow: TextOverflow.ellipsis);
+                      }(),
                       // The name into the field, to go on typing from it (a street, then its number).
                       trailing: IconButton(
                         tooltip: context.l10n.searchComplete,
@@ -1230,21 +1241,11 @@ class _PlacePickerState extends State<_PlacePicker> {
                           _search(p.name);
                         },
                       ),
-                      onTap: () async {
-                        if (_api!.checkAddress(_c.text, p)) {
-                          final tx = context.l10n;
-                          final use = await showDialog<bool>(
-                            context: context,
-                            builder: (ctx) => AlertDialog(
-                              title: Text(p.name),
-                              content: Text([tx.addressCheck, if (p.detail.isNotEmpty) p.detail].join('\n')),
-                              actions: [
-                                TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tx.commonCancel)),
-                                TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tx.commonOk)),
-                              ],
-                            ),
-                          );
-                          if (!context.mounted || use != true) return;
+                      onTap: () {
+                        final warning = addressWarning(context, net, _c.text, p);
+                        if (warning != null) {
+                          setState(() => _error = context.l10n.addressPlannerChoose(warning));
+                          return;
                         }
                         Navigator.pop(context, (label: p.name, pts: [(p.lat, p.lon)]));
                       },

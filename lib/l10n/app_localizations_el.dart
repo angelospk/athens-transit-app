@@ -265,6 +265,34 @@ class AppLocalizationsEl extends AppLocalizations {
   String get addressCheck => 'Έλεγξε το σημείο: η διεύθυνση δεν είναι βέβαιη.';
 
   @override
+  String get addressAmbiguous => 'Έλεγξε το σημείο';
+
+  @override
+  String addressNumberUnconfirmed(String number) {
+    return 'Δεν επιβεβαιώθηκε ο αριθμός $number';
+  }
+
+  @override
+  String get addressNumberUnknown => 'Δεν επιβεβαιώθηκε ο αριθμός';
+
+  @override
+  String get addressPickPin => 'Επιλογή σημείου στον χάρτη';
+
+  @override
+  String get addressPinHint => 'Επίλεξε το ακριβές σημείο στον χάρτη.';
+
+  @override
+  String get addressConfirmPin => 'Επιβεβαίωση σημείου';
+
+  @override
+  String get addressSelectedPoint => 'Επιλεγμένο σημείο';
+
+  @override
+  String addressPlannerChoose(String reason) {
+    return '$reason. Άνοιξε την αναζήτηση και επίλεξε σημείο στον χάρτη.';
+  }
+
+  @override
   String get shareNoPlace => 'Δεν βρήκαμε το μέρος που κοινοποίησες.';
 
   @override
@@ -2021,7 +2049,7 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get menuDataSources =>
-      'Πηγές δεδομένων: ΟΑΣΑ (GTFS, άδεια CC BY-NC, και δημόσια δεδομένα telematics) · ΟΑΣΘ (δημόσια δεδομένα, data.gov.gr) · ΣΤΑΣΥ (GTFS) · Hellenic Train (railway.gov.gr). Χάρτης: OpenFreeMap, © OpenStreetMap contributors. Αναζήτηση διευθύνσεων: Tachyon, © OpenStreetMap contributors.';
+      'Πηγές δεδομένων: ΟΑΣΑ (GTFS, άδεια CC BY-NC, και δημόσια δεδομένα telematics) · ΟΑΣΘ (δημόσια δεδομένα, data.gov.gr) · ΣΤΑΣΥ (GTFS) · Hellenic Train (railway.gov.gr). Χάρτης: OpenFreeMap, © OpenStreetMap contributors. Αναζήτηση διευθύνσεων: Tachyon, © OpenStreetMap contributors. Δηλώσεις διευθύνσεων: Ελληνικό Κτηματολόγιο, CC BY 4.0, μέσω OpenAddresses.';
 
   @override
   String get aboutFeedbackTitle => 'Γνώμη ή πρόβλημα;';

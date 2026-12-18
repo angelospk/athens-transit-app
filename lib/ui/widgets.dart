@@ -4,14 +4,15 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../background/disruption_push.dart';
+import '../core/address_rules.dart';
 import '../core/athens_time.dart';
 import '../core/eta.dart';
 import '../core/names.dart';
 import '../core/nearby.dart';
-import '../data/api.dart';
+import '../data/api.dart' show Api, Place;
 import '../data/heading.dart';
 import '../data/live.dart';
-import '../data/store.dart';
+import '../data/store.dart' hide Place;
 import '../l10n/l10n.dart';
 import 'map_sel.dart';
 import 'motion_fx.dart' show motionOff;
@@ -36,6 +37,25 @@ class Deps extends InheritedWidget {
 
   @override
   bool updateShouldNotify(Deps old) => old.api != api || old.live != live; // a city switch
+}
+
+/// The warning under a numbered-address result: unconfirmed house number or ambiguous match; null for a confirmed
+/// or ordinary place.
+String? addressWarning(BuildContext context, Api api, String query, Place p) {
+  if (!api.checkAddress(query, p)) return null;
+  final tx = context.l10n;
+  if (p.address == AddressCheck.ambiguous) return tx.addressAmbiguous;
+  final number = p.number ?? api.numberInQuery(query);
+  return number == null ? tx.addressNumberUnknown : tx.addressNumberUnconfirmed(number);
+}
+
+/// The warning on a place card for an unconfirmed or ambiguous selection; null once a map pin is confirmed.
+String? placeSelWarning(BuildContext context, PlaceSel p) {
+  if (!p.needsPin) return null;
+  final tx = context.l10n;
+  if (p.address == AddressCheck.ambiguous) return tx.addressAmbiguous;
+  final number = p.number;
+  return number == null ? tx.addressNumberUnknown : tx.addressNumberUnconfirmed(number);
 }
 
 // Each line's operator colours (lines.json `color`, `text_color`) of the open city, as the web shows them. Empty

@@ -14,6 +14,7 @@ import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
 
+import '../core/address_rules.dart';
 import '../core/evening_plan.dart';
 import '../core/athens_time.dart';
 import '../core/city.dart';
@@ -22,7 +23,7 @@ import '../core/eta.dart' show Arrival;
 import '../core/geo.dart';
 import '../core/models.dart';
 import '../core/muni.dart';
-import '../core/nearby.dart' show fold, greeklish, nameMatches;
+import '../core/nearby.dart' show fold, nameMatches;
 import '../core/plan.dart';
 import '../core/train_marker.dart';
 import '../core/plan_retry.dart' show PlanTry;
@@ -55,24 +56,50 @@ const _ua = {'user-agent': 'athens-transit (github.com/angelospk/athens-transit-
 
 final _dateRe = RegExp(r'^\d{4}-\d{2}-\d{2}$'); // a day file name
 
-typedef Place = ({String name, String detail, double lat, double lon});
+/// A search result. [address] is null for an ordinary place, else what the numbered-address check found.
+/// [number] is the requested house number for the warning; [requested] is the user's query when a street
+/// fallback must keep the typed address after pin confirmation. [candidates] holds Cadastre declaration points.
+typedef Place = ({
+  String name,
+  String detail,
+  double lat,
+  double lon,
+  AddressCheck? address,
+  String? number,
+  String? requested,
+  List<Pt>? candidates,
+});
+
+Place _place(String name, String detail, double lat, double lon,
+        {AddressCheck? address, String? number, String? requested, List<Pt>? candidates}) =>
+    (name: name, detail: detail, lat: lat, lon: lon, address: address, number: number, requested: requested, candidates: candidates);
 
 // Evidence must come from the address fields, never a POI title or the rank of the first hit.
 final _addressQuery = RegExp(r'^(.+?)\s+(\d{1,4}(?:\s*[-–]\s*\d{1,4})?(?:\s*[α-ωa-z])?)(?:\s*,\s*([^,]+))?$', caseSensitive: false);
 // Extra city/postal text (or the number first) is not safe to auto-select.
 final _numberToken = RegExp(r'(?:^|\s)\d{1,4}(?:[-–]\d{1,4})?[α-ωa-z]?(?=\s|,|$)', caseSensitive: false);
 final _letter = RegExp(r'[α-ωa-z]');
-String _norm(Object? s) => s is String ? fold(s).trim().replaceAll(RegExp(r'\s+'), ' ') : '';
-String _numberKey(Object? s) => _norm(s).replaceAll(' ', '').replaceAll('–', '-');
-final _ordinal = RegExp(r'^\d{1,4}(?:ησ|οσ|ου|ων|εσ|οι|η|ο)$');
-
-// A leading ordinal names a street («28η Οκτωβρίου»), but a trailing Η/Ο is a house suffix.
+final _ordinalNumber = RegExp(r'^\d{1,4}(?:[-–]\d{1,4})?(?:ησ|οσ|ου|ων|εσ|οι|η|ο)$');
+String _numberKey(Object? s) => normStreet(s).replaceAll(' ', '').replaceAll('–', '-');
+bool _isOrdinal(Object? s) => _ordinalNumber.hasMatch(_numberKey(s));
+// Only a leading ordinal before a street name is a name/date («28η Οκτωβρίου»), never a suffix house number («Σταδίου 30Η»).
+bool _leadingOrdinal(String text) {
+  final m = RegExp(r'^(\S+)(?=\s+\S)').firstMatch(fold(text).trim());
+  return m != null && _isOrdinal(m[1]);
+}
 bool _looksNumbered(String q) {
-  if (_addressQuery.hasMatch(q)) return true;
-  final text = _norm(q);
-  if (!_letter.hasMatch(text)) return false;
-  return _numberToken.allMatches(text).any((m) =>
-      text.substring(0, m.start).trim().isNotEmpty || !_ordinal.hasMatch(m[0]!.trim()));
+  final text = q.trim();
+  if (_addressQuery.hasMatch(text)) return true;
+  if (_leadingOrdinal(text) || !_letter.hasMatch(fold(text))) return false;
+  return _numberToken.allMatches(fold(text)).any((m) => !_isOrdinal(m[0]));
+}
+String _numberIn(String text) {
+  final folded = fold(text);
+  for (final m in _numberToken.allMatches(folded)) {
+    if (folded.substring(0, m.start).trim().isEmpty && _isOrdinal(m[0])) continue;
+    return m[0]!.replaceAll(RegExp(r'\s+'), '');
+  }
+  return '';
 }
 
 // Greek and Latin lookalikes on signs are interchangeable, not sounds (30Η = 30H, 30Ι ≠ 30Y).
@@ -83,18 +110,32 @@ const _suffix = {
 String _houseKey(Object? s) => _numberKey(s).replaceFirstMapped(
   RegExp(r'[α-ω]$'), (m) => _suffix[m[0]] ?? m[0]!,
 );
-final _greekRe = RegExp('[α-ω]'), _latinRe = RegExp('[a-z]');
-bool _sameAddressText(String a, String b) =>
-    a.isNotEmpty && b.isNotEmpty &&
-    (a == b || ((_greekRe.hasMatch(a) && _latinRe.hasMatch(b) || _latinRe.hasMatch(a) && _greekRe.hasMatch(b)) && greeklish(a) == greeklish(b)));
 
-bool _matchesAddress(RegExpMatch a, Map p) =>
-    p['type'] != 'street' && p['interpolated'] != true &&
-    !(p['match'] is Map && p['match']['interpolated'] == true) &&
-    p['osm_key'] != 'boundary' && p['osm_value'] != 'bus_stop' &&
-    _sameAddressText(_norm(p['street']), _norm(a[1])) &&
-    _houseKey(p['housenumber']) == _houseKey(a[2]) &&
-    (a[3] == null || [p['city'], p['district'], p['locality']].any((s) => _sameAddressText(_norm(s), _norm(a[3]))));
+bool _matchesAddress(RegExpMatch a, Map p, String cityId) {
+  final places = [for (final x in [p['city'], p['district'], p['locality']]) if (x is String && x.trim().isNotEmpty) x];
+  return p['type'] != 'street' && p['interpolated'] != true &&
+      !(p['match'] is Map && p['match']['interpolated'] == true) &&
+      p['osm_key'] != 'boundary' && p['osm_value'] != 'bus_stop' &&
+      matchStreet(a[1], p['street'], locality: a[3], candidatePlaces: places, city: cityId) != null &&
+      _houseKey(p['housenumber']) == _houseKey(a[2]) &&
+      (a[3] == null || places.any((x) => sameLocality(cityId, x, a[3])));
+}
+
+({int count, List<Pt> candidates})? _declarationOf(Object? raw) {
+  if (raw is! Map || raw['source'] != 'cadastre') return null;
+  final count = raw['count'];
+  if (count is! num || !count.isFinite || count != count.round() || count < 1) return null;
+  final rawCandidates = raw['candidates'];
+  if (rawCandidates is! List) return null;
+  final candidates = <Pt>[];
+  for (final c in rawCandidates) {
+    if (c is! List || c.length != 2 || c[0] is! num || c[1] is! num) continue;
+    final lat = (c[0] as num).toDouble(), lon = (c[1] as num).toDouble();
+    if (!lat.isFinite || !lon.isFinite || lat.abs() > 90 || lon.abs() > 180) continue;
+    candidates.add((lat, lon));
+  }
+  return candidates.isEmpty ? null : (count: count.toInt(), candidates: candidates);
+}
 
 typedef _Geocoded = ({List<Place> hits, Set<Place>? numbered});
 
@@ -706,16 +747,28 @@ class Api {
 
   /// Exact query only: a local place or a prefix from a previous query must not hide an address.
   List<Place>? numberedPlaces(String q) {
-    final hit = _placeCache[_placeKey(fold(q.trim()))];
-    return hit != null && hit.numbered?.isNotEmpty == true ? hit.hits : null;
+    final query = q.trim();
+    if (!_looksNumbered(query)) return null;
+    final hit = _placeCache[_placeKey(fold(query))];
+    return hit != null && hit.hits.isNotEmpty ? hit.hits : null;
+  }
+
+  /// The requested house number for a warning when a local/prefix hit has no structured status yet.
+  String? numberInQuery(String q) {
+    final n = _numberIn(q.trim());
+    return n.isEmpty ? null : n;
   }
 
   /// Prefix/local hits have no structured evidence yet. Multiple distinct pins also need a choice.
   bool checkAddress(String q, Place p) {
     final query = q.trim();
     if (!_looksNumbered(query)) return false;
-    final matches = _placeCache[_placeKey(fold(query))]?.numbered;
-    return matches == null || !matches.contains(p) || matches.map((x) => (x.lat, x.lon)).toSet().length != 1;
+    if (p.address == AddressCheck.ambiguous || p.address == AddressCheck.unconfirmed) return true;
+    if (p.address == AddressCheck.matched) {
+      final matches = _placeCache[_placeKey(fold(query))]?.numbered;
+      return matches == null || !matches.contains(p) || matches.map((x) => (x.lat, x.lon)).toSet().length != 1;
+    }
+    return true;
   }
 
   /// A share has no picker. Don't silently turn a typed house number into a different address.
@@ -742,48 +795,100 @@ class Api {
     });
   }
 
-  Future<_Geocoded> _places(String q, {bool preview = false}) async {
-    final address = preview ? null : _addressQuery.firstMatch(q);
-    final addressLayer = !preview && _looksNumbered(q);
-    final numbered = address == null ? null : <Place>{};
-    final u = Uri.parse(placesUrl).replace(queryParameters: {
-      'q': q,
-      'limit': '8',
-      'lat': '${city.centre.$1}',
-      'lon': '${city.centre.$2}',
-      'bbox': city.placesBox,
-      if (addressLayer) 'layer': 'address',
-    });
-    final j = await _get(u.toString()) as Map<String, dynamic>;
+  String _observationKey(Place p) =>
+      [p.name, p.detail, p.address?.name ?? '', p.lat, p.lon, p.candidates?.map((x) => '${x.$1},${x.$2}').join(';') ?? ''].join('|');
+
+  List<Place> _dedupeExact(List<Place> list) {
+    final seen = <String>{};
+    return [for (final p in list) if (seen.add(_observationKey(p))) p];
+  }
+
+  List<Place> _combine(List<Place> a, List<Place> b) => _dedupeExact([...a, ...b]);
+
+  List<Place> _parseFeatures(Map<String, dynamic> j, String matchQuery, {required bool numbered}) {
+    final q = matchQuery.trim();
+    final address = q.isEmpty ? null : _addressQuery.firstMatch(q);
     final out = <Place>[];
     for (final f in j['features'] as List? ?? const []) {
       if (f is! Map || f['properties'] is! Map || f['geometry'] is! Map) continue;
       final p = f['properties'] as Map;
       final c = f['geometry']['coordinates'];
       if (c is! List || c.length < 2 || c[0] is! num || c[1] is! num) continue;
+      if (p['osm_value'] == 'bus_stop' || p['osm_key'] == 'boundary') continue;
+      final lon = (c[0] as num).toDouble(), lat = (c[1] as num).toDouble();
+      if (!lat.isFinite || !lon.isFinite || lat.abs() > 90 || lon.abs() > 180) continue;
       // A place=house without a name is an address. Named buildings keep the address as detail.
       final street = [p['street'], p['housenumber']].whereType<String>().join(' ');
       final name = p['name'] ?? street;
       if (name is! String || name.isEmpty) continue;
       final detail = [if (street != name) street, p['locality'] ?? p['district'] ?? p['city']].whereType<String>().where((x) => x.isNotEmpty).join(', ');
       final at = ((c[1] as num).toDouble(), (c[0] as num).toDouble());
-      if (!city.containsPlace(at)) continue;
-      final place = (name: name, detail: detail, lat: at.$1, lon: at.$2);
-      if (address != null && _matchesAddress(address, p)) {
-        // Keep even identically named entries at different locations for explicit selection.
-        numbered!.add(place);
-        continue;
-      }
-      // OSM often has one place twice (node and way); two shops of a chain are further apart.
-      if (out.any((o) => o.name == name && o.detail == detail && distM((o.lat, o.lon), at) < 50)) continue;
+      final declaration = p['type'] == 'street' ? _declarationOf(p['declaration']) : null;
+      final candidates = declaration?.candidates;
+      if (candidates != null ? !candidates.every(city.containsPlace) : !city.containsPlace(at)) continue;
+      final pin = candidates?.first ?? at;
+      final matched = address != null && _matchesAddress(address, p, city.id);
+      final place = _place(name, detail, pin.$1, pin.$2,
+          address: matched ? AddressCheck.matched : null, candidates: candidates);
+      if (!numbered && out.any((o) => o.name == name && o.detail == detail && distM((o.lat, o.lon), pin) < 50)) continue;
       out.add(place);
     }
-    if (addressLayer && (numbered == null || numbered.isEmpty)) {
-      // One unfiltered retry. Even an exact-looking fallback is only a preview.
-      final fallback = await _places(q, preview: true);
-      return (hits: fallback.hits.isEmpty ? out : fallback.hits, numbered: null);
+    return numbered ? _dedupeExact(out) : out;
+  }
+
+  Future<_Geocoded> _places(String q) async {
+    final numbered = _looksNumbered(q);
+    Future<List<Place>> ask(String qq, bool addressLayer, String matchQuery) async {
+      final u = Uri.parse(placesUrl).replace(queryParameters: {
+        'q': qq,
+        'limit': '8',
+        'lat': '${city.centre.$1}',
+        'lon': '${city.centre.$2}',
+        'bbox': city.placesBox,
+        if (addressLayer) ...{
+          'layer': 'address',
+          if (!placesUrl.contains('photon.komoot.io')) 'hint': '1',
+        },
+      });
+      final j = await _get(u.toString()) as Map<String, dynamic>;
+      return _parseFeatures(j, matchQuery, numbered: numbered);
     }
-    return (hits: numbered != null && numbered.isNotEmpty ? numbered.toList() : out, numbered: numbered);
+
+    if (!numbered) return (hits: await ask(q, false, q), numbered: null);
+    final address = _addressQuery.firstMatch(q);
+    var found = await ask(q, true, q);
+    List<Place> matchesOf(List<Place> list) => [for (final p in list) if (p.address == AddressCheck.matched) p];
+    var matches = matchesOf(found);
+    final retry = address == null ? null : retryForQuery(address[1]!, address[2]!, address[3], city.id);
+    if (retry != null && (matches.isEmpty || retry.rule.retryAlways)) {
+      // One targeted address-layer retry for an approved alias; combine before deciding.
+      found = _combine(found, await ask(retry.query, true, q));
+      matches = matchesOf(found);
+    }
+    if (found.isEmpty) {
+      // A miss in the address layer asks once more without a filter; keep that fallback preview-only.
+      final fallbackQuery = address == null ? q : [address[1], address[3]].whereType<String>().join(', ');
+      found = await ask(fallbackQuery, false, '');
+      matches = matchesOf(found);
+    }
+    final ambiguous = matches.length > 1;
+    final num = address != null ? address[2]!.replaceAll(RegExp(r'\s+'), '') : _numberIn(q);
+    final hits = <Place>[];
+    for (final p in (matches.isNotEmpty ? matches : found)) {
+      final matched = p.address == AddressCheck.matched;
+      if (matched && !ambiguous) {
+        hits.add(p);
+      } else if (matched) {
+        hits.add(_place(p.name, p.detail, p.lat, p.lon, address: AddressCheck.ambiguous, candidates: p.candidates));
+      } else {
+        hits.add(_place(p.name, p.detail, p.lat, p.lon,
+            address: AddressCheck.unconfirmed,
+            number: num.isEmpty ? null : num,
+            requested: q,
+            candidates: p.candidates));
+      }
+    }
+    return (hits: hits, numbered: matches.isEmpty ? null : matches.toSet());
   }
 
   /// A shared map short link (maps.app.goo.gl, goo.gl/maps, g.co/kgs) followed to the long Google Maps link that

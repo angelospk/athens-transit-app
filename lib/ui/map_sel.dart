@@ -4,6 +4,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../core/address_rules.dart';
 import '../core/geo.dart';
 import '../core/muni.dart';
 import '../core/plan.dart' show TripDraw;
@@ -59,10 +60,20 @@ class StationSel extends MapSel {
 }
 
 class PlaceSel extends MapSel {
-  const PlaceSel(this.name, this.at);
+  const PlaceSel(this.name, this.at, {this.detail = '', this.address, this.number, this.requested});
   final String name; // an address or a place from the search
   final Pt at;
+  final String detail;
+  final AddressCheck? address; // unconfirmed/ambiguous: no route until a map pin is confirmed
+  final String? number; // requested house number for the warning
+  final String? requested; // the typed query, kept as the label after pin confirmation
+
+  bool get needsPin => address == AddressCheck.unconfirmed || address == AddressCheck.ambiguous;
 }
+
+/// Confirming a map pin for an unconfirmed/ambiguous search result: the result and the chosen point.
+typedef AddressPin = ({PlaceSel place, Pt at});
+final addressPin = ValueNotifier<AddressPin?>(null);
 
 // A municipal line («Δημοτικά»): its routes, stops and the timetable's next departures. No live data.
 class MuniSel extends MapSel {
@@ -105,6 +116,9 @@ VoidCallback? searchReturn;
 
 void _track() {
   final v = mapSel.value;
+  if (addressPin.value != null && !(v is PlaceSel && identical(addressPin.value!.place, v))) {
+    addressPin.value = null; // another selection or none: the pin in progress goes
+  }
   final was = _last;
   _last = v;
   if (v == null) {

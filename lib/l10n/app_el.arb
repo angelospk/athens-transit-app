@@ -150,6 +150,48 @@
   "mapPlanToPlace": "Διαδρομή προς εδώ",
   "mapPlanFromPlace": "Από εδώ",
   "addressCheck": "Έλεγξε το σημείο: η διεύθυνση δεν είναι βέβαιη.",
+  "addressAmbiguous": "Έλεγξε το σημείο",
+  "@addressAmbiguous": {
+    "description": "Warning on a numbered address result when more than one point matches"
+  },
+  "addressNumberUnconfirmed": "Δεν επιβεβαιώθηκε ο αριθμός {number}",
+  "@addressNumberUnconfirmed": {
+    "description": "Warning on a numbered address result when the requested house number was not confirmed",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "addressNumberUnknown": "Δεν επιβεβαιώθηκε ο αριθμός",
+  "@addressNumberUnknown": {
+    "description": "Warning on a numbered address result when no house number can be named"
+  },
+  "addressPickPin": "Επιλογή σημείου στον χάρτη",
+  "@addressPickPin": {
+    "description": "Button on an unconfirmed address place card: start choosing the exact point on the map"
+  },
+  "addressPinHint": "Επίλεξε το ακριβές σημείο στον χάρτη.",
+  "@addressPinHint": {
+    "description": "Hint under an unconfirmed address place card while the map pin can be moved"
+  },
+  "addressConfirmPin": "Επιβεβαίωση σημείου",
+  "@addressConfirmPin": {
+    "description": "Button: confirm the chosen map point for an unconfirmed address"
+  },
+  "addressSelectedPoint": "Επιλεγμένο σημείο",
+  "@addressSelectedPoint": {
+    "description": "Detail text on a confirmed address place card"
+  },
+  "addressPlannerChoose": "{reason}. Άνοιξε την αναζήτηση και επίλεξε σημείο στον χάρτη.",
+  "@addressPlannerChoose": {
+    "description": "Planner field refusal for an unconfirmed or ambiguous address: reason, then what to do",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "shareNoPlace": "Δεν βρήκαμε το μέρος που κοινοποίησες.",
   "@shareNoPlace": {
     "description": "Snack bar: a place shared from Google Maps or another map app could not be found (no coordinates, no network)"
@@ -1993,7 +2035,7 @@
   "menuTerms": "Όροι χρήσης",
   "menuPrivacy": "Πολιτική απορρήτου",
   "menuLicenses": "Άδειες ανοιχτού κώδικα",
-  "menuDataSources": "Πηγές δεδομένων: ΟΑΣΑ (GTFS, άδεια CC BY-NC, και δημόσια δεδομένα telematics) · ΟΑΣΘ (δημόσια δεδομένα, data.gov.gr) · ΣΤΑΣΥ (GTFS) · Hellenic Train (railway.gov.gr). Χάρτης: OpenFreeMap, © OpenStreetMap contributors. Αναζήτηση διευθύνσεων: Tachyon, © OpenStreetMap contributors.",
+  "menuDataSources": "Πηγές δεδομένων: ΟΑΣΑ (GTFS, άδεια CC BY-NC, και δημόσια δεδομένα telematics) · ΟΑΣΘ (δημόσια δεδομένα, data.gov.gr) · ΣΤΑΣΥ (GTFS) · Hellenic Train (railway.gov.gr). Χάρτης: OpenFreeMap, © OpenStreetMap contributors. Αναζήτηση διευθύνσεων: Tachyon, © OpenStreetMap contributors. Δηλώσεις διευθύνσεων: Ελληνικό Κτηματολόγιο, CC BY 4.0, μέσω OpenAddresses.",
   "aboutFeedbackTitle": "Γνώμη ή πρόβλημα;",
   "aboutFeedbackBody": "Τι δεν δούλεψε, τι σου άρεσε, τι θα ήθελες να έχει;",
   "aboutFeedbackHint": "π.χ. στη στάση Πειραιάς το 040 έδειχνε 3′ αλλά ήρθε σε 10′",

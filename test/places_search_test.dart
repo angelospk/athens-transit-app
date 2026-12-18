@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:athens_transit/core/address_rules.dart';
 import 'package:athens_transit/core/city.dart';
 import 'package:athens_transit/core/nearby.dart' show fold;
 import 'package:athens_transit/core/places_index.dart';
@@ -12,6 +13,7 @@ import 'package:athens_transit/data/cache.dart';
 import 'package:athens_transit/data/live.dart';
 import 'package:athens_transit/data/store.dart' show AppStore;
 import 'package:athens_transit/ui/map_screen.dart' show AreaSearch;
+import 'package:athens_transit/ui/map_sel.dart';
 import 'package:athens_transit/ui/planner_screen.dart' show askPlace;
 import 'package:athens_transit/ui/search.dart';
 import 'package:athens_transit/ui/theme.dart';
@@ -46,6 +48,11 @@ Api _api(http.Client c) => Api(
 void main() {
   late PlacesIndex ix;
   late Map<String, dynamic> raw;
+
+  tearDown(() {
+    mapSel.value = null;
+    addressPin.value = null;
+  });
 
   setUpAll(() {
     final s = File('assets/places_el.json').readAsStringSync();
@@ -229,6 +236,7 @@ void main() {
           'bbox': City.athens.placesBox,
           'limit': '8',
           'layer': 'address',
+          'hint': '1',
         });
         const house = {'type': 'house', 'osm_key': 'place', 'street': 'Σκουφά', 'housenumber': '10', 'locality': 'Κολωνάκι'};
         return http.Response.bytes(utf8.encode(jsonEncode({
@@ -240,8 +248,8 @@ void main() {
         })), 200);
       }));
       expect(await api.places('Σκουφα 10'), [
-        (name: 'Σκουφά 10', detail: 'Κολωνάκι', lat: 37.97787, lon: 23.74035),
-        (name: 'Βιβλιοπωλείο', detail: 'Σκουφά 10, Κολωνάκι', lat: 37.97787, lon: 23.74035),
+        (name: 'Σκουφά 10', detail: 'Κολωνάκι', lat: 37.97787, lon: 23.74035, address: AddressCheck.ambiguous, number: null, requested: null, candidates: null),
+        (name: 'Βιβλιοπωλείο', detail: 'Σκουφά 10, Κολωνάκι', lat: 37.97787, lon: 23.74035, address: AddressCheck.ambiguous, number: null, requested: null, candidates: null),
       ]);
     });
 
@@ -304,6 +312,10 @@ void main() {
             },
         ],
       })), 200)));
+      final hits = await api.places('Ριζάρη 2');
+      expect(hits, hasLength(2));
+      expect(hits.every((p) => p.address == AddressCheck.ambiguous), isTrue);
+      expect(hits.every((p) => api.checkAddress('Ριζάρη 2', p)), isTrue);
       expect(await api.sharedDestination('Ριζάρη 2'), isNull);
       expect(api.numberedPlaces('Ριζάρη 2'), hasLength(2));
     });
@@ -368,7 +380,8 @@ void main() {
       }
       expect(requests, [
         ('28η Οκτωβρίου', null), ('28ης Οκτωβρίου', null),
-        ('Σταδίου 30Η', 'address'), ('Σταδίου 30Ο', 'address'), ('28ης Οκτωβρίου 30', 'address'),
+        ('Σταδίου 30Η', 'address'), ('Σταδίου 30Ο', 'address'),
+        ('28ης Οκτωβρίου 30', 'address'), ('Πατησίων 30', 'address'),
       ]);
     });
 
@@ -401,10 +414,279 @@ void main() {
       }));
       const q = 'Ερμού 9876';
       final hit = (await api.places(q)).single;
+      expect(hit.address, AddressCheck.unconfirmed);
+      expect(hit.number, '9876');
+      expect(hit.requested, q);
       expect(api.checkAddress(q, hit), isTrue);
-      expect(api.numberedPlaces(q), isNull);
+      expect(api.numberedPlaces(q), [hit]);
       expect(await api.sharedDestination(q), isNull);
-      expect(queries, [(q, 'address'), (q, null)]);
+      expect(queries, [(q, 'address'), ('Ερμού', null)]);
+    });
+
+    test('a miss in the address layer falls back to the street once, keeping the requested number preview-only', () async {
+      final queries = <(String, String?)>[];
+      final api = _api(MockClient((r) async {
+        final q = r.url.queryParameters['q']!, layer = r.url.queryParameters['layer'];
+        queries.add((q, layer));
+        return http.Response.bytes(utf8.encode(jsonEncode({
+          'features': [
+            if (layer == null)
+              {
+                'properties': {'name': 'Πανεπιστημίου', 'osm_key': 'highway', 'type': 'street', 'city': 'Αθήνα'},
+                'geometry': {'coordinates': [23.72989, 37.98367]},
+              },
+          ],
+        })), 200);
+      }));
+      const q = 'Πανεπιστημίου 30';
+      final hit = (await api.places(q)).single;
+      expect(queries, [(q, 'address'), ('Πανεπιστημίου', null)]);
+      expect(hit.name, 'Πανεπιστημίου');
+      expect(hit.address, AddressCheck.unconfirmed);
+      expect(hit.number, '30');
+      expect(hit.requested, q);
+      expect(api.checkAddress(q, hit), isTrue);
+      expect(api.numberInQuery('30 Πανεπιστημίου'), '30');
+      expect(api.numberInQuery('Πανεπιστημίου 30 Αθήνα'), '30');
+      for (final extra in ['30 Πανεπιστημίου', 'Πανεπιστημίου 30 Αθήνα']) {
+        final found = (await api.places(extra)).single;
+        expect(found.address, AddressCheck.unconfirmed, reason: extra);
+        expect(found.number, '30', reason: extra);
+        expect(found.requested, extra, reason: extra);
+      }
+    });
+
+    test('explicit road and avenue classes never match each other', () async {
+      final api = _api(MockClient((_) async => http.Response.bytes(utf8.encode(jsonEncode({
+        'features': [
+          {
+            'properties': {'type': 'house', 'street': 'Οδός Στρατού', 'housenumber': '4', 'city': 'Αθήνα'},
+            'geometry': {'coordinates': [23.74, 37.98]},
+          },
+        ],
+      })), 200)));
+      final found = (await api.places('Λεωφόρος Στρατού 4')).single;
+      expect(found.address, AddressCheck.unconfirmed);
+      expect(api.checkAddress('Λεωφόρος Στρατού 4', found), isTrue);
+    });
+
+    test('a one-sided descriptor matches the base street, but conflicting classes and other streets stay out', () async {
+      final api = _api(MockClient((_) async => http.Response.bytes(utf8.encode(jsonEncode({
+        'features': [
+          for (final (street, lon) in [
+            ('Στρατού', 23.74),
+            ('Λεωφόρος Στρατού', 23.741),
+            ('Αεροπορίας Στρατού', 23.742),
+            ('Οδός Στρατού', 23.743),
+          ])
+            {
+              'properties': {'type': 'house', 'street': street, 'housenumber': '2', 'city': 'Αθήνα'},
+              'geometry': {'coordinates': [lon, 37.98]},
+            },
+        ],
+      })), 200)));
+      final found = await api.places('Λεωφόρος Στρατού 2');
+      expect(found.map((p) => [p.address, p.lon]), [
+        [AddressCheck.ambiguous, 23.74],
+        [AddressCheck.ambiguous, 23.741],
+      ]);
+    });
+
+    test('curated Athens alias retries the canonical street with the literal number and locality', () async {
+      final requests = <(String, String?)>[];
+      Map<String, Object> house(String street, String number, String city, double lat, double lon) => {
+        'properties': {'type': 'house', 'street': street, 'housenumber': number, 'city': city},
+        'geometry': {'coordinates': [lon, lat]},
+      };
+      final api = _api(MockClient((r) async {
+        final q = r.url.queryParameters['q']!;
+        requests.add((q, r.url.queryParameters['layer']));
+        return http.Response.bytes(utf8.encode(jsonEncode({
+          'features': switch (q) {
+            'Πατησίων 44, Αθήνα' => [house('Πατησίων', '44', 'Αθήνα', 37.98, 23.733)],
+            '28ης Οκτωβρίου 44, Αθήνα' => [
+                house('28ης Οκτωβρίου', '44', 'Νέα Ιωνία', 38.03, 23.754),
+                house('28ης Οκτωβρίου', '44', 'Σαλαμίνα', 37.96, 23.419),
+              ],
+            _ => const <Object>[],
+          },
+        })), 200);
+      }));
+      const q = '28ης Οκτωβρίου 44, Αθήνα';
+      final found = (await api.places(q)).single;
+      expect(requests, [(q, 'address'), ('Πατησίων 44, Αθήνα', 'address')]);
+      expect(found.name, 'Πατησίων 44');
+      expect(found.address, AddressCheck.matched);
+      expect((found.lat, found.lon), (37.98, 23.733));
+      expect(api.checkAddress(q, found), isFalse);
+    });
+
+    test('curated aliases stay in their own city and keep every municipality as a choice', () async {
+      Map<String, Object> house(String street, String city, double lat, double lon) => {
+        'properties': {'type': 'house', 'street': street, 'housenumber': '44', 'city': city},
+        'geometry': {'coordinates': [lon, lat]},
+      };
+      final thessRequests = <String>[];
+      final thess = Api(
+        city: City.thessaloniki,
+        cache: DiskCache(dir: Directory.systemTemp.createTempSync()),
+        client: MockClient((r) async {
+          thessRequests.add(r.url.queryParameters['q']!);
+          return http.Response.bytes(utf8.encode(jsonEncode({'features': const <Object>[]})), 200);
+        }),
+      );
+      expect(await thess.places('28ης Οκτωβρίου 44'), isEmpty);
+      expect(thessRequests, ['28ης Οκτωβρίου 44', '28ης Οκτωβρίου']);
+      expect(thessRequests, isNot(contains('Πατησίων 44')));
+
+      final athens = _api(MockClient((r) async {
+        final q = r.url.queryParameters['q']!;
+        return http.Response.bytes(utf8.encode(jsonEncode({
+          'features': switch (q) {
+            'Πατησίων 44' => [house('Πατησίων', 'Αθήνα', 37.98, 23.733)],
+            _ => [
+                house('28ης Οκτωβρίου', 'Νέα Ιωνία', 38.03, 23.754),
+                house('28ης Οκτωβρίου', 'Σαλαμίνα', 37.96, 23.419),
+              ],
+          },
+        })), 200);
+      }));
+      final both = await athens.places('28ης Οκτωβρίου 44');
+      expect(both, hasLength(3));
+      expect(both.every((p) => p.address == AddressCheck.ambiguous), isTrue);
+
+      final thessAlias = Api(
+        city: City.thessaloniki,
+        cache: DiskCache(dir: Directory.systemTemp.createTempSync()),
+        client: MockClient((_) async => http.Response.bytes(utf8.encode(jsonEncode({
+          'features': [
+            house('Μανώλη Ανδρόνικου', 'Θεσσαλονίκη', 40.63, 22.94),
+          ],
+        })), 200)),
+      );
+      final manoli = (await thessAlias.places('Μανόλη Ανδρόνικου 44')).single;
+      expect(manoli.address, AddressCheck.matched);
+    });
+
+    test('curated regnal alias uses one descriptor-free retry and keeps the Β sibling out', () async {
+      final requests = <String>[];
+      Map<String, Object> house(String street, String city, double lat, double lon) => {
+        'properties': {'type': 'house', 'street': street, 'housenumber': '1', 'city': city},
+        'geometry': {'coordinates': [lon, lat]},
+      };
+      final api = Api(
+        city: City.thessaloniki,
+        cache: DiskCache(dir: Directory.systemTemp.createTempSync()),
+        client: MockClient((r) async {
+          final q = r.url.queryParameters['q']!;
+          requests.add(q);
+          return http.Response.bytes(utf8.encode(jsonEncode({
+            'features': switch (q) {
+              'Βασιλέως Γεωργίου 1' => [house('Βασιλέως Γεωργίου', 'Θεσσαλονίκη', 40.62349, 22.95389)],
+              'Λεωφόρος Βασιλέως Γεωργίου Α’ 1' => [house("Βασιλέως Γεωργίου Β'", 'Κολχικό', 40.75817, 23.13357)],
+              _ => const <Object>[],
+            },
+          })), 200);
+        }),
+      );
+      const q = 'Λεωφόρος Βασιλέως Γεωργίου Α’ 1';
+      final found = (await api.places(q)).single;
+      expect(requests, [q, 'Βασιλέως Γεωργίου 1']);
+      expect(found.name, 'Βασιλέως Γεωργίου 1');
+      expect(found.address, AddressCheck.matched);
+      expect((found.lat, found.lon), (40.62349, 22.95389));
+    });
+
+    test('Cadastre declaration keeps all valid candidates, starts at the first and stays preview-only', () async {
+      Map<String, Object> declaration({
+        Object? decl = const {
+          'source': 'cadastre',
+          'count': 2,
+          'candidates': [
+            [37.961782, 23.726719],
+            [37.961842, 23.726593],
+          ],
+        },
+        String type = 'street',
+        String name = 'Φωτομάρα',
+        String? street,
+        String? housenumber,
+      }) =>
+          {
+            'properties': {
+              if (name.isNotEmpty) 'name': name,
+              'street': ?street,
+              'housenumber': ?housenumber,
+              'osm_key': 'highway',
+              'type': type,
+              'city': 'Αθήνα',
+              'declaration': decl,
+            },
+            'geometry': {'coordinates': [23.72563, 37.96083]},
+          };
+      Future<List<Place>> withFeatures(List<Map<String, Object>> features) => _api(MockClient((_) async =>
+          http.Response.bytes(utf8.encode(jsonEncode({'features': features})), 200))).places('Φωτομάρα 56, Αθήνα');
+
+      final hit = (await withFeatures([declaration()])).single;
+      expect(hit.name, 'Φωτομάρα');
+      expect(hit.address, AddressCheck.unconfirmed);
+      expect(hit.number, '56');
+      expect(hit.requested, 'Φωτομάρα 56, Αθήνα');
+      expect((hit.lat, hit.lon), (37.961782, 23.726719));
+      expect(hit.candidates, [(37.961782, 23.726719), (37.961842, 23.726593)]);
+      expect(hit.detail, isNot(contains('Κτηματολόγιο')));
+      expect(hit.name, isNot(contains('Κτηματολόγιο')));
+
+      final malformed = (await withFeatures([
+        declaration(decl: const {'source': 'cadastre', 'count': 1, 'candidates': [[37.961782]]}),
+      ])).single;
+      expect((malformed.lat, malformed.lon), (37.96083, 23.72563));
+      expect(malformed.address, AddressCheck.unconfirmed);
+
+      final oneValid = (await withFeatures([
+        declaration(decl: const {
+          'source': 'cadastre',
+          'count': 1,
+          'candidates': [
+            [37.961782, 23.726719],
+            [null, null],
+          ],
+        }),
+      ])).single;
+      expect(oneValid.candidates, [(37.961782, 23.726719)]);
+
+      final house = (await withFeatures([
+        declaration(type: 'house', name: '', street: 'Φωτομάρα', housenumber: '56'),
+      ])).single;
+      expect(house.address, AddressCheck.matched);
+      expect(house.candidates, isNull);
+      expect((house.lat, house.lon), (37.96083, 23.72563));
+
+      final other = (await withFeatures([
+        declaration(decl: const {
+          'source': 'other',
+          'count': 1,
+          'candidates': [
+            [37.961782, 23.726719],
+          ],
+        }),
+      ])).single;
+      expect(other.address, AddressCheck.unconfirmed);
+      expect(other.candidates, isNull);
+      expect((other.lat, other.lon), (37.96083, 23.72563));
+
+      expect(
+        await withFeatures([
+          declaration(decl: const {
+            'source': 'cadastre',
+            'count': 1,
+            'candidates': [
+              [40.64, 22.94],
+            ],
+          }),
+        ]),
+        isEmpty,
+      );
     });
 
     test('a failed request is not kept', () async {
@@ -432,7 +714,8 @@ void main() {
   });
 
   group('mergePlaces', () {
-    Place p(String n, double lat, double lon, [String d = '']) => (name: n, detail: d, lat: lat, lon: lon);
+    Place p(String n, double lat, double lon, [String d = '']) =>
+        (name: n, detail: d, lat: lat, lon: lon, address: null, number: null, requested: null, candidates: null);
 
     test('local first, then the remote places that are new', () {
       final out = mergePlaces(
@@ -520,7 +803,7 @@ void main() {
       await t.pump(const Duration(milliseconds: 150));
       await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
       await t.pump();
-      expect(find.textContaining('Έλεγξε το σημείο'), findsOneWidget);
+      expect(find.textContaining('Δεν επιβεβαιώθηκε ο αριθμός 11'), findsOneWidget);
       expect(find.byIcon(Icons.directions), findsNothing);
     });
 
@@ -723,7 +1006,7 @@ void main() {
       expect(find.text('Αθήνα · Δεν βρέθηκε μέρος με αυτό το όνομα.'), findsOneWidget);
     });
 
-    testWidgets('the planner picker asks before using an uncertain street number', (t) async {
+    testWidgets('the planner picker refuses an uncertain street number and sends the user to search', (t) async {
       final api = _api(
         MockClient((r) async {
           if (r.url.host == 'geocode.haroldpoi.dev') {
@@ -772,23 +1055,189 @@ void main() {
       await t.pump(const Duration(milliseconds: 150));
       await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
       await t.pump();
-      expect(find.textContaining('Έλεγξε το σημείο'), findsOneWidget);
+      expect(find.textContaining('Δεν επιβεβαιώθηκε ο αριθμός 11'), findsOneWidget);
       final row = find.ancestor(of: find.byIcon(Icons.place_outlined), matching: find.byType(ListTile));
       await t.tap(row);
       await t.pump();
-      expect(find.byType(AlertDialog), findsOneWidget);
-      expect(find.textContaining('Έλεγξε το σημείο'), findsWidgets);
-      await t.tap(find.text('Άκυρο'));
-      await t.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('Δεν επιβεβαιώθηκε ο αριθμός 11. Άνοιξε την αναζήτηση και επίλεξε σημείο στον χάρτη.'), findsOneWidget);
       expect(find.byType(TextField), findsOneWidget);
       expect(picked, isNull);
-      await t.tap(row);
+      await t.enterText(find.byType(TextField), '');
       await t.pump();
-      await t.tap(find.text('Εντάξει'));
+      expect(find.byKey(const ValueKey('plannerPickerError')), findsNothing);
+    });
+
+    testWidgets('an unconfirmed numbered result opens as a draft and is not saved to recents', (t) async {
+      final api = _api(
+        MockClient((r) async {
+          if (r.url.host == 'geocode.haroldpoi.dev') {
+            return r.url.queryParameters['layer'] == 'address'
+                ? _tachyon([])
+                : _tachyon([('Πανεπιστημίου', 37.98367, 23.72989)]);
+          }
+          return http.Response('{"lines": []}', 200);
+        }),
+      );
+      await pumpSearch(t, api);
+      await t.enterText(find.byType(TextField), 'Πανεπιστημίου 30');
+      await t.pump(const Duration(milliseconds: 150));
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await t.pump();
+      expect(find.textContaining('Δεν επιβεβαιώθηκε ο αριθμός 30'), findsOneWidget);
+      expect(find.byIcon(Icons.directions), findsNothing);
+      await t.tap(find.ancestor(of: find.byIcon(Icons.place_outlined), matching: find.byType(ListTile)));
+      await t.pump();
+      final sel = mapSel.value as PlaceSel;
+      expect(sel.name, 'Πανεπιστημίου');
+      expect(sel.needsPin, isTrue);
+      expect(sel.address, AddressCheck.unconfirmed);
+      expect(sel.number, '30');
+      expect(sel.requested, 'Πανεπιστημίου 30');
+      expect(sel.at, (37.98367, 23.72989));
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('search.recent.athens'), isNull);
+    });
+
+    testWidgets('a matched address keeps its direct route action and has no warning', (t) async {
+      final api = _api(
+        MockClient((r) async {
+          if (r.url.host == 'geocode.haroldpoi.dev') {
+            return http.Response.bytes(utf8.encode(jsonEncode({
+              'features': [
+                {
+                  'properties': {'type': 'house', 'street': 'Σκουφά', 'housenumber': '10', 'locality': 'Κολωνάκι'},
+                  'geometry': {'coordinates': [23.74035, 37.97787]},
+                },
+              ],
+            })), 200);
+          }
+          return http.Response('{"lines": []}', 200);
+        }),
+      );
+      await pumpSearch(t, api);
+      await t.enterText(find.byType(TextField), 'Σκουφα 10');
+      await t.pump(const Duration(milliseconds: 150));
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await t.pump();
+      expect(find.textContaining('Δεν επιβεβαιώθηκε'), findsNothing);
+      expect(find.textContaining('Έλεγξε το σημείο'), findsNothing);
+      expect(find.byIcon(Icons.directions), findsOneWidget);
+    });
+
+    testWidgets('the planner picker refuses an ambiguous address and names it', (t) async {
+      final api = _api(
+        MockClient((r) async {
+          if (r.url.host == 'geocode.haroldpoi.dev') {
+            return http.Response.bytes(utf8.encode(jsonEncode({
+              'features': [
+                for (final lon in [23.74, 23.746])
+                  {
+                    'properties': {'type': 'house', 'street': 'Ριζάρη', 'housenumber': '2', 'city': 'Αθήνα'},
+                    'geometry': {'coordinates': [lon, 37.98]},
+                  },
+              ],
+            })), 200);
+          }
+          throw const SocketException('offline');
+        }),
+      );
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      await t.runAsync(loadPlacesIndex);
+      String? picked;
+      await t.pumpWidget(
+        Deps(
+          store: AppStore(prefs),
+          live: LiveHub(api),
+          api: api,
+          child: MaterialApp(
+            theme: buildTheme(Brightness.light),
+            home: Scaffold(
+              body: Builder(
+                builder: (c) => TextButton(
+                  onPressed: () async => picked = (await askPlace(c, 'Δουλειά'))?.label,
+                  child: const Text('ask'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.tap(find.text('ask'));
+      for (var i = 0; i < 50 && find.byType(TextField).evaluate().isEmpty; i++) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await t.pump(const Duration(milliseconds: 50));
+      }
       await t.pumpAndSettle();
+      await t.enterText(find.byType(TextField), 'Ριζάρη 2');
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 150));
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await t.pump();
+      expect(find.textContaining('Έλεγξε το σημείο'), findsWidgets);
+      await t.tap(find.ancestor(of: find.byIcon(Icons.place_outlined), matching: find.byType(ListTile)).first);
+      await t.pump();
       expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('Έλεγξε το σημείο. Άνοιξε την αναζήτηση και επίλεξε σημείο στον χάρτη.'), findsOneWidget);
+      expect(picked, isNull);
+    });
+
+    testWidgets('the planner picker accepts a matched address as an endpoint', (t) async {
+      final api = _api(
+        MockClient((r) async {
+          if (r.url.host == 'geocode.haroldpoi.dev') {
+            return http.Response.bytes(utf8.encode(jsonEncode({
+              'features': [
+                {
+                  'properties': {'type': 'house', 'street': 'Δοκιμής', 'housenumber': '13', 'city': 'Αθήνα'},
+                  'geometry': {'coordinates': [23.74, 37.98]},
+                },
+              ],
+            })), 200);
+          }
+          throw const SocketException('offline');
+        }),
+      );
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      await t.runAsync(loadPlacesIndex);
+      String? picked;
+      await t.pumpWidget(
+        Deps(
+          store: AppStore(prefs),
+          live: LiveHub(api),
+          api: api,
+          child: MaterialApp(
+            theme: buildTheme(Brightness.light),
+            home: Scaffold(
+              body: Builder(
+                builder: (c) => TextButton(
+                  onPressed: () async => picked = (await askPlace(c, 'Δουλειά'))?.label,
+                  child: const Text('ask'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.tap(find.text('ask'));
+      for (var i = 0; i < 50 && find.byType(TextField).evaluate().isEmpty; i++) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await t.pump(const Duration(milliseconds: 50));
+      }
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextField), 'Δοκιμής 13');
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 150));
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await t.pump();
+      expect(find.textContaining('Δεν επιβεβαιώθηκε'), findsNothing);
+      expect(find.textContaining('Έλεγξε το σημείο'), findsNothing);
+      await t.tap(find.ancestor(of: find.byIcon(Icons.place_outlined), matching: find.byType(ListTile)));
+      await t.pumpAndSettle();
       expect(picked, 'Δοκιμής 13');
+      expect(find.byType(TextField), findsNothing);
     });
 
     testWidgets('the complete arrow puts the name in the field and searches it', (t) async {

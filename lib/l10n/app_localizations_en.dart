@@ -257,6 +257,34 @@ class AppLocalizationsEn extends AppLocalizations {
   String get addressCheck => 'Check the pin: this address is uncertain.';
 
   @override
+  String get addressAmbiguous => 'Check the location';
+
+  @override
+  String addressNumberUnconfirmed(String number) {
+    return 'House number $number was not confirmed';
+  }
+
+  @override
+  String get addressNumberUnknown => 'House number was not confirmed';
+
+  @override
+  String get addressPickPin => 'Choose a point on the map';
+
+  @override
+  String get addressPinHint => 'Choose the exact point on the map.';
+
+  @override
+  String get addressConfirmPin => 'Confirm point';
+
+  @override
+  String get addressSelectedPoint => 'Selected point';
+
+  @override
+  String addressPlannerChoose(String reason) {
+    return '$reason. Open search and choose a point on the map.';
+  }
+
+  @override
   String get shareNoPlace => 'Couldn\'t find the place you shared.';
 
   @override
@@ -1995,7 +2023,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get menuDataSources =>
-      'Data sources: OASA (GTFS, CC BY-NC licence, and public telematics data) · OASTH (public data, data.gov.gr) · STASY (GTFS) · Hellenic Train (railway.gov.gr). Map: OpenFreeMap, © OpenStreetMap contributors. Address search: Tachyon, © OpenStreetMap contributors.';
+      'Data sources: OASA (GTFS, CC BY-NC licence, and public telematics data) · OASTH (public data, data.gov.gr) · STASY (GTFS) · Hellenic Train (railway.gov.gr). Map: OpenFreeMap, © OpenStreetMap contributors. Address search: Tachyon, © OpenStreetMap contributors. Address declarations: Hellenic Cadastre, CC BY 4.0, via OpenAddresses.';
 
   @override
   String get aboutFeedbackTitle => 'Feedback or a problem?';
