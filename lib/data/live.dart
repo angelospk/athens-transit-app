@@ -160,10 +160,23 @@ class LiveHub extends ChangeNotifier {
       delayMs = max(wait, 5000);
       if (delayMs > 300000) delayMs = 300000;
     } catch (e) {
-      final warm = e is ApiError && e.warmingUp;
-      if (!warm) offline.add(line);
-      final b = _backoff[line] = min((_backoff[line] ?? 5000) * 2, 120000);
-      delayMs = max(b, 10000);
+      if (e is ApiError && e.status == 404) {
+        // Unknown line: no retry can succeed. Stop polling it.
+        _timers.remove(line)?.cancel();
+        _backoff.remove(line);
+        _due.remove(line);
+        offline.remove(line);
+        notifyListeners();
+        return;
+      }
+      if (e is ApiError && e.warmingUp) {
+        // The backend is warming up: keep the line online and retry at a fixed short delay.
+        delayMs = 10000 + _rng.nextInt(2000);
+      } else {
+        offline.add(line);
+        final b = _backoff[line] = min((_backoff[line] ?? 5000) * 2, 120000);
+        delayMs = max(b, 10000);
+      }
     } finally {
       _inFlight.remove(line);
     }

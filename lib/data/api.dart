@@ -119,11 +119,12 @@ List<Place> mergePlaces(List<Place> local, List<Place> remote, {int max = 6}) {
 }
 
 class ApiError implements Exception {
-  ApiError(this.status, this.url);
+  ApiError(this.status, this.url, {this.errorCode});
   final int status;
   final String url;
+  final String? errorCode;
   bool get rateLimited => status == 429;
-  bool get warmingUp => status == 503;
+  bool get warmingUp => status == 503 && errorCode == 'warming_up';
   @override
   String toString() => 'HTTP $status $url';
 }
@@ -187,7 +188,14 @@ class Api {
       rethrow;
     }
     net.value = true;
-    if (r.statusCode != 200) throw ApiError(r.statusCode, url);
+    if (r.statusCode != 200) {
+      String? errorCode;
+      try {
+        final body = jsonDecode(utf8.decode(r.bodyBytes));
+        if (body is Map && body['error'] is String) errorCode = body['error'] as String;
+      } catch (_) {/* not JSON */}
+      throw ApiError(r.statusCode, url, errorCode: errorCode);
+    }
     final bytes = r.bodyBytes;
     if (bytes.length > bigJsonBytes) return _decodeBytesOff(bytes);
     return jsonDecode(utf8.decode(bytes));
