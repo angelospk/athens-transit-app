@@ -14,7 +14,9 @@ void main() {
     final net = athens();
     await startApp(t, net, () async {
       await openLine(t, '040');
-      await t.tap(find.text('Πειραιάς - Σύνταγμα').first);
+      final result = find.text('Πειραιάς - Σύνταγμα').hitTestable();
+      await waitFor(t, result);
+      await t.tap(result.first);
       final bus = await busRow(t, '44548');
       final bar = find.textContaining('Χωρίς σύνδεση · δεδομένα ');
       expect(bar, findsNothing);

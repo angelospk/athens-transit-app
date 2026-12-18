@@ -235,7 +235,7 @@ void main() {
         expect(t.widget<ArrivalRow>(farArrival).first.vehicleId, 'out-bus');
         expect(
           find.descendant(of: far, matching: find.text('Κωδ. 060305')),
-          findsOneWidget,
+          findsNothing,
         );
         final heading = find.descendant(
           of: far,
@@ -253,6 +253,10 @@ void main() {
           find.descendant(of: panel, matching: find.text('εκτίμηση')),
         );
         expect(t.widget<ArrivalRow>(panelArrivals).first.vehicleId, 'out-bus');
+        await waitFor(
+          t,
+          find.descendant(of: panel, matching: find.text('Κωδ. 060305')),
+        );
         final line = find.descendant(
           of: panel,
           matching: find.widgetWithText(LineButton, '911'),
