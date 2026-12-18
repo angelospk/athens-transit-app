@@ -3693,6 +3693,7 @@
       }
     }
   },
+  "tripReplan": "Βρες νέα διαδρομή",
   "tripMissed": "Το έχασες · περίμενε το επόμενο {line}",
   "@tripMissed": {
     "description": "Trip focus card: the planned bus has gone, the user is still at the stop.",

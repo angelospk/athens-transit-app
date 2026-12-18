@@ -15,12 +15,8 @@ import 'dart:convert';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../core/athens_time.dart';
-import '../core/board.dart';
-import '../core/eta.dart';
 import '../core/geo.dart';
 import '../core/metro_exits.dart';
-import '../core/models.dart';
 import '../core/names.dart';
 import '../core/plan.dart';
 import '../core/rail_live.dart' show missedLink, railTrainOf;
@@ -32,6 +28,8 @@ import '../ui/route_screen.dart' show stepExit, tripLine;
 import '../ui/trip_focus.dart';
 import '../ui/plan_rows.dart' show planClock;
 import 'trip_lock.dart';
+
+export '../core/trip_bus.dart' show athensWallS, stepBusEta, stepStops, stepStopsLeft, stillOnBus;
 
 const tripKey = 'trip_bg_v1';
 const tripPayloadPrefix = 'trip:'; // a tap on the trip's card opens the app with 'trip:<id>'
@@ -72,6 +70,7 @@ class SavedTrip {
         run: t.run,
         draw: t.draw,
         live: t.live,
+        bus: t.bus,
         evening: t.evening,
         alightMuted: t.alightMuted,
         alertsChangedAt: t.alertsChangedAt,
@@ -113,6 +112,7 @@ class SavedTrip {
           restored: true,
         )
         ..revision = revision
+        ..bus = bus
     ..run = run
     ..liveAt = liveAt
     ..alightMuted = alightMuted
@@ -288,12 +288,13 @@ Future<SavedTrip?> editSavedTrip(SavedTrip? Function(SavedTrip?) edit) =>
 Future<SavedTrip?> readSavedTrip() => editSavedTrip((saved) => saved);
 
 /// A result computed outside the lock only applies to the trip and revision it observed.
+/// Passing [base] as [next] validates the snapshot without writing a new revision.
 Future<bool> commitTripTick(SavedTrip base, SavedTrip? next) async {
   var accepted = false;
   await editSavedTrip((saved) {
     if (saved?.id != base.id || saved?.revision != base.revision) return saved;
     accepted = true;
-    return next;
+    return identical(next, base) ? saved : next;
   });
   return accepted;
 }
@@ -315,6 +316,7 @@ bool _sameRun(TripRun a, TripRun b) =>
     a.leg == b.leg &&
     a.phase == b.phase &&
     a.missed == b.missed &&
+    a.reachedAlight == b.reachedAlight &&
     a.walkStartedAt == b.walkStartedAt &&
     a.boarding == b.boarding &&
     a.fired.length == b.fired.length &&
@@ -360,9 +362,9 @@ TripCardText _tripCardText(AppLocalizations l, SavedTrip trip, TripRun run, Trip
       return (title: l.tripTrainCancelled(railTrainOf(s.run) ?? tripLine(l, code, s)), text: s.from.isEmpty ? '' : titleCase(s.from), chip: null);
     case TripWait(line: final code, :final etaS):
       final line = tripLine(l, code, s);
-      final m = l.countdown(etaS);
+      final m = etaS == null ? null : l.countdown(etaS);
       final toward = s.toward == null ? null : l.tripCardToward(titleCase(headsignTo(s.toward!).to));
-      return (title: _fit(m, l.tripWaitFor(line)), text: join([toward, s.from.isEmpty ? null : titleCase(s.from)]), chip: m);
+      return (title: m == null ? l.tripWaitFor(line) : _fit(m, l.tripWaitFor(line)), text: join([toward, s.from.isEmpty ? null : titleCase(s.from)]), chip: m);
     case TripMissed(line: final code, :final nextS):
       final line = tripLine(l, code, s);
       return (
@@ -414,51 +416,6 @@ TripCardText _tripCardText(AppLocalizations l, SavedTrip trip, TripRun run, Trip
     TripMoment.arrived => l.tripArrived,
   };
   return (title: title, body: now.title == title ? now.text : now.title);
-}
-
-/// The step's boarding and alighting stop ids on its variant; null without them (a planner step not matched to
-/// a variant, a train).
-({String board, String? alight})? stepStops(RouteStep s, LineStatic? st) {
-  final v = s.variant == null ? null : st?.variants[s.variant];
-  final i = s.i, j = s.j;
-  if (v == null || i == null || i < 0 || i >= v.stops.length) return null;
-  return (board: v.stops[i], alight: j != null && j >= 0 && j < v.stops.length ? v.stops[j] : null);
-}
-
-/// Seconds since the Athens midnight of [nowS].
-int athensWallS(int nowS) {
-  final w = athensWall(DateTime.fromMillisecondsSinceEpoch(nowS * 1000, isUtc: true));
-  return w.hour * 3600 + w.minute * 60 + w.second;
-}
-
-/// The next bus of the ride step [s] at its stop, in seconds: the live one first ([live]), else the stored
-/// timetable ([schedule], offline); null when neither knows. A missed bus asks for the one after it: the live
-/// buses still before the stop, the timetable's runs not yet there.
-int? stepBusEta(RouteStep s, {required int nowS, LineStatic? st, LineLive? live, Map<String, dynamic>? schedule}) {
-  final at = stepStops(s, st);
-  if (at == null) return null;
-  if (live != null) {
-    final a = arrivalsAt(at.board, {s.line!: st!}, {s.line!: live}, nowS).where((a) => a.variant == s.variant && a.etaS >= 0).firstOrNull;
-    if (a != null) return a.etaS;
-  }
-  if (schedule == null || schedule['expired'] == true) return null;
-  final deps = departuresFor(schedule, st!.variants[s.variant]!);
-  if (deps == null) return null;
-  final etas = plannedEtas(deps, st, s.variant!, s.i!, athensWallS(nowS), horizonS: 3 * 3600)..sort();
-  return etas.where((e) => e >= 0).firstOrNull;
-}
-
-/// The stops left to the get-off stop on the bus [vehicleId] rides; null when it is not known.
-int? stepStopsLeft(RouteStep s, String vehicleId, {required int nowS, LineStatic? st, LineLive? live}) {
-  final at = stepStops(s, st);
-  if (at?.alight == null || live == null) return null;
-  return arrivalsAt(at!.alight!, {s.line!: st!}, {s.line!: live}, nowS).where((a) => a.vehicleId == vehicleId).firstOrNull?.stopsLeft;
-}
-
-/// The bus [id] is still with the phone: its moved-on place within reach of [me].
-bool stillOnBus(String id, Pt me, LineLive? live, int nowS) {
-  final v = live?.vehicles.where((v) => v.id == id).firstOrNull;
-  return v != null && distM(predictAt(v, nowS), me) <= 150;
 }
 
 /// The platform side of the background trip, swapped in tests.
@@ -582,6 +539,7 @@ class TripBg {
     if (saved.revision < trip.revision) return;
     trip.revision = saved.revision;
     trip.run = saved.run;
+    trip.bus = saved.bus;
     if (trip.liveAt != saved.liveAt) trip.retime(saved.steps, saved.liveAt);
     if (saved.alertsChangedAt >= trip.alertsChangedAt) {
       trip.alightMuted = saved.alightMuted;
@@ -599,6 +557,7 @@ class TripBg {
     TripRun? run,
     List<RouteStep>? steps,
     int? liveAt,
+    String? bus,
     bool manual = false,
     TripRun? expectedStage,
   }) async {
@@ -631,6 +590,7 @@ class TripBg {
       if (!manual) fired = nextRun.fired.difference(current.run.fired);
       return current.copyWith(
         run: nextRun,
+        bus: currentObservation && runChanged && nextRun.phase == TripPhase.ride ? bus : null,
         steps: timingChanged ? steps : null,
         liveAt: timingChanged ? liveAt : null,
         alightMuted: muteChanged ? mute : null,

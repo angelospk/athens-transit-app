@@ -3424,6 +3424,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get tripReplan => 'Find a new route';
+
+  @override
   String tripMissed(String line) {
     return 'Missed it · wait for the next $line';
   }

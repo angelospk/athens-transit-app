@@ -1,5 +1,6 @@
 // Same-name physical platforms keep their own lines and favourite state.
 import 'package:athens_transit/data/store.dart';
+import 'package:athens_transit/ui/map_draggable_sheet.dart';
 import 'package:athens_transit/ui/map_screen.dart';
 import 'package:athens_transit/ui/map_sel.dart';
 import 'package:athens_transit/ui/search.dart';
@@ -45,14 +46,13 @@ void main() {
         }),
       );
     await startApp(t, net, () async {
-      await waitFor(t, find.byType(HomeBar));
-      final d = Deps.of(t.element(find.byType(MapScreen)));
       // The stop index reaches SearchField after MapLibre finishes setting up.
       final indexedSearch = find.byWidgetPredicate(
         (w) => w is SearchField && w.ix?.v == indexVersion,
         description: 'SearchField with the Ippokratous stop index',
       );
       await waitFor(t, indexedSearch, timeout: const Duration(seconds: 60));
+      final d = Deps.of(t.element(find.byType(MapScreen)));
       final search = find.descendant(
         of: indexedSearch,
         matching: find.byType(TextField),
@@ -127,27 +127,51 @@ void main() {
       );
 
       mapSel.value = null;
-      final favourites = find.byKey(const ValueKey('homeTab|Αγαπημένα'));
-      await waitFor(t, favourites.hitTestable());
+      final grip = find.byKey(const ValueKey('sheetGrip'));
+      await waitGone(t, grip);
+      final favourites = find
+          .byKey(const ValueKey('homeTab|Αγαπημένα'))
+          .hitTestable();
+      await waitFor(t, favourites);
       await t.tap(favourites);
+
+      await waitFor(
+        t,
+        find.byKey(const ValueKey('homeCollapseBtn')).hitTestable(),
+      );
+      final sheet = t.state<MapDraggableSheetState>(
+        find.byType(MapDraggableSheet),
+      );
+      await waitUntil(
+        t,
+        () => sheet.size == sheet.widget.restExtent,
+        'the favourites sheet to finish opening',
+      );
+      // At full height, upward drags scroll the list instead of resizing it.
+      sheet.moveTo(
+        sheet.widget.maxExtent,
+        duration: Duration.zero,
+        curve: Curves.linear,
+      );
       final list = find.descendant(
         of: find.byKey(const ValueKey('sheet')),
-        matching: find.byType(Scrollable),
+        matching: find.byWidgetPredicate(
+          (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+          description: 'vertical favourites scrollable',
+        ),
       );
-      await waitFor(t, list.hitTestable());
+      await waitFor(t, list);
+      final position = t.state<ScrollableState>(list).position;
       for (final fav in overlap) {
+        // Check each card from the top without depending on its sort order.
+        position.jumpTo(position.minScrollExtent);
+        await t.pump();
         final card = find.descendant(
           of: list,
           matching: find.byKey(ValueKey('fav|${fav.key}')),
         );
-        final visible = card.hitTestable();
-        await t.scrollUntilVisible(
-          visible,
-          120,
-          scrollable: list,
-          continuous: true,
-        );
-        await waitFor(t, visible);
+        await t.scrollUntilVisible(card, 120, scrollable: list);
+        await waitFor(t, card.hitTestable());
         expect(card, findsOneWidget);
       }
       expect(t.takeException(), isNull);

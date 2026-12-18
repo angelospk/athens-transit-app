@@ -219,6 +219,10 @@ void main() {
   test('standing at the stop after the bus has gone: missed, then the next bus still counts', () {
     tick(290, me: north(400));
     tick(700, me: north(405), busEta: 720);
+    expect(r.missed, isFalse);
+    final passed = tripStep(trip, r, TripTick(now: 710, me: north(405), busPassed: true));
+    r = passed.run;
+    heard.addAll(passed.moments);
     expect(r.missed, isTrue);
     expect(heard, contains(TripMoment.missed));
     expect(tripCard(trip, r, TripTick(now: 700, busEtaS: 720)), isA<TripMissed>().having((c) => c.nextS, 'next', 720));

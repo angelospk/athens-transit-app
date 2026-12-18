@@ -290,10 +290,10 @@ void stopTripFocus() {
 typedef PlanEnd = ({String label, List<Pt> pts});
 final planRequest = ValueNotifier<({PlanEnd? from, PlanEnd? to})?>(null);
 
-void showPlanner({PlanEnd? from, PlanEnd? to}) {
-  if (activeTrip.value != null) stopTripFocus(); // a new trip to plan: the followed one leaves the map
+void showPlanner({PlanEnd? from, PlanEnd? to, bool keepTrip = false}) {
+  if (!keepTrip && activeTrip.value != null) stopTripFocus(); // a new trip to plan: the followed one leaves the map
   planRequest.value = (from: from, to: to);
-  _toMap();
+  _toMap(keepTrip: keepTrip);
   openPage(l10n.plannerTitle, const PlannerScreen());
 }
 

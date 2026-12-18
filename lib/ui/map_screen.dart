@@ -1665,6 +1665,8 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                 },
                 child: MapLibreMap(
               styleString: style,
+              // Features use style layers. The unused managers can race map disposal on a city switch.
+              annotationOrder: const [],
               initialCameraPosition: CameraPosition(target: LatLng(start.$1, start.$2), zoom: 14),
               myLocationEnabled: _me != null || _away != null,
               myLocationTrackingMode: _compass && _me != null ? MyLocationTrackingMode.trackingCompass : MyLocationTrackingMode.none,
@@ -1894,6 +1896,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                     onFocusPoint: _focusTripPoint,
                     onFitTrip: () => _fitTripFocus(trip),
                     onStop: stopTripFocus,
+                    mapVehicles: (line) => _vehicles(Deps.of(context).store).where((v) => v.line == line),
                   ),
                 ),
               ),

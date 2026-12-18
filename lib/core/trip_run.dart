@@ -33,8 +33,6 @@ bool tripMomentAudible(TripMoment m, String key, TripRun run, {required bool ali
 
 const _atStopM = 50.0; // at the end of a walk
 const _offM = 60.0; // at the stop to get off at
-const _nearStopM = 150.0; // still at the stop the bus left from
-const _missGraceS = 240; // a bus this late past its time, with you still at the stop, is gone
 const _railModes = {'metro', 'tram', 'suburban', 'rail'};
 
 /// Where the trip is. JSON for the background service.
@@ -44,6 +42,7 @@ class TripRun {
     required this.phase,
     this.fired = const {},
     this.missed = false,
+    this.reachedAlight = false,
     this.walkStartedAt,
     this.boarding,
   });
@@ -52,27 +51,36 @@ class TripRun {
   factory TripRun.start(Itinerary it) =>
       TripRun(leg: 0, phase: it.legs.isEmpty ? TripPhase.arrived : (it.legs.first.kind == 'ride' ? TripPhase.wait : TripPhase.walk));
 
-  factory TripRun.fromJson(Map<String, dynamic> j) => TripRun(
-        leg: (j['leg'] as num).toInt(),
-        phase: TripPhase.values.byName(j['phase'] as String),
-        fired: {...(j['fired'] as List? ?? const []).cast<String>()},
-        missed: j['missed'] == true,
-        walkStartedAt: (j['walkStartedAt'] as num?)?.toInt(),
-        boarding: switch (j['boardedFrom']) {
-          'walk' => (
-            phase: TripPhase.walk,
-            missed: false,
-            walkStartedAt: (j['boardedWalkStartedAt'] as num?)?.toInt(),
-          ),
-          'wait' => (phase: TripPhase.wait, missed: j['boardedAfterMiss'] == true, walkStartedAt: null),
-          _ => null,
-        },
-      );
+  factory TripRun.fromJson(Map<String, dynamic> j) {
+    final leg = (j['leg'] as num).toInt();
+    final phase = TripPhase.values.byName(j['phase'] as String);
+    final fired = {...(j['fired'] as List? ?? const []).cast<String>()};
+    return TripRun(
+      leg: leg,
+      phase: phase,
+      fired: fired,
+      missed: j['missed'] == true,
+      // The GPS-confirmed warning is the evidence available in older saves.
+      reachedAlight: phase == TripPhase.ride &&
+          (j['reachedAlight'] as bool? ?? fired.contains('$leg:${TripMoment.getOffNow.name}')),
+      walkStartedAt: (j['walkStartedAt'] as num?)?.toInt(),
+      boarding: switch (j['boardedFrom']) {
+        'walk' => (
+          phase: TripPhase.walk,
+          missed: false,
+          walkStartedAt: (j['boardedWalkStartedAt'] as num?)?.toInt(),
+        ),
+        'wait' => (phase: TripPhase.wait, missed: j['boardedAfterMiss'] == true, walkStartedAt: null),
+        _ => null,
+      },
+    );
+  }
 
   final int leg;
   final TripPhase phase;
   final Set<String> fired; // '<leg>:<moment>': each moment once per leg
   final bool missed; // waiting, and the planned bus has gone
+  final bool reachedAlight; // a fix reached this ride's alighting stop
   final int? walkStartedAt; // actual start, when progress differs from the itinerary
 
   // The stage a manual boarding can return to. A new stage clears the correction.
@@ -96,13 +104,21 @@ class TripRun {
 
   Map<String, dynamic> toJson() => {
     'leg': leg, 'phase': phase.name, 'fired': [...fired], 'missed': missed,
+    if (phase == TripPhase.ride) 'reachedAlight': reachedAlight,
     'walkStartedAt': ?walkStartedAt,
     if (boarding case final prior?) 'boardedFrom': prior.phase.name,
     'boardedWalkStartedAt': ?boarding?.walkStartedAt,
     if (boarding?.missed == true) 'boardedAfterMiss': true,
   };
 
-  TripRun copyWith({int? leg, TripPhase? phase, Set<String>? fired, bool? missed, int? walkStartedAt}) {
+  TripRun copyWith({
+    int? leg,
+    TripPhase? phase,
+    Set<String>? fired,
+    bool? missed,
+    bool? reachedAlight,
+    int? walkStartedAt,
+  }) {
     final nextLeg = leg ?? this.leg, nextPhase = phase ?? this.phase;
     final same = nextLeg == this.leg && nextPhase == this.phase;
     return TripRun(
@@ -110,6 +126,7 @@ class TripRun {
       phase: nextPhase,
       fired: fired ?? this.fired,
       missed: missed ?? this.missed,
+      reachedAlight: reachedAlight ?? (same && this.reachedAlight),
       walkStartedAt: walkStartedAt ?? (same ? this.walkStartedAt : null),
       boarding: same ? boarding : null,
     );
@@ -120,11 +137,13 @@ class TripRun {
 /// [busEtaS]: the next bus of this stage at its boarding stop (live, or the timetable offline).
 /// [stopsLeft]: on the ride, the stops to the one to get off at.
 class TripTick {
-  const TripTick({required this.now, this.me, this.onLine = false, this.busEtaS, this.stopsLeft, this.cancelled = const {}});
+  const TripTick({required this.now, this.me, this.onLine = false, this.busEtaS, this.stopsLeft, this.busPassed = false, this.holdBusWait = false, this.cancelled = const {}});
   final int now;
   final Set<int> cancelled; // the legs whose train the live board cancelled: their wait holds, the card says so
   final Pt? me;
   final bool onLine;
+  final bool busPassed; // a fresh observation confirms passage while the rider was still there
+  final bool holdBusWait; // live or recent rider evidence takes precedence over the clock fallback
   final int? busEtaS, stopsLeft;
 }
 
@@ -176,13 +195,18 @@ int tripArrivalAt(Itinerary it, TripRun run, int now) {
           run = next.copyWith(fired: run.fired);
         }
       case TripPhase.wait:
-        final soon = t.busEtaS ?? leg.departAt - t.now;
+        final sameWait = r.phase == TripPhase.wait && r.leg == run.leg;
+        final soon = (sameWait ? t.busEtaS : null) ?? leg.departAt - t.now;
         final gone = t.cancelled.contains(run.leg); // checked per leg: a tick may walk into this wait
         if (!gone && soon >= 0 && soon <= 120) fire(TripMoment.busComing);
-        final boarded = t.onLine || (!gone && ((_rail(leg) && t.now >= leg.departAt) || (t.me == null && t.now >= leg.departAt + 60)));
+        // Give the caller a tick at this bus wait to read its boarding evidence.
+        final boarded = (sameWait && t.onLine) ||
+            (!gone && ((_rail(leg) && t.now >= leg.departAt) ||
+                (sameWait && !run.missed && t.me == null && !t.holdBusWait &&
+                    t.now >= leg.departAt + 60)));
         if (boarded) {
           run = run.copyWith(phase: TripPhase.ride, missed: false);
-        } else if (!_rail(leg) && t.me != null && t.now > leg.departAt + _missGraceS && distM(t.me!, leg.fromAt) <= _nearStopM) {
+        } else if (sameWait && !_rail(leg) && t.me != null && t.busPassed) {
           if (!run.missed) run = run.copyWith(missed: true);
           fire(TripMoment.missed);
         }
@@ -191,17 +215,23 @@ int tripArrivalAt(Itinerary it, TripRun run, int now) {
         // stopsLeft includes the target (1 = next stop); only the phone fix confirms arrival.
         if (atStop) {
           // A delayed tick may first see the vehicle at the stop. Consume the earlier warning too.
-          run = run.copyWith(fired: {...run.fired, '${run.leg}:${TripMoment.getOffNext.name}'});
+          if (!run.reachedAlight) {
+            run = run.copyWith(
+              reachedAlight: true,
+              fired: {...run.fired, '${run.leg}:${TripMoment.getOffNext.name}'},
+            );
+          }
           fire(TripMoment.getOffNow);
         } else if (t.stopsLeft == 1) {
           fire(TripMoment.getOffNext);
         } else if (t.stopsLeft == null && leg.arriveAt > t.now && leg.arriveAt - t.now <= 90) {
           fire(TripMoment.approachingOff);
         }
-        final off = (atStop && !t.onLine) ||
+        final offByFix = run.reachedAlight && t.me != null && !t.onLine;
+        final off = offByFix ||
             ((_rail(leg) || t.me == null) && t.now >= leg.arriveAt + (_rail(leg) ? 0 : 60));
         if (off) {
-          final next = _next(it, run, fire, walkStart: atStop ? t.now : null);
+          final next = _next(it, run, fire, walkStart: atStop || offByFix ? t.now : null);
           run = next.copyWith(fired: run.fired);
         }
       case TripPhase.arrived:
@@ -272,7 +302,7 @@ class TripWalk extends TripCard {
 class TripWait extends TripCard {
   const TripWait({required this.line, required this.etaS, this.cancelled = false});
   final String line;
-  final int etaS;
+  final int? etaS;
   final bool cancelled; // «Το τρένο 1520 ακυρώθηκε»
 }
 
@@ -316,7 +346,8 @@ TripCard tripCard(Itinerary it, TripRun r, TripTick t) {
       );
     case TripPhase.wait:
       if (r.missed) return TripMissed(line: line, nextS: t.busEtaS);
-      return TripWait(line: line, etaS: t.busEtaS ?? left(leg.departAt), cancelled: t.cancelled.contains(r.leg));
+      final plannedEta = _rail(leg) || t.now <= leg.departAt ? left(leg.departAt) : null;
+      return TripWait(line: line, etaS: t.busEtaS ?? plannedEta, cancelled: t.cancelled.contains(r.leg));
     case TripPhase.ride:
       return TripRide(line: line, alight: leg.toStop, etaS: left(leg.arriveAt));
     case TripPhase.arrived:

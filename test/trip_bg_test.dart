@@ -390,8 +390,8 @@ void main() {
       expect(stepBusEta(step, nowS: _tenS), isNull); // no stops saved: the plan's times lead
     });
 
-    test('a missed bus offline: «Το έχασες · επόμενο 040 σε N′» from the timetable', () {
-      // The 040 was due at the stop at 09:56; at 10:00 the phone still stands there.
+    test('a confirmed miss uses the saved timetable: «Το έχασες · επόμενο 040 σε N′» from the timetable', () {
+      // The rider is still at the stop as the 040 passes, then the network drops.
       final dep = _tenS - 240 - 1;
       final it = Itinerary(
         departAt: dep - 300,
@@ -411,7 +411,7 @@ void main() {
         ],
       );
       final eta = stepBusEta(step, nowS: _tenS, st: _st, schedule: _sched(['09:54', '10:12']));
-      final s = tripStep(it, TripRun.start(it), TripTick(now: _tenS, me: north(510), busEtaS: eta));
+      final s = tripStep(it, TripRun.start(it), TripTick(now: _tenS, me: north(510), busEtaS: eta, busPassed: true));
       expect(s.run.missed, isTrue);
       expect(s.moments, [TripMoment.missed]);
       final c = tripCard(it, s.run, TripTick(now: _tenS, busEtaS: eta));

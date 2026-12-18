@@ -16,6 +16,7 @@ import 'package:athens_transit/data/store.dart';
 import 'package:athens_transit/l10n/l10n.dart';
 import 'package:athens_transit/main.dart';
 import 'package:athens_transit/ui/welcome.dart';
+import 'package:flutter/material.dart' show TextField;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -129,6 +130,29 @@ Future<void> waitGone(WidgetTester t, Finder finder, {Duration timeout = const D
     if (finder.evaluate().isEmpty) return;
   }
   throw TestFailure('still shown after ${timeout.inSeconds}s: $finder');
+}
+
+Future<void> waitUntil(WidgetTester t, bool Function() ready, String description) async {
+  final end = DateTime.now().add(const Duration(seconds: 20));
+  while (DateTime.now().isBefore(end)) {
+    await t.pump(const Duration(milliseconds: 100));
+    if (ready()) return;
+  }
+  throw TestFailure('Timed out waiting for $description');
+}
+
+Future<Finder> openCityPicker(WidgetTester t) async {
+  final menu = find.byTooltip('Μενού').hitTestable();
+  await waitFor(t, menu);
+  await t.tap(menu);
+  final city = find.text('Πόλη').hitTestable();
+  await waitFor(t, city);
+  await t.tap(city);
+  final filter = find.byWidgetPredicate(
+    (w) => w is TextField && w.decoration?.hintText == 'Βρες πόλη…',
+  );
+  await waitFor(t, filter.hitTestable());
+  return filter;
 }
 
 /// The texts on screen, for a failure message.

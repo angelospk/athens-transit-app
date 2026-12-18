@@ -16,16 +16,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../background/trip_location.dart' show tripLocationSample;
+import '../core/board.dart' show Fix;
 import '../core/geo.dart';
 import '../core/home_sheet.dart' show walkUri, walkWebUri;
-import '../core/models.dart' show TripIndex;
+import '../core/models.dart' show LineLive, TripIndex, Vehicle;
 import '../core/plan.dart';
 import '../core/rail_live.dart' show missedLink, railTrainOf, readTrain;
 import '../core/route_steps.dart';
 import '../core/trip_run.dart';
-import '../data/locate.dart' show quietPosition;
+import '../core/trip_bus.dart';
+import '../data/api.dart' show Api;
+import '../data/locate.dart' show quietPositionSample;
 import '../l10n/l10n.dart';
-import 'map_sel.dart' show PlanEnd;
+import 'map_sel.dart' show PlanEnd, showPlanner;
 import 'plan_rows.dart' show planClock;
 import 'evening_home.dart' show showEveningBackup;
 import 'route_screen.dart' show StepExitLine, routeStepTitle, tripLine, walkToStation;
@@ -155,6 +159,7 @@ Future<Set<String>> Function(
   TripRun? run,
   List<RouteStep>? steps,
   int? liveAt,
+  String? bus,
   bool manual,
   TripRun? expectedStage,
 })?
@@ -184,6 +189,7 @@ class ActiveTrip {
   final TripDraw? draw;
   Itinerary plan; // one leg per step, also after restoring the trip
   int revision = 0;
+  String? bus; // matched vehicle as "<leg>|<id>"
   int liveAt = 0; // unix s of the last live train reading in [steps]: the newer of app and service wins
 
   /// The steps as the followed train runs now, read at [at].
@@ -204,10 +210,14 @@ class ActiveTrip {
   final currentLegIndex = ValueNotifier<int>(0);
 
   late TripRun _run;
+  late final _stage = ValueNotifier((_run.leg, _run.phase));
+  Listenable get stageChanges => _stage;
+
   TripRun get run => _run;
   set run(TripRun r) {
     _run = r;
     currentLegIndex.value = r.leg;
+    _stage.value = (r.leg, r.phase);
   }
 
   Set<String> applyLocal(
@@ -231,6 +241,7 @@ class ActiveTrip {
     final sync = tripSync;
     if (sync == null || !background) {
       if (expectedStage == null || run.sameStage(expectedStage)) {
+        bus = null;
         applyLocal(next.copyWith(fired: {...run.fired, ...next.fired}), null, null);
       }
     } else {
@@ -262,7 +273,8 @@ class TripFocusOverlay extends StatefulWidget {
     required this.onFitTrip,
     required this.onStop,
     this.ix,
-    this.locate = quietPosition,
+    this.locate,
+    this.mapVehicles,
     this.nowS = _nowS,
     this.every = const Duration(seconds: 10),
   });
@@ -270,15 +282,14 @@ class TripFocusOverlay extends StatefulWidget {
   final TripIndex? ix;
   final ValueChanged<Pt> onFocusPoint;
   final VoidCallback onFitTrip, onStop;
-  final Future<Pt?> Function() locate; // the phone's fix, never asking (null: none, the timetable leads)
+  final Iterable<Vehicle> Function(String line)? mapVehicles;
+  final Future<Pt?> Function()? locate; // current point supplied by a replay
   final int Function() nowS;
   final Duration every;
 
   @override
   State<TripFocusOverlay> createState() => _TripFocusOverlayState();
 }
-
-const _leftStopM = 250.0; // waiting for a bus, the phone this far from its stop after its time: on it
 
 class _TripFocusOverlayState extends State<TripFocusOverlay> {
   Timer? _timer;
@@ -288,11 +299,17 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
   Pt? _cameraAt;
   int? _cameraLeg;
   Pt? _lastFix;
+  TripBusWatch? _busWatch;
+  (ActiveTrip, int)? _wait;
+  (String, LineLive?)? _liveReading;
+  (Api, String)? _scheduleFor;
+  Map<String, dynamic>? _schedule;
   int? _browseLeg; // the step looked at while the trip runs on; null: the step now
 
   @override
   void initState() {
     super.initState();
+    widget.trip.stageChanges.addListener(_onStageChanged);
     _tick();
     _timer = Timer.periodic(widget.every, (_) => _tick());
   }
@@ -301,6 +318,8 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
   void didUpdateWidget(TripFocusOverlay old) {
     super.didUpdateWidget(old);
     if (!identical(old.trip, widget.trip)) {
+      old.trip.stageChanges.removeListener(_onStageChanged);
+      widget.trip.stageChanges.addListener(_onStageChanged);
       _browseLeg = null;
       _tick();
     }
@@ -308,8 +327,16 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
 
   @override
   void dispose() {
+    widget.trip.stageChanges.removeListener(_onStageChanged);
     _timer?.cancel();
     super.dispose();
+  }
+
+  void _onStageChanged() {
+    setState(() {
+      _now = widget.nowS();
+      if (widget.trip.arrived) _browseLeg = null;
+    });
   }
 
   Future<void> _tick() async {
@@ -326,22 +353,18 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
       final run = trip.run;
       final s = trip.activeStep;
       if (s == null) return;
-      final now = widget.nowS();
-      var me = await widget.locate();
-      if (!mounted || !identical(widget.trip, trip) || trip.revision != base) {
-        return;
+      final deps = Deps.maybeOf(context);
+      final api = deps?.api;
+      final Fix? fix;
+      if (widget.locate case final locate?) {
+        final p = await locate();
+        fix = p == null ? null : (t: widget.nowS(), at: p);
+      } else {
+        final p = await quietPositionSample();
+        fix = p == null ? null : tripLocationSample(p);
       }
-      _lastFix = me;
-      // No place to reach: GPS cannot say when it is reached, the timetable does.
-      if ((s.kind == StepKind.walk ? walkTarget(s, trip.to) : s.toAt) == null) me = null;
-      final leg = trip.plan.legs[run.leg];
-      final onLine =
-          run.phase == TripPhase.wait &&
-          s.kind == StepKind.bus &&
-          me != null &&
-          now >= leg.departAt - 60 &&
-          distM(me, leg.fromAt) > _leftStopM;
-      final api = Deps.maybeOf(context)?.api;
+      if (!mounted || !identical(widget.trip, trip) || trip.revision != base) return;
+      var now = widget.nowS();
       final steps = api == null
           ? null
           : await readTrain(
@@ -364,26 +387,72 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
               to: trip.to,
               startS: trip.plan.departAt,
             );
+      final line = s.kind == StepKind.bus ? s.line : null;
+      LineLive? live;
+      if (line != null && deps != null) {
+        if (s.variant != null && deps.live.statics[line] == null) {
+          unawaited(deps.live.loadStatics([line]));
+        }
+        if (deps.live.isLineLive(line)) {
+          // The service saves its existing poll on disk. The map can use it
+          // without starting another poll even if this line isn't a favourite.
+          final hub = deps.live.lives[line];
+          final saved = hub == null ? await deps.api.savedLive(line).catchError((_) => null) : null;
+          if (!mounted || !identical(widget.trip, trip) || trip.revision != base) return;
+          now = widget.nowS();
+          live = freshTripLive(hub ?? saved, now);
+          if (widget.mapVehicles case final mapVehicles? when live == null) {
+            final vehicles = mapVehicles(line)
+                .where((v) => v.positionAt <= now && now - v.positionAt <= 60).toList();
+            if (vehicles.isNotEmpty) {
+              live = LineLive(line: line, updatedAt: now, nextUpdateAt: now, vehicles: vehicles);
+            }
+          }
+        }
+      }
+      now = widget.nowS();
+      _liveReading = line == null ? null : (line, live);
+      _lastFix = fix != null && freshTripSample(fix, now) ? fix.at : null;
+      final hasTarget = (s.kind == StepKind.walk ? walkTarget(s, trip.to) : s.toAt) != null;
+      final me = hasTarget ? _lastFix : null;
+      final st = deps?.live.statics[line];
+      final key = line != null && run.phase == TripPhase.wait ? (trip, run.leg) : null;
+      if (key != _wait) {
+        _wait = key;
+        _busWatch = key == null ? null : TripBusWatch();
+      }
+      final observed = _busWatch?.observe(s, plan.legs[run.leg], now: now, fix: hasTarget ? fix : null, st: st, live: live);
+      if (key != null && api != null && line != null && st != null) {
+        unawaited(_readSchedule(api, line));
+      }
+      final tracked = trip.bus;
+      final vehicle = run.phase == TripPhase.ride && tracked != null && tracked.startsWith('${run.leg}|')
+          ? tracked.substring(tracked.indexOf('|') + 1)
+          : null;
       final r = tripStep(
         plan,
         run,
         TripTick(
           now: now,
           me: me,
-          onLine: onLine,
+          onLine: observed?.boarded ?? (vehicle != null && me != null && stillOnBus(vehicle, me, live, now)),
+          busPassed: observed?.passed ?? false,
+          holdBusWait: observed?.holdWait ?? false,
+          busEtaS: key == null ? null : stepBusEta(s, nowS: now, st: st, live: live,
+              schedule: _scheduleFor == (api, line) ? _schedule : null),
+          stopsLeft: vehicle == null ? null : stepStopsLeft(s, vehicle, nowS: now, st: st, live: live),
           cancelled: cancelledSteps(steps ?? trip.steps),
         ),
       );
+      final bus = observed?.vehicle == null ? null : '${run.leg}|${observed!.vehicle}';
       final sync = tripSync;
-      final fired = sync == null || !trip.background
-          ? trip.applyLocal(r.run, steps, now, revision: base)
-          : await sync(
-              trip,
-              revision: base,
-              run: r.run,
-              steps: steps,
-              liveAt: now,
-            );
+      final Set<String> fired;
+      if (sync == null || !trip.background) {
+        fired = trip.applyLocal(r.run, steps, now, revision: base);
+        if (bus != null) trip.bus = bus;
+      } else {
+        fired = await sync(trip, revision: base, run: r.run, steps: steps, liveAt: now, bus: bus);
+      }
       if (!mounted || !identical(widget.trip, trip)) return;
       if (_browseLeg == trip.run.leg && !trip.arrived) {
         _browseLeg = null;
@@ -429,6 +498,16 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
     }
   }
 
+  Future<void> _readSchedule(Api api, String line) async {
+    final schedule = await api.cachedSchedule(line);
+    if (!mounted || widget.trip.activeStep?.line != line || Deps.maybeOf(context)?.api != api) return;
+    if (_scheduleFor == (api, line) && identical(_schedule, schedule)) return;
+    setState(() {
+      _scheduleFor = (api, line);
+      _schedule = schedule;
+    });
+  }
+
   String _progressLabel(AppLocalizations l, TripRun run, RouteStep step) => switch (run.phase) {
     TripPhase.wait => l.tripBoarded,
     TripPhase.ride => l.tripAlighted,
@@ -459,6 +538,8 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
     if (_changingStage || !identical(widget.trip, trip)) return;
     setState(() => _changingStage = true);
     unawaited(HapticFeedback.selectionClick());
+    _wait = null;
+    _busWatch = null;
     try {
       await trip.setRunManually(next, expectedStage: expected);
     } finally {
@@ -612,7 +693,15 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final bg = dark ? t.card : t.ink, fg = dark ? t.ink : t.ground, sub = fg.withValues(alpha: .72);
     final n = trip.steps.length;
-    final card = tripCard(trip.plan, run, TripTick(now: _now, cancelled: cancelledSteps(trip.steps)));
+    final deps = Deps.maybeOf(context);
+    final step = trip.activeStep;
+    final line = step?.line;
+    final busEta = run.phase == TripPhase.wait && step?.kind == StepKind.bus && line != null && deps != null
+        ? stepBusEta(step!, nowS: _now, st: deps.live.statics[line],
+            live: deps.live.isLineLive(line) && _liveReading?.$1 == line ? _liveReading?.$2 : null,
+            schedule: _scheduleFor == (deps.api, line) ? _schedule : null)
+        : null;
+    final card = tripCard(trip.plan, run, TripTick(now: _now, busEtaS: busEta, cancelled: cancelledSteps(trip.steps)));
     final link = trip.arrived ? null : missedLink(trip.steps, trip.plan, run.leg);
     // The trip reached the step looked at (GPS, the timetable): that is the step now, no preview.
     final browse = !trip.arrived && _browseLeg == run.leg ? null : _browseLeg;
@@ -653,10 +742,14 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
         case TripWait(:final line, :final etaS):
           headline = l.tripWaitFor(tripLine(l, line, s));
           secs = etaS;
-          if (s != null && s.from.isNotEmpty) detail = l.tripFrom(titleCase(s.from), planClock(leg!.departAt));
+          if (s != null && s.from.isNotEmpty) {
+            detail = busEta == null && etaS != null
+                ? l.tripFrom(titleCase(s.from), planClock(leg!.departAt))
+                : titleCase(s.from);
+          }
         case TripMissed(:final line, :final nextS):
-          headline = l.tripMissed(tripLine(l, line, s));
-          secs = nextS;
+          final name = tripLine(l, line, s);
+          headline = nextS == null ? l.tripCardMissed(name) : l.tripCardMissedNext(name, l.countdown(nextS, estimated: true));
           if (s != null && s.from.isNotEmpty) detail = titleCase(s.from);
         case TripRide(:final line, :final alight, :final etaS):
           headline = alight == null || alight.isEmpty ? l.tripRideOn(tripLine(l, line, s)) : l.routeGetOff(titleCase(alight));
@@ -725,7 +818,7 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
                   key: const ValueKey('tripStepOf'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: sub),
                   ),
             ),
-            if (!trip.arrived)
+            if (!trip.arrived && !run.missed)
               Flexible(
                 child: Text(
                   l.routeArrive(planClock(tripArrivalAt(trip.plan, run, _now))),
@@ -789,6 +882,25 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
                   unawaited(tripSync?.call(trip, nudge: true));
                 },
             )),
+          if (!preview && run.missed && deps != null && deps.api.city.plan && s?.fromAt != null)
+            ValueListenableBuilder<bool>(
+              valueListenable: deps.api.net,
+              builder: (context, online, _) => online
+                  ? TextButton.icon(
+                      key: const ValueKey('tripReplanBtn'),
+                      style: TextButton.styleFrom(foregroundColor: fg, minimumSize: const Size(0, 44)),
+                      onPressed: () {
+                        if (!identical(widget.trip, trip) || !trip.run.sameStage(run) ||
+                            !trip.run.missed || !deps.api.net.value) {
+                          return;
+                        }
+                        showPlanner(from: (label: titleCase(s!.from), pts: [s.fromAt!]), to: trip.to, keepTrip: true);
+                      },
+                      icon: const Icon(Icons.alt_route),
+                      label: Text(l.tripReplan),
+                    )
+                  : const SizedBox.shrink(),
+            ),
           if (trip.evening && (run.missed || link != null))
             if ((_lastFix ?? trip.activeStep?.fromAt ?? trip.from.pts.firstOrNull) case final from?)
             if (trip.to.pts.firstOrNull case final home?)

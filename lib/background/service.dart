@@ -36,6 +36,7 @@ import '../core/city.dart';
 import '../core/models.dart';
 import '../core/route_steps.dart' show StepKind, cancelledSteps;
 import '../core/rules.dart';
+import '../core/trip_bus.dart' show TripBusWatch, freshTripSample;
 import '../core/trip_run.dart';
 import '../data/api.dart' hide Place;
 import '../data/live.dart' show stopIdsNear;
@@ -770,9 +771,8 @@ class RuleTask extends TaskHandler {
   // watches) and the boarding watch of its leg.
   final _tripLive = <String, LineLive>{};
   final _tripDue = <String, int>{};
-  final _tripSched = <String, (String, Map<String, dynamic>?)>{};
-  BoardWatch? _tripBoard;
-  String? _tripBoardKey;
+  TripBusWatch? _tripWatch;
+  (String, int)? _tripWait;
 
   @override
   Future<void> onStart(DateTime timestamp, TaskStarter starter) async {
@@ -1037,32 +1037,29 @@ class RuleTask extends TaskHandler {
     }
     final s = trip.steps[run.leg], leg = trip.plan.legs[run.leg];
     // No place to reach: GPS cannot say when it is reached, the timetable does (as the app).
-    Pt? me = (s.kind == StepKind.walk ? walkTarget(s, trip.to) : s.toAt) == null ? null : await _here();
+    final fix = (s.kind == StepKind.walk ? walkTarget(s, trip.to) : s.toAt) == null ? null : await _here();
+    final d = s.kind == StepKind.bus && s.line != null && run.phase != TripPhase.walk
+        ? await _tripData(trip.city, s.line!, nowS)
+        : null;
+    nowS = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final me = fix != null && freshTripSample(fix, nowS) ? fix.at : null;
     int? eta, left;
-    var onLine = false;
+    var onLine = false, busPassed = false, holdBusWait = false;
     var bus = trip.bus;
-    if (s.kind == StepKind.bus && s.line != null && run.phase != TripPhase.walk) {
-      final d = await _tripData(trip.city, s.line!, nowS);
-      if (run.phase == TripPhase.wait) {
+    final waiting = d != null && run.phase == TripPhase.wait;
+    final key = waiting ? (trip.id, run.leg) : null;
+    if (_tripWait != key) {
+      _tripWait = key;
+      _tripWatch = waiting ? TripBusWatch() : null;
+    }
+    if (d != null) {
+      if (waiting) {
         eta = stepBusEta(s, nowS: nowS, st: d.st, live: d.live, schedule: d.sched);
-        if (me != null && d.live != null) {
-          final key = '${trip.id}|${run.leg}';
-          if (_tripBoardKey != key) {
-            _tripBoardKey = key;
-            _tripBoard = BoardWatch();
-          }
-          final buses = [
-            for (final v in d.live!.vehicles)
-              if ((s.variant == null || v.variant == s.variant) && nowS - v.positionAt <= 180) v,
-          ];
-          final id = _tripBoard!.add(nowS, me, buses);
-          if (id != null) {
-            onLine = true;
-            bus = '${run.leg}|$id';
-          }
-        }
-        // As the app: after the bus's time the phone left its stop: on it.
-        if (!onLine && me != null && nowS >= leg.departAt - 60 && distM(me, leg.fromAt) > 250) onLine = true;
+        final observed = _tripWatch!.observe(s, leg, now: nowS, fix: fix, st: d.st, live: d.live);
+        onLine = observed.boarded;
+        busPassed = observed.passed;
+        holdBusWait = observed.holdWait;
+        if (observed.vehicle case final id?) bus = '${run.leg}|$id';
       } else {
         final id = bus != null && bus.startsWith('${run.leg}|') ? bus.substring(bus.indexOf('|') + 1) : null;
         if (id != null) {
@@ -1071,7 +1068,8 @@ class RuleTask extends TaskHandler {
         }
       }
     }
-    final tick = TripTick(now: nowS, me: me, onLine: onLine, busEtaS: eta, stopsLeft: left, cancelled: cancelledSteps(trip.steps));
+    final tick = TripTick(now: nowS, me: me, onLine: onLine, busEtaS: eta, stopsLeft: left,
+        busPassed: busPassed, holdBusWait: holdBusWait, cancelled: cancelledSteps(trip.steps));
     final r = tripStep(trip.plan, run, tick);
     var next = trip;
     if (!identical(r.run, run) || bus != trip.bus) {
@@ -1082,7 +1080,11 @@ class RuleTask extends TaskHandler {
     }
     // GPS and network I/O run outside the store lock. Discard the whole
     // observation if the app changed any input while it was in flight.
-    if (!await commitTripTick(base, next)) return await readSavedTrip() != null;
+    if (!await commitTripTick(base, next)) {
+      _tripWait = null;
+      _tripWatch = null;
+      return await readSavedTrip() != null;
+    }
     for (final k in r.run.fired.difference(run.fired)) {
       final m = TripMoment.values.asNameMap()[k.substring(k.indexOf(':') + 1)];
       if (m == null ||
@@ -1110,27 +1112,20 @@ class RuleTask extends TaskHandler {
     await _showTrip(
       next,
       r.run,
-      TripTick(
-        now: nowS,
-        me: me,
-        onLine: onLine,
-        busEtaS: eta,
-        stopsLeft: left,
-        cancelled: cancelledSteps(next.steps),
-      ),
+      TripTick(now: nowS, busEtaS: r.run.sameStage(run) ? eta : null, cancelled: cancelledSteps(next.steps)),
     );
     return true;
   }
 
   // The phone's place: the trip stream's fix, else one asked now (none underground, or without the permission).
-  Future<Pt?> _here() async {
-    final f = freshFix(_fix, DateTime.now().toUtc());
-    if (f != null) return f;
+  Future<Fix?> _here() async {
+    final p = _fix;
+    if (p != null && freshFix(p, DateTime.now().toUtc()) != null) return tripLocationSample(p);
     try {
       if (!await AlertService._canLocate()) return null;
       final pos = await Geolocator.getCurrentPosition(
           locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 8)));
-      return (pos.latitude, pos.longitude);
+      return tripLocationSample(pos);
     } catch (_) {
       return null;
     }
@@ -1153,13 +1148,8 @@ class RuleTask extends TaskHandler {
         _tripDue[key] = DateTime.now().millisecondsSinceEpoch ~/ 1000 + 20;
       }
     }
-    final day = athensDay(DateTime.now().toUtc());
-    if (_tripSched[key]?.$1 != day) {
-      try {
-        _tripSched[key] = (day, await api.lineSchedule(line));
-      } catch (_) {/* no timetable saved */}
-    }
-    return (st: _statics[key], live: _tripLive[key], sched: _tripSched[key]?.$2);
+    final schedule = await api.cachedSchedule(line);
+    return (st: _statics[key], live: _tripLive[key], sched: schedule);
   }
 
   // The trip's card: the stage now (trip_bg.dart tripCardText). The same card again is not sent (iOS limits how

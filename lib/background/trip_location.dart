@@ -5,6 +5,7 @@
 
 import 'package:geolocator/geolocator.dart';
 
+import '../core/board.dart';
 import '../core/geo.dart';
 import '../core/rules.dart';
 
@@ -26,6 +27,11 @@ LocationSettings tripLocationSettings() => AppleSettings(
 
 /// The stream's last fix as a point, or null when there is none or it is too old.
 Pt? freshFix(Position? p, DateTime now) {
-  if (p == null || now.difference(p.timestamp).inSeconds > fixMaxAgeS) return null;
-  return (p.latitude, p.longitude);
+  if (p == null) return null;
+  final age = now.difference(p.timestamp);
+  return age.isNegative || age > const Duration(seconds: fixMaxAgeS)
+      ? null
+      : (p.latitude, p.longitude);
 }
+
+Fix tripLocationSample(Position p) => (t: p.timestamp.millisecondsSinceEpoch ~/ 1000, at: (p.latitude, p.longitude));

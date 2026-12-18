@@ -5359,6 +5359,12 @@ abstract class AppLocalizations {
   /// **'Στο {line}'**
   String tripRideOn(String line);
 
+  /// No description provided for @tripReplan.
+  ///
+  /// In el, this message translates to:
+  /// **'Βρες νέα διαδρομή'**
+  String get tripReplan;
+
   /// Trip focus card: the planned bus has gone, the user is still at the stop.
   ///
   /// In el, this message translates to:

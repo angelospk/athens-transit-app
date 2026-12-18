@@ -1020,6 +1020,7 @@
   "tripSuburbanLine": "suburban rail {name}",
   "tripWaitFor": "Wait for the {line}",
   "tripRideOn": "On the {line}",
+  "tripReplan": "Find a new route",
   "tripMissed": "Missed it · wait for the next {line}",
   "tripArrived": "You're there!",
   "tripFrom": "from {stop} · {clock}",
