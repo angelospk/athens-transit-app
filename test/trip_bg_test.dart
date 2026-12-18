@@ -189,6 +189,16 @@ void main() {
       expect(c.chip, '4′');
     });
 
+    test('the Live Activity keeps the corrected countdown after restoring the final walk', () {
+      final saved = _trip();
+      const exit = TripRun(leg: 5, phase: TripPhase.walk);
+      final walkedOut = tripAdvance(saved.plan, exit, now: 1200);
+      final restored = SavedTrip.fromJson(saved.copyWith(run: walkedOut).toJson())!;
+      final fullSeconds = restored.steps.last.min * 60;
+      expect(card(restored.run, 1200, trip: restored).chip, l.countdown(fullSeconds));
+      expect(card(restored.run, 1260, trip: restored).chip, l.countdown(fullSeconds - 60));
+    });
+
     test('a walk to a long stop name keeps the title short and puts the name under it', () {
       final steps = [..._steps]
         ..[0] = RouteStep(kind: StepKind.walk, from: '', to: 'ΠΛΑΤΕΙΑ ΒΙΚΤΩΡΙΑΣ ΑΓΙΟΣ ΓΕΩΡΓΙΟΣ', toAt: north(0), min: 4);
@@ -527,7 +537,7 @@ void main() {
       expect((trip.run.leg, trip.run.phase), (1, TripPhase.wait));
       expect(trip.run.fired, {'0:leaveNow'});
       expect(trip.currentLegIndex.value, 1);
-      await trip.setRunManually(tripAdvance(trip.plan, trip.run)); // on the bus
+      await trip.setRunManually(tripAdvance(trip.plan, trip.run, now: 1000)); // on the bus
       expect((await readSavedTrip())!.run.phase, TripPhase.ride);
       expect(ops.calls.last, 'nudge');
     });

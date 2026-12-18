@@ -5407,12 +5407,6 @@ abstract class AppLocalizations {
   /// **'Όλα τα βήματα'**
   String get tripAllSteps;
 
-  /// Trip focus bar: moves the trip on to the next step by hand.
-  ///
-  /// In el, this message translates to:
-  /// **'Επόμενο'**
-  String get tripNextBtn;
-
   /// Trip focus bar: ends trip focus mode.
   ///
   /// In el, this message translates to:
@@ -5722,13 +5716,13 @@ abstract class AppLocalizations {
   /// Trip focus: look at the step before (the trip keeps running)
   ///
   /// In el, this message translates to:
-  /// **'‹ Προηγ.'**
+  /// **'Δες το προηγούμενο'**
   String get tripPrevStep;
 
   /// Trip focus: look at the step after (the trip keeps running)
   ///
   /// In el, this message translates to:
-  /// **'Επόμ. ›'**
+  /// **'Δες το επόμενο'**
   String get tripNextStep;
 
   /// Trip focus: the card shows another step than the current one; a tap goes back to the current step
@@ -5904,6 +5898,18 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Έφτασα'**
   String get tripReached;
+
+  /// No description provided for @tripReachedPlatform.
+  ///
+  /// In el, this message translates to:
+  /// **'Είμαι στην αποβάθρα'**
+  String get tripReachedPlatform;
+
+  /// No description provided for @tripExitedStation.
+  ///
+  /// In el, this message translates to:
+  /// **'Βγήκα από τον σταθμό'**
+  String get tripExitedStation;
 
   /// No description provided for @tripAlightAlerts.
   ///

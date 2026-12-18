@@ -232,8 +232,43 @@ void main() {
     expect(r.phase, TripPhase.wait);
     tick(490); // a minute after departure, no fix: on it
     expect(r.phase, TripPhase.ride);
-    r = tripAdvance(trip, r); // «Κατέβηκα»
+    r = tripAdvance(trip, r, now: 490); // «Κατέβηκα»
     expect((r.leg, r.phase), (2, TripPhase.walk));
+  });
+
+  test('an early alight starts the final walk and persists its deadline', () {
+    const ride = TripRun(leg: 3, phase: TripPhase.ride);
+    final walk = tripAdvance(trip, ride, now: 1150);
+    final restored = TripRun.fromJson(walk.toJson());
+    expect(tripArrivalAt(trip, restored, 1150), 1270);
+    expect(tripCard(trip, restored, const TripTick(now: 1210)),
+        isA<TripWalk>().having((c) => c.walkS, 'walk seconds', 60));
+    expect(tripStep(trip, restored, const TripTick(now: 1269)).run.phase, TripPhase.walk);
+    expect(tripStep(trip, restored, const TripTick(now: 1270)).run.phase, TripPhase.arrived);
+  });
+
+  test('a late GPS alight starts the transfer without shifting the next train', () {
+    const ride = TripRun(leg: 1, phase: TripPhase.ride);
+    final transfer = tripStep(trip, ride, TripTick(now: 940, me: north(3400))).run;
+    expect(tripCard(trip, transfer, const TripTick(now: 940)),
+        isA<TripWalk>()
+            .having((c) => c.walkS, 'walk seconds', 120)
+            .having((c) => c.busS, 'departure countdown', 140));
+    expect(tripArrivalAt(trip, transfer, 940), trip.arriveAt);
+    final earlyBoard = tripBoard(trip, transfer)!;
+    final undone = TripRun.fromJson(earlyBoard.toJson()).undoBoarding()!;
+    expect(tripCard(trip, undone, const TripTick(now: 1000)),
+        isA<TripWalk>().having((c) => c.walkS, 'walk seconds after undo', 60));
+    final waiting = tripStep(trip, undone, const TripTick(now: 1060)).run;
+    expect(waiting.phase, TripPhase.wait);
+    expect(tripStep(trip, waiting, const TripTick(now: 1079)).run.phase, TripPhase.wait);
+    expect(tripStep(trip, waiting, const TripTick(now: 1080)).run.phase, TripPhase.ride);
+  });
+
+  test('a walk restored without a start time can resume ahead of the plan', () {
+    final saved = TripRun.fromJson({'leg': 4, 'phase': 'walk'});
+    final resumed = tripStep(trip, saved, const TripTick(now: 1150)).run;
+    expect(tripArrivalAt(trip, resumed, 1200), 1270);
   });
 
   test('the card shows the current stage only', () {

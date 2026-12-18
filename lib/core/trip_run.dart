@@ -8,6 +8,8 @@
 // Moments (the phone vibrates): leave now, the bus is coming, get off at the next stop, a transfer, the
 // end; and a missed bus, which keeps the wait open for the next one.
 
+import 'dart:math';
+
 import 'geo.dart';
 import 'plan.dart';
 
@@ -37,7 +39,14 @@ const _railModes = {'metro', 'tram', 'suburban', 'rail'};
 
 /// Where the trip is. JSON for the background service.
 class TripRun {
-  const TripRun({required this.leg, required this.phase, this.fired = const {}, this.missed = false, this.boarding});
+  const TripRun({
+    required this.leg,
+    required this.phase,
+    this.fired = const {},
+    this.missed = false,
+    this.walkStartedAt,
+    this.boarding,
+  });
 
   /// The first stage: the first leg's walk, or its wait when the trip starts at a stop.
   factory TripRun.start(Itinerary it) =>
@@ -48,9 +57,14 @@ class TripRun {
         phase: TripPhase.values.byName(j['phase'] as String),
         fired: {...(j['fired'] as List? ?? const []).cast<String>()},
         missed: j['missed'] == true,
+        walkStartedAt: (j['walkStartedAt'] as num?)?.toInt(),
         boarding: switch (j['boardedFrom']) {
-          'walk' => (phase: TripPhase.walk, missed: false),
-          'wait' => (phase: TripPhase.wait, missed: j['boardedAfterMiss'] == true),
+          'walk' => (
+            phase: TripPhase.walk,
+            missed: false,
+            walkStartedAt: (j['boardedWalkStartedAt'] as num?)?.toInt(),
+          ),
+          'wait' => (phase: TripPhase.wait, missed: j['boardedAfterMiss'] == true, walkStartedAt: null),
           _ => null,
         },
       );
@@ -59,30 +73,46 @@ class TripRun {
   final TripPhase phase;
   final Set<String> fired; // '<leg>:<moment>': each moment once per leg
   final bool missed; // waiting, and the planned bus has gone
+  final int? walkStartedAt; // actual start, when progress differs from the itinerary
 
   // The stage a manual boarding can return to. A new stage clears the correction.
-  final ({TripPhase phase, bool missed})? boarding;
+  final ({TripPhase phase, bool missed, int? walkStartedAt})? boarding;
 
   TripRun? undoBoarding() {
     final prior = boarding;
     if (phase != TripPhase.ride || prior == null) return null;
     final previousLeg = prior.phase == TripPhase.walk ? leg - 1 : leg;
     if (previousLeg < 0) return null;
-    return TripRun(leg: previousLeg, phase: prior.phase, missed: prior.missed, fired: fired);
+    return TripRun(
+      leg: previousLeg,
+      phase: prior.phase,
+      missed: prior.missed,
+      fired: fired,
+      walkStartedAt: prior.walkStartedAt,
+    );
   }
 
   bool sameStage(TripRun other) => leg == other.leg && phase == other.phase;
 
   Map<String, dynamic> toJson() => {
     'leg': leg, 'phase': phase.name, 'fired': [...fired], 'missed': missed,
+    'walkStartedAt': ?walkStartedAt,
     if (boarding case final prior?) 'boardedFrom': prior.phase.name,
+    'boardedWalkStartedAt': ?boarding?.walkStartedAt,
     if (boarding?.missed == true) 'boardedAfterMiss': true,
   };
 
-  TripRun copyWith({int? leg, TripPhase? phase, Set<String>? fired, bool? missed}) {
+  TripRun copyWith({int? leg, TripPhase? phase, Set<String>? fired, bool? missed, int? walkStartedAt}) {
     final nextLeg = leg ?? this.leg, nextPhase = phase ?? this.phase;
-    return TripRun(leg: nextLeg, phase: nextPhase, fired: fired ?? this.fired, missed: missed ?? this.missed,
-      boarding: nextLeg == this.leg && nextPhase == this.phase ? boarding : null);
+    final same = nextLeg == this.leg && nextPhase == this.phase;
+    return TripRun(
+      leg: nextLeg,
+      phase: nextPhase,
+      fired: fired ?? this.fired,
+      missed: missed ?? this.missed,
+      walkStartedAt: walkStartedAt ?? (same ? this.walkStartedAt : null),
+      boarding: same ? boarding : null,
+    );
   }
 }
 
@@ -99,6 +129,23 @@ class TripTick {
 }
 
 bool _rail(PlanLeg l) => _railModes.contains(l.mode);
+
+// Older saved trips may already be walking a later leg ahead of schedule.
+int? _walkStart(PlanLeg leg, TripRun run, int now) =>
+    run.walkStartedAt ?? (run.leg > 0 && now < leg.departAt ? now : null);
+
+int _walkEnd(PlanLeg leg, int? start) =>
+    start == null ? leg.arriveAt : start + max(0, leg.arriveAt - leg.departAt);
+
+/// Estimate from the current walking stage once all transit is behind the rider.
+/// A future ride keeps its planned or live schedule.
+int tripArrivalAt(Itinerary it, TripRun run, int now) {
+  if (run.phase != TripPhase.walk || it.legs.skip(run.leg + 1).any((l) => l.kind == 'ride')) {
+    return it.arriveAt;
+  }
+  final leg = it.legs[run.leg];
+  return it.arriveAt + _walkEnd(leg, _walkStart(leg, run, now)) - leg.arriveAt;
+}
 
 /// One tick: the new place in the trip and the moments that happened (each once).
 ({TripRun run, List<TripMoment> moments}) tripStep(Itinerary it, TripRun r, TripTick t) {
@@ -118,9 +165,14 @@ bool _rail(PlanLeg l) => _railModes.contains(l.mode);
     switch (run.phase) {
       case TripPhase.walk:
         if (run.leg == 0 && t.now >= leg.departAt - 30) fire(TripMoment.leaveNow);
-        final there = t.me != null ? distM(t.me!, leg.toAt) <= _atStopM : t.now >= leg.arriveAt;
+        final start = _walkStart(leg, run, t.now);
+        if (start != run.walkStartedAt) run = run.copyWith(walkStartedAt: start);
+        final end = _walkEnd(leg, start);
+        final there = t.me != null ? distM(t.me!, leg.toAt) <= _atStopM : t.now >= end;
         if (there) {
-          final next = _next(it, run, fire);
+          // A clock-only tick may arrive late. Carry the walking schedule forward from its deadline.
+          final nextStart = t.me != null ? t.now : start == null ? null : end;
+          final next = _next(it, run, fire, walkStart: nextStart);
           run = next.copyWith(fired: run.fired);
         }
       case TripPhase.wait:
@@ -149,7 +201,7 @@ bool _rail(PlanLeg l) => _railModes.contains(l.mode);
         final off = (atStop && !t.onLine) ||
             ((_rail(leg) || t.me == null) && t.now >= leg.arriveAt + (_rail(leg) ? 0 : 60));
         if (off) {
-          final next = _next(it, run, fire);
+          final next = _next(it, run, fire, walkStart: atStop ? t.now : null);
           run = next.copyWith(fired: run.fired);
         }
       case TripPhase.arrived:
@@ -160,11 +212,11 @@ bool _rail(PlanLeg l) => _railModes.contains(l.mode);
   return (run: run, moments: out);
 }
 
-/// «Επόμενο»: the user moves the stage on by hand (GPS missed it).
-TripRun tripAdvance(Itinerary it, TripRun r) => switch (r.phase) {
+/// The user confirms that the current stage is complete.
+TripRun tripAdvance(Itinerary it, TripRun r, {required int now}) => switch (r.phase) {
       TripPhase.wait => r.copyWith(phase: TripPhase.ride, missed: false),
       TripPhase.arrived => r,
-      _ => _next(it, r, (_) {}),
+      _ => _next(it, r, (_) {}, walkStart: now),
     };
 
 /// The rider confirms boarding while waiting or walking directly to that ride.
@@ -175,11 +227,16 @@ TripRun? tripBoard(Itinerary it, TripRun run) {
     _ => it.legs.length,
   };
   if (leg >= it.legs.length || it.legs[leg].kind != 'ride') return null;
-  return TripRun(leg: leg, phase: TripPhase.ride, fired: run.fired, boarding: (phase: run.phase, missed: run.missed));
+  return TripRun(
+    leg: leg,
+    phase: TripPhase.ride,
+    fired: run.fired,
+    boarding: (phase: run.phase, missed: run.missed, walkStartedAt: run.walkStartedAt),
+  );
 }
 
 // The stage after this leg. Leaving a ride with another ride still ahead is a transfer.
-TripRun _next(Itinerary it, TripRun r, void Function(TripMoment) fire) {
+TripRun _next(Itinerary it, TripRun r, void Function(TripMoment) fire, {int? walkStart}) {
   final wasRide = it.legs[r.leg].kind == 'ride';
   final k = r.leg + 1;
   if (k >= it.legs.length) {
@@ -188,7 +245,13 @@ TripRun _next(Itinerary it, TripRun r, void Function(TripMoment) fire) {
     return end;
   }
   if (wasRide && it.legs.skip(k).any((l) => l.kind == 'ride')) fire(TripMoment.transfer);
-  return r.copyWith(leg: k, phase: it.legs[k].kind == 'ride' ? TripPhase.wait : TripPhase.walk, missed: false);
+  final walk = it.legs[k].kind == 'walk';
+  return r.copyWith(
+    leg: k,
+    phase: walk ? TripPhase.walk : TripPhase.wait,
+    missed: false,
+    walkStartedAt: walk ? walkStart : null,
+  );
 }
 
 /// What the card shows: the current stage only.
@@ -242,7 +305,15 @@ TripCard tripCard(Itinerary it, TripRun r, TripTick t) {
     case TripPhase.walk:
       final ride = it.legs.skip(r.leg + 1).where((l) => l.kind == 'ride').firstOrNull;
       final transfer = it.legs.take(r.leg).any((l) => l.kind == 'ride') && ride != null;
-      return TripWalk(to: leg.toStop, walkS: left(leg.arriveAt), line: ride?.line, busS: ride == null ? null : left(ride.departAt), transfer: transfer);
+      final start = _walkStart(leg, r, t.now);
+      final now = max(t.now, start ?? t.now);
+      return TripWalk(
+        to: leg.toStop,
+        walkS: max(0, _walkEnd(leg, start) - now),
+        line: ride?.line,
+        busS: ride == null ? null : left(ride.departAt),
+        transfer: transfer,
+      );
     case TripPhase.wait:
       if (r.missed) return TripMissed(line: line, nextS: t.busEtaS);
       return TripWait(line: line, etaS: t.busEtaS ?? left(leg.departAt), cancelled: t.cancelled.contains(r.leg));

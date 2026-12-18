@@ -140,10 +140,10 @@ void main() {
       expect(find.byKey(const ValueKey('tripWalkMapsBtn')), findsOneWidget);
       await idle(t, const Duration(seconds: 2));
 
-      // Step forward with «Επόμενο» to reach the metro leg and see the focus card update.
-      await t.tap(find.byKey(const ValueKey('tripNextBtn')));
+      // Preview the upcoming steps and see the focus card update.
+      await t.tap(find.byKey(const ValueKey('tripNextStep')));
       await t.pumpAndSettle();
-      await t.tap(find.byKey(const ValueKey('tripNextBtn')));
+      await t.tap(find.byKey(const ValueKey('tripNextStep')));
       await t.pumpAndSettle();
       await idle(t, const Duration(seconds: 1));
 

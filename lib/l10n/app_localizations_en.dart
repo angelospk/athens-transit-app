@@ -3458,9 +3458,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tripAllSteps => 'All steps';
 
   @override
-  String get tripNextBtn => 'Next';
-
-  @override
   String get tripStopBtn => 'Stop';
 
   @override
@@ -3658,10 +3655,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stationTripShowLess => 'Only what your trip needs';
 
   @override
-  String get tripPrevStep => '‹ Prev';
+  String get tripPrevStep => 'Preview previous';
 
   @override
-  String get tripNextStep => 'Next ›';
+  String get tripNextStep => 'Preview next';
 
   @override
   String get tripPreviewBack => 'Preview · Back to the current step';
@@ -3766,6 +3763,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tripReached => 'I arrived';
+
+  @override
+  String get tripReachedPlatform => 'I’m at the platform';
+
+  @override
+  String get tripExitedStation => 'I left the station';
 
   @override
   String get tripAlightAlerts => 'Alighting alerts';

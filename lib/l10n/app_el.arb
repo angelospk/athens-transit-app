@@ -3756,10 +3756,6 @@
   "@tripAllSteps": {
     "description": "Trip focus bar: opens the list of the trip's steps."
   },
-  "tripNextBtn": "Επόμενο",
-  "@tripNextBtn": {
-    "description": "Trip focus bar: moves the trip on to the next step by hand."
-  },
   "tripStopBtn": "Σταμάτα",
   "@tripStopBtn": {
     "description": "Trip focus bar: ends trip focus mode."
@@ -4056,11 +4052,11 @@
   "@stationTripShowLess": {
     "description": "Station card from a trip: back to the trip's line, way and exit only"
   },
-  "tripPrevStep": "‹ Προηγ.",
+  "tripPrevStep": "Δες το προηγούμενο",
   "@tripPrevStep": {
     "description": "Trip focus: look at the step before (the trip keeps running)"
   },
-  "tripNextStep": "Επόμ. ›",
+  "tripNextStep": "Δες το επόμενο",
   "@tripNextStep": {
     "description": "Trip focus: look at the step after (the trip keeps running)"
   },
@@ -4161,6 +4157,8 @@
   "tripUndoBoarding": "Αναίρεση επιβίβασης",
   "tripAlighted": "Κατέβηκα",
   "tripReached": "Έφτασα",
+  "tripReachedPlatform": "Είμαι στην αποβάθρα",
+  "tripExitedStation": "Βγήκα από τον σταθμό",
   "tripAlightAlerts": "Ειδοποιήσεις αποβίβασης",
   "tripAlightNext": "Επόμενη στάση: {stop}",
   "@tripAlightNext": {

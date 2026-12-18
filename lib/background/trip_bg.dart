@@ -309,12 +309,13 @@ Future<bool> endSavedTrip(String id) async {
 }
 
 /// A saved trip left over from an app that was killed: long past its arrival.
-bool tripLeftOver(SavedTrip t, int nowS) => nowS > t.plan.arriveAt + _staleAfterS && t.run.phase != TripPhase.arrived;
+bool tripLeftOver(SavedTrip t, int nowS) => nowS > tripArrivalAt(t.plan, t.run, nowS) + _staleAfterS && t.run.phase != TripPhase.arrived;
 
 bool _sameRun(TripRun a, TripRun b) =>
     a.leg == b.leg &&
     a.phase == b.phase &&
     a.missed == b.missed &&
+    a.walkStartedAt == b.walkStartedAt &&
     a.boarding == b.boarding &&
     a.fired.length == b.fired.length &&
     a.fired.containsAll(b.fired);

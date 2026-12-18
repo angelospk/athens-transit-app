@@ -3455,9 +3455,6 @@ class AppLocalizationsEl extends AppLocalizations {
   String get tripAllSteps => 'Όλα τα βήματα';
 
   @override
-  String get tripNextBtn => 'Επόμενο';
-
-  @override
   String get tripStopBtn => 'Σταμάτα';
 
   @override
@@ -3655,10 +3652,10 @@ class AppLocalizationsEl extends AppLocalizations {
   String get stationTripShowLess => 'Μόνο ό,τι χρειάζεται η διαδρομή';
 
   @override
-  String get tripPrevStep => '‹ Προηγ.';
+  String get tripPrevStep => 'Δες το προηγούμενο';
 
   @override
-  String get tripNextStep => 'Επόμ. ›';
+  String get tripNextStep => 'Δες το επόμενο';
 
   @override
   String get tripPreviewBack => 'Προεπισκόπηση · Επιστροφή στο τρέχον';
@@ -3763,6 +3760,12 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get tripReached => 'Έφτασα';
+
+  @override
+  String get tripReachedPlatform => 'Είμαι στην αποβάθρα';
+
+  @override
+  String get tripExitedStation => 'Βγήκα από τον σταθμό';
 
   @override
   String get tripAlightAlerts => 'Ειδοποιήσεις αποβίβασης';

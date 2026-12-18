@@ -134,17 +134,11 @@ void main() {
       expect((s.city, s.run.leg, s.run.phase), ('athens', 0, TripPhase.walk));
       expect(ops.calls, ['ask', 'prefetch', 'ensure'], reason: 'permissions asked, the 154 kept offline, the service on');
       expect(ops.lines, {'154'});
-      // Both Next controls preview the same step, without boarding the rider.
-      await t.tap(find.byKey(const ValueKey('tripNextBtn')));
-      await beat(t);
-      expect(activeTrip.value!.run.leg, 0);
-        await waitFor(t, find.text('Βήμα 2 από 3'));
-      await t.tap(find.byKey(const ValueKey('tripPrevStep')));
-        await t.pump();
+      // Preview leaves the rider on the current stage.
       await t.tap(find.byKey(const ValueKey('tripNextStep')));
       await beat(t);
       expect(activeTrip.value!.run.leg, 0);
-        await waitFor(t, find.text('Βήμα 2 από 3'));
+      await waitFor(t, find.text('Βήμα 2 από 3'));
       await t.tap(find.byKey(const ValueKey('tripPreviewBack')));
         await t.pumpAndSettle();
       await t.tap(find.byKey(const ValueKey('tripAlightAlerts')));
