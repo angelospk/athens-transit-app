@@ -440,6 +440,30 @@ abstract class AppLocalizations {
   /// **'Όλα τα αγαπημένα · προσθήκη, σπίτι, δουλειά'**
   String get mapAllFavorites;
 
+  /// No description provided for @mapNearPin.
+  ///
+  /// In el, this message translates to:
+  /// **'Κοντά στην πινέζα'**
+  String get mapNearPin;
+
+  /// No description provided for @mapAreaSearch.
+  ///
+  /// In el, this message translates to:
+  /// **'Σε ποια περιοχή ψάχνεις;'**
+  String get mapAreaSearch;
+
+  /// No description provided for @mapTapPoint.
+  ///
+  /// In el, this message translates to:
+  /// **'Ή πάτησε ένα σημείο στον χάρτη.'**
+  String get mapTapPoint;
+
+  /// No description provided for @mapAreaEmpty.
+  ///
+  /// In el, this message translates to:
+  /// **'Δεν βρέθηκε περιοχή.'**
+  String get mapAreaEmpty;
+
   /// Tab of the home sheet; also the back label to it
   ///
   /// In el, this message translates to:

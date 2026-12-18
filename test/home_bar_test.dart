@@ -36,9 +36,17 @@ void main() {
   });
 
   group('the home bar', () {
+    testWidgets('city opens its picker without a location or changing tabs', (t) async {
+      var opened = false;
+      await _pump(t, HomeBar(city: 'Αθήνα', onCity: () => opened = true));
+      await t.tap(find.text('Αθήνα ▾'));
+      expect(opened, isTrue);
+      expect(homeOpen.value, isFalse);
+    });
+
     testWidgets('folded: the bar with its handle, no tab selected', (t) async {
       final h = t.ensureSemantics();
-      await _pump(t, const HomeBar());
+      await _pump(t, HomeBar(city: 'Αθήνα', onCity: () {}));
       expect(find.text('Κοντά σου'), findsOneWidget);
       expect(find.text('Αγαπημένα'), findsOneWidget);
       expect(find.byKey(const ValueKey('homeBarHandle')), findsOneWidget);
@@ -50,7 +58,7 @@ void main() {
 
     testWidgets('a tap on a tab opens the sheet on it (at 50%); a tap on it again folds', (t) async {
       final h = t.ensureSemantics();
-      await _pump(t, const HomeBar());
+      await _pump(t, HomeBar(city: 'Αθήνα', onCity: () {}));
       await t.tap(find.text('Αγαπημένα'));
       await t.pumpAndSettle();
       expect(homeOpen.value, isTrue);
@@ -71,7 +79,7 @@ void main() {
     });
 
     testWidgets('the other tab switches and the sheet stays open', (t) async {
-      await _pump(t, const HomeBar());
+      await _pump(t, HomeBar(city: 'Αθήνα', onCity: () {}));
       await t.tap(find.text('Κοντά σου'));
       await t.pumpAndSettle();
       await t.tap(find.text('Αγαπημένα'));
@@ -82,7 +90,7 @@ void main() {
 
     testWidgets('a drag up on the folded bar opens the last tab; a drag down on the open bar folds', (t) async {
       homeTab.value = 1;
-      await _pump(t, const HomeBar());
+      await _pump(t, HomeBar(city: 'Αθήνα', onCity: () {}));
       await t.drag(find.byType(HomeBar), const Offset(0, -80));
       await t.pumpAndSettle();
       expect(homeOpen.value, isTrue);
@@ -96,7 +104,7 @@ void main() {
       t.view.physicalSize = const Size(300, 640);
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.reset);
-      await _pump(t, const HomeBar(), b: Brightness.dark);
+      await _pump(t, HomeBar(city: 'Αθήνα', onCity: () {}), b: Brightness.dark);
       expect(t.takeException(), isNull);
       expect(t.getSize(find.byType(HomeBar)).width, 300 - 32);
     });

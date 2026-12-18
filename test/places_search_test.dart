@@ -11,6 +11,7 @@ import 'package:athens_transit/data/api.dart';
 import 'package:athens_transit/data/cache.dart';
 import 'package:athens_transit/data/live.dart';
 import 'package:athens_transit/data/store.dart' show AppStore;
+import 'package:athens_transit/ui/map_screen.dart' show AreaSearch;
 import 'package:athens_transit/ui/planner_screen.dart' show askPlace;
 import 'package:athens_transit/ui/search.dart';
 import 'package:athens_transit/ui/theme.dart';
@@ -423,7 +424,7 @@ void main() {
   });
 
   group('the map search', () {
-    Future<void> pumpSearch(WidgetTester t, Api api) async {
+    Future<void> pumpSearch(WidgetTester t, Api api, {Widget field = const SearchField(ix: null)}) async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
       await t.runAsync(loadPlacesIndex);
@@ -434,13 +435,27 @@ void main() {
           api: api,
           child: MaterialApp(
             theme: buildTheme(Brightness.light),
-            home: const Scaffold(
-              body: SafeArea(child: Column(children: [SearchField(ix: null)])),
+            home: Scaffold(
+              body: SafeArea(child: Column(children: [field])),
             ),
           ),
         ),
       );
     }
+
+    testWidgets('nearby area search pins the selected point and dismisses input', (t) async {
+      final api = _api(MockClient((_) async => _tachyon([('Ιπποκράτους', 37.979, 23.757)])));
+      (double, double)? pin;
+      await pumpSearch(t, api, field: AreaSearch(onPin: (point) => pin = point));
+      await t.enterText(find.byType(TextField), 'Ιπποκρ');
+      await t.pump(const Duration(milliseconds: 350));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Ιπποκράτους'));
+      await t.pumpAndSettle();
+      expect(pin, (37.979, 23.757));
+      expect(find.text('Ιπποκράτους'), findsNothing);
+      expect(t.testTextInput.isVisible, isFalse);
+    });
 
     testWidgets('no direct route button for a street when the user asked for a number', (t) async {
       final api = _api(MockClient((r) async => r.url.host == 'geocode.haroldpoi.dev'

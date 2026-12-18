@@ -201,6 +201,18 @@ class AppLocalizationsEl extends AppLocalizations {
   String get mapAllFavorites => 'Όλα τα αγαπημένα · προσθήκη, σπίτι, δουλειά';
 
   @override
+  String get mapNearPin => 'Κοντά στην πινέζα';
+
+  @override
+  String get mapAreaSearch => 'Σε ποια περιοχή ψάχνεις;';
+
+  @override
+  String get mapTapPoint => 'Ή πάτησε ένα σημείο στον χάρτη.';
+
+  @override
+  String get mapAreaEmpty => 'Δεν βρέθηκε περιοχή.';
+
+  @override
   String get mapNearYou => 'Κοντά σου';
 
   @override

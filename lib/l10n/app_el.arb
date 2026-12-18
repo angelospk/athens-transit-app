@@ -106,6 +106,10 @@
     "description": "Tab and page title: saved stops, lines and places"
   },
   "mapAllFavorites": "Όλα τα αγαπημένα · προσθήκη, σπίτι, δουλειά",
+  "mapNearPin": "Κοντά στην πινέζα",
+  "mapAreaSearch": "Σε ποια περιοχή ψάχνεις;",
+  "mapTapPoint": "Ή πάτησε ένα σημείο στον χάρτη.",
+  "mapAreaEmpty": "Δεν βρέθηκε περιοχή.",
   "mapNearYou": "Κοντά σου",
   "@mapNearYou": {
     "description": "Tab of the home sheet; also the back label to it"

@@ -9,6 +9,16 @@ import 'package:flutter_test/flutter_test.dart';
 DeepLink? p(String url) => parseDeepLink(Uri.parse(url));
 
 void main() {
+  test('city aliases keep the card and direction', () {
+    expect(p('https://staseis.gr/SKG/line/oseth-01?dir=1#test'), const DeepLink(city: City.thessaloniki, line: 'oseth:01', dir: 1));
+    expect(p('https://staseis.gr/?city=Πάτρας'), const DeepLink(city: City.patras));
+    expect(p('https://staseis.gr/patra/stop/pat-55'), const DeepLink(city: City.patras, stop: 'pat:55'));
+    expect(findCities('skg'), [City.thessaloniki]);
+    expect(findCities('Αθή'), contains(City.athens));
+    expect(findCities('Θεσσ'), contains(City.thessaloniki));
+    expect(findCities('ΠΑΤΡΑΣ'), [City.patras]);
+    expect(p('https://staseis.gr/skg-old/'), isNull);
+  });
   group('canonical paths', () {
     test('the home page: no city, no card', () {
       expect(p('https://staseis.gr'), const DeepLink());
@@ -145,12 +155,15 @@ void main() {
     });
 
     test('no city it does not know', () {
-      final ids = City.values.map((c) => c.id).toSet();
+      for (final alias in ['SKG', 'ATH', 'Patra', 'Πάτρα', ...cityAliases.values.expand((names) => names)]) {
+        expect(claims('/$alias/'), isTrue);
+        expect(claims('/$alias/line/oseth-01'), isTrue);
+      }
       final named = {
         for (final x in [...paths, ...prefixes])
           ?x.split('/').where((s) => s.isNotEmpty).firstOrNull,
       };
-      expect(named.difference(ids), isEmpty);
+      expect(named.where((name) => resolveCity(name) == null), isEmpty);
     });
 
     test('the browser\'s pages stay in the browser', () {

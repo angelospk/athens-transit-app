@@ -258,12 +258,28 @@ bool inAnyCity(double lat, double lon) =>
     nearestCity(lat, lon) != null ||
     City.values.any((c) => lat >= c.box.s && lat <= c.box.n && lon >= c.box.w && lon <= c.box.e);
 
+/// Spellings Android must deliver to the app, in addition to the canonical city paths.
+const cityAliases = {
+  City.athens: ['ath', 'athina', 'athena', 'Αθήνας'],
+  City.thessaloniki: ['skg', 'thess', 'salonika', 'thesaloniki', 'Θεσσαλονίκης'],
+  City.patras: ['patra', 'Πάτρας'],
+};
+
+/// Exact city component of a link or picker query. Keep partial matches for the picker only.
+City? resolveCity(String? value) {
+  if (value == null || value.trim().isEmpty) return null;
+  final key = fold(value.trim());
+  return City.values.where((c) => c.id == key || c.ns == key || fold(c.name) == key ||
+      (cityAliases[c]?.any((alias) => fold(alias) == key) ?? false)).firstOrNull;
+}
+
 /// The picker's list: every city but Athens and Thessaloniki, by Greek name; [q] matches the Greek name
 /// (accents and case ignored), the id or the Latin name.
 List<City> findCities(String q) {
+  if (resolveCity(q) case final city?) return [city];
   final raw = q.trim().toLowerCase();
   final f = fold(q.trim());
-  final list = City.values.where((c) => c != City.athens && c != City.thessaloniki).toList()
+  final list = City.values.where((c) => raw.isNotEmpty || c != City.athens && c != City.thessaloniki).toList()
     ..sort((a, b) => fold(a.name).compareTo(fold(b.name)));
   if (raw.isEmpty) return list;
   return [

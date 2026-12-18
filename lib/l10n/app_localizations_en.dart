@@ -199,6 +199,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mapAllFavorites => 'All favourites · add, home, work';
 
   @override
+  String get mapNearPin => 'Near the pin';
+
+  @override
+  String get mapAreaSearch => 'Search an area';
+
+  @override
+  String get mapTapPoint => 'Or tap a point on the map.';
+
+  @override
+  String get mapAreaEmpty => 'No area found.';
+
+  @override
   String get mapNearYou => 'Near you';
 
   @override

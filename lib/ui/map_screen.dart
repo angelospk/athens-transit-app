@@ -19,7 +19,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/plan.dart' show TripDraw;
 import '../core/board.dart';
-import '../core/city.dart' show cityInName, inAnyCity, nearestCity;
+import '../core/city.dart' show cityName, cityInName, inAnyCity, nearestCity;
 import '../core/directions.dart';
 import '../core/geo.dart';
 import '../core/home_sheet.dart';
@@ -36,12 +36,12 @@ import '../core/rail.dart';
 import '../core/train_marker.dart';
 import '../core/stopfix.dart';
 import '../core/style_loads.dart';
-import '../data/api.dart' show MuniData;
+import '../data/api.dart' show MuniData, Place;
 import '../data/basemap.dart';
 import '../data/live.dart' show LiveHub;
 import '../data/locate.dart';
 import '../data/stopfix_store.dart';
-import '../data/store.dart';
+import '../data/store.dart' hide Place;
 import '../l10n/l10n.dart';
 import 'go_home_card.dart';
 import 'help.dart';
@@ -56,7 +56,7 @@ import 'search.dart';
 import 'station_panel.dart';
 import 'stop_screen.dart';
 import 'stop_arrival_summary.dart';
-import 'menu.dart' show WidgetsScreen, savePlaceAt;
+import 'menu.dart' show pickCity, WidgetsScreen, savePlaceAt;
 import 'stopfix_bar.dart';
 import 'theme.dart';
 import 'trip_focus.dart' show ActiveTrip, TripFocusOverlay;
@@ -272,6 +272,29 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   String? _offered;
   int _onBusT = 0; // when the GPS check last put the phone on a bus (s)
   Pt? _me;
+  Pt? _nearPin;
+
+  void _pinNearby(Pt at) {
+    FocusScope.of(context).unfocus();
+    closeSearchIfOpen();
+    mapSel.value = null;
+    homeTab.value = 0;
+    homeOpen.value = true;
+    setState(() {
+      _nearPin = at;
+      _centred = _compass = false;
+    });
+    _sheetTo(_half);
+    _draw();
+    _focus(at.$1, at.$2, 16, _half);
+  }
+
+  void _clearPin() {
+    if (_nearPin == null) return;
+    setState(() => _nearPin = null);
+    _draw();
+  }
+
   // The user's fix outside every city (Lefkada): only the blue dot and a message; the nearby stops, the
   // planner and the camera ignore it.
   Pt? _away;
@@ -355,6 +378,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     });
     mapSel.addListener(_onSel);
     homeOpen.addListener(_onHome);
+    homeTab.addListener(_clearPin);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && mapSel.value == null && homeOpen.value) _sheetTo(_half); // «Αγαπημένα» from a notification
     });
@@ -380,7 +404,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         }
       });
       if (p == null || away) return;
-      if (mapSel.value == null && _inCity(p)) _focus(p.$1, p.$2, 15, _cover());
+      if (mapSel.value == null && _nearPin == null && _inCity(p)) _focus(p.$1, p.$2, 15, _cover());
       _offerCity(p);
     });
   }
@@ -469,6 +493,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   void dispose() {
     mapSel.removeListener(_onSel);
     homeOpen.removeListener(_onHome);
+    homeTab.removeListener(_clearPin);
     tripDraw.removeListener(_drawTrip);
     activeTrip.removeListener(_onActiveTrip);
     _trip?.currentLegIndex.removeListener(_onLeg);
@@ -623,6 +648,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     setState(() {});
     if (mapSel.value != null) return;
     _homeAt = _half;
+    if (!homeOpen.value) _clearPin();
     if (!homeOpen.value && (_sheetSize ?? 1) <= _collapsed + .03) return; // dragged down there already
     if (!homeOpen.value) {
       _sheetTo(_collapsed);
@@ -1459,7 +1485,9 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           }
         }
     }
+    final pin = _nearPin;
     final picked = switch (sel) {
+      null when pin != null && !focusMode => (name: 'pin|$pin', lat: pin.$1, lon: pin.$2),
       StopSel(:final stop) => (name: stop.name, lat: stop.lat, lon: stop.lon),
       PlaceSel(:final name, :final at) => (name: name, lat: at.$1, lon: at.$2),
       StationSel(:final name, :final at) => (name: name, lat: at.$1, lon: at.$2),
@@ -1689,14 +1717,10 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                 c.onFeatureTapped.add(_tap);
                 if (mapSel.value case final s?) _frame(s); // a selection made before the map existed
               },
-              // An empty spot closes what is open, as on the web.
+              // Feature taps go to _tap. Empty map taps move the nearby origin.
               onMapClick: (_, at) {
                 if (_fixTap(at) || activeTrip.value != null) return;
-                if (mapSel.value != null) {
-                  mapSel.value = null;
-                } else if ((_sheetSize ?? 0) > _half + .05) {
-                  _sheetTo(_half);
-                }
+                _pinNearby((at.latitude, at.longitude));
               },
               onStyleLoadedCallback: _onStyle,
               onCameraIdle: _loadTiles,
@@ -1809,6 +1833,8 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                     null => ListenableBuilder(
                         listenable: d.live,
                         builder: (context, _) => _HomeSheet(
+                          pin: _nearPin,
+                          onPin: _pinNearby,
                           me: _me,
                           visible: !folded && trip == null && stopFix.value == null,
                           memo: _near,
@@ -1818,8 +1844,9 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                           scroll: scroll,
                           onFold: () => homeOpen.value = false,
                           onLocate: () async {
+                            _clearPin();
                             final p = await askPosition(anywhere: true);
-                            if (!mounted || p == null) return;
+                            if (!mounted || p == null || _nearPin != null) return;
                             if (_outside(p)) return;
                             setState(() {
                               _me = p;
@@ -1864,7 +1891,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
             ),
             // The home bar floats over the map and the open home sheet, as iOS Find My.
             if (showsHomeBar(sel, trip: trip != null, fixing: stopFix.value != null))
-              Positioned(left: 0, right: 0, bottom: inset.bottom + _tabsGap, child: const Center(child: HomeBar())),
+              Positioned(left: 0, right: 0, bottom: inset.bottom + _tabsGap, child: Center(child: HomeBar(city: cityName(d.store.city, context.l10n), onCity: () => pickCity(context)))),
             // Last, so the search results lie over the map buttons and the sheet.
             if (stopFix.value == null && trip == null)
               ValueListenableBuilder<double>(
@@ -2031,6 +2058,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
 
   // «Πού είμαι» as in Google Maps: centres on the user above the sheet or the bar, then the compass, then north up.
   Future<void> _locate() async {
+    _clearPin();
     if (_compass) {
       setState(() => _compass = _centred = false);
       await _map?.updateMyLocationTrackingMode(MyLocationTrackingMode.none);
@@ -2043,7 +2071,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       return;
     }
     final p = await myPosition(anywhere: true);
-    if (!mounted || p == null) return;
+    if (!mounted || p == null || _nearPin != null) return;
     if (_outside(p)) return;
     _offerCity(p);
     followBus.value = false;
@@ -2061,6 +2089,60 @@ bool mapShown(BuildContext context) =>
     (ModalRoute.of(context)?.isCurrent ?? true) && WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
 
 // Screen 15: no network. The times below are estimates from the last data.
+class AreaSearch extends StatefulWidget {
+  const AreaSearch({super.key, required this.onPin});
+  final ValueChanged<Pt> onPin;
+
+  @override
+  State<AreaSearch> createState() => _AreaSearchState();
+}
+
+class _AreaSearchState extends State<AreaSearch> {
+  Timer? _timer;
+  final _text = TextEditingController();
+  List<Place>? _results;
+
+  void _search(String value) {
+    _timer?.cancel();
+    setState(() => _results = null);
+    final q = value.trim();
+    if (q.length < 3) return;
+    final api = Deps.of(context).api;
+    _timer = Timer(const Duration(milliseconds: 300), () async {
+      final places = await api.places(q).catchError((_) => <Place>[]);
+      if (mounted && _text.text.trim() == q) setState(() => _results = places);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(children: [
+    TextField(
+      controller: _text,
+      onChanged: _search,
+      decoration: InputDecoration(hintText: context.l10n.mapAreaSearch, prefixIcon: const Icon(Icons.search)),
+    ),
+    if (_results?.isEmpty == true) Text(context.l10n.mapAreaEmpty),
+    for (final p in _results?.take(5) ?? const <Place>[])
+      ListTile(
+        title: Text(p.name),
+        subtitle: Text(p.detail),
+        onTap: () {
+          FocusScope.of(context).unfocus();
+          _text.clear();
+          _search('');
+          widget.onPin((p.lat, p.lon));
+        },
+      ),
+  ]);
+}
+
 // A home tab open: its title, then the smart card and its list. «Κοντά σου»: the nearest bus stop with my lines,
 // the nearest rail station, then the rest, each grouped by stop (or, with "only my lines", where those lines are
 // now). Without the user's position (no permission, location off, still looking) a way to allow it. Each tab keeps
@@ -2068,6 +2150,8 @@ bool mapShown(BuildContext context) =>
 class _HomeSheet extends StatefulWidget {
   const _HomeSheet(
       {required this.me,
+      required this.pin,
+      required this.onPin,
       required this.visible,
       required this.memo,
       required this.located,
@@ -2078,6 +2162,8 @@ class _HomeSheet extends StatefulWidget {
       required this.onLocate});
   final Pt? me;
   final bool visible;
+  final Pt? pin;
+  final ValueChanged<Pt> onPin;
   final NearMemo memo;
   final bool located;
   final TripIndex? ix;
@@ -2125,9 +2211,13 @@ class _HomeSheetState extends State<_HomeSheet> {
     final groups = _groups(context);
     return ListView(controller: widget.scroll, padding: const EdgeInsets.fromLTRB(16, 0, 16, _tabsGap + _tabsDp + 24), children: [
       const SheetHandle(),
-      HomeHeader(tab: _tab, onFold: widget.onFold),
+      HomeHeader(tab: _tab, pinned: widget.pin != null, onFold: widget.onFold),
       const SizedBox(height: 8),
-      SmartCard(me: me, ix: ix, visible: widget.visible),
+      if (_tab == 0) AreaSearch(key: ValueKey(widget.pin), onPin: widget.onPin),
+      if (widget.pin != null)
+        TextButton.icon(onPressed: widget.onLocate, icon: const Icon(Icons.my_location), label: Text(context.l10n.mapUseMyLocation))
+      else
+        SmartCard(me: me, ix: ix, visible: widget.visible),
       ..._tab == 0 ? _near(context, groups) : _favs(context),
     ]);
   }
@@ -2135,8 +2225,8 @@ class _HomeSheetState extends State<_HomeSheet> {
   // The «Κοντά σου» groups; null with "only my lines" or without the user's position.
   List<NearPlace>? _groups(BuildContext context) {
     final d = Deps.of(context);
-    final here = me;
-    if (d.store.onlyMine || here == null) return null;
+    final here = widget.pin ?? me;
+    if ((d.store.onlyMine && widget.pin == null) || here == null) return null;
     final shown = [
       for (final s in widget.stations)
         if (d.store.city.rail && (s.railId != null ? d.store.showRail : s.lines.every((l) => l.startsWith('T')) ? d.store.showTram : d.store.showMetro)) s,
@@ -2147,7 +2237,7 @@ class _HomeSheetState extends State<_HomeSheet> {
   List<Widget> _near(BuildContext context, List<NearPlace>? groups) {
     final d = Deps.of(context);
     final t = context.tones;
-    if (d.store.onlyMine) return [_MyLines(ix: ix)];
+    if (d.store.onlyMine && widget.pin == null) return [_MyLines(ix: ix)];
     if (groups == null) {
       return [
         if (!widget.located)
@@ -2173,7 +2263,7 @@ class _HomeSheetState extends State<_HomeSheet> {
               const SizedBox(height: 10),
               FilledButton.icon(onPressed: widget.onLocate, icon: const Icon(Icons.my_location), label: Text(context.l10n.mapUseMyLocation)),
               const SizedBox(height: 4),
-              Text(context.l10n.mapOrSearch, style: TextStyle(fontSize: 12.5, color: t.muted)),
+              Text(context.l10n.mapTapPoint, style: TextStyle(fontSize: 12.5, color: t.muted)),
             ]),
           ),
       ];
@@ -2249,7 +2339,8 @@ class _HomeSheetState extends State<_HomeSheet> {
 /// The open home sheet's top row: the tab's title, when the arrivals last came (or «offline») and a chevron that folds
 /// the sheet to the home bar.
 class HomeHeader extends StatelessWidget {
-  const HomeHeader({super.key, required this.tab, required this.onFold});
+  const HomeHeader({super.key, required this.tab, required this.onFold, this.pinned = false});
+  final bool pinned;
   final int tab;
   final VoidCallback onFold;
 
@@ -2261,7 +2352,7 @@ class HomeHeader extends StatelessWidget {
       height: 48,
       child: Row(children: [
         Expanded(
-          child: Text(tab == 0 ? l.mapNearYou : l.mapFavorites,
+          child: Text(pinned ? l.mapNearPin : tab == 0 ? l.mapNearYou : l.mapFavorites,
               maxLines: 1, overflow: TextOverflow.ellipsis, style: Ds.titleLg.copyWith(color: t.ink)),
         ),
         const SizedBox(width: 8),
@@ -2351,7 +2442,9 @@ class _Glass extends StatelessWidget {
 /// over the safe area. Folded (only the bar, with a handle) no tab is picked; a tap opens the sheet on a tab and a tap
 /// on the open tab folds it (tapHomeTab). A drag up opens the last tab; a drag down on the open bar folds it.
 class HomeBar extends StatefulWidget {
-  const HomeBar({super.key});
+  const HomeBar({super.key, required this.city, required this.onCity});
+  final String city;
+  final VoidCallback onCity;
 
   @override
   State<HomeBar> createState() => _HomeBarState();
@@ -2389,11 +2482,11 @@ class _HomeBarState extends State<HomeBar> {
               selected: picked,
               button: true,
               excludeSemantics: true,
-              label: label,
+              label: i == 2 ? '${l.menuChangeCity}, $label' : label,
               child: Material(
                 type: MaterialType.transparency,
                 child: InkWell(
-                  onTap: () => tapHomeTab(i),
+                  onTap: i == 2 ? widget.onCity : () => tapHomeTab(i),
                   customBorder: const StadiumBorder(),
                   child: Ink(
                     decoration: ShapeDecoration(shape: const StadiumBorder(), color: picked ? t.accent.withValues(alpha: .13) : null),
@@ -2439,6 +2532,7 @@ class _HomeBarState extends State<HomeBar> {
                   child: Row(children: [
                     tab(0, l.mapNearYou, Icons.near_me_outlined, Icons.near_me),
                     tab(1, l.mapFavorites, Icons.star_outline, Icons.star),
+                    tab(2, '${widget.city} ▾', Icons.location_city, Icons.location_city),
                   ]),
                 ),
               ]),
