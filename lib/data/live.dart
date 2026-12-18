@@ -36,6 +36,9 @@ class LiveHub extends ChangeNotifier {
 
   // Lines whose last fetch failed and whose data is the saved copy.
   final offline = <String>{};
+  final _savedLines = <String>{};
+
+  bool isLineLive(String line) => api.net.value && !offline.contains(line) && !_savedLines.contains(line);
   int? lastOkAt; // Unix s of the last successful fetch
 
   /// Unix s of the newest data (the server's updated_at) of the watched lines, also the saved copy after a cold
@@ -105,6 +108,7 @@ class LiveHub extends ChangeNotifier {
       offline.remove(l);
       _attempted.remove(l);
       _dead.remove(l);
+      _savedLines.remove(l);
     }
     final added = next.difference(_watched);
     _watched = next;
@@ -135,7 +139,8 @@ class LiveHub extends ChangeNotifier {
     } catch (_) {/* retried with the next poll */}
     if (!lives.containsKey(line)) {
       final saved = await api.savedLive(line);
-      if (saved != null && !lives.containsKey(line)) {
+      if (saved != null && _watched.contains(line) && !lives.containsKey(line)) {
+        _savedLines.add(line);
         lives[line] = saved;
         notifyListeners();
       }
@@ -163,6 +168,7 @@ class LiveHub extends ChangeNotifier {
       if (!_watched.contains(line)) return; // unwatched while the request ran: its screen polls it now
       lives[line] = l;
       offline.remove(line);
+      _savedLines.remove(line);
       _backoff.remove(line);
       lastOkAt = nowS;
       final wait = (l.nextUpdateAt - nowS) * 1000 + 1000 + _rng.nextInt(2000);
@@ -235,38 +241,72 @@ class LiveHub extends ChangeNotifier {
 
   int _outsideAt = 0; // the newest updated_at of a line fetched outside the hub (a line card, a bus card)
 
-  Future<Map<String, LineLive>> nearbyLives(double lat, double lon, Iterable<String> lines) async {
+  // Keep the last successful stop-area tiles in memory so summary and detail can
+  // use the same positions if a request fails. The board bounds the fix age.
+  final _stopTiles = <(int, int), VehicleTile>{};
+
+  Future<({Map<String, LineLive> live, Map<String, LineLive> saved, int? completeAt})> nearbyLives(
+      double lat, double lon, Iterable<String> lines) async {
     final n = 1 << 13;
     final x = ((lon + 180) / 360 * n).floor();
     final latR = lat * pi / 180;
     final y = ((1 - log(tan(latR) + 1 / cos(latR)) / pi) / 2 * n).floor();
     final want = lines.toSet();
-    final best = <String, ({Vehicle v, int at})>{};
-    var updated = 0, next = 0;
-    var ok = false;
-    await Future.wait([
-      for (var dx = -1; dx <= 1; dx++)
-        for (var dy = -1; dy <= 1; dy++)
-          api.tile(13, x + dx, y + dy).then((t) {
-            ok = true;
-            updated = max(updated, t.updatedAt);
-            next = max(next, t.nextUpdateAt);
-            for (final v in t.vehicles) {
-              final b = best[v.id];
-              if (b == null || v.positionAt > b.v.positionAt || (v.positionAt == b.v.positionAt && t.updatedAt > b.at)) {
-                best[v.id] = (v: v, at: t.updatedAt);
-              }
-            }
-          }).catchError((_) {}),
-    ]);
-    final byLine = <String, List<Vehicle>>{};
-    for (final b in best.values) {
-      if (!want.contains(b.v.line)) continue;
-      (byLine[b.v.line!] ??= []).add(b.v);
+    Future<(VehicleTile?, bool)> loadTile(int x, int y) async {
+      final key = (x, y);
+      try {
+        final tile = await api.tile(13, x, y);
+        _stopTiles.remove(key);
+        _stopTiles[key] = tile;
+        if (_stopTiles.length > 64) _stopTiles.remove(_stopTiles.keys.first);
+        return (tile, true);
+      } catch (_) {
+        return (_stopTiles[key], false);
+      }
     }
-    await loadStatics(byLine.keys); // all at once, not one line after the other
-    if (ok) markOk();
-    return {for (final e in byLine.entries) e.key: LineLive(line: e.key, updatedAt: updated, nextUpdateAt: next, vehicles: e.value)};
+
+    final tiles = await Future.wait([
+      for (var dx = -1; dx <= 1; dx++)
+        for (var dy = -1; dy <= 1; dy++) loadTile(x + dx, y + dy),
+    ]);
+    final live = <String, LineLive>{}, saved = <String, LineLive>{};
+    final best = <String, ({Vehicle v, bool fresh, int at})>{};
+    var liveUpdated = 0, liveNext = 0, savedUpdated = 0, savedNext = 0;
+    for (final (tile, fresh) in tiles) {
+      if (tile == null) continue;
+      if (fresh) {
+        liveUpdated = max(liveUpdated, tile.updatedAt);
+        liveNext = max(liveNext, tile.nextUpdateAt);
+      } else {
+        savedUpdated = max(savedUpdated, tile.updatedAt);
+        savedNext = max(savedNext, tile.nextUpdateAt);
+      }
+      for (final v in tile.vehicles) {
+        final line = v.line;
+        if (line == null || !want.contains(line)) continue;
+        final key = '${fresh ? 'live' : 'saved'}|${v.id}';
+        final b = best[key];
+        if (b == null || v.positionAt > b.v.positionAt || (v.positionAt == b.v.positionAt && tile.updatedAt > b.at)) {
+          best[key] = (v: v, fresh: fresh, at: tile.updatedAt);
+        }
+      }
+    }
+    for (final b in best.values) {
+      final line = b.v.line!;
+      final target = b.fresh ? live : saved;
+      target.putIfAbsent(line, () => LineLive(
+        line: line,
+        updatedAt: b.fresh ? liveUpdated : savedUpdated,
+        nextUpdateAt: b.fresh ? liveNext : savedNext,
+        vehicles: [],
+      )).vehicles.add(b.v);
+    }
+    await loadStatics({...live.keys, ...saved.keys});
+    if (tiles.any((t) => t.$2)) markOk();
+    final completeAt = tiles.every((t) => t.$2)
+        ? tiles.map((t) => t.$1!.updatedAt).reduce(min)
+        : null;
+    return (live: live, saved: saved, completeAt: completeAt);
   }
 
   @override
@@ -286,7 +326,7 @@ class LiveHub extends ChangeNotifier {
 /// citywide tiles around it. Empty without data.
 Future<List<Arrival>> nextArrivalsAt(LiveHub live, String line, String variant, (String, double, double) stop, {String? stopId}) async {
   final (name, lat, lon) = stop;
-  final lives = await live.nearbyLives(lat, lon, [line]);
+  final lives = (await live.nearbyLives(lat, lon, [line])).live;
   final st = live.statics[line];
   if (st == null || lives[line] == null) return <Arrival>[];
   return [

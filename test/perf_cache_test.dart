@@ -160,7 +160,7 @@ void main() {
       g.complete();
     }
     final got = await done;
-    expect(got.keys.toSet(), {'A', 'B', 'C'});
+    expect(got.live.keys.toSet(), {'A', 'B', 'C'});
     expect(live.statics.keys.toSet(), {'A', 'B', 'C'});
   });
 

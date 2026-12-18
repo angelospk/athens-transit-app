@@ -64,7 +64,7 @@ void main() {
     final hub = LiveHub(api, clockMs: () => 1000000);
     hub.statics['A'] = LineStatic(id: 'A', variants: const {}, stops: const {});
     final lives = await hub.nearbyLives(lat, lon, ['A']);
-    final vs = lives['A']!.vehicles;
+    final vs = lives.live['A']!.vehicles;
     expect(vs.where((v) => v.id == 'v1'), hasLength(1));
     expect(vs.firstWhere((v) => v.id == 'v1').positionAt, 1005, reason: 'the newer position wins');
     expect(vs.where((v) => v.id == 'v2'), hasLength(1));

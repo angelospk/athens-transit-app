@@ -3,6 +3,8 @@
 // version the payload carries: the bot refuses a payload made from other data. The iPhone sends it to
 // push.staseis.gr (background/ios_push.dart), which watches the alert and pushes each hit.
 //
+// With stop suspensions, "3"/"4" replace "1"/"2" and carry a 13-digit FNV-1a 64 fingerprint
+// of the full ASCII version. Plain dates keep their original wire format.
 //   "1" · version (3, base36 days since 2020-01-01) · n (1) · entries of 5:
 //   line (2, index in the sorted line ids) · variant (1, index in the line's sorted variant ids) · i (2)
 //
@@ -21,7 +23,7 @@ const maxPayload = 64;
 const maxN = 7;
 
 final _epoch = DateTime.utc(2020);
-final _day = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+final _version = RegExp(r'^(\d{4}-\d{2}-\d{2})(?:-closed-(.+))?$');
 final _alphabet = RegExp(r'^[0-9a-z]+$');
 
 String? _b36(int n, int w) => n >= 0 && n < pow(36, w) ? n.toRadixString(36).padLeft(w, '0') : null;
@@ -29,8 +31,19 @@ String? _b36(int n, int w) => n >= 0 && n < pow(36, w) ? n.toRadixString(36).pad
 int? _un36(String s) => _alphabet.hasMatch(s) ? int.parse(s, radix: 36) : null;
 
 String? _ver(String v) {
-  final d = _day.hasMatch(v) ? DateTime.tryParse('${v}T00:00:00Z') : null;
-  return d == null ? null : _b36((d.difference(_epoch).inMilliseconds / 86400000).round(), 3);
+  final match = _version.firstMatch(v);
+  if (match == null) return null;
+  final d = DateTime.tryParse('${match[1]}T00:00:00Z');
+  if (d == null || d.toIso8601String().substring(0, 10) != match[1]) return null;
+  if (match[2] != null) {
+    var hash = BigInt.parse('cbf29ce484222325', radix: 16);
+    final prime = BigInt.from(0x100000001b3);
+    for (final c in v.codeUnits) {
+      hash = ((hash ^ BigInt.from(c)) * prime).toUnsigned(64);
+    }
+    return hash.toRadixString(36).padLeft(13, '0');
+  }
+  return _b36((d.difference(_epoch).inMilliseconds / 86400000).round(), 3);
 }
 
 // JS sorts strings by UTF-16 code units, as Dart's compareTo does.
@@ -67,10 +80,10 @@ bool _validRep(Rep r) =>
 String? encodeAlert(TripIndex ix, int n, List<AlertLines> lines, {Rep? rep, int max = maxPayload}) {
   final v = _ver(ix.v);
   if (v == null || n < 1 || n > maxN) return null;
-  var head = '1$v$n';
+  var head = '${v.length == 3 ? 1 : 3}$v$n';
   if (rep != null) {
     if (!_validRep(rep)) return null;
-    head = '2$v$n${_b36(rep.days, 2)}${_b36(rep.start ~/ 5, 2)}${_b36(rep.len ~/ 15, 1)}';
+    head = '${v.length == 3 ? 2 : 4}$v$n${_b36(rep.days, 2)}${_b36(rep.start ~/ 5, 2)}${_b36(rep.len ~/ 15, 1)}';
   }
   final ids = _lineIds(ix);
   final out = StringBuffer(head);
@@ -96,14 +109,16 @@ Decoded _bad(String why) => (ok: false, why: why, n: 0, lines: const [], rep: nu
 
 /// The payload read back (the bot's side; here for the tests).
 Decoded decodeAlert(TripIndex ix, String p) {
-  final head = p.startsWith('1') ? 5 : p.startsWith('2') ? 10 : 0;
-  if (head == 0 || p.length > maxPayload || p.length < head + 5 || (p.length - head) % 5 != 0 || !_alphabet.hasMatch(p)) return _bad('bad');
-  if (p.substring(1, 4) != _ver(ix.v)) return _bad('old');
-  final n = _un36(p[4]) ?? 0;
+  final weekly = p.startsWith('2') || p.startsWith('4');
+  final pos = p.startsWith('3') || p.startsWith('4') ? 14 : 4;
+  final head = pos + (weekly ? 6 : 1);
+  if (!RegExp(r'^[1-4]').hasMatch(p) || p.length > maxPayload || p.length < head + 5 || (p.length - head) % 5 != 0 || !_alphabet.hasMatch(p)) return _bad('bad');
+  if (p.substring(1, pos) != _ver(ix.v)) return _bad('old');
+  final n = _un36(p[pos]) ?? 0;
   if (n < 1 || n > maxN) return _bad('bad');
   Rep? rep;
-  if (head == 10) {
-    rep = (days: _un36(p.substring(5, 7))!, start: _un36(p.substring(7, 9))! * 5, len: _un36(p[9])! * 15);
+  if (weekly) {
+    rep = (days: _un36(p.substring(pos + 1, pos + 3))!, start: _un36(p.substring(pos + 3, pos + 5))! * 5, len: _un36(p[pos + 5])! * 15);
     if (!_validRep(rep)) return _bad('bad');
   }
   final ids = _lineIds(ix);

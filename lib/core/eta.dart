@@ -113,6 +113,7 @@ class Arrival {
   final int etaS;
   final int? stopsLeft, delayS;
   final int positionAt;
+  final bool estimate;
   final String? back; // on a loop, the place the bus heads back to once past the turn
   final int? stopIndex; // the index in the variant's stops this arrival is for (a loop lists its first stop twice)
   const Arrival({
@@ -124,13 +125,14 @@ class Arrival {
     required this.stopsLeft,
     required this.delayS,
     required this.positionAt,
+    this.estimate = false,
     this.back,
     this.stopIndex,
   });
 }
 
 /// Live vehicles still before [stopId], soonest first.
-List<Arrival> arrivalsAt(String stopId, Map<String, LineStatic> statics, Map<String, LineLive> lives, int nowS) {
+List<Arrival> arrivalsAt(String stopId, Map<String, LineStatic> statics, Map<String, LineLive> lives, int nowS, {bool estimate = false}) {
   final out = <Arrival>[];
   for (final e in lives.entries) {
     final st = statics[e.key];
@@ -163,6 +165,7 @@ List<Arrival> arrivalsAt(String stopId, Map<String, LineStatic> statics, Map<Str
         stopsLeft: stopsLeft(stops, i, v, nowS),
         delayS: v.delayS,
         positionAt: v.positionAt,
+        estimate: estimate,
         back: st.returnsTo(vid, i),
         stopIndex: i,
       ));

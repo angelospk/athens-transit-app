@@ -77,35 +77,53 @@ void main() {
         }),
       );
     await startApp(t, net, () async {
-      final map = t.state<MapScreenState>(find.byType(MapScreen));
-      await untilReady(t, () => map.visibleRail != null, 'map layers');
+      final mapScreen = find.byType(MapScreen);
+      await waitFor(t, mapScreen);
+      final map = t.state<MapScreenState>(mapScreen);
+      await untilReady(
+        t,
+        () => map.controller != null,
+        'native map controller',
+      );
+      await untilReady(
+        t,
+        () => map.visibleRail != null,
+        'native map layer setup',
+      );
       final controller = map.controller!;
       await controller.moveCamera(CameraUpdate.newLatLngZoom(at, 17));
-      await idle(t, const Duration(seconds: 2));
+
+      // The layer setup and camera callbacks can finish before the renderer
+      // shows the source data. Give all layer queries a shared deadline.
+      final renderWait = Stopwatch()..start();
+      Future<List<dynamic>> renderedAt(Point<double> p, String layer) async {
+        var features = await controller.queryRenderedFeatures(p, [layer], null);
+        while (features.isEmpty && renderWait.elapsed < _nativeTimeout) {
+          await t.pump(const Duration(milliseconds: 200));
+          features = await controller.queryRenderedFeatures(p, [layer], null);
+        }
+        return features;
+      }
+
       final screen = await controller.toScreenLocation(at);
       final point = Point(screen.x.toDouble(), screen.y.toDouble());
       expect(
-        await controller.queryRenderedFeatures(point, ['stop-sign'], null),
+        await renderedAt(point, 'stop-sign'),
         isNotEmpty,
+        reason: 'stop-sign',
       );
       for (final entry in stations.entries) {
         final p = await controller.toScreenLocation(entry.value);
         final kind = entry.key == 'M2' ? 'metro' : 'tram';
         for (final layer in ['$kind-mark', '$kind-station']) {
           expect(
-            await controller.queryRenderedFeatures(
-              Point(p.x.toDouble(), p.y.toDouble()),
-              [layer],
-              null,
-            ),
+            await renderedAt(Point(p.x.toDouble(), p.y.toDouble()), layer),
             isNotEmpty,
             reason: layer,
           );
         }
       }
-      final hits = await controller.queryRenderedFeatures(point, [
-        'stop-hit',
-      ], null);
+      final hits = await renderedAt(point, 'stop-hit');
       expect(
         hits,
         isNotEmpty,
@@ -126,7 +144,11 @@ void main() {
       await waitFor(t, rows);
       final row = rows.first;
       await t.ensureVisible(row);
-      await waitFor(t, rows.hitTestable());
+      await untilReady(
+        t,
+        () => rows.tryEvaluate() && row.hitTestable().tryEvaluate(),
+        'first arrival row is tappable',
+      );
       expect(t.widget<ArrivalRow>(row).minutesOnly, isTrue);
       await t.tap(row);
       final bus = find.byType(VehiclePanel);
@@ -138,14 +160,18 @@ void main() {
   });
 }
 
+const _nativeTimeout = Duration(seconds: 60);
+
 Future<void> untilReady(
   WidgetTester t,
   bool Function() ready,
   String what,
 ) async {
-  final deadline = DateTime.now().add(const Duration(seconds: 15));
+  final wait = Stopwatch()..start();
   while (!ready()) {
-    if (DateTime.now().isAfter(deadline)) throw TestFailure('Not ready: $what');
-    await t.pump(const Duration(milliseconds: 100));
+    if (wait.elapsed >= _nativeTimeout) {
+      throw TestFailure('Not ready after ${_nativeTimeout.inSeconds}s: $what');
+    }
+    await t.pump(const Duration(milliseconds: 200));
   }
 }

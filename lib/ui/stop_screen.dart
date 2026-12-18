@@ -7,15 +7,12 @@ import 'package:flutter/material.dart';
 
 import '../background/service.dart' show AlertService;
 import '../core/city.dart';
-import '../core/athens_time.dart';
 import '../core/eta.dart';
-import '../core/models.dart';
 import '../core/nearby.dart';
 import '../core/rules.dart';
 import '../core/stop_arrivals.dart';
 import '../data/api.dart' show ServerStopBoard;
-import '../data/live.dart';
-import '../data/stop_board.dart' show mergeArrivals;
+import '../data/stop_board.dart';
 import '../data/stopfix_store.dart';
 import '../data/store.dart';
 import '../l10n/l10n.dart';
@@ -24,7 +21,7 @@ import 'lines_picker.dart';
 import 'theme.dart';
 import 'map_sel.dart';
 import 'stopfix_bar.dart';
-import 'stop_arrival_summary.dart' show StopCode;
+import 'stop_arrival_summary.dart' show StopCode, StopLineLinks;
 import 'widgets.dart';
 
 class StopRef {
@@ -61,59 +58,38 @@ const plannedCap = 4;
 class _StopPanelState extends State<StopPanel> {
   bool all = false;
   bool _allPlanned = false;
-  Map<String, LineLive> others = {};
-  Map<String, Map<String, dynamic>> _schedules = {}; // line -> today's timetable, when the backend has it
   Timer? _timer;
-  TripIndex? _ix;
-  String? _code;
-  ({String name, double lat, double lon, int m, String? stopId})? _across; // the stop across the road, another name
-  bool _askedAcross = false;
-  StopRef? _schedFor; // the stop whose timetables are loading: a second call for it waits for that one
-  ServerStopBoard? _server;
+  StopBoard? _board;
+  StopBoard? _loadingBoard;
+  ({String name, double lat, double lon, int m, String? stopId})? _across;
   Timer? _boardTimer;
   int _boardQuick = 0;
-  String? _boardId;
 
   StopRef get s => widget.stop;
-  String? get _stopId => s.stopId ?? (_ix == null ? null : stopIdAt(_ix!, s.name, s.lat, s.lon));
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // The timetable too, now and then: a run that did not start is known only some minutes after it.
-    _timer ??= Timer.periodic(const Duration(seconds: 20), (t) {
-      _loadOthers();
-      if (t.tick % 15 == 0) _loadSchedules();
-    });
-    if (!_askedAcross) {
-      _askedAcross = true;
-      _warmStatics();
-      _loadAcross();
-    }
-    if (others.isEmpty) _loadOthers();
-    if (_schedules.isEmpty) _loadSchedules();
-    _syncBoard();
+    if (!identical(_board?.hub, Deps.of(context).live)) _syncBoard();
+    _timer ??= Timer.periodic(const Duration(seconds: 30), (_) => _load());
+  }
+
+  void _syncBoard() {
+    final hub = Deps.of(context).live;
+    _across = null;
+    _boardTimer?.cancel();
+    _boardTimer = null;
+    _boardQuick = 0;
+    _board = StopBoard(
+      hub, name: s.name, lat: s.lat, lon: s.lon, selected: s.lines, stopId: s.stopId, knownLines: s.lines,
+    );
+    _load();
   }
 
   // The backend's stop board: every 20 s, or again in 2 s while warming/refreshing, at most 3 quick retries
   // in a row. The local arrivals stay the fallback when the board is unavailable.
-  void _syncBoard() {
-    final id = _stopId;
-    if (id == null || id == _boardId) return;
-    _boardTimer?.cancel();
-    _boardId = id;
-    _boardQuick = 0;
-    _server = null;
-    _pollBoard();
-  }
-
-  Future<void> _pollBoard() async {
-    final id = _boardId;
-    if (id == null || !mounted) return;
-    final d = Deps.of(context);
-    final b = await d.api.stopBoard(id);
-    if (!mounted || id != _boardId) return;
-    if (_server != b) setState(() => _server = b);
+  void _armBoardPoll(StopBoard board, ServerStopBoard? b) {
+    if (_boardTimer != null || !mounted || !identical(_board, board)) return;
     final int wait;
     if (b?.pending == true && _boardQuick < 3) {
       _boardQuick++;
@@ -122,77 +98,44 @@ class _StopPanelState extends State<StopPanel> {
       _boardQuick = 0;
       wait = 20;
     }
-    _boardTimer?.cancel();
-    _boardTimer = Timer(Duration(seconds: wait), _pollBoard);
+    _boardTimer = Timer(Duration(seconds: wait), () {
+      _boardTimer = null;
+      _pollBoard(board);
+    });
   }
 
-  // Every line's route, asked at once beside the tiles and the timetables: the planned rows and the
-  // other lines' arrivals need it, and it is usually on disk.
-  void _warmStatics() => unawaited(Deps.of(context).live.loadStatics(s.lines));
-
-  // The stop across the road, from the planner's index: one fetch, and only this stop's few neighbours.
-  Future<void> _loadAcross() async {
-    final stop = s;
-    try {
-      final ix = await Deps.of(context).api.trips();
-      if (!mounted || stop != s) return;
-      setState(() {
-        _ix = ix;
-        _across = acrossStop(ix, stop.name, stop.lat, stop.lon, stopId: stop.stopId);
-      });
-      _syncBoard();
-      final id = stopIdAt(ix, stop.name, stop.lat, stop.lon, stopId: stop.stopId);
-      if (id != null) {
-        final code = await Deps.of(context).api.publicStopCode(id);
-        if (mounted && stop == s) setState(() => _code = code);
-      }
-    } catch (_) {
-      // No index: the card keeps its line count alone.
-    }
-  }
-
-  // Each batch shows as soon as it and its routes are in: the first lines' runs do not wait for the last.
-  Future<void> _loadSchedules() async {
-    final stop = s;
-    if (_schedFor == stop) return;
-    _schedFor = stop;
+  Future<void> _pollBoard(StopBoard board) async {
+    if (!mounted || !identical(_board, board)) return;
+    final id = board.resolvedStopId ?? board.stopId;
+    if (id == null) return;
     final d = Deps.of(context);
-    final lines = stop.lines.toList();
+    final b = await d.api.stopBoard(id);
+    if (!mounted || !identical(_board, board)) return;
+    if (board.server != b) setState(() => board.server = b);
+    _armBoardPoll(board, b);
+  }
+
+  Future<void> _load() async {
+    final board = _board!;
+    if (identical(_loadingBoard, board)) return;
+    _loadingBoard = board;
+    var hadIndex = board.index != null;
     try {
-      for (var k = 0; k < lines.length; k += 6) {
-        // A few at a time: the server queues at most 16 OASA calls, and a refused one falls back to the old GTFS.
-        final batch = lines.skip(k).take(6).toList();
-        final js = await Future.wait(batch.map(d.api.cachedSchedule));
-        final got = <String, Map<String, dynamic>>{
-          for (final (i, j) in js.indexed)
-            if (j != null && j['expired'] != true) batch[i]: j, // an expired timetable is not today's
-        };
-        await d.live.loadStatics(got.keys); // no bus near: the route still places the stop
-        if (!mounted || stop != s) return;
-        setState(() => _schedules = {..._schedules}
-          ..removeWhere((l, _) => batch.contains(l))
-          ..addAll(got));
-      }
+      await board.load(
+        onUpdate: () {
+          if (!mounted || !identical(_board, board)) return;
+          setState(() {
+            if (board.index case final ix? when !hadIndex) {
+              _across = acrossStop(ix, board.name, board.lat, board.lon, stopId: board.stopId);
+              hadIndex = true;
+            }
+          });
+        },
+      );
     } finally {
-      if (_schedFor == stop) _schedFor = null;
+      if (identical(_loadingBoard, board)) _loadingBoard = null;
     }
-  }
-
-  // Runs not started yet, from today's timetable: one direction per headsign, after the last live bus
-  // of that direction. One entry per line and place it heads to, with its next runs at this stop (eta s, up
-  // to 3), the soonest first. Into [missed]: the runs that did not start and would be here about now (line,
-  // headsign, their time at this stop, the line's end).
-  List<_Planned> _planned(List<String> lines, List<Arrival> live, [List<_Missed>? missed]) {
-    final d = Deps.of(context);
-    final w = athensWall(DateTime.now().toUtc());
-    final nowWall = w.hour * 3600 + w.minute * 60 + w.second;
-    return plannedStopArrivals(
-      stopId: _stopId, lines: lines, name: s.name, lat: s.lat, lon: s.lon,
-      statics: d.live.statics, schedules: _schedules, live: live,
-      nowWallS: nowWall, byStop: d.store.city.service == Service.timetable,
-      returnLabel: context.l10n.stopReturn, missed: missed,
-      lastDelay: d.live.isOffline || !d.api.net.value ? _lastDelay : null,
-    );
+    _armBoardPoll(board, board.server);
   }
 
   // The timetable bell (a city whose buses send no position): a note 5′ before the run is due here, from the
@@ -218,46 +161,12 @@ class _StopPanelState extends State<StopPanel> {
     messenger.showSnackBar(SnackBar(content: Text(ok ? tx.stopPlannedNoteSet(clockIn(fireIn), p.line, at) : tx.commonNoNotificationPermission)));
   }
 
-  // Offline: the timetable runs as late as the line's buses did last (median delay of that direction,
-  // from a live copy under 2 hours old); 0 without one.
-  int _lastDelay(String line, String headsign) {
-    final d = Deps.of(context);
-    final live = d.live.lives[line], st = d.live.statics[line];
-    if (live == null || st == null || d.live.nowS - live.updatedAt > 7200) return 0;
-    final ds = [
-      for (final v in live.vehicles)
-        if (v.delayS != null && st.variants[v.variant]?.headsign == headsign) v.delayS!,
-    ]..sort();
-    return ds.isEmpty ? 0 : ds[ds.length ~/ 2].clamp(0, 3600);
-  }
-
-  Future<void> _loadOthers() async {
-    final d = Deps.of(context);
-    final rest = s.lines.where((l) => !d.store.myLines.contains(l));
-    if (rest.isEmpty) return;
-    final got = await d.live.nearbyLives(s.lat, s.lon, rest);
-    if (mounted) setState(() => others = got);
-  }
-
   @override
   void didUpdateWidget(StopPanel old) {
     super.didUpdateWidget(old);
-    if (old.stop != widget.stop) {
+    if (old.stop != s) {
       all = false;
       _allPlanned = false;
-      others = {};
-      _schedules = {};
-      _ix = null;
-      _code = null;
-      _across = null;
-      _boardTimer?.cancel();
-      _boardId = null;
-      _boardQuick = 0;
-      _server = null;
-      _warmStatics();
-      _loadOthers();
-      _loadSchedules();
-      _loadAcross();
       _syncBoard();
     }
   }
@@ -269,33 +178,6 @@ class _StopPanelState extends State<StopPanel> {
     super.dispose();
   }
 
-  List<Arrival> _arrivals(bool everything) {
-    final d = Deps.of(context);
-    final mine = s.lines.where(d.store.myLines.contains).toList();
-    final out = d.live.arrivalsNear(s.name, s.lat, s.lon, only: mine, stopId: _stopId);
-    if (everything) {
-      final now = d.live.nowS;
-      for (final e in others.entries) {
-        final st = d.live.statics[e.key];
-        if (st == null) continue;
-        for (final id in stopIdsNear(st, s.name, s.lat, s.lon, stopId: _stopId)) {
-          out.addAll(arrivalsAt(id, {e.key: st}, {e.key: e.value}, now));
-        }
-      }
-    }
-    final server = <Arrival>[];
-    final b = _server;
-    if (b != null && d.api.net.value) {
-      final now = d.live.nowS;
-      for (final row in b.arrivals) {
-        if (!everything && !mine.contains(row.line)) continue;
-        if (row.at < now - 60) continue;
-        final a = row.toArrival(now);
-        if (a != null) server.add(a);
-      }
-    }
-    return mergeArrivals(server, out);
-  }
 
   // The row's bell: outlined with no alert for its line at this stop, filled with one. It opens the alert sheet
   // of this arrival (as the line card's stop box does).
@@ -320,22 +202,23 @@ class _StopPanelState extends State<StopPanel> {
     return ListenableBuilder(
       listenable: Listenable.merge([d.store, d.live, d.api.net]),
       builder: (context, _) {
-        final fav = d.store.favNear(s.name, s.lat, s.lon, stopId: _stopId);
-        // The stop as trips.json has it (GTFS id, position): one O(1) lookup feeds both direction and «Λάθος θέση στάσης;».
-        final k = _ix == null ? null : stopIndexAt(_ix!, s.name, s.lat, s.lon, stopId: _stopId);
-        final toward = k == null ? null : towardOf(_ix!, k);
-        // The report's #stopfix line names no city: Athens only, as the web's stop ids are Athens's.
-        final fix = k == null || d.store.city != City.athens || k >= _ix!.ids.length || _ix!.ids[k].isEmpty
+        final board = _board!;
+        final ix = board.index, id = board.resolvedStopId;
+        final stop = StopRef(name: s.name, lat: s.lat, lon: s.lon, lines: board.lines, stopId: id);
+        final fav = d.store.favNear(s.name, s.lat, s.lon, stopId: id);
+        final k = ix == null ? null : stopIndexAt(ix, s.name, s.lat, s.lon, stopId: id);
+        final toward = k == null ? null : towardOf(ix!, k);
+        final fix = k == null || d.store.city != City.athens || k >= ix!.ids.length || ix.ids[k].isEmpty
             ? null
-            : StopFix(id: _ix!.ids[k], name: s.name, from: (_ix!.s[k].$2, _ix!.s[k].$3), at: (_ix!.s[k].$2, _ix!.s[k].$3));
-        final arrivals = _arrivals(true);
+            : StopFix(id: ix.ids[k], name: s.name, from: (ix.s[k].$2, ix.s[k].$3), at: (ix.s[k].$2, ix.s[k].$3));
+        final arrivals = board.displayArrivals;
         final groups = groupArrivals(arrivals);
-        // One list: the starred lines pinned on top, the others by arrival, 6 rows until «Όλες».
         final rows = stopRows(groups, d.store.myLines.toSet(), all: all);
-        final estimate = d.live.isOffline;
-        final quiet = s.lines.where((l) => !groups.any((g) => g.$1.line == l)).toList();
-        final missed = <_Missed>[];
-        final planned = _planned(s.lines, arrivals, missed);
+        final missed = <MissedStop>[];
+        final planned = board.plannedAfter(arrivals, missed: missed);
+        final quiet = board.lines.where(
+          (line) => !groups.any((g) => g.$1.line == line) && !planned.any((p) => p.line == line),
+        ).toList();
         final timetable = d.store.city.service == Service.timetable;
         final shownPlanned = _allPlanned ? planned : planned.take(plannedCap).toList();
         Widget row((Arrival, List<Arrival>) g) => DecoratedBox(
@@ -343,9 +226,9 @@ class _StopPanelState extends State<StopPanel> {
               child: ArrivalRow(
                 first: g.$1,
                 then: g.$2,
-                estimate: estimate,
+                estimate: g.$1.estimate,
                 minutesOnly: true, // one number per row; delay, stops away and the next buses are on the bus card
-                onTap: () => mapSel.value = BusSel(g.$1.line, g.$1.vehicleId, stop: s),
+                onTap: () => mapSel.value = BusSel(g.$1.line, g.$1.vehicleId, stop: stop),
                 trailing: d.store.city.alerts ? _bell(context, s, g.$1) : null, // stop alerts: every city with live buses
               ),
             );
@@ -364,7 +247,7 @@ class _StopPanelState extends State<StopPanel> {
                 isSelected: fav != null,
                 icon: const Icon(Icons.star_outline),
                 selectedIcon: const Icon(Icons.star),
-                onPressed: () => fav == null ? _save(context) : d.store.removeFav(fav),
+                onPressed: () => fav == null ? _save(context, stop) : d.store.removeFav(fav),
               ),
               const CloseSel(),
             ]),
@@ -387,7 +270,7 @@ class _StopPanelState extends State<StopPanel> {
                 child: InkWell(
                   borderRadius: BorderRadius.circular(6),
                   onTap: () => mapSel.value =
-                      StopSel(StopRef(name: a.name, lat: a.lat, lon: a.lon, lines: linesAt(_ix!, a.name, a.lat, a.lon, stopId: a.stopId), stopId: a.stopId)),
+                      StopSel(StopRef(name: a.name, lat: a.lat, lon: a.lon, lines: linesAt(ix!, a.name, a.lat, a.lon, stopId: a.stopId), stopId: a.stopId)),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 6),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -414,7 +297,7 @@ class _StopPanelState extends State<StopPanel> {
               ),
             const SizedBox(height: 4),
             // After a backend restart a line has no poll yet: its buses may still come.
-            if (groups.isEmpty && _server?.warming == true && d.api.net.value && !d.live.isOffline)
+            if (groups.isEmpty && board.server?.warming == true && d.api.net.value && !d.live.isOffline)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 24),
                 child: Row(children: [
@@ -424,10 +307,15 @@ class _StopPanelState extends State<StopPanel> {
                 ]),
               )
             // A city whose buses send no position (app#61): no «no GPS bus» lines, the service note says it.
-            else if (groups.isEmpty && d.store.city.service != Service.timetable)
+            else if (groups.isEmpty && planned.isEmpty && !timetable)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 24),
-                child: Text(tx.stopNoBus, style: TextStyle(color: t.muted)),
+                child: Text(
+                  !board.loaded
+                      ? tx.stopArrivalsLoading
+                      : board.hasLiveCoverage ? tx.stopNoBus : tx.stopArrivalsUnknown,
+                  style: TextStyle(color: t.muted),
+                ),
               ),
             if (rows.mine.isNotEmpty) ...[
               head(tx.stopYourLines),
@@ -462,12 +350,12 @@ class _StopPanelState extends State<StopPanel> {
             if (planned.isNotEmpty) ...[
               Padding(
                 padding: const EdgeInsets.only(top: 16, bottom: 4),
-                child: Text(timetable ? tx.stopPlannedTimetable : tx.stopPlanned, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.muted)),
+                child: Text((timetable || !board.hasLiveCoverage) ? tx.stopPlannedTimetable : tx.stopPlanned, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.muted)),
               ),
               // One row per line and place: the next run's minutes and clock, the ones after it muted under it.
               for (final p in shownPlanned)
                 InkWell(
-                  onTap: () => mapSel.value = LineSel(p.line, stop: s),
+                  onTap: () => mapSel.value = LineSel(p.line, stop: stop),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 6),
                     child: Row(children: [
@@ -504,10 +392,8 @@ class _StopPanelState extends State<StopPanel> {
                 ),
               Text(tx.stopPlannedNote, style: TextStyle(fontSize: 12, color: t.muted)),
             ],
-            if (quiet.isNotEmpty && d.store.city.service != Service.timetable) ...[
-              const SizedBox(height: 12),
-              Text(tx.stopQuiet(quiet.join(', ')), style: TextStyle(fontSize: 13, color: t.muted)),
-            ],
+            if (quiet.isNotEmpty)
+              StopLineLinks(stop: stop, lines: quiet),
             // «Λάθος θέση;» (as the web): the map takes a tap where the pole stands. One report per phone per stop.
             if (fix != null)
               Align(
@@ -530,7 +416,7 @@ class _StopPanelState extends State<StopPanel> {
             const SizedBox(height: 16),
             const LiveNote(),
             // Give the sign code its own footer line, even when the label wraps.
-            if (_code case final code? when code.trim().isNotEmpty)
+            if (board.code case final code? when code.trim().isNotEmpty)
               Align(
                 alignment: Alignment.centerRight,
                 child: DefaultTextStyle.merge(textAlign: TextAlign.right, child: StopCode(code)),
@@ -540,13 +426,12 @@ class _StopPanelState extends State<StopPanel> {
     );
   }
 
-  Future<void> _save(BuildContext context) async {
+  Future<void> _save(BuildContext context, StopRef stop) async {
     final d = Deps.of(context);
-    final picked = await pickLines(context, s.lines, s.lines.where(d.store.myLines.contains).toSet());
+    final picked = await pickLines(context, stop.lines, stop.lines.where(d.store.myLines.contains).toSet());
     if (picked == null) return;
-    d.store.addFav(FavStop(name: s.name, lat: s.lat, lon: s.lon, lines: picked.toList(), stopId: _stopId));
+    d.store.addFav(FavStop(name: s.name, lat: s.lat, lon: s.lon, lines: picked.toList(), stopId: stop.stopId));
   }
 }
 
-typedef _Missed = ({String line, String headsign, String t, PlanEnd end}); // t: the run's time at this stop
 typedef _Planned = PlannedStop;

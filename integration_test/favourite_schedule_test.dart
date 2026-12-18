@@ -89,10 +89,18 @@ void main() {
           lines: ['040'],
         ),
       );
-      await t.tap(find.byKey(const ValueKey('homeTab|Αγαπημένα')));
-      await idle(t, const Duration(milliseconds: 900));
+      final favourites = find.byKey(const ValueKey('homeTab|Αγαπημένα'));
       final map = find.byType(MapScreen);
       final grip = find.byKey(const ValueKey('sheetGrip'));
+      await waitFor(t, favourites.hitTestable());
+      await t.tap(favourites);
+      await waitFor(t, grip);
+      // The sheet starts opening in a post-frame callback after tab layout.
+      await t.pumpAndSettle(
+        const Duration(milliseconds: 100),
+        EnginePhase.sendSemanticsUpdate,
+        const Duration(seconds: 20),
+      );
       expect(
         t.getBottomLeft(map).dy - t.getTopLeft(grip).dy,
         closeTo(t.getSize(map).height / 2, 4),
@@ -109,9 +117,13 @@ void main() {
       expect(find.textContaining('Κωδ. 040054'), findsOneWidget);
       mapSel.value = null;
       openPage('Widgets', const WidgetsScreen());
-      await waitFor(t, find.byType(RadioListTile<String>));
-      await t.tap(find.byType(RadioListTile<String>).last);
-      await idle(t, const Duration(milliseconds: 500));
+      final widgetStops = find.byType(RadioListTile<String>);
+      await waitFor(t, widgetStops);
+      expect(widgetStops, findsNWidgets(2));
+      final widgetStop = widgetStops.last;
+      await t.ensureVisible(widgetStop);
+      await waitFor(t, widgetStop.hitTestable());
+      await t.tap(widgetStop);
       expect(d.store.widgetStop?.name, 'ΔΕΥΤΕΡΗ ΣΤΑΣΗ');
       await beat(t);
     });

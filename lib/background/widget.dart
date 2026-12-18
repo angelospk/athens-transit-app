@@ -97,7 +97,7 @@ Future<void> pushWidget(AppStore store, LiveHub live, {bool force = false}) asyn
   final sub = [
     if (board.code case final code?) l10n.stopArrivalsCode(code),
     if (board.offline) l10n.widgetsOffline,
-    if (rows.isEmpty) board.schedules.isEmpty ? l10n.stopArrivalsUnknown : l10n.stopArrivalsEmpty,
+    if (rows.isEmpty) board.hasArrivalCoverage ? l10n.stopArrivalsEmpty : l10n.stopArrivalsUnknown,
   ].join(' · ');
   await write(rows, sub.isEmpty ? l10n.homeWidgetMyStop : sub);
 }

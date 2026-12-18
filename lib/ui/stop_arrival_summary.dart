@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 
+import '../core/models.dart';
 import '../data/stop_board.dart';
 import '../l10n/l10n.dart';
+import 'stop_screen.dart' show StopRef;
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -17,10 +19,11 @@ class StopArrivalSummary extends StatefulWidget {
     required this.lon,
     required this.lines,
     this.stopId,
+    this.knownLines = const [],
   });
   final String name;
   final double lat, lon;
-  final List<String> lines;
+  final List<String> lines, knownLines;
   final String? stopId;
   @override
   State<StopArrivalSummary> createState() => _StopArrivalSummaryState();
@@ -51,13 +54,15 @@ class _StopArrivalSummaryState extends State<StopArrivalSummary> {
         board.lat != widget.lat ||
         board.lon != widget.lon ||
         board.stopId != widget.stopId ||
-        !listEquals(board.selected, widget.lines)) {
+        !listEquals(board.selected, widget.lines) ||
+        !listEquals(board.knownLines, widget.knownLines)) {
       _board = StopBoard(
         hub,
         name: widget.name,
         lat: widget.lat,
         lon: widget.lon,
         selected: List.of(widget.lines),
+        knownLines: List.of(widget.knownLines),
         stopId: widget.stopId,
       );
       _load();
@@ -69,13 +74,16 @@ class _StopArrivalSummaryState extends State<StopArrivalSummary> {
     if (identical(_loadingBoard, board)) return;
     _loadingBoard = board;
     try {
-      await board.load();
+      await board.load(
+        onUpdate: () {
+          if (mounted && identical(_board, board)) setState(() {});
+        },
+      );
     } catch (_) {
       /* no data: retain any valid schedule */
     } finally {
       if (identical(_loadingBoard, board)) _loadingBoard = null;
     }
-    if (mounted && identical(_board, board)) setState(() {});
   }
 
   @override
@@ -93,13 +101,26 @@ class _StopArrivalSummaryState extends State<StopArrivalSummary> {
     return ListenableBuilder(
       listenable: Listenable.merge([d.live, d.api.net]),
       builder: (context, _) {
-        final live = groupArrivals(board.arrivals);
-        // A direction with a live vehicle keeps its live row. Schedule rows cover the remaining directions.
-        final planned = board.planned.where(
-          (p) => !live.any(
-            (g) =>
-                g.$1.line == p.line && headsignTo(g.$1.headsign).to == p.head,
-          ),
+        final arrivals = board.displayArrivals;
+        final live = groupArrivals(arrivals);
+        final planned = board.plannedAfter(arrivals).take(4).toList();
+        final offlineLines = board.offlineLines;
+        final quiet = board.offline
+            ? <String>[]
+            : board.lines
+                  .where(
+                    (line) =>
+                        !live.any((g) => g.$1.line == line) &&
+                        !planned.any((p) => p.line == line) &&
+                        !offlineLines.contains(line),
+                  )
+                  .toList();
+        final stop = StopRef(
+          name: board.name,
+          lat: board.lat,
+          lon: board.lon,
+          lines: board.lines,
+          stopId: board.resolvedStopId,
         );
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -107,18 +128,23 @@ class _StopArrivalSummaryState extends State<StopArrivalSummary> {
             if (board.offline)
               Text(l.widgetsOffline, style: Ds.meta.copyWith(color: t.muted)),
             for (final g in live)
-              ArrivalRow(first: g.$1, then: g.$2, minutesOnly: true),
+              ArrivalRow(
+                first: g.$1,
+                then: g.$2,
+                estimate: g.$1.estimate,
+                minutesOnly: true,
+              ),
             if (!board.offline)
-              for (final line in board.offlineLines)
+              for (final line in offlineLines)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 6),
                   child: Row(children: [
-                    LineBadge(line),
+                    LineButton(line, stop: stop),
                     const SizedBox(width: 8),
                     Text(l.stopArrivalsStale, style: Ds.meta.copyWith(color: t.muted)),
                   ]),
                 ),
-            for (final p in planned.take(4))
+            for (final p in planned)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Row(
@@ -149,17 +175,53 @@ class _StopArrivalSummaryState extends State<StopArrivalSummary> {
                 child: Text(
                   !board.loaded
                       ? l.stopArrivalsLoading
-                      : board.schedules.isEmpty
-                      ? l.stopArrivalsUnknown
-                      : l.stopArrivalsEmpty,
+                      : board.hasLiveCoverage
+                      ? l.stopNoBus
+                      : l.stopArrivalsUnknown,
                   style: Ds.meta.copyWith(color: t.muted),
                 ),
               ),
+            if (quiet.isNotEmpty) StopLineLinks(stop: stop, lines: quiet),
           ],
         );
       },
     );
   }
+}
+
+class StopLineLinks extends StatelessWidget {
+  const StopLineLinks({super.key, required this.stop, required this.lines});
+  final StopRef stop;
+  final List<String> lines;
+
+  @override
+  Widget build(BuildContext context) {
+    final statics = Deps.of(context).live.statics;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 6,
+        children: [
+          for (final line in lines)
+            LineButton(
+              line,
+              stop: stop,
+              variants: _variantsAt(statics[line], stop.stopId),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+Set<String>? _variantsAt(LineStatic? st, String? id) {
+  if (st == null || id == null) return null;
+  final variants = {
+    for (final e in st.variants.entries)
+      if (e.value.stops.contains(id)) e.key,
+  };
+  return variants.isEmpty ? null : variants;
 }
 
 class StopCode extends StatelessWidget {

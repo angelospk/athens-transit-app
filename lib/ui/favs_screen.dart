@@ -258,10 +258,11 @@ class _FavCardState extends State<_FavCard> {
     } catch (_) {/* offline: only the saved lines */}
   }
 
-  Future<void> _open() async {
-    final d = Deps.of(context);
-    final all = _all.isNotEmpty ? _all : linesAt(await d.api.trips(), fav.name, fav.lat, fav.lon, stopId: fav.stopId);
-    showOnMap(StopSel(StopRef(name: fav.name, lat: fav.lat, lon: fav.lon, lines: all.isEmpty ? fav.lines : all, stopId: fav.stopId)));
+  void _open() {
+    showOnMap(StopSel(StopRef(
+      name: fav.name, lat: fav.lat, lon: fav.lon,
+      lines: _all.isEmpty ? fav.lines : _all, stopId: fav.stopId,
+    )));
   }
 
   @override
@@ -304,7 +305,7 @@ class _FavCardState extends State<_FavCard> {
         ),
         StopArrivalSummary(
           key: ValueKey('${fav.key}|${fav.lines.join(',')}'),
-          name: fav.name, lat: fav.lat, lon: fav.lon, lines: fav.lines, stopId: fav.stopId,
+          name: fav.name, lat: fav.lat, lon: fav.lon, lines: fav.lines, stopId: fav.stopId, knownLines: fav.lines,
         ),
         if (_all.length > fav.lines.length)
           Align(
