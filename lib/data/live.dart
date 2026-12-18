@@ -16,10 +16,11 @@ export '../core/stop_match.dart' show stopIdsNear;
 import 'api.dart';
 
 class LiveHub extends ChangeNotifier {
-  LiveHub(this.api, {int Function()? clockMs}) : _clockMs = clockMs ?? (() => DateTime.now().millisecondsSinceEpoch);
+  LiveHub(this.api, {this._clockMs});
 
   final Api api;
-  final int Function() _clockMs;
+  final int Function()? _clockMs;
+  int get nowMs => _clockMs?.call() ?? api.nowMs;
   final lives = <String, LineLive>{};
   final statics = <String, LineStatic>{};
   final _timers = <String, Timer>{};
@@ -58,11 +59,11 @@ class LiveHub extends ChangeNotifier {
   /// The held levels of [line], null when there are none or the last good answer is too old to be "now".
   Held<LineQuality>? qualityOf(String line) {
     final h = _quality[line];
-    return h != null && _clockMs() - h.at < heldMaxMs ? h : null;
+    return h != null && nowMs - h.at < heldMaxMs ? h : null;
   }
 
   Future<void> loadQuality(Iterable<String> lines) async {
-    final now = _clockMs();
+    final now = nowMs;
     await Future.wait([
       for (final l in lines.toSet())
         if (!_qBusy.contains(l) && now - (_qAsked[l] ?? 0) >= 10000)
@@ -72,7 +73,7 @@ class LiveHub extends ChangeNotifier {
             try {
               final r = await api.lineQualityRaw(l);
               if (_gone) return; // the city changed while this was asked: nobody listens any more
-              final h = refreshHeld(_quality[l], r.status, r.body, LineQuality.tryParse, _clockMs());
+              final h = refreshHeld(_quality[l], r.status, r.body, LineQuality.tryParse, nowMs);
               if (h == null) {
                 _quality.remove(l);
               } else {
@@ -89,7 +90,7 @@ class LiveHub extends ChangeNotifier {
 
   bool get isOffline => _watched.isNotEmpty && offline.containsAll(_watched);
 
-  int get nowS => _clockMs() ~/ 1000;
+  int get nowS => nowMs ~/ 1000;
 
   void watch(Iterable<String> lines) {
     _recount ??= Timer.periodic(const Duration(seconds: 10), (_) {

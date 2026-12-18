@@ -4,7 +4,7 @@
 
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show SocketException;
+import 'dart:io' show HttpDate, SocketException;
 import 'dart:isolate';
 import 'dart:typed_data';
 
@@ -16,6 +16,7 @@ import 'package:http/http.dart' as http;
 import '../core/evening_plan.dart';
 import '../core/athens_time.dart';
 import '../core/city.dart';
+import '../core/clock.dart';
 import '../core/geo.dart';
 import '../core/models.dart';
 import '../core/muni.dart';
@@ -130,10 +131,11 @@ class ApiError implements Exception {
 }
 
 class Api {
-  Api({http.Client? client, DiskCache? cache, this.city = City.athens, this.tileTtlMs = 10000, int Function()? clockMs})
+  Api({http.Client? client, DiskCache? cache, this.city = City.athens, this.tileTtlMs = 10000, int Function()? clockMs, int Function()? monoMs})
       : _client = DiagClient(client ?? http.Client()), // every request in the feedback's log (diag.dart)
         _cache = cache ?? DiskCache(),
-        _clockMs = clockMs ?? (() => DateTime.now().millisecondsSinceEpoch);
+        _clockMs = clockMs ?? (() => DateTime.now().millisecondsSinceEpoch),
+        _monoOverride = monoMs;
 
   final http.Client _client;
   final DiskCache _cache;
@@ -142,6 +144,25 @@ class Api {
   /// for the same z 13 tiles seconds apart). 0: only a request in flight is shared.
   final int tileTtlMs;
   final int Function() _clockMs;
+  final int Function()? _monoOverride;
+  final _monoWatch = Stopwatch()..start();
+  int _monoMs() => _monoOverride?.call() ?? _monoWatch.elapsedMilliseconds;
+  final clock = ClockOffset();
+
+  /// Server-corrected Unix ms/s (core/clock.dart).
+  int get nowMs => _clockMs() + clock.ms;
+  int get nowS => nowMs ~/ 1000;
+
+  void _observe(http.Response r, int updatedAt, int nextUpdateAt, int wallMs, int monoMs) {
+    final raw = r.headers['date'];
+    int? dateMs;
+    if (raw != null) {
+      try {
+        dateMs = HttpDate.parse(raw).millisecondsSinceEpoch;
+      } catch (_) {/* not an HTTP date */}
+    }
+    clock.observe(nextUpdateAt, updatedAt, wallMs, monoMs, dateMs: dateMs);
+  }
 
   // One disk cache for every city: Athens keeps the file names it had, the others get their own.
   String _key(String key) => city == City.athens ? key : '${city.id}_$key';
@@ -172,7 +193,7 @@ class Api {
   /// false while the network is down: the last request could not connect. Any answer sets it back.
   final net = ValueNotifier<bool>(true);
 
-  Future<dynamic> _get(String url, {Duration timeout = const Duration(seconds: 15)}) async {
+  Future<dynamic> _get(String url, {Duration timeout = const Duration(seconds: 15), void Function(http.Response r, int wallMs, int monoMs)? onResponse}) async {
     final http.Response r;
     try {
       r = await _client.get(Uri.parse(url), headers: _ua).timeout(timeout);
@@ -196,6 +217,7 @@ class Api {
       } catch (_) {/* not JSON */}
       throw ApiError(r.statusCode, url, errorCode: errorCode);
     }
+    onResponse?.call(r, _clockMs(), _monoMs());
     final bytes = r.bodyBytes;
     if (bytes.length > bigJsonBytes) return _decodeBytesOff(bytes);
     return jsonDecode(utf8.decode(bytes));
@@ -388,9 +410,17 @@ class Api {
   Future<Map<String, dynamic>> metro() => _once('metro', () async => (await _static('metro', metroUrl)) as Map<String, dynamic>);
 
   Future<LineLive> live(String line, {Duration? timeout}) async {
-    final j = await _get('${city.api}/v1/lines/${Uri.encodeComponent(line)}', timeout: timeout ?? const Duration(seconds: 15));
+    http.Response? resp;
+    var wall = 0, mono = 0;
+    final j = await _get('${city.api}/v1/lines/${Uri.encodeComponent(line)}', timeout: timeout ?? const Duration(seconds: 15), onResponse: (r, w, m) {
+      resp = r;
+      wall = w;
+      mono = m;
+    });
     await _cache.write(_key('live_$line'), j).catchError((_) {}); // a failed save must not fail the fetch
-    return LineLive.fromJson(j);
+    final l = LineLive.fromJson(j);
+    if (resp != null) _observe(resp!, l.updatedAt, l.nextUpdateAt, wall, mono);
+    return l;
   }
 
   // The last live copy of a line, for the offline estimate.
@@ -462,12 +492,20 @@ class Api {
   }
 
   Future<VehicleTile> _tile(int z, int x, int y) async {
-    final j = await _get('${city.api}/v1/vehicles/tiles/$z/$x/$y');
-    return VehicleTile(
+    http.Response? resp;
+    var wall = 0, mono = 0;
+    final j = await _get('${city.api}/v1/vehicles/tiles/$z/$x/$y', onResponse: (r, w, m) {
+      resp = r;
+      wall = w;
+      mono = m;
+    });
+    final t = VehicleTile(
       updatedAt: j['updated_at'] as int,
       nextUpdateAt: j['next_update_at'] as int,
       vehicles: [for (final v in j['vehicles'] as List) Vehicle.fromJson(v as Map<String, dynamic>)],
     );
+    if (resp != null) _observe(resp!, t.updatedAt, t.nextUpdateAt, wall, mono);
+    return t;
   }
 
   // Tachyon's answers per (city, folded query), the last used last: typing «Κολω» → «Κολωνάκι» and back asks once.
