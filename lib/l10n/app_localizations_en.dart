@@ -3209,6 +3209,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get routeShowOnMap => 'Show the trip on the map';
 
   @override
+  String get routeShareTelegram => 'Send it to Telegram';
+
+  @override
+  String routeShareHeader(String from, String to) {
+    return 'Route: $from → $to';
+  }
+
+  @override
+  String routeShareRide(String line, String toward, String from, String to) {
+    return '$line toward $toward: $from → $to';
+  }
+
+  @override
   String routeStopWait(int wait) {
     return 'Wait at the stop ~$wait′';
   }

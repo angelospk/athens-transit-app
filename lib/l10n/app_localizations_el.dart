@@ -3206,6 +3206,19 @@ class AppLocalizationsEl extends AppLocalizations {
   String get routeShowOnMap => 'Δες τη διαδρομή στον χάρτη';
 
   @override
+  String get routeShareTelegram => 'Στείλε το στο Telegram';
+
+  @override
+  String routeShareHeader(String from, String to) {
+    return 'Διαδρομή: $from → $to';
+  }
+
+  @override
+  String routeShareRide(String line, String toward, String from, String to) {
+    return '$line προς $toward: $from → $to';
+  }
+
+  @override
   String routeStopWait(int wait) {
     return 'Αναμονή στη στάση ~$wait′';
   }

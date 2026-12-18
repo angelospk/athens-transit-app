@@ -11,6 +11,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../core/athens_time.dart';
 import '../core/eta.dart' show Arrival;
@@ -111,6 +112,12 @@ class RouteScreen extends StatelessWidget {
   static String hm(DateTime d) {
     final w = athensWall(d.toUtc());
     return '${w.hour.toString().padLeft(2, '0')}:${w.minute.toString().padLeft(2, '0')}';
+  }
+
+  Future<void> _shareTelegram(BuildContext context, List<RouteStep> steps,
+      ({DateTime depart, DateTime arrive})? timed, int total) async {
+    final text = routeShareText(context.l10n, steps, from, to, total: total, timed: timed);
+    await launchUrl(Uri.https('t.me', '/share/url', {'text': text}), mode: LaunchMode.externalApplication);
   }
 
   @override
@@ -227,54 +234,73 @@ class RouteScreen extends StatelessWidget {
         children: [
           if (!unavailable) Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+            child: LayoutBuilder(builder: (context, box) {
+              final head = Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
                     children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
-                        children: [
-                          Text('~$total′', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700, fontFeatures: Ds.tabular)),
-                          const SizedBox(width: 10),
-                          if (live || tm != null)
-                            Flexible(
-                              child: Text(
-                                context.l10n.routeArrive('${arrive.hour}:${arrive.minute.toString().padLeft(2, '0')}'),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontSize: 15, color: t.muted, fontFeatures: Ds.tabular),
-                              ),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 2),
-                      if (train == null) Text(
-                        tm != null
-                            ? context.l10n.routeTimedNote
-                            : bus == null
-                                ? context.l10n.routeEstimateMetro(metroWaitMin)
-                                : live
-                                    ? context.l10n.routeEstimateLive
-                                    : context.l10n.routeEstimateLater,
-                        style: TextStyle(fontSize: 12, color: t.muted),
-                      ),
+                      Text('~$total′', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700, fontFeatures: Ds.tabular)),
+                      const SizedBox(width: 10),
+                      if (live || tm != null)
+                        Flexible(
+                          child: Text(
+                            context.l10n.routeArrive('${arrive.hour}:${arrive.minute.toString().padLeft(2, '0')}'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 15, color: t.muted, fontFeatures: Ds.tabular),
+                          ),
+                        ),
                     ],
                   ),
-                ),
-                if (draw != null && to.pts.isNotEmpty) ...[
-                  const SizedBox(width: 8),
-                  IconButton.outlined(
-                    tooltip: context.l10n.routeShowOnMap,
-                    onPressed: () => showTripOnMap(draw!, PlaceSel(titleCase(to.label), to.pts.first)),
-                    icon: const Icon(Icons.map_outlined, size: 20),
-                  ),
+                  if (train == null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      tm != null
+                          ? context.l10n.routeTimedNote
+                          : bus == null
+                              ? context.l10n.routeEstimateMetro(metroWaitMin)
+                              : live
+                                  ? context.l10n.routeEstimateLive
+                                  : context.l10n.routeEstimateLater,
+                      style: TextStyle(fontSize: 12, color: t.muted),
+                    ),
+                  ],
                 ],
-              ],
-            ),
+              );
+              final buttons = [
+                if (draw != null && to.pts.isNotEmpty)
+                  OutlinedButton.icon(
+                    onPressed: () => showTripOnMap(draw!, PlaceSel(titleCase(to.label), to.pts.first)),
+                    icon: const Icon(Icons.map_outlined, size: 18),
+                    label: Text(context.l10n.routeShowOnMap),
+                  ),
+                OutlinedButton.icon(
+                  key: const ValueKey('routeShareTelegram'),
+                  onPressed: () => _shareTelegram(context, steps, tm, total),
+                  icon: const Icon(Icons.send_outlined, size: 18),
+                  label: Text(context.l10n.routeShareTelegram),
+                ),
+              ];
+              // On a wide screen the buttons sit beside the summary (same height as before they had labels); on a phone
+              // they go under it.
+              if (box.maxWidth >= 600) {
+                return Row(children: [
+                  head,
+                  const SizedBox(width: 12),
+                  Expanded(child: Wrap(alignment: WrapAlignment.end, spacing: 8, runSpacing: 8, children: buttons)),
+                ]);
+              }
+              return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                head,
+                const SizedBox(height: 8),
+                Wrap(spacing: 8, runSpacing: 8, children: buttons),
+              ]);
+            }),
           ),
           Divider(height: 1, color: t.rule),
           Expanded(
@@ -361,6 +387,28 @@ String routeStepTitle(BuildContext context, RouteStep s, {bool toStation = false
     StepKind.metro =>
       '${s.suburban ? l.commonSuburban : (s.line ?? '').startsWith('T') ? l.commonTram : l.commonMetro} ${stepLineName(s)}: ${titleCase(s.from)} → ${titleCase(s.to)}',
   };
+}
+
+/// The trip as a message to share (Telegram): ends, time and changes, and each ride's line, direction and stops.
+String routeShareText(AppLocalizations l, List<RouteStep> steps, PlanEnd from, PlanEnd to,
+    {int? total, ({DateTime depart, DateTime arrive})? timed}) {
+  final rides = steps.where((s) => s.kind != StepKind.walk).toList();
+  final changes = max(0, rides.length - 1);
+  final parts = <String>[
+    l.routeShareHeader(titleCase(from.label), titleCase(to.label)),
+    [
+      if (timed != null) '${RouteScreen.hm(timed.depart)} → ${RouteScreen.hm(timed.arrive)}',
+      '~${total ?? totalMinutes(steps)}′',
+      l.plannerChanges(changes),
+    ].join(' · '),
+  ];
+  for (final s in rides) {
+    final line = s.kind == StepKind.metro
+        ? '${s.suburban ? l.commonSuburban : (s.line ?? '').startsWith('T') ? l.commonTram : l.commonMetro} ${stepLineName(s)}'
+        : '${s.line}';
+    parts.add(l.routeShareRide(line, titleCase(s.toward ?? s.to), titleCase(s.from), titleCase(s.to)));
+  }
+  return parts.join('\n');
 }
 
 /// A line inside a trip sentence («Περιμένεις το …», «μετά το … στις 10:10»): a Προαστιακός corridor as «Προαστιακό

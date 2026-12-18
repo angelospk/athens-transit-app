@@ -5047,6 +5047,24 @@ abstract class AppLocalizations {
   /// **'Δες τη διαδρομή στον χάρτη'**
   String get routeShowOnMap;
 
+  /// Route screen: shares the trip as a Telegram message.
+  ///
+  /// In el, this message translates to:
+  /// **'Στείλε το στο Telegram'**
+  String get routeShareTelegram;
+
+  /// Route screen: first line of the shared Telegram message.
+  ///
+  /// In el, this message translates to:
+  /// **'Διαδρομή: {from} → {to}'**
+  String routeShareHeader(String from, String to);
+
+  /// Route screen: one ride in the shared Telegram message (line, direction, boarding and alighting stops).
+  ///
+  /// In el, this message translates to:
+  /// **'{line} προς {toward}: {from} → {to}'**
+  String routeShareRide(String line, String toward, String from, String to);
+
   /// Route step: minutes waiting at the first stop or station of a timed trip.
   ///
   /// In el, this message translates to:

@@ -19,7 +19,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/plan.dart' show TripDraw;
 import '../core/board.dart';
-import '../core/city.dart' show cityName, cityInName, inAnyCity, nearestCity;
+import '../core/city.dart' show cityInName, inAnyCity, nearestCity;
 import '../core/directions.dart';
 import '../core/geo.dart';
 import '../core/home_sheet.dart';
@@ -56,7 +56,7 @@ import 'search.dart';
 import 'station_panel.dart';
 import 'stop_screen.dart';
 import 'stop_arrival_summary.dart';
-import 'menu.dart' show pickCity, WidgetsScreen, savePlaceAt;
+import 'menu.dart' show WidgetsScreen, savePlaceAt;
 import 'stopfix_bar.dart';
 import 'theme.dart';
 import 'trip_focus.dart' show ActiveTrip, TripFocusOverlay;
@@ -1891,7 +1891,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
             ),
             // The home bar floats over the map and the open home sheet, as iOS Find My.
             if (showsHomeBar(sel, trip: trip != null, fixing: stopFix.value != null))
-              Positioned(left: 0, right: 0, bottom: inset.bottom + _tabsGap, child: Center(child: HomeBar(city: cityName(d.store.city, context.l10n), onCity: () => pickCity(context)))),
+              Positioned(left: 0, right: 0, bottom: inset.bottom + _tabsGap, child: const Center(child: HomeBar())),
             // Last, so the search results lie over the map buttons and the sheet.
             if (stopFix.value == null && trip == null)
               ValueListenableBuilder<double>(
@@ -2442,9 +2442,7 @@ class _Glass extends StatelessWidget {
 /// over the safe area. Folded (only the bar, with a handle) no tab is picked; a tap opens the sheet on a tab and a tap
 /// on the open tab folds it (tapHomeTab). A drag up opens the last tab; a drag down on the open bar folds it.
 class HomeBar extends StatefulWidget {
-  const HomeBar({super.key, required this.city, required this.onCity});
-  final String city;
-  final VoidCallback onCity;
+  const HomeBar({super.key});
 
   @override
   State<HomeBar> createState() => _HomeBarState();
@@ -2482,11 +2480,11 @@ class _HomeBarState extends State<HomeBar> {
               selected: picked,
               button: true,
               excludeSemantics: true,
-              label: i == 2 ? '${l.menuChangeCity}, $label' : label,
+              label: label,
               child: Material(
                 type: MaterialType.transparency,
                 child: InkWell(
-                  onTap: i == 2 ? widget.onCity : () => tapHomeTab(i),
+                  onTap: () => tapHomeTab(i),
                   customBorder: const StadiumBorder(),
                   child: Ink(
                     decoration: ShapeDecoration(shape: const StadiumBorder(), color: picked ? t.accent.withValues(alpha: .13) : null),
@@ -2532,7 +2530,6 @@ class _HomeBarState extends State<HomeBar> {
                   child: Row(children: [
                     tab(0, l.mapNearYou, Icons.near_me_outlined, Icons.near_me),
                     tab(1, l.mapFavorites, Icons.star_outline, Icons.star),
-                    tab(2, '${widget.city} ▾', Icons.location_city, Icons.location_city),
                   ]),
                 ),
               ]),
