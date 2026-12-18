@@ -219,7 +219,7 @@ void main() {
       expect(api.cachedPlaces('παγκ'), isNull); // no earlier query it goes on from
     });
 
-    test('Tachyon receives only the query, city bias, bounds and limit; houses keep their number', () async {
+    test('Tachyon receives query, city bias, bounds, limit and the address layer; houses keep their number', () async {
       final api = _api(MockClient((r) async {
         expect(r.url.toString().split('?').first, 'https://geocode.haroldpoi.dev/api');
         expect(r.url.queryParameters, {
@@ -228,6 +228,7 @@ void main() {
           'lon': '23.7348',
           'bbox': City.athens.placesBox,
           'limit': '8',
+          'layer': 'address',
         });
         const house = {'type': 'house', 'osm_key': 'place', 'street': 'Σκουφά', 'housenumber': '10', 'locality': 'Κολωνάκι'};
         return http.Response.bytes(utf8.encode(jsonEncode({
@@ -340,17 +341,70 @@ void main() {
       expect(await api.sharedDestination('Ερμού'), isNotNull);
     });
 
-    test('an empty numbered reply can only fall back to a checked preview, never a shared destination', () async {
-      final queries = <String>[];
+    test('a leading ordinal names a street but trailing suffixes name a house', () async {
+      final requests = <(String, String?)>[];
       final api = _api(MockClient((r) async {
-        queries.add(r.url.queryParameters['q']!);
-        return _tachyon(queries.last == 'Ερμού' ? [('Ερμού', 37.98, 23.74)] : []);
+        final q = r.url.queryParameters['q']!;
+        requests.add((q, r.url.queryParameters['layer']));
+        if (q.startsWith('28') && !q.endsWith('30')) return _tachyon([(q, 37.98, 23.74)]);
+        final (street, number) = q.endsWith('30')
+          ? ('28ης Οκτωβρίου', '30')
+          : ('Σταδίου', q.endsWith('Ο') ? '30O' : '30H');
+        return http.Response.bytes(utf8.encode(jsonEncode({
+          'features': [
+            {
+              'properties': {'type': 'house', 'street': street, 'housenumber': number},
+              'geometry': {'coordinates': [23.74, 37.98]},
+            },
+          ],
+        })), 200);
+      }));
+      for (final q in ['28η Οκτωβρίου', '28ης Οκτωβρίου']) {
+        final p = (await api.places(q)).single;
+        expect(api.checkAddress(q, p), isFalse, reason: q);
+      }
+      for (final q in ['Σταδίου 30Η', 'Σταδίου 30Ο', '28ης Οκτωβρίου 30']) {
+        expect(await api.sharedDestination(q), isNotNull, reason: q);
+      }
+      expect(requests, [
+        ('28η Οκτωβρίου', null), ('28ης Οκτωβρίου', null),
+        ('Σταδίου 30Η', 'address'), ('Σταδίου 30Ο', 'address'), ('28ης Οκτωβρίου 30', 'address'),
+      ]);
+    });
+
+    test('a house suffix matches the written letter, not Greeklish pronunciation', () async {
+      final api = _api(MockClient((_) async => http.Response.bytes(utf8.encode(jsonEncode({
+        'features': [
+          {
+            'properties': {'type': 'house', 'street': 'Σταδίου', 'housenumber': '30Ι'},
+            'geometry': {'coordinates': [23.74, 37.98]},
+          },
+        ],
+      })), 200)));
+      expect(await api.sharedDestination('Stadiou 30I'), isNotNull);
+      expect(await api.sharedDestination('Stadiou 30Y'), isNull);
+    });
+
+    test('an empty numbered reply can only fall back to a checked preview, never a shared destination', () async {
+      final queries = <(String, String?)>[];
+      final api = _api(MockClient((r) async {
+        queries.add((r.url.queryParameters['q']!, r.url.queryParameters['layer']));
+        return http.Response.bytes(utf8.encode(jsonEncode({
+          'features': [
+            if (r.url.queryParameters['layer'] == null)
+              {
+                'properties': {'type': 'house', 'street': 'Ερμού', 'housenumber': '9876'},
+                'geometry': {'coordinates': [23.74, 37.98]},
+              },
+          ],
+        })), 200);
       }));
       const q = 'Ερμού 9876';
       final hit = (await api.places(q)).single;
       expect(api.checkAddress(q, hit), isTrue);
+      expect(api.numberedPlaces(q), isNull);
       expect(await api.sharedDestination(q), isNull);
-      expect(queries, [q, 'Ερμού']);
+      expect(queries, [(q, 'address'), (q, null)]);
     });
 
     test('a failed request is not kept', () async {

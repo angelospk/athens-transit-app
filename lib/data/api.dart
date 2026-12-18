@@ -64,6 +64,25 @@ final _numberToken = RegExp(r'(?:^|\s)\d{1,4}(?:[-–]\d{1,4})?[α-ωa-z]?(?=\s|
 final _letter = RegExp(r'[α-ωa-z]');
 String _norm(Object? s) => s is String ? fold(s).trim().replaceAll(RegExp(r'\s+'), ' ') : '';
 String _numberKey(Object? s) => _norm(s).replaceAll(' ', '').replaceAll('–', '-');
+final _ordinal = RegExp(r'^\d{1,4}(?:ησ|οσ|ου|ων|εσ|οι|η|ο)$');
+
+// A leading ordinal names a street («28η Οκτωβρίου»), but a trailing Η/Ο is a house suffix.
+bool _looksNumbered(String q) {
+  if (_addressQuery.hasMatch(q)) return true;
+  final text = _norm(q);
+  if (!_letter.hasMatch(text)) return false;
+  return _numberToken.allMatches(text).any((m) =>
+      text.substring(0, m.start).trim().isNotEmpty || !_ordinal.hasMatch(m[0]!.trim()));
+}
+
+// Greek and Latin lookalikes on signs are interchangeable, not sounds (30Η = 30H, 30Ι ≠ 30Y).
+const _suffix = {
+  'α': 'a', 'β': 'b', 'ε': 'e', 'ζ': 'z', 'η': 'h', 'ι': 'i', 'κ': 'k',
+  'μ': 'm', 'ν': 'n', 'ο': 'o', 'ρ': 'p', 'τ': 't', 'υ': 'y', 'χ': 'x',
+};
+String _houseKey(Object? s) => _numberKey(s).replaceFirstMapped(
+  RegExp(r'[α-ω]$'), (m) => _suffix[m[0]] ?? m[0]!,
+);
 final _greekRe = RegExp('[α-ω]'), _latinRe = RegExp('[a-z]');
 bool _sameAddressText(String a, String b) =>
     a.isNotEmpty && b.isNotEmpty &&
@@ -74,7 +93,7 @@ bool _matchesAddress(RegExpMatch a, Map p) =>
     !(p['match'] is Map && p['match']['interpolated'] == true) &&
     p['osm_key'] != 'boundary' && p['osm_value'] != 'bus_stop' &&
     _sameAddressText(_norm(p['street']), _norm(a[1])) &&
-    _sameAddressText(_numberKey(p['housenumber']), _numberKey(a[2])) &&
+    _houseKey(p['housenumber']) == _houseKey(a[2]) &&
     (a[3] == null || [p['city'], p['district'], p['locality']].any((s) => _sameAddressText(_norm(s), _norm(a[3]))));
 
 typedef _Geocoded = ({List<Place> hits, Set<Place>? numbered});
@@ -694,7 +713,7 @@ class Api {
   /// Prefix/local hits have no structured evidence yet. Multiple distinct pins also need a choice.
   bool checkAddress(String q, Place p) {
     final query = q.trim();
-    if (!_addressQuery.hasMatch(query) && !(_numberToken.hasMatch(query) && _letter.hasMatch(fold(query)))) return false;
+    if (!_looksNumbered(query)) return false;
     final matches = _placeCache[_placeKey(fold(query))]?.numbered;
     return matches == null || !matches.contains(p) || matches.map((x) => (x.lat, x.lon)).toSet().length != 1;
   }
@@ -723,8 +742,9 @@ class Api {
     });
   }
 
-  Future<_Geocoded> _places(String q, {bool streetOnly = false}) async {
-    final address = streetOnly ? null : _addressQuery.firstMatch(q);
+  Future<_Geocoded> _places(String q, {bool preview = false}) async {
+    final address = preview ? null : _addressQuery.firstMatch(q);
+    final addressLayer = !preview && _looksNumbered(q);
     final numbered = address == null ? null : <Place>{};
     final u = Uri.parse(placesUrl).replace(queryParameters: {
       'q': q,
@@ -732,6 +752,7 @@ class Api {
       'lat': '${city.centre.$1}',
       'lon': '${city.centre.$2}',
       'bbox': city.placesBox,
+      if (addressLayer) 'layer': 'address',
     });
     final j = await _get(u.toString()) as Map<String, dynamic>;
     final out = <Place>[];
@@ -757,10 +778,10 @@ class Api {
       if (out.any((o) => o.name == name && o.detail == detail && distM((o.lat, o.lon), at) < 50)) continue;
       out.add(place);
     }
-    if (address != null && numbered!.isEmpty && out.isEmpty) {
-      // Ask the same provider once without the number. The result is a preview, not a match.
-      final street = [address[1], address[3]].whereType<String>().join(', ');
-      return _places(street, streetOnly: true);
+    if (addressLayer && (numbered == null || numbered.isEmpty)) {
+      // One unfiltered retry. Even an exact-looking fallback is only a preview.
+      final fallback = await _places(q, preview: true);
+      return (hits: fallback.hits.isEmpty ? out : fallback.hits, numbered: null);
     }
     return (hits: numbered != null && numbered.isNotEmpty ? numbered.toList() : out, numbered: numbered);
   }
