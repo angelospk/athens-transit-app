@@ -172,10 +172,10 @@ class Api {
   /// false while the network is down: the last request could not connect. Any answer sets it back.
   final net = ValueNotifier<bool>(true);
 
-  Future<dynamic> _get(String url) async {
+  Future<dynamic> _get(String url, {Duration timeout = const Duration(seconds: 15)}) async {
     final http.Response r;
     try {
-      r = await _client.get(Uri.parse(url), headers: _ua).timeout(const Duration(seconds: 15));
+      r = await _client.get(Uri.parse(url), headers: _ua).timeout(timeout);
     } on SocketException {
       net.value = false;
       rethrow;
@@ -387,8 +387,8 @@ class Api {
   // GeoJSON-ready raw data: {lines: [{id, name, color, paths: [[[lon, lat]...]...]}], stations: [...]}.
   Future<Map<String, dynamic>> metro() => _once('metro', () async => (await _static('metro', metroUrl)) as Map<String, dynamic>);
 
-  Future<LineLive> live(String line) async {
-    final j = await _get('${city.api}/v1/lines/${Uri.encodeComponent(line)}');
+  Future<LineLive> live(String line, {Duration? timeout}) async {
+    final j = await _get('${city.api}/v1/lines/${Uri.encodeComponent(line)}', timeout: timeout ?? const Duration(seconds: 15));
     await _cache.write(_key('live_$line'), j).catchError((_) {}); // a failed save must not fail the fetch
     return LineLive.fromJson(j);
   }

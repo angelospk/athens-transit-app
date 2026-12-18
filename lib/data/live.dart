@@ -150,7 +150,7 @@ class LiveHub extends ChangeNotifier {
     int delayMs;
     try {
       statics[line] ??= await api.lineStatic(line);
-      final l = await api.live(line);
+      final l = await api.live(line, timeout: !lives.containsKey(line) ? const Duration(seconds: 5) : null);
       if (!_watched.contains(line)) return; // unwatched while the request ran: its screen polls it now
       lives[line] = l;
       offline.remove(line);

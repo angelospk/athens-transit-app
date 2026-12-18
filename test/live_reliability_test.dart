@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:athens_transit/data/api.dart';
 import 'package:athens_transit/data/live.dart';
@@ -93,4 +94,30 @@ void main() {
     live.dispose();
   });
 
+  testWidgets('the first live poll of a line times out after 5 s', (t) async {
+    final hanging = Completer<http.Response>();
+    var liveCalls = 0;
+    final api = Api(
+      client: MockClient((r) async {
+        if (r.url.path.endsWith('/040.json')) {
+          return http.Response(jsonEncode({'id': '040', 'variants': {}, 'stops': {}}), 200);
+        }
+        if (r.url.path.endsWith('/v1/lines/040')) {
+          liveCalls++;
+          return hanging.future;
+        }
+        return http.Response('{}', 404);
+      }),
+      cache: MemoryCache(),
+    );
+    final live = LiveHub(api)..watch(['040']);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 10));
+    expect(liveCalls, 1);
+    await t.pump(const Duration(milliseconds: 4800));
+    expect(live.offline.contains('040'), isFalse);
+    await t.pump(const Duration(milliseconds: 300));
+    expect(live.offline.contains('040'), isTrue);
+    live.dispose();
+  });
 }
