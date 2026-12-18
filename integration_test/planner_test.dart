@@ -11,7 +11,7 @@ import 'package:integration_test/integration_test.dart';
 import 'backends.dart';
 import 'harness.dart';
 
-const _kifStart = (38.0766, 23.8102), _kif = (38.0737, 23.8083), _omo = (37.9842, 23.7281), _syn = (37.9755, 23.7356), _synEnd = (37.9742, 23.7336), _pan = (37.9930, 23.7620);
+const _kifStart = (38.0766, 23.8102), _kif = (38.0737, 23.8083), _omo = (37.9842, 23.7281), _syn = (37.9755, 23.7356), _synEnd = (37.97536, 23.735358), _pan = (37.9930, 23.7620);
 
 Map<String, dynamic> _leg(String kind, String? a, String? b, (double, double) p, (double, double) q, int dep, int arr,
         {String? line, String? mode, String? head, int? hops, int? dist}) =>
@@ -56,16 +56,16 @@ Map<String, dynamic> _plan() {
     'itineraries': [
       {
         'depart_at': n,
-        'arrive_at': n + 3210,
-        'duration_s': 3210,
+        'arrive_at': n + 3080,
+        'duration_s': 3080,
         'transfers': 1,
-        'walk_m': 600,
+        'walk_m': 420,
         'legs': [
           _leg('walk', null, 'stasy:k', _kifStart, _kif, n, n + 420, dist: 400),
           _leg('ride', 'stasy:k', 'stasy:o', _kif, _omo, n + 480, n + 2460, line: 'stasy:M1', mode: 'metro', head: 'ΠΕΙΡΑΙΑΣ', hops: 15),
           _leg('walk', 'stasy:o', 'stasy:o', _omo, _omo, n + 2460, n + 2580, dist: 0),
           _leg('ride', 'stasy:o', 'stasy:s', _omo, _syn, n + 2760, n + 2940, line: 'stasy:M2', mode: 'metro', head: 'ΕΛΛΗΝΙΚΟ', hops: 2),
-          _leg('walk', 'stasy:s', null, _syn, _synEnd, n + 2940, n + 3210, dist: 200),
+          _leg('walk', 'stasy:s', null, _syn, _synEnd, n + 2940, n + 3080, dist: 20),
         ],
       },
       {
@@ -101,7 +101,7 @@ void main() {
       await waitFor(t, find.text('από Κηφισιά'));
       expect(find.text('αλλαγή άνετα'), findsOneWidget);
       expect(find.text('αλλαγή οριακά'), findsOneWidget);
-      expect(find.text('Περπάτημα 14′ · Αναμονή 4′ · Διαδρομή 36′'), findsOneWidget);
+      expect(find.text('Περπάτημα 11′ · Αναμονή 4′ · Διαδρομή 36′'), findsOneWidget);
       expect(find.text('M1'), findsOneWidget);
       await idle(t, const Duration(seconds: 2));
 
@@ -122,7 +122,7 @@ void main() {
       expect(find.text('Αλλαγή στη M2 · Ομόνοια'), findsOneWidget);
       expect(find.byKey(const ValueKey('routeWalkMaps0')), findsOneWidget);
       expect(find.byKey(const ValueKey('routeFollowTripBtn')), findsOneWidget);
-      // Scroll down to reveal the Syntagma station exit (from assets/metro_exits.json).
+      // The final 20 m need no street row, but the way out of the station still takes two minutes.
       final steps = find.descendant(
         of: find.byType(RouteScreen),
         matching: find.byType(ListView),
@@ -130,7 +130,14 @@ void main() {
       await waitFor(t, steps);
       await t.drag(steps, const Offset(0, -350));
       await t.pumpAndSettle();
-      await waitFor(t, find.textContaining('Έξοδος:'));
+      await waitFor(t, find.text('Έξοδος από τον σταθμό Σύνταγμα'));
+      final exit = find.byKey(const ValueKey('routeStepExit5'));
+      final label = find.text('Έξοδος: Πλατεία Συντάγματος');
+      await waitFor(t, label);
+      expect(label, findsOneWidget);
+      expect(find.descendant(of: exit, matching: label), findsOneWidget);
+      expect(find.descendant(of: exit, matching: find.byTooltip('Ανελκυστήρας')), findsOneWidget);
+      expect(find.text('Περπάτα ως τον προορισμό'), findsNothing);
       await idle(t, const Duration(seconds: 2));
 
       // Enter Trip Focus Mode on the distraction-free map.

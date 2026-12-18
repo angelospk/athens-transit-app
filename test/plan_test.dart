@@ -121,10 +121,10 @@ void main() {
     expect(p.itineraries.single.rides.map((l) => p.lineLabel(l.line!)), ['040', 'M2']);
   });
 
-  test('steps: walk, bus on its variant, metro after a wait, no walks under 40 m', () {
+  test('steps: walk, bus on its variant, metro after a wait, and station exit without a street walk', () {
     final p = parsePlan(body())!;
     final steps = planSteps(p.itineraries.single, p, ix);
-    expect(steps.map((s) => s.kind), [StepKind.walk, StepKind.bus, StepKind.metro]);
+    expect(steps.map((s) => s.kind), [StepKind.walk, StepKind.bus, StepKind.metro, StepKind.walk]);
     final w = steps[0];
     expect((w.from, w.to, w.min, w.fromAt), ('', 'ΑΡΧΗ', 4, null)); // 200 s rounded up to minutes
     final bus = steps[1];
@@ -133,8 +133,9 @@ void main() {
     expect(bus.fromAt, (38.0, 23.7));
     final m = steps[2];
     expect((m.line, m.variant, m.from, m.to, m.min, m.wait), ('M2', null, 'Σύνταγμα', 'Ελληνικό', 20, 5));
+    expect((steps.last.exit, steps.last.from, steps.last.min), (true, 'Ελληνικό', 7));
     // The minutes add up to the trip, the waits included (the 1 min walk under 40 m is folded into the wait).
-    expect(totalMinutes(steps), 4 + 5 + 10 + 5 + 20);
+    expect(totalMinutes(steps), 4 + 5 + 10 + 5 + 20 + 7);
   });
 
   test('same planner cell, different final walking targets; an intermediate stop never moves', () {

@@ -31,6 +31,7 @@ const Pt _home = (37.9800, 23.7300), _omonia = (37.9841, 23.7280), _syntagma = (
 const Pt _vasSofias = (37.9762, 23.7372); // east of Σύνταγμα: the Μεγάλη Βρεταννία side
 final PlanEnd _from = (label: 'Σπίτι', pts: const [_home]);
 final PlanEnd _to = (label: 'Βασ. Σοφίας', pts: const [_vasSofias]);
+const PlanEnd _toSquare = (label: 'Πλατεία', pts: [(37.9752, 23.7350)]);
 
 // Ομόνοια → Σύνταγμα by M2 (a timed trip's way out), then a walk east to Βασ. Σοφίας.
 const _trip = [
@@ -134,6 +135,27 @@ void main() {
       ];
       expect(stepExit(_exits, tram, 1, from: _from, to: _to), isNull);
     });
+
+    test('only a metro ride followed directly by a street walk names an exit on the ride', () {
+      const street = RouteStep(kind: StepKind.walk, from: 'ΣΥΝΤΑΓΜΑ', to: '', fromAt: _syntagma, min: 2);
+      ({MetroExit exit, bool entry})? exitOnRide(List<RouteStep> steps) => stepExit(_exits, steps, 0, from: _from, to: _toSquare);
+
+      final metro = _trip[2];
+      final named = exitOnRide([metro, street])!;
+      expect((named.exit.name, named.exit.wheelchair, named.entry), ('Πλατεία Συντάγματος', true, false));
+
+      expect(exitOnRide([metro]), isNull);
+      expect(exitOnRide([metro, _trip[3], street]), isNull); // a separate exit step
+      expect(exitOnRide([metro, const RouteStep(kind: StepKind.walk, from: 'ΣΥΝΤΑΓΜΑ', to: 'ΣΥΝΤΑΓΜΑ', min: 2, change: true)]), isNull);
+      expect(exitOnRide(const [
+        RouteStep(kind: StepKind.metro, line: 'T6', from: 'Χ', to: 'ΣΥΝΤΑΓΜΑ', toAt: _syntagma, min: 9),
+        street,
+      ]), isNull);
+      expect(exitOnRide(const [
+        RouteStep(kind: StepKind.metro, line: 'PIRAIR', from: 'Χ', to: 'ΣΥΝΤΑΓΜΑ', toAt: _syntagma, min: 9, suburban: true),
+        street,
+      ]), isNull);
+    });
   });
 
   group('on screen', () {
@@ -186,11 +208,21 @@ void main() {
     });
 
     testWidgets('a lift shows on the way out when the exit has one', (t) async {
-      const toSquare = (label: 'Πλατεία', pts: [(37.9752, 23.7350)]);
-      await t.pumpWidget(await _deps(RouteScreen(ix: _ix, steps: _trip, from: _from, to: toSquare, live: false)));
+      await t.pumpWidget(await _deps(RouteScreen(ix: _ix, steps: _trip, from: _from, to: _toSquare, live: false)));
       await t.pump();
       expect(find.text('Έξοδος: Πλατεία Συντάγματος'), findsOneWidget);
       expect(find.descendant(of: find.byKey(const ValueKey('routeStepExit3')), matching: find.byIcon(Icons.accessible)), findsOneWidget);
+    });
+
+    testWidgets('a ride directly before the street walk shows the exit and lift once', (t) async {
+      final steps = [_trip[2], _trip[4]];
+      await t.pumpWidget(await _deps(RouteScreen(ix: _ix, steps: steps, from: _from, to: _toSquare, live: false)));
+      await t.pump();
+      final rideExit = find.byKey(const ValueKey('routeStepExit0'));
+      final label = find.text('Έξοδος: Πλατεία Συντάγματος');
+      expect(label, findsOneWidget);
+      expect(find.descendant(of: rideExit, matching: label), findsOneWidget);
+      expect(find.descendant(of: rideExit, matching: find.byTooltip('Ανελκυστήρας')), findsOneWidget);
     });
 
     testWidgets('trip focus names the exit on the train before it, on the way out, and in «Όλα τα βήματα»', (t) async {

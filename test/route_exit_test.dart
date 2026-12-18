@@ -32,9 +32,9 @@ Map<String, dynamic> _plan(List<Map<String, dynamic>> legs) => {
       ],
     };
 
-List<RouteStep> _steps(List<Map<String, dynamic>> legs) {
+List<RouteStep> _steps(List<Map<String, dynamic>> legs, {int? trainAt}) {
   final p = parsePlan(_plan(legs))!;
-  return planSteps(p.itineraries.single, p, null);
+  return planSteps(p.itineraries.single, p, null, trainAt: trainAt);
 }
 
 void main() {
@@ -68,6 +68,39 @@ void main() {
     ]);
     expect(bus.where((x) => x.exit), isEmpty);
     expect(bus.last.min, 5);
+  });
+
+  test('a short final walk keeps the station exit and its minutes', () {
+    final ride = leg('ride', 'stasy:a', 'stasy:b', 1600, 2900, line: 'stasy:M3', mode: 'metro');
+    final walk = leg('walk', 'stasy:b', null, 2900, 3040, dist: 20)..['from'] = ride['to']; // 125 s of station time
+    final steps = _steps([ride, walk]);
+    expect(steps.map((s) => s.kind), [StepKind.metro, StepKind.walk]);
+    final exit = steps.last;
+    expect((exit.exit, exit.from, exit.to, exit.min), (true, 'Σύνταγμα', 'Σύνταγμα', 2));
+    expect(exit.fromAt, steps.first.toAt);
+    expect(exit.toAt, exit.fromAt);
+    final shifted = _steps([ride, walk], trainAt: 1660);
+    expect(shifted.last.arriveAt, 3100);
+  });
+
+  test('short transfers keep the time in the exit, internal change, or next wait', () {
+    final metro = leg('ride', 'stasy:a', 'stasy:b', 1600, 2900, line: 'stasy:M3', mode: 'metro');
+    final bus = leg('ride', 'oasa:1', 'oasa:2', 3100, 3400, line: 'oasa:040', mode: 'bus');
+    final afterExit = _steps([metro, leg('walk', 'stasy:b', 'oasa:1', 2900, 3040, dist: 20), bus]);
+    expect(afterExit.map((s) => s.kind), [StepKind.metro, StepKind.walk, StepKind.bus]);
+    expect((afterExit[1].exit, afterExit[1].min, afterExit.last.wait), (true, 2, 1));
+
+    final justWalk = _steps([metro, leg('walk', 'stasy:b', 'oasa:1', 2900, 2960, dist: 20), bus]);
+    expect(justWalk.map((s) => s.kind), [StepKind.metro, StepKind.bus]);
+    expect(justWalk.last.wait, 3);
+
+    final change = _steps([
+      metro,
+      leg('walk', 'stasy:b', 'stasy:b', 2900, 3040, dist: 20),
+      leg('ride', 'stasy:b', 'stasy:a', 3100, 3400, line: 'stasy:M3', mode: 'metro'),
+    ]);
+    expect(change.map((s) => s.kind), [StepKind.metro, StepKind.walk, StepKind.metro]);
+    expect((change[1].change, change[1].exit, change[1].min, change.last.wait), (true, false, 3, 1));
   });
 
   testWidgets('the route screen names the way out', (t) async {

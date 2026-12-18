@@ -241,11 +241,11 @@ List<int> _stopIndexes(TripIndex ix, String? planId) {
   return null;
 }
 
-/// An itinerary as the route screen's steps. A walk under 40 m is no step; its time joins the wait for the
-/// next ride. Bus steps get the app's variant and indexes when [ix] knows the line and both stops. The
-/// planner counts a station's own minutes into the walks (staseis-rt #207, 120 s a metro end): the part above
-/// walking the distance is a step of its own, into a station (UX v2 7A), out of it (#38), and a change inside
-/// one from train to train.
+/// An itinerary as the route screen's steps. A street walk under 40 m is skipped; when there is no station
+/// step, its time joins the wait for the next ride. Bus steps get the app's variant and indexes when [ix]
+/// knows the line and both stops. The planner counts a station's own minutes into the walks (staseis-rt #207,
+/// 120 s a metro end): the part above walking the distance is a step of its own, into a station (UX v2 7A),
+/// out of it (#38), and a change inside one from train to train.
 List<RouteStep> planSteps(Itinerary it, PlanResponse r, TripIndex? ix, {int? trainAt, int? startAt}) {
   final shift = it.directShift(trainAt);
   final directTrain = trainAt != null && it.rides.length == 1;
@@ -259,35 +259,37 @@ List<RouteStep> planSteps(Itinerary it, PlanResponse r, TripIndex? ix, {int? tra
     if (l.kind == 'walk') {
       final next = n + 1 < it.legs.length ? it.legs[n + 1] : null;
       final from = l.fromStop == null ? '' : r.stopName(l.fromStop!);
-      final extra = l.arriveAt - l.departAt - (l.distanceM ?? 0) / _walkMps; // the station's minutes in this walk
+      final distance = l.distanceM ?? 0;
+      final shortWalk = distance < _walkStepM;
+      final extra = l.arriveAt - l.departAt - distance / _walkMps; // the station's minutes in this walk
+      var walkMin = max(0, (l.arriveAt - l.departAt + 59) ~/ 60);
       // A change from train to train inside one station: its minutes are the station's.
-      if (afterRail && railRide(next) && l.fromStop != null && (l.distanceM ?? 0) < _walkStepM) {
+      if (afterRail && railRide(next) && l.fromStop != null && shortWalk) {
         steps.add(RouteStep(
-            kind: StepKind.walk, from: from, to: from, fromAt: l.fromAt, toAt: l.fromAt, line: r.lineLabel(next!.line ?? ''), lineName: _nameOf(r, next.line), min: max(0, (l.arriveAt - l.departAt + 59) ~/ 60), change: true));
+            kind: StepKind.walk, from: from, to: from, fromAt: l.fromAt, toAt: l.fromAt, line: r.lineLabel(next!.line ?? ''), lineName: _nameOf(r, next.line), min: walkMin, change: true));
         prevEnd = l.arriveAt;
         continue;
       }
       // Before a train: the way in, down to the platform, after the walk to the station.
       final into = !afterRail && railRide(next) && l.toStop != null ? extra : 0;
-      if ((l.distanceM ?? 0) < _walkStepM) {
-        // A trip that starts in the station: no street to walk, only the way down.
-        if (into >= 60) {
-          final to = r.stopName(l.toStop!);
-          steps.add(RouteStep(kind: StepKind.walk, from: to, to: to, fromAt: l.toAt, toAt: l.toAt, min: (into / 60).round(),
-              arriveAt: directTrain ? l.arriveAt + walkShift : null, entry: true));
-          prevEnd = l.arriveAt + walkShift;
-        }
+      if (shortWalk && into >= 60) {
+        final to = r.stopName(l.toStop!);
+        steps.add(RouteStep(kind: StepKind.walk, from: to, to: to, fromAt: l.toAt, toAt: l.toAt, min: (into / 60).round(),
+            arriveAt: directTrain ? l.arriveAt + walkShift : null, entry: true));
+        prevEnd = l.arriveAt + walkShift;
         continue;
       }
-      var walkMin = max(0, (l.arriveAt - l.departAt + 59) ~/ 60);
       // After a train the planner counts the station's way out in this walk (staseis-rt #207): the time above
       // walking the distance is its own step, so the minutes on the street are the street's (#38).
       final out = afterRail && l.fromStop != null ? extra : 0;
       if (out >= 60) {
         final outMin = min(walkMin, (out / 60).round());
-        steps.add(RouteStep(kind: StepKind.walk, from: from, to: from, fromAt: l.fromAt, toAt: l.fromAt, min: outMin, exit: true));
+        steps.add(RouteStep(kind: StepKind.walk, from: from, to: from, fromAt: l.fromAt, toAt: l.fromAt, min: outMin,
+            arriveAt: shortWalk && directTrain ? l.arriveAt + shift : null, exit: true));
         walkMin -= outMin;
+        if (shortWalk) prevEnd = l.arriveAt + shift;
       }
+      if (shortWalk) continue;
       final inMin = into >= 60 ? min(walkMin, (into / 60).round()) : 0;
       walkMin -= inMin;
       final to = l.toStop == null ? '' : r.stopName(l.toStop!);

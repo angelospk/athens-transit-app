@@ -173,7 +173,9 @@ class RouteScreen extends StatelessWidget {
         reading: reading,
         toStation: walkToStation(steps, k),
         onMap: () => _show(context, k),
-        below: s.entry || s.exit || (s.kind == StepKind.metro && !(k + 1 < steps.length && steps[k + 1].exit)) ? StepExitLine(key: ValueKey('routeStepExit$k'), steps: steps, index: k, from: from, to: to) : null,
+        below: s.entry || s.exit || (s.kind == StepKind.metro && k + 1 < steps.length && outdoorWalk(steps[k + 1]))
+            ? StepExitLine(key: ValueKey('routeStepExit$k'), steps: steps, index: k, from: from, to: to)
+            : null,
         clock: unavailable ? null : times != null ? hm(DateTime.fromMillisecondsSinceEpoch(times.legs[k].departAt * 1000))
             : tm == null ? null : hm(s.departAt != null ? DateTime.fromMillisecondsSinceEpoch(s.departAt! * 1000) : tm.depart.add(Duration(minutes: before + s.wait))),
       ));
@@ -465,14 +467,14 @@ String? railCorridorOf(Suburban sub, RailStation st, RailStation? other) {
   return null;
 }
 
-/// The entrance or exit a station step ([index] in [steps], the way in or out) names: the station's named exit
-/// nearest to where the trip comes from (in) or goes on (out). Null: not such a step, a tram, or no named exit.
+/// The named entrance or exit nearest to where the trip comes from or goes on. A metro ride can name its
+/// exit directly when a street walk follows it. A tram stop has no named metro exits.
 ({MetroExit exit, bool entry})? stepExit(MetroExits? exits, List<RouteStep> steps, int index, {required PlanEnd from, required PlanEnd to}) {
   if (exits == null || index < 0 || index >= steps.length) return null;
   final s = steps[index];
   if (s.kind == StepKind.metro) {
     // Timed results can go directly from a ride to a street walk, without an exit leg.
-    if ((s.line ?? '').startsWith('T') || index + 1 >= steps.length) return null;
+    if (stepSuburban(s) || (s.line ?? '').startsWith('T') || index + 1 >= steps.length) return null;
     final next = steps[index + 1];
     if (!outdoorWalk(next)) return null; // no named exit for an internal transfer
     final p = walkTarget(next, to);
@@ -501,8 +503,8 @@ String? railCorridorOf(Suburban sub, RailStation st, RailStation? other) {
   return e == null ? null : (exit: e, entry: s.entry);
 }
 
-/// «Έξοδος: Πλατεία Συντάγματος» (or «Είσοδος: …») under a station step, a lift's icon when it has one. Reads the
-/// exits once (an asset); nothing while they load or when the step names none.
+/// «Έξοδος: Πλατεία Συντάγματος» (or «Είσοδος: …») under a station step or metro ride, with a lift icon
+/// when available. Reads the exits once from the bundled asset.
 class StepExitLine extends StatefulWidget {
   const StepExitLine({super.key, required this.steps, required this.index, required this.from, required this.to, this.color, this.top = 4});
   final List<RouteStep> steps;
