@@ -7,6 +7,18 @@ Before you show service quality (line, vehicle or segment colours; headways, OTP
 locally `~/athens-transit-rt/docs/QUALITY.md`). It holds the agreed design and the status per city.
 Update it when the display changes.
 
+## Web ↔ app parity
+
+The app (`angelospk/athens-transit-app`) and the web (`angelospk/staseis-map`, local
+`~/athens-transit-map`) are two clients of the same backend and must stay in parity.
+When a change affects what users see or do (UI flow, copy, shared data tables such as
+`assets/accents.json`, search, routing, alerts, favourites, city support) or fixes a
+bug in one client, check the other client in the same task and port the change there
+too. Do not call the work done until both clients are checked. If the port cannot be
+done in the same task, open an issue in the other repo labeled `web-parity` (app
+missing a web change) or `app-parity` (web missing an app change) and add it to the
+board with `track add`.
+
 ## Task board
 
 All work on Athens Transit (backend `athens-transit-rt`, app `athens-transit-app`, web
