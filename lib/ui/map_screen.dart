@@ -2593,7 +2593,7 @@ class WayArrow extends StatelessWidget {
       );
 }
 
-// Where the buses of a nearby stop go: «→ προς Σύνταγμα, Γλυφάδα», one line, cut with an ellipsis.
+// Where the buses of a nearby stop go: «→ προς Σύνταγμα · Γλυφάδα» (the web's « · »), one line, cut with an ellipsis.
 class TowardsLine extends StatelessWidget {
   const TowardsLine(this.towards, {super.key, required this.style});
   final List<String> towards;
@@ -2601,7 +2601,7 @@ class TowardsLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = context.l10n.mapStopTowards(towards.map(titleCase).join(', '));
+    final text = context.l10n.mapStopTowards(towards.map(titleCase).join(' · '));
     return Semantics(
       label: text,
       excludeSemantics: true,

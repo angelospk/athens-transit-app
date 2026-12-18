@@ -57,9 +57,9 @@ void main() {
       width: 200,
     );
     expect(t.takeException(), isNull);
-    expect(find.textContaining('προς Σύνταγμα, Γλυφάδα'), findsOneWidget);
+    expect(find.textContaining('προς Σύνταγμα · Γλυφάδα'), findsOneWidget);
     expect(find.byIcon(Icons.arrow_forward_rounded), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp(r'^προς Σύνταγμα, Γλυφάδα Άγιος Γεώργιος')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'^προς Σύνταγμα · Γλυφάδα Άγιος Γεώργιος')), findsOneWidget);
     h.dispose();
   });
 
