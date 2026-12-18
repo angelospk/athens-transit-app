@@ -71,6 +71,7 @@ const _liveMsg = 'live'; // service → app: the card changed (AlertService.live
 const _stoppedPrefix = 'stopped_v1.'; // + rule id → until (Unix s): stopped from the card ("Σταμάτα"). One key
 // per rule, so the app (resume) and the service (stop) never overwrite each other's entries.
 final _notes = FlutterLocalNotificationsPlugin();
+final _rng = Random();
 
 // The channel's name and description are read when a notification is shown: in the device's language then.
 AndroidNotificationDetails get _hitChannel => AndroidNotificationDetails('hits', l10n.serviceHitChannelName,
@@ -927,7 +928,7 @@ class RuleTask extends TaskHandler {
             final l = _lives[line] = await api.live(id);
             _offline.remove(line);
             final done = DateTime.now().millisecondsSinceEpoch ~/ 1000; // a slow answer must not shorten the gap
-            _due[line] = max(l.nextUpdateAt + 2, done + 5);
+            _due[line] = max(l.nextUpdateAt + 1 + _rng.nextInt(3), done + 5);
           } catch (_) {
             _offline.add(line);
             _due[line] = DateTime.now().millisecondsSinceEpoch ~/ 1000 + 20;
