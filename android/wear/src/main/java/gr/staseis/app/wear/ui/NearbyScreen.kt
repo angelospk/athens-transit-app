@@ -108,8 +108,7 @@ fun NearbyScreen(open: (StopRef) -> Unit) {
         onSettings = {
             try {
                 ctx.startActivity(
-                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null))
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null)),
                 )
             } catch (_: Exception) {
             }

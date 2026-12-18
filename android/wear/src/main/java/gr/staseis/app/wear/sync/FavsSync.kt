@@ -1,7 +1,7 @@
 package gr.staseis.app.wear.sync
 
 import android.content.Context
-import android.net.Uri
+import androidx.core.net.toUri
 import com.google.android.gms.wearable.DataItem
 import com.google.android.gms.wearable.DataMapItem
 import com.google.android.gms.wearable.Wearable
@@ -30,7 +30,7 @@ object FavsSync {
     /** Reads the current items at app start (the listener may have missed changes). */
     suspend fun pull(ctx: Context) {
         try {
-            val buffer = Wearable.getDataClient(ctx.applicationContext).getDataItems(Uri.parse("wear://*$PATH")).await()
+            val buffer = Wearable.getDataClient(ctx.applicationContext).getDataItems("wear://*$PATH".toUri()).await()
             try {
                 buffer.forEach { apply(ctx, it) }
             } finally {

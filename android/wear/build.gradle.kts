@@ -15,7 +15,7 @@ val wearBuild = (project.findProperty("wearBuild") as String?)?.toIntOrNull() ?:
 
 android {
     namespace = "gr.staseis.app.wear"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "gr.staseis.app"
@@ -65,41 +65,41 @@ kotlin {
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2025.08.00")
     implementation(composeBom)
-    implementation("androidx.activity:activity-compose:1.10.1")
+    implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
-    implementation("androidx.wear.compose:compose-material3:1.5.6")
-    implementation("androidx.wear.compose:compose-foundation:1.5.6")
-    implementation("androidx.wear.compose:compose-navigation:1.5.6")
+    implementation("androidx.wear.compose:compose-material3:1.7.2")
+    implementation("androidx.wear.compose:compose-foundation:1.7.2")
+    implementation("androidx.wear.compose:compose-navigation:1.7.2")
     // Search: the system keyboard / voice input (RemoteInput).
-    implementation("androidx.wear:wear-input:1.1.0")
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.2")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.2")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
-    implementation("com.google.android.gms:play-services-wearable:19.0.0")
+    implementation("androidx.wear:wear-input:1.2.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.11.0")
+    implementation("com.google.android.gms:play-services-wearable:20.0.1")
     implementation("com.google.android.gms:play-services-location:21.4.0")
-    implementation("androidx.wear.tiles:tiles:1.5.0")
-    implementation("androidx.wear.protolayout:protolayout:1.3.0")
-    implementation("androidx.wear.protolayout:protolayout-expression:1.3.0")
-    implementation("androidx.wear.protolayout:protolayout-material3:1.3.0")
-    implementation("androidx.wear.watchface:watchface-complications-data-source-ktx:1.2.1")
-    implementation("androidx.work:work-runtime-ktx:2.10.3")
-    implementation("androidx.concurrent:concurrent-futures-ktx:1.2.0")
+    implementation("androidx.wear.tiles:tiles:1.6.2")
+    implementation("androidx.wear.protolayout:protolayout:1.4.2")
+    implementation("androidx.wear.protolayout:protolayout-expression:1.4.2")
+    implementation("androidx.wear.protolayout:protolayout-material3:1.4.2")
+    implementation("androidx.wear.watchface:watchface-complications-data-source-ktx:1.3.0")
+    implementation("androidx.work:work-runtime-ktx:2.12.0")
+    implementation("androidx.concurrent:concurrent-futures-ktx:1.3.0")
 
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.json:json:20250517")
-    testImplementation("org.robolectric:robolectric:4.16")
+    testImplementation("org.json:json:20261213")
+    testImplementation("org.robolectric:robolectric:4.18.1")
     testImplementation(composeBom)
     testImplementation("androidx.compose.ui:ui-test-junit4")
     // Hosts composables in the screenshot tests; debug builds only, and not exported (src/debug manifest).
     debugImplementation(composeBom)
     debugImplementation("androidx.compose.ui:ui-test-manifest")
     // Renders the tile in the screenshot tests; its resources must be merged, so debug only (not release).
-    debugImplementation("androidx.wear.tiles:tiles-renderer:1.5.0")
-    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.79.0")
-    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.79.0")
-    testImplementation("io.github.takahirom.roborazzi:roborazzi-junit-rule:1.79.0")
+    debugImplementation("androidx.wear.tiles:tiles-renderer:1.6.2")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.82.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.82.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-junit-rule:1.82.0")
 }
 
 roborazzi {

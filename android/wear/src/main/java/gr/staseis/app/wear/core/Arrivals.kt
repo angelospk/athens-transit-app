@@ -31,11 +31,12 @@ object Arrivals {
     }
 
     private fun decodeArrival(a: JSONObject, fetchedAtS: Long): Arrival? {
-        val line = when (val l = a.opt("line")) {
-            is String -> l.trim()
-            is Number -> l.toString()
-            else -> null
-        } ?: return null
+        val rawLine = a.opt("line")
+        val line = when {
+            rawLine is String -> rawLine.trim()
+            rawLine is Number -> rawLine.toString()
+            else -> return null
+        }
         if (line.isEmpty()) return null
         val eta = (a.opt("eta_s") as? Number)?.toDouble()?.takeIf { it.isFinite() }
         val at = (a.opt("at") as? Number)?.toDouble()?.takeIf { it.isFinite() && it > 0 }

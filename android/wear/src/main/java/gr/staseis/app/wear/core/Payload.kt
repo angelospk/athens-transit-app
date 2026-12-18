@@ -31,24 +31,21 @@ object Payload {
                 val f = arr.opt(i) as? JSONObject ?: return null
                 val id = f.opt("id") as? String ?: return null
                 if (!ID_RE.matches(id)) return null
-                val name = when (val n = f.opt("name")) {
-                    null, JSONObject.NULL -> ""
-                    is String -> n
-                    else -> null
-                } ?: return null
+                val name = if (f.isNull("name")) "" else f.opt("name") as? String ?: return null
                 if (name.length > MAX_NAME || name.any { Character.getType(it) == Character.CONTROL.toInt() }) return null
-                val lines = when (val l = f.opt("lines")) {
-                    null, JSONObject.NULL -> emptyList()
-                    is JSONArray -> {
-                        if (l.length() > MAX_LINES) return null
-                        (0 until l.length()).map { j ->
-                            val s = l.opt(j) as? String ?: return null
+                val rawLines = f.opt("lines")
+                val lines = when {
+                    f.isNull("lines") -> emptyList()
+                    rawLines is JSONArray -> {
+                        if (rawLines.length() > MAX_LINES) return null
+                        (0 until rawLines.length()).map { j ->
+                            val s = rawLines.opt(j) as? String ?: return null
                             if (!LINE_RE.matches(s)) return null
                             s
                         }
                     }
-                    else -> null
-                } ?: return null
+                    else -> return null
+                }
                 if (seen.add(id)) favs += Fav(id, name.trim(), lines)
             }
             FavsPayload(city, favs)

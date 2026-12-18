@@ -33,8 +33,10 @@
     <string name="toward">to %1$s</string>
     <string name="line_n">Line %1$s</string>
     <string name="other_direction">Other direction</string>
-    <string name="bus_coming">Bus approaching</string>
-    <string name="buses_coming">%1$d buses approaching</string>
+    <plurals name="buses_coming">
+        <item quantity="one">Bus approaching</item>
+        <item quantity="other">%1$d buses approaching</item>
+    </plurals>
     <string name="here">This stop</string>
     <string name="no_line">Line not found.</string>
     <string name="city">City</string>

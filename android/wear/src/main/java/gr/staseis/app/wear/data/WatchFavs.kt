@@ -1,6 +1,7 @@
 package gr.staseis.app.wear.data
 
 import android.content.Context
+import androidx.core.content.edit
 import gr.staseis.app.wear.core.City
 import gr.staseis.app.wear.core.CityChoice
 import gr.staseis.app.wear.core.Fav
@@ -38,7 +39,7 @@ object WatchFavStore {
     }
 
     private fun save(ctx: Context, m: Map<City, List<Fav>>) = synchronized(this) {
-        prefs(ctx).edit().putString(KEY, WatchFavsFormat.encode(m)).apply()
+        prefs(ctx).edit { putString(KEY, WatchFavsFormat.encode(m)) }
         state.value = m
         loaded = true
     }
@@ -93,7 +94,7 @@ object CityStore {
 
     fun setManual(ctx: Context, city: City) {
         load(ctx)
-        prefs(ctx).edit().putString("manual", city.key).apply()
+        prefs(ctx).edit { putString("manual", city.key) }
         manual.value = city
     }
 
@@ -101,7 +102,7 @@ object CityStore {
     fun setLastFix(ctx: Context, city: City) {
         load(ctx)
         if (lastFix.value == city) return
-        prefs(ctx).edit().putString("fix", city.key).apply()
+        prefs(ctx).edit { putString("fix", city.key) }
         lastFix.value = city
     }
 

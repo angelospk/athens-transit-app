@@ -3,6 +3,7 @@ package gr.staseis.app.wear.glance
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import androidx.core.content.edit
 import androidx.wear.tiles.TileService
 import androidx.wear.watchface.complications.datasource.ComplicationDataSourceUpdateRequester
 import androidx.work.Constraints
@@ -14,6 +15,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import gr.staseis.app.wear.R
 import gr.staseis.app.wear.core.City
 import gr.staseis.app.wear.core.Fav
 import gr.staseis.app.wear.core.NextBusEntry
@@ -22,7 +24,6 @@ import gr.staseis.app.wear.core.RefreshPolicy
 import gr.staseis.app.wear.data.ArrivalsRepo
 import gr.staseis.app.wear.data.Favourites
 import gr.staseis.app.wear.ui.MainActivity
-import gr.staseis.app.wear.R
 import java.util.concurrent.TimeUnit
 
 /**
@@ -60,7 +61,6 @@ object Glance {
         t.fav.name.ifEmpty { ArrivalsRepo.cached(ctx, t.city, t.fav.id)?.data?.name.orEmpty() }.ifEmpty { t.fav.id }
 
     fun openStopIntent(ctx: Context, t: Target?): Intent = Intent(ctx, MainActivity::class.java).apply {
-        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         if (t != null) {
             putExtra(MainActivity.EXTRA_CITY, t.city.key)
             putExtra(MainActivity.EXTRA_STOP, t.fav.id)
@@ -76,7 +76,7 @@ object Glance {
         val key = "inuse.$kind"
         val set = prefs(ctx).getStringSet(key, emptySet())!!.toMutableSet()
         if (inUse) set += id.toString() else set -= id.toString()
-        prefs(ctx).edit().putStringSet(key, set).apply()
+        prefs(ctx).edit { putStringSet(key, set) }
         reschedule(ctx)
     }
 
@@ -103,7 +103,7 @@ object Glance {
         if (!anyInUse(ctx) || target(ctx) == null) return
         val last = prefs(ctx).getLong(KICK_AT, -1).takeIf { it >= 0 }
         if (!RefreshPolicy.shouldKick(fetchedAtS, last, nowS, force)) return
-        prefs(ctx).edit().putLong(KICK_AT, nowS).apply()
+        prefs(ctx).edit { putLong(KICK_AT, nowS) }
         val req = OneTimeWorkRequestBuilder<RefreshWorker>().setConstraints(networkConstraint()).build()
         WorkManager.getInstance(ctx.applicationContext).enqueueUniqueWork(ONCE, ExistingWorkPolicy.KEEP, req)
     }

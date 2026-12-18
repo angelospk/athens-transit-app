@@ -202,7 +202,6 @@ private fun StopList(
     )
     val linesHeader = stringResource(R.string.lines)
     val towardFmt = R.string.toward
-    val ctx = LocalContext.current
     ListScreen { spec ->
         title(spec, title)
         when (view) {
@@ -248,7 +247,7 @@ private fun StopList(
                         transformation = SurfaceTransformation(spec),
                         colors = ButtonDefaults.filledTonalButtonColors(),
                         secondaryLabel = if (l.toward.isEmpty()) null else {
-                            { Text(ctx.getString(towardFmt, l.toward), maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                            { Text(stringResource(towardFmt, l.toward), maxLines = 2, overflow = TextOverflow.Ellipsis) }
                         },
                     ) { Text(l.line, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }

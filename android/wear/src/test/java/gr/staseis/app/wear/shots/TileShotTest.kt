@@ -39,6 +39,7 @@ class TileShotTest(private val device: String, private val font: Float) {
             "small_round" to (RobolectricDeviceQualifiers.WearOSSmallRound to 192),
             "large_round" to (RobolectricDeviceQualifiers.WearOSLargeRound to 227),
             "square" to (RobolectricDeviceQualifiers.WearOSSquare to 180),
+            "large_square" to (RobolectricDeviceQualifiers.WearOSSquare to 200),
         )
 
         @JvmStatic
@@ -62,7 +63,7 @@ class TileShotTest(private val device: String, private val font: Float) {
             .build()
         val cases = listOf(
             "next_bus" to Triple(Demo.LONG_STOP, "040 · 12′", "Επόμενο λεωφορείο"),
-            // The tile picker preview (res/drawable-nodpi/tile_preview.png is copied from the large round one).
+            // Use the large_square and large_round 1.00 renders for the default and round tile previews.
             "preview" to Triple("ΣΥΝΤΑΓΜΑ", "040 · 3′", "Επόμενο λεωφορείο"),
             "no_data" to Triple("ΠΑΠΑΣΠΥΡΟΥ", "—", "Επόμενο λεωφορείο"),
             "no_favourites" to Triple("Στάσεις", "—", "Άνοιξε τις Στάσεις στο κινητό"),

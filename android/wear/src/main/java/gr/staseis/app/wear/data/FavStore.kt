@@ -1,6 +1,7 @@
 package gr.staseis.app.wear.data
 
 import android.content.Context
+import androidx.core.content.edit
 import gr.staseis.app.wear.core.FavsPayload
 import gr.staseis.app.wear.core.Payload
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,7 +41,7 @@ object FavStore {
             get(ctx)
             return false
         }
-        prefs.edit().putString(KEY, canonical).apply()
+        prefs.edit { putString(KEY, canonical) }
         synchronized(this) {
             state.value = p
             loaded = true

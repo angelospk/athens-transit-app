@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -57,7 +58,7 @@ fun SearchScreen(city: City, openStop: (StopRef) -> Unit, openLine: (String) -> 
     var query by rememberSaveable { mutableStateOf("") }
     var asked by rememberSaveable { mutableStateOf(false) }
     var state by remember { mutableStateOf<SearchState>(SearchState.Empty) }
-    var retry by remember { mutableStateOf(0) }
+    var retry by remember { mutableIntStateOf(0) }
     val hint = stringResource(R.string.search_hint)
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         if (r.resultCode != Activity.RESULT_OK) return@rememberLauncherForActivityResult
@@ -116,7 +117,6 @@ fun SearchContent(
     val noData = stringResource(R.string.no_data)
     val retry = stringResource(R.string.retry)
     val towardFmt = R.string.toward
-    val ctx = LocalContext.current
     ListScreen { spec ->
         title(spec, header)
         item {
@@ -152,13 +152,13 @@ fun SearchContent(
                             transformation = SurfaceTransformation(spec),
                             colors = ButtonDefaults.filledTonalButtonColors(),
                             icon = { Icon(painterResource(R.drawable.ic_bus), contentDescription = null, modifier = Modifier.size(20.dp)) },
-                        ) { Text(ctx.getString(lineWord, line), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        ) { Text(stringResource(lineWord, line), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     }
                 }
                 state.stops.forEach { s ->
                     item(key = "s${s.id}") {
                         val second = listOf(
-                            s.toward.takeIf { it.isNotEmpty() }?.let { ctx.getString(towardFmt, it) },
+                            s.toward.takeIf { it.isNotEmpty() }?.let { stringResource(towardFmt, it) },
                             Format.linesLabel(s.lines).takeIf { it.isNotEmpty() },
                         ).filterNotNull().joinToString(" · ")
                         Button(

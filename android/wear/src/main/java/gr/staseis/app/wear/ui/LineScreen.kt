@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -100,9 +101,9 @@ fun LineScreen(city: City, line: String, from: String?, openStop: (StopRef) -> U
             return
         }
     }
-    val buses = live?.let { LineLiveFormat.busesAt(it, dir!!) }.orEmpty()
+    val buses = live?.let { LineLiveFormat.busesAt(it, dir) }.orEmpty()
     val byId = index!!.byId
-    val rows = dir!!.stops.map { id -> LineStopRow(id, byId[id]?.name.orEmpty().ifEmpty { id }, id == from, buses[id] ?: 0) }
+    val rows = dir.stops.map { id -> LineStopRow(id, byId[id]?.name.orEmpty().ifEmpty { id }, id == from, buses[id] ?: 0) }
     LineContent(
         title = title,
         toward = dir.to,
@@ -117,8 +118,6 @@ fun LineContent(title: String, toward: String, rows: List<LineStopRow>, onOther:
     val towardText = stringResource(R.string.toward, toward)
     val other = stringResource(R.string.other_direction)
     val hereWord = stringResource(R.string.here)
-    val oneBus = stringResource(R.string.bus_coming)
-    val ctx = LocalContext.current
     // Title, direction, toggle, then the stops: the current stop's item index.
     val head = if (onOther != null) 3 else 2
     val here = rows.indexOfFirst { it.here }.takeIf { it >= 0 }?.let { it + head }
@@ -138,11 +137,7 @@ fun LineContent(title: String, toward: String, rows: List<LineStopRow>, onOther:
             item(key = "$i/${r.id}") {
                 val second = listOfNotNull(
                     hereWord.takeIf { r.here },
-                    when {
-                        r.buses == 1 -> oneBus
-                        r.buses > 1 -> ctx.getString(R.string.buses_coming, r.buses)
-                        else -> null
-                    },
+                    if (r.buses > 0) pluralStringResource(R.plurals.buses_coming, r.buses, r.buses) else null,
                 ).joinToString(" · ")
                 Button(
                     onClick = { onStop(r) },

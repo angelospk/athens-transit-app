@@ -3,6 +3,7 @@ package gr.staseis.app.wear.data
 import android.content.Context
 import android.util.JsonReader
 import android.util.JsonToken
+import androidx.core.content.edit
 import gr.staseis.app.wear.core.City
 import gr.staseis.app.wear.core.IndexStop
 import gr.staseis.app.wear.core.LineVariant
@@ -10,13 +11,13 @@ import gr.staseis.app.wear.core.StopIndexFormat
 import gr.staseis.app.wear.core.StopIndexFormat.RawDirs
 import gr.staseis.app.wear.core.StopIndexFormat.RawStop
 import gr.staseis.app.wear.core.StopIndexFormat.RawVariant
+import java.io.File
+import java.io.InputStreamReader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.io.InputStreamReader
 
 /** A city's index in memory: the stops (index order), by id, and each line's variants. */
 class LoadedIndex(val stops: List<IndexStop>, val variants: Map<String, List<LineVariant>>) {
@@ -131,14 +132,14 @@ object StopIndex {
                     }
                     tmp.renameTo(f)
                     memory.remove(city)
-                    prefs.edit()
-                        .putString("${city.key}.etag", r.etag)
-                        .putString("${city.key}.lm", r.lastModified)
-                        .apply()
+                    prefs.edit {
+                        putString("${city.key}.etag", r.etag)
+                        putString("${city.key}.lm", r.lastModified)
+                    }
                 }
                 else -> return
             }
-            prefs.edit().putLong("${city.key}.checked", System.currentTimeMillis()).apply()
+            prefs.edit { putLong("${city.key}.checked", System.currentTimeMillis()) }
         } finally {
             r.conn.disconnect()
         }

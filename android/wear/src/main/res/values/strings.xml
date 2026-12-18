@@ -34,8 +34,10 @@
     <string name="toward">προς %1$s</string>
     <string name="line_n">Γραμμή %1$s</string>
     <string name="other_direction">Αντίθετη κατεύθυνση</string>
-    <string name="bus_coming">Λεωφορείο πλησιάζει</string>
-    <string name="buses_coming">%1$d λεωφορεία πλησιάζουν</string>
+    <plurals name="buses_coming">
+        <item quantity="one">Λεωφορείο πλησιάζει</item>
+        <item quantity="other">%1$d λεωφορεία πλησιάζουν</item>
+    </plurals>
     <string name="here">Αυτή η στάση</string>
     <string name="no_line">Η γραμμή δεν βρέθηκε.</string>
     <string name="city">Πόλη</string>
