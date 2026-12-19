@@ -108,6 +108,42 @@ void main() {
     }
   });
 
+  test('trip tightness: departure and connection windows match the web semantics', () {
+    final p = parsePlan(body())!;
+    final it = p.itineraries.single;
+
+    // 1000 is now: leaving now wins before connection analysis.
+    expect(planTightness(it, nowS: 1000), const PlanTightness(PlanTightReason.leaveNow, 0));
+    expect(planTightness(it, nowS: 940), const PlanTightness(PlanTightReason.leaveInOne, 1));
+
+    // Move the trip away from now: the 300-second bus-to-metro gap is comfortable,
+    // but reducing it to 120 seconds makes the connection tight.
+    expect(planTightness(it, nowS: 0), isNull);
+    final raw = body();
+    raw['itineraries'][0]['legs'][3]['depart_at'] = 2280;
+    final tight = parsePlan(raw)!.itineraries.single;
+    expect(planChangeWait(tight), 120);
+    expect(planTightness(tight, nowS: 0), const PlanTightness(PlanTightReason.changeInTwo, 2));
+  });
+
+  test('planAlternative prefers a comfortable option nearest in duration', () {
+    const rows = [
+      (at: '08:00', mins: 30, tight: true),
+      (at: '08:05', mins: 34, tight: false),
+      (at: '08:10', mins: 31, tight: false),
+      (at: '08:15', mins: 29, tight: true),
+    ];
+    final picked = planAlternative(
+      rows,
+      currentAt: '08:00',
+      currentMins: 30,
+      at: (r) => r.at,
+      mins: (r) => r.mins,
+      tight: (r) => r.tight,
+    );
+    expect(picked?.at, '08:10');
+  });
+
   test('the breakdown counts the gaps before rides independently of the reported total', () {
     final raw = body();
     (raw['itineraries'] as List).first['duration_s'] = 9999;

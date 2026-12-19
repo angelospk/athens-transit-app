@@ -363,6 +363,79 @@ List<int> planChangeSlacks(Itinerary it) => [
 /// A change with less than 3′ to spare is tight («οριακά»): one late bus or a slow stair and it is gone.
 bool changeTight(int slackS) => slackS < 180;
 
+/// Why a trip is tight, kept separate from UI/localization so list and detail can share the same decision.
+enum PlanTightReason { leaveNow, leaveInOne, changeNow, changeInOne, changeInTwo }
+
+class PlanTightness {
+  final PlanTightReason reason;
+  final int minutes;
+  const PlanTightness(this.reason, this.minutes);
+
+  @override
+  bool operator ==(Object other) => other is PlanTightness && other.reason == reason && other.minutes == minutes;
+
+  @override
+  int get hashCode => Object.hash(reason, minutes);
+}
+
+/// The shortest wait at a change, in seconds. Null means the itinerary has no change.
+int? planChangeWait(Itinerary it) {
+  var previousEnd = it.departAt;
+  var rode = false;
+  int? shortest;
+  for (final leg in it.legs) {
+    if (leg.kind == 'ride') {
+      if (rode) {
+        final wait = max(0, leg.departAt - previousEnd);
+        shortest = shortest == null ? wait : min(shortest, wait);
+      }
+      rode = true;
+    }
+    previousEnd = leg.arriveAt;
+  }
+  return shortest;
+}
+
+/// Returns the shared trip-level tightness decision, or null for a comfortable trip.
+/// [nowS] uses the same Unix-second clock as itinerary timestamps.
+PlanTightness? planTightness(Itinerary it, {required int nowS}) {
+  final leaveIn = max(0, (it.departAt - nowS) ~/ 60);
+  if (leaveIn <= 1) {
+    return PlanTightness(
+      leaveIn == 0 ? PlanTightReason.leaveNow : PlanTightReason.leaveInOne,
+      leaveIn,
+    );
+  }
+  final waitS = planChangeWait(it);
+  if (waitS == null) return null;
+  final wait = (waitS / 60).round();
+  if (wait > 2) return null;
+  return PlanTightness(
+    switch (wait) {
+      0 => PlanTightReason.changeNow,
+      1 => PlanTightReason.changeInOne,
+      _ => PlanTightReason.changeInTwo,
+    },
+    wait,
+  );
+}
+
+/// Picks the closest comfortable alternative, falling back to the closest duration.
+/// The callbacks keep this core helper independent of Flutter row widgets.
+T? planAlternative<T>(
+  Iterable<T> rows, {
+  required String currentAt,
+  required int currentMins,
+  required String Function(T) at,
+  required int Function(T) mins,
+  required bool Function(T) tight,
+}) {
+  final others = rows.where((row) => at(row) != currentAt).toList();
+  if (others.isEmpty) return null;
+  int rank(T row) => (tight(row) ? 1000 : 0) + (mins(row) - currentMins).abs();
+  return others.reduce((a, b) => rank(a) <= rank(b) ? a : b);
+}
+
 const planWalkColor = '#5F6368';
 const planRideFallback = '#1A73E8';
 
