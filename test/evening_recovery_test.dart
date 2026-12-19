@@ -202,7 +202,7 @@ void main() {
           expect(first.variant, '040-out');
           expect((first.i, first.j), (0, 1));
           expect(preview.draw?.firstVehicle?.id, 'oasa:vehicle:42');
-          await t.tap(find.byType(Switch));
+          await t.tap(find.byKey(const ValueKey('routeFollowBackground')));
           await t.tap(find.byKey(const ValueKey('routeFollowTripBtn')));
           await t.pumpAndSettle();
           expect(activeTrip.value, isNot(same(original)));

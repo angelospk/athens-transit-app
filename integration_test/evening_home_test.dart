@@ -103,6 +103,8 @@ void main() {
           await t.tap(card);
           final backup = find.textContaining('Αν το χάσεις, πάρε X14');
           await waitFor(t, backup);
+          // The page is still sliding in when its texts show: its rows are tapped once it has settled.
+          await t.pumpAndSettle();
           expect(find.text('Φύγε σε 7′'), findsOneWidget);
           expect(
             find.text('Ειδοποίηση αναχώρησης για το τελευταίο'),
@@ -110,7 +112,8 @@ void main() {
           );
           await t.tap(find.text('040').hitTestable().first);
           await waitFor(t, find.byType(RouteScreen));
-          await t.tap(find.byTooltip('Δες τη διαδρομή στον χάρτη'));
+          // The summary's labelled button puts the trip on the map (it is a button, not a tooltip).
+          await t.tap(find.text('Δες τη διαδρομή στον χάρτη'));
           await waitGone(t, find.byType(RouteScreen));
           expect(tripDraw.value?.firstVehicle?.id, 'oasa:vehicle:42');
           final deadline = DateTime.now().add(const Duration(seconds: 5));

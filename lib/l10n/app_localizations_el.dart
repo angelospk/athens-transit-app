@@ -3267,6 +3267,53 @@ class AppLocalizationsEl extends AppLocalizations {
   String get routeShareTelegram => 'Στείλε το στο Telegram';
 
   @override
+  String get routeTelegramNote => 'Η διαδρομή και η ώρα έναρξης.';
+
+  @override
+  String routeTelegramOpened(String time) {
+    return 'Άνοιξε το Telegram · Ξεκίνα στις $time';
+  }
+
+  @override
+  String get routeStartReminder => 'Πες μου πότε να ξεκινήσω';
+
+  @override
+  String get routeStartReminderNote => 'Υπενθύμιση όταν έρθει η ώρα.';
+
+  @override
+  String routeStartReminderArmed(String time) {
+    return 'Θα σου πω στις $time.';
+  }
+
+  @override
+  String routeStartReminderSoon(String time, int mins) {
+    return 'Θα σου πω στις $time (σε $mins′).';
+  }
+
+  @override
+  String get routeStartReminderFailed => 'Δεν ορίστηκε υπενθύμιση εκκίνησης.';
+
+  @override
+  String get routeTelegramFailed => 'Δεν άνοιξε το Telegram.';
+
+  @override
+  String get routeStartReminderNow => 'Ώρα να ξεκινήσεις!';
+
+  @override
+  String routeStartReminderBody(String from, String to, String time) {
+    return '$from → $to · Ξεκίνα στις $time';
+  }
+
+  @override
+  String get stopNextArrivals => 'Επόμενες αφίξεις';
+
+  @override
+  String get stopCardLink => 'Κάρτα στάσης ›';
+
+  @override
+  String get stopPollNote => 'Ενημέρωση κάθε 30″';
+
+  @override
   String routeShareHeader(String from, String to) {
     return 'Διαδρομή: $from → $to';
   }
@@ -3913,6 +3960,11 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get eveningCancelAlert => 'Ακύρωση ειδοποίησης';
+
+  @override
+  String eveningAlertElsewhere(String time) {
+    return 'Υπενθύμιση από άλλη τοποθεσία · $time';
+  }
 
   @override
   String get eveningAlertFailed => 'Δεν ορίστηκε ειδοποίηση αναχώρησης.';

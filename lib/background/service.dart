@@ -62,6 +62,9 @@ const _tickNow = 'tick'; // app → service: run a tick now
 const _iosStartBase = 200000, _iosStarts = 40; // weekly rule starts of the next two weeks
 const _homeLeaveNote = 200110;
 const _homeLeaveKey = 'home_leave_note_v1';
+const _homeLeaveFromKey = 'home_leave_from_v1'; // the trip's origin and destination, on the store's grid
+const _startNote = 200120; // «Πες μου πότε να ξεκινήσω»: a reminder at a trip's departure
+const _startKey = 'start_note_v1';
 const _iosNudgeBase = 200100, _iosNudges = 4; // two Fridays and two Saturdays
 const _tickMs = 10000; // the card is recounted this often; each line is polled when its data is due
 const _serviceId = 7; // also the id of the service's notification, which the live card replaces
@@ -90,6 +93,7 @@ Future<void> _initNotes({void Function(String payload)? onOpen}) => _notes.initi
     );
 
 typedef HomeLeave = ({String trip, int at});
+typedef StartReminder = ({String key, int at});
 
 // What a tapped notification opens: the bus on its way to the rule's stop.
 // The bus's place and variant then: the map centres on it even outside the tiles it has loaded.
@@ -418,6 +422,7 @@ class AlertService {
     await sync(store); // no rules: stops the service and its next start
     await syncNudge(store);
     await cancelHomeLeave();
+    await cancelStartReminder();
     await _notes.cancelAll();
   }
 
@@ -505,6 +510,11 @@ class AlertService {
     return at == null ? null : (trip: data.first, at: at);
   }
 
+  /// The origin and destination a leave reminder was armed for (the store's grid, never an exact
+  /// position). Null: a reminder from before this was recorded, or none.
+  static Future<String?> homeLeaveFrom() async =>
+      (await SharedPreferences.getInstance()).getString(_homeLeaveFromKey);
+
   static Future<void>? _homeLeaveWrite;
 
   // The card and its details share one notification. Check a poll's snapshot
@@ -524,9 +534,10 @@ class AlertService {
     }
   }
 
-  /// Update the one explicitly enabled leave reminder. Only a run identity and time stay on disk.
+  /// Update the one explicitly enabled leave reminder. Only a run identity, time and the grid cell of
+  /// its ends stay on disk.
   static Future<void> setHomeLeave(String trip, int at, String title, String body,
-      {bool Function(HomeLeave?)? ifCurrent}) => _writeHomeLeave(() async {
+      {String? from, bool Function(HomeLeave?)? ifCurrent}) => _writeHomeLeave(() async {
     final p = await SharedPreferences.getInstance();
     final utc = DateTime.fromMillisecondsSinceEpoch(at * 1000, isUtc: true);
     if (utc.isAfter(DateTime.now())) {
@@ -537,6 +548,11 @@ class AlertService {
           notificationDetails: NotificationDetails(android: _hitChannel));
     }
     await p.setStringList(_homeLeaveKey, [trip, '$at']);
+    if (from == null) {
+      await p.remove(_homeLeaveFromKey);
+    } else {
+      await p.setString(_homeLeaveFromKey, from);
+    }
   }, ifCurrent);
 
   static Future<void> cancelHomeLeave({bool Function(HomeLeave?)? ifCurrent}) =>
@@ -550,9 +566,68 @@ class AlertService {
       }
       await p.remove('$_notePrefix$_homeLeaveNote');
       await p.remove(_homeLeaveKey);
+      await p.remove(_homeLeaveFromKey);
     }
     await _notes.cancel(id: _homeLeaveNote);
-    if (!Platform.isAndroid) await p.remove(_homeLeaveKey);
+    if (!Platform.isAndroid) {
+      await p.remove(_homeLeaveKey);
+      await p.remove(_homeLeaveFromKey);
+    }
+  }
+
+  /// «Πες μου πότε να ξεκινήσω»: the one start reminder the rider armed, a trip identity and its time.
+  static Future<StartReminder?> startReminder() async {
+    final p = await SharedPreferences.getInstance();
+    final data = p.getStringList(_startKey);
+    if (data == null || data.length != 2) return null;
+    final at = int.tryParse(data.last);
+    return at == null ? null : (key: data.first, at: at);
+  }
+
+  static Future<void>? _startWrite;
+
+  static Future<void> _writeStart(Future<void> Function() write) async {
+    final previous = _startWrite;
+    final done = Completer<void>();
+    _startWrite = done.future;
+    try {
+      if (previous != null) await previous;
+      await write();
+    } finally {
+      if (identical(_startWrite, done.future)) _startWrite = null;
+      done.complete();
+    }
+  }
+
+  /// Arm, move or cancel the start reminder. The same notification id is reused, so arming again
+  /// replaces the previous one instead of stacking alarms.
+  static Future<void> setStartReminder(String key, int at, String title, String body) =>
+      _writeStart(() async {
+        final p = await SharedPreferences.getInstance();
+        final utc = DateTime.fromMillisecondsSinceEpoch(at * 1000, isUtc: true);
+        if (utc.isAfter(DateTime.now())) {
+          if (!await _noteAt(_startNote, utc, title, body)) throw StateError('Could not schedule notification');
+        } else {
+          await _cancelStart();
+          await _notes.show(id: _startNote, title: title, body: body,
+              notificationDetails: NotificationDetails(android: _hitChannel));
+        }
+        await p.setStringList(_startKey, [key, '$at']);
+      });
+
+  static Future<void> cancelStartReminder() => _writeStart(_cancelStart);
+
+  static Future<void> _cancelStart() async {
+    final p = await SharedPreferences.getInstance();
+    if (Platform.isAndroid) {
+      if (!await AndroidAlarmManager.cancel(_startNote)) {
+        throw StateError('Could not cancel notification');
+      }
+      await p.remove('$_notePrefix$_startNote');
+      await p.remove(_startKey);
+    }
+    await _notes.cancel(id: _startNote);
+    if (!Platform.isAndroid) await p.remove(_startKey);
   }
 
   /// The evening suggestion: an alarm at the next Friday or Saturday 21:00 while there is a home stop

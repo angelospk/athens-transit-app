@@ -75,10 +75,18 @@ class _EveningHomeState extends State<EveningHome> {
   bool _visible = false, _failed = false, _polling = false, _alertBusy = false;
   int _revision = 0, _alertChoice = 0;
   HomeLeave? _alert;
+  String? _alertFrom; // the grid cell the armed reminder was set from; null: armed before it was recorded
 
   int get _now => Deps.of(context).live.nowS;
   List<EveningOption> get _catchable =>
       _options.where((o) => o.canCatch(_now)).toList();
+
+  /// The grid cell of both ends: a reminder armed here stays here. A move within the cell (a few
+  /// hundred metres) still updates it; a different origin keeps it until the rider changes it.
+  String get _contextKey {
+    final (from, to) = _ends!;
+    return '${from.$1},${from.$2}|${to.$1},${to.$2}';
+  }
 
   @override
   void initState() {
@@ -162,7 +170,12 @@ class _EveningHomeState extends State<EveningHome> {
     _polling = true;
     try {
       final saved = await AlertService.homeLeave();
+      final savedFrom = await AlertService.homeLeaveFrom();
       if (!current() || !_inFront) return;
+      // A reminder armed from another place is the rider's: these endpoints' plans cannot drop it.
+      // A reminder from before the origin was recorded keeps the old behaviour.
+      final savedPlace = saved == null ? null : savedFrom;
+      final sameContext = savedPlace == null || savedPlace == _contextKey;
       // The stop boards are live. The last itineraries are scheduled and cache for a minute.
       final replan = _plannedAt == null || now - _plannedAt! >= 60;
       final last = replan
@@ -197,6 +210,7 @@ class _EveningHomeState extends State<EveningHome> {
           recommended != null && !catchable.any((o) => o.key == recommended);
       final lostReminder =
           currentAlert() &&
+          sameContext &&
           saved != null &&
           saved.at > _now &&
           !catchable.any((o) => o.key.toString() == saved.trip);
@@ -221,9 +235,12 @@ class _EveningHomeState extends State<EveningHome> {
         _options = next;
         _failed = false;
         _recommended = _catchable.firstOrNull?.key;
-        if (currentAlert() && !_alertBusy) _alert = saved;
+        if (currentAlert() && !_alertBusy) {
+          _alert = saved;
+          _alertFrom = savedPlace;
+        }
       });
-      if (!freshFailed && saved != null && saved.at > _now && currentAlert()) {
+      if (!freshFailed && sameContext && saved != null && saved.at > _now && currentAlert()) {
         await _updateAlert(saved, boards, freshLookup, currentAlert);
       }
     } catch (_) {
@@ -303,16 +320,28 @@ class _EveningHomeState extends State<EveningHome> {
           latest.leaveAt,
           l.plannerLeaveNow,
           l.eveningHomeTitle,
+          // A live delay moves the saved time, but the reminder keeps the ends it was armed for.
+          from: explicit ? _contextKey : _alertFrom,
           ifCurrent: ifCurrent ?? (_) => mounted && revision == _revision,
         );
       }
       final saved = await AlertService.homeLeave();
-      if (mounted && revision == _revision) setState(() => _alert = saved);
+      final savedFrom = await AlertService.homeLeaveFrom();
+      if (mounted && revision == _revision) {
+        setState(() {
+          _alert = saved;
+          _alertFrom = saved == null ? null : savedFrom;
+        });
+      }
     } catch (_) {
       if (mounted && revision == _revision && _inFront) {
         final saved = await AlertService.homeLeave();
+        final savedFrom = await AlertService.homeLeaveFrom();
         if (!mounted || revision != _revision || !_inFront) return;
-        setState(() => _alert = saved);
+        setState(() {
+          _alert = saved;
+          _alertFrom = saved == null ? null : savedFrom;
+        });
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(l.eveningAlertFailed)));
       }
@@ -439,9 +468,12 @@ class _EveningHomeState extends State<EveningHome> {
       );
     }
     final last = _lastTrip;
+    // A reminder armed here: for this place's ends. One armed elsewhere is the rider's too, but this
+    // place's rows cannot claim it, even when they run the same trip.
     bool armed(EveningOption o) =>
         _alert != null &&
         _alert!.at >= _now &&
+        (_alertFrom == null || _alertFrom == _contextKey) &&
         o.key.toString() == _alert!.trip;
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -496,6 +528,29 @@ class _EveningHomeState extends State<EveningHome> {
             ),
           const SizedBox(height: 12),
         ],
+        // A reminder armed from another place is kept, never silently dropped; the rider can cancel it here.
+        if (_alert case final alert?
+            when alert.at >= _now &&
+                _alertFrom != null &&
+                _alertFrom != _contextKey &&
+                !options.any(armed))
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    l.eveningAlertElsewhere(planClock(alert.at)),
+                    style: Ds.meta.copyWith(color: context.tones.muted),
+                  ),
+                ),
+                TextButton(
+                  onPressed: _alertBusy ? null : () => _changeAlert(null),
+                  child: Text(l.eveningCancelAlert),
+                ),
+              ],
+            ),
+          ),
         if (_failed)
           TextButton(
             onPressed: () => showPlanner(

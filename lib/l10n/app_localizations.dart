@@ -5149,6 +5149,84 @@ abstract class AppLocalizations {
   /// **'Στείλε το στο Telegram'**
   String get routeShareTelegram;
 
+  /// Route screen: what the Telegram switch shares, while it is off.
+  ///
+  /// In el, this message translates to:
+  /// **'Η διαδρομή και η ώρα έναρξης.'**
+  String get routeTelegramNote;
+
+  /// Route screen: the Telegram switch after it opened the app.
+  ///
+  /// In el, this message translates to:
+  /// **'Άνοιξε το Telegram · Ξεκίνα στις {time}'**
+  String routeTelegramOpened(String time);
+
+  /// Route screen: a switch that arms a reminder at the trip's departure time.
+  ///
+  /// In el, this message translates to:
+  /// **'Πες μου πότε να ξεκινήσω'**
+  String get routeStartReminder;
+
+  /// Route screen: what the start reminder switch does, while it is off.
+  ///
+  /// In el, this message translates to:
+  /// **'Υπενθύμιση όταν έρθει η ώρα.'**
+  String get routeStartReminderNote;
+
+  /// Route screen: the start reminder is armed for a time.
+  ///
+  /// In el, this message translates to:
+  /// **'Θα σου πω στις {time}.'**
+  String routeStartReminderArmed(String time);
+
+  /// Route screen: the start reminder is armed and the time is close.
+  ///
+  /// In el, this message translates to:
+  /// **'Θα σου πω στις {time} (σε {mins}′).'**
+  String routeStartReminderSoon(String time, int mins);
+
+  /// Route screen: the start reminder could not be set.
+  ///
+  /// In el, this message translates to:
+  /// **'Δεν ορίστηκε υπενθύμιση εκκίνησης.'**
+  String get routeStartReminderFailed;
+
+  /// Route screen: the shared trip could not open Telegram.
+  ///
+  /// In el, this message translates to:
+  /// **'Δεν άνοιξε το Telegram.'**
+  String get routeTelegramFailed;
+
+  /// The start reminder notification's title.
+  ///
+  /// In el, this message translates to:
+  /// **'Ώρα να ξεκινήσεις!'**
+  String get routeStartReminderNow;
+
+  /// The start reminder notification: the trip and its departure time.
+  ///
+  /// In el, this message translates to:
+  /// **'{from} → {to} · Ξεκίνα στις {time}'**
+  String routeStartReminderBody(String from, String to, String time);
+
+  /// The inline stop board under a route step.
+  ///
+  /// In el, this message translates to:
+  /// **'Επόμενες αφίξεις'**
+  String get stopNextArrivals;
+
+  /// The inline stop board's link to the full stop card.
+  ///
+  /// In el, this message translates to:
+  /// **'Κάρτα στάσης ›'**
+  String get stopCardLink;
+
+  /// The inline stop board refreshes every 30 seconds.
+  ///
+  /// In el, this message translates to:
+  /// **'Ενημέρωση κάθε 30″'**
+  String get stopPollNote;
+
   /// Route screen: first line of the shared Telegram message.
   ///
   /// In el, this message translates to:
@@ -6156,6 +6234,12 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Ακύρωση ειδοποίησης'**
   String get eveningCancelAlert;
+
+  /// The evening card: a reminder armed from a different departure point is kept, not cancelled.
+  ///
+  /// In el, this message translates to:
+  /// **'Υπενθύμιση από άλλη τοποθεσία · {time}'**
+  String eveningAlertElsewhere(String time);
 
   /// No description provided for @eveningAlertFailed.
   ///

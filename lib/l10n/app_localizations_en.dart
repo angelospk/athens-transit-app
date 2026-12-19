@@ -3269,6 +3269,53 @@ class AppLocalizationsEn extends AppLocalizations {
   String get routeShareTelegram => 'Send it to Telegram';
 
   @override
+  String get routeTelegramNote => 'The route and its departure time.';
+
+  @override
+  String routeTelegramOpened(String time) {
+    return 'Telegram opened · Start at $time';
+  }
+
+  @override
+  String get routeStartReminder => 'Tell me when to start';
+
+  @override
+  String get routeStartReminderNote => 'A reminder when it is time.';
+
+  @override
+  String routeStartReminderArmed(String time) {
+    return 'I\'ll tell you at $time.';
+  }
+
+  @override
+  String routeStartReminderSoon(String time, int mins) {
+    return 'I\'ll tell you at $time (in $mins′).';
+  }
+
+  @override
+  String get routeStartReminderFailed => 'Couldn’t set the start reminder.';
+
+  @override
+  String get routeTelegramFailed => 'Couldn’t open Telegram.';
+
+  @override
+  String get routeStartReminderNow => 'Time to start!';
+
+  @override
+  String routeStartReminderBody(String from, String to, String time) {
+    return '$from → $to · Start at $time';
+  }
+
+  @override
+  String get stopNextArrivals => 'Next arrivals';
+
+  @override
+  String get stopCardLink => 'Stop card ›';
+
+  @override
+  String get stopPollNote => 'Updates every 30 s';
+
+  @override
   String routeShareHeader(String from, String to) {
     return 'Route: $from → $to';
   }
@@ -3915,6 +3962,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get eveningCancelAlert => 'Cancel leave alert';
+
+  @override
+  String eveningAlertElsewhere(String time) {
+    return 'Reminder from another location · $time';
+  }
 
   @override
   String get eveningAlertFailed => 'Couldn’t set the leave alert.';

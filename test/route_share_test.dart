@@ -31,10 +31,13 @@ const _steps = [
   RouteStep(kind: StepKind.walk, from: 'Κηφισιά', to: '', fromAt: _c, min: 2),
 ];
 
-Future<void> _pump(WidgetTester t, Locale locale) async {
+Future<void> _pump(WidgetTester t, Locale locale, {({DateTime depart, DateTime arrive})? timed}) async {
   SharedPreferences.setMockInitialValues({});
   final store = AppStore(await SharedPreferences.getInstance());
   final api = Api(client: MockClient((_) async => http.Response('', 404)), cache: DiskCache(dir: Directory.systemTemp.createTempSync()));
+  t.view.physicalSize = const Size(1080, 2600);
+  t.view.devicePixelRatio = 2.75;
+  addTearDown(t.view.reset);
   await t.pumpWidget(Deps(
     store: store,
     live: LiveHub(api),
@@ -44,7 +47,7 @@ Future<void> _pump(WidgetTester t, Locale locale) async {
       locale: locale,
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
-      home: RouteScreen(ix: _ix, steps: _steps, from: _from, to: _to, live: false),
+      home: RouteScreen(ix: _ix, steps: _steps, from: _from, to: _to, live: false, timed: timed),
     ),
   ));
 }
@@ -77,6 +80,47 @@ void main() {
     await t.pump();
     expect(find.byKey(const ValueKey('routeShareTelegram')), findsOneWidget);
     expect(find.text('Στείλε το στο Telegram'), findsOneWidget);
+  });
+
+  testWidgets('the switch opens Telegram with the trip and «Ξεκίνα στις HH:MM»', (t) async {
+    debugLocale = greek;
+    addTearDown(() => debugLocale = null);
+    final previous = tripShareLauncher;
+    final shared = <Uri>[];
+    tripShareLauncher = (url) async {
+      shared.add(url);
+      return true;
+    };
+    addTearDown(() => tripShareLauncher = previous);
+    final depart = DateTime.now().add(const Duration(minutes: 9));
+    await _pump(t, greek, timed: (depart: depart, arrive: depart.add(const Duration(minutes: 30))));
+    await t.pump();
+    final clock = RouteScreen.hm(depart);
+    expect(find.text('Η διαδρομή και η ώρα έναρξης.'), findsOneWidget, reason: 'off: what it will share');
+    await t.tap(find.byKey(const ValueKey('routeShareTelegram')));
+    await t.pumpAndSettle();
+    final text = shared.single.queryParameters['text']!;
+    expect(text, startsWith('Διαδρομή: Σύνταγμα → Κηφισιά'));
+    expect(text, contains('Ξεκίνα στις $clock'));
+    expect(shared.single.host, 't.me');
+    expect(find.text('Άνοιξε το Telegram · Ξεκίνα στις $clock'), findsOneWidget);
+    expect(t.widget<SwitchListTile>(find.byKey(const ValueKey('routeShareTelegram'))).value, isTrue);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('a Telegram that does not open leaves the switch off and says so', (t) async {
+    debugLocale = greek;
+    addTearDown(() => debugLocale = null);
+    final previous = tripShareLauncher;
+    tripShareLauncher = (url) async => false;
+    addTearDown(() => tripShareLauncher = previous);
+    await _pump(t, greek);
+    await t.pump();
+    await t.tap(find.byKey(const ValueKey('routeShareTelegram')));
+    await t.pumpAndSettle();
+    expect(t.widget<SwitchListTile>(find.byKey(const ValueKey('routeShareTelegram'))).value, isFalse);
+    expect(find.text('Δεν άνοιξε το Telegram.'), findsOneWidget);
+    await t.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('in English the button reads «Send it to Telegram»', (t) async {

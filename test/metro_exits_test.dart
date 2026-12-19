@@ -60,6 +60,13 @@ Future<Widget> _deps(Widget child) async {
   );
 }
 
+// The route screen of a tall phone: its switches above the steps and every step of a short trip in view.
+void _tall(WidgetTester t) {
+  t.view.physicalSize = const Size(1080, 2600);
+  t.view.devicePixelRatio = 2.75;
+  addTearDown(t.view.reset);
+}
+
 Future<void> _settle(WidgetTester t) async {
   for (var i = 0; i < 10; i++) {
     await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
@@ -200,6 +207,7 @@ void main() {
     });
 
     testWidgets('the route screen names the way out: «Έξοδος: Μεγάλη Βρεταννία»', (t) async {
+      _tall(t);
       await t.pumpWidget(await _deps(RouteScreen(ix: _ix, steps: _trip, from: _from, to: _to, live: false)));
       await t.pump();
       expect(find.text('Έξοδος: Μεγάλη Βρεταννία'), findsOneWidget);
@@ -208,6 +216,7 @@ void main() {
     });
 
     testWidgets('a lift shows on the way out when the exit has one', (t) async {
+      _tall(t);
       await t.pumpWidget(await _deps(RouteScreen(ix: _ix, steps: _trip, from: _from, to: _toSquare, live: false)));
       await t.pump();
       expect(find.text('Έξοδος: Πλατεία Συντάγματος'), findsOneWidget);

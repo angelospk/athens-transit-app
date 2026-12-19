@@ -3409,6 +3409,87 @@
   "@routeShareTelegram": {
     "description": "Route screen: shares the trip as a Telegram message."
   },
+  "routeTelegramNote": "Η διαδρομή και η ώρα έναρξης.",
+  "@routeTelegramNote": {
+    "description": "Route screen: what the Telegram switch shares, while it is off."
+  },
+  "routeTelegramOpened": "Άνοιξε το Telegram · Ξεκίνα στις {time}",
+  "@routeTelegramOpened": {
+    "description": "Route screen: the Telegram switch after it opened the app.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "routeStartReminder": "Πες μου πότε να ξεκινήσω",
+  "@routeStartReminder": {
+    "description": "Route screen: a switch that arms a reminder at the trip's departure time."
+  },
+  "routeStartReminderNote": "Υπενθύμιση όταν έρθει η ώρα.",
+  "@routeStartReminderNote": {
+    "description": "Route screen: what the start reminder switch does, while it is off."
+  },
+  "routeStartReminderArmed": "Θα σου πω στις {time}.",
+  "@routeStartReminderArmed": {
+    "description": "Route screen: the start reminder is armed for a time.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "routeStartReminderSoon": "Θα σου πω στις {time} (σε {mins}′).",
+  "@routeStartReminderSoon": {
+    "description": "Route screen: the start reminder is armed and the time is close.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "mins": {
+        "type": "int"
+      }
+    }
+  },
+  "routeStartReminderFailed": "Δεν ορίστηκε υπενθύμιση εκκίνησης.",
+  "@routeStartReminderFailed": {
+    "description": "Route screen: the start reminder could not be set."
+  },
+  "routeTelegramFailed": "Δεν άνοιξε το Telegram.",
+  "@routeTelegramFailed": {
+    "description": "Route screen: the shared trip could not open Telegram."
+  },
+  "routeStartReminderNow": "Ώρα να ξεκινήσεις!",
+  "@routeStartReminderNow": {
+    "description": "The start reminder notification's title."
+  },
+  "routeStartReminderBody": "{from} → {to} · Ξεκίνα στις {time}",
+  "@routeStartReminderBody": {
+    "description": "The start reminder notification: the trip and its departure time.",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "stopNextArrivals": "Επόμενες αφίξεις",
+  "@stopNextArrivals": {
+    "description": "The inline stop board under a route step."
+  },
+  "stopCardLink": "Κάρτα στάσης ›",
+  "@stopCardLink": {
+    "description": "The inline stop board's link to the full stop card."
+  },
+  "stopPollNote": "Ενημέρωση κάθε 30″",
+  "@stopPollNote": {
+    "description": "The inline stop board refreshes every 30 seconds."
+  },
   "routeShareHeader": "Διαδρομή: {from} → {to}",
   "@routeShareHeader": {
     "description": "Route screen: first line of the shared Telegram message.",
@@ -4297,6 +4378,15 @@
   "eveningPlanB": "Αν το χάσεις, πάρε {lines} · φύγε στις {time}",
   "eveningAlert": "Ειδοποίηση αναχώρησης για το τελευταίο",
   "eveningCancelAlert": "Ακύρωση ειδοποίησης",
+  "eveningAlertElsewhere": "Υπενθύμιση από άλλη τοποθεσία · {time}",
+  "@eveningAlertElsewhere": {
+    "description": "The evening card: a reminder armed from a different departure point is kept, not cancelled.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "eveningAlertFailed": "Δεν ορίστηκε ειδοποίηση αναχώρησης.",
   "@eveningWalk": {
     "placeholders": {
