@@ -120,7 +120,7 @@ void main() {
     // but reducing it to 120 seconds makes the connection tight.
     expect(planTightness(it, nowS: 0), isNull);
     final raw = body();
-    raw['itineraries'][0]['legs'][3]['depart_at'] = 2220;
+    raw['itineraries'][0]['legs'][3]['depart_at'] = 2280;
     final tight = parsePlan(raw)!.itineraries.single;
     expect(planChangeWait(tight), 120);
     expect(planTightness(tight, nowS: 0), const PlanTightness(PlanTightReason.changeInTwo, 2));
