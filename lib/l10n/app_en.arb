@@ -314,6 +314,7 @@
   "alertNotifyMinutes": "Notify me {n} min before",
   "alertNotifyStops": "Notify me {n, plural, =1{1 stop} other{{n} stops}} before",
   "alertMoreOptions": "More options",
+  "alertOneOffExpiryNote": "A one-off alert is valid for 2 hours.",
   "alertModeMinutes": "Minutes before",
   "alertModeStops": "Stops before",
   "alertModeLeave": "Leave on time",
