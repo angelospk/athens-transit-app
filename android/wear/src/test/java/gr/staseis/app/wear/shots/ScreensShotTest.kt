@@ -6,6 +6,7 @@
 //   after a record on the same machine.
 package gr.staseis.app.wear.shots
 
+import android.content.ComponentName
 import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.compose.runtime.Composable
@@ -49,6 +50,7 @@ import org.junit.runner.RunWith
 import org.junit.runners.model.Statement
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
@@ -102,6 +104,9 @@ class ScreensShotTest(private val device: String, private val font: Float, priva
                 TimeZone.setDefault(TimeZone.getTimeZone("Europe/Athens"))
                 RuntimeEnvironment.setQualifiers("$locale-${DEVICES.getValue(device).removePrefix("+")}")
                 RuntimeEnvironment.setFontScale(font)
+                // Only Robolectric needs a host activity for the Compose rule.
+                val app = RuntimeEnvironment.getApplication()
+                shadowOf(app.packageManager).addActivityIfNotPresent(ComponentName(app, ComponentActivity::class.java))
                 base.evaluate()
             }
         }
