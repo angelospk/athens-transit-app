@@ -2075,7 +2075,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aboutCurrentChangelogTitle => 'What changed in this update';
 
   @override
-  String get aboutCurrentChangelogVersion => 'Version 1.1.0';
+  String aboutCurrentChangelogVersion(Object version) {
+    return 'Version $version';
+  }
 
   @override
   String aboutDate(int day, String month) {

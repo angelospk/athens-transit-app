@@ -17,7 +17,7 @@ plugins {
 // versionCode: the watch uses its own range, 2_000_000 + build, so it never collides with the phone's
 // codes (pubspec build numbers, < 2_000_000) in the same Play listing. Bump wearBuild per release, or
 // pass -P wearBuild=N.
-val wearBuild = (project.findProperty("wearBuild") as String?)?.toIntOrNull() ?: 1
+val wearBuild = (project.findProperty("wearBuild") as String?)?.toIntOrNull() ?: 10
 
 android {
     namespace = "gr.staseis.app.wear"
@@ -29,7 +29,7 @@ android {
         targetSdk = 36
         versionCode = 2_000_000 + wearBuild
         // Tracks the phone app's version (pubspec.yaml `version:` without the build number); bump together.
-        versionName = "0.3.0"
+        versionName = "1.1.0"
     }
 
     compileOptions {

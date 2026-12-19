@@ -584,7 +584,10 @@
   "aboutWhatsNewEmpty": "No releases yet.",
   "aboutWhatsNewAll": "All releases ›",
   "aboutCurrentChangelogTitle": "What changed in this update",
-  "aboutCurrentChangelogVersion": "Version 1.1.0",
+  "aboutCurrentChangelogVersion": "Version {version}",
+  "@aboutCurrentChangelogVersion": {
+    "placeholders": {"version": {}}
+  },
   "aboutDate": "{day} {month}",
   "settingsTheme": "Theme",
   "settingsThemeSystem": "System",

@@ -5,7 +5,14 @@ Backend and API changes: [staseis-rt CHANGELOG](https://github.com/angelospk/sta
 Detail per task and what was checked: [docs/PLAN-2026-10-28.md](docs/PLAN-2026-10-28.md),
 [docs/QA-2026-10-28.md](docs/QA-2026-10-28.md). Manual test list: [docs/TEST-CHECKLIST.md](docs/TEST-CHECKLIST.md).
 
-## Unreleased (v0.4.0, waiting on the phone test #64)
+## v1.1.0 (2026-12-19)
+
+- More reliable live arrivals, including clear offline and stale-data states.
+- Trip planning and whole-trip follow with boarding, transfers, missed-connection recovery and replanning.
+- Better favourites and offline stop data, Greek and Greeklish search, address confirmation, city switching, rail stations and exits, alerts, widgets and screenshot feedback.
+- Wear OS version `1.1.0` and watchOS targets follow the phone release version.
+
+## Unreleased
 
 The app is now called «Στάσεις» (`gr.staseis.app`). It installs as a new app next to v0.3.0.
 

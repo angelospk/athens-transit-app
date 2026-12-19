@@ -248,14 +248,15 @@ const _months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 
 /// the About page still explains the update when GitHub is unavailable or before its release is
 /// published there.
 class CurrentChangelog extends StatelessWidget {
-  const CurrentChangelog({super.key});
+  const CurrentChangelog({super.key, required this.version});
+  final String version;
 
   static const _el = [
     'Πιο αξιόπιστες live αφίξεις, με σαφή ένδειξη όταν μια γραμμή είναι εκτός σύνδεσης ή έχει παλιά δεδομένα.',
     'Νέος σχεδιασμός διαδρομής και παρακολούθηση ολόκληρου του ταξιδιού, με επιβίβαση, αλλαγές, χαμένες συνδέσεις και επανυπολογισμό.',
     'Καλύτερα αγαπημένα για στάσεις και γραμμές, με σωστή κατεύθυνση και πλατφόρμα, ακόμη και χωρίς σύνδεση.',
     'Αναζήτηση σε ελληνικά, greeklish και λατινικούς χαρακτήρες, με αναζήτηση κοντά σε σημείο ή περιοχή και επιβεβαίωση αβέβαιων διευθύνσεων.',
-    'Ζωντανή απεικόνιση λεωφορείων, μετρό, τραμ και Προαστιακού, μαζί με εξόδους σταθμών και χρήσιμους κωδικούς στάσεων.',
+    'Ζωντανή απεικόνιση λεωφορείων και Προαστιακού, μαζί με σταθμούς μετρό και τραμ, εξόδους και χρήσιμους κωδικούς στάσεων.',
     'Επιλογή πόλης και υποστήριξη περισσότερων ελληνικών πόλεων, με τοπικά δεδομένα και σαφή ενημέρωση για ό,τι δεν είναι διαθέσιμο.',
     'Βελτιωμένες ειδοποιήσεις, υπενθυμίσεις και widgets, καθώς και feedback με προαιρετικό screenshot από τα «Σχετικά».',
   ];
@@ -265,7 +266,7 @@ class CurrentChangelog extends StatelessWidget {
     'A new trip planner and whole-trip follow mode, including boarding, transfers, missed connections and replanning.',
     'Better stop and line favourites, with the right direction and platform, including offline access.',
     'Search in Greek, Greeklish and Latin characters, plus search near a place or area and confirmation for uncertain addresses.',
-    'Live buses, metro, tram and suburban rail, with station exits and useful stop codes.',
+    'Live buses and suburban rail, plus metro and tram stations, station exits and useful stop codes.',
     'City switching and support for more Greek cities, with local data and clear notes about anything unavailable.',
     'Improved alerts, reminders and widgets, plus optional screenshots in feedback from About.',
   ];
@@ -277,7 +278,7 @@ class CurrentChangelog extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(l.aboutCurrentChangelogTitle, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
       const SizedBox(height: 4),
-      Text(l.aboutCurrentChangelogVersion, style: TextStyle(color: context.tones.muted)),
+      Text(l.aboutCurrentChangelogVersion(version), style: TextStyle(color: context.tones.muted)),
       const SizedBox(height: 6),
       for (final note in notes)
         Padding(
@@ -293,7 +294,8 @@ class CurrentChangelog extends StatelessWidget {
 
 /// «Τι νέο»: the app's GitHub Releases, the newest open and the older ones folded.
 class WhatsNew extends StatefulWidget {
-  const WhatsNew({super.key});
+  const WhatsNew({super.key, this.excludeVersion});
+  final String? excludeVersion;
   @override
   State<WhatsNew> createState() => _WhatsNewState();
 }
@@ -319,7 +321,7 @@ class _WhatsNewState extends State<WhatsNew> {
     return FutureBuilder<List<Release>>(
       future: _releases,
       builder: (context, snap) {
-        final rs = snap.data;
+        final rs = snap.data?.where((r) => widget.excludeVersion == null || r.tag != 'v${widget.excludeVersion}').toList();
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(l.aboutWhatsNew, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),

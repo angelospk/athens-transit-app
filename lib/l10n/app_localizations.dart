@@ -3382,8 +3382,8 @@ abstract class AppLocalizations {
   /// No description provided for @aboutCurrentChangelogVersion.
   ///
   /// In el, this message translates to:
-  /// **'Έκδοση 1.1.0'**
-  String get aboutCurrentChangelogVersion;
+  /// **'Έκδοση {version}'**
+  String aboutCurrentChangelogVersion(Object version);
 
   /// A release's date in «Τι νέο»: «10 Δεκεμβρίου», “10 December” (month: statsMonthName).
   ///

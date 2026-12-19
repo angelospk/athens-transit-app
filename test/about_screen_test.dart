@@ -38,7 +38,7 @@ Future<List<Map<String, dynamic>>> pumpAbout(
   t.view.physicalSize = const Size(1080, 2400);
   t.view.devicePixelRatio = 3;
   addTearDown(t.view.reset);
-  PackageInfo.setMockInitialValues(appName: 'Στάσεις', packageName: 'gr.staseis.app', version: '0.3.0', buildNumber: '9', buildSignature: '');
+  PackageInfo.setMockInitialValues(appName: 'Στάσεις', packageName: 'gr.staseis.app', version: '1.1.0', buildNumber: '10', buildSignature: '');
   SharedPreferences.setMockInitialValues({});
   final posts = <Map<String, dynamic>>[];
   final client = MockClient((r) async {
@@ -76,7 +76,7 @@ Future<void> _tap(WidgetTester t, Finder f) async {
 void main() {
   testWidgets('the version, and «Τι νέο»: the newest release open, older ones folded, no dev builds', (t) async {
     await pumpAbout(t);
-    expect(find.text('Έκδοση 0.3.0 (9)'), findsOneWidget);
+    expect(find.text('Έκδοση 1.1.0 (10)'), findsOneWidget);
     expect(find.text('Τι άλλαξε σε αυτή την έκδοση'), findsOneWidget);
     expect(find.text('Έκδοση 1.1.0'), findsOneWidget);
     expect(find.text('Τι νέο'), findsOneWidget);
@@ -124,7 +124,7 @@ void main() {
     final shown = t.widget<SelectableText>(find.byKey(const ValueKey('feedback-json'))).data!;
     final j = jsonDecode(shown) as Map<String, dynamic>;
     expect(j['text'], 'Το 040 άργησε');
-    expect(j['version'], '0.3.0 (9)');
+    expect(j['version'], '1.1.0 (10)');
     expect(j['page'], 'app/athens/about');
     expect(j['ua'], matches(RegExp(r'^Στάσεις app · \w+ .* · 360×800 dp · 1080×2400 px$')));
     expect(j['diag'], contains('requests'));
@@ -133,7 +133,7 @@ void main() {
 
     await _tap(t, _send);
     expect(posts.single['text'], 'Το 040 άργησε');
-    expect(posts.single['version'], '0.3.0 (9)');
+    expect(posts.single['version'], '1.1.0 (10)');
     expect(posts.single.containsKey('image'), isFalse);
     expect(find.text('Ευχαριστούμε, το πήραμε!'), findsOneWidget);
     expect(find.text('Ακολούθησε το @twiceuponatimes'), findsOneWidget);

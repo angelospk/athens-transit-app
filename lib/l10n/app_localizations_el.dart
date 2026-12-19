@@ -2101,7 +2101,9 @@ class AppLocalizationsEl extends AppLocalizations {
   String get aboutCurrentChangelogTitle => 'Τι άλλαξε σε αυτή την έκδοση';
 
   @override
-  String get aboutCurrentChangelogVersion => 'Έκδοση 1.1.0';
+  String aboutCurrentChangelogVersion(Object version) {
+    return 'Έκδοση $version';
+  }
 
   @override
   String aboutDate(int day, String month) {
