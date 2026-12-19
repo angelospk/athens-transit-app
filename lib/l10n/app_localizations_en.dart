@@ -1145,6 +1145,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get alertMoreOptions => 'More options';
 
   @override
+  String get alertOneOffExpiryNote => 'A one-off alert is valid for 2 hours.';
+
+  @override
   String get alertModeMinutes => 'Minutes before';
 
   @override
