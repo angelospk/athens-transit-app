@@ -22,7 +22,7 @@ import 'stop_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-const oneOffS = 90 * 60; // a one-off alert watches for 90 minutes
+const oneOffS = 2 * 60 * 60; // a one-off alert watches for 2 hours
 const lateAlertMin = 5; // "Πες μου και αν αργεί": a delay of this many minutes
 
 /// The snackbar after a new alert. [push] is iOS's: where the push server stands on the rule after the sync
@@ -382,6 +382,16 @@ class _AlertSheetState extends State<AlertSheet> {
                 style: const TextStyle(fontSize: 16)),
           ),
         ),
+        if (!leave) ...[
+          const SizedBox(height: 6),
+          Center(
+            child: Text(
+              s.alertOneOffExpiryNote,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12.5, color: t.muted),
+            ),
+          ),
+        ],
         // The live card on the lock screen, in sight under the button: Android's card, iPhone's Live Activity
         // from the push server (#37).
         SwitchListTile(
