@@ -46,11 +46,16 @@ void main() {
     ));
   }
 
+  test('one-off alerts last two hours', () {
+    expect(oneOffS, 2 * 60 * 60);
+  });
+
   testWidgets('the sheet opens on one button; the rest waits under «Περισσότερες επιλογές»', (t) async {
     await pump(t);
     expect(find.text('Ειδοποίησέ με 5′ πριν'), findsOneWidget);
     expect(find.text('Τώρα αυτό σημαίνει'), findsOneWidget); // the preview stays
     expect(find.text('Περισσότερες επιλογές'), findsOneWidget);
+    expect(find.text('Η εφάπαξ ειδοποίηση ισχύει για 2 ώρες.'), findsOneWidget);
     for (final s in ['Πες μου και αν αργεί', 'Κάθε καθημερινή τέτοια ώρα;', 'Για το τελευταίο της ημέρας', 'Στάσεις πριν']) {
       expect(find.text(s), findsNothing, reason: s);
     }

@@ -1880,6 +1880,12 @@ abstract class AppLocalizations {
   /// **'Περισσότερες επιλογές'**
   String get alertMoreOptions;
 
+  /// No description provided for @alertOneOffExpiryNote.
+  ///
+  /// In el, this message translates to:
+  /// **'Η εφάπαξ ειδοποίηση ισχύει για 2 ώρες.'**
+  String get alertOneOffExpiryNote;
+
   /// A segmented button.
   ///
   /// In el, this message translates to:

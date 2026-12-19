@@ -1071,6 +1071,7 @@
     }
   },
   "alertMoreOptions": "Περισσότερες επιλογές",
+  "alertOneOffExpiryNote": "Η εφάπαξ ειδοποίηση ισχύει για 2 ώρες.",
   "alertModeMinutes": "Λεπτά πριν",
   "@alertModeMinutes": {
     "description": "A segmented button."
