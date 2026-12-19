@@ -244,6 +244,53 @@ class _FeedbackFormState extends State<FeedbackForm> {
 
 const _months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 
+/// The release notes that belong to the build currently in the stores. Keep these in the app so
+/// the About page still explains the update when GitHub is unavailable or before its release is
+/// published there.
+class CurrentChangelog extends StatelessWidget {
+  const CurrentChangelog({super.key});
+
+  static const _el = [
+    'Πιο αξιόπιστες live αφίξεις, με σαφή ένδειξη όταν μια γραμμή είναι εκτός σύνδεσης ή έχει παλιά δεδομένα.',
+    'Νέος σχεδιασμός διαδρομής και παρακολούθηση ολόκληρου του ταξιδιού, με επιβίβαση, αλλαγές, χαμένες συνδέσεις και επανυπολογισμό.',
+    'Καλύτερα αγαπημένα για στάσεις και γραμμές, με σωστή κατεύθυνση και πλατφόρμα, ακόμη και χωρίς σύνδεση.',
+    'Αναζήτηση σε ελληνικά, greeklish και λατινικούς χαρακτήρες, με αναζήτηση κοντά σε σημείο ή περιοχή και επιβεβαίωση αβέβαιων διευθύνσεων.',
+    'Ζωντανή απεικόνιση λεωφορείων, μετρό, τραμ και Προαστιακού, μαζί με εξόδους σταθμών και χρήσιμους κωδικούς στάσεων.',
+    'Επιλογή πόλης και υποστήριξη περισσότερων ελληνικών πόλεων, με τοπικά δεδομένα και σαφή ενημέρωση για ό,τι δεν είναι διαθέσιμο.',
+    'Βελτιωμένες ειδοποιήσεις, υπενθυμίσεις και widgets, καθώς και feedback με προαιρετικό screenshot από τα «Σχετικά».',
+  ];
+
+  static const _en = [
+    'More reliable live arrivals, with a clear state when a line is offline or its data is stale.',
+    'A new trip planner and whole-trip follow mode, including boarding, transfers, missed connections and replanning.',
+    'Better stop and line favourites, with the right direction and platform, including offline access.',
+    'Search in Greek, Greeklish and Latin characters, plus search near a place or area and confirmation for uncertain addresses.',
+    'Live buses, metro, tram and suburban rail, with station exits and useful stop codes.',
+    'City switching and support for more Greek cities, with local data and clear notes about anything unavailable.',
+    'Improved alerts, reminders and widgets, plus optional screenshots in feedback from About.',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final notes = Localizations.localeOf(context).languageCode == 'el' ? _el : _en;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(l.aboutCurrentChangelogTitle, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+      const SizedBox(height: 4),
+      Text(l.aboutCurrentChangelogVersion, style: TextStyle(color: context.tones.muted)),
+      const SizedBox(height: 6),
+      for (final note in notes)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('•  ', style: TextStyle(color: context.tones.muted)),
+            Expanded(child: Text(note)),
+          ]),
+        ),
+    ]);
+  }
+}
+
 /// «Τι νέο»: the app's GitHub Releases, the newest open and the older ones folded.
 class WhatsNew extends StatefulWidget {
   const WhatsNew({super.key});

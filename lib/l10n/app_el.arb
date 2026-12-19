@@ -2016,6 +2016,8 @@
   "aboutWhatsNewOnGitHub": "Δες τες στο GitHub ›",
   "aboutWhatsNewEmpty": "Καμία έκδοση ακόμα.",
   "aboutWhatsNewAll": "Όλες οι εκδόσεις ›",
+  "aboutCurrentChangelogTitle": "Τι άλλαξε σε αυτή την έκδοση",
+  "aboutCurrentChangelogVersion": "Έκδοση 1.1.0",
   "aboutDate": "{day} {month}",
   "@aboutDate": {
     "description": "A release's date in «Τι νέο»: «10 Δεκεμβρίου», “10 December” (month: statsMonthName).",

@@ -580,6 +580,7 @@ class _AboutScreenState extends State<AboutScreen> {
                 child: FeedbackForm(version: v ?? '', pickImage: widget.pickImage),
               ),
             )),
+            section(const CurrentChangelog()),
             section(const WhatsNew()),
             Divider(color: t.rule),
             for (final (label, url, icon) in _links(l)) link(label, url, icon),

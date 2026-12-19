@@ -3373,6 +3373,18 @@ abstract class AppLocalizations {
   /// **'Όλες οι εκδόσεις ›'**
   String get aboutWhatsNewAll;
 
+  /// No description provided for @aboutCurrentChangelogTitle.
+  ///
+  /// In el, this message translates to:
+  /// **'Τι άλλαξε σε αυτή την έκδοση'**
+  String get aboutCurrentChangelogTitle;
+
+  /// No description provided for @aboutCurrentChangelogVersion.
+  ///
+  /// In el, this message translates to:
+  /// **'Έκδοση 1.1.0'**
+  String get aboutCurrentChangelogVersion;
+
   /// A release's date in «Τι νέο»: «10 Δεκεμβρίου», “10 December” (month: statsMonthName).
   ///
   /// In el, this message translates to:

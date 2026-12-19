@@ -77,6 +77,8 @@ void main() {
   testWidgets('the version, and «Τι νέο»: the newest release open, older ones folded, no dev builds', (t) async {
     await pumpAbout(t);
     expect(find.text('Έκδοση 0.3.0 (9)'), findsOneWidget);
+    expect(find.text('Τι άλλαξε σε αυτή την έκδοση'), findsOneWidget);
+    expect(find.text('Έκδοση 1.1.0'), findsOneWidget);
     expect(find.text('Τι νέο'), findsOneWidget);
     expect(find.text('Athens Transit v0.3.0'), findsOneWidget);
     expect(find.text('31 Οκτωβρίου'), findsOneWidget);

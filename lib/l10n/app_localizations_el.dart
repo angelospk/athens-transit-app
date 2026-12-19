@@ -2098,6 +2098,12 @@ class AppLocalizationsEl extends AppLocalizations {
   String get aboutWhatsNewAll => 'Όλες οι εκδόσεις ›';
 
   @override
+  String get aboutCurrentChangelogTitle => 'Τι άλλαξε σε αυτή την έκδοση';
+
+  @override
+  String get aboutCurrentChangelogVersion => 'Έκδοση 1.1.0';
+
+  @override
   String aboutDate(int day, String month) {
     return '$day $month';
   }
