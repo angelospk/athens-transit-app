@@ -4,6 +4,7 @@ import javax.xml.transform.TransformerFactory
 import javax.xml.transform.dom.DOMSource
 import javax.xml.transform.stream.StreamResult
 import org.w3c.dom.Element
+import java.util.Properties
 
 // Wear OS app for Στάσεις: standalone for data (calls the backend itself), favourites synced from the
 // phone over the Data Layer. Same applicationId and signing key as the phone (android/app).
@@ -18,6 +19,14 @@ plugins {
 // codes (pubspec build numbers, < 2_000_000) in the same Play listing. Bump wearBuild per release, or
 // pass -P wearBuild=N.
 val wearBuild = (project.findProperty("wearBuild") as String?)?.toIntOrNull() ?: 10
+
+// Release signing key, kept outside the repo: the same properties used by the phone app.
+val keyProps = Properties().apply {
+    val path = System.getenv("ATHENS_TRANSIT_KEY_PROPERTIES")
+        ?: "${System.getProperty("user.home")}/.config/athens-transit-app/key.properties"
+    val f = file(path)
+    if (f.exists()) f.inputStream().use { load(it) }
+}
 
 android {
     namespace = "gr.staseis.app.wear"
@@ -42,8 +51,20 @@ android {
         buildConfig = true
     }
 
+    signingConfigs {
+        if (keyProps.containsKey("storeFile")) {
+            create("release") {
+                storeFile = file(keyProps.getProperty("storeFile"))
+                storePassword = keyProps.getProperty("storePassword")
+                keyAlias = keyProps.getProperty("keyAlias")
+                keyPassword = keyProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             isMinifyEnabled = false
             // No signing config in the repo: the release is signed outside it (upload key on the build
             // machine / Play App Signing), with the same key as the phone so the Data Layer pairs them.
