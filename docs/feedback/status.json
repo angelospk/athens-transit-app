@@ -1,6 +1,6 @@
 {
  "_doc": "The status table the daily sync prints on #74. Curated by hand on triage: `state` is the judgement, `issue` is a live link whose open/closed word is read from GitHub on every run. Keep one entry per report in the current megathread.",
- "updated": "2026-12-18",
+ "updated": "2026-12-19",
  "pins": {
   "in_export": 14,
   "settled": 8,
@@ -32,7 +32,7 @@
    "id": "ST-F020",
    "title": "41′ Ελληνικό → Βούλα",
    "owner": "app + backend",
-   "state": "Walk, wait and ride breakdown shipped internally. Replay gave 15, 20 and 29 min. Original 41 min unconfirmed",
+   "state": "Walk, wait and ride breakdown shipped in app main. Replay gave 15, 20 and 29 min. Original 41 min unconfirmed",
    "priority": "P1"
   },
   {
@@ -126,7 +126,7 @@
    "id": "EXT-01",
    "title": "Manual boarding and undo",
    "owner": "app",
-   "state": "M1 manual boarding and Live Activity verified on iPhone build 17. Physical 154 and M2 offline restore and undo pending",
+   "state": "Manual M1 boarding and no-location Live Activity passed on iPhone build 17. Real GPS, locked-device continuity, airplane-mode journey and automatic progression remain pending",
    "issue": 60,
    "priority": "P1"
   }
