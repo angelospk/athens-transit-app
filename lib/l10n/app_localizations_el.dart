@@ -1155,6 +1155,9 @@ class AppLocalizationsEl extends AppLocalizations {
   String get alertMoreOptions => 'Περισσότερες επιλογές';
 
   @override
+  String get alertOneOffExpiryNote => 'Η εφάπαξ ειδοποίηση ισχύει για 2 ώρες.';
+
+  @override
   String get alertModeMinutes => 'Λεπτά πριν';
 
   @override
