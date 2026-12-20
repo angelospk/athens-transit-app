@@ -403,17 +403,87 @@ class Api {
     return [for (final k in await _cache.keys(p)) k.substring(cut)];
   }
 
-  // Static files change only with a new GTFS: serve the disk copy at once and refresh it behind.
+  // Static files change only with a new GTFS. The current version comes from /v1/status (or from a fresh
+  // lines.json / trips.json this session); a saved copy under another version is bypassed online and kept as
+  // the offline fallback. Offline, or when the version cannot be read, the saved copy is served as before.
+  Future<String?>? _gtfsFlight;
+  String? _gtfsVersion;
+
+  static String? _payloadVersion(Object? j) {
+    if (j is! Map) return null;
+    final v = j['gtfs_version'] ?? j['v'];
+    return v is String && v.trim().isNotEmpty ? v.trim() : null;
+  }
+
+  void _rememberGtfs(Object? j) {
+    final v = _payloadVersion(j);
+    if (v != null) _gtfsVersion = v;
+  }
+
+  Future<String?> _currentGtfs() async {
+    if (!net.value) return null; // offline: keep the saved copies
+    if (_gtfsVersion case final v?) return v;
+    final flight = _gtfsFlight ??= () async {
+      try {
+        final j = await _get('${city.api}/v1/status', timeout: const Duration(seconds: 2));
+        final v = _payloadVersion(j);
+        if (v == null) return _gtfsVersion;
+        return _gtfsVersion ??= v; // a fresh payload seen meanwhile stays authoritative
+      } catch (_) {
+        return _gtfsVersion;
+      }
+    }();
+    try {
+      return await flight;
+    } finally {
+      if (identical(_gtfsFlight, flight)) _gtfsFlight = null;
+    }
+  }
+
+  static String _staticVersionKey(String k) => 'gtfsver_$k';
+
+  /// Saves [j] under its own GTFS version (or [version] for an unversioned payload). [saveLineStatic]
+  /// awaits this for the offline pack; live fetches use [_fetchStatic], where a failed save is ignored.
+  Future<void> _saveStatic(String k, Object? j, {String? version}) async {
+    final vk = _staticVersionKey(k);
+    final v = _payloadVersion(j) ?? version;
+    await _cache.write(k, j);
+    try {
+      if (v != null) {
+        await _cache.write(vk, v);
+      } else {
+        _cache.remove(vk).ignore();
+      }
+    } catch (_) {/* marker is advisory: a missing marker refreshes the saved copy next session */}
+  }
+
+  Future<dynamic> _fetchStatic(String k, String url, {String? version}) async {
+    final j = await _get(url);
+    _rememberGtfs(j);
+    try {
+      await _saveStatic(k, j, version: version);
+    } catch (_) {/* a cache write must not hide a fresh live answer */}
+    return j;
+  }
+
   Future<dynamic> _static(String key, String url) async {
-    final k = _key(key);
+    final k = _key(key), vk = _staticVersionKey(k);
     final saved = await _cache.read(k);
     if (saved != null) {
-      _get(url).then((j) => _cache.write(k, j)).ignore();
+      final current = await _currentGtfs();
+      final savedV = _payloadVersion(saved) ?? await _cache.read(vk);
+      if (current != null && savedV != current) {
+        // A new GTFS: never use the previous deploy's copy online; offline still falls back to it.
+        try {
+          return await _fetchStatic(k, url, version: current);
+        } catch (_) {
+          return saved;
+        }
+      }
+      _fetchStatic(k, url, version: current ?? savedV).ignore();
       return saved;
     }
-    final j = await _get(url);
-    await _cache.write(k, j);
-    return j;
+    return _fetchStatic(k, url, version: _gtfsVersion);
   }
 
   // One request per key at a time; a failed one is forgotten so the next call tries again.
@@ -589,8 +659,7 @@ class Api {
   /// Fetches the stop index straight from the network (bypassing stale-while-revalidate caches) and
   /// updates both caches, used when the push server answers 409 `old` (#66).
   Future<TripIndex> freshTrips() async {
-    final j = await _get(city.trips);
-    await _cache.write(_key('trips'), j);
+    final j = await _fetchStatic(_key('trips'), city.trips, version: _gtfsVersion);
     final ix = TripIndex.fromJson(j);
     _memo['trips'] = Future<TripIndex>.value(ix);
     return ix;
@@ -598,8 +667,10 @@ class Api {
 
   /// The offline pack: the line's static file fetched now (not the disk copy), saved and remembered.
   Future<void> saveLineStatic(String line) async {
+    final version = _gtfsVersion;
     final j = await _get('${city.static}/lines/${Uri.encodeComponent(line)}.json');
-    await _cache.write(_key('line_$line'), j);
+    _rememberGtfs(j);
+    await _saveStatic(_key('line_$line'), j, version: version);
     _memo['line_$line'] = Future<LineStatic>.value(LineStatic.fromJson(j)); // typed: lineStatic() casts it back
   }
 
