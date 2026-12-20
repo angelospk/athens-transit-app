@@ -810,29 +810,37 @@ class Api {
   final _placeCache = <String, _Geocoded>{};
   final _placeFlight = <String, Future<List<Place>>>{};
 
-  String _placeKey(String folded) => '${city.id}|$folded';
+  // The bias is the user's fix rounded to 2 decimals (as the web) when it is inside the city, else its centre.
+  static String _coord2(double x) => num.parse(x.toStringAsFixed(2)).toString();
+  (String, String) _placeBias(Pt? near) => near != null && city.containsPlace(near)
+      ? (_coord2(near.$1), _coord2(near.$2))
+      : ('${city.centre.$1}', '${city.centre.$2}');
+  String _placeKey(String folded, Pt? near) {
+    final at = _placeBias(near);
+    return '${city.id}|${at.$1},${at.$2}|$folded';
+  }
 
   /// Tachyon's places for [q] without a request, in 0 ms: the answer to the same query, else the places of the
   /// longest earlier query it goes on from that still match («κολω» was asked: «κολων» gets its Κολωνάκι). Null
   /// when nothing was asked yet.
-  List<Place>? cachedPlaces(String q) {
+  List<Place>? cachedPlaces(String q, {Pt? near}) {
     final query = q.trim(), f = fold(query);
     if (f.isEmpty) return null;
-    final k = _placeKey(f);
+    final k = _placeKey(f, near);
     final hit = _placeCache.remove(k);
     if (hit != null) return (_placeCache[k] = hit).hits;
     for (var n = f.length - 1; n >= 1; n--) {
-      final prev = _placeCache[_placeKey(f.substring(0, n))];
+      final prev = _placeCache[_placeKey(f.substring(0, n), near)];
       if (prev != null) return [for (final p in prev.hits) if (nameMatches(p.name, query) || nameMatches(p.detail, query)) p];
     }
     return null;
   }
 
   /// Exact query only: a local place or a prefix from a previous query must not hide an address.
-  List<Place>? numberedPlaces(String q) {
+  List<Place>? numberedPlaces(String q, {Pt? near}) {
     final query = q.trim();
     if (!_looksNumbered(query)) return null;
-    final hit = _placeCache[_placeKey(fold(query))];
+    final hit = _placeCache[_placeKey(fold(query), near)];
     return hit != null && hit.hits.isNotEmpty ? hit.hits : null;
   }
 
@@ -843,30 +851,30 @@ class Api {
   }
 
   /// Prefix/local hits have no structured evidence yet. Multiple distinct pins also need a choice.
-  bool checkAddress(String q, Place p) {
+  bool checkAddress(String q, Place p, {Pt? near}) {
     final query = q.trim();
     if (!_looksNumbered(query)) return false;
     if (p.address == AddressCheck.ambiguous || p.address == AddressCheck.unconfirmed) return true;
     if (p.address == AddressCheck.matched) {
-      final matches = _placeCache[_placeKey(fold(query))]?.numbered;
+      final matches = _placeCache[_placeKey(fold(query), near)]?.numbered;
       return matches == null || !matches.contains(p) || matches.map((x) => (x.lat, x.lon)).toSet().length != 1;
     }
     return true;
   }
 
   /// A share has no picker. Don't silently turn a typed house number into a different address.
-  Future<Place?> sharedDestination(String q) async {
-    final first = (await places(q)).firstOrNull;
-    return first == null || checkAddress(q, first) ? null : first;
+  Future<Place?> sharedDestination(String q, {Pt? near}) async {
+    final first = (await places(q, near: near)).firstOrNull;
+    return first == null || checkAddress(q, first, near: near) ? null : first;
   }
 
-  // Places and addresses in the city that match the text, nearest to the centre first. Kept per query (above);
-  // a second call while the first is in flight shares it.
-  Future<List<Place>> places(String q) {
-    final query = q.trim(), k = _placeKey(fold(query));
+  // Places and addresses in the city that match the text, nearest to the bias first. Kept per query and bias
+  // (above); a second call while the first is in flight shares it.
+  Future<List<Place>> places(String q, {Pt? near}) {
+    final query = q.trim(), k = _placeKey(fold(query), near);
     final hit = _placeCache.remove(k);
     if (hit != null) return Future.value((_placeCache[k] = hit).hits);
-    return _placeFlight[k] ??= _places(query).then((ps) {
+    return _placeFlight[k] ??= _places(query, near).then((ps) {
       _placeCache.remove(k);
       _placeCache[k] = ps;
       while (_placeCache.length > placeCacheMax) {
@@ -919,14 +927,14 @@ class Api {
     return numbered ? _dedupeExact(out) : out;
   }
 
-  Future<_Geocoded> _places(String q) async {
-    final numbered = _looksNumbered(q);
+  Future<_Geocoded> _places(String q, Pt? near) async {
+    final numbered = _looksNumbered(q), bias = _placeBias(near);
     Future<List<Place>> ask(String qq, bool addressLayer, String matchQuery) async {
       final u = Uri.parse(placesUrl).replace(queryParameters: {
         'q': qq,
         'limit': '8',
-        'lat': '${city.centre.$1}',
-        'lon': '${city.centre.$2}',
+        'lat': bias.$1,
+        'lon': bias.$2,
         'bbox': city.placesBox,
         if (addressLayer) ...{
           'layer': 'address',

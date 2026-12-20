@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import '../data/api.dart';
 import '../core/address_rules.dart';
 import '../core/city.dart';
+import '../core/geo.dart';
 import '../core/map_geo.dart' show isTram;
 import '../core/models.dart';
 import '../core/muni.dart';
@@ -48,8 +49,9 @@ bool closeSearchIfOpen() {
 }
 
 class SearchField extends StatefulWidget {
-  const SearchField({super.key, required this.ix, this.leading, this.onChangeCity});
+  const SearchField({super.key, required this.ix, this.me, this.leading, this.onChangeCity});
   final TripIndex? ix;
+  final Pt? me; // the user's location, to bias geocoding (the city centre without one)
   final Widget? leading; // inside the field, on the left: the menu button
   final VoidCallback? onChangeCity; // «Πόλη: Αθήνα · Αλλαγή πόλης» opens the city picker
 
@@ -161,6 +163,7 @@ class _SearchFieldState extends State<SearchField> {
       _local();
       if (_recent.isNotEmpty || _focus.hasFocus) _recent = _loadRecent();
     }
+    if (old.me != widget.me && !_picked && _c.text.trim().length >= 2) _search(_c.text);
   }
 
   @override
@@ -323,7 +326,7 @@ class _SearchFieldState extends State<SearchField> {
 
   // The gazetteer's places for [q] and Tachyon's ([_remote]) in one list.
   List<Place> _mergedPlaces(String q) =>
-      Deps.of(context).api.numberedPlaces(q)?.take(_placeMax).toList() ??
+      Deps.of(context).api.numberedPlaces(q, near: widget.me)?.take(_placeMax).toList() ??
       mergePlaces(searchLocalPlaces(Deps.of(context).api.city.id, q, max: 20)
         .where((p) => Deps.of(context).api.city.containsPlace((p.lat, p.lon)))
         .toList(), _remote
@@ -352,13 +355,13 @@ class _SearchFieldState extends State<SearchField> {
     // In 0 ms: the gazetteer, and Tachyon's places of this query or of the letters before it that still match.
     // Never a place of an earlier query that this one does not match.
     final api = Deps.of(context).api, query = q.trim();
-    _remote = api.cachedPlaces(query) ??
+    _remote = api.cachedPlaces(query, near: widget.me) ??
         [for (final p in _remote) if (nameMatches(p.name, query) || nameMatches(p.detail, query)) p];
     _placeHits = _mergedPlaces(query);
     if (query.length >= 2) {
       _wait = Timer(const Duration(milliseconds: 150), () async {
         try {
-          final ps = await api.places(query);
+          final ps = await api.places(query, near: widget.me);
           if (mounted && n == _asked && identical(_api, api)) {
             setState(() {
               _offline = false;
@@ -438,7 +441,7 @@ class _SearchFieldState extends State<SearchField> {
           child: Text(x, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: t.muted)),
         );
     Widget placeRow(Place p) {
-      final warn = addressWarning(context, api, _c.text, p);
+      final warn = addressWarning(context, api, _c.text, p, near: widget.me);
       return ListTile(
         leading: const Icon(Icons.place_outlined),
         title: PlaceTitle(p.name, query: _c.text),

@@ -1948,6 +1948,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                       Flexible(
                         child: SearchField(
                           ix: _ix,
+                          me: _me,
                           leading: IconButton(tooltip: context.l10n.mapMenu, icon: const Icon(Icons.menu), onPressed: () => Scaffold.of(context).openDrawer()),
                           onChangeCity: () => pickCity(context, reopenSearch: true),
                         ),
@@ -2133,8 +2134,9 @@ bool mapShown(BuildContext context) =>
 
 // Screen 15: no network. The times below are estimates from the last data.
 class AreaSearch extends StatefulWidget {
-  const AreaSearch({super.key, required this.onPin});
+  const AreaSearch({super.key, required this.onPin, this.me});
   final ValueChanged<Pt> onPin;
+  final Pt? me; // the user's location, to bias geocoding
 
   @override
   State<AreaSearch> createState() => _AreaSearchState();
@@ -2144,17 +2146,25 @@ class _AreaSearchState extends State<AreaSearch> {
   Timer? _timer;
   final _text = TextEditingController();
   List<Place>? _results;
+  var _asked = 0;
 
   void _search(String value) {
     _timer?.cancel();
+    final n = ++_asked;
     setState(() => _results = null);
     final q = value.trim();
     if (q.length < 3) return;
     final api = Deps.of(context).api;
     _timer = Timer(const Duration(milliseconds: 300), () async {
-      final places = await api.places(q).catchError((_) => <Place>[]);
-      if (mounted && _text.text.trim() == q) setState(() => _results = places);
+      final places = await api.places(q, near: widget.me).catchError((_) => <Place>[]);
+      if (mounted && n == _asked && _text.text.trim() == q) setState(() => _results = places);
     });
+  }
+
+  @override
+  void didUpdateWidget(AreaSearch old) {
+    super.didUpdateWidget(old);
+    if (old.me != widget.me && _text.text.trim().length >= 3) _search(_text.text);
   }
 
   @override
@@ -2256,7 +2266,7 @@ class _HomeSheetState extends State<_HomeSheet> {
       const SheetHandle(),
       HomeHeader(tab: _tab, pinned: widget.pin != null, onFold: widget.onFold),
       const SizedBox(height: 8),
-      if (_tab == 0) AreaSearch(key: ValueKey(widget.pin), onPin: widget.onPin),
+      if (_tab == 0) AreaSearch(key: ValueKey(widget.pin), onPin: widget.onPin, me: widget.pin ?? me),
       if (widget.pin != null)
         TextButton.icon(onPressed: widget.onLocate, icon: const Icon(Icons.my_location), label: Text(context.l10n.mapUseMyLocation))
       else
