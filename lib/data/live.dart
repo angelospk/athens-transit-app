@@ -286,9 +286,9 @@ class LiveHub extends ChangeNotifier {
       for (final v in tile.vehicles) {
         final line = v.line;
         if (line == null || !want.contains(line)) continue;
-        // One vehicle once, also when fresh and cached tiles both carry it: fresh wins, then newer position,
-        // then newer tile.
-        final key = v.id;
+        // One vehicle once per line, also when fresh and cached tiles both carry it: fresh wins, then newer
+        // position, then newer tile. Keyed with line so trip-slot ids reused across lines never collide.
+        final key = '$line|${v.id}';
         final b = best[key];
         if (b == null ||
             (fresh && !b.fresh) ||

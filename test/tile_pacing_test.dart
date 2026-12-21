@@ -111,4 +111,31 @@ void main() {
     expect(inLive.single.positionAt, 990, reason: 'fresh wins over the cached copy even with an older position_at');
     hub.dispose();
   });
+
+  test('nearbyLives keeps vehicles that share an id across different lines', () async {
+    const lat = 37.98, lon = 23.73;
+    final n = 1 << 13;
+    final x = ((lon + 180) / 360 * n).floor();
+    final latR = lat * pi / 180;
+    final y = ((1 - log(tan(latR) + 1 / cos(latR)) / pi) / 2 * n).floor();
+    final center = '13/$x/$y';
+    final api = Api(
+      cache: MemoryCache(),
+      tileTtlMs: 0,
+      client: MockClient((r) async {
+        if (r.url.path.endsWith(center)) {
+          return http.Response(_tile(200, 230, [_bus('slot1', 'A', 1000), _bus('slot1', 'B', 1005)]), 200);
+        }
+        if (r.url.path.contains('/vehicles/tiles/')) return http.Response(_tile(200, 230, []), 200);
+        return http.Response('no', 404);
+      }),
+    );
+    final hub = LiveHub(api, clockMs: () => 1000000);
+    hub.statics['A'] = LineStatic(id: 'A', variants: const {}, stops: const {});
+    hub.statics['B'] = LineStatic(id: 'B', variants: const {}, stops: const {});
+    final lives = await hub.nearbyLives(lat, lon, ['A', 'B']);
+    expect(lives.live['A']?.vehicles.map((v) => v.id), ['slot1']);
+    expect(lives.live['B']?.vehicles.map((v) => v.id), ['slot1']);
+    hub.dispose();
+  });
 }

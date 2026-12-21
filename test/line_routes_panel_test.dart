@@ -20,7 +20,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-Future<void> _pump(WidgetTester t, String line, {Set<String>? variants, List<Map<String, dynamic>> vehicles = const [], Object? quality}) async {
+Future<void> _pump(WidgetTester t, String line, {Set<String>? variants, List<Map<String, dynamic>> vehicles = const [], Object? quality, City city = City.heraklion}) async {
   t.view.physicalSize = const Size(1080, 2400);
   t.view.devicePixelRatio = 2.75;
   addTearDown(t.view.reset);
@@ -35,8 +35,7 @@ Future<void> _pump(WidgetTester t, String line, {Set<String>? variants, List<Map
     if (p.endsWith('/v1/lines/$line')) return http.Response(jsonEncode({'line': line, 'updated_at': 0, 'next_update_at': 0, 'vehicles': vehicles}), 200, headers: head);
     return http.Response('{}', 404);
   });
-  // Live quality is fetched only in Athens and Thessaloniki; the Heraklion fixtures stay synthetic UI data.
-  final api = Api(client: client, cache: DiskCache(dir: Directory.systemTemp.createTempSync()), city: City.thessaloniki);
+  final api = Api(client: client, cache: DiskCache(dir: Directory.systemTemp.createTempSync()), city: city);
   await t.pumpWidget(Deps(
     store: AppStore(prefs),
     live: LiveHub(api),
@@ -129,7 +128,7 @@ void main() {
   // folded stops keep it, with dots. A bus sits on it as a 26 px disc in its live level's fill; a gap well over the
   // usual is said loudly in red, beside its minutes.
   testWidgets('the stop rail: one colour, ends at the first and last stop, a bus disc in its level, a big gap loud', (t) async {
-    await _pump(t, '31', variants: {'23029'}, vehicles: [
+    await _pump(t, '31', city: City.thessaloniki, variants: {'23029'}, vehicles: [
       _front,
       _bus('h2', 35.3374924, 25.13024, '0114'), // at Αγίου Μηνά, 18′ behind the bus ahead
     ], quality: {

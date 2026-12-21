@@ -159,8 +159,9 @@ class BoardPlate extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tones;
-    final now = text.endsWith(l10n.commonNow);
-    final short = now || text == l10n.commonAtStop;
+    final l = context.l10n;
+    final now = text.endsWith(l.commonNow);
+    final short = now || text == l.commonAtStop;
     final style = TextStyle(
       color: t.amber,
       fontSize: short ? (size > 24 ? 19 : 17) : size,
@@ -200,10 +201,10 @@ class EtaText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (live) return BoardPlate(text, size: big ? 28 : 24);
-    final short = text.endsWith(l10n.commonNow) || text == l10n.commonAtStop;
+    final now = text.endsWith(l10n.commonNow);
     return Text(text,
         style: TextStyle(
-          fontSize: short ? (big ? 19 : 17) : (big ? 28 : 24),
+          fontSize: now ? (big ? 19 : 17) : (big ? 28 : 24),
           height: 1.05,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.4,
@@ -312,20 +313,18 @@ class ArrivalRow extends StatelessWidget {
     // One fact under the headsign: an estimate, or a delay, or how far the bus is.
     final live = !estimate && !timetable;
     final atStop = live && first.atStop;
-    final late = live && !atStop && (first.delayS ?? 0) >= 60;
+    final late = live && (first.delayS ?? 0) >= 60;
     final far = live && !atStop && !late && left != null;
     final l = context.l10n;
     final fact = timetable
         ? l.widgetsFromTimetable
         : estimate
         ? l.widgetsEstimate
-        : atStop
-            ? l.commonAtStop
-            : late
-                ? note!.$1
-                : far
-                    ? l.widgetsStopsAway(left)
-                    : note?.$1 ?? '';
+        : late
+            ? note!.$1
+            : far
+                ? l.widgetsStopsAway(left)
+                : note?.$1 ?? '';
     final tilde = estimate ? '~' : '';
     return InkWell(
       onTap: onTap,
@@ -344,7 +343,7 @@ class ArrivalRow extends StatelessWidget {
                   Flexible(
                     child: Text(fact,
                         overflow: TextOverflow.ellipsis,
-                        style: Ds.note.copyWith(color: late ? t.late : atStop || (live && !far && note != null) ? t.onTime : t.muted)),
+                        style: Ds.note.copyWith(color: late ? t.late : live && !far && note != null ? t.onTime : t.muted)),
                   ),
                 ]),
               ],

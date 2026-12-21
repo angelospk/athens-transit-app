@@ -318,6 +318,53 @@ void main() {
       expect(find.text('2′'), findsNothing);
     });
 
+    testWidgets('ArrivalRow renders «at the stop» once in English BoardPlate with word sizing and no overflow', (t) async {
+      t.view.physicalSize = const Size(360, 800);
+      t.view.devicePixelRatio = 1.0;
+      addTearDown(t.view.reset);
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final api = Api(client: MockClient((_) async => http.Response('', 404)), cache: MemoryCache(), clockMs: () => _nowS * 1000);
+      final live = LiveHub(api, clockMs: () => _nowS * 1000);
+      addTearDown(live.dispose);
+      const arrival = Arrival(
+        line: '040',
+        variant: 'v1',
+        headsign: 'ΣΥΝΤΑΓΜΑ',
+        vehicleId: 'B1',
+        etaS: 120,
+        stopsLeft: 1,
+        delayS: 0,
+        positionAt: _nowS,
+        distanceM: 30,
+      );
+      await t.pumpWidget(
+        Deps(
+          store: AppStore(prefs),
+          live: live,
+          api: api,
+          child: MaterialApp(
+            locale: const Locale('en'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            theme: buildTheme(Brightness.light),
+            home: const Scaffold(
+              body: Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16),
+                child: ArrivalRow(first: arrival, big: true),
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      expect(find.text('at the stop'), findsOneWidget);
+      expect(find.text('on time'), findsOneWidget);
+      final plateText = t.widget<Text>(find.descendant(of: find.byType(BoardPlate), matching: find.text('at the stop')));
+      expect(plateText.style!.fontSize, 19);
+    });
+
     testWidgets('falls back to local arrivals when the server board fails', (t) async {
       final calls = <int>[];
       final st = LineStatic.fromJson({
