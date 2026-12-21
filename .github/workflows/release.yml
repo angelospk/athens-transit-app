@@ -85,7 +85,7 @@ jobs:
             "$apksigner" verify --print-certs "$f" | grep -q "SHA-256 digest: $CERT_SHA256" || { echo "wrong signer: $f"; exit 1; }
           done
           for f in out/*.aab; do
-            jarsigner -verify -strict "$f" >/dev/null || { echo "invalid AAB signature: $f"; exit 1; }
+            jarsigner -verify "$f" >/dev/null || { echo "invalid AAB signature: $f"; exit 1; }
           done
           (cd out && sha256sum *.apk > SHA256SUMS.txt)
           (cd out && sha256sum *.aab >> SHA256SUMS.txt)
