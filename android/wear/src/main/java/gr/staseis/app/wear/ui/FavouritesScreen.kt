@@ -6,6 +6,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -70,26 +71,30 @@ fun FavouritesScreen(open: (StopRef) -> Unit, onSearch: () -> Unit, onNearby: ()
     val nowS = rememberNowS()
     val nowWord = stringResource(R.string.now)
     val rows = favs.map { f -> favRow(city, f, nowS, nowWord) }
-    FavouritesContent(
-        rows,
-        onOpen = { i -> open(StopRef(city, favs[i].id, favs[i].name)) },
-        onShown = { i, shown ->
-            val id = favs[i].id
-            visible.value = if (shown) visible.value + id else visible.value - id
-        },
-    )
+    // Re-register visible rows when an edit changes which stop is at an index.
+    key(city, favs.map { it.id }) {
+        FavouritesContent(
+            rows,
+            onOpen = { i -> open(StopRef(city, favs[i].id, favs[i].name)) },
+            onShown = { i, shown ->
+                val id = favs[i].id
+                visible.value = if (shown) visible.value + id else visible.value - id
+            },
+        )
+    }
 }
 
 @Composable
 private fun favRow(city: City, f: Fav, nowS: Long, nowWord: String): FavRow {
     val ctx = LocalContext.current
-    val snap by remember(city, f.id) { ArrivalsRepo.flow(city, f.id) }.collectAsState()
+    val snap by key(city, f.id) { ArrivalsRepo.flow(city, f.id).collectAsState() }
     LaunchedEffect(city, f.id) { withContext(Dispatchers.IO) { ArrivalsRepo.cached(ctx, city, f.id) } }
     val s = snap
-    val fresh = s?.fetchedAtS?.let { nowS - it <= Format.STALE_AFTER_S } == true
+    val now = if ((s?.fetchedAtS ?: 0L) > nowS) ArrivalsRepo.nowS() else nowS
+    val fresh = s?.fetchedAtS?.let { now - it in 0L..Format.STALE_AFTER_S.toLong() } == true
     val summary = when {
         s?.data == null || !fresh -> if (s?.lastFailed == true || s?.decodeFailed == true) "—" else "…"
-        else -> Format.nextSummary(s.data.arrivals, nowS, f.lines, nowWord).ifEmpty { "—" }
+        else -> Format.nextSummary(s.data.arrivals, now, f.lines, nowWord).ifEmpty { "—" }
     }
     return FavRow(f.name.ifEmpty { s?.data?.name.orEmpty() }.ifEmpty { f.id }, summary)
 }

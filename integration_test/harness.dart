@@ -20,6 +20,7 @@ import 'package:flutter/material.dart' show TextField;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:maplibre_gl/maplibre_gl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 typedef Answer = FutureOr<http.Response> Function(http.BaseRequest r);
@@ -139,6 +140,25 @@ Future<void> waitUntil(WidgetTester t, bool Function() ready, String description
     if (ready()) return;
   }
   throw TestFailure('Timed out waiting for $description');
+}
+
+/// A style callback can precede the native renderer's first frame with the new source data.
+Future<List<dynamic>> waitForMapFeatures(
+  WidgetTester t,
+  MapLibreMapController controller,
+  String layer,
+  bool Function(List<dynamic>) ready,
+) async {
+  final bounds = Offset.zero & t.view.physicalSize;
+  final end = DateTime.now().add(const Duration(seconds: 45));
+  while (DateTime.now().isBefore(end)) {
+    await t.pump(const Duration(milliseconds: 200));
+    final features = await controller.queryRenderedFeaturesInRect(bounds, [
+      layer,
+    ], null);
+    if (ready(features)) return features;
+  }
+  throw TestFailure('Timed out waiting for rendered features in $layer');
 }
 
 Future<Finder> openCityPicker(WidgetTester t) async {

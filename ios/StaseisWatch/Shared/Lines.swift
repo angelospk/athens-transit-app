@@ -165,7 +165,7 @@ actor LineClient {
         guard Validation.isLine(line), let url = city.lineURL(line) else { return nil }
         let key = "\(city.rawValue)/\(line)"
         let now = Int(Date().timeIntervalSince1970)
-        if let (live, at) = memory[key], now - at < 30 { return live }
+        if let (live, at) = memory[key], at <= now, now - at < 30 { return live }
         var req = URLRequest(url: url)
         req.setValue("application/json", forHTTPHeaderField: "Accept")
         guard let (data, _) = try? await Net.get(req, session: session, cap: LineLiveDecoder.maxBodyBytes),

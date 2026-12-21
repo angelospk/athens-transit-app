@@ -15,7 +15,7 @@ enum ComplicationTimeline {
     static let maxEntries = 30
 
     static func slots(_ data: StopArrivals?, lines: [String], now: Int, nowWord: String) -> [ComplicationSlot] {
-        guard let data else { return [ComplicationSlot(date: now, line: nil, minutes: nil, at: nil)] }
+        guard let data, data.fetchedAt <= now else { return [ComplicationSlot(date: now, line: nil, minutes: nil, at: nil)] }
         let pool = ArrivalFormat.next(data.arrivals, lines: lines, now: now, count: 3)
         let staleAt = data.fetchedAt + FreshnessRule.maxAge
         guard let last = pool.last, now < staleAt else {

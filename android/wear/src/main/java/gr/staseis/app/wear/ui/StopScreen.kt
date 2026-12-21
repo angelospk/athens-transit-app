@@ -17,6 +17,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.painterResource
@@ -90,7 +91,7 @@ fun StopScreen(ref: StopRef, openLine: (String) -> Unit) {
             }
         }
     }
-    val snap by remember(ref) { ArrivalsRepo.flow(ref.city, ref.id) }.collectAsState()
+    val snap by key(ref) { ArrivalsRepo.flow(ref.city, ref.id).collectAsState() }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(ref) {
         withContext(Dispatchers.IO) { ArrivalsRepo.cached(ctx, ref.city, ref.id) }
@@ -102,8 +103,10 @@ fun StopScreen(ref: StopRef, openLine: (String) -> Unit) {
             }
         }
     }
-    val nowS = rememberNowS()
+    val tick = rememberNowS()
     val s = snap
+    // A network response can arrive between ten-second clock ticks.
+    val nowS = if ((s?.fetchedAtS ?: 0L) > tick) ArrivalsRepo.nowS() else tick
     val view = StopView.of(s?.data, s?.fetchedAtS, s?.lastFailed == true, s?.decodeFailed == true, nowS)
     val title = ref.name.ifEmpty { s?.data?.name.orEmpty() }.ifEmpty { indexName }.ifEmpty { ref.id }
     StopContent(

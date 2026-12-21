@@ -489,6 +489,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     final d = Deps.of(context);
     d.live.pause(s != AppLifecycleState.resumed);
     if (s == AppLifecycleState.resumed) {
+      syncWatch(d.store, d.api.trips); // retry an interrupted delivery
       _pack(); // a new day: the next 8 days of timetables
       _map(); // on Wi-Fi now, or a new tile set
       AlertService.sync(d.store);

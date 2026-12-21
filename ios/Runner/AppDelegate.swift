@@ -93,7 +93,9 @@ import live_card
         guard let json = call.arguments as? String, json.utf8.count <= 16_000 else {
           return result(FlutterError(code: "bad", message: "payload", details: nil))
         }
-        self?.watch.send(json)
+        guard self?.watch.send(json) == true else {
+          return result(FlutterError(code: "unavailable", message: "WatchConnectivity", details: nil))
+        }
         result(nil)
       }
     }
@@ -240,17 +242,23 @@ final class WatchSender: NSObject, WCSessionDelegate {
     WCSession.default.activate()
   }
 
-  func send(_ json: String) {
-    guard Thread.isMainThread else { return DispatchQueue.main.async { self.send(json) } }
+  // Flutter's default channel handler runs on the main queue.
+  func send(_ json: String) -> Bool {
     last = json
-    push()
+    return push()
   }
 
-  private func push() {
-    guard WCSession.isSupported(), let json = last else { return }
+  @discardableResult
+  private func push() -> Bool {
+    guard WCSession.isSupported(), let json = last else { return false }
     let s = WCSession.default
-    guard s.activationState == .activated, s.isPaired, s.isWatchAppInstalled else { return } // sent later
-    try? s.updateApplicationContext(["json": json])
+    guard s.activationState == .activated, s.isPaired, s.isWatchAppInstalled else { return false }
+    do {
+      try s.updateApplicationContext(["json": json])
+      return true
+    } catch {
+      return false
+    }
   }
 
   func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) {

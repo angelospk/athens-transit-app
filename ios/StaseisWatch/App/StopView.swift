@@ -56,12 +56,7 @@ final class StopModel: ObservableObject {
             data = a
             lastFailed = false
             ComplicationReloader.fetched(city: route.city, stopId: route.id)
-        case .failure(.backingOff):
-            break
-        case .failure(.badData):
-            data = nil
-            lastFailed = true
-        case .failure(.network):
+        case .failure:
             lastFailed = true
         }
         loading = false

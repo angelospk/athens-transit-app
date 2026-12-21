@@ -91,9 +91,9 @@ enum ArrivalsDecoder {
             guard !line.isEmpty, line.count <= 16 else { continue }
             let at: Int
             if let raw = a.at, raw.isFinite {
-                at = min(max(Int(raw), now - 60), now + maxEta)
+                at = Int(min(max(raw, Double(now - 60)), Double(now + maxEta)))
             } else if let eta = a.etaS, eta.isFinite {
-                at = now + min(max(Int(eta), 0), maxEta)
+                at = now + Int(min(max(eta, 0), Double(maxEta)))
             } else {
                 continue
             }
@@ -193,7 +193,7 @@ enum FreshnessRule {
     static let maxAge = 20 * 60
 
     static func freshness(fetchedAt: Int?, lastRequestFailed: Bool, now: Int) -> Freshness {
-        guard let t = fetchedAt, now - t <= maxAge else { return .none }
+        guard let t = fetchedAt, t <= now, t >= now - maxAge else { return .none }
         return lastRequestFailed ? .offline : .fresh
     }
 }
@@ -216,5 +216,5 @@ struct Backoff: Sendable, Equatable {
         notBefore = 0
     }
 
-    func allows(now: Int) -> Bool { now >= notBefore }
+    func allows(now: Int) -> Bool { now >= notBefore || notBefore > now + 120 }
 }

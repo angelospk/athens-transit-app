@@ -1,5 +1,6 @@
 // The favourites the phone sends to the watch apps (docs/WATCH.md): stop ids from the index, no places.
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:athens_transit/background/watch_sync.dart';
@@ -10,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  setUp(resetWatchSync);
   const idx = TripIndex(
     v: 't',
     s: [('ΠΑΠΑΣΠΥΡΟΥ', 37.9551, 23.71535), ('ΣΥΝΤΑΓΜΑ', 37.9755, 23.7348), ('ΣΥΝΤΑΓΜΑ', 37.9760, 23.7352), ('ΧΩΡΙΣ ID', 37.9, 23.7)],
@@ -59,6 +61,77 @@ void main() {
     final named = jsonDecode(watchPayload(City.athens, [FavStop(name: long, lat: 37.9, lon: 23.7)],
         TripIndex(v: 't', s: [(long, 37.9, 23.7)], l: const {}, ids: const ['1001']))) as Map<String, dynamic>;
     expect(((named['favs'] as List).single as Map)['name'], hasLength(80));
+  });
+
+  test('a late index cannot overwrite the next city or delay an offline clear', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({});
+    final store = AppStore(await SharedPreferences.getInstance())
+      ..addFav(const FavStop(name: 'ΠΑΠΑΣΠΥΡΟΥ', lat: 37.9552, lon: 23.7154));
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final sent = <String>[];
+    messenger.setMockMethodCallHandler(watchChannel, (call) async {
+      sent.add(call.arguments as String);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(watchChannel, null));
+    final slow = Completer<TripIndex>();
+    final first = syncWatch(store, () => slow.future);
+    store.setCity(City.thessaloniki);
+    await syncWatch(store, () async => throw StateError('offline'));
+    expect(jsonDecode(sent.single), {'v': 1, 'city': 'thessaloniki', 'favs': []});
+    slow.complete(idx);
+    await first;
+    expect(sent, hasLength(1));
+  });
+
+  test('reverting during delivery restores the last city and drops duplicates', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({});
+    final store = AppStore(await SharedPreferences.getInstance());
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final started = Completer<void>();
+    final finish = Completer<void>();
+    final cities = <String>[];
+    messenger.setMockMethodCallHandler(watchChannel, (call) async {
+      cities.add(jsonDecode(call.arguments as String)['city'] as String);
+      if (cities.length == 2) {
+        started.complete();
+        await finish.future;
+      }
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(watchChannel, null));
+    Future<void> sync() => syncWatch(store, () async => idx);
+    await sync();
+    store.setCity(City.patras);
+    final second = sync();
+    await started.future;
+    store.setCity(City.athens);
+    final third = sync();
+    finish.complete();
+    await Future.wait([second, third]);
+    await sync();
+    expect(cities, ['athens', 'patras', 'athens']);
+  });
+
+  test('a stalled channel times out and the same snapshot can retry', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({});
+    final store = AppStore(await SharedPreferences.getInstance());
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final stalled = Completer<void>();
+    var attempts = 0;
+    messenger.setMockMethodCallHandler(watchChannel, (call) async {
+      if (++attempts == 1) await stalled.future;
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(watchChannel, null));
+    await syncWatch(store, () async => idx);
+    await syncWatch(store, () async => idx);
+    stalled.complete();
+    await syncWatch(store, () async => idx);
+    expect(attempts, 2);
   });
 
   test('syncWatch sends the favourites of a citybus city, with its id', () async {

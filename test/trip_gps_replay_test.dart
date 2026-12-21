@@ -119,12 +119,13 @@ Vehicle _bus(
   double metres, {
   String id = 'rider-bus',
   String next = 'middle',
+  String variant = 'out',
 }) => Vehicle(
   id: id,
   lat: _at(metres).$1,
   lon: _at(metres).$2,
   positionAt: now,
-  variant: 'out',
+  variant: variant,
   nextStopId: next,
 );
 
@@ -277,7 +278,11 @@ void main() {
         final position = elapsed * 3.0;
         phone.add((t: now, at: _at(position)));
         tracks['040|rider-bus']!.add((t: now, at: _at(position + 10)));
-        tracks['040|other']!.add((t: now, at: _at(position + 90)));
+        // The bus briefly closest to the phone still has the worse full track.
+        tracks['040|other']!.add((
+          t: now,
+          at: _at(position + (elapsed == 60 ? 2 : 25)),
+        ));
         hub.lives['040'] = _line(now, [_bus(now, position + 10)]);
         onBus.value = boardedOn(phone, tracks);
         await tester.pump();
@@ -342,6 +347,19 @@ void main() {
         replay.expectStage(2, TripPhase.walk);
         await replay.fix(440, 1250);
         replay.expectStage(3, TripPhase.wait);
+        if (!online) {
+          // A GPS spike during the transfer wait must not look like driving off.
+          for (final (elapsed, metres) in [
+            (450, 1258.0),
+            (460, 1228.0),
+            (470, 1300.0),
+            (480, 1245.0),
+          ]) {
+            await replay.fix(elapsed, metres);
+            replay.expectStage(3, TripPhase.wait);
+            expect(replay.trip.run.missed, isFalse);
+          }
+        }
         await replay.fix(490, 1250);
         await replay.fix(500, 1320);
         replay.expectStage(3, TripPhase.wait);
@@ -361,6 +379,51 @@ void main() {
       },
     );
   }
+
+  test('#60 movement on a street shared by two variants cannot identify the planned bus', () {
+    final trip = ActiveTrip(from: _from, to: _to, steps: _steps, nowS: _start);
+    final step = _steps[1], leg = trip.plan.legs[1];
+    final variants = _staticJson['variants'] as Map;
+    final st = LineStatic.fromJson({
+      ..._staticJson,
+      'variants': {...variants, 'alternate': variants['out']},
+    });
+    final watch = TripBusWatch();
+    for (var elapsed = 0; elapsed <= 30; elapsed += 10) {
+      final now = leg.departAt + elapsed;
+      final metres = elapsed * 5.0;
+      final observation = watch.observe(
+        step,
+        leg,
+        now: now,
+        fix: (t: now, at: _at(metres)),
+        st: st,
+        live: _line(now, [
+          _bus(now, metres + 10, id: 'alternate-bus', variant: 'alternate'),
+        ]),
+      );
+      expect(observation, (
+        boarded: false,
+        vehicle: null,
+        passed: false,
+        holdWait: true,
+      ));
+    }
+    final now = leg.departAt + 40;
+    final noFeed = watch.observe(
+      step,
+      leg,
+      now: now,
+      fix: (t: now, at: _at(200)),
+      st: st,
+    );
+    expect(
+      noFeed.boarded,
+      isTrue,
+      reason: 'sustained motion is sufficient for the offline estimate',
+    );
+    expect(noFeed.vehicle, isNull);
+  });
 
   testWidgets('#97 walking away from the stop keeps the foreground waiting', (
     tester,

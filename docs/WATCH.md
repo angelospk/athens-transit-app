@@ -109,3 +109,17 @@ accounts, analytics, crash SDKs or device ids. Delay badges follow the levels in
 | Watch widgets | `gr.staseis.app.watchkitapp.widgets` |
 | App Group (watch app ↔ widgets) | `group.gr.staseis.app` |
 | Wear OS | `gr.staseis.app` (same as the phone: the Data Layer needs the same package and signing key; `.dev` with `-P staging=true`) |
+
+## Recovery and sync ordering
+
+The phone resolves only the latest city and favourites, serializes native writes and
+retries unsuccessful delivery on the next resume or store change. Clearing the last
+stop works offline without loading an index. A successful write means the platform
+accepted the snapshot, not that a watch is online. Wear ignores a startup read
+superseded by a listener event. The Apple sender also retries its latest context on
+activation or pairing changes. No credentials or location are transferred.
+
+A failed request or undecodable body keeps the last good rows with their original
+timestamp. The stop screen marks them offline. The watches reject future-dated
+snapshots after a clock correction, including in tiles and complications. Both
+platforms reject HTTP redirects before sending another request.

@@ -105,7 +105,7 @@ object Glance {
         if (!RefreshPolicy.shouldKick(fetchedAtS, last, nowS, force)) return
         prefs(ctx).edit { putLong(KICK_AT, nowS) }
         val req = OneTimeWorkRequestBuilder<RefreshWorker>().setConstraints(networkConstraint()).build()
-        WorkManager.getInstance(ctx.applicationContext).enqueueUniqueWork(ONCE, ExistingWorkPolicy.KEEP, req)
+        WorkManager.getInstance(ctx.applicationContext).enqueueUniqueWork(ONCE, if (force) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP, req)
     }
 
     private fun networkConstraint() = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()

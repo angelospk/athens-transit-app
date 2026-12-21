@@ -17,7 +17,7 @@ object RefreshPolicy {
      */
     fun shouldKick(fetchedAtS: Long?, lastKickS: Long?, nowS: Long, force: Boolean = false): Boolean {
         if (force) return true
-        val stale = fetchedAtS == null || nowS - fetchedAtS > STALE_S
+        val stale = fetchedAtS == null || fetchedAtS > nowS || nowS - fetchedAtS > STALE_S
         if (!stale) return false
         // A clock that went backwards must not block refreshes for good.
         return lastKickS == null || lastKickS > nowS || nowS - lastKickS >= MIN_KICK_INTERVAL_S

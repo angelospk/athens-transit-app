@@ -6,6 +6,15 @@ enum FetchError: Error, Equatable {
     case badData
 }
 
+// Block redirects before the second request can disclose the stop or line to another host.
+private final class NoRedirects: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+}
+
 enum Net {
     /// Ephemeral (no cookies or cache on disk), 10 s timeouts, HTTPS hosts only (ATS without exceptions).
     static func makeSession(resourceTimeout: TimeInterval = 10) -> URLSession {
@@ -18,7 +27,7 @@ enum Net {
         c.requestCachePolicy = .reloadIgnoringLocalCacheData
         c.waitsForConnectivity = false
         c.httpAdditionalHeaders = ["User-Agent": userAgent]
-        return URLSession(configuration: c)
+        return URLSession(configuration: c, delegate: NoRedirects(), delegateQueue: nil)
     }
 
     static let userAgent: String = {

@@ -2,6 +2,7 @@
 // each end, from where its first ride leaves, and whether its change is comfortable or tight. A quiet button
 // beside «Επόμενες διαδρομές» puts the same trips on one time axis; a tap picks a bar, «Βήματα» opens it,
 // where the station's own minutes are steps: down to the platform, the change inside, the way out.
+import 'package:athens_transit/ui/map_screen.dart';
 import 'package:athens_transit/ui/map_sel.dart';
 import 'package:athens_transit/ui/route_screen.dart';
 import 'package:flutter/material.dart';
@@ -140,7 +141,43 @@ void main() {
       expect(find.text('Περπάτα ως τον προορισμό'), findsNothing);
       await idle(t, const Duration(seconds: 2));
 
-      // Enter Trip Focus Mode on the distraction-free map.
+      // The public map action draws both rides in their line colour and the walk in grey.
+        final showOnMap = find.byTooltip('Δες τη διαδρομή στον χάρτη');
+        await t.tap(showOnMap.hitTestable());
+        await waitGone(t, find.byType(RouteScreen));
+        final map = t.state<MapScreenState>(find.byType(MapScreen));
+        await waitUntil(
+          t,
+          () => map.visibleRail != null,
+          'the native map layers',
+        );
+        final controller = map.controller!;
+        Set<String> colors(List<dynamic> features) => {
+          for (final feature in features)
+            feature['properties']['color'] as String,
+        };
+        final rides = await waitForMapFeatures(
+          t,
+          controller,
+          'trip-plan-ride',
+          (features) => colors(features).containsAll({'#00A651', '#ED1C24'}),
+        );
+        expect(colors(rides), {'#00A651', '#ED1C24'});
+        final walks = await waitForMapFeatures(
+          t,
+          controller,
+          'trip-plan-walk',
+          (features) => features.isNotEmpty,
+        );
+        expect(colors(walks), {'#5F6368'});
+        expect((mapSel.value as PlaceSel).at, _synEnd);
+
+        await t.binding.handlePopRoute();
+        await waitFor(t, find.text('Στην αποβάθρα · σταθμός Κηφισιά'));
+        expect(find.text('Αλλαγή στη M2 · Ομόνοια'), findsOneWidget);
+        expect(showOnMap, findsOneWidget);
+
+        // Enter Trip Focus Mode on the distraction-free map.
       await t.tap(find.byKey(const ValueKey('routeFollowTripBtn')));
       await waitFor(t, find.byKey(const ValueKey('tripFocusCard')));
       await t.pumpAndSettle();

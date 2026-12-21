@@ -45,6 +45,7 @@ object WatchFavStore {
     }
 
     /** Returns false when the list is full or the stop is already there. */
+    @Synchronized
     fun add(ctx: Context, city: City, f: Fav): Boolean {
         val m = get(ctx)
         val before = m[city].orEmpty()
@@ -54,6 +55,7 @@ object WatchFavStore {
         return true
     }
 
+    @Synchronized
     fun remove(ctx: Context, city: City, id: String) {
         val m = get(ctx)
         val after = FavMerge.remove(m[city].orEmpty(), id)
@@ -61,6 +63,7 @@ object WatchFavStore {
     }
 
     /** The phone now has these stops: its entries take over. */
+    @Synchronized
     fun prune(ctx: Context, phone: FavsPayload) {
         val m = get(ctx)
         val after = FavMerge.prune(m, phone)

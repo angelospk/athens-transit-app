@@ -31,7 +31,7 @@ final class FavouritesModel: ObservableObject {
     func refresh(_ p: FavsPayload, onlyStale: Bool = false) async {
         let now = Int(Date().timeIntervalSince1970)
         let ids = p.favs.map(\.id).filter { id in
-            visible.contains(id) && (!onlyStale || (data[id].map { now - $0.fetchedAt > 55 } ?? true))
+            visible.contains(id) && (!onlyStale || (data[id].map { $0.fetchedAt > now || $0.fetchedAt < now - 55 } ?? true))
         }.prefix(4)
         var i = ids.startIndex
         while i < ids.endIndex {
@@ -47,8 +47,6 @@ final class FavouritesModel: ObservableObject {
                         data[id] = a
                         failed.remove(id)
                         ComplicationReloader.fetched(city: p.city, stopId: id)
-                    case .failure(.backingOff):
-                        break
                     case .failure:
                         failed.insert(id)
                     }

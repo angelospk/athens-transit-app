@@ -53,20 +53,25 @@ object ArrivalsRepo {
     /** Cached arrivals (no network). Safe to call from the tile / complication. */
     fun cached(ctx: Context, city: City, id: String): StopSnapshot? {
         if (!Payload.ID_RE.matches(id)) return null
-        flow(city, id).value?.let { return it }
+        val state = mutableFlow(city, id)
+        state.value?.let { snap ->
+            val at = snap.fetchedAtS
+            if (at == null || nowS() - at in 0L..CACHE_MAX_AGE_S) return snap
+            if (!state.compareAndSet(snap, null)) return state.value
+        }
         return try {
             val f = cacheFile(ctx, city, id)
             if (!f.exists()) return null
             val o = JSONObject(f.readText())
             val at = o.getLong("at")
-            if (nowS() - at > CACHE_MAX_AGE_S) {
+            if (nowS() - at !in 0L..CACHE_MAX_AGE_S) {
                 f.delete()
                 return null
             }
             val data = Arrivals.decode(o.optString("body"), id, at)
             val snap = StopSnapshot(data, at, lastFailed = false, decodeFailed = data == null)
-            mutableFlow(city, id).compareAndSet(null, snap)
-            snap
+            state.compareAndSet(null, snap)
+            state.value
         } catch (_: Exception) {
             null
         }
@@ -81,7 +86,7 @@ object ArrivalsRepo {
         val k = key(city, id)
         val waiting = synchronized(lock) {
             val b = backoff[k]
-            b != null && nowS() < b.notBeforeS && !flight.inFlight(k)
+            b != null && b.notBeforeS - nowS() in 1L..BACKOFF_S.last() && !flight.inFlight(k)
         }
         if (waiting) return cached(ctx, city, id)
         // The fetch runs in the app scope: a cancelled caller never leaves the others waiting.
@@ -100,7 +105,7 @@ object ArrivalsRepo {
                 writeCache(ctx, city, id, body, at)
                 StopSnapshot(data, at, lastFailed = false, decodeFailed = false)
             } else {
-                StopSnapshot(null, at, lastFailed = false, decodeFailed = true)
+                null // Keep the last good timestamp and rows, just like a transport failure.
             }
         } catch (_: Exception) {
             null

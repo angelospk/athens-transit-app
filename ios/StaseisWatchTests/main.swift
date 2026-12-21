@@ -365,6 +365,11 @@ check(StopIndexParser.decodeCompact(Data(#"{"f":1,"s":[["A",37.9,23.7,"A1"]]}"#.
 // MARK: Complication timeline
 
 let cached = StopArrivals(city: .athens, stopId: "340098", name: "ΠΑΠΑΣΠΥΡΟΥ", arrivals: arr, fetchedAt: now)
+eq(FreshnessRule.freshness(fetchedAt: now + 1, lastRequestFailed: false, now: now), .none, "clock rollback")
+eq(ComplicationTimeline.slots(cached, lines: [], now: now - 1, nowWord: "now").map(\.line), [nil], "future cache → —")
+let huge = Data(#"{"arrivals":[{"line":"A","at":1e100},{"line":"B","eta_s":-1e100}]}"#.utf8)
+eq(ArrivalsDecoder.decode(huge, city: .athens, stopId: "1", now: now)?.arrivals.map(\.at),
+   [now, now + ArrivalsDecoder.maxEta], "clamp before converting to Int")
 let slots = ComplicationTimeline.slots(cached, lines: ["040", "137"], now: now, nowWord: "τώρα")
 eq(slots.first?.line, "040", "first slot → next bus")
 eq(slots.first?.minutes, "3′", "first slot minutes")

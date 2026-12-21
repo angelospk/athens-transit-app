@@ -26,7 +26,7 @@ struct HomeView: View {
             .navigationTitle(L.t("app.title"))
             .navigationDestination(for: Screen.self) { screen in
                 switch screen {
-                case .favourites: FavouritesView()
+                case .favourites: FavouritesView().id(model.city)
                 case .search: SearchView()
                 case .nearby: NearbyView()
                 case .city: CityView()

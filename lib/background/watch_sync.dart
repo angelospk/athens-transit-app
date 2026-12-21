@@ -5,6 +5,7 @@
 
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
 
 import '../core/city.dart';
@@ -57,14 +58,38 @@ String watchPayload(City city, List<FavStop> favs, TripIndex idx) {
 }
 
 String? _sent;
+int _generation = 0;
+Future<void> _delivery = Future.value();
 
-/// Sends the favourites of [store]'s city when they changed since the last send. Quiet on a phone without
-/// a watch side (no Google Play services, no paired watch, a platform without the channel).
+@visibleForTesting
+Future<void> resetWatchSync() async {
+  ++_generation;
+  await _delivery;
+  _sent = null;
+}
+
+/// Resolve the latest city only. Serialize native writes so an in-flight A → B → A
+/// cannot be mistaken for an unchanged A. Failed writes retry on resume or edit.
 Future<void> syncWatch(AppStore store, Future<TripIndex> Function() trips) async {
+  final generation = ++_generation;
+  final city = store.city;
   try {
-    final json = watchPayload(store.city, store.favs, await trips());
-    if (json == _sent) return;
-    await watchChannel.invokeMethod<void>('sync', json);
-    _sent = json;
-  } catch (_) {/* the watch gets it next time */}
+    // Removing the final favourite must work even without a cached stop index.
+    final idx = store.favs.isEmpty ? const TripIndex(v: '', s: [], l: {}) : await trips();
+    if (generation != _generation || city != store.city) return;
+    final json = watchPayload(city, store.favs, idx);
+    _delivery = _delivery.then((_) async {
+      if (generation != _generation || json == _sent) return;
+      _sent = null;
+      try {
+        await watchChannel.invokeMethod<void>('sync', json).timeout(const Duration(seconds: 15));
+        _sent = json;
+      } catch (_) {
+        // Missing channel, unavailable companion service or interrupted transfer.
+      }
+    });
+    await _delivery;
+  } catch (_) {
+    // No index yet. Keep the existing favourites until the next sync.
+  }
 }

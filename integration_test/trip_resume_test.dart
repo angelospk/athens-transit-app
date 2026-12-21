@@ -18,7 +18,7 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets(
-    'resuming a followed trip shows the arrival saved by the service',
+    'offline resume restores the service arrival after foreground state is lost',
     (tester) async {
       final net = athens()
         ..on(r'trips\.json$', (_) => json({'v': 'e2e', 's': [], 'l': {}}))
@@ -52,13 +52,37 @@ void main() {
           arrivedAt: nowS(),
         );
         expect(await commitTripTick(saved, result), isTrue);
+        // A foreground resume first applies the newer service revision in place.
         await TripBg.resumed();
         await tester.pump();
-
         expect(activeTrip.value, same(trip));
         expect(arrived, findsOneWidget);
+
+        // Lose the foreground state while keeping the saved service trip.
+        net.offline = (_) => true;
+        TripBg.detach();
+        stopTripFocus();
+        await waitGone(tester, card);
+        final restarted = RecordingTripOps();
+        TripBg.attach(restarted, city: () => 'athens');
+        await TripBg.resumed();
+        await waitFor(tester, arrived);
+        await TripBg.pending;
+
+        final restored = activeTrip.value!;
+        expect(restored, isNot(same(trip)));
+        expect(restored.restored, isTrue);
+        expect(
+          (restored.id, restored.run.phase),
+          (saved.id, TripPhase.arrived),
+        );
+        expect(restored.revision, greaterThan(saved.revision));
+        expect(restarted.calls, ['ensure']);
+        expect(await commitTripTick(saved, result), isFalse);
+
         stopTripFocus();
         await TripBg.pending;
+        expect(await readSavedTrip(), isNull);
       });
     },
   );

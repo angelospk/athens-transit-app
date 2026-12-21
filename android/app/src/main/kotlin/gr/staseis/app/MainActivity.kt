@@ -69,9 +69,9 @@ class MainActivity : FlutterActivity() {
                     .asPutDataRequest().setUrgent()
                 Wearable.getDataClient(this).putDataItem(req)
                     .addOnSuccessListener { result.success(null) }
-                    .addOnFailureListener { result.success(null) } // no watch or no Play services: nothing to do
+                    .addOnFailureListener { result.error("unavailable", "Wear Data Layer", null) }
             } catch (e: Exception) {
-                result.success(null)
+                result.error("unavailable", "Wear Data Layer", null)
             }
         }
     }

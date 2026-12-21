@@ -25,7 +25,7 @@ object LineRepo {
         if (!Payload.LINE_RE.matches(line)) return null
         val k = "${city.key}/$line"
         val now = ArrivalsRepo.nowS()
-        synchronized(memory) { memory[k] }?.takeIf { now - it.atS < MIN_INTERVAL_S }?.let { return it.live }
+        synchronized(memory) { memory[k] }?.takeIf { now - it.atS in 0L until MIN_INTERVAL_S }?.let { return it.live }
         val live = withContext(Dispatchers.IO) {
             try {
                 val body = Http.getString("${city.api}/v1/lines/${URLEncoder.encode(line, "UTF-8")}", LineLiveFormat.MAX_BODY)

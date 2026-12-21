@@ -8,6 +8,12 @@ class StopViewTest {
     private val now = 1_795_540_000L
     private val data = StopData("1", "S", (0 until 10).map { Arrival("L$it", "", now + 60L * it, null) })
 
+    @Test fun clockRollbackInvalidatesRowsAndSchedulesRefresh() {
+        assertEquals(StopView.NoData, StopView.of(data, now + 1, true, false, now))
+        assertTrue(NextBusTimeline.build(data.arrivals, emptyList(), now + 1, now, "now").single().isEmpty)
+        assertTrue(RefreshPolicy.shouldKick(now + 1, now + 1, now))
+    }
+
     @Test fun states() {
         assertEquals(StopView.Loading, StopView.of(null, null, false, false, now))
         assertEquals(StopView.NoData, StopView.of(null, null, true, false, now))

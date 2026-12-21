@@ -31,6 +31,7 @@ object FavStore {
     }
 
     /** Validates [json]; on failure keeps the previous favourites and returns false. */
+    @Synchronized
     fun accept(ctx: Context, json: String?): Boolean {
         val p = Payload.parse(json) ?: return false
         // Stops added on the watch that the phone now sends: the phone's entries take over.
@@ -42,10 +43,8 @@ object FavStore {
             return false
         }
         prefs.edit { putString(KEY, canonical) }
-        synchronized(this) {
-            state.value = p
-            loaded = true
-        }
+        state.value = p
+        loaded = true
         return true
     }
 }

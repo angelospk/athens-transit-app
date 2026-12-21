@@ -37,7 +37,7 @@ struct NextBusProvider: TimelineProvider {
             let m = store.mergedFavs()
             if let first = m.entries.first?.fav {
                 let cached = store.arrivals(city: m.city, stopId: first.id)
-                if cached.map({ now - $0.fetchedAt > Self.fetchAfter }) ?? true {
+                if cached.map({ $0.fetchedAt > now || $0.fetchedAt < now - Self.fetchAfter }) ?? true {
                     _ = await StopClient.shared.fetch(city: m.city, stopId: first.id, store: store)
                 }
             }

@@ -14,7 +14,7 @@ sealed interface StopView {
             if (decodeFailed) return NoData
             if (data == null || fetchedAtS == null) return if (lastFailed) NoData else Loading
             val age = nowS - fetchedAtS
-            if (age > Format.STALE_AFTER_S) return if (lastFailed) NoData else Loading
+            if (age < 0 || age > Format.STALE_AFTER_S) return if (lastFailed) NoData else Loading
             return Rows(Format.upcoming(data.arrivals, nowS).take(MAX_ROWS), fetchedAtS, lastFailed)
         }
     }
@@ -42,7 +42,7 @@ object NextBusTimeline {
      * After the last known arrival, or once the data is older than 20 min, a final open "—" entry.
      */
     fun build(arrivals: List<Arrival>, lines: List<String>, fetchedAtS: Long?, nowS: Long, nowWord: String): List<NextBusEntry> {
-        if (fetchedAtS == null) return listOf(NextBusEntry(nowS, null, null, null))
+        if (fetchedAtS == null || fetchedAtS > nowS) return listOf(NextBusEntry(nowS, null, null, null))
         val pick = arrivals.filter { lines.isEmpty() || it.line in lines }.sortedBy { it.atS }
         val staleAt = fetchedAtS + Format.STALE_AFTER_S
         val out = ArrayList<NextBusEntry>()
