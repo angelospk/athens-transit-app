@@ -19,8 +19,9 @@ plugins {
 // codes (pubspec build numbers, < 2_000_000) in the same Play listing. Bump wearBuild per release, or
 // pass -P wearBuild=N.
 val wearBuild = (project.findProperty("wearBuild") as String?)?.toIntOrNull() ?: 10
-
-// Release signing key, kept outside the repo: the same properties used by the phone app.
+val wearVersionName = (project.findProperty("wearVersionName") as String?) ?: "1.1.0"
+// Release signing is supplied by CI or by the same private local file as the phone app.
+// Without it, release builds stay unsigned and are suitable only for local development.
 val keyProps = Properties().apply {
     val path = System.getenv("ATHENS_TRANSIT_KEY_PROPERTIES")
         ?: "${System.getProperty("user.home")}/.config/athens-transit-app/key.properties"
@@ -38,7 +39,7 @@ android {
         targetSdk = 36
         versionCode = 2_000_000 + wearBuild
         // Tracks the phone app's version (pubspec.yaml `version:` without the build number); bump together.
-        versionName = "1.1.0"
+        versionName = wearVersionName
     }
 
     compileOptions {
@@ -51,8 +52,8 @@ android {
         buildConfig = true
     }
 
-    signingConfigs {
-        if (keyProps.containsKey("storeFile")) {
+    if (keyProps.containsKey("storeFile")) {
+        signingConfigs {
             create("release") {
                 storeFile = file(keyProps.getProperty("storeFile"))
                 storePassword = keyProps.getProperty("storePassword")
@@ -64,10 +65,10 @@ android {
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = false
-            // No signing config in the repo: the release is signed outside it (upload key on the build
-            // machine / Play App Signing), with the same key as the phone so the Data Layer pairs them.
+            // The release is signed outside the repo (upload key on the build machine / CI), with the
+            // same key as the phone so the Data Layer pairs them. Without keyProps this remains unsigned.
             // -P staging=true: same switch as the phone, so the dev watch app pairs with the dev phone app.
             if (project.findProperty("staging") == "true") {
                 applicationIdSuffix = ".dev"
