@@ -17,3 +17,9 @@ The Google Play phone frames are `../screenshots/play/{el,en}/01.png` through `0
 The original 1080×2400 PNGs in `{el,en}/android/` came from the running 1.1.0 (10) debug APK on Droidbox, using a Pixel 7 Android 15 emulator and the Athens feed. The app locale changes while official stop names remain Greek. Render `play.html?lang=en&s=1` like the iPhone slides, using 1–5 at 1080×1920. The earlier December campaign renderer is historical.
 
 The Wear OS files in `../watch/wear-{el,en}/` are unchanged. The Watch images in the Apple upload are specific to watchOS.
+
+## Header and search artwork
+
+On 21 December 2026 both localized product page headers (3840×1646) and search results images (1920×1280) were replaced in the 1.1.0 App Store Connect draft. All four placements returned ACTIVE. The Staseis logo and name are centered within the safe areas. Run `bash render-creative.sh` to regenerate the PNGs from the native iPhone captures and the blue app icon.
+
+The Google Play publishing API returned the blue Staseis icon and a localized feature graphic with that logo for both el-GR and en-US. No Play edit was committed.

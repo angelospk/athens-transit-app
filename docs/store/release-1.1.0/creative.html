@@ -1,0 +1,28 @@
+<!doctype html><meta charset="utf-8">
+<style>
+@font-face{font-family:Commissioner;src:url(../launch-2026-12/Commissioner-ExtraBold.ttf);font-weight:800}
+body{height:100vh;margin:0;background:radial-gradient(ellipse at 50% 35%,#183875,#0d1a3a 75%);color:white;overflow:hidden}
+main{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:3vw}
+.logo{width:10vw;border-radius:2.25vw;box-shadow:0 1vw 3vw #06132f80}
+h1{font:800 6vw/1.12 Commissioner;letter-spacing:-.03em;margin:0}
+p{font:400 1.77vw/1.4 -apple-system,sans-serif;color:#d9e7ff;margin:0.6vw 0 0}
+.phone{position:absolute;top:50%;width:15vw;border:.56vw solid #090b11;outline:.13vw solid #aba69c;border-radius:2.32vw;box-shadow:0 2vw 5vw #03091e90}
+.left{left:7%;transform:translateY(-46%) rotate(-7deg)}
+.right{right:7%;transform:translateY(-54%) rotate(7deg)}
+@media(max-aspect-ratio:2/1){
+.logo{width:13vw;border-radius:3vw}
+h1{font-size:7.6vw}p{font-size:2.25vw}
+.phone{width:24vw;border-width:.9vw;border-radius:3.75vw}
+.left{left:-8%}.right{right:-8%}
+}
+</style>
+<main><img class="logo" src="../graphics/icon-src.png"><div><h1></h1><p></p></div></main>
+<img class="phone left"><img class="phone right">
+<script>
+const l=new URLSearchParams(location.search).get('lang'),el=l==='el'
+document.documentElement.lang=l
+document.querySelector('h1').textContent=el?'Στάσεις':'Staseis'
+document.querySelector('p').textContent=el?'Αφίξεις και διαδρομές':'Arrivals and directions'
+document.querySelector('.left').src='../screenshots/ios/'+l+'/01.png'
+document.querySelector('.right').src='../screenshots/ios/'+l+(el?'/02.png':'/04.png')
+</script>

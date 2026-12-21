@@ -202,6 +202,26 @@
       "path": "graphics/feature-graphic-1024x500.png",
       "bytes": 147520,
       "sha256": "1b85ee53f8752bbfa13eea66cf93af25820e239a4009fdc99d5ee7ca12c98fc0"
+    },
+    {
+      "path": "release-1.1.0/el/header-el.png",
+      "bytes": 2898820,
+      "sha256": "f3e5c509f398191bdd85a028e7361c95136d4fc0b5786e19d5968b2e32117b6f"
+    },
+    {
+      "path": "release-1.1.0/el/search-el.png",
+      "bytes": 1357604,
+      "sha256": "82add21b5051ba73852999e515bdf053285fa2a892888b3fa38b6f20e9467865"
+    },
+    {
+      "path": "release-1.1.0/en/header-en.png",
+      "bytes": 2691871,
+      "sha256": "39e89d9519f1211549c53772a15b6c0ab65667a66c28d843760b87a399e8c499"
+    },
+    {
+      "path": "release-1.1.0/en/search-en.png",
+      "bytes": 1280790,
+      "sha256": "d77c39b12355443523a3bcdf94929c643c735d933e869a6ad629a67cf9a67f1d"
     }
   ]
 }
