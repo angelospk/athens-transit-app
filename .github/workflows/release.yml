@@ -70,10 +70,11 @@ jobs:
           test -n "$version_name" && test -n "$build_number"
           (cd android && ./gradlew :wear:bundleRelease :wear:assembleRelease \
             -PwearBuild="$build_number" -PwearVersionName="$version_name" --no-daemon)
-          cp android/wear/build/outputs/bundle/release/wear-release.aab \
-            "out/staseis-wear-${GITHUB_REF_NAME}.aab"
-          cp android/wear/build/outputs/apk/release/wear-release.apk \
-            "out/staseis-wear-${GITHUB_REF_NAME}.apk"
+          wear_aab="$(find android/wear/build/outputs/bundle/release -maxdepth 1 -type f -name '*.aab' -print -quit)"
+          wear_apk="$(find android/wear/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' -print -quit)"
+          test -n "$wear_aab" && test -n "$wear_apk"
+          cp "$wear_aab" "out/staseis-wear-${GITHUB_REF_NAME}.aab"
+          cp "$wear_apk" "out/staseis-wear-${GITHUB_REF_NAME}.apk"
 
       - name: Check signatures
         run: |
