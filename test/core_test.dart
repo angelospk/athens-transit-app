@@ -103,23 +103,26 @@ void main() {
       expect(stopsLeft(variant.stops, 1, vehicleAt(500, next: null), 1010), isNull);
     });
 
-    test('ETA walks path_speeds in 200 m steps, then a 4.2 m/s fallback', () {
+    test('ETA walks path_speeds in 200 m steps, then the mean of the known steps (driveSeconds)', () {
       // 1000 m to s2 (at 2000 m) at 5 m/s = 200 s.
       final v = vehicleAt(1000, next: 's2', at: 1000, speeds: List.filled(8, 5.0));
       expect(etaSeconds(st, v, 2, 1000)!, closeTo(200, 5));
       // Elapsed time since the fix counts: 30 s later, 170 s left.
       expect(etaSeconds(st, v, 2, 1030)!, closeTo(170, 5));
-      // 2000 m to s3: 1600 m at 5 m/s (320 s) + 400 m at 4.2 m/s (~95 s).
-      expect(etaSeconds(st, v, 3, 1000)!, closeTo(415, 8));
+      // 2000 m to s3: all 10 steps (including the 2 beyond path_speeds) at the mean 5 m/s = 400 s.
+      expect(etaSeconds(st, v, 3, 1000)!, closeTo(400, 5));
+      // Known mean is the base for null steps; the vehicle's own speed does not override it.
+      final mixed = vehicleAt(1000, next: 's2', at: 1000, speeds: [4.0, null, null, 6.0], speed: 10);
+      expect(etaSeconds(st, mixed, 2, 1000)!, closeTo(50 + 40 + 40 + 200 / 6 + 40, 1));
     });
 
-    test('ETA: null step uses the vehicle speed, no speeds at all uses fallback', () {
+    test('ETA: null steps use the vehicle speed, no speeds at all uses the 3.5 m/s fallback', () {
       final v = vehicleAt(1000, next: 's2', at: 1000, speeds: [null, null, null, null, null], speed: 10);
       expect(etaSeconds(st, v, 2, 1000)!, closeTo(100, 5));
       final w = vehicleAt(1000, next: 's2', at: 1000, speeds: null, speed: null);
-      expect(etaSeconds(st, w, 2, 1000)!, closeTo(1000 / 4.2, 6));
+      expect(etaSeconds(st, w, 2, 1000)!, closeTo(1000 / 3.5, 6));
       final standing = vehicleAt(1000, next: 's2', at: 1000, speeds: null, speed: 0);
-      expect(etaSeconds(st, standing, 2, 1000)!, closeTo(1000 / 4.2, 6), reason: 'speed 0 is not a usable speed');
+      expect(etaSeconds(st, standing, 2, 1000)!, closeTo(1000 / 3.5, 6), reason: 'speed 0 is not a usable speed');
     });
 
     test('ETA never negative, null when passed or unknown variant', () {
@@ -130,11 +133,26 @@ void main() {
       expect(etaSeconds(st, other, 2, 1000), isNull);
     });
 
-    test('ETA: a zero or negative step speed falls back to the vehicle speed', () {
-      final v = vehicleAt(1000, next: 's2', at: 1000, speeds: List.filled(8, 0.0), speed: 10);
-      expect(etaSeconds(st, v, 2, 1000)!, closeTo(100, 5));
-      final w = vehicleAt(1000, next: 's2', at: 1000, speeds: List.filled(8, -1.0), speed: null);
-      expect(etaSeconds(st, w, 2, 1000)!, closeTo(1000 / 4.2, 6));
+    test('ETA: step speeds are clamped to 1..15 m/s, as sane() in driveSeconds', () {
+      final slow = vehicleAt(1000, next: 's2', at: 1000, speeds: List.filled(8, 0.0), speed: 10);
+      expect(etaSeconds(st, slow, 2, 1000)!, closeTo(1000, 5), reason: '0 clamps to 1 m/s');
+      final negative = vehicleAt(1000, next: 's2', at: 1000, speeds: List.filled(8, -1.0), speed: null);
+      expect(etaSeconds(st, negative, 2, 1000)!, closeTo(1000, 5), reason: '-1 clamps to 1 m/s');
+      final fast = vehicleAt(1000, next: 's2', at: 1000, speeds: List.filled(8, 30.0), speed: null);
+      expect(etaSeconds(st, fast, 2, 1000)!, closeTo(1000 / 15, 5), reason: '30 clamps to 15 m/s');
+      final baseClamped = vehicleAt(1000, next: 's2', at: 1000, speeds: [30.0, null, null, null, null], speed: null);
+      expect(etaSeconds(st, baseClamped, 2, 1000)!, closeTo(200 / 15 + 800 / 15, 5), reason: 'base mean is sane(30) = 15');
+    });
+
+    test('Arrival.atStop: next stop (stopsLeft 1) and distance_m <= 50 m', () {
+      Arrival a({required int? left, required int? dist}) =>
+          Arrival(line: '040', variant: 'v', headsign: 'H', vehicleId: 'V', etaS: 60, stopsLeft: left, delayS: null, positionAt: 0, distanceM: dist);
+      expect(a(left: 1, dist: 50).atStop, isTrue);
+      expect(a(left: 1, dist: 0).atStop, isTrue);
+      expect(a(left: 1, dist: 51).atStop, isFalse);
+      expect(a(left: 1, dist: null).atStop, isFalse);
+      expect(a(left: 2, dist: 10).atStop, isFalse);
+      expect(a(left: null, dist: 10).atStop, isFalse);
     });
 
     test('ETA: an old fix whose estimate ran out more than 120 s ago is dropped', () {
@@ -420,9 +438,24 @@ void main() {
     });
 
     test('watcher: a late bus more than an hour from the stop (e.g. waiting at the start) gives no delay alert yet', () {
-      final st = {'T1': straightLine()};
-      // 2000 m to the stop at 0.51 m/s: about 65′.
-      final live = {'T1': LineLive(line: 'T1', updatedAt: 1000, nextUpdateAt: 1030, vehicles: [vehicleAt(0, next: 's1', speeds: List.filled(10, 0.51), speed: 0.51, delay: 900, id: 'A')])};
+      // 4000 m to s2 at the slowest sane speed (1 m/s, 0.5 clamps up): over an hour.
+      final st = {
+        'T1': LineStatic.fromJson({
+          'id': 'T1',
+          'variants': {
+            'v1': {
+              'headsign': 'ΒΟΡΡΑΣ',
+              'direction': 0,
+              'shape': [for (final m in [0.0, 4000.0]) [north(m).$1, north(m).$2]],
+              'stops': ['s0', 's1', 's2'],
+            }
+          },
+          'stops': {
+            for (final (id, m) in [('s0', 0.0), ('s1', 1000.0), ('s2', 4000.0)]) id: {'name': 'STOP $id', 'lat': north(m).$1, 'lon': north(m).$2},
+          },
+        })
+      };
+      final live = {'T1': LineLive(line: 'T1', updatedAt: 1000, nextUpdateAt: 1030, vehicles: [vehicleAt(0, next: 's1', speeds: List.filled(20, 0.5), speed: 0.5, delay: 900, id: 'A')])};
       expect(RuleWatcher().check([rule().copyWith(lateMin: 5)], st, live, 1000), isEmpty);
     });
 

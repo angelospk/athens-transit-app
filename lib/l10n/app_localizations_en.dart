@@ -43,6 +43,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commonNow => 'now';
 
   @override
+  String get commonAtStop => 'at the stop';
+
+  @override
   String get commonOnTime => 'on time';
 
   @override

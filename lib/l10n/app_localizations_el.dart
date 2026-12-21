@@ -43,6 +43,9 @@ class AppLocalizationsEl extends AppLocalizations {
   String get commonNow => 'τώρα';
 
   @override
+  String get commonAtStop => 'στη στάση';
+
+  @override
   String get commonOnTime => 'στην ώρα του';
 
   @override

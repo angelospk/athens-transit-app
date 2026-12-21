@@ -164,6 +164,12 @@ abstract class AppLocalizations {
   /// **'τώρα'**
   String get commonNow;
 
+  /// No description provided for @commonAtStop.
+  ///
+  /// In el, this message translates to:
+  /// **'στη στάση'**
+  String get commonAtStop;
+
   /// No description provided for @commonOnTime.
   ///
   /// In el, this message translates to:

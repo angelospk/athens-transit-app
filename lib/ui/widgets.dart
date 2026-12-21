@@ -159,16 +159,18 @@ class BoardPlate extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tones;
-    final now = text.endsWith(l10n.commonNow);
+    final l = context.l10n;
+    final now = text.endsWith(l.commonNow);
+    final short = now || text == l.commonAtStop;
     final style = TextStyle(
       color: t.amber,
-      fontSize: now ? (size > 24 ? 19 : 17) : size,
+      fontSize: short ? (size > 24 ? 19 : 17) : size,
       fontWeight: FontWeight.w800,
       height: 1.05,
-      letterSpacing: now ? 0 : -0.4,
+      letterSpacing: short ? 0 : -0.4,
       fontFeatures: Ds.tabular,
     );
-    final prime = !now && text.endsWith('′');
+    final prime = !short && text.endsWith('′');
     return Semantics(
       label: context.l10n.widgetsLive(text),
       excludeSemantics: true,
@@ -310,8 +312,9 @@ class ArrivalRow extends StatelessWidget {
     final left = first.stopsLeft;
     // One fact under the headsign: an estimate, or a delay, or how far the bus is.
     final live = !estimate && !timetable;
+    final atStop = live && first.atStop;
     final late = live && (first.delayS ?? 0) >= 60;
-    final far = live && !late && left != null;
+    final far = live && !atStop && !late && left != null;
     final l = context.l10n;
     final fact = timetable
         ? l.widgetsFromTimetable
@@ -347,7 +350,7 @@ class ArrivalRow extends StatelessWidget {
             ]),
           ),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            EtaText('$tilde${mins(first.etaS)}', live: live, big: big),
+            EtaText(atStop ? l.commonAtStop : '$tilde${mins(first.etaS)}', live: live, big: big),
             // The next buses of the same line and way, muted under the first: also on the stop card, so a busy
             // stop shows them on this one row.
             if (then.isNotEmpty)

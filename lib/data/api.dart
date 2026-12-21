@@ -205,15 +205,18 @@ class ServerArrival {
     this.delayS,
     this.positionAt = 0,
     this.stopsAway,
+    this.distanceM,
   });
   final String line, variant, headsign, vehicle, source;
   final int etaS, at, positionAt;
-  final int? delayS, stopsAway;
+  final int? delayS, stopsAway, distanceM;
 
-  /// The app's arrival at server time [nowS] (seconds until [at], never past 0), or null for a timetable run.
+  /// The app's arrival at server time [nowS] (seconds until [at], never past 0), or null for a timetable run
+  /// or an arrival more than 60 s past its time (matching the web's GONE_MS).
   Arrival? toArrival(int nowS) {
     if (source == 'schedule') return null;
     final left = at - nowS;
+    if (left < -60) return null;
     return Arrival(
       line: line,
       variant: variant,
@@ -223,6 +226,7 @@ class ServerArrival {
       stopsLeft: stopsAway,
       delayS: delayS,
       positionAt: positionAt,
+      distanceM: distanceM,
     );
   }
 }
@@ -261,6 +265,7 @@ ServerStopBoard? parseServerStopBoard(Object? body) {
       delayS: integer(row['delay_s']),
       positionAt: integer(row['position_at']) ?? 0,
       stopsAway: integer(row['stops_away']),
+      distanceM: integer(row['distance_m']),
       source: row['source'] == 'schedule' ? 'schedule' : 'live',
     ));
   }
@@ -437,6 +442,13 @@ class Api {
     try {
       raw = await _get('${statsBaseOf(city)}/latest.json');
       await _cache.write(_key('stats'), raw);
+    } on ApiError catch (e) {
+      if (e.status == 404) {
+        await _cache.remove(_key('stats')).catchError((_) {});
+        rethrow;
+      }
+      raw = await _cache.read(_key('stats'));
+      if (raw == null) rethrow;
     } catch (_) {
       raw = await _cache.read(_key('stats'));
       if (raw == null) rethrow;
@@ -553,7 +565,7 @@ class Api {
     if (flight != null) return flight;
     final f = () async {
       try {
-        final b = parseServerStopBoard(await _get('${city.api}/v1/stops/${Uri.encodeComponent(stopId)}'));
+        final b = parseServerStopBoard(await _get('${city.api}/v1/stops/${Uri.encodeComponent(stopId)}', timeout: const Duration(seconds: 10)));
         if (b != null) _stopBoards[stopId] = (board: b, until: b.pending ? 0 : _monoMs() + 15000);
         return b;
       } on ApiError catch (e) {
@@ -937,7 +949,7 @@ class Api {
   Future<List<RailDeparture>> railDepartures(String stationId, {int limit = 12}) async =>
       parseRailDepartures(await _get('$railUrl/stations/${Uri.encodeComponent(stationId)}/departures?limit=$limit'));
 
-  // Successful timetables are shared for ten minutes. Failures get a shorter
+  // Successful timetables are shared for 60 s. Failures get a shorter
   // backoff and one early retry after a recovery, even when disk supplied a copy.
   final _schedules = <String, _ScheduleEntry>{};
   Future<Map<String, dynamic>?> cachedSchedule(String line) {
@@ -967,7 +979,7 @@ class Api {
         throw const FormatException('Unexpected timetable');
       }
       entry.value = j;
-      entry.retryAt = now + 600000;
+      entry.retryAt = now + 60000;
       entry.retryAfterRecovery = null;
       if (identical(_schedules[line], entry)) {
         await writeSaved(key, j).catchError((_) {});

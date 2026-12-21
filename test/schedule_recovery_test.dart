@@ -112,6 +112,30 @@ void main() {
     },
   );
 
+  test('a successful schedule is kept for 60 s, then refreshed', () async {
+    var now = DateTime.utc(2026, 12, 18, 8);
+    var hits = 0;
+    final api = Api(
+      cache: MemoryCache(),
+      clockMs: () => now.millisecondsSinceEpoch,
+      client: MockClient((r) async {
+        if (!r.url.path.endsWith('/schedule')) return _json({});
+        hits++;
+        return _json(_schedule(hits == 1 ? '10:20' : '10:25'));
+      }),
+    );
+    final first = await api.cachedSchedule('040');
+    expect(hits, 1);
+    now = now.add(const Duration(seconds: 59));
+    expect(await api.cachedSchedule('040'), same(first));
+    expect(hits, 1, reason: 'still inside the 60 s TTL');
+    now = now.add(const Duration(seconds: 1));
+    final second = await api.cachedSchedule('040');
+    expect(hits, 2, reason: 'refreshed at 60 s');
+    expect(second, isNot(same(first)));
+    expect(second, _schedule('10:25'));
+  });
+
   test('a stop preserves today through 503, drops explicit expiry and turns at Athens midnight', () async {
     var now = DateTime.utc(2026, 12, 18, 21, 28);
     Map<String, dynamic> schedule = _schedule('23:55');

@@ -3,6 +3,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:athens_transit/core/city.dart';
 import 'package:athens_transit/core/live_quality.dart';
 import 'package:athens_transit/data/api.dart';
 import 'package:athens_transit/data/cache.dart';
@@ -48,6 +49,22 @@ void main() {
     final h = hub.qualityOf('040')!;
     expect([h.failed, h.value.levelOf('44548')], [false, QualityLevel.worse]);
     expect(hub.qualityOf('041'), isNull);
+  });
+
+  test('live quality is not asked outside Athens and Thessaloniki', () async {
+    final asked = <Uri>[];
+    final api = Api(
+      city: City.patras,
+      client: MockClient((r) async {
+        asked.add(r.url);
+        return json(body('worse'));
+      }),
+      cache: DiskCache(dir: Directory.systemTemp.createTempSync()),
+    );
+    final patras = LiveHub(api, clockMs: () => now);
+    await patras.loadQuality(['101']);
+    expect(asked, isEmpty);
+    expect(patras.qualityOf('101'), isNull);
   });
 
   test('a line is asked at most every 10 s, whoever asks', () async {

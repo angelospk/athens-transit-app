@@ -4,9 +4,14 @@ import 'motion.dart';
 import 'nearby.dart' show fold;
 
 const maxFixAgeS = 120; // an older position says nothing about where the bus is now
-const _fallbackSpeed = 4.2; // m/s
+const _fallbackSpeed = 3.5; // m/s, as driveSeconds (athens-transit-map/src/lib/eta.ts)
+const _minSpeed = 1.0; // m/s: slower than this is a standstill, not a speed
+const _maxSpeed = 15.0; // m/s
 const _stepM = 200.0;
 const _passedM = 30.0;
+const _hereM = 50.0;
+
+double _sane(double s) => s.clamp(_minSpeed, _maxSpeed).toDouble();
 
 /// Stops left to the boarding stop stops[i], itself included (1 = the bus's next stop is yours), or
 /// null: passed, unknown next stop, or an old fix. A next stop the variant passes twice (loops) says
@@ -86,13 +91,19 @@ int? etaSecondsForMetres(double? m, Vehicle v, int nowS) {
   var d = m < 0 ? 0.0 : m;
 
   final steps = v.pathSpeeds;
-  final own = (v.speed ?? 0) > 0.5 ? v.speed! : _fallbackSpeed;
+  final known = [for (final s in steps ?? const <double?>[]) if (s != null && s.isFinite) s];
+  final speed = v.speed;
+  final base = known.isNotEmpty
+      ? _sane(known.reduce((a, b) => a + b) / known.length)
+      : speed != null && speed.isFinite && speed > 0
+          ? _sane(speed)
+          : _fallbackSpeed;
   var t = 0.0;
   var i = 0;
   while (d > 0) {
     final seg = d < _stepM ? d : _stepM;
     final step = steps != null && i < steps.length ? steps[i] : null;
-    final sp = steps == null || i >= steps.length ? _fallbackSpeed : (step != null && step > 0.5 ? step : own);
+    final sp = step != null && step.isFinite ? _sane(step) : base;
     t += seg / sp;
     d -= seg;
     i++;
@@ -116,6 +127,8 @@ class Arrival {
   final bool estimate;
   final String? back; // on a loop, the place the bus heads back to once past the turn
   final int? stopIndex; // the index in the variant's stops this arrival is for (a loop lists its first stop twice)
+  final int? distanceM; // server stop board: metres to the stop, for the «στη στάση» state
+  bool get atStop => stopsLeft == 1 && distanceM != null && distanceM! <= _hereM;
   const Arrival({
     required this.line,
     required this.variant,
@@ -128,6 +141,7 @@ class Arrival {
     this.estimate = false,
     this.back,
     this.stopIndex,
+    this.distanceM,
   });
 }
 
