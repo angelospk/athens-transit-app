@@ -68,6 +68,7 @@
 | iPhone 6.9" screenshots, Ελληνικά (4: 01-04.png) | 1320×2868 | https://github.com/angelospk/athens-transit-app/tree/main/docs/store/screenshots/ios/el |
 | iPhone 6.9" screenshots, English (4) | 1320×2868 | https://github.com/angelospk/athens-transit-app/tree/main/docs/store/screenshots/ios/en |
 | Play εικονίδιο | 512×512 | https://raw.githubusercontent.com/angelospk/athens-transit-app/main/docs/store/graphics/icon-512.png |
+| Watch screenshots (watchOS 46/49 mm and Wear OS, EL + EN) | 4 per device and language | https://github.com/angelospk/athens-transit-app/tree/main/docs/store/watch |
 | Play feature graphic | 1024×500 | https://raw.githubusercontent.com/angelospk/athens-transit-app/main/docs/store/graphics/feature-graphic-1024x500.png |
 | App Store εικονίδιο | 1024×1024 | https://raw.githubusercontent.com/angelospk/athens-transit-app/main/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024%401x.png |
 | Πηγή screenshots (`render.sh`, `slides.html`) | | https://github.com/angelospk/athens-transit-app/tree/main/docs/store/screenshots/src |
