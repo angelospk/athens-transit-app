@@ -55,43 +55,43 @@
     },
     {
       "path": "screenshots/ios/el/01.png",
-      "bytes": 783458,
-      "sha256": "d3341611f9220943e0097afd62e972ccc3ae5d075a96f62bfbec82c11022acd8"
+      "bytes": 721352,
+      "sha256": "5a17fdf0c4f1b249d4883b993a425cf9a0bd717bba007b16c74a2a16717f2175"
     },
     {
       "path": "screenshots/ios/el/02.png",
-      "bytes": 519510,
-      "sha256": "b0106baa2b85140cc08a80d733df3d045569ab68ad9018201c43e760cd70b1d9"
+      "bytes": 723317,
+      "sha256": "9cb7fb2ca706b6077bb100277611f65d7fc655c267744558ab17612903afb2fd"
     },
     {
       "path": "screenshots/ios/el/03.png",
-      "bytes": 329281,
-      "sha256": "949621f88d96fde4e9417d627cec6f3ae09106ab2cb0c03a2730d42066340cf9"
+      "bytes": 578885,
+      "sha256": "1d3ad4a899df812d10870d14fbeb960821eec97d0f20f57dd94c8bae68f37d91"
     },
     {
       "path": "screenshots/ios/el/04.png",
-      "bytes": 618992,
-      "sha256": "e59c696e24864a7c9899a510c2fcb1d948388f04596f1995bce4ff508cff6241"
+      "bytes": 301909,
+      "sha256": "aed478fc2a662b3a53359502708693774b8c107ee2ce9a40d4d348e41a314cc4"
     },
     {
       "path": "screenshots/ios/en/01.png",
-      "bytes": 768605,
-      "sha256": "2dcd9baa17dac9436f63e14467c76d4d6abd4c156d268d8edbeb8b41d44dc60e"
+      "bytes": 708898,
+      "sha256": "80cf62ee2904592ddc79b55868b7a2b9c72b724918657bf1b0c903fc237e5595"
     },
     {
       "path": "screenshots/ios/en/02.png",
-      "bytes": 501771,
-      "sha256": "e55efc343662e397f6e4fde0473d1deec11eca6d90822a067aeda196accb66ac"
+      "bytes": 713679,
+      "sha256": "9b5b348ac8ff094ae9e57d96461b676428afa468543c2fad2190855c2e741f70"
     },
     {
       "path": "screenshots/ios/en/03.png",
-      "bytes": 303969,
-      "sha256": "571e6e720724e595b54fbf73f65d4fb6ca770096a3e710a1de787a21d183f3f0"
+      "bytes": 573924,
+      "sha256": "7f1ed1fea8f113947cdfc041a09a107a6d4a26bf75340a81b9bc91ca7409c3e6"
     },
     {
       "path": "screenshots/ios/en/04.png",
-      "bytes": 601754,
-      "sha256": "cfa9aba3f709e65a851dbbfa125eaa225e1314c86419d77d9a2102feded19fd3"
+      "bytes": 270926,
+      "sha256": "08376546d618d61045f17b5295ac516844866f9a7ea33b2d2f7bfef381d224f2"
     },
     {
       "path": "watch/watchos-46mm-el/1-home.png",

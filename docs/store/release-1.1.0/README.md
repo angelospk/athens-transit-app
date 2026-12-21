@@ -16,10 +16,10 @@ On 21 December 2026 the public Google Play page was reachable and showed the 12 
 ## Phone screenshots
 
 - Play Phone EL and EN: `../screenshots/play/{el,en}/01.png` through `05.png`, 1080×1920.
-- App Store iPhone 6.9-inch EL and EN: `../screenshots/ios/{el,en}/01.png` through `04.png`, 1320×2868.
+- App Store iPhone 6.9-inch EL and EN: the existing native reference set remains in `../screenshots/ios/{el,en}/`. A new native 6.3-inch capture is pending a compatible simulator runtime.
 - The first five Play frames follow one story: live stop, route map, trip options, step-by-step trip, and follow mode. The App Store uses the first four frames for its 6.9-inch slot.
 
-The iPhone exports use the same localized campaign compositions as Play and are scaled to the required 6.9-inch upload size. They are presentation assets, not a claim that the source capture came from an iPhone.
+The iPhone set is intentionally held at the previous native reference captures. Do not upload the Android campaign frames to App Store Connect.
 
 ## Watch storefronts
 

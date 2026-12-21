@@ -146,7 +146,7 @@ EN: “• Set an arrival or alighting alert where supported. Alerts need the re
 - Νέο κοινό σετ παρουσίασης για Android, iPhone και ρολόγια: `screenshots/play/el/01.png`–`05.png` και `screenshots/play/en/01.png`–`05.png`, 1080×1920, RGB.
 - Προέλευση, περιορισμοί και αναπαραγωγή: `launch-2026-12/README.md`.
 - Οι αγγλικές εικόνες έχουν αγγλικούς τίτλους και πραγματική ελληνική οθόνη εφαρμογής. Αυτό αναγράφεται πάνω στις εικόνες.
-- Το iPhone σετ (`screenshots/ios/`) έχει ενημερωθεί με τις ίδιες τοπικοποιημένες συνθέσεις της νέας καμπάνιας στις απαιτούμενες διαστάσεις 6,9″. Οι εικόνες είναι marketing exports και όχι απόδειξη iPhone capture.
+- Το iPhone σετ (`screenshots/ios/`) παραμένει στο προηγούμενο native reference set. Νέες λήψεις 6,3″ θα μπουν μόνο μετά από capture σε συμβατό iPhone simulator ή συσκευή.
 - Play icon: `graphics/icon-512.png`. Feature graphic: `graphics/feature-graphic-1024x500.png`.
 - Κατηγορία Play: Maps & Navigation. App Store: Navigation / Travel. iPhone μόνο, χωρίς νέα υπόσχεση για iPad.
 - Η έκδοση 1.1.0 (10) είναι ο στόχος της καταχώρισης. Τα ρολόγια χρησιμοποιούν ξεχωριστά σετ screenshots στο `watch/`. Η υποβολή και οι έλεγχοι φυσικών συσκευών παραμένουν στο #68 και #64.
