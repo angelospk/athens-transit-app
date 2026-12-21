@@ -11,7 +11,7 @@ Lead with the high-intent promise users search for: nearby public-transport stop
 | App name | Στάσεις: Live Συγκοινωνίες | Staseis: Live Transit |
 | Play short description | Βρες στάσεις, σχεδίασε διαδρομές και δες αφίξεις σε 30 πόλεις της Ελλάδας. | Plan trips, find nearby stops and check arrivals in 30 Greek cities. |
 | App Store subtitle | Διαδρομές, χάρτες και αφίξεις | Trip planner, maps & arrivals |
-| App Store keywords | Αθήνα,Θεσσαλονίκη,λεωφορείο,μετρό,τραμ,χάρτης,bus | athens,thessaloniki,greece,metro,tram,train,stops,timetable,route,planner,map,alerts,commute,offline |
+| App Store keywords | Αθήνα,Θεσσαλονίκη,λεωφορείο,μετρό,τραμ,χάρτης,bus,δρομολόγια,προαστιακός,τρόλεϊ,τρένο,ωράριο,κοντά | athens,thessaloniki,greece,metro,tram,train,stops,timetable,route,planner,map,alerts,commute,offline |
 
 ## Final copy and screenshot order
 

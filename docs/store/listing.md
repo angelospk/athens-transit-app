@@ -98,7 +98,7 @@ Unofficial app. Not affiliated with OASA, OASTH, STASY, Hellenic Train or any ot
 | Όνομα (30) | Στάσεις: Live Συγκοινωνίες | Staseis: Live Transit |
 | Υπότιτλος (30) | Διαδρομές, χάρτες και αφίξεις | Trip planner, maps & arrivals |
 | Promotional text (170) | Σχεδίασε τη διαδρομή σου στο iPhone, δες πού αλλάζεις γραμμή και έλεγξε τις επόμενες αφίξεις από το Apple Watch. Ζωντανές εκτιμήσεις όπου διατίθενται. | Plan your trip on iPhone, see where to change lines and check the next arrivals on Apple Watch. Live estimates are available on supported lines. |
-| Keywords (100 bytes) | Αθήνα,Θεσσαλονίκη,λεωφορείο,μετρό,τραμ,χάρτης,bus | athens,thessaloniki,greece,metro,tram,train,stops,timetable,route,planner,map,alerts,commute,offline |
+| Keywords | Αθήνα,Θεσσαλονίκη,λεωφορείο,μετρό,τραμ,χάρτης,bus,δρομολόγια,προαστιακός,τρόλεϊ,τρένο,ωράριο,κοντά | athens,thessaloniki,greece,metro,tram,train,stops,timetable,route,planner,map,alerts,commute,offline |
 
 Τα ακριβή κείμενα της έκδοσης 1.1.0 στο App Store Connect, μαζί με την περιγραφή και τις σημειώσεις έκδοσης, βρίσκονται στα [ελληνικά](release-1.1.0/el/app-store.json) και στα [αγγλικά](release-1.1.0/en/app-store.json).
 

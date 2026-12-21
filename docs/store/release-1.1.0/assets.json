@@ -65,8 +65,13 @@
     },
     {
       "path": "release-1.1.0/el/app-store.json",
-      "bytes": 4982,
-      "sha256": "c085f14bae5f8ad4cc001d06208dabd2aa39bf3a35184e65bbdb52111e5368e5"
+      "bytes": 5450,
+      "sha256": "2758859f5e640cbf4b4af6cbdeb6548793eafaf8eee38023acb052f87e9dbdf5"
+    },
+    {
+      "path": "release-1.1.0/el/google-play.json",
+      "bytes": 4787,
+      "sha256": "9784741e42a3a1cc426eba689dee101113a3c132cc92c83a40061f7ae51f92a8"
     },
     {
       "path": "screenshots/play/en/01.png",
@@ -150,13 +155,18 @@
     },
     {
       "path": "release-1.1.0/en/app-store.json",
-      "bytes": 2690,
-      "sha256": "2c19c9a164cafb4cdb469925e5787a3d2cb84cdeee0dd7465e7fc79055a47ae7"
+      "bytes": 2829,
+      "sha256": "a892cf0fca14a5d7298c3d778654586059335494931c914b663fbbeef5eb79ae"
+    },
+    {
+      "path": "release-1.1.0/en/google-play.json",
+      "bytes": 2413,
+      "sha256": "3495d0ac92e9bbbc9333c1dee83d9f6d023dd391af7428cd302fea3f1283ba94"
     },
     {
       "path": "watch/wear-el/1-home.png",
-      "bytes": 28300,
-      "sha256": "947cade2421185a9eec266ec3aa7a9af50372be2d790c6a4f5e1c8235ef2e9dd"
+      "bytes": 33703,
+      "sha256": "df2e31010067e2a26f432807c040bc1513bbe776ae0b0733869df5d5d8e5a089"
     },
     {
       "path": "watch/wear-el/2-favourites.png",
@@ -174,9 +184,14 @@
       "sha256": "e8ea4f6d175f2d4ec3148fe2fe8aef4f5bf06180c458dd0b5c8c924492898b55"
     },
     {
+      "path": "watch/wear-el/5-search.png",
+      "bytes": 16187,
+      "sha256": "1b68f4a5b51088f0a325c533f3123f15be8af3af907180e12743c1b6ade91967"
+    },
+    {
       "path": "watch/wear-en/1-home.png",
-      "bytes": 28436,
-      "sha256": "8b4e36775d0bbc25fd8838baab53734fb6c499a9aa06fdb2a3eb0492bf0fb663"
+      "bytes": 32447,
+      "sha256": "950b06bde90aa952d8ece6b77ee6bd7476c848191d348e28c2011261210b67da"
     },
     {
       "path": "watch/wear-en/2-favourites.png",
@@ -192,6 +207,11 @@
       "path": "watch/wear-en/4-nearby.png",
       "bytes": 40279,
       "sha256": "18cedc3d866afab0f7c67722f98a0023bd794c3a5801b85cfa02a7b3446b360f"
+    },
+    {
+      "path": "watch/wear-en/5-search.png",
+      "bytes": 15809,
+      "sha256": "2026893df0c2ce3fc4c7903ca5888bc16fcd1d192935a4f3396d36634cff5cf4"
     },
     {
       "path": "graphics/icon-512.png",
