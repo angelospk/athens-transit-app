@@ -1,0 +1,6 @@
+# Copy to ~/.config/athens-transit-app/key.properties and fill locally.
+# Never commit the filled file or a keystore.
+storeFile=/absolute/path/to/upload-key.jks
+storePassword=CHANGE_ME
+keyAlias=release
+keyPassword=CHANGE_ME
