@@ -70,8 +70,10 @@ jobs:
           test -n "$version_name" && test -n "$build_number"
           (cd android && ./gradlew :wear:bundleRelease :wear:assembleRelease \
             -PwearBuild="$build_number" -PwearVersionName="$version_name" --no-daemon)
-          wear_aab="$(find android/wear/build/outputs/bundle/release -maxdepth 1 -type f -name '*.aab' -print -quit)"
-          wear_apk="$(find android/wear/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' -print -quit)"
+          # android/build.gradle.kts relocates every module build directory to the
+          # repository-level build/ directory, so Wear outputs live under build/wear.
+          wear_aab="$(find build/wear/outputs/bundle/release -maxdepth 1 -type f -name '*.aab' -print -quit)"
+          wear_apk="$(find build/wear/outputs/apk/release -maxdepth 1 -type f -name '*.apk' -print -quit)"
           test -n "$wear_aab" && test -n "$wear_apk"
           cp "$wear_aab" "out/staseis-wear-${GITHUB_REF_NAME}.aab"
           cp "$wear_apk" "out/staseis-wear-${GITHUB_REF_NAME}.apk"
