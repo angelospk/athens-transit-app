@@ -5,173 +5,153 @@
   "assets": [
     {
       "path": "screenshots/play/el/01.png",
-      "bytes": 294556,
-      "sha256": "afdada76f0b16bfeafc30df79571f14d43afe2be71aac712755a6b54968fe357"
+      "bytes": 261247,
+      "sha256": "f26bd96566be7c6874a9b54ff09f9b08540a9e1e2952b73bbe6abcab1d898e0f"
     },
     {
       "path": "screenshots/play/el/02.png",
-      "bytes": 199213,
-      "sha256": "95549938a174109af7868fac51f00cac55324dd7120470d0d0bad129b6104f6c"
+      "bytes": 368316,
+      "sha256": "e5d48b9f9ab7127c212aaa580156ec9f177de4e5318b1b58a1d395398337ff89"
     },
     {
       "path": "screenshots/play/el/03.png",
-      "bytes": 112648,
-      "sha256": "8b9b3fef83126f1444c63e31f6ad17240d3ac63d3318ced4df2e56aefdb59c2e"
+      "bytes": 442723,
+      "sha256": "c8ad7cf04ea2c8c759c35bc223a00567c1d9f0b4247768a8b5ed3b26a17a38f0"
     },
     {
       "path": "screenshots/play/el/04.png",
-      "bytes": 244305,
-      "sha256": "c5f4183fc1e4ab5a5dadecc64fef34f12599f5d8f67188e89a5a13ffd63e7951"
+      "bytes": 431507,
+      "sha256": "70e050563e1a7d6aaf2d03761d6c8f27be9819eb294c7d74f3b7efb233252cea"
     },
     {
       "path": "screenshots/play/el/05.png",
-      "bytes": 201100,
-      "sha256": "fa9966cf15490f154586deb65258c0a7bb4ae0ce744390c4f6d2c694010c4b89"
+      "bytes": 246566,
+      "sha256": "272ff0002eea6ea393d8d28deb42f9c3845800c632a1ba9008e9a81f65222707"
+    },
+    {
+      "path": "release-1.1.0/el/iphone/1320-01.png",
+      "bytes": 1635785,
+      "sha256": "cb790388bcc3379288f54a9acea803f42f5599051ca555999b94cca63390827e"
+    },
+    {
+      "path": "release-1.1.0/el/iphone/1320-02.png",
+      "bytes": 485798,
+      "sha256": "17c6c4f633b3c1b9b0c71dd1108ebf3c1d266a13873d31a852607c6a36584dbe"
+    },
+    {
+      "path": "release-1.1.0/el/iphone/1320-03.png",
+      "bytes": 307958,
+      "sha256": "daf6b0b52fe9b79b8bb1b93d2a0879130d903bbd4cf07017b53a4eebb0a86381"
+    },
+    {
+      "path": "release-1.1.0/el/iphone/1320-04.png",
+      "bytes": 365546,
+      "sha256": "ff2e0cbcc71d866b6254fb6c9fd3464ee63c1371323e7800c50c679cfbc7e92b"
+    },
+    {
+      "path": "release-1.1.0/el/watch/01-stop.png",
+      "bytes": 35245,
+      "sha256": "c606800828e2d138d748faf88ff6300ef43992e61c641765e24ea48197b85386"
+    },
+    {
+      "path": "release-1.1.0/el/watch/02-favourites.png",
+      "bytes": 40408,
+      "sha256": "d0ca8ed643958aabe1de4a583595e4f1691a82136bb58251af507fbe95875c57"
+    },
+    {
+      "path": "release-1.1.0/el/watch/03-home.png",
+      "bytes": 25061,
+      "sha256": "41d543c6404031404cd2732cb1887a7eab14b5c007d090e016f8b93b3155ef7d"
+    },
+    {
+      "path": "release-1.1.0/el/app-store.json",
+      "bytes": 4982,
+      "sha256": "c085f14bae5f8ad4cc001d06208dabd2aa39bf3a35184e65bbdb52111e5368e5"
     },
     {
       "path": "screenshots/play/en/01.png",
-      "bytes": 290164,
-      "sha256": "fcf0876ce299ca1fb64cff6d9a05718a1b2d550209fd936bb3d0ff4dad3f6970"
+      "bytes": 295149,
+      "sha256": "f8e4b27cfac52d92a16001089357b7d8e5177e777d9fe388548db565c65bcaf6"
     },
     {
       "path": "screenshots/play/en/02.png",
-      "bytes": 194409,
-      "sha256": "ae41d25bd33b1ac25a96ecf5bcaf4f3d5621799b144a575702b3d4e2a098ec00"
+      "bytes": 351868,
+      "sha256": "5d7b253b7961925a7ffd1e4db8c1cd53fc8a7ecc970b54881caee8e188edf54e"
     },
     {
       "path": "screenshots/play/en/03.png",
-      "bytes": 106764,
-      "sha256": "b6aed9bfa13a923ada138a8ab83c0bb808f053ec41ef2ebbd249ab59ff14e07d"
+      "bytes": 436945,
+      "sha256": "a38f5d2c1506e0bdc9fee227749945883e5491f228016d7ba8436cd09a578faa"
     },
     {
       "path": "screenshots/play/en/04.png",
-      "bytes": 238857,
-      "sha256": "a6be89ad27dcf6b40e7a092e31f271297f7c50280db9eacdca0adf8b1647f83b"
+      "bytes": 420852,
+      "sha256": "f6f95045ed82ac1ae21fc5e7899e18b89db1e6de36084a69741d29fa28e6856d"
     },
     {
       "path": "screenshots/play/en/05.png",
-      "bytes": 198693,
-      "sha256": "8a8c83d2f1df8356417b07f52041727b420c34d96a1912acc0e6ddfd9fb989dc"
+      "bytes": 233780,
+      "sha256": "cbd05c773f8bcdb34c6799fc62f2df936ef6e95c3b73367388ca8336d2f14371"
     },
     {
-      "path": "screenshots/ios/el/01.png",
-      "bytes": 2729893,
-      "sha256": "a37fd171b36c4729a20385163156aae7d983a3997f137f311124bcb0696baba1"
+      "path": "release-1.1.0/en/iphone/1179-01.png",
+      "bytes": 1316153,
+      "sha256": "6b0742b59845d92be521dec630cd673f37c2929ffcbc517d1b18a279747bb5ca"
     },
     {
-      "path": "screenshots/ios/el/02.png",
-      "bytes": 620892,
-      "sha256": "2155e22392197f99aa131414f71ffa35dd0c8dbcd2ae33855e221ef38a0c2aa1"
+      "path": "release-1.1.0/en/iphone/1179-02.png",
+      "bytes": 300092,
+      "sha256": "1ef904451b3de8360202436c47df8f368b6712a88843a2f4f5d3fa1d89474e32"
     },
     {
-      "path": "screenshots/ios/el/03.png",
-      "bytes": 255011,
-      "sha256": "302ef715ad97aacb462dd4bf30ebee226d221e99565ee52ea77e848d9762e650"
+      "path": "release-1.1.0/en/iphone/1179-03.png",
+      "bytes": 237350,
+      "sha256": "2c0a14534ea3d56801b1ec6292dc7b2c46f80f450509172cf330f84d319d7367"
     },
     {
-      "path": "screenshots/ios/el/04.png",
-      "bytes": 309001,
-      "sha256": "c9fd71c8752a318282a49974bc3567fd524fec5876c1ba3c00490363bd1e012e"
+      "path": "release-1.1.0/en/iphone/1179-04.png",
+      "bytes": 278513,
+      "sha256": "c04500d1343c97497cac8b6faaac2c10114831f2c3393255bbcc211aafa2eb3f"
     },
     {
-      "path": "screenshots/ios/en/01.png",
-      "bytes": 2579699,
-      "sha256": "bc6a2bffb5c41b946de3a42b6e0c900d4dbba6fe9b4b16d3f32e750322842ac2"
+      "path": "release-1.1.0/en/iphone/1320-01.png",
+      "bytes": 1532124,
+      "sha256": "ae1edcc9a1fe3edc9466909779fd4abbd7c4b09fba67574be8990f535c145581"
     },
     {
-      "path": "screenshots/ios/en/02.png",
-      "bytes": 272874,
-      "sha256": "2db205216dae59ac14a659b83b6965b34bad936071349f1a57072021ebe9077e"
+      "path": "release-1.1.0/en/iphone/1320-02.png",
+      "bytes": 322946,
+      "sha256": "b7ccbe98386a5813c95bb0d6902313f6302f115a011bdb21904a5c739b02afbd"
     },
     {
-      "path": "screenshots/ios/en/03.png",
-      "bytes": 263322,
-      "sha256": "043e72dc8685aeca6f2d592481c10d32c91404eb24f50c9552a4196e8d81ad50"
+      "path": "release-1.1.0/en/iphone/1320-03.png",
+      "bytes": 257244,
+      "sha256": "ba0e2ab4409811e391c7857d8d6ffe6ca4f53eb71ab66704dde8ddf974efe38a"
     },
     {
-      "path": "screenshots/ios/en/04.png",
-      "bytes": 228839,
-      "sha256": "c121d8e97aa8836ffd89b2bbc0ffa143986a1094167aaddf8f7ea0da7db94981"
+      "path": "release-1.1.0/en/iphone/1320-04.png",
+      "bytes": 301303,
+      "sha256": "7bea965d547c163f2865ce62568af031be908ab60b3b0368599f4d4ad6bbefb6"
     },
     {
-      "path": "watch/watchos-46mm-el/1-home.png",
-      "bytes": 22838,
-      "sha256": "5d09fc00c4c85cb8fddbf1aba35e7be155a2a164d3dbb27ed02dbed722d3cc87"
+      "path": "release-1.1.0/en/watch/01-stop.png",
+      "bytes": 33758,
+      "sha256": "48ef14954ebcdd62d5cd8f8bd406ee04d1090d2b4444db36b9827ca73090f0c4"
     },
     {
-      "path": "watch/watchos-46mm-el/2-favourites.png",
-      "bytes": 36545,
-      "sha256": "71829c6fb4e87b0f15d56c261693f5d57272fc57692eb9293a62b539b68f15e3"
+      "path": "release-1.1.0/en/watch/02-favourites.png",
+      "bytes": 37274,
+      "sha256": "9e40cd1f92bbcf147888eebcba02f5105dafc8b6c827c6702e07a2fa1cb70472"
     },
     {
-      "path": "watch/watchos-46mm-el/3-stop.png",
-      "bytes": 46250,
-      "sha256": "b05afd30cac16b6f8fe8c134a5a7420dd9255c772d33f2a6efc68cdc970430ee"
+      "path": "release-1.1.0/en/watch/03-home.png",
+      "bytes": 22845,
+      "sha256": "064ecea896fa498bf0c6aecdb252a8224cd2d62998d711e5af9d29a48fcfdb5d"
     },
     {
-      "path": "watch/watchos-46mm-el/4-nearby.png",
-      "bytes": 37853,
-      "sha256": "d4a1d50e41ada92898902c7ac6979008052d06c798f288924e8c4c1fc2bbfdff"
-    },
-    {
-      "path": "watch/watchos-46mm-en/1-home.png",
-      "bytes": 21707,
-      "sha256": "a6df0cbf2943e16e31e2f8c9b1adc7acf85332a2b88a7ad156d7cf248a48a344"
-    },
-    {
-      "path": "watch/watchos-46mm-en/2-favourites.png",
-      "bytes": 36902,
-      "sha256": "8a69d863eda040c17eb7329ae6a11d55afe26fa048ef9d8ea6e1b9c0d47e93df"
-    },
-    {
-      "path": "watch/watchos-46mm-en/3-stop.png",
-      "bytes": 42973,
-      "sha256": "419122ac94cf3160555546e5f539519e9ab58585bdaea79978c683e6c3f1f57d"
-    },
-    {
-      "path": "watch/watchos-46mm-en/4-nearby.png",
-      "bytes": 37570,
-      "sha256": "a686e29e10277179f664f7fe4ef776e9509bf769787e21ed4534fc6db436a0e2"
-    },
-    {
-      "path": "watch/watchos-49mm-el/1-home.png",
-      "bytes": 22763,
-      "sha256": "e713c27cb7c8dab6215b84f847aa9a6afb4f4ad486e68923ad3c9c99cbc1e0b3"
-    },
-    {
-      "path": "watch/watchos-49mm-el/2-favourites.png",
-      "bytes": 36897,
-      "sha256": "a0055f8e5214432e9b49dde59384466420daba344822ec34c5bd4a47b09adbf4"
-    },
-    {
-      "path": "watch/watchos-49mm-el/3-stop.png",
-      "bytes": 42384,
-      "sha256": "4c5e330107bf0a516e297522d9e6188aefae5941d05b9d1a9cd6eaa550840793"
-    },
-    {
-      "path": "watch/watchos-49mm-el/4-nearby.png",
-      "bytes": 37989,
-      "sha256": "84e3c492474ae4f82740140346a513c5e7daf2b23f45eeedf88c16ae31d53471"
-    },
-    {
-      "path": "watch/watchos-49mm-en/1-home.png",
-      "bytes": 22311,
-      "sha256": "e11f77519c091550487799f5558faa658d56ec96e3243b2163cb733c88434123"
-    },
-    {
-      "path": "watch/watchos-49mm-en/2-favourites.png",
-      "bytes": 37652,
-      "sha256": "2d7c8ce81dfa41b11b54c4732fe810d6ba6dcbc87251e6151f357aaf465f6872"
-    },
-    {
-      "path": "watch/watchos-49mm-en/3-stop.png",
-      "bytes": 44944,
-      "sha256": "804510c2f7db061305e89341e5df7d795a7105f139e7df624e4ac88fff33ac15"
-    },
-    {
-      "path": "watch/watchos-49mm-en/4-nearby.png",
-      "bytes": 37597,
-      "sha256": "e044e03ddeaa50ac40ee7020633e71da34a605a32af5fcc5d7de8ed23866af79"
+      "path": "release-1.1.0/en/app-store.json",
+      "bytes": 2690,
+      "sha256": "2c19c9a164cafb4cdb469925e5787a3d2cb84cdeee0dd7465e7fc79055a47ae7"
     },
     {
       "path": "watch/wear-el/1-home.png",

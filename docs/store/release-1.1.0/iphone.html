@@ -1,0 +1,33 @@
+<!doctype html><meta charset="utf-8">
+<style>
+@font-face{font-family:Commissioner;src:url(../launch-2026-12/Commissioner-ExtraBold.ttf);font-weight:800}
+body{margin:0;background:#0d1a3a;color:white;padding:7vw 7.5vw;font-family:Commissioner,sans-serif}
+header{display:flex;align-items:center;gap:2.5vw;font:600 3.4vw -apple-system,sans-serif;color:#dbe5ff;letter-spacing:.055em}
+header img{width:7vw;border-radius:1.55vw}
+h1{font-size:9vw;line-height:1.04;letter-spacing:-.03em;margin:3vw 0}
+p{font:400 4.25vw/1.26 -apple-system,sans-serif;color:#e3e9f6;margin:0}
+main{position:absolute;top:56vw;width:68vw;left:16vw;box-sizing:border-box;padding:1.5vw;background:#090a0d;border:.42vw solid #a29c93;border-radius:10vw;box-shadow:0 6vw 10vw #02081680}
+main img{display:block;width:100%;border-radius:8.2vw}
+</style>
+<header><img src="../graphics/icon-512.png"><span></span></header>
+<h1></h1><p></p><main><img></main>
+<script>
+const params=new URLSearchParams(location.search),lang=params.get('lang')
+const [file,label,title,desc]={
+ el:[
+ [1,'ΧΑΡΤΗΣ','Πού είναι τώρα<br>το λεωφορείο;','Δες τις στάσεις γύρω σου και τα λεωφορεία που κινούνται στον χάρτη.'],
+ [2,'ΑΦΙΞΕΙΣ','Σε πόσα λεπτά<br>περνάει;','Δες τις επόμενες αφίξεις στη στάση σου και βάλε ειδοποίηση.'],
+ [3,'ΔΙΑΔΡΟΜΗ','Λεωφορείο, μετρό<br>ή και τα δύο;','Σύγκρινε ώρες άφιξης, περπάτημα και αλλαγές πριν ξεκινήσεις.'],
+ [4,'ΕΚΤΟΣ ΣΥΝΔΕΣΗΣ','Ο χάρτης σου,<br>και χωρίς σήμα.','Κατέβασε τον χάρτη με Wi-Fi και βρες τον δρόμο σου χωρίς δεδομένα.']],
+ en:[
+ [1,'LIVE MAP','Where’s your bus<br>right now?','Find nearby stops and see buses on the move in Athens.'],
+ [2,'BUS LINES','Find your line<br>in seconds.','Search by number or name to find the bus you need.'],
+ [4,'TRIP PLANNER','Bus, metro,<br>or both?','Compare arrival times, walking and transfers before you leave.'],
+ [3,'OFFLINE MAP','No signal?<br>Keep the map.','Download your map over Wi-Fi and use it offline.']]
+}[lang][+params.get('s')-1]
+document.documentElement.lang=lang
+document.querySelector('span').textContent=label
+document.querySelector('h1').innerHTML=title
+document.querySelector('p').textContent=desc
+document.querySelector('main img').src='../screenshots/ios/'+lang+'/0'+file+'.png'
+</script>

@@ -1,0 +1,35 @@
+<!doctype html><meta charset="utf-8">
+<style>
+@font-face{font-family:Commissioner;src:url(../launch-2026-12/Commissioner-ExtraBold.ttf);font-weight:800}
+body{margin:0;background:#0d1a3a;color:white;padding:6.5vw 7vw;font-family:Commissioner,sans-serif}
+header{display:flex;align-items:center;gap:2.5vw;font:600 3.5vw -apple-system,sans-serif;letter-spacing:.05em;color:#dbe5ff}
+header img{width:7vw;border-radius:1.55vw}
+h1{font-size:8.8vw;line-height:1.03;letter-spacing:-.03em;margin:2.6vw 0}
+p{font:400 4vw/1.26 -apple-system,sans-serif;color:#e3e9f6;margin:0}
+main{position:absolute;top:50vw;width:55.5vw;left:22.25vw;box-sizing:border-box;padding:.95vw;background:#090a0d;border:.32vw solid #a29c93;border-radius:4vw;box-shadow:0 6vw 10vw #02081680}
+main img{display:block;width:100%;border-radius:3vw}
+</style>
+<header><img src="../graphics/icon-512.png"><span></span></header>
+<h1></h1><p></p><main><img></main>
+<script>
+const params=new URLSearchParams(location.search),lang=params.get('lang'),s=+params.get('s')
+const [label,title,desc]={
+ el:[
+ ['ΑΦΙΞΕΙΣ','Σε πόσα λεπτά<br>περνάει;','Δες τις επόμενες αφίξεις για κάθε γραμμή στη στάση σου.'],
+ ['ΧΑΡΤΗΣ','Πού είναι τώρα<br>το λεωφορείο;','Δες τη διαδρομή της γραμμής και τα λεωφορεία που κινούνται πάνω της.'],
+ ['ΕΠΟΜΕΝΕΣ ΣΤΑΣΕΙΣ','Πότε φτάνεις<br>στη στάση σου;','Δες πού βρίσκεται το λεωφορείο και πότε περνά από κάθε στάση.'],
+ ['ΔΡΟΜΟΛΟΓΙΑ','Τι ώρα φεύγει<br>το επόμενο;','Δες τις ώρες αναχώρησης από την αφετηρία για κάθε κατεύθυνση.'],
+ ['ΕΙΔΟΠΟΙΗΣΕΙΣ','Πέντε λεπτά<br>πριν φτάσει.','Διάλεξε πότε θέλεις να σε ειδοποιήσουμε για το λεωφορείο σου.']],
+ en:[
+ ['ARRIVALS','How long until<br>your bus arrives?','Check the next arrivals for every line at your stop.'],
+ ['LIVE MAP','Where’s your bus<br>right now?','See the whole route and the buses moving along it.'],
+ ['NEXT STOPS','When will you<br>get there?','Follow your bus and check the arrival time at each stop ahead.'],
+ ['TIMETABLES','When does the<br>next bus leave?','Check departures from the first stop in either direction.'],
+ ['ALERTS','Five minutes<br>before it arrives.','Choose how much notice you want before your bus reaches your stop.']]
+}[lang][s-1]
+document.documentElement.lang=lang
+document.querySelector('span').textContent=label
+document.querySelector('h1').innerHTML=title
+document.querySelector('p').textContent=desc
+document.querySelector('main img').src=lang+'/android/0'+s+'.png'
+</script>

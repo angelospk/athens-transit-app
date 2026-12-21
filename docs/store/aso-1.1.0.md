@@ -10,25 +10,9 @@ Lead with the high-intent promise users search for: nearby public-transport stop
 |---|---|---|
 | App name | Στάσεις: Live Συγκοινωνίες | Staseis: Live Transit |
 | Play short description | Στάσεις, live αφίξεις και διαδρομές σε 30 πόλεις. | Find stops, live arrivals and routes in 30 Greek cities. |
-| App Store subtitle | Αφίξεις και διαδρομές | Arrivals and journey planning |
-| App Store keywords | λεωφορείο,μετρό,τραμ,Αθήνα,Θεσσαλονίκη,bus | athens,thessaloniki,metro,tram,greece,timetable,bus,stop,map,commute |
+| App Store subtitle | Αφίξεις και διαδρομές | Bus arrivals and directions |
+| App Store keywords | Αθήνα,Θεσσαλονίκη,λεωφορείο,μετρό,τραμ,χάρτης,bus | athens,thessaloniki,greece,metro,tram,train,stops,timetable,route,planner,map,alerts,commute,offline |
 
-The keyword fields stay within Apple’s byte limit. Operator names are omitted from keywords to avoid implying affiliation.
+## Final copy and screenshot order
 
-## Release notes
-
-Greek
-
-> Η έκδοση 1.1 συγκεντρώνει πιο αξιόπιστες live αφίξεις, καλύτερο σχεδιασμό και παρακολούθηση διαδρομής, αγαπημένα και offline πρόσβαση, αναζήτηση, σιδηρόδρομο, ειδοποιήσεις και υποστήριξη περισσότερων πόλεων.
-
-English
-
-> Version 1.1 brings more reliable live arrivals, better trip planning and follow mode, favourites and offline access, search, rail views, alerts and support for more cities.
-
-## Screenshot order
-
-1. Live stop board. Make the first frame answer “when is my bus?” immediately.
-2. Route map. Show the complete line and moving vehicles.
-3. Journey options. Show departure, arrival and transfer clarity.
-4. Step-by-step trip. Show where to board, change and get off.
-5. Follow mode. Show the active journey continuing in real time.
+See the [verified release package](release-1.1.0/README.md) for the upload order and native sources. The [Greek](release-1.1.0/el/app-store.json) and [English](release-1.1.0/en/app-store.json) files contain the exact draft metadata and release notes.

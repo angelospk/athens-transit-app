@@ -110,21 +110,11 @@ Unofficial app. Not affiliated with OASA, OASTH, STASY, Hellenic Train or any ot
 | Πεδίο | Ελληνικά | English |
 |---|---|---|
 | Όνομα (30) | Στάσεις: Live Συγκοινωνίες | Staseis: Live Transit |
-| Υπότιτλος (30) | Αφίξεις και διαδρομές | Arrivals and journey planning |
-| Promotional text (170) | Η στάση, οι αφίξεις και η διαδρομή σου σε μία εφαρμογή. Σε 30 πόλεις, με live δεδομένα όπου διατίθενται. Δωρεάν, χωρίς διαφημίσεις, με ανοιχτό κώδικα. | Your stops, arrivals and journeys in one app. In 30 Greek cities, with live data where available. Free, with no ads and open source. |
-| Keywords (100 bytes) | λεωφορείο,μετρό,τραμ,Αθήνα,Θεσσαλονίκη,bus | athens,thessaloniki,metro,tram,greece,timetable,bus,stop,map,commute |
+| Υπότιτλος (30) | Αφίξεις και διαδρομές | Bus arrivals and directions |
+| Promotional text (170) | Δες πότε περνά το λεωφορείο από τη στάση σου, στο iPhone ή στο Apple Watch. Κάλυψη σε 30 πόλεις της Ελλάδας, με ζωντανές αφίξεις όπου διατίθενται. | Check the next bus from your iPhone or Apple Watch. Explore stops and routes in 30 Greek cities, with live arrivals where available. |
+| Keywords (100 bytes) | Αθήνα,Θεσσαλονίκη,λεωφορείο,μετρό,τραμ,χάρτης,bus | athens,thessaloniki,greece,metro,tram,train,stops,timetable,route,planner,map,alerts,commute,offline |
 
-### Περιγραφές (4000 ανά γλώσσα)
-
-Χρησιμοποίησε την αντίστοιχη πλήρη περιγραφή του Play, με αυτές τις δύο
-ακριβείς αλλαγές. Τα έτοιμα αρχεία βρίσκονται στον φάκελο `launch-2026-12/copy/`.
-
-- Αφαίρεσε τη γραμμή για Android widget.
-- Αντικατάστησε μόνο τη γραμμή ειδοποιήσεων ως εξής:
-
-EL: «• Ρύθμισε ειδοποίηση για την άφιξη ή την αποβίβασή σου, όπου υποστηρίζεται. Οι ειδοποιήσεις χρειάζονται τις σχετικές άδειες και οι ζωντανές ενημερώσεις σύνδεση στο δίκτυο.»
-
-EN: “• Set an arrival or alighting alert where supported. Alerts need the relevant permissions, and live updates need a network connection.”
+Τα ακριβή κείμενα της έκδοσης 1.1.0 στο App Store Connect, μαζί με την περιγραφή και τις σημειώσεις έκδοσης, βρίσκονται στα [ελληνικά](release-1.1.0/el/app-store.json) και στα [αγγλικά](release-1.1.0/en/app-store.json).
 
 Το iPhone χρησιμοποιεί push για ειδοποιήσεις στάσης και Live Activity
 (`lib/background/ios_push.dart`). Η παλιά διατύπωση «μόνο με ανοιχτή εφαρμογή»
@@ -139,14 +129,12 @@ EN: “• Set an arrival or alighting alert where supported. Alerts need the re
 | Σύντομη περιγραφή | Οι στάσεις σου στον καρπό | Your stops at a glance |
 | Προωθητικό κείμενο | Δες αγαπημένες και κοντινές στάσεις, μαζί με την επόμενη άφιξη. | See favourite and nearby stops with the next arrival. |
 
-Τα watch screenshots βρίσκονται στα `watch/` και ακολουθούν την ίδια σειρά σε watchOS 46 mm, watchOS 49 mm και Wear OS.
+Οι νέες εικόνες για Apple Watch βρίσκονται στο `release-1.1.0/{el,en}/watch/`. Οι εικόνες για Wear OS παραμένουν στο `watch/wear-{el,en}/`.
 
 ## Γραφικά και υποβολή
 
-- Νέο κοινό σετ παρουσίασης για Android, iPhone και ρολόγια: `screenshots/play/el/01.png`–`05.png` και `screenshots/play/en/01.png`–`05.png`, 1080×1920, RGB.
-- Προέλευση, περιορισμοί και αναπαραγωγή: `launch-2026-12/README.md`.
-- Οι αγγλικές εικόνες έχουν αγγλικούς τίτλους και πραγματική ελληνική οθόνη εφαρμογής. Αυτό αναγράφεται πάνω στις εικόνες.
+- Για τα τελικά αρχεία κάθε πλατφόρμας, δες τον [οδηγό έκδοσης](release-1.1.0/README.md).
 - Το iPhone σετ (`screenshots/ios/`) είναι native capture από iPhone 16 Pro / 6,3″ simulator με iOS 26.0, σε 1206×2622. Δεν χρησιμοποιεί screenshots Android.
 - Play icon: `graphics/icon-512.png`. Feature graphic: `graphics/feature-graphic-1024x500.png`.
 - Κατηγορία Play: Maps & Navigation. App Store: Navigation / Travel. iPhone μόνο, χωρίς νέα υπόσχεση για iPad.
-- Η έκδοση 1.1.0 (10) είναι ο στόχος της καταχώρισης. Τα ρολόγια χρησιμοποιούν ξεχωριστά σετ screenshots στο `watch/`. Η υποβολή και οι έλεγχοι φυσικών συσκευών παραμένουν στο #68 και #64.
+- Η έκδοση 1.1.0 (10) είναι ο στόχος της καταχώρισης. Η υποβολή και οι έλεγχοι φυσικών συσκευών παραμένουν στο #68 και #64.

@@ -1,35 +1,19 @@
-# Storefront package · Staseis 1.1.0
+# Staseis 1.1.0 (10) storefront
 
-Prepared 21 December 2026 for the current 1.1.0 (10) release draft.
+## App Store Connect
 
-## Public storefront check
+Updated and read back on 21 December 2026 in Prepare for Submission. No review or publication was requested. The release folders below supersede earlier Apple listing instructions and screenshots.
 
-On 21 December 2026 the public Google Play page was reachable and showed the 12 December update. The public App Store page still showed version 1.0.1. This repository change prepares the assets and metadata, but it does not upload or publish them. Upload requires the Play Console and App Store Connect accounts described in `../launch-2026-12/campaign/stores.md`.
+- `el/app-store.json` and `en/app-store.json` contain the exact Greek and English (US) name, subtitle, keywords, promotional text, description and release notes.
+- `{el,en}/iphone/1320-01.png` through `1320-04.png` are the 1320×2868 marketing frames. The English 1179×2556 set also replaces the old smaller display override. Both sizes use the original 1206×2622 iPhone 16 Pro captures in `../screenshots/ios/` at their original aspect ratio.
+- `iphone.html?lang=el&s=1` renders slide 1. Choose el or en and 1–4 at the target viewport size with device scale factor 1. Export as RGB PNG. The artwork uses the local Commissioner font and Staseis icon.
+- `{el,en}/watch/` contains three 416×496 screenshots from the updated watchOS app on a Series 11 46 mm simulator with watchOS 27. The order is arrivals, favourites and home. The app’s screenshot launch arguments seeded three Athens stops. Arrival data came from the running app.
+- The API returned COMPLETE for all 18 assets. All file checksums and the order in each of the five sets were verified after removal of the earlier images.
 
-## Shared brand assets
+## Android
 
-- `../graphics/icon-src.png` is the canonical 1024×1024 Staseis icon.
-- `../graphics/icon-512.png` is the Play icon export.
-- `../../ios/StaseisWatch/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png` uses the same icon artwork for watchOS.
-- `../graphics/feature-graphic-1024x500.png` is the Play feature graphic.
+The Google Play phone frames are `../screenshots/play/{el,en}/01.png` through `05.png` at 1080×1920. They show arrivals, the full route, the next stops, the timetable and an arrival alert. No Play Console upload was made.
 
-## Phone screenshots
+The original 1080×2400 PNGs in `{el,en}/android/` came from the running 1.1.0 (10) debug APK on Droidbox, using a Pixel 7 Android 15 emulator and the Athens feed. The app locale changes while official stop names remain Greek. Render `play.html?lang=en&s=1` like the iPhone slides, using 1–5 at 1080×1920. The earlier December campaign renderer is historical.
 
-- Play Phone EL and EN: `../screenshots/play/{el,en}/01.png` through `05.png`, 1080×1920.
-- App Store iPhone 6.9-inch EL and EN: the current native iPhone 16 Pro / 6.3-inch captures are in `../screenshots/ios/{el,en}/`, at 1206×2622.
-- The first five Play frames follow one story: live stop, route map, trip options, step-by-step trip, and follow mode. The App Store uses the first four frames for its 6.9-inch slot.
-
-The iPhone set was captured from the running iOS app on an iPhone 16 Pro simulator with iOS 26.0. No Android campaign frames are used.
-
-## Watch storefronts
-
-The watch screenshots are already current and use the canonical icon:
-
-- watchOS 46 mm and 49 mm: `../watch/watchos-{46mm,49mm}-{el,en}/1-home.png` through `4-nearby.png`.
-- Wear OS: `../watch/wear-{el,en}/1-home.png` through `4-nearby.png`.
-
-Use the matching language set for each listing. Do not mix phone screenshots into a watch listing.
-
-## ASO source
-
-Use `../listing.md` for the exact Greek and English metadata. It includes the 30-character titles, 80-character Play short descriptions, App Store subtitles, 100-byte keyword fields, full descriptions, and 1.1.0 release notes.
+The Wear OS files in `../watch/wear-{el,en}/` are unchanged. The Watch images in the Apple upload are specific to watchOS.
