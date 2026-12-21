@@ -11,4 +11,9 @@ class MemoryCache extends DiskCache {
   Future<void> write(String key, Object? json) async {
     _entries[key] = json;
   }
+
+  @override
+  Future<void> remove(String key) async {
+    _entries.remove(key);
+  }
 }

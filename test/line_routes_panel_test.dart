@@ -35,7 +35,8 @@ Future<void> _pump(WidgetTester t, String line, {Set<String>? variants, List<Map
     if (p.endsWith('/v1/lines/$line')) return http.Response(jsonEncode({'line': line, 'updated_at': 0, 'next_update_at': 0, 'vehicles': vehicles}), 200, headers: head);
     return http.Response('{}', 404);
   });
-  final api = Api(client: client, cache: DiskCache(dir: Directory.systemTemp.createTempSync()), city: City.heraklion);
+  // Live quality is fetched only in Athens and Thessaloniki; the Heraklion fixtures stay synthetic UI data.
+  final api = Api(client: client, cache: DiskCache(dir: Directory.systemTemp.createTempSync()), city: City.thessaloniki);
   await t.pumpWidget(Deps(
     store: AppStore(prefs),
     live: LiveHub(api),

@@ -1,8 +1,10 @@
 // F2: the stop card wakes the backend's own stop board (/v1/stops/{id}): a short cache, a 2 s retry while the
 // backend is warming or refreshing (at most 3 in a row), a 20 s refresh, and the local arrivals as fallback.
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:athens_transit/core/city.dart';
+import 'package:athens_transit/core/eta.dart';
 import 'package:athens_transit/core/models.dart';
 import 'package:athens_transit/data/api.dart';
 import 'package:athens_transit/data/live.dart';
@@ -30,6 +32,7 @@ Map<String, Object?> _arrival({
   int etaS = 120,
   int nowS = _nowS,
   String source = 'live',
+  int? distanceM = 100,
 }) => {
   'line': line,
   'headsign': 'ΑΡΧΗ - ΤΕΛΟΣ',
@@ -43,7 +46,7 @@ Map<String, Object?> _arrival({
   'trip_id': null,
   'scheduled': null,
   'stops_away': source == 'live' ? 1 : null,
-  'distance_m': 100,
+  'distance_m': distanceM,
 };
 
 Map<String, Object?> _board({
@@ -69,6 +72,58 @@ http.Response _json(Object body) => http.Response.bytes(
 
 void main() {
   tearDown(() => debugLocale = null);
+
+  test('ServerArrival.toArrival drops arrivals more than 60 s past at and keeps the edge at 0', () {
+    ServerArrival at(int at) => ServerArrival(
+      line: '040', variant: 'v1', headsign: 'H', vehicle: 'V', etaS: 0, at: at, source: 'live', stopsAway: 1, distanceM: 10,
+    );
+    expect(at(1000 - 61).toArrival(1000), isNull);
+    final edge = at(1000 - 60).toArrival(1000);
+    expect(edge, isNotNull);
+    expect(edge!.etaS, 0);
+    expect(at(1000 + 30).toArrival(1000)!.etaS, 30);
+    expect(ServerArrival(line: '040', variant: 'v1', headsign: 'H', vehicle: '', etaS: 0, at: 2000, source: 'schedule').toArrival(1000), isNull);
+  });
+
+  test('parseServerStopBoard reads distance_m; atStop needs one stop left within 50 m', () {
+    final board = parseServerStopBoard(_board(arrivals: [
+      _arrival(vehicle: 'A', distanceM: 50),
+      _arrival(vehicle: 'B', distanceM: 51),
+      _arrival(vehicle: 'C', distanceM: null),
+      _arrival(vehicle: 'E', distanceM: 10),
+    ]))!;
+    final byVehicle = {for (final a in board.arrivals) a.vehicle: a};
+    expect([byVehicle['A']!.distanceM, byVehicle['B']!.distanceM, byVehicle['C']!.distanceM, byVehicle['E']!.distanceM], [50, 51, null, 10]);
+    expect(byVehicle['A']!.toArrival(_nowS)!.atStop, isTrue);
+    expect(byVehicle['B']!.toArrival(_nowS)!.atStop, isFalse);
+    expect(byVehicle['C']!.toArrival(_nowS)!.atStop, isFalse);
+    expect(byVehicle['E']!.toArrival(_nowS)!.atStop, isTrue);
+  });
+
+  test('mergeArrivals keeps the server distance_m and atStop for a matching local bus', () {
+    Arrival a(String id, {int? distanceM}) => Arrival(
+      line: '040', variant: 'v1', headsign: 'H', vehicleId: id, etaS: 100, stopsLeft: 1, delayS: null, positionAt: 1000, distanceM: distanceM,
+    );
+    final merged = mergeArrivals([a('S1', distanceM: 20)], [a('S1'), a('S2')]);
+    final s1 = merged.firstWhere((x) => x.vehicleId == 'S1');
+    expect(s1.distanceM, 20);
+    expect(s1.atStop, isTrue);
+    expect(merged.firstWhere((x) => x.vehicleId == 'S2').atStop, isFalse);
+  });
+
+  testWidgets('stopBoard times out after 10 s and returns null', (t) async {
+    final client = MockClient((_) => Completer<http.Response>().future);
+    final api = Api(client: client, cache: MemoryCache(), clockMs: () => _nowS * 1000);
+    var done = false;
+    final pending = api.stopBoard(_stopId).then((b) {
+      done = true;
+      return b;
+    });
+    await t.pump(const Duration(seconds: 9));
+    expect(done, isFalse, reason: 'still waiting at 9 s');
+    await t.pump(const Duration(seconds: 1));
+    expect(await pending, isNull);
+  });
 
   test('stopBoard parses live arrivals and caches a settled board for 15 s; pending boards are not cached', () async {
     var clock = 1000000;
@@ -245,6 +300,22 @@ void main() {
       expect(calls, [1]);
       expect(find.byType(ArrivalRow), findsOneWidget);
       expect(find.text('2′'), findsOneWidget);
+    });
+
+    testWidgets('shows «στη στάση» for a live arrival at the stop (next stop, within 50 m)', (t) async {
+      final calls = <int>[];
+      await pump(
+        t,
+        serverBoard(
+          (n) async => _json(_board(arrivals: [_arrival(etaS: 120, distanceM: 30)])),
+          calls,
+        ),
+        clockMs: () => _nowS * 1000,
+      );
+      expect(calls, [1]);
+      expect(find.byType(ArrivalRow), findsOneWidget);
+      expect(find.text('στη στάση'), findsOneWidget);
+      expect(find.text('2′'), findsNothing);
     });
 
     testWidgets('falls back to local arrivals when the server board fails', (t) async {

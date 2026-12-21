@@ -662,7 +662,7 @@ void main() {
         expect(run.missed, elapsed >= 50);
         expect(result.moments.contains(TripMoment.missed), elapsed == 50);
         if (!run.missed) continue;
-        expect(eta, live != null ? 57 : 410);
+        expect(eta, live != null ? 69 : 410); // 240 m at the 3.5 m/s driveSeconds fallback
         final card = tripCardText(
           _l,
           SavedTrip.of(trip, city: 'athens'),

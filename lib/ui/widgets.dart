@@ -160,15 +160,16 @@ class BoardPlate extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tones;
     final now = text.endsWith(l10n.commonNow);
+    final short = now || text == l10n.commonAtStop;
     final style = TextStyle(
       color: t.amber,
-      fontSize: now ? (size > 24 ? 19 : 17) : size,
+      fontSize: short ? (size > 24 ? 19 : 17) : size,
       fontWeight: FontWeight.w800,
       height: 1.05,
-      letterSpacing: now ? 0 : -0.4,
+      letterSpacing: short ? 0 : -0.4,
       fontFeatures: Ds.tabular,
     );
-    final prime = !now && text.endsWith('′');
+    final prime = !short && text.endsWith('′');
     return Semantics(
       label: context.l10n.widgetsLive(text),
       excludeSemantics: true,
@@ -199,10 +200,10 @@ class EtaText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (live) return BoardPlate(text, size: big ? 28 : 24);
-    final now = text.endsWith(l10n.commonNow);
+    final short = text.endsWith(l10n.commonNow) || text == l10n.commonAtStop;
     return Text(text,
         style: TextStyle(
-          fontSize: now ? (big ? 19 : 17) : (big ? 28 : 24),
+          fontSize: short ? (big ? 19 : 17) : (big ? 28 : 24),
           height: 1.05,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.4,
@@ -310,18 +311,21 @@ class ArrivalRow extends StatelessWidget {
     final left = first.stopsLeft;
     // One fact under the headsign: an estimate, or a delay, or how far the bus is.
     final live = !estimate && !timetable;
-    final late = live && (first.delayS ?? 0) >= 60;
-    final far = live && !late && left != null;
+    final atStop = live && first.atStop;
+    final late = live && !atStop && (first.delayS ?? 0) >= 60;
+    final far = live && !atStop && !late && left != null;
     final l = context.l10n;
     final fact = timetable
         ? l.widgetsFromTimetable
         : estimate
         ? l.widgetsEstimate
-        : late
-            ? note!.$1
-            : far
-                ? l.widgetsStopsAway(left)
-                : note?.$1 ?? '';
+        : atStop
+            ? l.commonAtStop
+            : late
+                ? note!.$1
+                : far
+                    ? l.widgetsStopsAway(left)
+                    : note?.$1 ?? '';
     final tilde = estimate ? '~' : '';
     return InkWell(
       onTap: onTap,
@@ -340,14 +344,14 @@ class ArrivalRow extends StatelessWidget {
                   Flexible(
                     child: Text(fact,
                         overflow: TextOverflow.ellipsis,
-                        style: Ds.note.copyWith(color: late ? t.late : live && !far && note != null ? t.onTime : t.muted)),
+                        style: Ds.note.copyWith(color: late ? t.late : atStop || (live && !far && note != null) ? t.onTime : t.muted)),
                   ),
                 ]),
               ],
             ]),
           ),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            EtaText('$tilde${mins(first.etaS)}', live: live, big: big),
+            EtaText(atStop ? l.commonAtStop : '$tilde${mins(first.etaS)}', live: live, big: big),
             // The next buses of the same line and way, muted under the first: also on the stop card, so a busy
             // stop shows them on this one row.
             if (then.isNotEmpty)

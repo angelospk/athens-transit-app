@@ -68,6 +68,8 @@ class LiveHub extends ChangeNotifier {
   }
 
   Future<void> loadQuality(Iterable<String> lines) async {
+    // Live quality exists only in Athens and Thessaloniki (the web's hasLiveQuality).
+    if (api.city.id != 'athens' && api.city.id != 'thessaloniki') return;
     final now = nowMs;
     await Future.wait([
       for (final l in lines.toSet())
@@ -284,9 +286,13 @@ class LiveHub extends ChangeNotifier {
       for (final v in tile.vehicles) {
         final line = v.line;
         if (line == null || !want.contains(line)) continue;
-        final key = '${fresh ? 'live' : 'saved'}|${v.id}';
+        // One vehicle once, also when fresh and cached tiles both carry it: fresh wins, then newer position,
+        // then newer tile.
+        final key = v.id;
         final b = best[key];
-        if (b == null || v.positionAt > b.v.positionAt || (v.positionAt == b.v.positionAt && tile.updatedAt > b.at)) {
+        if (b == null ||
+            (fresh && !b.fresh) ||
+            (fresh == b.fresh && (v.positionAt > b.v.positionAt || (v.positionAt == b.v.positionAt && tile.updatedAt > b.at)))) {
           best[key] = (v: v, fresh: fresh, at: tile.updatedAt);
         }
       }

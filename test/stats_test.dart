@@ -2,10 +2,50 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:athens_transit/core/stats.dart';
+import 'package:athens_transit/data/api.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+import 'memory_cache.dart';
 
 void main() {
   final day = DayStats.fromJson(jsonDecode(File('test/fixtures/stats_day.json').readAsStringSync()) as Map<String, dynamic>);
+
+  test('stats clears saved stats on HTTP 404; offline and other failures keep the disk copy', () async {
+    final body = File('test/fixtures/stats_day.json').readAsStringSync();
+    var answer = 'ok';
+    var hits = 0;
+    final api = Api(
+      client: MockClient((r) async {
+        hits++;
+        if (answer == 'ok') return http.Response(body, 200, headers: {'content-type': 'application/json; charset=utf-8'});
+        if (answer == '404') return http.Response('', 404);
+        if (answer == '500') return http.Response('', 500);
+        throw http.ClientException('offline', r.url);
+      }),
+      cache: MemoryCache(),
+    );
+    expect((await api.stats()).date, '2026-10-26');
+    expect(hits, 1);
+    expect(await api.readSaved('stats'), isNotNull);
+
+    answer = 'offline';
+    expect((await api.stats()).date, '2026-10-26', reason: 'offline falls back to the disk copy');
+    expect(hits, 2);
+
+    answer = '500';
+    expect((await api.stats()).date, '2026-10-26', reason: 'a non-404 failure also falls back');
+    expect(hits, 3);
+
+    answer = '404';
+    await expectLater(api.stats(), throwsA(isA<ApiError>().having((e) => e.status, 'status', 404)));
+    expect(hits, 4);
+    expect(await api.readSaved('stats'), isNull, reason: 'a 404 clears the saved copy');
+
+    answer = 'offline';
+    await expectLater(api.stats(), throwsA(isA<http.ClientException>()), reason: 'no stale copy is served after a 404');
+  });
 
   test('a day reads the totals and 24 hours', () {
     expect(day.date, '2026-10-26');
