@@ -1,6 +1,6 @@
-# Κείμενα καταστημάτων · 13 Δεκεμβρίου 2026
+# Κείμενα καταστημάτων · Staseis 1.1.0 · 21 Δεκεμβρίου 2026
 
-Νέα προσχέδια για ανανέωση των δημόσιων καταχωρίσεων. Τα παρακάτω κείμενα δεν έχουν υποβληθεί.
+Τα κείμενα επαληθεύτηκαν στο App Store Connect (1.1.0, σε αναμονή ελέγχου) και στο Google Play (αυτόματη υποβολή για έλεγχο). Η δημόσια καταχώριση μπορεί ακόμη να εμφανίζει το προηγούμενο κείμενο.
 Η εφαρμογή υποστηρίζει ελληνικά και αγγλικά και 30 πόλεις. Οι λειτουργίες και
 η κάλυψη live δεδομένων διαφέρουν ανά πόλη. Δεν υποσχόμαστε πλήρη κάλυψη,
 ακριβείς χρόνους άφιξης ή προγραμματισμό επόμενης ημέρας.
@@ -13,41 +13,34 @@
 
 ### Σύντομη περιγραφή (80)
 
-Βρες τη στάση σου, δες αφίξεις και σχεδίασε τη διαδρομή σου σε 30 πόλεις.
+Βρες στάσεις, σχεδίασε διαδρομές και δες αφίξεις σε 30 πόλεις της Ελλάδας.
 
 ### Πλήρης περιγραφή (4000)
 
 ```text
-Πού είναι το λεωφορείο; Πότε περνά από τη στάση σου; Πού πρέπει να κατέβεις;
-Οι Στάσεις βάζουν τον χάρτη, τις αφίξεις και τη διαδρομή σου στην ίδια εφαρμογή, δωρεάν, χωρίς διαφημίσεις και χωρίς λογαριασμό.
+Με τις Στάσεις σχεδιάζεις τη διαδρομή σου με τα μέσα μαζικής μεταφοράς σε 30 πόλεις της Ελλάδας. Βρες κοντινές στάσεις, σύγκρινε διαδρομές και δες πότε να ξεκινήσεις. Στην Αθήνα μπορείς να συνδυάσεις λεωφορείο, τρόλεϊ, μετρό, τραμ και Προαστιακό.
 
-30 ΠΟΛΕΙΣ
-Αθήνα, Θεσσαλονίκη και 28 ακόμη πόλεις στην Ελλάδα. Η κάλυψη διαφέρει: όπου υπάρχουν ζωντανά δεδομένα, βλέπεις πού βρίσκονται τα λεωφορεία και εκτιμήσεις αφίξεων. Όπου υπάρχουν μόνο δρομολόγια, βλέπεις ώρες προγράμματος με σαφή ένδειξη. Τα δεδομένα μπορεί να έχουν καθυστέρηση ή κενά.
+Πώς θα φτάσεις
+• Αναζήτησε ένα μέρος ή διάλεξε προορισμό στον χάρτη. Σύγκρινε την ώρα άφιξης, το περπάτημα και τις μετεπιβιβάσεις για κάθε διαδρομή.
+• Ακολούθησε τις οδηγίες βήμα βήμα, από την πρώτη στάση μέχρι τον προορισμό σου. Δες πού επιβιβάζεσαι, πού αλλάζεις γραμμή και πού κατεβαίνεις.
+• Στο μετρό της Αθήνας, δες ποια έξοδο να πάρεις στους σταθμούς όπου υπάρχουν στοιχεία.
 
-Η ΣΤΑΣΗ ΚΑΙ Η ΓΡΑΜΜΗ ΣΟΥ
-• Αναζήτησε στάσεις, γραμμές και μέρη στην πόλη σου.
-• Δες τη γραμμή στον χάρτη, τις στάσεις της, τα λεωφορεία ανάμεσα στις στάσεις (όπου υπάρχουν live δεδομένα) και τα διαθέσιμα δρομολόγια.
-• Στην Αθήνα, δες και μετρό, τραμ και Προαστιακό. Οι ώρες μετρό και τραμ προέρχονται από το πρόγραμμα.
+Τι περνάει από τη στάση σου
+• Άνοιξε μια στάση για να δεις τις επόμενες αφίξεις. Ξεχώρισε με μια ματιά τις ζωντανές εκτιμήσεις από τις ώρες του προγράμματος.
+• Διάλεξε γραμμή για να δεις τη διαδρομή της στον χάρτη και όλες τις στάσεις με τη σειρά. Όταν το λεωφορείο στέλνει τη θέση του, βλέπεις ανάμεσα σε ποιες στάσεις βρίσκεται.
+• Δες πόσο συχνά πέρασαν τα λεωφορεία τις τελευταίες ημέρες ή πόσα δρομολόγια ξεκίνησαν στην ώρα τους, ανάλογα με τη γραμμή και τα διαθέσιμα στοιχεία.
 
-ΠΩΣ ΠΑΕΙ Η ΓΡΑΜΜΗ
-• Στις συχνές γραμμές, δες εκτιμώμενη μέση αναμονή από τα καταγεγραμμένα χρονικά διαστήματα ανάμεσα στα λεωφορεία (όχι το πρόγραμμα) και ιστορικό 7 ημερών, όπου υπάρχουν στοιχεία.
-• Στις πιο αραιές γραμμές, δες πόσα μετρημένα δρομολόγια έφυγαν στην ώρα τους από την αφετηρία. Η κάλυψη διαφέρει ανά γραμμή και πόλη.
+Οι καθημερινές σου μετακινήσεις
+• Κράτησε τις στάσεις και τις γραμμές σου στα αγαπημένα. Αποθήκευσε το σπίτι και τη δουλειά σου για γρήγορη αναζήτηση.
+• Βάλε ειδοποίηση για να μάθεις πότε πλησιάζει το λεωφορείο ή πότε να κατέβεις. Χρειάζονται οι αντίστοιχες άδειες στη συσκευή σου.
+• Κατέβασε τον χάρτη της πόλης και τα διαθέσιμα προγράμματα των αγαπημένων σου γραμμών για χρήση χωρίς σύνδεση.
+• Πρόσθεσε τη στάση σου στην αρχική οθόνη με το widget για Android ή δες τις επόμενες αφίξεις στο ρολόι σου με Wear OS.
 
-ΑΠΟ ΤΟ Α ΣΤΟ Β
-• Βρες επιλογές διαδρομής με ώρες αναχώρησης και άφιξης, περπάτημα και αλλαγές μέσων.
-• Ακολούθησε τη διαδρομή βήμα βήμα: πού μπαίνεις, πού αλλάζεις και πού κατεβαίνεις.
-• Αποθήκευσε Σπίτι, Δουλειά ή όποιο άλλο μέρος πηγαίνεις συχνά.
+Κάλυψη
+Αθήνα, Θεσσαλονίκη και 28 ακόμη πόλεις. Οι λειτουργίες και τα δεδομένα διαφέρουν ανά πόλη και γραμμή. Οι ζωντανές αφίξεις χρειάζονται σύνδεση και μπορεί να καθυστερούν ή να λείπουν. Για το μετρό και το τραμ της Αθήνας βλέπεις ώρες προγράμματος.
 
-ΛΙΓΟΤΕΡΟ ΨΑΞΙΜΟ ΚΑΘΕ ΜΕΡΑ
-• Κράτησε αγαπημένες στάσεις και γραμμές.
-• Βάλε τη στάση σου στην αρχική οθόνη με Android widget.
-• Ρύθμισε ειδοποίηση για την άφιξη ή την αποβίβασή σου, όπου υποστηρίζεται. Οι ειδοποιήσεις χρειάζονται τις σχετικές άδειες. Οι ρυθμίσεις μπαταρίας της συσκευής μπορεί να τις επηρεάσουν.
-• Κατέβασε διαθέσιμα προγράμματα και χάρτη για χρήση χωρίς σύνδεση. Οι live αφίξεις χρειάζονται δίκτυο.
-
-ΑΝΟΙΧΤΟΣ ΚΩΔΙΚΑΣ
-Ανεξάρτητη προσπάθεια με ανοιχτό κώδικα, στα ελληνικά και στα αγγλικά.
-Η εφαρμογή βελτιώνεται συνεχώς με βάση όσα βγαίνουν στην πράξη. Σχόλια, αναφορές προβλημάτων και συνεισφορές είναι πάντα ευπρόσδεκτα.
-https://github.com/angelospk/athens-transit-app
+Οι Στάσεις διατίθενται δωρεάν, στα ελληνικά και στα αγγλικά, χωρίς διαφημίσεις και χωρίς λογαριασμό.
+Ανοιχτός κώδικας · https://github.com/angelospk/athens-transit-app
 
 ΑΠΟΡΡΗΤΟ
 Η εφαρμογή δεν χρησιμοποιεί analytics ή tracking. Για αναζήτηση διαδρομής στέλνει την αφετηρία και τον προορισμό σε κατά προσέγγιση θέση. Οι προαιρετικές αναφορές προβλημάτων στέλνουν τα στοιχεία που επιλέγεις και τα διαγνωστικά που βλέπεις πριν την αποστολή. Περισσότερα: https://staseis.gr/privacy/
@@ -55,7 +48,7 @@ https://github.com/angelospk/athens-transit-app
 Ανεπίσημη εφαρμογή. Δεν εκπροσωπεί τον ΟΑΣΑ, τον ΟΑΣΘ, τη ΣΤΑΣΥ, την Hellenic Train ή άλλον φορέα συγκοινωνιών. Η διαθεσιμότητα των πληροφοριών εξαρτάται από τις πηγές δεδομένων.
 ```
 
-## Google Play · English (en-US / en-GB)
+## Google Play · English (en-US)
 
 ### Title (30)
 
@@ -63,41 +56,34 @@ Staseis: Live Transit
 
 ### Short description (80)
 
-Find stops, check arrivals and plan your trip in 30 Greek cities.
+Plan trips, find nearby stops and check arrivals in 30 Greek cities.
 
 ### Full description (4000)
 
 ```text
-Where is your bus? When will it reach your stop? Where do you get off?
-Staseis puts the map, arrivals and your journey into one straightforward app, free, with no ads and no account.
+Plan a public transport trip in 30 cities across Greece with Staseis. Find nearby stops, compare routes and see when to leave. In Athens, combine buses, trolleybuses, metro, trams and suburban rail in one trip.
 
-30 CITIES
-Athens, Thessaloniki and 28 more cities in Greece. Coverage varies: where live data is available, you can see bus positions and arrival estimates. Where only timetables are available, times are clearly marked as scheduled. Data may be delayed or incomplete.
+Plan your trip
+• Search for a place or pick a destination on the map. Compare arrival times, walking distances and transfers.
+• Follow step-by-step directions from your first stop to your destination. See where to board, where to change lines and when to get off.
+• Find the right exit at Athens metro stations where exit information is available.
 
-YOUR STOP AND LINE
-• Search for stops, lines and places in your city.
-• See your line on the map, its stops, buses moving between stops (where live data is available) and available timetables.
-• In Athens, see metro, tram and suburban rail too. Metro and tram times come from timetables.
+Check your stop
+• Open a stop to see the next arrivals. Clear labels distinguish live estimates from scheduled times.
+• Choose a line to trace its route on the map and see every stop in order. When a bus reports its position, you can see exactly which two stops it’s between.
+• Check how often buses ran over the past few days or how many trips started on time, depending on the line and available data.
 
-HOW YOUR LINE IS RUNNING
-• On frequent lines, see estimated average waiting time from observed gaps between buses (not the published timetable) and a seven-day history, where data is available.
-• On less frequent lines, see how many measured runs left their origin on time. Coverage varies by line and city.
+Make everyday trips easier
+• Save your usual stops and lines. Add Home and Work to look up a trip without typing the address again.
+• Set an alert when your bus is approaching or when it’s time to get off. Alerts require device permissions.
+• Download the city map and available timetables for your saved lines to use offline.
+• Add a stop to your Android home screen with the widget or check the next arrivals on your Wear OS watch.
 
-FROM A TO B
-• Find journey options with departure and arrival times, walking and transfers.
-• Follow your trip step by step: where to board, where to transfer and where to get off.
-• Save Home, Work or any other place you visit often.
+Coverage
+Staseis covers Athens, Thessaloniki and 28 other Greek cities. Features and data vary by city and line. Live estimates require an internet connection and can be delayed or unavailable. Athens metro and tram times are scheduled.
 
-LESS SEARCHING EVERY DAY
-• Save favourite stops and lines.
-• Put your stop on your home screen with an Android widget.
-• Set an arrival or alighting alert where supported. Alerts need the relevant permissions. Your device's battery settings may affect them.
-• Download available timetables and a map for offline use. Live arrivals need a network connection.
-
-OPEN SOURCE
-An independent, open-source project, available in Greek and English.
-The app keeps improving from real-world use. Feedback, bug reports and contributions are always welcome.
-https://github.com/angelospk/athens-transit-app
+Staseis is free and available in Greek and English, with no ads or account required.
+Open source · https://github.com/angelospk/athens-transit-app
 
 PRIVACY
 The app has no analytics or tracking. Journey searches send an approximate origin and destination to the server. Optional feedback sends the details you choose and the diagnostics you can review before sending. Read more: https://staseis.gr/privacy/
@@ -110,21 +96,11 @@ Unofficial app. Not affiliated with OASA, OASTH, STASY, Hellenic Train or any ot
 | Πεδίο | Ελληνικά | English |
 |---|---|---|
 | Όνομα (30) | Στάσεις: Live Συγκοινωνίες | Staseis: Live Transit |
-| Υπότιτλος (30) | Αφίξεις και διαδρομές | Arrivals and journey planning |
-| Promotional text (170) | Η στάση, οι αφίξεις και η διαδρομή σου σε μία εφαρμογή. Σε 30 πόλεις, με live δεδομένα όπου διατίθενται. Δωρεάν, χωρίς διαφημίσεις, με ανοιχτό κώδικα. | Your stops, arrivals and journeys in one app. In 30 Greek cities, with live data where available. Free, with no ads and open source. |
-| Keywords (100 bytes) | λεωφορείο,μετρό,τραμ,Αθήνα,Θεσσαλονίκη,bus | athens,thessaloniki,metro,tram,greece,timetable,bus,stop,map,commute |
+| Υπότιτλος (30) | Διαδρομές, χάρτες και αφίξεις | Trip planner, maps & arrivals |
+| Promotional text (170) | Σχεδίασε τη διαδρομή σου στο iPhone, δες πού αλλάζεις γραμμή και έλεγξε τις επόμενες αφίξεις από το Apple Watch. Ζωντανές εκτιμήσεις όπου διατίθενται. | Plan your trip on iPhone, see where to change lines and check the next arrivals on Apple Watch. Live estimates are available on supported lines. |
+| Keywords (100 bytes) | Αθήνα,Θεσσαλονίκη,λεωφορείο,μετρό,τραμ,χάρτης,bus | athens,thessaloniki,greece,metro,tram,train,stops,timetable,route,planner,map,alerts,commute,offline |
 
-### Περιγραφές (4000 ανά γλώσσα)
-
-Χρησιμοποίησε την αντίστοιχη πλήρη περιγραφή του Play, με αυτές τις δύο
-ακριβείς αλλαγές. Τα έτοιμα αρχεία βρίσκονται στον φάκελο `launch-2026-12/copy/`.
-
-- Αφαίρεσε τη γραμμή για Android widget.
-- Αντικατάστησε μόνο τη γραμμή ειδοποιήσεων ως εξής:
-
-EL: «• Ρύθμισε ειδοποίηση για την άφιξη ή την αποβίβασή σου, όπου υποστηρίζεται. Οι ειδοποιήσεις χρειάζονται τις σχετικές άδειες και οι ζωντανές ενημερώσεις σύνδεση στο δίκτυο.»
-
-EN: “• Set an arrival or alighting alert where supported. Alerts need the relevant permissions, and live updates need a network connection.”
+Τα ακριβή κείμενα της έκδοσης 1.1.0 στο App Store Connect, μαζί με την περιγραφή και τις σημειώσεις έκδοσης, βρίσκονται στα [ελληνικά](release-1.1.0/el/app-store.json) και στα [αγγλικά](release-1.1.0/en/app-store.json).
 
 Το iPhone χρησιμοποιεί push για ειδοποιήσεις στάσης και Live Activity
 (`lib/background/ios_push.dart`). Η παλιά διατύπωση «μόνο με ανοιχτή εφαρμογή»
