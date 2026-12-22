@@ -2164,7 +2164,10 @@ class _AreaSearchState extends State<AreaSearch> {
   @override
   void didUpdateWidget(AreaSearch old) {
     super.didUpdateWidget(old);
-    if (old.me != widget.me && _text.text.trim().length >= 3) _search(_text.text);
+    if (old.me != widget.me && _text.text.trim().length >= 3) {
+      final api = Deps.of(context).api;
+      if (api.placeBias(old.me) != api.placeBias(widget.me)) _search(_text.text);
+    }
   }
 
   @override

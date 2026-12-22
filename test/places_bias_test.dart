@@ -242,4 +242,51 @@ void main() {
     expect(find.text('Σύνταγμα'), findsNothing);
   });
 
+  testWidgets('the area search keeps results on jitter inside the same 2-decimal cell', (t) async {
+    final asked = <Uri>[];
+    final api = _api(MockClient((r) async {
+      if (r.url.host == 'geocode.haroldpoi.dev') {
+        asked.add(r.url);
+        return _tachyon([(r.url.queryParameters['lat'] == '37.98' ? 'Κολωνάκι' : 'Σύνταγμα', 37.9776, 23.7418)]);
+      }
+      return http.Response('{"features":[]}', 200, headers: {'content-type': 'application/json'});
+    }));
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    await t.runAsync(loadPlacesIndex);
+    Widget wrap((double, double)? me) => Deps(
+          store: AppStore(prefs),
+          live: LiveHub(api),
+          api: api,
+          child: MaterialApp(
+            theme: buildTheme(Brightness.light),
+            home: Scaffold(body: AreaSearch(onPin: (_) {}, me: me)),
+          ),
+        );
+    await t.pumpWidget(wrap(null));
+    await t.enterText(find.byType(TextField), 'Κολω');
+    await t.pump(const Duration(milliseconds: 350));
+    await t.pumpAndSettle();
+    expect(asked, hasLength(1));
+    expect(find.text('Σύνταγμα'), findsOneWidget);
+
+    await t.pumpWidget(wrap((40.70, 22.90))); // outside Athens: effective bias stays city centre
+    await t.pump();
+    expect(find.text('Σύνταγμα'), findsOneWidget);
+    await t.pump(const Duration(milliseconds: 350));
+    expect(asked, hasLength(1));
+
+    await t.pumpWidget(wrap((37.97787, 23.74035))); // rounds to 37.98, 23.74
+    await t.pump(const Duration(milliseconds: 350));
+    await t.pumpAndSettle();
+    expect(asked, hasLength(2));
+    expect(find.text('Κολωνάκι'), findsOneWidget);
+
+    await t.pumpWidget(wrap((37.9810, 23.7440))); // same 37.98, 23.74 cell
+    await t.pump();
+    expect(find.text('Κολωνάκι'), findsOneWidget, reason: 'results must not flash/clear on jitter');
+    await t.pump(const Duration(milliseconds: 350));
+    expect(asked, hasLength(2));
+  });
+
 }

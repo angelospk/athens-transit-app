@@ -76,7 +76,28 @@ void main() {
     expect((await api.trips()).s.single.$1, 'NEW STOP', reason: 'the session memory holds the fresh answer');
   });
 
-  test('same GTFS version: the disk copy is served before the background refresh finishes', () async {
+  test('same GTFS version: the disk copy is served without re-downloading', () async {
+    final cache = MemoryCache();
+    await cache.write('trips', _trips('same', 'OLD STOP'));
+    var tripsAsked = 0;
+    final api = Api(
+      cache: cache,
+      client: MockClient((r) async {
+        if (r.url.path == '/v1/status') return _json({'ok': true, 'gtfs_version': 'same'});
+        if (r.url.path == '/trips.json') {
+          tripsAsked++;
+          return _json(_trips('same', 'REFRESHED STOP'));
+        }
+        return http.Response('no', 404);
+      }),
+    );
+    final got = await api.trips();
+    expect(got.s.single.$1, 'OLD STOP');
+    await Future<void>.delayed(Duration.zero);
+    expect(tripsAsked, 0);
+  });
+
+  test('unknown GTFS version: the disk copy is served before the background refresh finishes', () async {
     final cache = MemoryCache();
     await cache.write('trips', _trips('same', 'OLD STOP'));
     final refresh = Completer<http.Response>();
@@ -84,7 +105,7 @@ void main() {
     final api = Api(
       cache: cache,
       client: MockClient((r) async {
-        if (r.url.path == '/v1/status') return _json({'ok': true, 'gtfs_version': 'same'});
+        if (r.url.path == '/v1/status') return _json({'ok': true});
         if (r.url.path == '/trips.json') {
           tripsAsked++;
           return refresh.future;

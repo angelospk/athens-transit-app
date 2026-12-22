@@ -472,7 +472,8 @@ class Api {
     if (saved != null) {
       final current = await _currentGtfs();
       final savedV = _payloadVersion(saved) ?? await _cache.read(vk);
-      if (current != null && savedV != current) {
+      if (current != null && savedV == current) return saved;
+      if (current != null) {
         // A new GTFS: never use the previous deploy's copy online; offline still falls back to it.
         try {
           return await _fetchStatic(k, url, version: current);
@@ -480,7 +481,7 @@ class Api {
           return saved;
         }
       }
-      _fetchStatic(k, url, version: current ?? savedV).ignore();
+      _fetchStatic(k, url, version: savedV).ignore();
       return saved;
     }
     return _fetchStatic(k, url, version: _gtfsVersion);
@@ -812,11 +813,12 @@ class Api {
 
   // The bias is the user's fix rounded to 2 decimals (as the web) when it is inside the city, else its centre.
   static String _coord2(double x) => num.parse(x.toStringAsFixed(2)).toString();
-  (String, String) _placeBias(Pt? near) => near != null && city.containsPlace(near)
+  /// The geocoding bias: [near] rounded to 2 decimals (as the web) when inside the city, else its centre.
+  (String, String) placeBias(Pt? near) => near != null && city.containsPlace(near)
       ? (_coord2(near.$1), _coord2(near.$2))
       : ('${city.centre.$1}', '${city.centre.$2}');
   String _placeKey(String folded, Pt? near) {
-    final at = _placeBias(near);
+    final at = placeBias(near);
     return '${city.id}|${at.$1},${at.$2}|$folded';
   }
 
@@ -928,7 +930,7 @@ class Api {
   }
 
   Future<_Geocoded> _places(String q, Pt? near) async {
-    final numbered = _looksNumbered(q), bias = _placeBias(near);
+    final numbered = _looksNumbered(q), bias = placeBias(near);
     Future<List<Place>> ask(String qq, bool addressLayer, String matchQuery) async {
       final u = Uri.parse(placesUrl).replace(queryParameters: {
         'q': qq,
