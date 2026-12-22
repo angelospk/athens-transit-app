@@ -17,6 +17,7 @@ import '../core/nearby.dart';
 import '../core/rules.dart';
 import '../data/live.dart';
 import '../l10n/l10n.dart';
+import 'active_poll.dart';
 import 'alert_sheet.dart';
 import 'levels.dart';
 import 'line_speed.dart';
@@ -39,7 +40,7 @@ class VehiclePanel extends StatefulWidget {
   State<VehiclePanel> createState() => _VehiclePanelState();
 }
 
-class _VehiclePanelState extends State<VehiclePanel> {
+class _VehiclePanelState extends State<VehiclePanel> with WidgetsBindingObserver, ActivePollMixin {
   LineLive? live;
   LineStatic? st;
   Object? error;
@@ -47,16 +48,36 @@ class _VehiclePanelState extends State<VehiclePanel> {
   Timer? _timer;
   Set<String> _stopped = {}; // alerts that fired or were stopped from the card («Σταμάτα»)
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
+  void _startTimer() {
+    if (!pollActive) return;
     // A line the hub does not poll is asked again every 15 s: the bus moves on, and a failed load (no
     // network) recovers by itself.
     _timer ??= Timer.periodic(const Duration(seconds: 15), (_) {
+      if (!pollActive) return;
       if (!Deps.of(context).live.lives.containsKey(widget.line) || error != null) _load();
       _loadStopped();
       Deps.of(context).live.loadQuality([widget.line]); // this bus's live level (asked at most every 10 s)
     });
+  }
+
+  @override
+  void onPollPause() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  @override
+  void onPollResume() {
+    _startTimer();
+    _load();
+    _loadStopped();
+    Deps.of(context).live.loadQuality([widget.line]);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _startTimer();
     if (st == null) _load();
     _loadStopped();
     Deps.of(context).live.loadQuality([widget.line]);
@@ -88,7 +109,8 @@ class _VehiclePanelState extends State<VehiclePanel> {
     final d = Deps.of(context);
     final line = widget.line; // a load for a line the card no longer shows is dropped
     try {
-      final s = st ?? await d.api.lineStatic(line);
+      final s = st ?? d.live.statics[line] ?? await d.api.lineStatic(line);
+      d.live.statics[line] ??= s;
       final hub = d.live.lives[line];
       final l = hub ?? await d.api.live(line);
       if (hub == null) d.live.markOk(dataAt: l.updatedAt); // the offline note's clock counts this line too
@@ -205,7 +227,8 @@ class _VehiclePanelState extends State<VehiclePanel> {
     // The live level of this bus (contract rev 23), in its colour; a city without levels: how late it runs.
     final ph = vehiclePhrase(d.live.qualityOf(widget.line)?.value.vehicles[v.id], delay, tx);
     final level = ph != null && ph.level.live ? (ph.text, levelText(context, ph.level)) : delayNote(context, delay);
-    final offline = d.live.isOffline || !d.api.net.value;
+    final offline = d.live.isOffline || !d.api.net.value || !d.live.isLineLive(widget.line);
+    final lagging = offline || age > maxFixAgeS;
     final shownTo = allStops ? stops.length : min(stops.length, from + _firstStops);
     final passed = from > 0 && from <= stops.length ? titleCase(s.stops[stops[from - 1]]?.name ?? stops[from - 1]) : null;
     return ListView(controller: widget.scroll, padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
@@ -246,8 +269,8 @@ class _VehiclePanelState extends State<VehiclePanel> {
       const SizedBox(height: 6),
       Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 6, runSpacing: 2, children: [
         for (final (i, w) in [
-          // No network (UX v2, 4A): the map draws it faded where it probably is now; say so, with its last real fix.
-          if (offline)
+          // No network or lagging GPS (UX v2, 4A): the map draws it faded where it probably is now; say so, with its last real fix.
+          if (lagging)
             Text(tx.vehicleEstimate(dataClock(v.positionAt, now)), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: t.muted))
           else
             Text(tx.vehicleFixAge(ago(age)), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: age <= 90 ? t.onTime : t.late)),

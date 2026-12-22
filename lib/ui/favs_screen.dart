@@ -15,6 +15,7 @@ import '../core/last_bus.dart';
 import '../core/nearby.dart';
 import '../data/store.dart';
 import '../l10n/l10n.dart';
+import 'active_poll.dart';
 import 'alert_sheet.dart' show dayClock, remindLast;
 import 'map_sel.dart';
 import 'menu.dart' show PlacesScreen;
@@ -227,16 +228,35 @@ class _FavCard extends StatefulWidget {
   State<_FavCard> createState() => _FavCardState();
 }
 
-class _FavCardState extends State<_FavCard> {
+class _FavCardState extends State<_FavCard> with WidgetsBindingObserver, ActivePollMixin {
   List<String> _all = []; // every line at the stop
   Timer? _timer;
 
   FavStop get fav => widget.fav;
 
+  void _startTimer() {
+    if (!pollActive) return;
+    _timer ??= Timer.periodic(const Duration(seconds: 30), (_) {
+      if (pollActive) _load();
+    });
+  }
+
+  @override
+  void onPollPause() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  @override
+  void onPollResume() {
+    _startTimer();
+    if (_all.isEmpty) _load();
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _timer ??= Timer.periodic(const Duration(seconds: 30), (_) => _load());
+    _startTimer();
     if (_all.isEmpty) _load();
   }
 

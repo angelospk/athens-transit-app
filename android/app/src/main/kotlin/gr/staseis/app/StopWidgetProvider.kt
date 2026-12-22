@@ -13,6 +13,7 @@ import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetLaunchIntent
 import es.antonborri.home_widget.HomeWidgetProvider
 import org.json.JSONArray
+import org.json.JSONObject
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -43,13 +44,38 @@ class StopWidgetProvider : HomeWidgetProvider() {
 
     private fun views(context: Context, widgetData: SharedPreferences, maxRows: Int, head: Boolean, delay: Boolean): RemoteViews {
         val now = System.currentTimeMillis() / 1000
-        val rows = try { JSONArray(widgetData.getString("w_rows", "[]")) } catch (e: Exception) { JSONArray() }
+        val stopRows = try { JSONArray(widgetData.getString("w_rows", "[]")) } catch (_: Exception) { JSONArray() }
+        val placePayload = widgetData.getString("p_payload", null)?.takeIf { it.isNotBlank() }?.let {
+            try { JSONObject(it) } catch (_: Exception) { null }
+        }
+        val placeRows = placePayload?.optJSONArray("rows") ?: JSONArray()
+        val usePlace = placePayload != null && (placeRows.length() > 0 || stopRows.length() == 0)
+        val rows = if (usePlace) placeRows else stopRows
         val v = RemoteViews(context.packageName, R.layout.stop_widget)
         v.setOnClickPendingIntent(R.id.widget_root, HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java))
-        widgetData.getString("w_title", null)?.let { v.setTextViewText(R.id.title, it) }
-        val at = (widgetData.all["w_at"] as? Number)?.toLong() ?: 0L // home_widget saves a small Dart int as Integer
+        val title = if (usePlace) {
+            widgetData.getString("p_title", null)
+                ?: placePayload?.optString("name", "")?.ifEmpty { null }
+                ?: widgetData.getString("w_title", null)
+        } else {
+            widgetData.getString("w_title", null)
+        }
+        title?.let { v.setTextViewText(R.id.title, it) }
+        val at = if (usePlace) {
+            placePayload?.optLong("at", 0L) ?: 0L
+        } else {
+            (widgetData.all["w_at"] as? Number)?.toLong() ?: 0L // home_widget saves a small Dart int as Integer
+        }
         val age = if (at == 0L) "" else " · " + context.getString(R.string.stop_widget_age, ((now - at) / 60).toInt())
-        widgetData.getString("w_sub", null)?.let { v.setTextViewText(R.id.sub, it + age) }
+        val baseSub = if (usePlace) {
+            widgetData.getString("p_sub", null)
+                ?: if (placePayload?.optBoolean("offline") == true) "Offline"
+                else placePayload?.optString("label", "")?.ifEmpty { null }
+                ?: widgetData.getString("w_sub", null)
+        } else {
+            widgetData.getString("w_sub", null)
+        }
+        baseSub?.let { v.setTextViewText(R.id.sub, it + age) }
         // A short widget keeps the lines: the stop's name and the age go.
         val visible = if (head) View.VISIBLE else View.GONE
         v.setViewVisibility(R.id.title, visible)
@@ -60,15 +86,17 @@ class StopWidgetProvider : HomeWidgetProvider() {
         var shown = 0
         for (i in 0 until rows.length()) {
             if (shown == maxRows) break
-            val r = rows.getJSONObject(i)
-            val times = r.getJSONArray("at")
+            val r = rows.optJSONObject(i) ?: continue
+            val times = r.optJSONArray("at") ?: continue
+            if (times.length() == 0) continue
             val scheduled = r.optBoolean("scheduled")
-            val left = (0 until times.length()).map { times.getLong(it) - now }.filter { if (scheduled) it >= 0 else it > -60 }
+            val left = (0 until times.length()).map { times.optLong(it, 0L) - now }.filter { if (scheduled) it >= 0 else it > -60 }
             if (left.isEmpty()) continue
             v.setViewVisibility(ROW[shown], View.VISIBLE)
-            v.setTextViewText(LINE[shown], r.getString("line"))
-            v.setTextColor(LINE[shown], Color.parseColor(r.getString("fg")))
-            val bg = Color.parseColor(r.getString("bg"))
+            v.setTextViewText(LINE[shown], r.optString("line"))
+            val fg = try { Color.parseColor(r.optString("fg")) } catch (_: Exception) { Color.WHITE }
+            val bg = try { Color.parseColor(r.optString("bg")) } catch (_: Exception) { Color.parseColor("#24282C") }
+            v.setTextColor(LINE[shown], fg)
             if (Build.VERSION.SDK_INT >= 31) v.setColorStateList(LINE[shown], "setBackgroundTintList", ColorStateList.valueOf(bg))
             else v.setInt(LINE[shown], "setBackgroundColor", bg)
             // The destination, the next bus big, the one after small: «→ Πειραιάς  2′ · 14′».
@@ -80,7 +108,7 @@ class StopWidgetProvider : HomeWidgetProvider() {
             // «αργεί 7′» of the first bus (the app's words, saved with the row), only while that bus is still on the list
             // and the size has room for it.
             val words = r.optString("delay")
-            val firstStillThere = times.getLong(0) - now > -60
+            val firstStillThere = times.optLong(0, 0L) - now > -60
             if (delay && words.isNotEmpty() && firstStillThere) {
                 v.setTextViewText(DELAY[shown], words)
                 v.setTextColor(DELAY[shown], context.getColor(if (r.optBoolean("late")) R.color.widget_late else R.color.widget_muted))

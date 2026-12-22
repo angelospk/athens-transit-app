@@ -83,11 +83,14 @@ class MainActivity : FlutterActivity() {
         // The favourite stops for the Wear OS app (lib/background/watch_sync.dart, docs/WATCH.md): one
         // DataItem the watch reads at start and listens to. Without Google Play services it fails quietly.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "gr.staseis.app/watch").setMethodCallHandler { call, result ->
-            if (call.method != "sync") return@setMethodCallHandler result.notImplemented()
+            if (call.method != "sync" && call.method != "syncTrip") return@setMethodCallHandler result.notImplemented()
             val json = call.arguments as? String
-            if (json == null || json.length > 16_000) return@setMethodCallHandler result.error("bad", "payload", null)
+            if (json == null || json.toByteArray(Charsets.UTF_8).size > WATCH_MAX_PAYLOAD_BYTES) {
+                return@setMethodCallHandler result.error("bad", "payload", null)
+            }
             try {
-                val req = PutDataMapRequest.create(WATCH_FAVS_PATH).apply { dataMap.putString("json", json) }
+                val path = if (call.method == "syncTrip") WATCH_TRIP_PATH else WATCH_FAVS_PATH
+                val req = PutDataMapRequest.create(path).apply { dataMap.putString("json", json) }
                     .asPutDataRequest().setUrgent()
                 Wearable.getDataClient(this).putDataItem(req)
                     .addOnSuccessListener { result.success(null) }
@@ -232,6 +235,8 @@ class MainActivity : FlutterActivity() {
 
     companion object {
         const val WATCH_FAVS_PATH = "/staseis/favs"
+        const val WATCH_TRIP_PATH = "/staseis/trip"
+        const val WATCH_MAX_PAYLOAD_BYTES = 16_000
         const val UPDATE_REQUEST_CODE = 1001
 
         /// The https link of a VIEW intent (the manifest lets in only staseis.gr's app pages); null for any other.

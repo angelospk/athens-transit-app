@@ -2,8 +2,11 @@
 // (a page from the menu, the search) instead of pushing a page: the map stays behind the sheet.
 // The menu's pages open over the map (navKey); the map is the first route.
 
+import 'dart:async' show unawaited;
+
 import 'package:flutter/material.dart';
 
+import '../background/watch_sync.dart' show clearWatchTrip;
 import '../core/address_rules.dart';
 import '../core/geo.dart';
 import '../core/muni.dart';
@@ -14,7 +17,7 @@ import 'planner_screen.dart';
 import 'stop_screen.dart';
 import 'search.dart' show closeSearchIfOpen;
 import 'stopfix_bar.dart' show stopFix;
-import 'trip_focus.dart' show ActiveTrip;
+import 'trip_focus.dart' show ActiveTrip, syncActiveTripToWatch;
 import 'widgets.dart' show titleCase;
 
 sealed class MapSel {
@@ -286,17 +289,20 @@ void leftTripPage() {
 
 /// Trip focus mode: the map alone (the pages over it close, its sheet too), the trip drawn on it and followed
 /// step by step (trip_focus.dart).
-void startTripFocus(ActiveTrip trip) {
+void startTripFocus(ActiveTrip trip, {String? city}) {
   activeTrip.value = trip;
   mapSel.value = null;
   _toMap(keepTrip: true); // the route screen's back must not take the trip off the map
   tripDraw.value = trip.draw;
+  syncActiveTripToWatch(trip, city: city);
 }
 
 /// «Σταμάτα»: the trip leaves the map.
 void stopTripFocus() {
+  final prev = activeTrip.value;
   activeTrip.value = null;
   tripDraw.value = null;
+  unawaited(clearWatchTrip(city: prev?.city ?? ''));
 }
 
 /// A trip for the planner to plan: its ends (label and points). A null start keeps the planner's; a null
@@ -313,7 +319,11 @@ void showPlanner({PlanEnd? from, PlanEnd? to, bool keepTrip = false}) {
 
 /// Opens s on the map's sheet. From a page: back from s reopens the pages it closed.
 void showOnMap(MapSel s) {
-  if (activeTrip.value != null) activeTrip.value = null; // a tapped notification or jump to a stop/bus leaves focus mode
+  if (activeTrip.value != null) {
+    final prev = activeTrip.value;
+    activeTrip.value = null; // a tapped notification or jump to a stop/bus leaves focus mode
+    unawaited(clearWatchTrip(city: prev?.city ?? ''));
+  }
   final pages = pageLog.pages;
   _toMap(keepTrip: true); // a trip on the map stays: back reopens its route screen
   followBus.value = false;

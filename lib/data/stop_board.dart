@@ -1,4 +1,6 @@
 // A physical stop's shared live and timetable board. Empty selected lines means all lines here.
+import 'dart:async';
+
 import '../core/athens_time.dart';
 import '../core/city.dart';
 import '../core/eta.dart';
@@ -78,29 +80,53 @@ class StopBoard {
   ServerStopBoard? server;
 
   Future<void> load({void Function()? onUpdate}) async {
+    var notifyScheduled = false;
+    var dirty = false;
+    void notify() {
+      if (onUpdate == null) return;
+      dirty = true;
+      if (notifyScheduled) return;
+      notifyScheduled = true;
+      scheduleMicrotask(() {
+        notifyScheduled = false;
+        if (dirty) {
+          dirty = false;
+          onUpdate();
+        }
+      });
+    }
+
     final recoveries = hub.api.networkRecoveries;
     if (index == null && (!loaded || hub.api.net.value)) {
       await _resolve();
-      onUpdate?.call();
+      notify();
     }
-    await Future.wait([
-      if (resolvedStopId case final id? when id != _codeFor)
-        _loadCode(id).then((_) => onUpdate?.call()),
-      hub.loadStatics(lines).then((_) => onUpdate?.call()),
-      if (hub.api.city.service != Service.timetable)
-        _loadPositions().then((_) => onUpdate?.call()),
-      _loadSchedules(onUpdate),
-      () async {
-        final id = resolvedStopId ?? stopId;
-        server = id != null ? await hub.api.stopBoard(id) : null;
-      }(),
-    ]);
+    final id = resolvedStopId ?? stopId;
+    final serverFuture = id != null ? hub.api.stopBoard(id) : Future<ServerStopBoard?>.value(null);
+    // Start independent tasks immediately; wait for server board before deciding on code & tile fan-out.
+    final staticsFuture = hub.loadStatics(lines).then((_) => notify());
+    final schedulesFuture = _loadSchedules(notify);
+    server = await serverFuture;
+    final serverSettledOnline = hub.api.net.value && server != null && !server!.pending;
+    if (server?.code case final c? when c.isNotEmpty && id != null) {
+      code = c;
+      _codeFor = id;
+    }
+    final followUps = <Future<void>>[
+      staticsFuture,
+      schedulesFuture,
+      if (id != null && id != _codeFor) _loadCode(id).then((_) => notify()),
+      if (hub.api.city.service != Service.timetable && !serverSettledOnline)
+        _loadPositions().then((_) => notify()),
+    ];
+    await Future.wait(followUps);
     // A tile or static request may establish connectivity after a warm cache
     // already returned its offline timetable in this refresh.
     if (hub.api.net.value && hub.api.networkRecoveries != recoveries) {
-      await _loadSchedules(onUpdate);
+      await _loadSchedules(notify);
     }
     loaded = true;
+    dirty = false;
     onUpdate?.call();
   }
 
@@ -226,9 +252,13 @@ class StopBoard {
 
   bool _hasLineCoverage(String line) {
     if (!hub.isLineLive(line) || !_hasPlatform(line)) return false;
+    final serverAt = !offline && server != null && !server!.pending && server!.updatedAt > 0
+        ? server!.updatedAt
+        : null;
     final at =
         hub.lives[line]?.updatedAt ??
-        (_tileLines.contains(line) ? _tileCoverageAt : null);
+        (_tileLines.contains(line) ? _tileCoverageAt : null) ??
+        serverAt;
     if (at == null) return false;
     final age = hub.nowS - at;
     return age >= 0 && age <= maxFixAgeS;

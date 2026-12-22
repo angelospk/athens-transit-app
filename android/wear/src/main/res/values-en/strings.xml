@@ -42,4 +42,12 @@
     <string name="city">City</string>
     <string name="athens">Athens</string>
     <string name="thessaloniki">Thessaloniki</string>
+    <string name="trip_title">Trip</string>
+    <string name="trip_active">Active trip</string>
+    <string name="trip_estimated">Estimated trip</string>
+    <string name="trip_estimate_short">estimate</string>
+    <string name="trip_status_live">live</string>
+    <string name="trip_status_estimated">estimate · offline</string>
+    <string name="trip_summary">%1$d legs · %2$d points</string>
+    <string name="trip_none">No active trip.</string>
 </resources>

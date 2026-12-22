@@ -89,11 +89,11 @@ import live_card
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "StaseisWatchSync") {
       let channel = FlutterMethodChannel(name: "gr.staseis.app/watch", binaryMessenger: registrar.messenger())
       channel.setMethodCallHandler { [weak self] call, result in
-        guard call.method == "sync" else { return result(FlutterMethodNotImplemented) }
+        guard call.method == "sync" || call.method == "syncTrip" else { return result(FlutterMethodNotImplemented) }
         guard let json = call.arguments as? String, json.utf8.count <= 16_000 else {
           return result(FlutterError(code: "bad", message: "payload", details: nil))
         }
-        self?.watch.send(json)
+        if call.method == "sync" { self?.watch.send(json) } else { self?.watch.sendTrip(json) }
         result(nil)
       }
     }
@@ -233,6 +233,7 @@ final class LinksBridge {
 /// All its state is touched on the main queue (WCSession calls back on a background queue).
 final class WatchSender: NSObject, WCSessionDelegate {
   private var last: String?
+  private var lastTrip: String?
 
   func activate() {
     guard WCSession.isSupported() else { return }
@@ -246,11 +247,20 @@ final class WatchSender: NSObject, WCSessionDelegate {
     push()
   }
 
+  func sendTrip(_ json: String) {
+    guard Thread.isMainThread else { return DispatchQueue.main.async { self.sendTrip(json) } }
+    lastTrip = json
+    push()
+  }
+
   private func push() {
-    guard WCSession.isSupported(), let json = last else { return }
+    guard WCSession.isSupported(), last != nil || lastTrip != nil else { return }
     let s = WCSession.default
     guard s.activationState == .activated, s.isPaired, s.isWatchAppInstalled else { return } // sent later
-    try? s.updateApplicationContext(["json": json])
+    var context: [String: Any] = [:]
+    if let json = last { context["json"] = json }
+    if let trip = lastTrip { context["trip"] = trip }
+    try? s.updateApplicationContext(context)
   }
 
   func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) {

@@ -29,6 +29,7 @@ import '../core/stop_window.dart';
 import '../data/live.dart';
 import '../data/locate.dart';
 import '../l10n/l10n.dart';
+import 'active_poll.dart';
 import 'alert_sheet.dart';
 import 'levels.dart';
 import 'map_sel.dart';
@@ -49,7 +50,7 @@ class LinePanel extends StatefulWidget {
   State<LinePanel> createState() => _LinePanelState();
 }
 
-class _LinePanelState extends State<LinePanel> {
+class _LinePanelState extends State<LinePanel> with WidgetsBindingObserver, ActivePollMixin {
   LineStatic? st;
   LineLive? live;
   String name = '';
@@ -59,10 +60,29 @@ class _LinePanelState extends State<LinePanel> {
   Future<Map<String, dynamic>?>? _sched;
   Pt? _me; // the user, when location is already allowed: the nearest stop and the walk
 
+  void _startTimer() {
+    if (!pollActive) return;
+    _timer ??= Timer.periodic(const Duration(seconds: 30), (_) {
+      if (pollActive) _loadLive();
+    });
+  }
+
+  @override
+  void onPollPause() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  @override
+  void onPollResume() {
+    _startTimer();
+    _loadLive();
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _timer ??= Timer.periodic(const Duration(seconds: 30), (_) => _loadLive());
+    _startTimer();
     if (st == null) _load();
     if (_me == null) {
       knownPosition().then((p) {

@@ -17,6 +17,7 @@ import gr.staseis.app.wear.core.City
 import gr.staseis.app.wear.core.Payload
 import gr.staseis.app.wear.data.CityStore
 import gr.staseis.app.wear.glance.Glance
+import gr.staseis.app.wear.sync.TripSync
 import kotlinx.coroutines.flow.MutableStateFlow
 
 private fun stopRoute(s: StopRef) = "stop/${s.city.key}/${s.id}?name=${Uri.encode(s.name)}"
@@ -29,6 +30,7 @@ fun StaseisApp(deepLink: MutableStateFlow<Target?>) {
     val nav = rememberSwipeDismissableNavController()
     val link by deepLink.collectAsState()
     val city by remember { CityStore.flow(ctx) }.collectAsState(initial = remember { CityStore.current(ctx) })
+    val activeTrip by remember { TripSync.flow(ctx) }.collectAsState()
     LaunchedEffect(link) {
         val route = when (val t = link) {
             null -> null
@@ -49,11 +51,16 @@ fun StaseisApp(deepLink: MutableStateFlow<Target?>) {
                 composable("home") {
                     HomeScreen(
                         city,
+                        activeTrip = activeTrip,
+                        onTrip = { nav.navigate("trip") },
                         onFavs = { nav.navigate("favs") },
                         onSearch = { nav.navigate("search") },
                         onNearby = { nav.navigate("nearby") },
                         onCity = { nav.navigate("city") },
                     )
+                }
+                composable("trip") {
+                    ActiveTripScreen(activeTrip)
                 }
                 composable("favs") {
                     FavouritesScreen(open, onSearch = { nav.navigate("search") }, onNearby = { nav.navigate("nearby") })

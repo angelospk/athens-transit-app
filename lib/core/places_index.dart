@@ -4,6 +4,7 @@
 // in 0 ms, before Tachyon answers and without a network: accents and case ignored, Greeklish too.
 
 import 'dart:convert';
+import 'dart:isolate';
 
 import 'package:flutter/services.dart';
 
@@ -144,12 +145,18 @@ Future<PlacesIndex>? _loading;
 /// The gazetteer once loaded (null before [loadPlacesIndex] has finished).
 PlacesIndex? get placesIndex => _index;
 
+const _bigPlacesBytes = 64 * 1024;
+
+Future<PlacesIndex> _parsePlacesOff(String raw) => raw.length > _bigPlacesBytes
+    ? Isolate.run(() => PlacesIndex.parse(raw))
+    : Future.value(PlacesIndex.parse(raw));
+
 /// Loads the gazetteer once, off the first keystroke (the search asks for it when it opens). A missing or
 /// broken asset gives an empty index: the search then waits for Tachyon as before.
 Future<PlacesIndex> loadPlacesIndex({AssetBundle? bundle}) => _loading ??= () async {
       try {
         final raw = await (bundle ?? rootBundle).loadString('assets/places_el.json');
-        return _index = PlacesIndex.parse(raw);
+        return _index = await _parsePlacesOff(raw);
       } catch (_) {
         return _index = PlacesIndex.empty;
       }

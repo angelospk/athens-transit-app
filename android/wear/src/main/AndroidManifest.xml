@@ -79,6 +79,10 @@
                     android:host="*"
                     android:path="/staseis/favs"
                     android:scheme="wear" />
+                <data
+                    android:host="*"
+                    android:path="/staseis/trip"
+                    android:scheme="wear" />
             </intent-filter>
         </service>
     </application>

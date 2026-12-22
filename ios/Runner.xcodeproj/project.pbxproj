@@ -65,6 +65,7 @@
 		F7EDF70F4096A21F72D97695 /* WatchFavs.swift in Sources */ = {isa = PBXBuildFile; fileRef = B87ED6F45AEBFC1D4F662631 /* WatchFavs.swift */; };
 		2ED9B1D3E57EEB2AB79952FD /* SearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70B92C80B95411AFDFA98A43 /* SearchView.swift */; };
 		0BAD94F8082B77F4B9255B73 /* LineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32924D95F4056C692CEA4786 /* LineView.swift */; };
+		C4A7E2B918D3F056A1B2C301 /* ActiveTrip.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4A7E2B918D3F056A1B2C302 /* ActiveTrip.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -215,6 +216,7 @@
 		B87ED6F45AEBFC1D4F662631 /* WatchFavs.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchFavs.swift; sourceTree = "<group>"; };
 		70B92C80B95411AFDFA98A43 /* SearchView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SearchView.swift; sourceTree = "<group>"; };
 		32924D95F4056C692CEA4786 /* LineView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LineView.swift; sourceTree = "<group>"; };
+		C4A7E2B918D3F056A1B2C302 /* ActiveTrip.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ActiveTrip.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -253,6 +255,7 @@
 		19D0A61D41700286C38744DC /* Shared */ = {
 			isa = PBXGroup;
 			children = (
+				C4A7E2B918D3F056A1B2C302 /* ActiveTrip.swift */,
 				0E14B4E6A79A2F283F54C4B3 /* Arrivals.swift */,
 				83BF28BB1F0A7A5934EBD91F /* City.swift */,
 				4B6DE6110A48BB0CFEC2EAD3 /* ComplicationTimeline.swift */,
@@ -711,6 +714,7 @@
 				438C58830B523749FF80021B /* WatchFavs.swift in Sources */,
 				2ED9B1D3E57EEB2AB79952FD /* SearchView.swift in Sources */,
 				0BAD94F8082B77F4B9255B73 /* LineView.swift in Sources */,
+				C4A7E2B918D3F056A1B2C301 /* ActiveTrip.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -17,7 +17,58 @@ import WidgetKit
 struct StaseisLiveBundle: WidgetBundle {
     var body: some Widget {
         LiveCardWidget()
+        StopHomeWidget()
+        PlaceHomeWidget()
     }
+}
+
+private struct HomeEntry: TimelineEntry { let date: Date; let title: String; let subtitle: String; let rows: [String]; let offline: Bool }
+private struct HomeProvider: TimelineProvider {
+    let place: Bool
+    func placeholder(in context: Context) -> HomeEntry { HomeEntry(date: .now, title: place ? "Σπίτι" : "Η στάση μου", subtitle: "", rows: ["—"], offline: false) }
+    func getSnapshot(in context: Context, completion: @escaping (HomeEntry) -> Void) { completion(read()) }
+    func getTimeline(in context: Context, completion: @escaping (Timeline<HomeEntry>) -> Void) {
+        completion(Timeline(entries: [read()], policy: .after(.now.addingTimeInterval(60))))
+    }
+    private func read() -> HomeEntry {
+        let d = UserDefaults(suiteName: "group.gr.staseis.app") ?? .standard
+        let title = d.string(forKey: place ? "p_title" : "w_title") ?? (place ? "Σπίτι" : "Η στάση μου")
+        let subtitle = d.string(forKey: place ? "p_sub" : "w_sub") ?? ""
+        let raw = d.string(forKey: place ? "p_payload" : "w_rows") ?? "[]"
+        var rows: [String] = []
+        if let data = raw.data(using: .utf8), let decoded = try? JSONSerialization.jsonObject(with: data) {
+            let object: [[String: Any]]? = place ? (decoded as? [String: Any])?["rows"] as? [[String: Any]] : decoded as? [[String: Any]]
+            if let object {
+            for row in object.prefix(4) {
+                let line = row["line"] as? String ?? ""
+                let at = (row["at"] as? [NSNumber])?.first?.int64Value ?? 0
+                let time = at > 0 ? Date(timeIntervalSince1970: TimeInterval(at)).formatted(date: .omitted, time: .shortened) : "—"
+                rows.append(line.isEmpty ? time : "\(line)  \(time)")
+            }
+            }
+        }
+        if rows.isEmpty { rows = ["—"] }
+        return HomeEntry(date: .now, title: title, subtitle: subtitle, rows: rows, offline: subtitle == "Offline")
+    }
+}
+
+private struct HomeWidgetView: View {
+    let entry: HomeEntry
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(entry.title).font(.headline).lineLimit(1)
+            if !entry.subtitle.isEmpty { Text(entry.subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+            ForEach(entry.rows, id: \.self) { Text($0).font(.subheadline.monospacedDigit()).lineLimit(1) }
+            if entry.offline { Text("Offline").font(.caption2).foregroundStyle(.orange) }
+        }.padding(10).containerBackground(.fill.tertiary, for: .widget)
+    }
+}
+
+private struct StopHomeWidget: Widget {
+    var body: some WidgetConfiguration { StaticConfiguration(kind: "StopHomeWidget", provider: HomeProvider(place: false)) { HomeWidgetView(entry: $0) }.configurationDisplayName("Stop board").description("Next departures at your stop").supportedFamilies([.systemSmall, .systemMedium]) }
+}
+private struct PlaceHomeWidget: Widget {
+    var body: some WidgetConfiguration { StaticConfiguration(kind: "PlaceHomeWidget", provider: HomeProvider(place: true)) { HomeWidgetView(entry: $0) }.configurationDisplayName("Place departures").description("Next departures for a saved place").supportedFamilies([.systemSmall, .systemMedium]) }
 }
 
 /// The app's accent (lib/ui/theme.dart): deep blue in light mode, light blue in dark mode.

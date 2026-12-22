@@ -86,6 +86,14 @@ class LineStatic {
         },
       );
 
+  /// Returns previously computed stop offsets without running the DP algorithm.
+  List<double>? cachedOffsetsFor(String variantId) => _offsets[variantId];
+
+  /// Stores offsets computed off the UI isolate or asynchronously.
+  void setOffsets(String variantId, List<double> offsets) {
+    _offsets[variantId] = offsets;
+  }
+
   /// Metres along the variant's shape of each of its stops (cached). A variant with no shape: the straight
   /// lines from stop to stop, so a stop's planned time is when the bus passes it, never the start's departure.
   List<double> offsetsFor(String variantId) {

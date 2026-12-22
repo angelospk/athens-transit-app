@@ -846,6 +846,7 @@ class RuleTask extends TaskHandler {
   // watches) and the boarding watch of its leg.
   final _tripLive = <String, LineLive>{};
   final _tripDue = <String, int>{};
+  final _tripOffline = <String>{};
   TripBusWatch? _tripWatch;
   (String, int)? _tripWait;
 
@@ -1015,7 +1016,6 @@ class RuleTask extends TaskHandler {
         }));
       }
       final lives = {for (final l in lines) l: ?_lives[l]};
-      final offline = lines.any(_offline.contains);
       await _look(p, looking, lives, nowS);
       // A rule that alerted once and follows its bus: past the stop, lost for 3′ or 20′ after the alert, it
       // stops as «Σταμάτα» does (the card goes with it).
@@ -1036,10 +1036,11 @@ class RuleTask extends TaskHandler {
         // "Είμαι μέσα" is one ride: done once it fired, or the bus's next run would fire it again.
         if (r.kind == RuleKind.ride) await p.setInt('$_stoppedPrefix${r.id}', r.untilS ?? nowS + 3 * 3600);
         final (title, body) = ruleHitText(r, h, r.stopName);
+        final lineEst = _offline.contains(r.lineKey);
         await _notes.show(
           id: '${r.city}|${h.late ? 'late|${h.vehicleId}' : h.vehicleId}'.hashCode & 0x7fffffff, // the delay alert must not replace the arrival; two cities may share a bus id
           title: title,
-          body: body,
+          body: lineEst ? '$body · ${l10n.serviceOfflineEstimate}' : body,
           notificationDetails: NotificationDetails(android: _hitChannel),
           payload: _openPayload(r, h.vehicleId, _statics[r.lineKey]?.stops[r.stopId], lives[r.lineKey]),
         );
@@ -1069,7 +1070,7 @@ class RuleTask extends TaskHandler {
       }
       // iOS: the card is the trip's (a ride first); a stop alert's card would freeze after the lock.
       final cards = active.where((r) => r.live && (!Platform.isIOS || ridesAlong([r]))).toList();
-      await _updateLive(cards, lives, nowS, offline, looking: looking, locks: _watcher.locks);
+      await _updateLive(cards, lives, nowS, looking: looking, locks: _watcher.locks);
     } finally {
       _busy = false;
       if (_again && !_ended) {
@@ -1174,6 +1175,7 @@ class RuleTask extends TaskHandler {
         r.run,
         tick,
         sourceLeg: sourceLeg,
+        estimated: d?.estimated ?? false,
       );
       await _notes.show(
         id: 'trip|${trip.id}|$k'.hashCode & 0x7fffffff,
@@ -1188,6 +1190,7 @@ class RuleTask extends TaskHandler {
       next,
       r.run,
       TripTick(now: nowS, busEtaS: r.run.sameStage(run) ? eta : null, cancelled: cancelledSteps(next.steps)),
+      estimated: d?.estimated ?? false,
     );
     return true;
   }
@@ -1207,8 +1210,9 @@ class RuleTask extends TaskHandler {
   }
 
   // The trip's bus line: its stops (kept), its buses when their data is due, today's timetable (the offline pack
-  // saved it, so it answers without a network). A failed live fetch means offline: the timetable leads.
-  Future<({LineStatic? st, LineLive? live, Map<String, dynamic>? sched})> _tripData(String city, String line, int nowS) async {
+  // saved it, so it answers without a network). A failed live fetch keeps the last known/saved position marked
+  // as estimated while the timetable leads.
+  Future<({LineStatic? st, LineLive? live, Map<String, dynamic>? sched, bool estimated})> _tripData(String city, String line, int nowS) async {
     final api = _apiOf(city);
     final key = city == 'athens' ? line : '$city:$line';
     try {
@@ -1217,26 +1221,42 @@ class RuleTask extends TaskHandler {
     if (nowS >= (_tripDue[key] ?? 0)) {
       try {
         final l = _tripLive[key] = await api.live(line);
+        _tripOffline.remove(key);
         _tripDue[key] = max(l.nextUpdateAt + 2, DateTime.now().millisecondsSinceEpoch ~/ 1000 + 5);
       } catch (_) {
-        _tripLive.remove(key);
+        _tripOffline.add(key);
+        if (!_tripLive.containsKey(key)) {
+          final saved = await api.savedLive(line).catchError((_) => null);
+          if (saved != null) _tripLive[key] = saved;
+        }
         _tripDue[key] = DateTime.now().millisecondsSinceEpoch ~/ 1000 + 20;
       }
     }
+    final live = _tripLive[key];
+    final lagging = live == null || (nowS - live.updatedAt > maxFixAgeS);
+    final estimated = _tripOffline.contains(key) || lagging;
     final schedule = await api.cachedSchedule(line);
-    return (st: _statics[key], live: _tripLive[key], sched: schedule);
+    return (st: _statics[key], live: live, sched: schedule, estimated: estimated);
   }
 
   // The trip's card: the stage now (trip_bg.dart tripCardText). The same card again is not sent (iOS limits how
   // often a Live Activity updates). Without a location stream iOS may suspend the app;
   // ActivityKit marks the last stage stale until execution resumes.
-  Future<void> _showTrip(SavedTrip t, TripRun run, TripTick tick) async {
+  Future<void> _showTrip(SavedTrip t, TripRun run, TripTick tick, {bool estimated = false}) async {
     if (_ended || _again) return;
-    final c = tripCardText(l10n, t, run, tick);
-    final key = '${t.id}|${c.title}|${c.text}|${c.chip}';
+    final c = tripCardText(l10n, t, run, tick, estimated: estimated);
+    final key = '${t.id}|${c.title}|${c.text}|${c.chip}|$estimated';
     if (key == _lastLiveCardKey) return;
     final shown = await LiveCard.show(
-        id: _serviceId, title: c.title, text: c.text, chip: c.chip, endLabel: l10n.tripStopBtn, stale: l10n.serviceLiveStale, ruleId: t.ruleId, open: t.payload);
+        id: _serviceId,
+        title: c.title,
+        text: c.text,
+        sub: estimated ? l10n.serviceOffline : null,
+        chip: c.chip,
+        endLabel: l10n.tripStopBtn,
+        stale: l10n.serviceLiveStale,
+        ruleId: t.ruleId,
+        open: t.payload);
     await _shown(shown ? t.ruleId : null, key: key);
   }
 
@@ -1277,7 +1297,7 @@ class RuleTask extends TaskHandler {
   // a bar from where it was when the card first showed it. The minutes round as in the app (`mins`). A rule that
   // alerted once ([locks]) shows only the bus that fired it, and keeps the card while that bus is lost. A tap opens
   // that bus, or the rule ('rule:<id>') while no bus is known.
-  Future<void> _updateLive(List<Rule> rules, Map<String, LineLive> lives, int nowS, bool offline,
+  Future<void> _updateLive(List<Rule> rules, Map<String, LineLive> lives, int nowS,
       {List<Rule> looking = const [], Map<String, HitLock> locks = const {}}) async {
     // iOS: a Live Activity only while the trip stream keeps the app running; otherwise it would freeze
     // on the lock screen once iOS suspends the app (#37).
@@ -1322,7 +1342,9 @@ class RuleTask extends TaskHandler {
     } else {
       final st = _statics[r.lineKey], live = lives[r.lineKey];
       final lock = locks[r.id], arr = arrs[r.id]!;
-      sub = offline ? l10n.serviceOffline : 'live';
+      final lineOffline = _offline.contains(r.lineKey);
+      final est = lineOffline || (arr.isNotEmpty && nowS - arr.first.positionAt > maxFixAgeS);
+      sub = est ? l10n.serviceOffline : 'live';
       title = '${r.line} · ${titleCase(r.stopName)}';
       if (arr.isEmpty && lock != null) {
         // The bus it alerted for is not listed now (a GPS gap, or at the stop): the card stays on that bus,
@@ -1344,14 +1366,14 @@ class RuleTask extends TaskHandler {
                 : l10n.commonOnTime;
         final stop = titleCase(r.stopName);
         final at = athensWall(DateTime.fromMillisecondsSinceEpoch((nowS + a.etaS) * 1000, isUtc: true));
-        final tilde = offline ? '~' : '';
+        final tilde = est ? '~' : '';
         title = a.etaS < 45 ? l10n.serviceArrivingNow(r.line, stop) : l10n.serviceArrivingIn(r.line, stop, '$tilde${mins(a.etaS)}');
         text = [
           if (a.etaS >= 45) l10n.serviceArrivesAt('$tilde${at.hour}:${at.minute.toString().padLeft(2, '0')}'),
           if (left != null) left == 1 ? l10n.serviceNextStop : l10n.stopsCount(left),
-          if (offline) l10n.serviceOfflineEstimate else late,
+          if (est) l10n.serviceOfflineEstimate else late,
         ].join(' · ');
-        chip = mins(a.etaS);
+        chip = '$tilde${mins(a.etaS)}';
         open = _openPayload(r, a.vehicleId, st?.stops[r.stopId], live);
         if (left != null) {
           final start = _startLeft[a.vehicleId] ??= left + 1;

@@ -17,6 +17,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../background/trip_location.dart' show tripLocationSample;
+import '../background/watch_sync.dart' show syncWatchTrip;
 import '../core/board.dart' show Fix;
 import '../core/geo.dart';
 import '../core/home_sheet.dart' show walkUri, walkWebUri;
@@ -173,6 +174,7 @@ class ActiveTrip {
     required this.steps,
     this.draw,
     this.planResponse,
+    this.city,
     this.live = false,
     this.background = true,
     this.restored = false,
@@ -184,6 +186,7 @@ class ActiveTrip {
   }
 
   late final String id;
+  final String? city;
   final PlanEnd from, to;
   List<RouteStep> steps; // its train's live delay moves it after «Ακολούθησε» ([retime])
   final TripDraw? draw;
@@ -263,6 +266,70 @@ class ActiveTrip {
   }
 }
 
+/// Pushes [trip]'s current state (legs, stops, polyline, vehicle, progress, offline/estimated)
+/// to paired Wear OS / Apple Watch apps via [syncWatchTrip].
+void syncActiveTripToWatch(
+  ActiveTrip trip, {
+  String? city,
+  int? now,
+  bool estimated = false,
+  bool offline = false,
+}) {
+  final planLegs = trip.plan.legs;
+  final legs = <Map<String, Object?>>[
+    for (var i = 0; i < planLegs.length; i++)
+      <String, Object?>{
+        'mode': planLegs[i].mode ?? planLegs[i].kind,
+        if (planLegs[i].line != null) 'line': planLegs[i].line,
+        if (planLegs[i].fromStop != null) 'from': planLegs[i].fromStop,
+        if (planLegs[i].toStop != null) 'to': planLegs[i].toStop,
+        'departAt': planLegs[i].departAt,
+        'arriveAt': planLegs[i].arriveAt,
+      },
+  ];
+  final stops = <Map<String, Object?>>[];
+  for (var i = 0; i < trip.steps.length; i++) {
+    final s = trip.steps[i];
+    final leg = i < planLegs.length ? planLegs[i] : null;
+    if (s.from.isNotEmpty) {
+      stops.add({
+        'id': s.fromStop ?? s.from,
+        'name': s.from,
+        if (leg != null) 'at': leg.departAt,
+      });
+    }
+    if (i == trip.steps.length - 1 && s.to.isNotEmpty) {
+      stops.add({
+        'id': s.toStop ?? s.to,
+        'name': s.to,
+        if (leg != null) 'at': leg.arriveAt,
+      });
+    }
+  }
+  final poly = trip.draw?.points ??
+      <Pt>[
+        for (final leg in planLegs) ...[leg.fromAt, leg.toAt],
+      ];
+  final progress = trip.arrived
+      ? 1.0
+      : trip.steps.isEmpty
+          ? 0.0
+          : (trip.run.leg / trip.steps.length).clamp(0.0, 1.0);
+  unawaited(
+    syncWatchTrip(
+      city: city ?? trip.city ?? 'athens',
+      legs: legs,
+      polyline: poly,
+      stops: stops,
+      vehicle: trip.bus,
+      progress: progress,
+      now: now ?? _nowS(),
+      estimated: estimated,
+      offline: offline,
+    ),
+  );
+}
+
 /// The card and the bar over the map. Put it in the map's Stack as a full-size layer: its empty middle lets
 /// the taps through to the map. [onFocusPoint] pans the map to a step, [onFitTrip] frames the whole trip.
 class TripFocusOverlay extends StatefulWidget {
@@ -337,6 +404,15 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
       _now = widget.nowS();
       if (widget.trip.arrived) _browseLeg = null;
     });
+    final deps = Deps.maybeOf(context);
+    final offline = deps != null && !deps.api.net.value;
+    syncActiveTripToWatch(
+      widget.trip,
+      city: deps?.api.city.id ?? widget.trip.city,
+      now: _now,
+      estimated: offline,
+      offline: offline,
+    );
   }
 
   Future<void> _tick() async {
@@ -393,20 +469,17 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
         if (s.variant != null && deps.live.statics[line] == null) {
           unawaited(deps.live.loadStatics([line]));
         }
-        if (deps.live.isLineLive(line)) {
-          // The service saves its existing poll on disk. The map can use it
-          // without starting another poll even if this line isn't a favourite.
-          final hub = deps.live.lives[line];
-          final saved = hub == null ? await deps.api.savedLive(line).catchError((_) => null) : null;
-          if (!mounted || !identical(widget.trip, trip) || trip.revision != base) return;
-          now = widget.nowS();
-          live = freshTripLive(hub ?? saved, now);
-          if (widget.mapVehicles case final mapVehicles? when live == null) {
-            final vehicles = mapVehicles(line)
-                .where((v) => v.positionAt <= now && now - v.positionAt <= 60).toList();
-            if (vehicles.isNotEmpty) {
-              live = LineLive(line: line, updatedAt: now, nextUpdateAt: now, vehicles: vehicles);
-            }
+        // Keep reading hub or cached positions offline so trip focus never blanks during connectivity drops.
+        final hub = deps.live.lives[line];
+        final saved = hub == null ? await deps.api.savedLive(line).catchError((_) => null) : null;
+        if (!mounted || !identical(widget.trip, trip) || trip.revision != base) return;
+        now = widget.nowS();
+        live = deps.live.isLineLive(line) ? freshTripLive(hub ?? saved, now) : (hub ?? saved);
+        if (widget.mapVehicles case final mapVehicles? when live == null) {
+          final vehicles = mapVehicles(line)
+              .where((v) => v.positionAt <= now && now - v.positionAt <= 60).toList();
+          if (vehicles.isNotEmpty) {
+            live = LineLive(line: line, updatedAt: now, nextUpdateAt: now, vehicles: vehicles);
           }
         }
       }
@@ -493,6 +566,17 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
         }
       }
       setState(() => _now = now);
+      final isOffline = deps != null && !deps.api.net.value;
+      final activeLine = trip.activeStep?.kind == StepKind.bus ? trip.activeStep?.line : null;
+      final isEst = isOffline ||
+          (activeLine != null && deps != null && (!deps.live.isLineLive(activeLine) || _liveReading?.$2 == null));
+      syncActiveTripToWatch(
+        trip,
+        city: deps?.api.city.id ?? trip.city,
+        now: now,
+        estimated: isEst,
+        offline: isOffline,
+      );
     } finally {
       _busy = false;
     }
@@ -702,6 +786,10 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
             schedule: _scheduleFor == (deps.api, line) ? _schedule : null)
         : null;
     final card = tripCard(trip.plan, run, TripTick(now: _now, busEtaS: busEta, cancelled: cancelledSteps(trip.steps)));
+    final isEst = step?.kind == StepKind.bus &&
+        line != null &&
+        deps != null &&
+        (!deps.live.isLineLive(line) || _liveReading?.$2 == null);
     final link = trip.arrived ? null : missedLink(trip.steps, trip.plan, run.leg);
     // The trip reached the step looked at (GPS, the timetable): that is the step now, no preview.
     final browse = !trip.arrived && _browseLeg == run.leg ? null : _browseLeg;
@@ -743,9 +831,12 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
           headline = l.tripWaitFor(tripLine(l, line, s));
           secs = etaS;
           if (s != null && s.from.isNotEmpty) {
-            detail = busEta == null && etaS != null
+            final baseDetail = busEta == null && etaS != null
                 ? l.tripFrom(titleCase(s.from), planClock(leg!.departAt))
                 : titleCase(s.from);
+            detail = isEst ? '$baseDetail · ${l.serviceOfflineEstimate}' : baseDetail;
+          } else if (isEst) {
+            detail = l.serviceOfflineEstimate;
           }
         case TripMissed(:final line, :final nextS):
           final name = tripLine(l, line, s);

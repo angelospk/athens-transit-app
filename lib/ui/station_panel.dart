@@ -18,6 +18,7 @@ import '../core/nearby.dart';
 import '../core/rail.dart';
 import '../core/rail_live.dart' show sameRailLine;
 import '../l10n/l10n.dart';
+import 'active_poll.dart';
 import 'map_sel.dart';
 import 'stop_screen.dart';
 import 'theme.dart';
@@ -34,7 +35,7 @@ class StationPanel extends StatefulWidget {
   State<StationPanel> createState() => _StationPanelState();
 }
 
-class _StationPanelState extends State<StationPanel> {
+class _StationPanelState extends State<StationPanel> with WidgetsBindingObserver, ActivePollMixin {
   List<RailDeparture>? _trains;
   Suburban? _sub;
   Map<String, dynamic>? _metro; // the backend's answer; null: not loaded or not served
@@ -44,18 +45,37 @@ class _StationPanelState extends State<StationPanel> {
   bool _allExits = false;
   bool _fullStation = false; // opened from a trip: the whole station shown too
 
+  void _startTimer() {
+    if (!pollActive) return;
+    _timer ??= Timer.periodic(const Duration(seconds: 30), (_) {
+      if (pollActive) _load();
+    });
+  }
+
+  @override
+  void onPollPause() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  @override
+  void onPollResume() {
+    _startTimer();
+    _load();
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_timer == null) {
+    if (!_loaded) {
       _load();
-      _timer = Timer.periodic(const Duration(seconds: 30), (_) => _load());
       if (_exits == null && widget.sel.railId == null) {
         loadMetroExits().then((e) {
           if (mounted) setState(() => _exits = e);
         });
       }
     }
+    _startTimer();
   }
 
   @override

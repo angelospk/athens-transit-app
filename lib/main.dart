@@ -22,6 +22,7 @@ import 'core/nearby.dart';
 import 'core/shared_place.dart';
 import 'data/api.dart';
 import 'data/app_update.dart';
+import 'data/basemap.dart';
 import 'data/diag.dart';
 import 'data/links.dart';
 import 'data/live.dart';
@@ -29,6 +30,7 @@ import 'data/offline_map.dart';
 import 'data/offline_pack.dart';
 import 'data/store.dart';
 import 'platform/app_update_platform.dart';
+import 'ui/connection_indicator.dart';
 import 'ui/map_screen.dart';
 import 'ui/map_sel.dart';
 import 'ui/menu.dart';
@@ -41,6 +43,8 @@ import 'ui/widgets.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   recordErrors();
+  // Preload dark map style behind startup so MapScreen receives it warm (P1.2).
+  unawaited(darkStyle().catchError((_) => null));
   // Load accents (off the UI isolate) and SharedPreferences in parallel to shave cold-start latency.
   final (_, prefs) = await (loadAccents(), SharedPreferences.getInstance()).wait;
   final store = AppStore(prefs, city: cityOf(prefs));
@@ -611,25 +615,49 @@ class _NetBarState extends State<NetBar> {
     final down = _wasDown;
     final t = context.tones;
     final shown = down || _back;
+    final phase = connectionPhaseOf(
+      netUp: !down,
+      hubOffline: false,
+      backOnline: _back,
+    );
     // One shape with or without the line, so the app under it keeps its state.
     return Column(children: [
       Expanded(child: MediaQuery.removePadding(context: context, removeBottom: shown, child: widget.child)),
-      if (shown)
-        // A Material: above the Navigator there is no text style, and the line read in a raw monospace.
-        Material(
-          color: _back ? t.accent : t.ink,
-          child: SafeArea(
-            top: false,
-            child: SizedBox(
-              width: double.infinity,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                child: Text(_back ? context.l10n.netBack : netBarText(context.l10n, d.live.dataAt, d.live.nowS),
-                    textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: t.ground, decoration: TextDecoration.none)),
-              ),
-            ),
-          ),
-        ),
+      AnimatedSize(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        alignment: Alignment.bottomCenter,
+        child: shown
+            // A Material: above the Navigator there is no text style, and the line read in a raw monospace.
+            ? Material(
+                color: _back ? t.accent : t.ink,
+                child: SafeArea(
+                  top: false,
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          ConnectionGlyph(phase: phase, size: 15, color: t.ground),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              _back ? context.l10n.netBack : netBarText(context.l10n, d.live.dataAt, d.live.nowS),
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontSize: 12.5, color: t.ground, decoration: TextDecoration.none),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              )
+            : const SizedBox.shrink(),
+      ),
     ]);
   }
 }

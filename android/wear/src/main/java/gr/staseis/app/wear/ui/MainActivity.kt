@@ -5,12 +5,17 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.lifecycle.lifecycleScope
+import com.google.android.gms.wearable.DataClient
+import com.google.android.gms.wearable.DataEvent
+import com.google.android.gms.wearable.DataEventBuffer
+import com.google.android.gms.wearable.Wearable
 import gr.staseis.app.wear.BuildConfig
 import gr.staseis.app.wear.core.City
 import gr.staseis.app.wear.core.Payload
 import gr.staseis.app.wear.data.FavStore
 import gr.staseis.app.wear.glance.Glance
 import gr.staseis.app.wear.sync.FavsSync
+import gr.staseis.app.wear.sync.TripSync
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
@@ -60,15 +65,52 @@ class MainActivity : ComponentActivity() {
     }
 
     private val deepLink = MutableStateFlow<Target?>(null)
+    private val dataListener = DataClient.OnDataChangedListener { events: DataEventBuffer ->
+        try {
+            events.forEach { e ->
+                if (e.type == DataEvent.TYPE_CHANGED && e.dataItem.uri.path == TripSync.PATH) {
+                    TripSync.apply(this@MainActivity, e.dataItem)
+                }
+            }
+        } catch (_: Exception) {
+        } finally {
+            events.release()
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) handle(intent)
+        TripSync.reload(this)
         setContent { StaseisApp(deepLink) }
         lifecycleScope.launch {
             FavsSync.pull(this@MainActivity)
+            TripSync.pull(this@MainActivity)
             Glance.reschedule(this@MainActivity)
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        try {
+            Wearable.getDataClient(this).addListener(dataListener)
+        } catch (_: Exception) {
+            // No Play services: keep cached trip state.
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        TripSync.reload(this)
+        lifecycleScope.launch { TripSync.pull(this@MainActivity) }
+    }
+
+    override fun onStop() {
+        try {
+            Wearable.getDataClient(this).removeListener(dataListener)
+        } catch (_: Exception) {
+        }
+        super.onStop()
     }
 
     override fun onNewIntent(intent: Intent) {

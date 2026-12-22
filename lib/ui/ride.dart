@@ -8,9 +8,11 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../background/service.dart';
+import '../core/board.dart' show predictAt;
 import '../core/eta.dart';
 import '../core/geo.dart';
 import '../core/models.dart';
+import '../core/motion.dart' show offlineHorizonS;
 import '../core/nearby.dart' show fold;
 import '../core/rules.dart';
 import '../data/locate.dart';
@@ -27,18 +29,40 @@ Future<void> rideFromHere(BuildContext context, {required String line, required 
   final me = await myPosition(fresh: true);
   Vehicle? bus;
   if (me != null) {
+    LineLive? live;
     try {
       // The line's own feed: tile vehicles have no next stop, which the ride alert needs.
-      final live = await d.api.live(line);
+      live = await d.api.live(line);
       d.live.statics[line] ??= await d.api.lineStatic(line);
-      // Fresh fixes of this direction within 250 m; two of them (bunched buses): ask on the map.
+    } catch (_) {
+      // Offline or transient failure: reuse cached hub/disk copy so bus-following does not fail prematurely.
+      live = d.live.lives[line] ?? await d.api.savedLive(line).catchError((_) => null);
+      if (d.live.statics[line] == null) {
+        final s = await d.api.lineStatic(line).then<LineStatic?>((s) => s, onError: (_) => null);
+        if (s != null) d.live.statics[line] = s;
+      }
+    }
+    if (live != null) {
       final now = d.live.nowS;
-      final near = [
+      // Prefer fresh fixes within 250 m; if GPS lags, accept an estimated recent fix within offlineHorizonS.
+      final fresh = [
         for (final v in live.vehicles)
-          if (v.variant == variant && v.nextStopId != null && now - v.positionAt <= 120 && distM(me, (v.lat, v.lon)) <= 250) v,
+          if (v.variant == variant && v.nextStopId != null && now - v.positionAt <= maxFixAgeS && distM(me, (v.lat, v.lon)) <= 250) v,
       ];
-      if (near.length == 1) bus = near.single;
-    } catch (_) {/* offline: the line's sheet instead */}
+      if (fresh.length == 1) {
+        bus = fresh.single;
+      } else if (fresh.isEmpty) {
+        final est = [
+          for (final v in live.vehicles)
+            if (v.variant == variant &&
+                v.nextStopId != null &&
+                now - v.positionAt <= offlineHorizonS &&
+                distM(me, predictAt(v, now)) <= 250)
+              v,
+        ];
+        if (est.length == 1) bus = est.single;
+      }
+    }
   }
   final st = d.live.statics[line];
   if (!context.mounted) return;

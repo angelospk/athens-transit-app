@@ -10,6 +10,7 @@ class FavsListenerService : WearableListenerService() {
         try {
             events.forEach { e ->
                 if (e.type == DataEvent.TYPE_CHANGED) FavsSync.apply(this, e.dataItem)
+                if (e.type == DataEvent.TYPE_CHANGED) TripSync.apply(this, e.dataItem)
             }
         } catch (_: Exception) {
         } finally {

@@ -48,6 +48,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var favs: FavsPayload?
     @Published private(set) var ownFavs: [City: [Fav]] = [:]
     @Published private(set) var city: City = .athens
+    @Published private(set) var activeTrip: ActiveTrip?
     @Published var path: [Screen] = []
 
     /// The favourites shown: the phone's for the city first, then the watch's own.
@@ -62,6 +63,8 @@ final class AppModel: ObservableObject {
     private let store = SharedStore.shared
     private lazy var link = PhoneLink { [weak self] payload in
         Task { @MainActor in self?.apply(payload) }
+    } onTrip: { [weak self] trip in
+        Task { @MainActor in self?.activeTrip = trip }
     }
     private var started = false
 

@@ -3,6 +3,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:athens_transit/core/city.dart';
 import 'package:athens_transit/data/api.dart';
@@ -20,6 +21,12 @@ class _FlakyCache extends MemoryCache {
   Future<void> write(String key, Object? json) async {
     if (fail(key)) throw const FileSystemException('disk full');
     await super.write(key, json);
+  }
+
+  @override
+  Future<void> writeBytes(String key, Uint8List bytes) async {
+    if (fail(key)) throw const FileSystemException('disk full');
+    await super.writeBytes(key, bytes);
   }
 }
 

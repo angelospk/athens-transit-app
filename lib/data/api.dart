@@ -37,8 +37,27 @@ import 'releases.dart';
 // The three URLs Athens uses stay where the other code imports them from: city.dart holds them.
 export '../core/city.dart' show apiBase, staticBase, tripsUrl;
 
-// Top-level so Isolate.run captures only the raw bytes.
+// Top-level so Isolate.run captures only the raw bytes or plain JSON.
 Future<dynamic> _decodeBytesOff(Uint8List bytes) => Isolate.run(() => jsonDecode(utf8.decode(bytes)));
+Future<TripIndex> _parseTripIndexOff(Object? j) async {
+  if (j is Map && (((j['s'] as List?)?.length ?? 0) > 500 || ((j['l'] as Map?)?.length ?? 0) > 20)) {
+    return Isolate.run(() => TripIndex.fromJson(j as Map<String, dynamic>));
+  }
+  return TripIndex.fromJson(j as Map<String, dynamic>);
+}
+
+Future<LineStatic> _parseLineStaticOff(Object? j) async {
+  if (j is Map && (((j['stops'] as Map?)?.length ?? 0) > 80 || ((j['variants'] as Map?)?.length ?? 0) > 10)) {
+    return Isolate.run(() => LineStatic.fromJson(j as Map<String, dynamic>));
+  }
+  return LineStatic.fromJson(j as Map<String, dynamic>);
+}
+
+Future<Suburban> _parseSuburbanOff(String raw) => raw.length > 100 * 1024
+    ? Isolate.run(() => Suburban.fromJson(jsonDecode(raw) as Map<String, dynamic>))
+    : Future.value(Suburban.fromJson(jsonDecode(raw) as Map<String, dynamic>));
+
+const staticTtlMs = 6 * 3600 * 1000;
 
 const metroUrl = 'https://bus.haroldpoi.dev/metro.json'; // metro, ISAP, tram: STASY GTFS + OSM tracks
 const statsBase = 'https://raw.githubusercontent.com/angelospk/staseis-rt/stats/v1';
@@ -206,10 +225,12 @@ class ServerArrival {
     this.positionAt = 0,
     this.stopsAway,
     this.distanceM,
+    this.tripId,
   });
   final String line, variant, headsign, vehicle, source;
   final int etaS, at, positionAt;
   final int? delayS, stopsAway, distanceM;
+  final String? tripId;
 
   /// The app's arrival at server time [nowS] (seconds until [at], never past 0), or null for a timetable run
   /// or an arrival more than 60 s past its time (matching the web's GONE_MS).
@@ -239,11 +260,13 @@ class ServerStopBoard {
     required this.warming,
     required this.refreshing,
     required this.updatedAt,
+    this.code,
   });
   final List<ServerArrival> arrivals;
   final List<Map<String, dynamic>> usual;
   final bool warming, refreshing;
   final int updatedAt;
+  final String? code;
   bool get pending => warming || refreshing;
 }
 
@@ -255,6 +278,7 @@ ServerStopBoard? parseServerStopBoard(Object? body) {
     if (row is! Map) continue;
     final line = row['line'], at = integer(row['at']);
     if (line is! String || line.isEmpty || at == null) continue;
+    final tripId = row['trip_id'];
     arrivals.add(ServerArrival(
       line: line,
       variant: row['variant'] is String ? row['variant'] as String : '',
@@ -266,15 +290,19 @@ ServerStopBoard? parseServerStopBoard(Object? body) {
       positionAt: integer(row['position_at']) ?? 0,
       stopsAway: integer(row['stops_away']),
       distanceM: integer(row['distance_m']),
+      tripId: tripId is String && tripId.isNotEmpty ? tripId : null,
       source: row['source'] == 'schedule' ? 'schedule' : 'live',
     ));
   }
+  final rawCode = body['stop'] is Map ? body['stop']['code'] : null;
+  final code = rawCode is String && rawCode.isNotEmpty ? rawCode : null;
   return ServerStopBoard(
     arrivals: arrivals,
     usual: [for (final u in body['usual'] is List ? body['usual'] as List : const []) if (u is Map) Map<String, dynamic>.from(u)],
     warming: body['warming'] == true,
     refreshing: body['refreshing'] == true,
     updatedAt: integer(body['updated_at']) ?? 0,
+    code: code,
   );
 }
 
@@ -405,7 +433,8 @@ class Api {
 
   // Static files change only with a new GTFS. The current version comes from /v1/status (or from a fresh
   // lines.json / trips.json this session); a saved copy under another version is bypassed online and kept as
-  // the offline fallback. Offline, or when the version cannot be read, the saved copy is served as before.
+  // the offline fallback. Offline, or when the version cannot be read, the saved copy is served at once and
+  // refreshed behind with ETag/If-None-Match once past [staticTtlMs].
   Future<String?>? _gtfsFlight;
   String? _gtfsVersion;
 
@@ -444,10 +473,16 @@ class Api {
 
   /// Saves [j] under its own GTFS version (or [version] for an unversioned payload). [saveLineStatic]
   /// awaits this for the offline pack; live fetches use [_fetchStatic], where a failed save is ignored.
-  Future<void> _saveStatic(String k, Object? j, {String? version}) async {
+  Future<void> _saveStatic(String k, Object? j, {String? version, http.Response? resp}) async {
     final vk = _staticVersionKey(k);
     final v = _payloadVersion(j) ?? version;
-    await _cache.write(k, j);
+    if (resp != null) {
+      await _cache.writeBytes(k, resp.bodyBytes);
+      final newEtag = resp.headers['etag'];
+      _cache.writeMeta(k, {'etag': ?newEtag, 'fetchedAt': _clockMs()}).ignore();
+    } else {
+      await _cache.write(k, j);
+    }
     try {
       if (v != null) {
         await _cache.write(vk, v);
@@ -458,10 +493,11 @@ class Api {
   }
 
   Future<dynamic> _fetchStatic(String k, String url, {String? version}) async {
-    final j = await _get(url);
+    http.Response? resp;
+    final j = await _get(url, onResponse: (r, _, _) => resp = r);
     _rememberGtfs(j);
     try {
-      await _saveStatic(k, j, version: version);
+      await _saveStatic(k, j, version: version, resp: resp);
     } catch (_) {/* a cache write must not hide a fresh live answer */}
     return j;
   }
@@ -470,10 +506,12 @@ class Api {
     final k = _key(key), vk = _staticVersionKey(k);
     final saved = await _cache.read(k);
     if (saved != null) {
-      final current = await _currentGtfs();
       final savedV = _payloadVersion(saved) ?? await _cache.read(vk);
-      if (current != null && savedV == current) return saved;
-      if (current != null) {
+      final meta = await _cache.readMeta(k);
+      final fetchedAt = meta?['fetchedAt'];
+      final fresh = fetchedAt is num && _clockMs() - fetchedAt.toInt() < staticTtlMs;
+      final current = await _currentGtfs();
+      if (current != null && savedV != current) {
         // A new GTFS: never use the previous deploy's copy online; offline still falls back to it.
         try {
           return await _fetchStatic(k, url, version: current);
@@ -481,10 +519,46 @@ class Api {
           return saved;
         }
       }
-      _fetchStatic(k, url, version: savedV).ignore();
+      if (!fresh && (current == null || savedV != current)) {
+        _refreshStatic(key, k, url, etag: meta?['etag'] as String?, version: savedV is String ? savedV : null).ignore();
+      }
       return saved;
     }
     return _fetchStatic(k, url, version: _gtfsVersion);
+  }
+
+  Future<void> _refreshStatic(String key, String k, String url, {String? etag, String? version}) async {
+    final headers = <String, String>{..._ua, if (etag != null && etag.isNotEmpty) 'if-none-match': etag};
+    final http.Response r;
+    try {
+      r = await _client.get(Uri.parse(url), headers: headers).timeout(const Duration(seconds: 15));
+    } on SocketException {
+      net.value = false;
+      return;
+    } on TimeoutException {
+      net.value = false;
+      return;
+    } on http.ClientException {
+      net.value = false;
+      return;
+    }
+    net.value = true;
+    if (r.statusCode == 304) {
+      await _cache.writeMeta(k, {'etag': r.headers['etag'] ?? etag, 'fetchedAt': _clockMs()}).catchError((_) {});
+      return;
+    }
+    if (r.statusCode != 200) return;
+    final bytes = r.bodyBytes;
+    await _cache.writeBytes(k, bytes).catchError((_) {});
+    final newEtag = r.headers['etag'];
+    await _cache.writeMeta(k, {'etag': ?newEtag, 'fetchedAt': _clockMs()}).catchError((_) {});
+    if (version != null) {
+      await _cache.write(_staticVersionKey(k), version).catchError((_) {});
+    }
+    _memo.remove(key);
+    if (key.startsWith('stop_code_')) {
+      _memo.remove('stopCode_${key.substring(10)}');
+    }
   }
 
   // One request per key at a time; a failed one is forgotten so the next call tries again.
@@ -655,13 +729,13 @@ class Api {
     return f;
   }
 
-  Future<TripIndex> trips() => _once('trips', () => _static('trips', city.trips).then((j) => TripIndex.fromJson(j)));
+  Future<TripIndex> trips() => _once('trips', () => _static('trips', city.trips).then(_parseTripIndexOff));
 
   /// Fetches the stop index straight from the network (bypassing stale-while-revalidate caches) and
   /// updates both caches, used when the push server answers 409 `old` (#66).
   Future<TripIndex> freshTrips() async {
     final j = await _fetchStatic(_key('trips'), city.trips, version: _gtfsVersion);
-    final ix = TripIndex.fromJson(j);
+    final ix = await _parseTripIndexOff(j);
     _memo['trips'] = Future<TripIndex>.value(ix);
     return ix;
   }
@@ -669,14 +743,15 @@ class Api {
   /// The offline pack: the line's static file fetched now (not the disk copy), saved and remembered.
   Future<void> saveLineStatic(String line) async {
     final version = _gtfsVersion;
-    final j = await _get('${city.static}/lines/${Uri.encodeComponent(line)}.json');
+    http.Response? resp;
+    final j = await _get('${city.static}/lines/${Uri.encodeComponent(line)}.json', onResponse: (r, _, _) => resp = r);
     _rememberGtfs(j);
-    await _saveStatic(_key('line_$line'), j, version: version);
-    _memo['line_$line'] = Future<LineStatic>.value(LineStatic.fromJson(j)); // typed: lineStatic() casts it back
+    await _saveStatic(_key('line_$line'), j, version: version, resp: resp);
+    _memo['line_$line'] = Future<LineStatic>.value(await _parseLineStaticOff(j)); // typed: lineStatic() casts it back
   }
 
   Future<LineStatic> lineStatic(String line) => _once('line_$line',
-      () => _static('line_$line', '${city.static}/lines/${Uri.encodeComponent(line)}.json').then((j) => LineStatic.fromJson(j)));
+      () => _static('line_$line', '${city.static}/lines/${Uri.encodeComponent(line)}.json').then(_parseLineStaticOff));
 
   /// The municipal lines, one card each, with their timetables; null while the backend has no routes.
   /// A timetable file that fails to load leaves the lines without times, never without the lines.
@@ -698,7 +773,11 @@ class Api {
       wall = w;
       mono = m;
     });
-    await _cache.write(_key('live_$line'), j).catchError((_) {}); // a failed save must not fail the fetch
+    if (resp != null) {
+      unawaited(_cache.writeBytes(_key('live_$line'), resp!.bodyBytes).catchError((_) {}));
+    } else {
+      unawaited(_cache.write(_key('live_$line'), j).catchError((_) {}));
+    }
     final l = LineLive.fromJson(j);
     if (resp != null) _observe(resp!, l.updatedAt, l.nextUpdateAt, wall, mono);
     return l;
@@ -727,15 +806,50 @@ class Api {
     }
   }
 
+  /// Parses a vehicle from `/v2` (nested `position: { lat, lon, bearing, at, kind }`) or `/v1` (flat `lat`/`lon`).
+  static Vehicle? parsePlannedVehicle(Object? raw, String line) {
+    if (raw is! Map) return null;
+    final v = Map<String, dynamic>.from(raw);
+    final pos = v['position'] is Map ? v['position'] as Map : null;
+    final lat = pos != null ? pos['lat'] : v['lat'];
+    final lon = pos != null ? pos['lon'] : v['lon'];
+    if (lat is! num || lon is! num || !lat.isFinite || !lon.isFinite) return null;
+    final motion = v['motion'] is Map ? v['motion'] as Map : null;
+    final normalized = <String, dynamic>{
+      ...v,
+      'lat': lat.toDouble(),
+      'lon': lon.toDouble(),
+      if (pos != null && pos['bearing'] is num) 'bearing': pos['bearing'],
+      if (pos != null && pos['at'] is num) 'position_at': pos['at'],
+      if (motion != null) ...{
+        if (v['path'] == null && motion['path'] is List) 'path': motion['path'],
+        if (v['path_beyond'] == null && motion['path_beyond'] is List) 'path_beyond': motion['path_beyond'],
+        if (v['path_stops'] == null && motion['path_stops'] is List) 'path_stops': motion['path_stops'],
+        if (v['path_speeds'] == null && motion['path_speeds'] is List) 'path_speeds': motion['path_speeds'],
+        if (v['along_m'] == null && motion['along_m'] is num) 'along_m': motion['along_m'],
+      },
+    };
+    final shortLine = line.contains(':') ? line.substring(line.indexOf(':') + 1) : line;
+    return Vehicle.fromJson(normalized).withLine(shortLine);
+  }
+
   /// The vehicle named by a v2 boarding prediction. Timetable-only runs may have no position.
   Future<Vehicle?> plannedVehicle(PlanVehicle tracked) async {
     var id = tracked.id;
     final (stop, run) = (tracked.stop, tracked.run);
     if (stop != null && run != null) {
       final rows = await boardings(stop);
-      if (rows != null) id = rows.where((row) => row.run == run && row.live && !row.cancelled).firstOrNull?.vehicle;
+      if (rows != null) {
+        final match = rows.where((row) => row.run == run).firstOrNull;
+        if (match?.cancelled == true) return null;
+        if (match != null && match.live && match.vehicle != null) {
+          id = match.vehicle;
+        }
+      }
     }
     if (id == null) return null;
+    final nativeId = id.contains(':') ? id.substring(id.indexOf(':') + 1) : id;
+    final shortLine = tracked.line.contains(':') ? tracked.line.substring(tracked.line.indexOf(':') + 1) : tracked.line;
     final endpoint = switch (tracked.mode) {
       'suburban' || 'rail' => '/v2/vehicles/suburban',
       'metro' || 'tram' => '/v2/vehicles/rail',
@@ -744,13 +858,25 @@ class Api {
     try {
       final data = await _get('${city.api}$endpoint');
       final vehicles = data is Map ? data['vehicles'] : null;
-      if (vehicles is! List) return null;
-      final v = vehicles.whereType<Map<String, dynamic>>().where((v) => v['id'] == id).firstOrNull;
-      if (v == null || v['lat'] is! num || v['lon'] is! num) return null;
-      return Vehicle.fromJson(v).withLine(tracked.line.substring(tracked.line.indexOf(':') + 1));
-    } catch (_) {
-      return null;
+      if (vehicles is List) {
+        final match = vehicles.whereType<Map>().where((v) => v['id'] == id).firstOrNull ??
+            vehicles.whereType<Map>().where((v) {
+              final vid = v['id'];
+              return vid is String && (vid == nativeId || vid.endsWith(':$nativeId'));
+            }).firstOrNull;
+        final parsed = parsePlannedVehicle(match, tracked.line);
+        if (parsed != null) return parsed;
+      }
+    } catch (_) {/* fall back to cached live position below */}
+    // Seamless offline / GPS-lag fallback: keep last cached position for bus lines until the next fix arrives.
+    if (tracked.mode != 'suburban' && tracked.mode != 'rail' && tracked.mode != 'metro' && tracked.mode != 'tram') {
+      try {
+        final saved = await savedLive(shortLine);
+        final cached = saved?.vehicles.where((v) => v.id == id || v.id == nativeId).firstOrNull;
+        if (cached != null) return cached.withLine(shortLine);
+      } catch (_) {/* no cached vehicle */}
     }
+    return null;
   }
 
   // z/x/y -> the answer and when it expires. A failed one is dropped at once, so the next call asks
@@ -1024,7 +1150,7 @@ class Api {
 
   // Suburban stations and lines, shipped with the app (assets/suburban.json).
   Future<Suburban> suburban() =>
-      _once('suburban', () async => Suburban.fromJson(jsonDecode(await rootBundle.loadString('assets/suburban.json')) as Map<String, dynamic>));
+      _once('suburban', () async => _parseSuburbanOff(await rootBundle.loadString('assets/suburban.json')));
 
   // The next trains at a suburban station, live from railway.gov.gr (scheduled time, expected time, delay).
   Future<List<RailDeparture>> railDepartures(String stationId, {int limit = 12}) async =>

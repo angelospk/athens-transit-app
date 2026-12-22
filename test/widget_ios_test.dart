@@ -7,26 +7,32 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-// Home-screen widgets exist only on Android: iOS has no app group for them, and each call failed.
+// Stop and place widgets write to the shared App Group on both Android and iOS; Android-only
+// launcher alarms and the legacy HomeLastWidgetProvider stay gated to Android.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  for (final (platform, calls) in [(TargetPlatform.android, true), (TargetPlatform.iOS, false)]) {
-    test('widget pushes on ${platform.name}: $calls', () async {
-      final seen = <String>[];
+  for (final (platform, homeCalls) in [(TargetPlatform.android, true), (TargetPlatform.iOS, false)]) {
+    test('widget pushes on ${platform.name} (home-last android-only: $homeCalls)', () async {
+      resetWidgetCacheForTest();
+      final stopSeen = <String>[];
+      final homeSeen = <String>[];
+      var capturingHome = false;
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
           const MethodChannel('home_widget'), (c) async {
-        seen.add(c.method);
+        (capturingHome ? homeSeen : stopSeen).add(c.method);
         return c.method == 'getWidgetData' ? null : true; // nothing saved yet
       });
       SharedPreferences.setMockInitialValues({});
       final store = AppStore(await SharedPreferences.getInstance());
       debugDefaultTargetPlatformOverride = platform;
       await pushWidget(store, LiveHub(Api()), force: true);
+      capturingHome = true;
       await clearHomeWidget();
       await pushHomeWidget(store, const [], from: 'ΣΤΑΣΗ');
       debugDefaultTargetPlatformOverride = null;
-      expect(seen.isNotEmpty, calls);
+      expect(stopSeen, isNotEmpty);
+      expect(homeSeen.isNotEmpty, homeCalls);
     });
   }
 }

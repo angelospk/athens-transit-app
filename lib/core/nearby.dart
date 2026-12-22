@@ -381,15 +381,16 @@ String _normalizeLineId(String id) {
 
 String _noZeros(String s) => s.replaceFirst(_noZerosRe, '');
 
-// Cached per-TripIndex reverse structures: exact-name lookup, folded stop names, adjacency and directional passes.
+// Cached per-TripIndex reverse structures: exact-name lookup, stop-id lookup, folded stop names, adjacency and directional passes.
 class _StopMeta {
   final Map<String, List<int>> byName;
+  final Map<String, int> byId;
   final List<String> folded;
   final Map<int, Set<int>> adj;
   final Map<int, List<(String, int, int)>> passes;
   List<Map<String, _End>>? ends; // built on first use (stopDirections)
   late final List<List<String>> words = [for (final f in folded) _words(f)]; // built on first use (stopHits)
-  _StopMeta(this.byName, this.folded, this.adj, this.passes);
+  _StopMeta(this.byName, this.byId, this.folded, this.adj, this.passes);
 }
 
 final _stopMetaCache = Expando<_StopMeta>();
@@ -397,11 +398,16 @@ _StopMeta _metaOf(TripIndex ix) {
   var meta = _stopMetaCache[ix];
   if (meta != null) return meta;
   final byName = <String, List<int>>{};
+  final byId = <String, int>{};
   final folded = List<String>.filled(ix.s.length, '');
   for (var i = 0; i < ix.s.length; i++) {
     final name = ix.s[i].$1;
     (byName[name] ??= []).add(i);
     folded[i] = fold(name);
+    if (i < ix.ids.length) {
+      final id = ix.ids[i];
+      if (id.isNotEmpty) byId.putIfAbsent(id, () => i);
+    }
   }
   final adj = <int, Set<int>>{};
   final passes = <int, List<(String, int, int)>>{};
@@ -424,7 +430,7 @@ _StopMeta _metaOf(TripIndex ix) {
       }
     }
   }
-  return _stopMetaCache[ix] = _StopMeta(byName, folded, adj, passes);
+  return _stopMetaCache[ix] = _StopMeta(byName, byId, folded, adj, passes);
 }
 
 /// The lines of the nearest physical stop, as on its search-result row.
@@ -559,8 +565,8 @@ Toward? towardOf(TripIndex ix, int k) {
 int? stopIndexAt(TripIndex ix, String name, double lat, double lon, {String? stopId}) {
   if (stopId != null) {
     if (stopId.isEmpty) return null;
-    final k = ix.ids.indexOf(stopId);
-    return k >= 0 && k < ix.s.length ? k : null;
+    final k = _metaOf(ix).byId[stopId];
+    return k != null && k < ix.s.length ? k : null;
   }
   int? best;
   var bestM = 40.0;

@@ -35,7 +35,7 @@ const _groups = {
   'Μετακινήσεις': ['settingsWalk', 'settingsPlanView'],
   'Χάρτης': ['settingsOfflineMap', 'settingsMapHelp'],
   'Ειδοποιήσεις': ['settingsLiveCard', 'settingsLastBus'],
-  'Δεδομένα': ['settingsDeleteAll'],
+  'Δεδομένα': ['settingsWidgetPlace', 'settingsDeleteAll'],
 };
 const _cards = {
   'Εμφάνιση και γλώσσα': 'settingsGroupLook',
@@ -69,7 +69,7 @@ void main() {
       expect(box, Ds.card(Tones.light));
       expect(find.descendant(of: _card(title), matching: find.byType(Divider)), findsNWidgets(keys.length - 1), reason: title);
     }
-    expect(find.byType(Divider), findsNWidgets(4)); // only the rules inside the cards
+    expect(find.byType(Divider), findsNWidgets(5)); // only the rules inside the cards
     expect(find.byIcon(Icons.language), findsNothing); // the globe stays on the welcome
   });
 

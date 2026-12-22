@@ -6,6 +6,7 @@ import '../core/plan.dart';
 import '../core/rail.dart';
 import '../core/rail_live.dart';
 import '../core/route_steps.dart';
+import 'active_poll.dart';
 import 'widgets.dart';
 
 typedef TrainReading = ({RailDeparture? Function() currentTrain, bool asked, bool failed, bool noStation, bool tooEarly, bool Function() canStart});
@@ -33,19 +34,36 @@ class TrainBoard extends StatefulWidget {
   State<TrainBoard> createState() => _TrainBoardState();
 }
 
-class _TrainBoardState extends State<TrainBoard> {
+class _TrainBoardState extends State<TrainBoard> with WidgetsBindingObserver, ActivePollMixin {
   RailDeparture? _train;
   int? _trainAtS; // when [_train] was read from the board
   bool _asked = false, _failed = false, _noStation = false;
   Timer? _timer;
 
+  void _startTimer() {
+    if (!pollActive || _noStation) return;
+    _timer ??= Timer.periodic(const Duration(seconds: 30), (_) {
+      if (pollActive) _load();
+    });
+  }
+
+  @override
+  void onPollPause() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  @override
+  void onPollResume() {
+    _startTimer();
+    _load();
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_timer == null) {
-      _load();
-      _timer = Timer.periodic(const Duration(seconds: 30), (_) => _load());
-    }
+    if (!_asked) _load();
+    _startTimer();
   }
 
   @override

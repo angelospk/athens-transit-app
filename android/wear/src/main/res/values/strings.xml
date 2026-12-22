@@ -43,4 +43,12 @@
     <string name="city">Πόλη</string>
     <string name="athens">Αθήνα</string>
     <string name="thessaloniki">Θεσσαλονίκη</string>
+    <string name="trip_title">Διαδρομή</string>
+    <string name="trip_active">Ενεργή διαδρομή</string>
+    <string name="trip_estimated">Εκτίμηση διαδρομής</string>
+    <string name="trip_estimate_short">εκτίμηση</string>
+    <string name="trip_status_live">live</string>
+    <string name="trip_status_estimated">εκτίμηση · offline</string>
+    <string name="trip_summary">%1$d σκέλη · %2$d σημεία</string>
+    <string name="trip_none">Δεν υπάρχει ενεργή διαδρομή.</string>
 </resources>

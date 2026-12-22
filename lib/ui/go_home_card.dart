@@ -21,6 +21,7 @@ import '../core/nearby.dart' show greekCaps, stopIdAt;
 import '../data/live.dart' show nextArrivalsAt;
 import '../data/stop_board.dart';
 import '../l10n/l10n.dart';
+import 'active_poll.dart';
 import 'evening_home.dart';
 import 'alert_sheet.dart' show dayClock;
 import 'map_sel.dart';
@@ -42,13 +43,32 @@ class SmartCard extends StatefulWidget {
   State<SmartCard> createState() => _SmartCardState();
 }
 
-class _SmartCardState extends State<SmartCard> {
+class _SmartCardState extends State<SmartCard> with WidgetsBindingObserver, ActivePollMixin {
   Timer? _clock; // the card changes at 06:00 and 10:00 even when nothing else redraws the sheet
+
+  void _startClock() {
+    if (!pollActive) return;
+    _clock ??= Timer.periodic(const Duration(minutes: 1), (_) {
+      if (pollActive && mounted) setState(() {});
+    });
+  }
+
+  @override
+  void onPollPause() {
+    _clock?.cancel();
+    _clock = null;
+  }
+
+  @override
+  void onPollResume() {
+    _startClock();
+    if (mounted) setState(() {});
+  }
 
   @override
   void initState() {
     super.initState();
-    _clock = Timer.periodic(const Duration(minutes: 1), (_) => setState(() {}));
+    _startClock();
   }
 
   @override
@@ -188,7 +208,7 @@ class TripCard extends StatefulWidget {
   State<TripCard> createState() => _TripCardState();
 }
 
-class _TripCardState extends State<TripCard> {
+class _TripCardState extends State<TripCard> with WidgetsBindingObserver, ActivePollMixin {
   Object? _key; // what the ways home were found for: the position (to ~100 m), home and the index
   List<HomeBoard> _boards = [];
   List<HomeLast> _last = [];
@@ -196,14 +216,35 @@ class _TripCardState extends State<TripCard> {
   int _asked = 0; // the newest next-bus poll: an older, slower one must not overwrite it
   Timer? _timer;
 
-  @override
-  void initState() {
-    super.initState();
+  void _startTimer() {
+    if (!pollActive) return;
     // Every 5′ the timetables again (cached): one that failed offline comes back.
-    _timer = Timer.periodic(const Duration(seconds: 30), (t) {
+    _timer ??= Timer.periodic(const Duration(seconds: 30), (t) {
+      if (!pollActive) return;
       if (_last.isEmpty || t.tick % 10 == 0) _loadLast();
       _loadNext();
     });
+  }
+
+  @override
+  void onPollPause() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  @override
+  void onPollResume() {
+    _startTimer();
+    if (_boards.isNotEmpty) {
+      if (_last.isEmpty) _loadLast();
+      _loadNext();
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _startTimer();
   }
 
   @override

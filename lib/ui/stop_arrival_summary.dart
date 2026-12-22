@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../core/models.dart';
 import '../data/stop_board.dart';
 import '../l10n/l10n.dart';
+import 'active_poll.dart';
 import 'stop_screen.dart' show StopRef;
 import 'theme.dart';
 import 'widgets.dart';
@@ -29,15 +30,35 @@ class StopArrivalSummary extends StatefulWidget {
   State<StopArrivalSummary> createState() => _StopArrivalSummaryState();
 }
 
-class _StopArrivalSummaryState extends State<StopArrivalSummary> {
+class _StopArrivalSummaryState extends State<StopArrivalSummary> with WidgetsBindingObserver, ActivePollMixin {
   StopBoard? _board;
   Timer? _timer;
   StopBoard? _loadingBoard;
+
+  void _startTimer() {
+    if (!pollActive) return;
+    _timer ??= Timer.periodic(const Duration(seconds: 30), (_) {
+      if (pollActive) _load();
+    });
+  }
+
+  @override
+  void onPollPause() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  @override
+  void onPollResume() {
+    _startTimer();
+    if (_board != null) _load();
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _syncBoard();
-    _timer ??= Timer.periodic(const Duration(seconds: 30), (_) => _load());
+    _startTimer();
   }
 
   @override

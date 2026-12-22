@@ -16,10 +16,31 @@ export '../core/stop_match.dart' show stopIdsNear;
 import 'api.dart';
 
 class LiveHub extends ChangeNotifier {
-  LiveHub(this.api, {this._clockMs});
+  LiveHub(this.api, {this._clockMs}) {
+    _wasNetUp = api.net.value;
+    api.net.addListener(_onNet);
+  }
 
   final Api api;
   final int Function()? _clockMs;
+  bool _wasNetUp = true;
+
+  void _onNet() {
+    final up = api.net.value;
+    final recovered = up && !_wasNetUp;
+    _wasNetUp = up;
+    if (recovered && !_paused) {
+      final soon = DateTime.now().millisecondsSinceEpoch + 1500;
+      for (final l in offline.toList()) {
+        if (!_watched.contains(l) || _dead.contains(l)) continue;
+        if ((_due[l] ?? 0) > soon) {
+          _due[l] = soon;
+          _pollWhenDue(l);
+        }
+      }
+      notifyListeners();
+    }
+  }
   int get nowMs => _clockMs?.call() ?? api.nowMs;
   final lives = <String, LineLive>{};
   final statics = <String, LineStatic>{};
@@ -318,6 +339,7 @@ class LiveHub extends ChangeNotifier {
   @override
   void dispose() {
     _gone = true;
+    api.net.removeListener(_onNet);
     _recount?.cancel();
     for (final t in _timers.values) {
       t.cancel();

@@ -18,14 +18,24 @@ import '../ui/widgets.dart';
 const _provider = 'StopWidgetProvider';
 int _lastPush = 0;
 int _pushRequest = 0;
+String? _lastWidgetTarget;
+String? _lastWidgetSnapshot;
 
-// Home-screen widgets exist only on Android (iOS has no app group for them).
-bool get _widgets => defaultTargetPlatform == TargetPlatform.android;
+// Home-screen widgets exist on Android (AppWidgetProvider) and iOS (WidgetKit App Group).
+bool get _isAndroid => defaultTargetPlatform == TargetPlatform.android;
+bool get _isIOS => defaultTargetPlatform == TargetPlatform.iOS;
+bool get _widgets => _isAndroid || _isIOS;
+
+const _iosStopWidget = 'StopHomeWidget';
+const _iosPlaceWidget = 'PlaceHomeWidget';
+
+String? _lastPlaceWidgetSnapshot;
 
 // The widget calls wait in one line: a push or a clear starts when the one before has finished, so their writes
 // never interleave.
 Future<void> _tail = Future.value();
-Future<void> _serial(Future<void> Function() job) => _tail = _tail.then((_) => job());
+Future<void> _serial(Future<void> Function() job) =>
+    _tail = _tail.then((_) => job());
 
 // «Διαγραφή όλων» bumps it; a push takes the number when it builds its payload and writes nothing if the number
 // moved on, so a push built before the delete cannot bring the data back after it.
@@ -38,19 +48,32 @@ int get widgetGeneration => _generation;
 /// The widget's lines: colours, headsign, the next arrivals as clock times, and the delay of the first bus in the
 /// app's words («αργεί 7′», «νωρίτερα 3′») when it is 60 s or more off the timetable. No `delay` key when the bus is
 /// on time or the backend sends none (citybus.gr buses: delay_s is null), so the widget shows nothing.
-List<Map<String, Object?>> widgetRows(AppStore store, List<(Arrival, List<Arrival>)> groups, int now) => [
-      for (final (first, then) in groups)
-        {
-          'line': first.line,
-          'bg': hex(lineColor(store, first.line).bg),
-          'fg': hex(lineColor(store, first.line).fg),
-          'note': '→ ${titleCase(first.headsign)}',
-          'at': [for (final a in [first, ...then].take(3)) now + a.etaS],
-          if (first.delayS case final d? when d.abs() >= 60) ...{'delay': delayWords(d), 'late': d > 0},
-        }
-    ];
+List<Map<String, Object?>> widgetRows(
+  AppStore store,
+  List<(Arrival, List<Arrival>)> groups,
+  int now,
+) => [
+  for (final (first, then) in groups)
+    {
+      'line': first.line,
+      'bg': hex(lineColor(store, first.line).bg),
+      'fg': hex(lineColor(store, first.line).fg),
+      'note': '→ ${titleCase(first.headsign)}',
+      'at': [
+        for (final a in [first, ...then].take(3)) now + a.etaS,
+      ],
+      if (first.delayS case final d? when d.abs() >= 60) ...{
+        'delay': delayWords(d),
+        'late': d > 0,
+      },
+    },
+];
 
-Future<void> pushWidget(AppStore store, LiveHub live, {bool force = false}) async {
+Future<void> pushWidget(
+  AppStore store,
+  LiveHub live, {
+  bool force = false,
+}) async {
   if (!_widgets) return;
   final now = live.nowS;
   if (!force && now - _lastPush < 60) return;
@@ -58,57 +81,109 @@ Future<void> pushWidget(AppStore store, LiveHub live, {bool force = false}) asyn
   final gen = _generation, request = ++_pushRequest;
   final city = store.city.id, f = store.widgetStop;
   if (f == null) {
-    return _serial(() => gen == _generation && request == _pushRequest ? _clearStop() : Future.value());
+    return _serial(
+      () => gen == _generation && request == _pushRequest
+          ? _clearStop()
+          : Future.value(),
+    );
   }
   final selectedLines = List<String>.of(f.lines);
-  final board = StopBoard(live, name: f.name, lat: f.lat, lon: f.lon, selected: selectedLines, stopId: f.stopId);
+  final board = StopBoard(
+    live,
+    name: f.name,
+    lat: f.lat,
+    lon: f.lon,
+    selected: selectedLines,
+    stopId: f.stopId,
+  );
   final title = titleCase(f.name);
-  Future<void> write(List<Map<String, Object?>> rows, String sub) => _serial(() async {
-    if (gen != _generation || request != _pushRequest || store.city.id != city || store.widgetStop?.key != f.key || !listEquals(store.widgetStop?.lines, selectedLines)) return;
+  Future<void> write(
+    List<Map<String, Object?>> rows,
+    String sub, {
+    bool loading = false,
+  }) => _serial(() async {
+    if (gen != _generation ||
+        request != _pushRequest ||
+        store.city.id != city ||
+        store.widgetStop?.key != f.key ||
+        !listEquals(store.widgetStop?.lines, selectedLines)) {
+      return;
+    }
+    final target = '$city|${f.key}|${selectedLines.join(',')}';
+    // A background refresh can arrive every minute while the same stop is loading. Do not
+    // rewrite the placeholder, and never schedule launcher alarms for that placeholder.
+    if (loading && _lastWidgetTarget == target) return;
+    final snapshot = '$target|$sub|${jsonEncode(rows)}';
+    if (!loading && _lastWidgetSnapshot == snapshot) return;
     try {
       await HomeWidget.saveWidgetData('w_title', title);
       await HomeWidget.saveWidgetData('w_sub', sub);
       await HomeWidget.saveWidgetData('w_rows', jsonEncode(rows));
       await HomeWidget.saveWidgetData('w_at', live.nowS);
       await HomeWidget.saveWidgetData('w_city', city);
-      await HomeWidget.updateWidget(androidName: _provider);
-      await HomeWidget.scheduleWidgetUpdates(
-        [for (var m = 1; m <= 30; m++) DateTime.now().add(Duration(minutes: m))],
+      await HomeWidget.updateWidget(
         androidName: _provider,
+        iOSName: _iosStopWidget,
       );
+      _lastWidgetTarget = target;
+      _lastWidgetSnapshot = snapshot;
+      if (!loading && _isAndroid) {
+        await HomeWidget.scheduleWidgetUpdates([
+          for (var m = 1; m <= 30; m++)
+            DateTime.now().add(Duration(minutes: m)),
+        ], androidName: _provider);
+      }
     } catch (e) {
       debugPrint('widget: $e');
     }
   });
   // Replace another city's content before waiting for a timetable or a tile response.
-  await write(const [], l10n.stopArrivalsLoading);
-  try { await board.load(); } catch (_) { /* show unavailable, never another city's stop */ }
+  await write(const [], l10n.stopArrivalsLoading, loading: true);
+  try {
+    await board.load();
+  } catch (_) {
+    /* show unavailable, never another city's stop */
+  }
   final groups = groupArrivals(board.arrivals);
   final rows = widgetRows(store, groups, live.nowS);
   for (final p in board.planned) {
-    if (groups.any((g) => g.$1.line == p.line && headsignTo(g.$1.headsign).to == p.head)) continue;
+    if (groups.any(
+      (g) => g.$1.line == p.line && headsignTo(g.$1.headsign).to == p.head,
+    )) {
+      continue;
+    }
     rows.add({
-      'line': p.line, 'bg': hex(lineColor(store, p.line).bg), 'fg': hex(lineColor(store, p.line).fg),
+      'line': p.line,
+      'bg': hex(lineColor(store, p.line).bg),
+      'fg': hex(lineColor(store, p.line).fg),
       'note': '→ ${titleCase(p.head)} · ${l10n.stopArrivalsSchedule}',
-      'at': [for (final eta in p.etas) live.nowS + eta], 'scheduled': true,
+      'at': [for (final eta in p.etas) live.nowS + eta],
+      'scheduled': true,
     });
   }
-  rows.sort((a, b) => ((a['at'] as List).first as int).compareTo((b['at'] as List).first as int));
+  rows.sort(
+    (a, b) => ((a['at'] as List).first as int).compareTo(
+      (b['at'] as List).first as int,
+    ),
+  );
   final sub = [
     if (board.code case final code?) l10n.stopArrivalsCode(code),
     if (board.offline) l10n.widgetsOffline,
-    if (rows.isEmpty) board.hasArrivalCoverage ? l10n.stopArrivalsEmpty : l10n.stopArrivalsUnknown,
+    if (rows.isEmpty)
+      board.hasArrivalCoverage
+          ? l10n.stopArrivalsEmpty
+          : l10n.stopArrivalsUnknown,
   ].join(' · ');
   await write(rows, sub.isEmpty ? l10n.homeWidgetMyStop : sub);
 }
 
-/// «Διαγραφή όλων»: both widgets lose their data, whichever city owns the stop one.
+/// «Διαγραφή όλων»: all widgets lose their data, whichever city owns the stop one.
 Future<void> clearAllWidgets() {
   if (!_widgets) return Future.value();
   _generation++;
   return _serial(() async {
     // Each widget on its own: a failed redraw of one must not leave the other's data behind.
-    for (final clear in [_clearStop, _clearHome]) {
+    for (final clear in [_clearStop, _clearPlace, if (_isAndroid) _clearHome]) {
       try {
         await clear();
       } catch (e) {
@@ -120,10 +195,26 @@ Future<void> clearAllWidgets() {
 
 // Back to the layout's own text.
 Future<void> _clearStop() async {
+  _lastWidgetTarget = null;
+  _lastWidgetSnapshot = null;
   for (final k in ['w_title', 'w_sub', 'w_rows', 'w_at', 'w_city']) {
     await HomeWidget.saveWidgetData<String>(k, null);
   }
-  await HomeWidget.updateWidget(androidName: _provider);
+  await HomeWidget.updateWidget(
+    androidName: _provider,
+    iOSName: _iosStopWidget,
+  );
+}
+
+Future<void> _clearPlace() async {
+  _lastPlaceWidgetSnapshot = null;
+  for (final k in ['p_place', 'p_title', 'p_sub', 'p_payload']) {
+    await HomeWidget.saveWidgetData<String>(k, null);
+  }
+  await HomeWidget.updateWidget(
+    androidName: _provider,
+    iOSName: _iosPlaceWidget,
+  );
 }
 
 const _homeProvider = 'HomeLastWidgetProvider';
@@ -132,7 +223,7 @@ const _homeProvider = 'HomeLastWidgetProvider';
 /// background), the one that goes first on top, as clock times; the widget strikes the ones gone.
 /// No direct way home from where the app is now: the runs of the place before must not stay.
 Future<void> clearHomeWidget() async {
-  if (!_widgets) return;
+  if (!_isAndroid) return;
   final gen = _generation;
   return _serial(() async {
     if (gen != _generation) return;
@@ -151,9 +242,16 @@ Future<void> _clearHome() async {
   await HomeWidget.updateWidget(androidName: _homeProvider);
 }
 
-Future<void> pushHomeWidget(AppStore store, List<HomeLast> last, {required String from, int? gen}) async {
-  if (!_widgets) return;
-  final started = gen ?? _generation; // the caller's, when its data was asked for before a delete
+Future<void> pushHomeWidget(
+  AppStore store,
+  List<HomeLast> last, {
+  required String from,
+  int? gen,
+}) async {
+  if (!_isAndroid) return;
+  final started =
+      gen ??
+      _generation; // the caller's, when its data was asked for before a delete
   final now = DateTime.now().toUtc();
   final title = titleCase(from);
   final rows = jsonEncode([
@@ -163,22 +261,83 @@ Future<void> pushHomeWidget(AppStore store, List<HomeLast> last, {required Strin
         'bg': hex(lineColor(store, x.line).bg),
         'fg': hex(lineColor(store, x.line).fg),
         't': x.at.millisecondsSinceEpoch ~/ 1000,
-      }
+      },
   ]);
   return _serial(() async {
     if (started != _generation) return;
     try {
       await HomeWidget.saveWidgetData('h_from', title);
-      await HomeWidget.saveWidgetData('h_at', now.millisecondsSinceEpoch ~/ 1000);
+      await HomeWidget.saveWidgetData(
+        'h_at',
+        now.millisecondsSinceEpoch ~/ 1000,
+      );
       await HomeWidget.saveWidgetData('h_rows', rows);
       await HomeWidget.updateWidget(androidName: _homeProvider);
       // «σε 18′» and the struck runs move on without the app: a redraw every 5′ for 2 hours.
-      await HomeWidget.scheduleWidgetUpdates(
-        [for (var m = 5; m <= 120; m += 5) DateTime.now().add(Duration(minutes: m))],
-        androidName: _homeProvider,
-      );
+      await HomeWidget.scheduleWidgetUpdates([
+        for (var m = 5; m <= 120; m += 5)
+          DateTime.now().add(Duration(minutes: m)),
+      ], androidName: _homeProvider);
     } catch (e) {
       debugPrint('home widget: $e');
     }
   });
+}
+
+/// Payload helper for a saved place widget. Callers may provide live rows or rows built
+/// from the cached timetable. The same row shape is used by Android and WidgetKit.
+Map<String, Object?> placeWidgetPayload(
+  SavedPlace place,
+  List<Map<String, Object?>> rows, {
+  bool offline = false,
+  int? now,
+}) => {
+  'name': place.name,
+  'label': place.label,
+  'lat': place.lat,
+  'lon': place.lon,
+  'rows': rows,
+  'offline': offline,
+  'at': now ?? DateTime.now().millisecondsSinceEpoch ~/ 1000,
+};
+
+Future<void> pushPlaceWidget(
+  AppStore store,
+  SavedPlace place,
+  List<Map<String, Object?>> rows, {
+  bool offline = false,
+  int? now,
+}) async {
+  if (!_widgets) return;
+  final gen = _generation;
+  final payload = placeWidgetPayload(place, rows, offline: offline, now: now);
+  final snapshot = jsonEncode(payload);
+  return _serial(() async {
+    if (gen != _generation || _lastPlaceWidgetSnapshot == snapshot) return;
+    try {
+      await HomeWidget.saveWidgetData('p_place', place.name);
+      await HomeWidget.saveWidgetData('p_payload', snapshot);
+      await HomeWidget.saveWidgetData('p_title', place.name);
+      await HomeWidget.saveWidgetData(
+        'p_sub',
+        offline ? 'Offline' : place.label,
+      );
+      await HomeWidget.updateWidget(
+        androidName: _provider,
+        iOSName: _iosPlaceWidget,
+      );
+      _lastPlaceWidgetSnapshot = snapshot;
+    } catch (e) {
+      debugPrint('place widget: $e');
+    }
+  });
+}
+
+@visibleForTesting
+void resetWidgetCacheForTest() {
+  _tail = Future.value();
+  _lastPush = 0;
+  _lastWidgetTarget = null;
+  _lastWidgetSnapshot = null;
+  _lastPlaceWidgetSnapshot = null;
 }

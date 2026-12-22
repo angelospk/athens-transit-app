@@ -328,16 +328,17 @@ typedef TripCardText = ({String title, String text, String? chip});
 
 String _fit(String head, String body) => '$head · $body';
 
-/// The card for [run] at [tick]: the current stage only.
-TripCardText tripCardText(AppLocalizations l, SavedTrip trip, TripRun run, TripTick tick) {
-  final c = _tripCardText(l, trip, run, tick);
+/// The card for [run] at [tick]: the current stage only. When [estimated] is true (offline or lagging GPS),
+/// countdowns show `~` and an honest estimate note accompanies the card.
+TripCardText tripCardText(AppLocalizations l, SavedTrip trip, TripRun run, TripTick tick, {bool estimated = false}) {
+  final c = _tripCardText(l, trip, run, tick, estimated: estimated);
   final link = run.phase == TripPhase.arrived ? null : missedLink(trip.steps, trip.plan, run.leg);
   if (link == null) return c;
   // The train's delay makes a later ride leave before the rider reaches it: that, and why, under the title.
   return (title: c.title, text: tripLinkText(l, trip.steps, link), chip: c.chip);
 }
 
-TripCardText _tripCardText(AppLocalizations l, SavedTrip trip, TripRun run, TripTick tick) {
+TripCardText _tripCardText(AppLocalizations l, SavedTrip trip, TripRun run, TripTick tick, {bool estimated = false}) {
   final card = tripCard(trip.plan, run, tick);
   if (card is TripArrived) return (title: l.tripArrived, text: titleCase(trip.to.label), chip: null);
   final s = trip.steps[run.leg];
@@ -349,45 +350,49 @@ TripCardText _tripCardText(AppLocalizations l, SavedTrip trip, TripRun run, Trip
     case TripWalk(:final walkS, line: final code, :final busS, :final transfer):
       final line = code == null ? null : tripLine(l, code, next);
       final m = l.countdown(walkS);
-      final busIn = line == null || busS == null ? null : l.tripCardBusIn(line, l.countdown(busS));
-      if (s.entry) return (title: _fit(m, l.tripCardEntry), text: join([exit == null ? titleCase(s.from) : l.routeEntryVia(exit), busIn]), chip: m);
+      final busIn = line == null || busS == null ? null : l.tripCardBusIn(line, l.countdown(busS, estimated: estimated));
+      final estNote = estimated && busS != null ? l.serviceOfflineEstimate : null;
+      if (s.entry) return (title: _fit(m, l.tripCardEntry), text: join([exit == null ? titleCase(s.from) : l.routeEntryVia(exit), busIn, estNote]), chip: m);
       if (s.exit) return (title: _fit(m, l.tripCardExit), text: exit == null ? titleCase(s.from) : l.routeExitVia(exit), chip: m);
-      if (s.change) return (title: _fit(m, l.tripCardChange(s.line == null ? line ?? '' : tripLine(l, s.line!, s))), text: join([titleCase(s.from), busIn]), chip: m);
+      if (s.change) return (title: _fit(m, l.tripCardChange(s.line == null ? line ?? '' : tripLine(l, s.line!, s))), text: join([titleCase(s.from), busIn, estNote]), chip: m);
       final to = s.to.isEmpty ? null : titleCase(s.to);
-      if (transfer && line != null) return (title: _fit(m, l.tripCardChange(line)), text: join([to == null ? null : l.routeWalkTo(to), busIn]), chip: m);
+      if (transfer && line != null) return (title: _fit(m, l.tripCardChange(line)), text: join([to == null ? null : l.routeWalkTo(to), busIn, estNote]), chip: m);
       final full = _fit(m, to == null ? l.routeWalkToDest : l.routeWalkTo(to));
-      if (full.length <= _titleMax) return (title: full, text: busIn ?? '', chip: m);
-      return (title: _fit(m, to == null ? l.routeWalkToDest : l.tripCardWalkStop), text: join([to, busIn]), chip: m);
+      if (full.length <= _titleMax) return (title: full, text: join([busIn, estNote]), chip: m);
+      return (title: _fit(m, to == null ? l.routeWalkToDest : l.tripCardWalkStop), text: join([to, busIn, estNote]), chip: m);
     case TripWait(line: final code, cancelled: true):
       return (title: l.tripTrainCancelled(railTrainOf(s.run) ?? tripLine(l, code, s)), text: s.from.isEmpty ? '' : titleCase(s.from), chip: null);
     case TripWait(line: final code, :final etaS):
       final line = tripLine(l, code, s);
-      final m = etaS == null ? null : l.countdown(etaS);
+      final m = etaS == null ? null : l.countdown(etaS, estimated: estimated);
       final toward = s.toward == null ? null : l.tripCardToward(titleCase(headsignTo(s.toward!).to));
-      return (title: m == null ? l.tripWaitFor(line) : _fit(m, l.tripWaitFor(line)), text: join([toward, s.from.isEmpty ? null : titleCase(s.from)]), chip: m);
+      final estNote = estimated ? l.serviceOfflineEstimate : null;
+      return (title: m == null ? l.tripWaitFor(line) : _fit(m, l.tripWaitFor(line)), text: join([toward, s.from.isEmpty ? null : titleCase(s.from), estNote]), chip: m);
     case TripMissed(line: final code, :final nextS):
       final line = tripLine(l, code, s);
+      final m = nextS == null ? null : l.countdown(nextS, estimated: estimated);
       return (
-        title: nextS == null ? l.tripCardMissed(line) : l.tripCardMissedNext(line, l.countdown(nextS)),
-        text: s.from.isEmpty ? '' : titleCase(s.from),
-        chip: nextS == null ? null : l.countdown(nextS),
+        title: m == null ? l.tripCardMissed(line) : l.tripCardMissedNext(line, m),
+        text: join([s.from.isEmpty ? null : titleCase(s.from), if (estimated) l.serviceOfflineEstimate]),
+        chip: m,
       );
     case TripRide(line: final code, :final alight, :final etaS):
       final line = tripLine(l, code, s);
-      final m = l.countdown(etaS);
+      final m = l.countdown(etaS, estimated: estimated);
       final off = alight == null || alight.isEmpty ? null : l.tripCardGetOff(titleCase(alight));
       final to = s.toward == null ? null : titleCase(headsignTo(s.toward!).to);
+      final estNote = estimated ? l.serviceOfflineEstimate : null;
       final full = to == null ? null : _fit(m, l.tripCardRide(line, to));
-      if (full != null && full.length <= _titleMax) return (title: full, text: off ?? '', chip: m);
-      return (title: _fit(m, l.tripRideOn(line)), text: join([to == null ? null : l.tripCardToward(to), off]), chip: m);
+      if (full != null && full.length <= _titleMax) return (title: full, text: join([off, estNote]), chip: m);
+      return (title: _fit(m, l.tripRideOn(line)), text: join([to == null ? null : l.tripCardToward(to), off, estNote]), chip: m);
     case TripArrived():
       return (title: l.tripArrived, text: titleCase(trip.to.label), chip: null);
   }
 }
 
 /// A moment's notification: what happened, and the stage now (the card's title) under it.
-({String title, String body}) tripMomentText(AppLocalizations l, SavedTrip trip, TripMoment m, TripRun run, TripTick tick, {int? sourceLeg}) {
-  final now = tripCardText(l, trip, run, tick);
+({String title, String body}) tripMomentText(AppLocalizations l, SavedTrip trip, TripMoment m, TripRun run, TripTick tick, {int? sourceLeg, bool estimated = false}) {
+  final now = tripCardText(l, trip, run, tick, estimated: estimated);
   final at = sourceLeg ?? run.leg;
   final stop = at < trip.steps.length ? trip.steps[at].to : '';
   if (tripAlightMoment(m)) {

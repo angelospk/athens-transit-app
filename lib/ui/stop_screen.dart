@@ -16,6 +16,7 @@ import '../data/stop_board.dart';
 import '../data/stopfix_store.dart';
 import '../data/store.dart';
 import '../l10n/l10n.dart';
+import 'active_poll.dart';
 import 'alert_sheet.dart';
 import 'lines_picker.dart';
 import 'theme.dart';
@@ -55,7 +56,7 @@ Future<bool> _setNote(BuildContext context, DateTime utc, String title, String b
 /// Planned rows shown before «Περισσότερα»: a busy stop never grows long.
 const plannedCap = 4;
 
-class _StopPanelState extends State<StopPanel> {
+class _StopPanelState extends State<StopPanel> with WidgetsBindingObserver, ActivePollMixin {
   bool all = false;
   bool _allPlanned = false;
   Timer? _timer;
@@ -67,11 +68,32 @@ class _StopPanelState extends State<StopPanel> {
 
   StopRef get s => widget.stop;
 
+  void _startTimer() {
+    if (!pollActive) return;
+    _timer ??= Timer.periodic(const Duration(seconds: 30), (_) {
+      if (pollActive) _load();
+    });
+  }
+
+  @override
+  void onPollPause() {
+    _timer?.cancel();
+    _timer = null;
+    _boardTimer?.cancel();
+    _boardTimer = null;
+  }
+
+  @override
+  void onPollResume() {
+    _startTimer();
+    if (_board != null) _load();
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (!identical(_board?.hub, Deps.of(context).live)) _syncBoard();
-    _timer ??= Timer.periodic(const Duration(seconds: 30), (_) => _load());
+    _startTimer();
   }
 
   void _syncBoard() {
@@ -89,7 +111,7 @@ class _StopPanelState extends State<StopPanel> {
   // The backend's stop board: every 20 s, or again in 2 s while warming/refreshing, at most 3 quick retries
   // in a row. The local arrivals stay the fallback when the board is unavailable.
   void _armBoardPoll(StopBoard board, ServerStopBoard? b) {
-    if (_boardTimer != null || !mounted || !identical(_board, board)) return;
+    if (_boardTimer != null || !mounted || !pollActive || !identical(_board, board)) return;
     final int wait;
     if (b?.pending == true && _boardQuick < 3) {
       _boardQuick++;

@@ -8,6 +8,7 @@
 
 import 'dart:async';
 import 'dart:io' show Platform;
+import 'dart:isolate';
 import 'dart:math';
 import 'dart:ui' show ImageFilter;
 
@@ -44,6 +45,7 @@ import '../data/locate.dart';
 import '../data/stopfix_store.dart';
 import '../data/store.dart' hide Place;
 import '../l10n/l10n.dart';
+import 'connection_indicator.dart';
 import 'go_home_card.dart';
 import 'help.dart';
 import 'favs_screen.dart';
@@ -601,7 +603,9 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       if (!mounted || tripDraw.value != draw) return;
       final first = _vehicleDraw != draw;
       _vehicleDraw = draw;
-      _plannedVehicle = vehicle;
+      if (vehicle != null || first) {
+        _plannedVehicle = vehicle;
+      }
       if (first && vehicle != null && draw != null && identical(mapSel.value, selection) && selection is PlaceSel) {
         _fitPts([...draw.points, (vehicle.lat, vehicle.lon)], extent: viewExtent(sheetExtentFor(selection), _collapsed));
       }
@@ -809,7 +813,13 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       if (!current() || !mounted || _styleFor != style) throw const _Superseded();
     }
 
-    final have = {...await m.getSourceIds(), for (final id in await m.getLayerIds()) '$id'};
+    const iconNames = ['stop', 'metro', 'tram', 'bus', 'darkbus', 'train', 'streetcar'];
+    final (sources, layers, iconData) = await (
+      m.getSourceIds(),
+      m.getLayerIds(),
+      Future.wait([for (final icon in iconNames) rootBundle.load('assets/map/$icon.png')]),
+    ).wait;
+    final have = {...sources, for (final id in layers) '$id'};
     Future<void> add(String id, Future<void> Function() step) async {
       check();
       if (!have.contains(id)) await step();
@@ -828,11 +838,14 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     // MapLibre iOS decodes at screen scale, Android at raw pixel size.
     // The station and stop artwork comes from staseis-map's mapIcons.ts.
     final px = (Platform.isIOS ? View.of(context).devicePixelRatio : 1.0) / 128;
-    for (final icon in ['stop', 'metro', 'tram', 'bus', 'darkbus', 'train', 'streetcar']) {
-      final bytes = await rootBundle.load('assets/map/$icon.png');
-      check();
-      await m.addImage('staseis-$icon', bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes));
-    }
+    check();
+    await Future.wait([
+      for (final (i, icon) in iconNames.indexed)
+        m.addImage(
+          'staseis-$icon',
+          iconData[i].buffer.asUint8List(iconData[i].offsetInBytes, iconData[i].lengthInBytes),
+        ),
+    ]);
     await add('metro', () => m.addGeoJsonSource('metro', _empty));
     for (final tram in [false, true]) {
       final k = tram ? 'tram' : 'metro';
@@ -1138,12 +1151,18 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       _fillStatics(m).ignore();
       unawaited(_loadPlannedVehicle());
     }
-    if (m == null || !_styled || Deps.of(context).store.onlyMine) {
+    if (m == null || !_styled) {
+      _draw();
+      return;
+    }
+    final b = await m.getVisibleRegion();
+    if (!mounted) return;
+    _visibleRegion = b;
+    if (Deps.of(context).store.onlyMine) {
       _draw();
       return;
     }
     final api = Deps.of(context).api;
-    final b = await m.getVisibleRegion();
     final zoom = m.cameraPosition?.zoom ?? 13;
     final z = zoom >= 13 ? 13 : 9;
     if (z != _z) _tiles.clear();
@@ -1190,25 +1209,68 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   }
 
   // The static shape of a vehicle with along_m (contract rev 20), so it drives on along the whole
-  // shape. Its line's file is asked for once (only lines of vehicles on the map); null until it is in.
+  // shape. Its line's file is asked for with a concurrency cap (4) and LRU-capped history (64);
+  // stop offsets are read from cache only so the DP solver never stalls a 10 Hz animation frame.
   final _shapes = Expando<ShapeRoute>();
-  final _askedStatics = <String, int>{}; // line: when its file was asked for (ms); asked again after a minute
+  final _askedStatics = <String, int>{}; // LRU map: line -> last request time (ms)
+  final _staticFlights = <String>{};
+  final _pendingOffsets = <String>{};
+  static const _maxStaticFlights = 4;
+  static const _maxAskedStatics = 64;
+  LatLngBounds? _visibleRegion;
+
+  bool _inViewport(double lat, double lon) {
+    final b = _visibleRegion;
+    if (b == null) return true;
+    final dLat = (b.northeast.latitude - b.southwest.latitude).abs() * 0.15;
+    final dLon = (b.northeast.longitude - b.southwest.longitude).abs() * 0.15;
+    return lat >= b.southwest.latitude - dLat &&
+        lat <= b.northeast.latitude + dLat &&
+        lon >= b.southwest.longitude - dLon &&
+        lon <= b.northeast.longitude + dLon;
+  }
+
+  void _warmOffsets(LineStatic st, String variant, Variant va) {
+    final key = '${st.id}|$variant';
+    if (!_pendingOffsets.add(key)) return;
+    final shape = va.shape;
+    final pts = <Pt>[];
+    for (final id in va.stops) {
+      final s = st.stops[id];
+      pts.add(s != null ? (s.lat, s.lon) : (pts.isNotEmpty ? pts.last : shape.first));
+    }
+    Isolate.run(() => stopOffsets(shape, pts)).then((offs) {
+      st.setOffsets(variant, offs);
+      _shapes[va] = ShapeRoute(shape: va.shape, cum: cumulative(va.shape), lengthM: va.lengthM, stopS: offs);
+    }).whenComplete(() => _pendingOffsets.remove(key));
+  }
+
   ShapeRoute? _shapeOf(Vehicle v) {
     final line = v.line, variant = v.variant;
     if (v.alongM == null || line == null || variant == null) return null;
     final live = Deps.of(context).live;
     final st = live.statics[line];
     if (st == null) {
+      if (_staticFlights.length >= _maxStaticFlights || _staticFlights.contains(line)) return null;
       final now = DateTime.now().millisecondsSinceEpoch, asked = _askedStatics[line];
       if (asked == null || now - asked > 60000) {
+        _askedStatics.remove(line);
         _askedStatics[line] = now;
-        live.loadStatics([line]);
+        while (_askedStatics.length > _maxAskedStatics) {
+          _askedStatics.remove(_askedStatics.keys.first);
+        }
+        _staticFlights.add(line);
+        live.loadStatics([line]).whenComplete(() => _staticFlights.remove(line));
       }
       return null;
     }
     final va = st.variants[variant];
     if (va == null || va.shape.length < 2) return null;
-    return _shapes[va] ??= ShapeRoute(shape: va.shape, cum: cumulative(va.shape), lengthM: va.lengthM, stopS: st.offsetsFor(variant));
+    final existing = _shapes[va];
+    if (existing != null) return existing;
+    final cached = st.cachedOffsetsFor(variant);
+    if (cached == null) _warmOffsets(st, variant, va);
+    return _shapes[va] = ShapeRoute(shape: va.shape, cum: cumulative(va.shape), lengthM: va.lengthM, stopS: cached ?? const []);
   }
 
   // With the map open and location already allowed: a bus that moved with the phone for a minute
@@ -1420,6 +1482,8 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       // The open bus or line always shows; the filters and "the others" apply to the rest.
       if (!on && !keptBy(v, now, fresh: store.onlyFresh, onTime: store.onlyOnTime)) continue;
       if (focus && !on && store.others == Others.hide) continue;
+      // Viewport culling: skip off-screen non-selected vehicles (15% padding prevents edge pop-in).
+      if (!on && !_inViewport(v.lat, v.lon)) continue;
       final mine = store.myLines.contains(line);
       final age = now - v.positionAt;
       final stale = age > staleS;
@@ -1825,7 +1889,13 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
             ValueListenableBuilder<double>(
               key: const ValueKey('sheet'), // found again when the children before it come and go
               valueListenable: _extent,
-              builder: (context, e, sheet) => Offstage(offstage: stopFix.value != null || trip != null || (folded && e <= peek + .03), child: sheet),
+              builder: (context, e, sheet) {
+                final hidden = stopFix.value != null || trip != null || (folded && e <= peek + .03);
+                return Offstage(
+                  offstage: hidden,
+                  child: TickerMode(enabled: !hidden, child: sheet!),
+                );
+              },
               child: NotificationListener<DraggableScrollableNotification>(
               onNotification: (n) {
                 // Dragged down under the half sheet to the bar: an open home tab folds.
@@ -1872,9 +1942,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                     StationSel() => StationPanel(key: ObjectKey(sel), sel: sel, ix: _ix, scroll: scroll),
                     MuniSel(:final card) => MuniPanel(key: ValueKey(card.id), card: card, scroll: scroll),
                     MuniStopSel(:final id, :final stop) => MuniStopPanel(key: ValueKey('ms|$id'), id: id, stop: stop, scroll: scroll),
-                    null => ListenableBuilder(
-                        listenable: d.live,
-                        builder: (context, _) => _HomeSheet(
+                    null => _HomeSheet(
                           pin: _nearPin,
                           onPin: _pinNearby,
                           me: _me,
@@ -1898,7 +1966,6 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                             _focus(p.$1, p.$2, 15, _cover());
                           },
                         ),
-                      ),
                   }),
                   // Over the panel's handle: a tap moves the sheet one place on (sheetTapExtent); a drag passes through
                   // to the sheet, as anywhere on its list.
@@ -2444,7 +2511,11 @@ class LiveStamp extends StatelessWidget {
           return Semantics(
             label: '${l.widgetsOffline}$when',
             excludeSemantics: true,
-            child: Row(mainAxisSize: MainAxisSize.min, children: [Dot(t.late), const SizedBox(width: 5), Text(l.widgetsOffline, style: style)]),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const ConnectionGlyph(phase: ConnectionPhase.offline, size: 14),
+              const SizedBox(width: 5),
+              Text(l.widgetsOffline, style: style),
+            ]),
           );
         }
         final at = live.lastOkAt;
@@ -2498,7 +2569,8 @@ class _Glass extends StatelessWidget {
 /// over the safe area. Folded (only the bar, with a handle) no tab is picked; a tap opens the sheet on a tab and a tap
 /// on the open tab folds it (tapHomeTab). A drag up opens the last tab; a drag down on the open bar folds it.
 class HomeBar extends StatefulWidget {
-  const HomeBar({super.key});
+  const HomeBar({super.key, this.connectionPhase});
+  final ConnectionPhase? connectionPhase;
 
   @override
   State<HomeBar> createState() => _HomeBarState();
@@ -2506,6 +2578,57 @@ class HomeBar extends StatefulWidget {
 
 class _HomeBarState extends State<HomeBar> {
   double _drag = 0;
+  bool _wasDown = false;
+  bool _reconnecting = false;
+  Timer? _reconnectTimer;
+  ValueNotifier<bool>? _net;
+  LiveHub? _live;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final d = Deps.maybeOf(context);
+    if (!identical(_net, d?.api.net)) {
+      _net?.removeListener(_onNet);
+      _net = d?.api.net;
+      _net?.addListener(_onNet);
+    }
+    if (!identical(_live, d?.live)) {
+      _live?.removeListener(_onNet);
+      _live = d?.live;
+      _live?.addListener(_onNet);
+    }
+    _syncNet(notify: false);
+  }
+
+  void _onNet() => _syncNet(notify: true);
+
+  void _syncNet({required bool notify}) {
+    if (_net == null || _live == null) return;
+    final down = !_net!.value || _live!.isOffline;
+    var changed = down != _wasDown;
+    if (_wasDown && !down) {
+      _reconnecting = true;
+      changed = true;
+      _reconnectTimer?.cancel();
+      _reconnectTimer = Timer(const Duration(seconds: 2), () {
+        if (mounted) setState(() => _reconnecting = false);
+      });
+    } else if (down && _reconnecting) {
+      _reconnecting = false;
+      changed = true;
+    }
+    _wasDown = down;
+    if (notify && changed && mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _net?.removeListener(_onNet);
+    _live?.removeListener(_onNet);
+    _reconnectTimer?.cancel();
+    super.dispose();
+  }
 
   void _dragged(DragEndDetails d) {
     final v = d.primaryVelocity ?? 0;
@@ -2518,11 +2641,19 @@ class _HomeBarState extends State<HomeBar> {
     }
   }
 
+  ConnectionPhase _phase() =>
+      widget.connectionPhase ??
+      (_net == null || _live == null
+          ? ConnectionPhase.online
+          : connectionPhaseOf(netUp: _net!.value, hubOffline: _live!.isOffline, backOnline: _reconnecting));
+
   @override
   Widget build(BuildContext context) {
     final t = context.tones;
     final l = context.l10n;
     final w = min(_tabsW, MediaQuery.sizeOf(context).width - 2 * Ds.gutter);
+    final phase = _phase();
+    final showGlyph = phase != ConnectionPhase.online;
     return ListenableBuilder(
       listenable: Listenable.merge([homeOpen, homeTab]),
       builder: (context, _) {
@@ -2587,6 +2718,35 @@ class _HomeBarState extends State<HomeBar> {
                     tab(0, l.mapNearYou, Icons.near_me_outlined, Icons.near_me),
                     tab(1, l.mapFavorites, Icons.star_outline, Icons.star),
                   ]),
+                ),
+                Positioned(
+                  top: open ? 6 : 3,
+                  right: open ? 0 : 24,
+                  left: open ? 0 : null,
+                  child: IgnorePointer(
+                    child: Align(
+                      alignment: Alignment.center,
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 220),
+                        switchInCurve: Curves.easeOutCubic,
+                        switchOutCurve: Curves.easeInCubic,
+                        child: showGlyph
+                            ? Padding(
+                                key: ValueKey(phase),
+                                padding: const EdgeInsets.symmetric(horizontal: 4),
+                                child: Semantics(
+                                  label: phase == ConnectionPhase.reconnecting ? l.netBack : l.widgetsOffline,
+                                  child: ConnectionGlyph(
+                                    key: const ValueKey('homeBarConnectionGlyph'),
+                                    phase: phase,
+                                    size: 14,
+                                  ),
+                                ),
+                              )
+                            : const SizedBox.shrink(key: ValueKey('online')),
+                      ),
+                    ),
+                  ),
                 ),
               ]),
             ),

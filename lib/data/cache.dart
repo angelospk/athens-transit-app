@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:path_provider/path_provider.dart';
 
@@ -17,6 +18,12 @@ Future<dynamic> _decodeOff(String path) => Isolate.run(() => jsonDecode(File(pat
 Future<void> _writeOff(String path, String tmpPath, Object? json) => Isolate.run(() {
       final tmp = File(tmpPath);
       tmp.writeAsStringSync(jsonEncode(json));
+      tmp.renameSync(path);
+    });
+
+Future<void> _writeBytesOff(String path, String tmpPath, Uint8List bytes) => Isolate.run(() {
+      final tmp = File(tmpPath);
+      tmp.writeAsBytesSync(bytes);
       tmp.renameSync(path);
     });
 
@@ -57,9 +64,32 @@ class DiskCache {
     } catch (_) {/* nothing to clear */}
   }
 
+  Future<File> _metaFile(String key) async => File('${(await _file(key)).path}.meta');
+
+  Future<Map<String, Object?>?> readMeta(String key) async {
+    try {
+      final f = await _metaFile(key);
+      final raw = jsonDecode(await f.readAsString());
+      return raw is Map ? raw.cast<String, Object?>() : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> writeMeta(String key, Map<String, Object?> meta) async {
+    final f = await _metaFile(key);
+    final tmpPath = '${f.path}.$pid.${DateTime.now().microsecondsSinceEpoch}.${Random().nextInt(1 << 32)}.tmp';
+    final tmp = File(tmpPath);
+    await tmp.writeAsString(jsonEncode(meta));
+    await tmp.rename(f.path);
+  }
+
   Future<void> remove(String key) async {
     try {
       await (await _file(key)).delete();
+    } catch (_) {/* not there */}
+    try {
+      await (await _metaFile(key)).delete();
     } catch (_) {/* not there */}
   }
 
@@ -76,6 +106,19 @@ class DiskCache {
       }
     } catch (_) {/* no directory: nothing saved */}
     return out;
+  }
+
+  /// Writes raw HTTP response bytes atomically without re-encoding JSON.
+  Future<void> writeBytes(String key, Uint8List bytes) async {
+    final f = await _file(key);
+    final tmpPath = '${f.path}.$pid.${DateTime.now().microsecondsSinceEpoch}.${Random().nextInt(1 << 32)}.tmp';
+    if (_isBigKey(key) || bytes.length > bigJsonBytes) {
+      await _writeBytesOff(f.path, tmpPath, bytes);
+      return;
+    }
+    final tmp = File(tmpPath);
+    await tmp.writeAsBytes(bytes);
+    await tmp.rename(f.path);
   }
 
   Future<void> write(String key, Object? json) async {

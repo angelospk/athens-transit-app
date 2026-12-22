@@ -21,6 +21,7 @@ import androidx.wear.compose.material3.lazy.transformedHeight
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
 import gr.staseis.app.wear.R
 import gr.staseis.app.wear.core.City
+import gr.staseis.app.wear.sync.ActiveTrip
 
 /** The city's name in the UI language. */
 @Composable
@@ -31,12 +32,14 @@ fun cityName(c: City): String = when (c) {
 }
 
 /**
- * The menu, as on watchOS: favourites (a star), search (a magnifier), nearby (a location arrow), then the
- * city. A list, so it scrolls on small screens and large font scales.
+ * The menu, as on watchOS: active trip (when running), favourites (a star), search (a magnifier),
+ * nearby (a location arrow), then the city. A list, so it scrolls on small screens and large font scales.
  */
 @Composable
 fun HomeScreen(
     city: City,
+    activeTrip: ActiveTrip? = null,
+    onTrip: () -> Unit = {},
     onFavs: () -> Unit,
     onSearch: () -> Unit,
     onNearby: () -> Unit,
@@ -46,8 +49,29 @@ fun HomeScreen(
     val icons = LocalDensity.current.fontScale <= 1.1f || LocalConfiguration.current.screenWidthDp >= 210
     val title = stringResource(R.string.app_name)
     val cityLabel = "${stringResource(R.string.city)} · ${cityName(city)}"
+    val tripLabel = activeTrip?.let { trip ->
+        val leg = trip.currentLeg
+        val base = when {
+            leg?.line != null && leg.to != null -> "${leg.line} → ${leg.to}"
+            leg?.to != null -> leg.to
+            leg?.line != null -> leg.line
+            trip.offline || trip.estimated -> stringResource(R.string.trip_estimated)
+            else -> stringResource(R.string.trip_active)
+        }
+        if (trip.offline || trip.estimated) "$base · ${stringResource(R.string.trip_estimate_short)}" else base
+    }
     ListScreen { spec ->
         title(spec, title)
+        if (tripLabel != null) {
+            item(key = "active_trip") {
+                Button(
+                    onClick = onTrip,
+                    modifier = Modifier.fillMaxWidth().transformedHeight(this, spec),
+                    transformation = SurfaceTransformation(spec),
+                    colors = ButtonDefaults.filledTonalButtonColors(),
+                ) { Text(tripLabel, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+            }
+        }
         homeRow(spec, R.drawable.ic_star.takeIf { icons }, R.string.favourites, onFavs)
         homeRow(spec, R.drawable.ic_search.takeIf { icons }, R.string.search, onSearch)
         homeRow(spec, R.drawable.ic_near.takeIf { icons }, R.string.nearby, onNearby)
