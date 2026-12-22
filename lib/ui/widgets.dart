@@ -7,6 +7,7 @@ import '../background/disruption_push.dart';
 import '../core/address_rules.dart';
 import '../core/athens_time.dart';
 import '../core/eta.dart';
+import '../core/geo.dart';
 import '../core/names.dart';
 import '../core/nearby.dart';
 import '../data/api.dart' show Api, Place;
@@ -41,8 +42,8 @@ class Deps extends InheritedWidget {
 
 /// The warning under a numbered-address result: unconfirmed house number or ambiguous match; null for a confirmed
 /// or ordinary place.
-String? addressWarning(BuildContext context, Api api, String query, Place p) {
-  if (!api.checkAddress(query, p)) return null;
+String? addressWarning(BuildContext context, Api api, String query, Place p, {Pt? near}) {
+  if (!api.checkAddress(query, p, near: near)) return null;
   final tx = context.l10n;
   if (p.address == AddressCheck.ambiguous) return tx.addressAmbiguous;
   final number = p.number ?? api.numberInQuery(query);

@@ -1054,6 +1054,7 @@ class _PlacePickerState extends State<_PlacePicker> {
           p != null &&
           net.city.containsPlace(p)) {
         setState(() => _position = p);
+        if (_c.text.trim().length >= 2) _search(_c.text);
       }
     });
   }
@@ -1080,7 +1081,7 @@ class _PlacePickerState extends State<_PlacePicker> {
   // The gazetteer's places and Tachyon's, without a place the network's own rows already have nearby by name
   // (< 400 m: the suburban station Κορωπί and the town 2.5 km away stay two distinct destinations).
   List<api.Place> _merged(String q) {
-    final addresses = _api?.numberedPlaces(q);
+    final addresses = _api?.numberedPlaces(q, near: _position);
     if (addresses != null) return addresses.take(5).toList();
     bool fresh(api.Place p) {
       if (!Deps.of(context).api.city.containsPlace((p.lat, p.lon))) return false;
@@ -1111,7 +1112,7 @@ class _PlacePickerState extends State<_PlacePicker> {
       _hits = query.length < 2 ? [] : tp.searchPlaces(_all, q, 6);
       _remote = query.isEmpty
           ? []
-          : net.cachedPlaces(query) ?? [for (final p in _remote) if (nameMatches(p.name, query) || nameMatches(p.detail, query)) p];
+          : net.cachedPlaces(query, near: _position) ?? [for (final p in _remote) if (nameMatches(p.name, query) || nameMatches(p.detail, query)) p];
       _osm = query.length < 2 ? [] : _merged(query);
       _searching = query.length >= 2;
       _offline = false;
@@ -1119,7 +1120,7 @@ class _PlacePickerState extends State<_PlacePicker> {
     if (query.length >= 2) {
       _wait = Timer(const Duration(milliseconds: 150), () async {
         try {
-          final got = await net.places(query);
+          final got = await net.places(query, near: _position);
           if (mounted && n == _asked && identical(_api, net)) {
             setState(() {
               _remote = got;
@@ -1228,7 +1229,7 @@ class _PlacePickerState extends State<_PlacePicker> {
                       leading: const Icon(Icons.place_outlined),
                       title: PlaceTitle(p.name, query: _c.text),
                       subtitle: () {
-                        final warning = addressWarning(context, net, _c.text, p);
+                        final warning = addressWarning(context, net, _c.text, p, near: _position);
                         if (warning != null) return Text([warning, if (p.detail.isNotEmpty) p.detail].join('\n'));
                         return p.detail.isEmpty ? null : Text(p.detail, maxLines: 1, overflow: TextOverflow.ellipsis);
                       }(),
@@ -1242,7 +1243,7 @@ class _PlacePickerState extends State<_PlacePicker> {
                         },
                       ),
                       onTap: () {
-                        final warning = addressWarning(context, net, _c.text, p);
+                        final warning = addressWarning(context, net, _c.text, p, near: _position);
                         if (warning != null) {
                           setState(() => _error = context.l10n.addressPlannerChoose(warning));
                           return;
