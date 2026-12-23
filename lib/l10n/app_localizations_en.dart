@@ -4069,6 +4069,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get plannerBestChoice => 'Best choice';
 
   @override
+  String get plannerFirstToArrive => 'first to arrive';
+
+  @override
   String get saveAsHome => 'Save as home';
 
   @override

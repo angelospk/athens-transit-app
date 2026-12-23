@@ -22,6 +22,7 @@ class RouteStep {
   final StepKind kind;
   final String? line, variant; // bus or metro line; the bus's variant
   final String? lineName; // the line as a rider reads it, when not [line]: a Προαστιακός corridor («Πειραιάς – Αεροδρόμιο»)
+  final List<String> altLines; // co-serving alternative line labels for the same corridor (e.g. ['Α2', 'Β2'])
   final String from,
       to; // stop or station names; '' for the trip's own start or end
   final String? toward; // the bus's last stop (where it goes)
@@ -45,6 +46,7 @@ class RouteStep {
     required this.kind,
     this.line,
     this.lineName,
+    this.altLines = const [],
     this.variant,
     required this.from,
     required this.to,
@@ -76,6 +78,7 @@ class RouteStep {
     kind: kind,
     line: line,
     lineName: lineName,
+    altLines: altLines,
     variant: variant,
     from: from,
     to: to,

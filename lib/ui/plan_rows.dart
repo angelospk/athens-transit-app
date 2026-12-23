@@ -28,14 +28,11 @@ String planClock(int s) {
 
 Color? _hex(String? s) => s == null || !RegExp(r'^#?[0-9a-fA-F]{6}$').hasMatch(s) ? null : Color(0xFF000000 | int.parse(s.replaceFirst('#', ''), radix: 16));
 
-/// A ride as its badge: a bus as the app's badge; a metro, tram or train with its icon, in the line's colour.
-/// A train's line reads as the rider knows it: a Προαστιακός corridor by its name («Πειραιάς – Αεροδρόμιο»), cut
-/// short with an ellipsis where the row is narrow, never its code.
-Widget planRideChip(BuildContext context, PlanResponse r, PlanLeg l) {
+Widget _singleRideChip(BuildContext context, PlanResponse r, String lineId, String? legMode) {
   final t = context.tones;
-  final mode = l.mode ?? r.lineMode(l.line ?? '') ?? 'bus';
-  if (mode == 'bus' || mode == 'trolley') return LineBadge(r.lineLabel(l.line ?? ''));
-  final bg = _hex(r.lineColor(l.line ?? '')) ?? t.card, fg = _hex(r.lineTextColor(l.line ?? '')) ?? t.ink;
+  final mode = legMode ?? r.lineMode(lineId) ?? 'bus';
+  if (mode == 'bus' || mode == 'trolley') return LineBadge(r.lineLabel(lineId));
+  final bg = _hex(r.lineColor(lineId)) ?? t.card, fg = _hex(r.lineTextColor(lineId)) ?? t.ink;
   return Container(
     // A narrower row takes its own width (the parent's limit wins): the name ends in an ellipsis.
     constraints: const BoxConstraints(minHeight: 30, maxWidth: 260),
@@ -44,8 +41,36 @@ Widget planRideChip(BuildContext context, PlanResponse r, PlanLeg l) {
     child: Row(mainAxisSize: MainAxisSize.min, children: [
       Icon(mode == 'tram' ? Icons.tram_outlined : mode == 'metro' ? Icons.subway_outlined : Icons.train_outlined, size: 16, color: fg),
       const SizedBox(width: 4),
-      Flexible(child: Text(r.lineDisplay(l.line ?? ''), maxLines: 1, overflow: TextOverflow.ellipsis, style: Ds.badge.copyWith(color: fg))),
+      Flexible(child: Text(r.lineDisplay(lineId), maxLines: 1, overflow: TextOverflow.ellipsis, style: Ds.badge.copyWith(color: fg))),
     ]),
+  );
+}
+
+/// A ride as its badge: a bus as the app's badge; a metro, tram or train with its icon, in the line's colour.
+/// A train's line reads as the rider knows it: a Προαστιακός corridor by its name («Πειραιάς – Αεροδρόμιο»), cut
+/// short with an ellipsis where the row is narrow, never its code.
+/// When [PlanLeg.altLines] is non-empty, shows up to 3 compact badges side-by-side (primary + up to 2 alternatives).
+Widget planRideChip(BuildContext context, PlanResponse r, PlanLeg l) {
+  final primary = l.line ?? '';
+  final alts = [
+    for (final a in l.altLines)
+      if (a.isNotEmpty && a != primary) a,
+  ].toSet().toList();
+  if (alts.isEmpty) return _singleRideChip(context, r, primary, l.mode);
+  final t = context.tones;
+  return Wrap(
+    spacing: 4,
+    runSpacing: 4,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: [
+      _singleRideChip(context, r, primary, l.mode),
+      for (final alt in alts.take(2)) _singleRideChip(context, r, alt, r.lineMode(alt) ?? l.mode),
+      if (alts.length > 2)
+        Text(
+          '+${alts.length - 2}',
+          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: t.muted, fontFeatures: Ds.tabular),
+        ),
+    ],
   );
 }
 
@@ -128,6 +153,10 @@ class PlanRow extends StatelessWidget {
               ],
               if (ends.last > 0) ...[Icon(Icons.chevron_right, size: 16, color: t.muted), walk(ends.last)],
             ]),
+            if (rides.any((ride) => ride.altLines.any((a) => a.isNotEmpty && a != ride.line))) ...[
+              const SizedBox(height: 4),
+              Text(l.plannerFirstToArrive, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: t.muted)),
+            ],
             if (first != null) ...[
               const SizedBox(height: 8),
               if (reading?.tooEarly == true)
@@ -443,6 +472,8 @@ class _PlanTimelineState extends State<PlanTimeline> {
                 Text(l.plannerGoAt(planClock(on.departAt)), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, fontFeatures: Ds.tabular)),
                 if (first != null) ...[
                   planRideChip(context, widget.r, first),
+                  if (first.altLines.any((a) => a.isNotEmpty && a != first.line))
+                    Text(l.plannerFirstToArrive, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: t.muted)),
                   // The ride's own clock only when it is not the time to leave (a walk comes first).
                   if (planClock(first.departAt) != planClock(on.departAt))
                     Text(planClock(first.departAt), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, fontFeatures: Ds.tabular)),

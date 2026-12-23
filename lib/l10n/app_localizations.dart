@@ -6415,6 +6415,12 @@ abstract class AppLocalizations {
   /// **'Καλύτερη επιλογή'**
   String get plannerBestChoice;
 
+  /// Planner and route screen: cue under grouped co-serving corridor line badges (e.g. 040 Α2 Β2).
+  ///
+  /// In el, this message translates to:
+  /// **'όποιο έρθει πρώτο'**
+  String get plannerFirstToArrive;
+
   /// Area search: action to save a place or pin directly as Home.
   ///
   /// In el, this message translates to:

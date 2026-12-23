@@ -17,12 +17,13 @@ double _r4(double x) => (x * 1e4).round() / 1e4;
 String planUrl(String base, Pt from, Pt to, {int? afterS, bool last = false}) {
   String point(Pt p) => '${_r4(p.$1)},${_r4(p.$2)}';
   final after = afterS == null ? '' : '&after=${(afterS ~/ 60) * 60}';
-  return '$base/v2/plan?from=${point(from)}&to=${point(to)}&n=3$after${last ? '&last=true' : ''}';
+  return '$base/v2/plan?from=${point(from)}&to=${point(to)}&n=5$after${last ? '&last=true' : ''}';
 }
 
 class PlanLeg {
   final String kind; // 'walk' or 'ride'
   final String? line, mode, headsign, run;
+  final List<String> altLines; // co-serving alternative line IDs on the same corridor
   final int departAt, arriveAt;
   final int? hops, distanceM;
   final String? fromStop, toStop; // null: the trip's own start or end
@@ -34,6 +35,7 @@ class PlanLeg {
     this.mode,
     this.headsign,
     this.run,
+    this.altLines = const [],
     required this.departAt,
     required this.arriveAt,
     this.hops,
@@ -44,6 +46,24 @@ class PlanLeg {
     required this.toAt,
     this.shape = const [],
   });
+
+  PlanLeg _withAltLines(List<String> next) => PlanLeg(
+    kind: kind,
+    line: line,
+    mode: mode,
+    headsign: headsign,
+    run: run,
+    altLines: next,
+    departAt: departAt,
+    arriveAt: arriveAt,
+    hops: hops,
+    distanceM: distanceM,
+    fromStop: fromStop,
+    toStop: toStop,
+    fromAt: fromAt,
+    toAt: toAt,
+    shape: shape,
+  );
 }
 
 class Itinerary {
@@ -183,12 +203,21 @@ PlanLeg? _leg(Object? j) {
           (e[1] as num).isFinite)
         ((e[0] as num).toDouble(), (e[1] as num).toDouble()),
   ];
+  final primaryLine = _str(j['line']);
+  final rawAlt = j['alt_lines'];
+  final altSeen = <String>{};
+  final altLines = <String>[
+    if (rawAlt is List)
+      for (final e in rawAlt)
+        if (e is String && e.isNotEmpty && e != primaryLine && altSeen.add(e)) e,
+  ];
   return PlanLeg(
     kind: kind as String,
-    line: _str(j['line']),
+    line: primaryLine,
     mode: _str(j['mode']),
     headsign: _str(j['headsign']),
     run: _str(j['run']),
+    altLines: altLines.isEmpty ? const [] : altLines,
     departAt: _int(j['depart_at']) ?? 0,
     arriveAt: _int(j['arrive_at']) ?? 0,
     hops: _int(j['hops']),
@@ -406,6 +435,14 @@ List<RouteStep> planSteps(
     } else {
       final id = l.line ?? '';
       final label = r.lineLabel(id);
+      final altSeen = <String>{};
+      final altLabels = <String>[
+        for (final alt in l.altLines)
+          if (alt.isNotEmpty && alt != id)
+            if (r.lineLabel(alt) case final altLabel
+                when altLabel.isNotEmpty && altLabel != label && altSeen.add(altLabel))
+              altLabel,
+      ];
       final mode = l.mode ?? r.lineMode(id);
       final rail = _railModes.contains(mode);
       final v = !rail && ix != null
@@ -416,6 +453,7 @@ List<RouteStep> planSteps(
           kind: rail ? StepKind.metro : StepKind.bus,
           line: label,
           lineName: rail ? _nameOf(r, id) : null,
+          altLines: altLabels.isEmpty ? const [] : altLabels,
           variant: v?.variant,
           from: l.fromStop == null ? '' : r.stopName(l.fromStop!),
           to: l.toStop == null ? '' : r.stopName(l.toStop!),
@@ -557,8 +595,13 @@ const planMinTransferSavingMin = 8.0;
 
 int _planTransfers(Itinerary it) => max(it.transfers, max(0, it.rides.length - 1));
 
-double _planDurationMin(Itinerary it) =>
-    (it.durationS > 0 ? it.durationS : max(0, it.arriveAt - it.departAt)) / 60.0;
+const planCorridorDurationTolS = 300;
+const planCorridorStopDistM = 100.0;
+
+int _planDurationS(Itinerary it) =>
+    it.durationS > 0 ? it.durationS : max(0, it.arriveAt - it.departAt);
+
+double _planDurationMin(Itinerary it) => _planDurationS(it) / 60.0;
 
 bool _isShortNonRailFirstLeg(Itinerary it, PlanResponse? response) {
   final first = it.rides.firstOrNull;
@@ -580,13 +623,111 @@ double planRiderScore(Itinerary it, {required bool hasDirect, PlanResponse? resp
   return score;
 }
 
-/// Ranks itineraries by Rider Score:
-/// - +8′ equivalent per transfer
-/// - +10′ equivalent for a ≤2-stop non-rail first leg when a direct option exists
-/// - demotes transfer routes that save less than 8′ over the best direct option
-/// - sorts by Rider Score ascending, then arrival time, then transfers.
-List<Itinerary> rankPlans(List<Itinerary> plans, {PlanResponse? response}) {
-  if (plans.length <= 1) return List<Itinerary>.of(plans);
+bool _sameCorridorStop(PlanLeg a, PlanLeg b, {required bool board}) {
+  final aStop = board ? a.fromStop : a.toStop;
+  final bStop = board ? b.fromStop : b.toStop;
+  if (aStop != null && bStop != null && aStop == bStop) return true;
+  final aAt = board ? a.fromAt : a.toAt;
+  final bAt = board ? b.fromAt : b.toAt;
+  return distM(aAt, bAt) < planCorridorStopDistM;
+}
+
+bool _sameCorridor(Itinerary a, Itinerary b, PlanResponse? response) {
+  if (_planTransfers(a) != _planTransfers(b)) return false;
+  if ((_planDurationS(a) - _planDurationS(b)).abs() > planCorridorDurationTolS) {
+    return false;
+  }
+  final aRides = a.rides;
+  final bRides = b.rides;
+  if (aRides.isEmpty || aRides.length != bRides.length) return false;
+  var hasDiffLine = false;
+  for (var k = 0; k < aRides.length; k++) {
+    final ra = aRides[k];
+    final rb = bRides[k];
+    final ma = ra.mode ?? response?.lineMode(ra.line ?? '');
+    final mb = rb.mode ?? response?.lineMode(rb.line ?? '');
+    if (ma != mb) return false;
+    if (!_sameCorridorStop(ra, rb, board: true) ||
+        !_sameCorridorStop(ra, rb, board: false)) {
+      return false;
+    }
+    if (ra.line != rb.line || rb.altLines.any((l) => l != ra.line)) {
+      hasDiffLine = true;
+    }
+  }
+  return hasDiffLine;
+}
+
+Itinerary _mergeCorridorGroup(List<Itinerary> group) {
+  final primary = group.first;
+  if (group.length == 1) return primary;
+  final pRides = primary.rides;
+  final mergedByRide = <List<String>>[
+    for (final l in pRides)
+      [
+        for (final alt in l.altLines)
+          if (alt.isNotEmpty && alt != l.line) alt,
+      ],
+  ];
+  final seenByRide = <Set<String>>[
+    for (final alts in mergedByRide) {...alts},
+  ];
+  for (final other in group.skip(1)) {
+    final oRides = other.rides;
+    for (var k = 0; k < pRides.length; k++) {
+      final primaryLine = pRides[k].line;
+      final ol = oRides[k];
+      final candidates = [
+        if (ol.line != null) ol.line!,
+        ...ol.altLines,
+      ];
+      for (final id in candidates) {
+        if (id.isNotEmpty && id != primaryLine && seenByRide[k].add(id)) {
+          mergedByRide[k].add(id);
+        }
+      }
+    }
+  }
+  var changed = false;
+  for (var k = 0; k < pRides.length; k++) {
+    if (mergedByRide[k].length != pRides[k].altLines.length) {
+      changed = true;
+      break;
+    }
+    for (var i = 0; i < mergedByRide[k].length; i++) {
+      if (mergedByRide[k][i] != pRides[k].altLines[i]) {
+        changed = true;
+        break;
+      }
+    }
+    if (changed) break;
+  }
+  if (!changed) return primary;
+  var rideIdx = 0;
+  final legs = <PlanLeg>[
+    for (final l in primary.legs)
+      if (l.kind == 'ride')
+        () {
+          final alts = mergedByRide[rideIdx++];
+          return l._withAltLines(alts.isEmpty ? const [] : alts);
+        }()
+      else
+        l,
+  ];
+  return Itinerary(
+    departAt: primary.departAt,
+    arriveAt: primary.arriveAt,
+    durationS: primary.durationS,
+    transfers: primary.transfers,
+    walkM: primary.walkM,
+    legs: legs,
+  );
+}
+
+List<({Itinerary it, int idx, bool demoted, double score, int transfers})> _scorePlans(
+  List<Itinerary> plans, {
+  PlanResponse? response,
+}) {
   final directs = [
     for (final it in plans)
       if (_planTransfers(it) == 0) it,
@@ -613,7 +754,46 @@ List<Itinerary> rankPlans(List<Itinerary> plans, {PlanResponse? response}) {
     if (tr != 0) return tr;
     return a.idx.compareTo(b.idx);
   });
-  return [for (final r in ranked) r.it];
+  return ranked;
+}
+
+/// Groups itineraries that share the same corridor (same transfers, same number of ride legs,
+/// same mode per ride leg, identical boarding/alighting stop IDs or < 100 m apart, duration
+/// within ±5 min, and at least one differing ride leg line ID).
+/// Keeps the best-scoring itinerary as primary and merges differing line IDs into [PlanLeg.altLines]
+/// (deduplicated, excluding primary `leg.line`). Preserves any backend-provided `alt_lines`.
+List<Itinerary> groupCorridorPlans(List<Itinerary> plans, {PlanResponse? response}) {
+  if (plans.length <= 1) return List<Itinerary>.of(plans);
+  final scored = _scorePlans(plans, response: response);
+  final groups = <({int firstIdx, List<Itinerary> members})>[];
+  for (final entry in scored) {
+    ({int firstIdx, List<Itinerary> members})? target;
+    for (final g in groups) {
+      if (_sameCorridor(g.members.first, entry.it, response)) {
+        target = g;
+        break;
+      }
+    }
+    if (target != null) {
+      target.members.add(entry.it);
+    } else {
+      groups.add((firstIdx: entry.idx, members: [entry.it]));
+    }
+  }
+  groups.sort((a, b) => a.firstIdx.compareTo(b.firstIdx));
+  return [for (final g in groups) _mergeCorridorGroup(g.members)];
+}
+
+/// Ranks itineraries by Rider Score:
+/// - +8′ equivalent per transfer
+/// - +10′ equivalent for a ≤2-stop non-rail first leg when a direct option exists
+/// - demotes transfer routes that save less than 8′ over the best direct option
+/// - sorts by Rider Score ascending, then arrival time, then transfers
+/// - groups co-serving corridor lines via [groupCorridorPlans].
+List<Itinerary> rankPlans(List<Itinerary> plans, {PlanResponse? response}) {
+  if (plans.length <= 1) return List<Itinerary>.of(plans);
+  final ranked = _scorePlans(plans, response: response);
+  return groupCorridorPlans([for (final r in ranked) r.it], response: response);
 }
 
 const planWalkColor = '#5F6368';

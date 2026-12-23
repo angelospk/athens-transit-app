@@ -161,7 +161,10 @@ void main() {
 
   testWidgets('every local line already timed: no «Άλλες διαδρομές» heading', (t) async {
     await _pump(t, _net(_plan(['040', '550'])));
-    expect(find.byType(PlanRow), findsNWidgets(2));
+    // Co-serving 040 + 550 share the same stops, mode and duration: grouped into 1 card with both badges.
+    expect(find.byType(PlanRow), findsOneWidget);
+    expect(find.widgetWithText(LineBadge, '040'), findsOneWidget);
+    expect(find.widgetWithText(LineBadge, '550'), findsOneWidget);
     expect(_card('040'), findsNothing);
     expect(_card('550'), findsNothing);
     expect(find.text('Άλλες διαδρομές'), findsNothing);

@@ -988,13 +988,43 @@ class _StepTileState extends State<_StepTile> {
             mins,
           ]),
         ),
-      _ => Row(children: [
-          if (s.kind == StepKind.bus) ...[LineBadge(s.line!), const SizedBox(width: 8)],
-          if (s.kind == StepKind.metro) ...[Icon(railIcon(s), color: widget.color), const SizedBox(width: 8)],
-          Expanded(child: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
-          mins,
-          ?caret,
-        ]),
+      _ => s.kind != StepKind.walk && s.altLines.isNotEmpty
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  Expanded(
+                    child: Wrap(
+                      spacing: 4,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (s.kind == StepKind.bus) LineBadge(s.line!) else ...[Icon(railIcon(s), color: widget.color), LineBadge(stepLineName(s))],
+                        for (final alt in s.altLines.take(2)) LineBadge(alt),
+                        if (s.altLines.length > 2)
+                          Text(
+                            '+${s.altLines.length - 2}',
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: t.muted, fontFeatures: Ds.tabular),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  mins,
+                  ?caret,
+                ]),
+                const SizedBox(height: 4),
+                Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                Text(context.l10n.plannerFirstToArrive, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: t.muted)),
+              ],
+            )
+          : Row(children: [
+              if (s.kind == StepKind.bus) ...[LineBadge(s.line!), const SizedBox(width: 8)],
+              if (s.kind == StepKind.metro) ...[Icon(railIcon(s), color: widget.color), const SizedBox(width: 8)],
+              Expanded(child: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
+              mins,
+              ?caret,
+            ]),
     };
     void selectLeg({required bool toggle}) {
       final idx = widget.legIndex;

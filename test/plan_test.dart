@@ -6,9 +6,20 @@ import 'dart:io';
 import 'package:athens_transit/core/models.dart';
 import 'package:athens_transit/core/plan.dart';
 import 'package:athens_transit/core/route_steps.dart';
-import 'package:athens_transit/data/store.dart' show approxPoint;
+import 'package:athens_transit/data/api.dart';
+import 'package:athens_transit/data/live.dart';
+import 'package:athens_transit/data/store.dart' show AppStore, approxPoint;
+import 'package:athens_transit/l10n/l10n.dart';
+import 'package:athens_transit/ui/plan_rows.dart';
+import 'package:athens_transit/ui/route_screen.dart';
+import 'package:athens_transit/ui/theme.dart';
 import 'package:athens_transit/ui/trip_focus.dart' show walkTarget;
+import 'package:athens_transit/ui/widgets.dart' show Deps, LineBadge;
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 const ix = TripIndex(v: '', s: [
   ('ΑΡΧΗ', 38.000, 23.700), // 0
@@ -70,9 +81,9 @@ Map<String, dynamic> body() => {
 };
 
 void main() {
-  test('URL: points to 4 decimals, three options, after floored to the minute', () {
-    expect(planUrl('https://x', (37.983812, 23.727549), (38.0, 23.75)), 'https://x/v2/plan?from=37.9838,23.7275&to=38.0,23.75&n=3');
-    expect(planUrl('https://x', (38.0, 23.7), (38.1, 23.8), afterS: 1795966999), 'https://x/v2/plan?from=38.0,23.7&to=38.1,23.8&n=3&after=1795966980');
+  test('URL: points to 4 decimals, five options, after floored to the minute', () {
+    expect(planUrl('https://x', (37.983812, 23.727549), (38.0, 23.75)), 'https://x/v2/plan?from=37.9838,23.7275&to=38.0,23.75&n=5');
+    expect(planUrl('https://x', (38.0, 23.7), (38.1, 23.8), afterS: 1795966999), 'https://x/v2/plan?from=38.0,23.7&to=38.1,23.8&n=5&after=1795966980');
   });
 
   test('parse keeps whole itineraries and drops broken ones; anything else is null', () {
@@ -404,6 +415,361 @@ void main() {
         legs: [leg('ride', 'oasa:1', 'oasa:3', 1000, 2200, line: 'oasa:52', mode: 'bus', hops: 5)],
       );
       expect(rankPlans([later, earlier]), [earlier, later]);
+    });
+  });
+
+  group('alt_lines & groupCorridorPlans', () {
+    Map<String, dynamic> customLeg(
+      String kind,
+      String? a,
+      String? b,
+      int dep,
+      int arr, {
+      required (double, double) fromAt,
+      required (double, double) toAt,
+      String? line,
+      String? mode,
+      String? head,
+      int? hops,
+      int? dist,
+      List<String>? altLines,
+    }) => {
+      'kind': kind,
+      'from': {'stop': a, 'lat': fromAt.$1, 'lon': fromAt.$2},
+      'to': {'stop': b, 'lat': toAt.$1, 'lon': toAt.$2},
+      'depart_at': dep,
+      'arrive_at': arr,
+      'shape': [
+        [fromAt.$1, fromAt.$2],
+        [toAt.$1, toAt.$2],
+      ],
+      'line': ?line,
+      'mode': ?mode,
+      'headsign': ?head,
+      'hops': ?hops,
+      'distance_m': ?dist,
+      'alt_lines': ?altLines,
+    };
+
+    Itinerary makePlan({
+      required int departAt,
+      required int durationS,
+      required int transfers,
+      required List<Map<String, dynamic>> legs,
+    }) =>
+        parsePlan({
+          'itineraries': [
+            {
+              'depart_at': departAt,
+              'arrive_at': departAt + durationS,
+              'duration_s': durationS,
+              'transfers': transfers,
+              'legs': legs,
+            },
+          ],
+        })!
+            .itineraries
+            .single;
+
+    test('parses alt_lines, deduplicates, excludes primary, and defaults to empty when omitted', () {
+      final p = parsePlan({
+        'lines': {
+          'oasa:040': {'id': 'oasa:040', 'label': '040', 'mode': 'bus'},
+          'oasa:A2': {'id': 'oasa:A2', 'label': 'Α2', 'mode': 'bus'},
+          'oasa:B2': {'id': 'oasa:B2', 'label': 'Β2', 'mode': 'bus'},
+        },
+        'stops': {
+          'oasa:100': {'id': 'oasa:100', 'name': 'ΣΥΝΤΑΓΜΑ'},
+          'oasa:102': {'id': 'oasa:102', 'name': 'ΠΕΙΡΑΙΑΣ'},
+        },
+        'itineraries': [
+          {
+            'depart_at': 1000,
+            'arrive_at': 2800,
+            'duration_s': 1800,
+            'transfers': 0,
+            'legs': [
+              customLeg(
+                'ride',
+                'oasa:100',
+                'oasa:102',
+                1000,
+                2800,
+                fromAt: (37.9755, 23.7348),
+                toAt: (37.9475, 23.6425),
+                line: 'oasa:040',
+                mode: 'bus',
+                head: 'ΠΕΙΡΑΙΑΣ',
+                hops: 10,
+                altLines: ['oasa:040', 'oasa:A2', 'oasa:B2', 'oasa:A2', ''],
+              ),
+              customLeg(
+                'walk',
+                'oasa:102',
+                null,
+                2800,
+                2900,
+                fromAt: (37.9475, 23.6425),
+                toAt: (37.9480, 23.6430),
+                dist: 80,
+              ),
+            ],
+          },
+        ],
+      })!;
+      final it = p.itineraries.single;
+      expect(it.legs[0].altLines, ['oasa:A2', 'oasa:B2']);
+      expect(it.legs[1].altLines, isEmpty);
+      final steps = planSteps(it, p, null);
+      expect(steps.first.altLines, ['Α2', 'Β2']);
+    });
+
+    test('groups 040 + Α2 + Β2 from same stop into 1 card, leaving room for Metro', () {
+      const start = (37.9755, 23.7348);
+      const end = (37.9475, 23.6425);
+      final response = PlanResponse(
+        itineraries: const [],
+        lines: {
+          'oasa:040': {'id': 'oasa:040', 'label': '040', 'mode': 'bus'},
+          'oasa:A2': {'id': 'oasa:A2', 'label': 'Α2', 'mode': 'bus'},
+          'oasa:B2': {'id': 'oasa:B2', 'label': 'Β2', 'mode': 'bus'},
+          'stasy:M1': {'id': 'stasy:M1', 'label': 'M1', 'mode': 'metro', 'color': '#008000', 'text_color': '#FFFFFF'},
+        },
+        stops: {
+          'oasa:100': {'id': 'oasa:100', 'name': 'ΣΥΝΤΑΓΜΑ'},
+          'oasa:102': {'id': 'oasa:102', 'name': 'ΦΑΛΗΡΟ'},
+          'stasy:m1a': {'id': 'stasy:m1a', 'name': 'Ομόνοια'},
+          'stasy:m1b': {'id': 'stasy:m1b', 'name': 'Φάληρο'},
+        },
+      );
+      final busB2 = makePlan(
+        departAt: 1200,
+        durationS: 32 * 60,
+        transfers: 0,
+        legs: [customLeg('ride', 'oasa:100', 'oasa:102', 1200, 1200 + 32 * 60, fromAt: start, toAt: end, line: 'oasa:B2', mode: 'bus', head: 'ΒΟΥΛΑ', hops: 12)],
+      );
+      final bus040 = makePlan(
+        departAt: 1000,
+        durationS: 30 * 60,
+        transfers: 0,
+        legs: [customLeg('ride', 'oasa:100', 'oasa:102', 1000, 1000 + 30 * 60, fromAt: start, toAt: end, line: 'oasa:040', mode: 'bus', head: 'ΠΕΙΡΑΙΑΣ', hops: 12)],
+      );
+      final busA2 = makePlan(
+        departAt: 1100,
+        durationS: 31 * 60,
+        transfers: 0,
+        legs: [customLeg('ride', 'oasa:100', 'oasa:102', 1100, 1100 + 31 * 60, fromAt: start, toAt: end, line: 'oasa:A2', mode: 'bus', head: 'ΒΟΥΛΑ', hops: 12)],
+      );
+      final metro = makePlan(
+        departAt: 1050,
+        durationS: 35 * 60,
+        transfers: 0,
+        legs: [customLeg('ride', 'stasy:m1a', 'stasy:m1b', 1050, 1050 + 35 * 60, fromAt: start, toAt: end, line: 'stasy:M1', mode: 'metro', head: 'Πειραιάς', hops: 8)],
+      );
+
+      final ranked = rankPlans([busB2, metro, busA2, bus040], response: response);
+      expect(ranked, hasLength(2));
+      expect(ranked[0].rides.single.line, 'oasa:040');
+      expect(ranked[0].rides.single.altLines, ['oasa:A2', 'oasa:B2']);
+      expect(ranked[1].rides.single.line, 'stasy:M1');
+      expect(ranked[1].rides.single.altLines, isEmpty);
+    });
+
+    test('matches stops < 100 m apart and rejects stops >= 100 m apart or duration diff > 300 s', () {
+      const a = (37.9755, 23.7348);
+      const near = (37.9759, 23.7348); // ~44 m north
+      const far = (37.9770, 23.7348); // ~167 m north
+      const dest = (37.9475, 23.6425);
+
+      final base = makePlan(
+        departAt: 1000,
+        durationS: 1800,
+        transfers: 0,
+        legs: [customLeg('ride', 'oasa:1', 'oasa:2', 1000, 2800, fromAt: a, toAt: dest, line: 'oasa:040', mode: 'bus')],
+      );
+      final nearStop = makePlan(
+        departAt: 1060,
+        durationS: 1800 + 300, // exactly +5 min: grouped
+        transfers: 0,
+        legs: [customLeg('ride', 'oasa:9', 'oasa:2', 1060, 1060 + 2100, fromAt: near, toAt: dest, line: 'oasa:A2', mode: 'bus')],
+      );
+      final farStop = makePlan(
+        departAt: 1060,
+        durationS: 1800,
+        transfers: 0,
+        legs: [customLeg('ride', 'oasa:8', 'oasa:2', 1060, 2860, fromAt: far, toAt: dest, line: 'oasa:B2', mode: 'bus')],
+      );
+      final tooSlow = makePlan(
+        departAt: 1060,
+        durationS: 1800 + 301, // > 5 min: separate
+        transfers: 0,
+        legs: [customLeg('ride', 'oasa:1', 'oasa:2', 1060, 1060 + 2101, fromAt: a, toAt: dest, line: 'oasa:X95', mode: 'bus')],
+      );
+
+      final grouped = groupCorridorPlans([nearStop, base, farStop, tooSlow]);
+      expect(grouped, hasLength(3));
+      expect(grouped[0].rides.single.line, 'oasa:040');
+      expect(grouped[0].rides.single.altLines, ['oasa:A2']);
+      expect(grouped[1].rides.single.line, 'oasa:B2');
+      expect(grouped[2].rides.single.line, 'oasa:X95');
+    });
+
+    test('preserves backend alt_lines and merges differing secondary legs', () {
+      const a = (37.9755, 23.7348);
+      const b = (37.9475, 23.6425);
+      final primary = makePlan(
+        departAt: 1000,
+        durationS: 1800,
+        transfers: 0,
+        legs: [customLeg('ride', 'oasa:1', 'oasa:2', 1000, 2800, fromAt: a, toAt: b, line: 'oasa:040', mode: 'bus', altLines: ['oasa:A2'])],
+      );
+      final secondary = makePlan(
+        departAt: 1060,
+        durationS: 1860,
+        transfers: 0,
+        legs: [customLeg('ride', 'oasa:1', 'oasa:2', 1060, 2920, fromAt: a, toAt: b, line: 'oasa:B2', mode: 'bus', altLines: ['oasa:A2', 'oasa:040', 'oasa:E14'])],
+      );
+      final grouped = groupCorridorPlans([secondary, primary]);
+      expect(grouped, hasLength(1));
+      expect(grouped.single.rides.single.line, 'oasa:040');
+      expect(grouped.single.rides.single.altLines, ['oasa:A2', 'oasa:B2', 'oasa:E14']);
+    });
+
+    testWidgets('renders grouped LineBadges and first-to-arrive cue in PlanRow and RouteScreen', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final store = AppStore(await SharedPreferences.getInstance());
+      final api = Api(client: MockClient((_) async => http.Response('{}', 404)));
+      final nowS = DateTime.utc(2026, 12, 23, 10, 0).millisecondsSinceEpoch ~/ 1000;
+      final live = LiveHub(api, clockMs: () => nowS * 1000);
+      final response = parsePlan({
+        'lines': {
+          'oasa:040': {'id': 'oasa:040', 'label': '040', 'mode': 'bus'},
+          'oasa:A2': {'id': 'oasa:A2', 'label': 'Α2', 'mode': 'bus'},
+          'oasa:B2': {'id': 'oasa:B2', 'label': 'Β2', 'mode': 'bus'},
+          'oasa:E14': {'id': 'oasa:E14', 'label': 'Ε14', 'mode': 'bus'},
+        },
+        'stops': {
+          'oasa:100': {'id': 'oasa:100', 'name': 'ΣΥΝΤΑΓΜΑ'},
+          'oasa:102': {'id': 'oasa:102', 'name': 'ΦΑΛΗΡΟ'},
+        },
+        'itineraries': [
+          {
+            'depart_at': nowS + 600,
+            'arrive_at': nowS + 2400,
+            'duration_s': 1800,
+            'transfers': 0,
+            'walk_m': 0,
+            'legs': [
+              customLeg(
+                'ride',
+                'oasa:100',
+                'oasa:102',
+                nowS + 600,
+                nowS + 2400,
+                fromAt: (37.9755, 23.7348),
+                toAt: (37.9475, 23.6425),
+                line: 'oasa:040',
+                mode: 'bus',
+                head: 'ΠΕΙΡΑΙΑΣ',
+                hops: 10,
+                altLines: ['oasa:A2', 'oasa:B2'],
+              ),
+            ],
+          },
+          {
+            'depart_at': nowS + 600,
+            'arrive_at': nowS + 2400,
+            'duration_s': 1800,
+            'transfers': 0,
+            'walk_m': 0,
+            'legs': [
+              customLeg(
+                'ride',
+                'oasa:100',
+                'oasa:102',
+                nowS + 600,
+                nowS + 2400,
+                fromAt: (37.9755, 23.7348),
+                toAt: (37.9475, 23.6425),
+                line: 'oasa:040',
+                mode: 'bus',
+                head: 'ΠΕΙΡΑΙΑΣ',
+                hops: 10,
+                altLines: ['oasa:A2', 'oasa:B2', 'oasa:E14'],
+              ),
+            ],
+          },
+        ],
+      })!;
+      final it = response.itineraries.first;
+      final itFour = response.itineraries.last;
+      final steps = planSteps(it, response, null);
+
+      Widget wrap(Widget child, Locale locale) => Deps(
+        api: api,
+        live: live,
+        store: store,
+        child: MaterialApp(
+          theme: buildTheme(Brightness.light),
+          locale: locale,
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Scaffold(body: child),
+        ),
+      );
+
+      // Greek PlanRow with 3 lines (040, Α2, Β2)
+      await tester.pumpWidget(
+        wrap(
+          PlanRow(it: it, r: response, ix: null, now: false, onTap: () {}),
+          const Locale('el'),
+        ),
+      );
+      await tester.pump();
+      expect(find.widgetWithText(LineBadge, '040'), findsOneWidget);
+      expect(find.widgetWithText(LineBadge, 'Α2'), findsOneWidget);
+      expect(find.widgetWithText(LineBadge, 'Β2'), findsOneWidget);
+      expect(find.text('όποιο έρθει πρώτο'), findsOneWidget);
+
+      // Caps at 3 badges and shows +1 when a 4th line shares the corridor
+      await tester.pumpWidget(
+        wrap(
+          PlanRow(it: itFour, r: response, ix: null, now: false, onTap: () {}),
+          const Locale('en'),
+        ),
+      );
+      await tester.pump();
+      expect(find.widgetWithText(LineBadge, '040'), findsOneWidget);
+      expect(find.widgetWithText(LineBadge, 'Α2'), findsOneWidget);
+      expect(find.widgetWithText(LineBadge, 'Β2'), findsOneWidget);
+      expect(find.widgetWithText(LineBadge, 'Ε14'), findsNothing);
+      expect(find.text('+1'), findsOneWidget);
+      expect(find.text('first to arrive'), findsOneWidget);
+
+      // English RouteScreen
+      await tester.pumpWidget(
+        wrap(
+          RouteScreen(
+            ix: ix,
+            steps: steps,
+            from: (label: 'Σύνταγμα', pts: [(37.9755, 23.7348)]),
+            to: (label: 'Φάληρο', pts: [(37.9475, 23.6425)]),
+            live: false,
+            timed: (
+              depart: DateTime.fromMillisecondsSinceEpoch(it.departAt * 1000, isUtc: true),
+              arrive: DateTime.fromMillisecondsSinceEpoch(it.arriveAt * 1000, isUtc: true),
+            ),
+            itinerary: it,
+            planResponse: response,
+          ),
+          const Locale('en'),
+        ),
+      );
+      await tester.pump();
+      expect(find.widgetWithText(LineBadge, '040'), findsOneWidget);
+      expect(find.widgetWithText(LineBadge, 'Α2'), findsOneWidget);
+      expect(find.widgetWithText(LineBadge, 'Β2'), findsOneWidget);
+      expect(find.text('first to arrive'), findsOneWidget);
     });
   });
 

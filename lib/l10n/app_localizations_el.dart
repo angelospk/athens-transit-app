@@ -4068,6 +4068,9 @@ class AppLocalizationsEl extends AppLocalizations {
   String get plannerBestChoice => 'Καλύτερη επιλογή';
 
   @override
+  String get plannerFirstToArrive => 'όποιο έρθει πρώτο';
+
+  @override
   String get saveAsHome => 'Αποθήκευση ως σπίτι';
 
   @override

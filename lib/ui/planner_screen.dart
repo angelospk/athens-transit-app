@@ -636,14 +636,37 @@ class _PlannerScreenState extends State<PlannerScreen> {
     return _plan = (direct: direct, changes: changes, metro: metro, combo: combo, rail: rail, railCombo: railCombo);
   }
 
+  static Iterable<String> _rideLabelCombos(List<PlanLeg> rides, PlanResponse plan) {
+    if (rides.isEmpty) return const [];
+    var combos = <String>[''];
+    for (final l in rides) {
+      final primary = l.line ?? '';
+      final labels = <String>{
+        plan.lineLabel(primary),
+        for (final alt in l.altLines)
+          if (alt.isNotEmpty) plan.lineLabel(alt),
+      };
+      combos = [
+        for (final prefix in combos)
+          for (final label in labels)
+            prefix.isEmpty ? label : '$prefix|$label',
+      ];
+    }
+    return combos;
+  }
+
   List<Widget> _results(Tones t, TripIndex ix, _End from, _End to) {
     final (:direct, :changes, :metro, :combo, :rail, :railCombo) = _planFor(ix, from, to);
     final now = _at == null;
     return [
       _timedTrips(t, ix, from, to, (plan, its) {
         final timed = its.isNotEmpty;
-        // A bus line (or two, with a change) that a timed trip rides is shown there already, with its time.
-        final timedRides = {if (plan != null) for (final it in its) [for (final l in it.rides) plan.lineLabel(l.line ?? '')].join('|')};
+        // A bus line (or two, with a change) that a timed trip rides is shown there already, with its time
+        // (including co-serving corridor alternatives grouped into altLines).
+        final timedRides = <String>{
+          if (plan != null)
+            for (final it in its) ..._rideLabelCombos(it.rides, plan),
+        };
         final lines = [for (final d in direct) if (!timedRides.contains(d.line)) d];
         final changed = [for (final c in changes) if (!timedRides.contains(c.legs.map((l) => l.line).join('|'))) c];
         if (lines.isEmpty && changed.isEmpty && (timed || (metro == null && combo == null && rail == null && railCombo == null))) {

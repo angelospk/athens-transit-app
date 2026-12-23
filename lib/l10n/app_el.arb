@@ -4501,6 +4501,10 @@
   "@plannerBestChoice": {
     "description": "Planner: badge on the top-ranked route when multiple options exist."
   },
+  "plannerFirstToArrive": "όποιο έρθει πρώτο",
+  "@plannerFirstToArrive": {
+    "description": "Planner and route screen: cue under grouped co-serving corridor line badges (e.g. 040 Α2 Β2)."
+  },
   "saveAsHome": "Αποθήκευση ως σπίτι",
   "@saveAsHome": {
     "description": "Area search: action to save a place or pin directly as Home."

@@ -1253,6 +1253,7 @@
   "routeLiveShort": "Live",
   "routeScheduledShort": "Sched.",
   "plannerBestChoice": "Best choice",
+  "plannerFirstToArrive": "first to arrive",
   "saveAsHome": "Save as home",
   "savedHomeCurrent": "Saved as home",
   "savedAsHome": "Saved as home: {place}",
