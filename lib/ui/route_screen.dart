@@ -1137,7 +1137,7 @@ class _NextBusState extends State<_NextBus> {
             context.l10n.routeJustMissed(mins(missed.eta), widget.reachMin),
             style: TextStyle(fontSize: 13, color: t.late, fontWeight: FontWeight.w600),
           ),
-        if (next == null && missed == null && planned != null && planned > -60 && _asked) // the planned run, not live (yet)
+        if (next == null && planned != null && planned > -60 && _asked) // the planned run, not live (yet)
           Text(
             '${context.l10n.routePlannedNotLive(clockIn(planned))}${leave == null ? '' : leave <= 0 ? ' · ${context.l10n.routeLeaveNow}' : ' · ${context.l10n.routeLeaveIn(leave)}'}',
             style: TextStyle(fontSize: 13, color: t.muted),

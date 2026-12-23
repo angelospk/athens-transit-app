@@ -371,7 +371,7 @@ class AlertService {
     final stopped = _stopped(p, now.millisecondsSinceEpoch ~/ 1000);
     final active = store.rules.where((r) => r.activeAt(now) && !stopped.contains(r.id)).toList();
     final trip = loadTrip(p) != null; // #60: a trip followed in the background keeps the service too
-    final needsLocation = trip || (Platform.isIOS ? ridesAlong(active) : active.any((r) => r.kind == RuleKind.board));
+    final needsLocation = trip || ridesAlong(active);
     final where = needsLocation && await _canLocate();
     // One Live Activity: a ride's or the trip's own card wins over every stop alert's push one.
     if (Platform.isIOS) {
@@ -993,7 +993,11 @@ class RuleTask extends TaskHandler {
       final looking = lookingRules(all, boarded);
       _boarding.removeWhere((id, _) => !looking.any((r) => r.id == id));
       final active = watchedRules(all, boarded);
-      await _holdLocation(ridesAlong(active) && await AlertService._canLocate());
+      final activeIds = {for (final r in active) r.id};
+      _riderAlong.removeWhere((k, _) => k.startsWith('trip:')
+          ? trip == null || k != 'trip:${trip.id}'
+          : !activeIds.contains(k));
+      await _holdLocation((ridesAlong(active) || trip != null) && await AlertService._canLocate());
       if (Platform.isIOS) await _ensureTrip(all, trip: trip != null);
       final byKey = {for (final r in all) r.lineKey: r};
       final lines = byKey.keys.take(maxLines).toSet();
@@ -1117,7 +1121,8 @@ class RuleTask extends TaskHandler {
     }
     final s = trip.steps[run.leg], leg = trip.plan.legs[run.leg];
     // No place to reach: GPS cannot say when it is reached, the timetable does (as the app).
-    final fix = (s.kind == StepKind.walk ? walkTarget(s, trip.to) : s.toAt) == null ? null : await _here();
+    final pos = (s.kind == StepKind.walk ? walkTarget(s, trip.to) : s.toAt) == null ? null : await _devicePosition();
+    final fix = pos == null ? null : tripLocationSample(pos);
     final d = s.kind == StepKind.bus && s.line != null && run.phase != TripPhase.walk
         ? await _tripData(trip.city, s.line!, nowS)
         : null;
@@ -1146,20 +1151,20 @@ class RuleTask extends TaskHandler {
         if (id != null) {
           left = stepStopsLeft(s, id, nowS: nowS, st: d.st, live: d.live);
           if (me != null) onLine = stillOnBus(id, me, d.live, nowS);
-          if (d.st != null && s.variant != null && me != null && fix != null) {
-            riderProgress = RiderProgress.estimate(
-              staticLine: d.st!,
-              variantId: s.variant!,
-              position: me,
-              accuracyM: _fix?.accuracy ?? 65,
-              targetStopIdx: s.j,
-              previousAlongM: _riderAlong['trip:${trip.id}'],
-              speedMps: _fix?.speed,
-            );
-            if (riderProgress != null) {
-              _riderAlong['trip:${trip.id}'] = riderProgress.alongM;
-              left ??= riderProgress.stopsLeft;
-            }
+        }
+        if (d.st != null && s.variant != null && me != null && pos != null) {
+          riderProgress = RiderProgress.estimate(
+            staticLine: d.st!,
+            variantId: s.variant!,
+            position: me,
+            accuracyM: pos.accuracy,
+            targetStopIdx: s.j,
+            previousAlongM: _riderAlong['trip:${trip.id}'],
+            speedMps: pos.speed,
+          );
+          if (riderProgress != null) {
+            _riderAlong['trip:${trip.id}'] = riderProgress.alongM;
+            left ??= riderProgress.stopsLeft;
           }
         }
       }
@@ -1215,13 +1220,6 @@ class RuleTask extends TaskHandler {
     return true;
   }
 
-  // The phone's place: the trip stream's fix, else one asked now (none underground, or without the permission).
-  Future<Fix?> _here() async {
-    final p = await _devicePosition();
-    if (p != null) return tripLocationSample(p);
-    return null;
-  }
-
   Future<Position?> _devicePosition() async {
     final current = _fix;
     if (current != null && freshFix(current, DateTime.now().toUtc()) != null) return current;
@@ -1251,6 +1249,7 @@ class RuleTask extends TaskHandler {
         position: (p.latitude, p.longitude),
         accuracyM: p.accuracy,
         targetStopId: r.stopId,
+        targetStopIdx: r.stopIndex >= 0 ? r.stopIndex : null,
         previousAlongM: _riderAlong[r.id],
         speedMps: p.speed,
       );
@@ -1405,7 +1404,7 @@ class RuleTask extends TaskHandler {
       final st = _statics[r.lineKey], live = lives[r.lineKey];
       final lock = locks[r.id], arr = arrs[r.id]!;
       final lineOffline = _offline.contains(r.lineKey);
-      final est = lineOffline || (arr.isNotEmpty && nowS - arr.first.positionAt > maxFixAgeS);
+      final est = lineOffline || (arr.isNotEmpty && (arr.first.estimate || nowS - arr.first.positionAt > maxFixAgeS));
       sub = est ? l10n.serviceOffline : 'live';
       title = '${r.line} · ${titleCase(r.stopName)}';
       if (arr.isEmpty && lock != null) {

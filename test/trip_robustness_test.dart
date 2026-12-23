@@ -212,12 +212,19 @@ void main() {
         const notifications = MethodChannel(
           'dexterous.com/flutter/local_notifications',
         );
+        const geolocator = MethodChannel('flutter.baseflow.com/geolocator');
         final messenger =
             TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
         messenger.setMockMethodCallHandler(notifications, (_) async => true);
-        addTearDown(
-          () => messenger.setMockMethodCallHandler(notifications, null),
-        );
+        messenger.setMockMethodCallHandler(geolocator, (call) async {
+          if (call.method == 'checkPermission') return 0; // denied
+          if (call.method == 'isLocationServiceEnabled') return false;
+          return null;
+        });
+        addTearDown(() {
+          messenger.setMockMethodCallHandler(notifications, null);
+          messenger.setMockMethodCallHandler(geolocator, null);
+        });
         final now = DateTime.now();
         final trip = _trip(
           [

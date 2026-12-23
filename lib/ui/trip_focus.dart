@@ -433,12 +433,18 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
       final deps = Deps.maybeOf(context);
       final api = deps?.api;
       final Fix? fix;
+      double fixAccuracy = 65;
+      double? fixSpeed;
       if (widget.locate case final locate?) {
         final p = await locate();
         fix = p == null ? null : (t: widget.nowS(), at: p);
       } else {
         final p = await quietPositionSample();
         fix = p == null ? null : tripLocationSample(p);
+        if (p != null) {
+          fixAccuracy = p.accuracy;
+          fixSpeed = p.speed;
+        }
       }
       if (!mounted || !identical(widget.trip, trip) || trip.revision != base) return;
       var now = widget.nowS();
@@ -503,10 +509,16 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
       final vehicle = run.phase == TripPhase.ride && tracked != null && tracked.startsWith('${run.leg}|')
           ? tracked.substring(tracked.indexOf('|') + 1)
           : null;
-      final riderProgress = vehicle == null || st == null || s.variant == null || me == null
+      final riderProgress = run.phase != TripPhase.ride || st == null || s.variant == null || me == null
           ? null
-          : RiderProgress.estimate(staticLine: st, variantId: s.variant!, position: me,
-              accuracyM: 65, targetStopIdx: s.j);
+          : RiderProgress.estimate(
+              staticLine: st,
+              variantId: s.variant!,
+              position: me,
+              accuracyM: fixAccuracy,
+              targetStopIdx: s.j,
+              speedMps: fixSpeed,
+            );
       final r = tripStep(
         plan,
         run,

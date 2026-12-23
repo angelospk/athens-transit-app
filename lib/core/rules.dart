@@ -12,6 +12,10 @@ enum AlertMode { minutes, stops }
 /// and n.
 enum RuleKind { arrive, leave, ride, board }
 
+/// The key of a line in cross-city maps: unprefixed in Athens, `<city>:<line>` elsewhere.
+String ruleLineKey(String city, String line) =>
+    city == 'athens' || line.contains(':') ? line : '$city:$line';
+
 /// The bell of a line at a stop is filled while an alert for it is set: a weekly rule that is on, or a
 /// one-off that has not run out. A ride («Πού κατεβαίνω;») or a followed trip is not a bell.
 bool hasAlert(Iterable<Rule> rules, String line, String stopName, int nowS, {String city = 'athens'}) => rules.any((r) =>
@@ -116,7 +120,7 @@ class Rule {
       );
 
   /// The key of this rule's line in the maps of statics and live data: two cities may share a line id.
-  String get lineKey => city == 'athens' ? line : '$city:$line';
+  String get lineKey => ruleLineKey(city, line);
 
   bool activeAt(DateTime utc) {
     final nowS = utc.millisecondsSinceEpoch ~/ 1000;
@@ -371,7 +375,7 @@ class RuleWatcher {
         final eta = rider.etaS;
         final fire = switch (r.mode) {
           AlertMode.minutes => eta <= r.n * 60,
-          AlertMode.stops => rider.stopsLeft >= 1 && rider.stopsLeft <= r.n,
+          AlertMode.stops => rider.stopsLeft >= 0 && rider.stopsLeft <= r.n,
         };
         if (fire && !_fired.containsKey(key)) {
           _fired[key] = nowS;

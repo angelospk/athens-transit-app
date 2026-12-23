@@ -37,8 +37,8 @@ Pt fuseOnboardBusPosition({
   }
   final length = shapeLength(route);
   if (!length.isFinite || length <= 0) return backendPosition;
-  final base = (backendAlongM ?? project(route, backendPosition, maxOffM: 120)?.s) ?? 0;
-  if (!base.isFinite || riderAlongM < base - 45) return backendPosition;
+  final base = backendAlongM ?? project(route, backendPosition, maxOffM: 120)?.s;
+  if (base == null || !base.isFinite || riderAlongM < base - 45) return backendPosition;
   final cap = max(0, maxAdvanceM) + min(180, max(0, backendAgeS) * 8.0);
   final target = min(length, min(riderAlongM, base + cap));
   return target <= base + 8 ? backendPosition : pointAt(route, target);

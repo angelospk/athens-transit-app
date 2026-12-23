@@ -47,7 +47,6 @@ Smart pickSmart({required DateTime utc, required Pt? me, required Pt? home, requ
   final w = athensWall(utc);
   if (distM(me, home) >= homeNearM) {
     if (w.hour >= 19 || w.hour < 3) return Smart.eveningHome;
-    if (work != null && distM(me, work) < homeNearM) return Smart.goHome;
     return Smart.goHome;
   }
   if (work != null && w.weekday <= DateTime.friday && w.hour >= 6 && w.hour < 16) return Smart.toWork;

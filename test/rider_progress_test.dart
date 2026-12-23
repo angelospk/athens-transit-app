@@ -291,4 +291,151 @@ void main() {
     );
     expect(result.moments, contains(TripMoment.getOffNext));
   });
+
+  test('ride rules still fire from device progress at stopsLeft == 0', () {
+    const rule = Rule(
+      id: 'ride-at-stop',
+      line: '040',
+      variant: 'v',
+      stopIndex: 3,
+      stopId: 'd',
+      stopName: 'D',
+      mode: AlertMode.stops,
+      n: 1,
+      days: 0,
+      startMin: 0,
+      endMin: 0,
+      kind: RuleKind.ride,
+      vehicle: 'bus-1',
+      untilS: 9999999999,
+    );
+    final hits = RuleWatcher().check(
+      [rule],
+      {'040': _line},
+      const {},
+      1000,
+      deviceProgress: const {
+        'ride-at-stop': RiderProgress(
+          alongM: 360,
+          nextStopIdx: 4,
+          stopsLeft: 0,
+          distanceToTargetM: 0,
+          etaS: 0,
+          offRouteM: 0,
+          targetStopIdx: 3,
+        ),
+      },
+    );
+    expect(hits.single.stopsLeft, 0);
+  });
+
+  test('loop variants use targetStopIdx instead of the first matching stop id', () {
+    final loop = LineStatic(
+      id: 'loop',
+      variants: {
+        'v': Variant(
+          headsign: 'LOOP',
+          direction: 0,
+          shape: _shape,
+          stops: ['a', 'b', 'c', 'a', 'e'],
+        ),
+      },
+      stops: _line.stops,
+    );
+    final secondPass = RiderProgress.estimate(
+      staticLine: loop,
+      variantId: 'v',
+      position: (37.9715, 23.7000),
+      accuracyM: 5,
+      targetStopId: 'a',
+      targetStopIdx: 3,
+    );
+    expect(secondPass, isNotNull);
+    expect(secondPass!.targetStopIdx, 3);
+    expect(secondPass.stopsLeft, 2);
+  });
+
+  test('trip mode suppresses clock approachingOff when device GPS knows multiple stops remain', () {
+    const leg = PlanLeg(
+      kind: 'ride',
+      line: '040',
+      departAt: 0,
+      arriveAt: 550,
+      fromAt: (37.97, 23.7),
+      toAt: (37.974, 23.7),
+    );
+    const itinerary = Itinerary(departAt: 0, arriveAt: 550, legs: [leg]);
+    const run = TripRun(leg: 0, phase: TripPhase.ride);
+    final byRider = tripStep(
+      itinerary,
+      run,
+      const TripTick(
+        now: 500,
+        me: (37.971, 23.7),
+        riderProgress: RiderProgress(
+          alongM: 110,
+          nextStopIdx: 1,
+          stopsLeft: 3,
+          distanceToTargetM: 330,
+          etaS: 75,
+          offRouteM: 0,
+          targetStopIdx: 4,
+        ),
+      ),
+    );
+    expect(byRider.moments, isEmpty);
+    final byDevice = tripStep(
+      itinerary,
+      run,
+      const TripTick(now: 500, me: (37.971, 23.7), deviceStopsLeft: 3),
+    );
+    expect(byDevice.moments, isEmpty);
+  });
+
+  test('fuseOnboardBusPosition leaves off-route markers unchanged and never snaps glide backward', () {
+    const offRoute = (37.9720, 23.7050); // > 400 m off route
+    expect(
+      fuseOnboardBusPosition(
+        backendPosition: offRoute,
+        route: _shape,
+        riderAlongM: shapeLength(_shape) * .75,
+      ),
+      offRoute,
+    );
+    // Glided position already at stop index 3, while rider fix is back at stop index 2:
+    final glidedAhead = _shape[3];
+    expect(
+      fuseOnboardBusPosition(
+        backendPosition: glidedAhead,
+        route: _shape,
+        riderAlongM: shapeLength(_shape) * .5,
+        backendAgeS: 60,
+      ),
+      glidedAhead,
+    );
+  });
+
+  test('ruleLineKey qualifies non-Athens lines without double-prefixing', () {
+    expect(ruleLineKey('athens', '040'), '040');
+    expect(ruleLineKey('thessaloniki', '12'), 'thessaloniki:12');
+    expect(ruleLineKey('thessaloniki', 'thessaloniki:12'), 'thessaloniki:12');
+    expect(ruleLineKey('patras', '1'), 'patras:1');
+    const rule = Rule(
+      id: 'thess-ride',
+      city: 'thessaloniki',
+      line: '12',
+      variant: 'v',
+      stopIndex: 2,
+      stopId: 's2',
+      stopName: 'Stop',
+      mode: AlertMode.stops,
+      n: 1,
+      days: 0,
+      startMin: 0,
+      endMin: 0,
+      kind: RuleKind.ride,
+      vehicle: 'b1',
+    );
+    expect(rule.lineKey, ruleLineKey('thessaloniki', '12'));
+  });
 }

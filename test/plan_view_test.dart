@@ -107,7 +107,8 @@ void main() {
   testWidgets('a row: a tight change says so; no walk at an end shows none', (t) async {
     final r = _plan();
     await _pump(t, PlanRow(it: r.itineraries[1], r: r, ix: _ix, now: false, onTap: () {}));
-    expect(find.text('αλλαγή οριακά'), findsOneWidget);
+    expect(find.byKey(const ValueKey('planTightBadge')), findsOneWidget);
+    expect(find.text('αλλαγή οριακά'), findsNothing);
     expect(find.text('από ${titleCase('ΠΛ. ΚΗΦΙΣΙΑΣ')}'), findsOneWidget);
     expect(find.byIcon(Icons.directions_walk), findsNothing);
     expect(find.text('550'), findsOneWidget);

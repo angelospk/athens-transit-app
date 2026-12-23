@@ -91,8 +91,8 @@ class PlanRow extends StatelessWidget {
     final shift = it.directShift(reading?.expectedAt);
     final ends = planWalkEnds(it);
     final first = rides.firstOrNull;
-    final change = planChangeWords(context, it, r);
     final tight = planTightness(it, nowS: Deps.of(context).live.nowS);
+    final change = tight == null ? planChangeWords(context, it, r) : null;
     Widget walk(int m) => Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(Icons.directions_walk, size: 17, color: t.muted),
           Text('$m', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.muted, fontFeatures: Ds.tabular)),

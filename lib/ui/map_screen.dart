@@ -33,7 +33,7 @@ import '../core/marker.dart';
 import '../core/models.dart';
 import '../core/motion.dart';
 import '../core/rider_progress.dart';
-import '../core/rules.dart' show RuleKind;
+import '../core/rules.dart' show RuleKind, ruleLineKey;
 import '../core/muni.dart';
 import '../core/near_home.dart';
 import '../core/nearby.dart';
@@ -286,6 +286,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   Pt? _me;
   ({Pt at, double accuracy, double speed, int t})? _deviceFix;
   final _riderAlong = <String, double>{};
+  final _riderProgressCache = <String, ({int t, String variant, RiderProgress? progress})>{};
   Pt? _nearPin;
 
   void _pinNearby(Pt at) {
@@ -1250,8 +1251,15 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     final key = '${v.line}|${v.id}';
     if (onBus.value == key) return true;
     if (trip?.bus == '${trip?.run.leg}|${v.id}' && trip?.activeBusLine == v.line) return true;
-    return store.rules.any((r) => r.kind == RuleKind.ride && r.vehicle == v.id &&
-        r.lineKey == (v.line ?? '') && r.activeAt(DateTime.fromMillisecondsSinceEpoch(nowS * 1000, isUtc: true)));
+    final line = v.line;
+    if (line == null || line.isEmpty) return false;
+    final lineKey = ruleLineKey(store.city.id, line);
+    final now = DateTime.fromMillisecondsSinceEpoch(nowS * 1000, isUtc: true);
+    return store.rules.any((r) =>
+        r.kind == RuleKind.ride &&
+        r.vehicle == v.id &&
+        r.lineKey == lineKey &&
+        r.activeAt(now));
   }
 
   Pt? _fuseOnboard(Vehicle v, Pt backend, int nowS, ActiveTrip? trip, AppStore store) {
@@ -1261,13 +1269,34 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     final st = Deps.of(context).live.statics[line];
     final variant = st?.variants[variantId];
     if (st == null || variant == null) return null;
-    final progress = RiderProgress.estimate(staticLine: st, variantId: variantId, position: fix.at,
-        accuracyM: fix.accuracy, previousAlongM: _riderAlong['$line|${v.id}'], speedMps: fix.speed);
+    final key = '$line|${v.id}';
+    final cached = _riderProgressCache[key];
+    final RiderProgress? progress;
+    if (cached != null && cached.t == fix.t && cached.variant == variantId) {
+      progress = cached.progress;
+    } else {
+      progress = RiderProgress.estimate(
+        staticLine: st,
+        variantId: variantId,
+        position: fix.at,
+        accuracyM: fix.accuracy,
+        previousAlongM: _riderAlong[key],
+        speedMps: fix.speed,
+      );
+      _riderProgressCache[key] = (t: fix.t, variant: variantId, progress: progress);
+      if (progress != null) _riderAlong[key] = progress.alongM;
+    }
     if (progress == null) return null;
-    _riderAlong['$line|${v.id}'] = progress.alongM;
-    final route = variant.shape.length >= 2 ? variant.shape : [for (final id in variant.stops) if (st.stops[id] case final s?) (s.lat, s.lon)];
-    return fuseOnboardBusPosition(backendPosition: backend, route: route, riderAlongM: progress.alongM,
-        backendAlongM: v.alongM?.toDouble(), backendAgeS: max(0, nowS - v.positionAt), riderOffRouteM: progress.offRouteM);
+    final route = variant.shape.length >= 2
+        ? variant.shape
+        : [for (final id in variant.stops) if (st.stops[id] case final s?) (s.lat, s.lon)];
+    return fuseOnboardBusPosition(
+      backendPosition: backend,
+      route: route,
+      riderAlongM: progress.alongM,
+      backendAgeS: max(0, nowS - v.positionAt),
+      riderOffRouteM: progress.offRouteM,
+    );
   }
 
   // The static shape of a vehicle with along_m (contract rev 20), so it drives on along the whole
@@ -1520,6 +1549,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     final now = live.nowS;
     final features = <Object>[];
     final shown = <String>{};
+    Pt? followedPos;
     final focus = sel is BusSel || sel is LineSel || sel is MuniSel; // «the others» setting dims the rest
     // Live levels (contract rev 23) of the lines in detail: the open line and my lines.
     final detail = _detailLines(store, sel);
@@ -1560,6 +1590,9 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       p = _fuseOnboard(v, p, now, trip, store) ?? p;
       final mid = '${v.line}|${v.id}';
       shown.add(mid);
+      if (followBus.value && sel is BusSel && sel.vehicleId == v.id && sel.line == line) {
+        followedPos = p;
+      }
       final hd = _motion.heading(mid, nowS, fallback: () => headingOf(v, p));
       features.add({
         'type': 'Feature',
@@ -1580,6 +1613,8 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       });
     }
     _motion.retain(shown);
+    _riderAlong.removeWhere((k, _) => !shown.contains(k));
+    _riderProgressCache.removeWhere((k, _) => !shown.contains(k));
     if (features.isNotEmpty || !_vehiclesWasEmpty) {
       _vehiclesWasEmpty = features.isEmpty;
       _vehiclesShown = features.length;
@@ -1589,7 +1624,8 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     if (!_zoomLocked && followBus.value && sel is BusSel) {
       final v = vehicles.where((x) => x.id == sel.vehicleId && x.line == sel.line).firstOrNull;
       if (v != null) {
-        final p = _motion.shown('${v.line}|${v.id}') ?? _glidePos(v, nowS);
+        final base = _motion.shown('${v.line}|${v.id}') ?? _glidePos(v, nowS);
+        final p = followedPos ?? _fuseOnboard(v, base, now, trip, store) ?? base;
         // Only after it moved: each focus ends in a camera-idle draw, which must not move the map again.
         if (_followedAt == null || distM(_followedAt!, p) > 40) {
           _followedAt = p;
@@ -1739,10 +1775,18 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       text: TextSpan(text: emoji, style: const TextStyle(fontSize: 40)),
       textDirection: TextDirection.ltr,
     )..layout();
-    tp.paint(canvas, Offset((size - tp.width) / 2, (size - tp.height) / 2));
+    try {
+      tp.paint(canvas, Offset((size - tp.width) / 2, (size - tp.height) / 2));
+    } finally {
+      tp.dispose();
+    }
     final img = await recorder.endRecording().toImage(size.toInt(), size.toInt());
-    final data = await img.toByteData(format: ui.ImageByteFormat.png);
-    return data!.buffer.asUint8List();
+    try {
+      final data = await img.toByteData(format: ui.ImageByteFormat.png);
+      return data!.buffer.asUint8List();
+    } finally {
+      img.dispose();
+    }
   }
 
   Future<void> _drawPlaces(MapLibreMapController m, AppStore store, {required bool focusMode}) async {

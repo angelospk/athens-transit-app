@@ -51,6 +51,8 @@ class _QualityPillState extends State<QualityPill> {
       _weekAsked = false;
       _week = null;
       _load();
+    } else if (old.headsign != widget.headsign && _open) {
+      _maybeLoadWeek();
     }
   }
 

@@ -217,6 +217,7 @@ int tripArrivalAt(Itinerary it, TripRun run, int now) {
         }
       case TripPhase.ride:
         final atStop = t.now >= leg.departAt && t.me != null && distM(t.me!, leg.toAt) <= _offM;
+        final stopsLeft = t.stopsLeft ?? t.deviceStopsLeft ?? t.riderProgress?.stopsLeft;
         // stopsLeft includes the target (1 = next stop); only the phone fix confirms arrival.
         if (atStop) {
           // A delayed tick may first see the vehicle at the stop. Consume the earlier warning too.
@@ -227,9 +228,9 @@ int tripArrivalAt(Itinerary it, TripRun run, int now) {
             );
           }
           fire(TripMoment.getOffNow);
-        } else if ((t.stopsLeft ?? t.deviceStopsLeft ?? t.riderProgress?.stopsLeft) == 1) {
+        } else if (stopsLeft == 1) {
           fire(TripMoment.getOffNext);
-        } else if (t.stopsLeft == null && leg.arriveAt > t.now && leg.arriveAt - t.now <= 90) {
+        } else if (stopsLeft == null && leg.arriveAt > t.now && leg.arriveAt - t.now <= 90) {
           fire(TripMoment.approachingOff);
         }
         final offByFix = run.reachedAlight && t.me != null && !t.onLine;
