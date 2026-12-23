@@ -151,14 +151,30 @@ class _LinePanelState extends State<LinePanel> with WidgetsBindingObserver, Acti
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
           const SheetHandle(),
-          // Two rows: the buttons, then the chip and the name. On one row the name had a sliver of width
-          // left beside «‹ Κοντά σου», the chip, the star and the close button.
+          // Single compact header row matching StationPanel: back, badge, name, fit-route, star, close.
           Row(children: [
             const BackSel(),
-            const Spacer(),
+            const SizedBox(width: 2),
+            LineBadge(widget.line),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(titleCase(name), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+            ),
+            IconButton(
+              key: const ValueKey('lineFitRoute'),
+              tooltip: context.l10n.lineFitRoute,
+              constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              icon: const Icon(Icons.fit_screen_outlined),
+              onPressed: requestFitSelection,
+            ),
             IconButton.filledTonal(
               tooltip: mine ? context.l10n.lineRemoveMine : context.l10n.lineAddMine,
               isSelected: mine,
+              constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
               icon: const Icon(Icons.star_outline),
               selectedIcon: const Icon(Icons.star),
               onPressed: () {
@@ -169,13 +185,6 @@ class _LinePanelState extends State<LinePanel> with WidgetsBindingObserver, Acti
               },
             ),
             const CloseSel(),
-          ]),
-          Row(children: [
-            LineBadge(widget.line, big: true),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(titleCase(name), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-            ),
           ]),
           const SizedBox(height: 8),
           SegmentedButton<bool>(

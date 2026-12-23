@@ -30,6 +30,46 @@ void main() {
     expect(mapSel.value, isA<StopSel>());
   });
 
+  test('flipping across stops or stations deduplicates back stack (no A→B→A ping-pong)', () {
+    const a = StopRef(name: 'ΑΛΦΑ', lat: 38.0, lon: 23.7, lines: ['040'], stopId: 'idA');
+    const b = StopRef(name: 'ΒΗΤΑ', lat: 38.0001, lon: 23.7001, lines: ['040'], stopId: 'idB');
+    mapSel.value = const StopSel(a);
+    mapSel.value = const StopSel(a);
+    expect(canMapBack(), isFalse);
+    mapSel.value = const StopSel(b);
+    expect(canMapBack(), isTrue);
+    mapSel.value = const StopSel(a); // unwinds instead of stacking B
+    expect(canMapBack(), isFalse);
+
+    const sa = StationSel('ΣΥΝΤΑΓΜΑ', (37.975, 23.735), lines: ['M2', 'M3']);
+    const sb = StationSel('ΟΜΟΝΟΙΑ', (37.984, 23.728), lines: ['M1', 'M2']);
+    mapSel.value = null;
+    mapSel.value = sa;
+    mapSel.value = sb;
+    mapSel.value = const StationSel('ΣΥΝΤΑΓΜΑ', (37.975, 23.735), lines: ['M2', 'M3']);
+    expect(canMapBack(), isFalse);
+  });
+
+  test('framing is opt-in: in-card transitions and back do not request framing', () {
+    mapSel.value = const StopSel(stop);
+    expect(takeFrameRequest(), isFalse);
+    mapSel.value = const LineSel('040');
+    expect(takeFrameRequest(), isFalse);
+    mapBack();
+    expect(takeFrameRequest(), isFalse);
+
+    frameMapSelection(const LineSel('550'));
+    expect(takeFrameRequest(), isTrue);
+    expect(takeFrameRequest(), isFalse); // consumed once
+
+    var fits = 0;
+    void listener() => fits++;
+    mapFrameTrigger.addListener(listener);
+    addTearDown(() => mapFrameTrigger.removeListener(listener));
+    requestFitSelection();
+    expect(fits, 1);
+  });
+
   test('closing forgets the history', () {
     mapSel.value = const StopSel(stop);
     mapSel.value = const LineSel('040');

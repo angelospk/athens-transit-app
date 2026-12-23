@@ -68,10 +68,14 @@ void main() {
     expect(name, findsOneWidget);
     final box = t.getSize(name);
     final style = t.widget<Text>(name).style!;
-    expect(box.height, lessThanOrEqualTo(style.fontSize! * 1.6 * 2 + 1)); // two lines at most
+    expect(box.height, lessThanOrEqualTo(style.fontSize! * 1.6 + 1)); // single compact header row
     final badge = t.getSize(find.byType(LineBadge));
-    expect(badge.width, greaterThanOrEqualTo(50));
-    // The name has room for more than a sliver.
+    expect(badge.width, greaterThanOrEqualTo(44));
+    // The name still has room for more than a sliver even beside back, badge, fit, star and close.
     expect(box.width, greaterThan(100));
+    expect(find.byKey(const ValueKey('lineFitRoute')), findsOneWidget);
+    // BackSel is compact icon-only with the back label in its tooltip.
+    expect(find.byTooltip('Κοντά σου'), findsOneWidget);
+    expect(find.text('Κοντά σου'), findsNothing);
   });
 }

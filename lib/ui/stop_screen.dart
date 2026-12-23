@@ -270,20 +270,28 @@ class _StopPanelState extends State<StopPanel> with WidgetsBindingObserver, Acti
             );
         return ListView(controller: widget.scroll, padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
             const SheetHandle(),
-            // As the bus card: back, star and close on one row; the name gets the whole width under them.
+            // Single compact header row matching StationPanel: back, name, star, close.
             Row(children: [
               const BackSel(),
-              const Spacer(),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  titleCase(s.name),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
               IconButton.filledTonal(
                 tooltip: fav == null ? tx.stopSave : tx.stopSaved,
                 isSelected: fav != null,
+                visualDensity: VisualDensity.compact,
                 icon: const Icon(Icons.star_outline),
                 selectedIcon: const Icon(Icons.star),
                 onPressed: () => fav == null ? _save(context, stop) : d.store.removeFav(fav),
               ),
               const CloseSel(),
             ]),
-            Text(titleCase(s.name), style: Theme.of(context).textTheme.headlineSmall),
             // Home/work and which way the buses leave here (as the web); no line count (UX v2, 3A).
             if ([if (fav?.place == Place.home) tx.commonHome, if (fav?.place == Place.work) tx.commonWork] case final words
                 when words.isNotEmpty || toward != null)
@@ -442,33 +450,31 @@ class _StopPanelState extends State<StopPanel> with WidgetsBindingObserver, Acti
             ],
             if (quiet.isNotEmpty)
               StopLineLinks(stop: stop, lines: quiet),
-            // «Λάθος θέση;» (as the web): the map takes a tap where the pole stands. One report per phone per stop.
-            if (fix != null)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: reported(d.store.prefs, fix.id)
-                    ? Padding(
-                        padding: const EdgeInsets.only(top: 12),
-                        child: Text(tx.stopFixSent,
-                            style: TextStyle(fontSize: 12.5, color: t.muted)),
-                      )
-                    : Padding(
-                        padding: const EdgeInsets.only(top: 12),
-                        child: OutlinedButton.icon(
-                          icon: const Icon(Icons.place_outlined, size: 18),
-                          label: Text(tx.stopWrongPlace),
+            // Compact footer: «Λάθος θέση;», live update time, and sign code in one wrapping row.
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 12,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (fix != null)
+                  reported(d.store.prefs, fix.id)
+                      ? Text(tx.stopFixSent, style: TextStyle(fontSize: 12, color: t.muted))
+                      : TextButton.icon(
+                          style: TextButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                            minimumSize: const Size(0, 32),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          icon: const Icon(Icons.place_outlined, size: 16),
+                          label: Text(tx.stopWrongPlace, style: const TextStyle(fontSize: 12.5)),
                           onPressed: () => stopFix.value = fix,
                         ),
-                      ),
-              ),
-            const SizedBox(height: 16),
-            LiveNote(dataAt: board.dataAt),
-            // Give the sign code its own footer line, even when the label wraps.
-            if (board.code case final code? when code.trim().isNotEmpty)
-              Align(
-                alignment: Alignment.centerRight,
-                child: DefaultTextStyle.merge(textAlign: TextAlign.right, child: StopCode(code)),
-              ),
+                LiveNote(dataAt: board.dataAt),
+                if (board.code case final code? when code.trim().isNotEmpty) StopCode(code),
+              ],
+            ),
           ]);
       },
     );

@@ -273,14 +273,14 @@ class _SearchFieldState extends State<SearchField> {
     _focus.unfocus();
     _sync();
     setState(() {});
-    mapSel.value = PlaceSel(
+    frameMapSelection(PlaceSel(
       p.name,
       (p.lat, p.lon),
       detail: p.detail,
       address: address,
       number: address == AddressCheck.ambiguous ? null : (p.number ?? api.numberInQuery(query)),
       requested: address == AddressCheck.ambiguous ? null : (p.requested ?? query),
-    );
+    ));
     searchReturn = _restore;
   }
 
@@ -294,7 +294,7 @@ class _SearchFieldState extends State<SearchField> {
     _focus.unfocus();
     _sync();
     setState(() {});
-    mapSel.value = r.sel;
+    frameMapSelection(r.sel);
     searchReturn = _restore;
   }
 
@@ -721,7 +721,7 @@ class _SearchFieldState extends State<SearchField> {
                     _focus.unfocus();
                     _sync();
                     setState(() {});
-                    mapSel.value = MuniSel(c);
+                    frameMapSelection(MuniSel(c));
                     searchReturn = _restore; // a municipal card is not kept among the recent picks
                   },
                 ),

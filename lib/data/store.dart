@@ -156,7 +156,7 @@ class AppStore extends ChangeNotifier {
   int walkMin = 4; // to the home stop, for "when to leave"
   bool showMetro = true, showTram = true, showRail = true; // stations by mode
   bool showTracks = false; // background rail lines; selected routes remain visible
-  Others others = Others.hide; // the other buses while one is open, as on the web
+  Others others = Others.dim; // the other buses stay subtly visible while one is open
   bool onlyFresh = false, onlyOnTime = false, showAges = false; // the map's filters and age labels
   bool liveDefault = true; // a new alert starts with its live card on
   bool offlineMap = true; // the city's map kept on the phone, downloaded on Wi-Fi (#59)
@@ -204,7 +204,7 @@ class AppStore extends ChangeNotifier {
     showTram = j['showTram'] != false;
     showRail = j['showRail'] != false;
     showTracks = j['showTracks'] == true;
-    others = Others.values.where((o) => o.name == j['others']).firstOrNull ?? Others.hide;
+    others = Others.values.where((o) => o.name == j['others']).firstOrNull ?? Others.dim;
     onlyFresh = j['onlyFresh'] == true;
     onlyOnTime = j['onlyOnTime'] == true;
     showAges = j['showAges'] == true;

@@ -69,11 +69,12 @@ mixin _MuniLoad<T extends StatefulWidget> on State<T> {
   MuniClock get clock => muniClock(DateTime.now().toUtc());
 }
 
-// Back and close on one row, the title under them at full width: a municipal name is long.
-Widget _head(BuildContext context, String kind, Widget title) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+// Back, optional fit-route action, and close on one row; the title under them at full width.
+Widget _head(BuildContext context, String kind, Widget title, {Widget? action}) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         const BackSel(),
         const Spacer(),
+        ?action,
         const CloseSel(),
       ]),
       Text(kind, style: TextStyle(fontSize: 13, color: context.tones.muted, fontWeight: FontWeight.w500)),
@@ -131,6 +132,13 @@ class _MuniPanelState extends State<MuniPanel> with _MuniLoad {
             const SizedBox(width: 10),
             Expanded(child: Text(c.name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600))),
           ]),
+          action: IconButton(
+            key: const ValueKey('lineFitRoute'),
+            tooltip: context.l10n.lineFitRoute,
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.fit_screen_outlined),
+            onPressed: requestFitSelection,
+          ),
         ),
         _scheduled(context),
         if (table == null) ...[

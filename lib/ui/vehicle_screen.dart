@@ -233,15 +233,25 @@ class _VehiclePanelState extends State<VehiclePanel> with WidgetsBindingObserver
     final passed = from > 0 && from <= stops.length ? titleCase(s.stops[stops[from - 1]]?.name ?? stops[from - 1]) : null;
     return ListView(controller: widget.scroll, padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
       const SheetHandle(),
-      // Back, the star and close on top; under them the line and where it goes, the whole width, so a long
-      // destination is not cut in a word.
+      // Single compact header row matching StationPanel: back, line button, destination, star, close.
       Row(children: [
         const BackSel(),
-        const Spacer(),
+        const SizedBox(width: 4),
+        LineButton(widget.line, variants: variants, stop: widget.stop),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            '→ ${back == null ? titleCase(dest.to) : tx.widgetsReturn(titleCase(back))}'.replaceAll(RegExp(r'\s+'), ' '),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+          ),
+        ),
         // The star: «my line», first on every stop card.
         IconButton(
           tooltip: mine ? tx.lineRemoveMine : tx.lineAddMine,
           isSelected: mine,
+          visualDensity: VisualDensity.compact,
           icon: const Icon(Icons.star_outline),
           selectedIcon: const Icon(Icons.star),
           onPressed: () {
@@ -253,18 +263,11 @@ class _VehiclePanelState extends State<VehiclePanel> with WidgetsBindingObserver
         ),
         const CloseSel(),
       ]),
-      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        LineButton(widget.line, variants: variants, stop: widget.stop),
-        const SizedBox(width: 12),
-        // Where it goes, short ("→ Σύνταγμα"); the brackets of the headsign on their own line.
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('→ ${back == null ? titleCase(dest.to) : tx.widgetsReturn(titleCase(back))}'.replaceAll(RegExp(r'\s+'), ' '),
-                maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleLarge),
-            if (dest.note case final n?) Text(titleCase(n), style: TextStyle(fontSize: 13, color: t.muted)),
-          ]),
+      if (dest.note case final n?)
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Text(titleCase(n), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: t.muted)),
         ),
-      ]),
       // UX v2 1A: one line, always shown: how fresh the position is, the speed against the usual, the level.
       const SizedBox(height: 6),
       Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 6, runSpacing: 2, children: [
@@ -387,8 +390,9 @@ class _VehiclePanelState extends State<VehiclePanel> with WidgetsBindingObserver
       onTap: info == null ? null : () => _openStop(info, stops[k]),
       child: Container(
         key: const ValueKey('busStop'), // a stop row (the tests count them)
+        constraints: const BoxConstraints(minHeight: 40),
         margin: const EdgeInsets.symmetric(vertical: 1),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
         decoration: mine ? BoxDecoration(color: t.indicator, borderRadius: BorderRadius.circular(12)) : null,
         child: Row(children: [
           Icon(Icons.circle_outlined, size: mine ? 16 : 12, color: mine ? t.ink : palette[0].bg),

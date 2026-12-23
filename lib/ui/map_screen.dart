@@ -74,7 +74,7 @@ const _style = 'https://tiles.openfreemap.org/styles/';
 const _lanePx = 3.0; // each direction drawn to the right of its travel direction (two lanes), as on the web
 const _smoothMax = 60; // buses on the map up to which they move at 10 frames a second; more, once a second
 // A home tab opens the sheet half way, as a line; folded, only the home bar shows (HomeBar).
-const _half = .5, _high = .78, _full = .92;
+const _half = .5, _mid = .54, _full = .92;
 
 // The folded sheet: its handle (22) and one row (48: a card's back · star · close), a little air.
 const _barDp = 76.0;
@@ -96,10 +96,10 @@ bool showsHomeBar(MapSel? sel, {required bool trip, required bool fixing}) => se
 /// The map's foot the folded home bar covers ([navBottom]: the navigation bar or home indicator), as a sheet extent.
 double homeBarExtent(double h, double navBottom) => (_tabsGap + _tabsDp + navBottom) / h;
 
-/// Keep routes and vehicles in view. Stops and stations open higher to show more arrivals.
+/// Keep routes, vehicles and stops balanced so a generous strip of map stays visible above the sheet.
 double sheetExtentFor(MapSel? sel) => switch (sel) {
       StationSel(fromTrip: true) => _half,
-      StopSel() || StationSel() => _high,
+      StopSel() || StationSel() => _mid,
       BusSel() || LineSel() || MuniSel() || PlaceSel() || MuniStopSel() => _half,
       null => _half,
     };
@@ -157,12 +157,15 @@ List<Pt> lineFramePts(LineStatic st, Set<String>? variants) {
   return picked.isNotEmpty ? picked : [for (final v in st.variants.values) ...v.shape];
 }
 
-/// Metro, tram and suburban rail on the map: the user's choice ([metro], [tram], [rail]) in a [city] with rail; while
-/// a bus or a line (a municipal one too) is open they step aside, so its route reads. The choice itself is kept.
+/// Metro, tram and suburban rail station dots on the map: kept visible and tappable even while a bus or line
+/// card is open so riders can explore freely. Only rail tracks step aside via [railTracksVisible].
 (bool, bool, bool) railLayers(MapSel? sel, {required bool city, required bool metro, required bool tram, required bool rail}) {
-  final on = city && !(sel is BusSel || sel is LineSel || sel is MuniSel);
-  return (on && metro, on && tram, on && rail);
+  return (city && metro, city && tram, city && rail);
 }
+
+/// Rail tracks (and live rail trains) step aside while a bus or line card is open so the active route reads clearly.
+bool railTracksVisible(MapSel? sel, {required bool tracks}) =>
+    tracks && !(sel is BusSel || sel is LineSel || sel is MuniSel);
 
 /// A camera fit's top and bottom padding on a map [h] high: together at most 65% of it, or the fit has no room left
 /// for its points. The top (the search bar) gives way first, down to 80; then both shrink in proportion. The bottom
@@ -241,11 +244,18 @@ List<Pt> tripStopPts(ActiveTrip trip) {
   return out;
 }
 
-/// Whether a selection is allowed to move the camera in the current Explore mode.
-/// Explicit callers can pass [force] for actions such as Locate and route preview.
+/// Whether an empty-map tap should dismiss the currently open card instead of dropping a nearby pin.
+bool handleEmptyMapTap() {
+  if (mapSel.value != null) {
+    mapSel.value = null;
+    return true;
+  }
+  return false;
+}
+
 /// Whether a map selection should move/zoom the camera.
-/// Direct taps on map features keep the user's current camera view for easy exploring;
-/// selections from search, favourites, planner, links or explicit actions frame normally.
+/// Selections from explicit entry points (search, favourites, menu, planner, deep links) opt in;
+/// direct map taps, in-card taps, direction toggles and Back leave the camera calm.
 bool shouldFrameSelection({required bool fromMap, bool force = false}) => force || !fromMap;
 
 class MapScreen extends StatefulWidget {
@@ -318,10 +328,13 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   // «Πού είμαι» as in Google Maps: a first tap centres on the user, a second turns the map with the phone's
   // compass (MapLibre's own heading), a third puts north back up. A drag leaves the compass mode.
   bool _centred = false, _compass = false;
-  bool _skipNextFrame = false; // set by direct map taps so exploring features does not hijack camera zoom
+  bool _pendingInitialFrame = false; // an opt-in selection arrived before MapLibre controller existed
   void _selectFromMap(MapSel sel) {
-    _skipNextFrame = true;
     mapSel.value = sel;
+  }
+  void _onFrameTrigger() {
+    if (!mounted || mapSel.value == null) return;
+    _frame(mapSel.value, force: true);
   }
   final _bearing = ValueNotifier<double>(0); // the map's rotation, degrees; a needle shows when it is not north-up
   bool _located = false; // the first position request has answered (with a place or without)
@@ -415,6 +428,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       });
     });
     mapSel.addListener(_onSel);
+    mapFrameTrigger.addListener(_onFrameTrigger);
     homeOpen.addListener(_onHome);
     homeTab.addListener(_clearPin);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -535,6 +549,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     mapSel.removeListener(_onSel);
+    mapFrameTrigger.removeListener(_onFrameTrigger);
     homeOpen.removeListener(_onHome);
     homeTab.removeListener(_clearPin);
     tripDraw.removeListener(_drawTrip);
@@ -696,15 +711,14 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     if (!mounted) return;
     setState(() {});
     final s = mapSel.value;
-    final fromMap = _skipNextFrame;
-    _skipNextFrame = false;
+    final wantFrame = takeFrameRequest();
     final browsed = _browsed;
     _browsed = null;
     // Over an open home tab: closing the selection comes back to the tab at the height it had.
     final size = _sheetSize;
     if (_selWas == null && s != null && homeOpen.value && size != null) _homeAt = size.clamp(_half, _full);
     _selWas = s;
-    followBus.value = s is BusSel && !fromMap; // direct map tap keeps the camera still while exploring
+    followBus.value = false; // never jerk the camera chasing a bus unless the user explicitly asks to follow
     // Closed: the map as it was before, the home tab open or only its bar.
     final to = s != null ? sheetExtentFor(s) : homeOpen.value ? _homeAt : _collapsed;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -715,7 +729,12 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     _routesPending = null;
     _routesGen++;
     _draw();
-    _frame(s, previous: browsed, fromMap: fromMap);
+    if (s != null && wantFrame && _map == null) {
+      _pendingInitialFrame = true;
+    } else if (s == null) {
+      _pendingInitialFrame = false;
+    }
+    _frame(s, previous: browsed, fromMap: !wantFrame);
   }
 
   // A home tab opens the sheet half way; folded, it goes down under the bar and hides (the sheet's Offstage). Another
@@ -776,7 +795,8 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           // LinePanel resolves the default direction of a two-way line after loading.
           // It is still the same selection, even though its variants have just appeared.
           final resolving = previous?.line == line && previous?.variants == null;
-          if ((variants == null || resolving) && directionGroups(st).length == 2) return;
+          // When explicitly forced (e.g. «Όλη η γραμμή» button), always fit the active variants.
+          if (!force && (variants == null || resolving) && directionGroups(st).length == 2) return;
           _fitPts(lineFramePts(st, variants), extent: ext);
         }).ignore();
       case MuniSel(:final card):
@@ -1674,9 +1694,9 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         await m.setLayerVisibility(id, show);
       }
     }
-    // Metro, tram and rail: Athens only, and not while a bus or a line is open (railLayers); the store keeps the choice.
+    // Metro, tram and rail station dots stay visible & tappable; only tracks step aside while a bus/line is open.
     final rail = railLayers(sel, city: store.city.rail, metro: store.showMetro, tram: store.showTram, rail: store.showRail);
-    final tracks = store.showTracks;
+    final tracks = railTracksVisible(sel, tracks: store.showTracks);
     await _drawTrains(m, rail, tracks && trip == null && stopFix.value == null, nowS);
     if ((rail.$1, rail.$2, rail.$3, tracks) != _rail) {
       _rail = (rail.$1, rail.$2, rail.$3, tracks);
@@ -2034,11 +2054,15 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
               onMapCreated: (c) {
                 _map = c;
                 c.onFeatureTapped.add(_tap);
-                if (mapSel.value case final s?) _frame(s); // a selection made before the map existed
+                if (_pendingInitialFrame && mapSel.value != null) {
+                  _pendingInitialFrame = false;
+                  _frame(mapSel.value, force: true); // an opt-in selection made before the map existed
+                }
               },
-              // Feature taps go to _tap. Empty map taps move the nearby origin.
+              // Feature taps go to _tap. An empty-map tap closes an open card first; only on the bare map does it drop a pin.
               onMapClick: (_, at) {
                 if (_addrTap(at) || _fixTap(at) || activeTrip.value != null) return;
+                if (handleEmptyMapTap()) return;
                 _pinNearby((at.latitude, at.longitude));
               },
               onStyleLoadedCallback: _onStyle,

@@ -4213,6 +4213,12 @@ abstract class AppLocalizations {
   /// **'Στις γραμμές μου'**
   String get lineAddMine;
 
+  /// Line card header button: zooms the map to show the whole route.
+  ///
+  /// In el, this message translates to:
+  /// **'Όλη η γραμμή'**
+  String get lineFitRoute;
+
   /// No description provided for @lineMaxMine.
   ///
   /// In el, this message translates to:
@@ -5736,6 +5742,12 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Σταμάτα'**
   String get tripStopBtn;
+
+  /// SnackBar shown when hardware Back stops the followed trip, with an Undo action.
+  ///
+  /// In el, this message translates to:
+  /// **'Η διαδρομή σταμάτησε'**
+  String get tripStopped;
 
   /// Trip focus card: on a walk, opens walking directions in Google Maps.
   ///

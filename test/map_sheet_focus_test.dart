@@ -1,12 +1,17 @@
 import 'package:athens_transit/core/geo.dart';
+import 'package:athens_transit/core/marker.dart';
 import 'package:athens_transit/core/models.dart';
 import 'package:athens_transit/core/muni.dart';
 import 'package:athens_transit/core/route_steps.dart';
+import 'package:athens_transit/data/store.dart';
+import 'package:athens_transit/l10n/l10n.dart';
 import 'package:athens_transit/ui/map_screen.dart';
 import 'package:athens_transit/ui/map_sel.dart';
 import 'package:athens_transit/ui/stop_screen.dart';
 import 'package:athens_transit/ui/trip_focus.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 const _stop = StopRef(name: 'ΣΧΟΛΗ', lat: 38, lon: 23.7, lines: ['12']);
 const Pt _home = (35.3300, 25.1300), _stopA = (35.3310, 25.1310), _stopB = (35.3400, 25.1400), _end = (35.3410, 25.1420);
@@ -52,9 +57,9 @@ void main() {
   });
 
   group('sheetExtentFor', () {
-    test('stops and stations open high for arrivals', () {
-      expect(sheetExtentFor(const StopSel(_stop)), .78);
-      expect(sheetExtentFor(const StationSel('Σύνταγμα', (37.97, 23.73))), .78);
+    test('stops and stations open at a balanced height keeping the map visible', () {
+      expect(sheetExtentFor(const StopSel(_stop)), .54);
+      expect(sheetExtentFor(const StationSel('Σύνταγμα', (37.97, 23.73))), .54);
     });
 
     test('lines, buses and places keep the map in view', () {
@@ -200,11 +205,29 @@ void main() {
       expect(railLayers(const StopSel(_stop), city: true, metro: true, tram: true, rail: true), (true, true, true));
     });
 
-    test('a bus, a line or a municipal line: metro, tram and suburban step aside', () {
+    test('a bus, a line or a municipal line: station dots stay visible while rail tracks step aside', () {
       const card = MuniCard(id: 'm1', ref: '1', name: 'Δημοτική', municipality: 'Ηράκλειο', routes: [], table: null, lines: []);
       for (final sel in <MapSel>[const BusSel('12', 'v1'), const LineSel('12'), const MuniSel(card)]) {
-        expect(railLayers(sel, city: true, metro: true, tram: true, rail: true), (false, false, false), reason: '$sel');
+        expect(railLayers(sel, city: true, metro: true, tram: true, rail: true), (true, true, true), reason: '$sel');
+        expect(railTracksVisible(sel, tracks: true), isFalse, reason: '$sel');
       }
+      expect(railTracksVisible(null, tracks: true), isTrue);
+      expect(railTracksVisible(const StopSel(_stop), tracks: true), isTrue);
+      expect(railTracksVisible(null, tracks: false), isFalse);
+    });
+
+    test('default others setting is Others.dim', () async {
+      SharedPreferences.setMockInitialValues({});
+      final store = AppStore(await SharedPreferences.getInstance());
+      expect(store.others, Others.dim);
+      store.dispose();
+    });
+
+    test('empty-map tap dismisses open card instead of dropping a nearby pin', () {
+      mapSel.value = const StopSel(_stop);
+      expect(handleEmptyMapTap(), isTrue);
+      expect(mapSel.value, isNull);
+      expect(handleEmptyMapTap(), isFalse);
     });
 
     test('a city without rail: never', () {
@@ -249,6 +272,29 @@ void main() {
       mapSel.value = const StopSel(_stop);
       phoneBack(null);
       expect(activeTrip.value, isNull);
+    });
+
+    testWidgets('hardware back during activeTrip shows Undo SnackBar that restores the trip', (t) async {
+      debugLocale = greek;
+      addTearDown(() => debugLocale = null);
+      final scaffoldKey = GlobalKey<ScaffoldState>();
+      await t.pumpWidget(MaterialApp(
+        locale: greek,
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: Scaffold(key: scaffoldKey, body: const SizedBox.shrink()),
+      ));
+      final trip = ActiveTrip(from: _from, to: _to, steps: _busTrip, nowS: 1000);
+      startTripFocus(trip);
+      phoneBack(scaffoldKey.currentState);
+      await t.pumpAndSettle();
+      expect(activeTrip.value, isNull);
+      expect(find.text('Η διαδρομή σταμάτησε'), findsOneWidget);
+      expect(find.text('Αναίρεση'), findsOneWidget);
+      await t.tap(find.text('Αναίρεση'));
+      await t.pumpAndSettle();
+      expect(identical(activeTrip.value, trip), isTrue);
+      stopTripFocus();
     });
 
     test('planning a new trip leaves the followed one', () {

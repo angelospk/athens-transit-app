@@ -330,7 +330,7 @@ class ArrivalRow extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10),
+        padding: const EdgeInsets.symmetric(vertical: 7),
         child: Row(children: [
           LineBadge(first.line, big: big),
           const SizedBox(width: 12),
@@ -465,7 +465,7 @@ class SheetHandle extends StatelessWidget {
         child: Container(
           width: 32,
           height: 4,
-          margin: const EdgeInsets.only(top: 8, bottom: 10),
+          margin: const EdgeInsets.only(top: 6, bottom: 6),
           decoration: BoxDecoration(color: context.tones.muted.withValues(alpha: .4), borderRadius: BorderRadius.circular(2)),
         ),
       );
@@ -475,12 +475,17 @@ class SheetHandle extends StatelessWidget {
 class CloseSel extends StatelessWidget {
   const CloseSel({super.key});
   @override
-  Widget build(BuildContext context) =>
-      IconButton(tooltip: context.l10n.commonClose, icon: const Icon(Icons.close), onPressed: () => mapSel.value = null);
+  Widget build(BuildContext context) => IconButton(
+        tooltip: context.l10n.commonClose,
+        constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+        visualDensity: VisualDensity.compact,
+        padding: EdgeInsets.zero,
+        icon: const Icon(Icons.close),
+        onPressed: () => mapSel.value = null,
+      );
 }
 
-// The sheet's «‹ Πίσω», top left, named after the level before (map_sel.dart backLabel); from the
-// first level it goes back to the home sheet.
+// The sheet's compact back icon button, top left; the previous level's name is kept in its tooltip/semantics.
 class BackSel extends StatelessWidget {
   const BackSel({super.key});
   @override
@@ -488,14 +493,14 @@ class BackSel extends StatelessWidget {
         valueListenable: mapSel,
         builder: (context, sel, _) => sel == null
             ? const SizedBox.shrink()
-            : ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 150, minHeight: 48),
-                child: TextButton.icon(
-                  style: TextButton.styleFrom(padding: const EdgeInsets.fromLTRB(4, 0, 10, 0), foregroundColor: context.tones.ink),
-                  onPressed: mapBack,
-                  icon: const Icon(Icons.chevron_left, size: 22),
-                  label: Text(backLabel(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                ),
+            : IconButton(
+                tooltip: backLabel(),
+                constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                color: context.tones.ink,
+                onPressed: mapBack,
+                icon: const Icon(Icons.chevron_left, size: 26),
               ),
       );
 }

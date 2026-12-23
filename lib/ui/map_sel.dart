@@ -93,6 +93,26 @@ class MuniStopSel extends MapSel {
 
 final mapSel = ValueNotifier<MapSel?>(null)..addListener(_track);
 
+/// Monotonic trigger incremented by explicit "Show full route" buttons so the map fits the active selection.
+final mapFrameTrigger = ValueNotifier<int>(0);
+void requestFitSelection() => mapFrameTrigger.value++;
+
+// Opt-in framing: only explicit entry points (search, favourites, menu, planner, deep links) move the camera.
+bool _frameNext = false;
+
+/// Opens [s] on the map and opts in to camera framing for explicit entry points.
+void frameMapSelection(MapSel s) {
+  _frameNext = true;
+  mapSel.value = s;
+}
+
+/// Reads and clears the pending opt-in camera frame flag.
+bool takeFrameRequest() {
+  final v = _frameNext;
+  _frameNext = false;
+  return v;
+}
+
 /// The planner's timed trip drawn on the map (walks dotted, rides in the line colour). Set when its route
 /// screen opens; cleared when that screen is left by back, or when the map's sheet is closed.
 final tripDraw = ValueNotifier<TripDraw?>(null);
@@ -125,21 +145,37 @@ void _track() {
   final was = _last;
   _last = v;
   if (v == null) {
+    _frameNext = false;
     _history.clear();
     _return = null;
     if (!_goingBack) searchReturn = null;
     // Closed: the trip goes; back to its pages keeps it, and so does a trip being followed.
     if (!_goingBack && activeTrip.value == null) tripDraw.value = null;
   } else if (!_goingBack && was != null && !identical(was, v) && !_same(was, v)) {
-    _history.add(was);
-    if (_history.length > 30) _history.removeAt(0);
+    final seen = _history.indexWhere((h) => _same(h, v));
+    if (seen >= 0) {
+      // Returning to an earlier stop/station (e.g. «Απέναντι στάση» A → B → A) unwinds instead of ping-ponging.
+      _history.removeRange(seen, _history.length);
+    } else {
+      _history.add(was);
+      if (_history.length > 30) _history.removeAt(0);
+    }
   }
 }
+
+bool _sameStop(StopRef a, StopRef b) =>
+    (a.stopId != null && b.stopId != null && a.stopId == b.stopId) ||
+    (a.name == b.name && (a.lat - b.lat).abs() < 1e-5 && (a.lon - b.lon).abs() < 1e-5);
+
+bool _sameStation(StationSel a, StationSel b) =>
+    a.name == b.name && (a.at.$1 - b.at.$1).abs() < 1e-5 && (a.at.$2 - b.at.$2).abs() < 1e-5;
 
 bool _same(MapSel a, MapSel b) => switch ((a, b)) {
       (LineSel(line: final x), LineSel(line: final y)) => x == y,
       (BusSel(line: final l1, vehicleId: final v1), BusSel(line: final l2, vehicleId: final v2)) => l1 == l2 && v1 == v2,
       (MuniSel(card: final x), MuniSel(card: final y)) => x.id == y.id,
+      (StopSel(stop: final x), StopSel(stop: final y)) => _sameStop(x, y),
+      (StationSel() && final x, StationSel() && final y) => _sameStation(x, y),
       _ => false,
     };
 
@@ -164,13 +200,37 @@ String backLabel() {
 bool atHome() => mapSel.value == null && !homeOpen.value && activeTrip.value == null;
 
 /// The phone's back button, one step at a time: the open menu (it covers the rest), then the search, then the
-/// stop fix, then a followed trip (trip focus mode), then the sheet (see [mapBack]).
+/// stop fix, then a followed trip (trip focus mode, with Undo), then the sheet (see [mapBack]).
 void phoneBack(ScaffoldState? menu) {
   if (menu != null && menu.isDrawerOpen) return menu.closeDrawer();
   if (closeSearchIfOpen()) return; // back to the map as it was
   if (stopFix.value != null) return stopFix.value = null;
-  if (activeTrip.value != null) return stopTripFocus(); // a followed trip: back leaves trip focus mode, not the app
+  if (activeTrip.value != null) {
+    final stopped = stopTripFocus();
+    if (stopped != null && menu != null && menu.mounted) {
+      showTripStoppedUndo(menu.context, stopped);
+    }
+    return;
+  }
   mapBack();
+}
+
+/// Shows a brief Undo SnackBar after hardware Back stops a followed trip.
+void showTripStoppedUndo(BuildContext context, ActiveTrip trip) {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  if (messenger == null) return;
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(
+      duration: const Duration(seconds: 5),
+      content: Text(l10n.tripStopped),
+      action: SnackBarAction(
+        label: l10n.tripRerouteUndo,
+        onPressed: () {
+          if (activeTrip.value == null) startTripFocus(trip, city: trip.city);
+        },
+      ),
+    ));
 }
 
 void mapBack() {
@@ -297,12 +357,13 @@ void startTripFocus(ActiveTrip trip, {String? city}) {
   syncActiveTripToWatch(trip, city: city);
 }
 
-/// «Σταμάτα»: the trip leaves the map.
-void stopTripFocus() {
+/// «Σταμάτα»: the trip leaves the map. Returns the stopped trip so Back can offer Undo.
+ActiveTrip? stopTripFocus() {
   final prev = activeTrip.value;
   activeTrip.value = null;
   tripDraw.value = null;
   unawaited(clearWatchTrip(city: prev?.city ?? ''));
+  return prev;
 }
 
 /// A trip for the planner to plan: its ends (label and points). A null start keeps the planner's; a null
@@ -318,7 +379,7 @@ void showPlanner({PlanEnd? from, PlanEnd? to, bool keepTrip = false}) {
 }
 
 /// Opens s on the map's sheet. From a page: back from s reopens the pages it closed.
-void showOnMap(MapSel s) {
+void showOnMap(MapSel s, {bool frame = true}) {
   if (activeTrip.value != null) {
     final prev = activeTrip.value;
     activeTrip.value = null; // a tapped notification or jump to a stop/bus leaves focus mode
@@ -327,6 +388,7 @@ void showOnMap(MapSel s) {
   final pages = pageLog.pages;
   _toMap(keepTrip: true); // a trip on the map stays: back reopens its route screen
   followBus.value = false;
+  if (frame) _frameNext = true;
   mapSel.value = s;
   if (pages.isNotEmpty) {
     _history.clear(); // what was open on the map before the pages is not on the way back to them

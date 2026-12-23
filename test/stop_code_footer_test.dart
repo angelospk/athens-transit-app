@@ -8,7 +8,6 @@ import 'package:athens_transit/ui/stop_screen.dart';
 import 'package:athens_transit/ui/theme.dart';
 import 'package:athens_transit/ui/widgets.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -78,27 +77,17 @@ Future<void> _pump(WidgetTester t, String? code, {double scale = 1}) async {
 void main() {
   for (final scale in [1.0, 2.5]) {
     testWidgets(
-      'sign code ends at the lower right on a narrow panel (scale $scale)',
+      'sign code sits in the compact footer Wrap without overflow on a narrow panel (scale $scale)',
       (t) async {
         await _pump(t, '040054', scale: scale);
         const label = 'Κωδ. 040054';
         expect(find.text(label), findsOneWidget);
         final code = find.byType(StopCode);
-        expect(
-          t.getTopLeft(code).dy,
-          greaterThanOrEqualTo(t.getBottomLeft(find.byType(LiveNote)).dy),
-        );
-        final text = find.descendant(of: code, matching: find.byType(RichText));
-        final paragraph = t.renderObject<RenderParagraph>(text);
-        final digit = paragraph.getBoxesForSelection(
-          TextSelection(
-            baseOffset: label.length - 1,
-            extentOffset: label.length,
-          ),
-        );
-        expect(digit, hasLength(1));
-        final right = t.getTopLeft(text).dx + digit.single.right;
-        expect(right, closeTo(t.getTopRight(find.byType(ListView)).dx - 16, 1));
+        final liveNote = find.byType(LiveNote);
+        final wrap = find.ancestor(of: code, matching: find.byType(Wrap)).first;
+        expect(find.descendant(of: wrap, matching: liveNote), findsOneWidget);
+        expect(t.getTopLeft(code).dy, greaterThanOrEqualTo(t.getTopLeft(liveNote).dy));
+        expect(t.getBottomRight(code).dx, lessThanOrEqualTo(t.getBottomRight(find.byType(ListView)).dx));
       },
     );
   }

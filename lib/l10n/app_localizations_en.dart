@@ -2662,6 +2662,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lineAddMine => 'Add to my lines';
 
   @override
+  String get lineFitRoute => 'Show full route';
+
+  @override
   String get lineMaxMine => 'Up to 5 lines. Remove one of your lines first.';
 
   @override
@@ -3647,6 +3650,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tripStopBtn => 'Stop';
+
+  @override
+  String get tripStopped => 'Trip stopped';
 
   @override
   String get tripWalkMaps => 'Directions in Google Maps';
