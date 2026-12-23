@@ -119,16 +119,22 @@ void main() {
     const home = (37.968, 23.744);
     const work = (38.0, 23.8);
     const away = (37.9, 23.6);
-    test('a weekday morning at home with a «Δουλειά»: to work', () {
+    test('a weekday daytime (06:00-16:00) at home with «Δουλειά»: to work', () {
       expect(pickSmart(utc: athens(2, 8), me: home, home: home, work: work, hasFav: true), Smart.toWork);
+      expect(pickSmart(utc: athens(2, 10), me: home, home: home, work: work, hasFav: true), Smart.toWork);
+      expect(pickSmart(utc: athens(2, 15), me: home, home: home, work: work, hasFav: true), Smart.toWork);
     });
     test('the same morning without «Δουλειά»: the next favourite line', () {
       expect(pickSmart(utc: athens(2, 8), me: home, home: home, work: null, hasFav: true), Smart.nextFav);
     });
-    test('at home after 10:00, or on Saturday: not to work', () {
-      expect(pickSmart(utc: athens(2, 10), me: home, home: home, work: work, hasFav: true), Smart.nextFav);
+    test('at home at/after 16:00, before 06:00, or on Saturday: not to work', () {
+      expect(pickSmart(utc: athens(2, 16), me: home, home: home, work: work, hasFav: true), Smart.nextFav);
       expect(pickSmart(utc: athens(7, 8), me: home, home: home, work: work, hasFav: false), Smart.none);
       expect(pickSmart(utc: athens(2, 5), me: home, home: home, work: work, hasFav: false), Smart.none);
+    });
+    test('near work with home set: goHome (eveningHome from 19:00)', () {
+      expect(pickSmart(utc: athens(2, 14), me: work, home: home, work: work, hasFav: true), Smart.goHome);
+      expect(pickSmart(utc: athens(2, 20), me: work, home: home, work: work, hasFav: true), Smart.eveningHome);
     });
     test('away from home: home', () {
       expect(pickSmart(utc: athens(2, 8), me: away, home: home, work: work, hasFav: true), Smart.goHome);

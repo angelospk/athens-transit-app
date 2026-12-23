@@ -36,7 +36,7 @@ import 'map_sel.dart';
 import 'plan_rows.dart';
 import 'ride.dart';
 import 'route_screen.dart';
-import 'search.dart' show PlaceTitle;
+import 'search.dart' show PlaceTitle, matchSavedPlaces, savedPlaceTitle, savedPlacesInCity;
 import 'stop_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -946,7 +946,7 @@ class _DirectCardState extends State<_DirectCard> {
 /// the user backs out.
 Future<SavedPlace?> askHome(BuildContext context) => askPlace(context, homeName);
 
-Future<SavedPlace?> askPlace(BuildContext context, String name) async {
+Future<SavedPlace?> askPlace(BuildContext context, String name, {String? emoji}) async {
   final d = Deps.of(context);
   TripIndex? ix;
   try {
@@ -967,7 +967,7 @@ Future<SavedPlace?> askPlace(BuildContext context, String name) async {
   // A point near home is named after the nearest stop, so «Σπίτι · κοντά σε Υμηττό» still reads later.
   final near = approx && ix != null ? nearbyStops(ix, (lat, lon), radiusM: 600, max: 1).firstOrNull : null;
   final label = !approx ? got.label : near == null ? l10n.plannerNearMyLocation : l10n.plannerNearStop(titleCase(near.name));
-  final h = SavedPlace(name: name, label: label, lat: lat, lon: lon, approx: approx);
+  final h = SavedPlace(name: name, label: label, lat: lat, lon: lon, approx: approx, emoji: emoji ?? d.store.placeNamed(name)?.emoji);
   d.store.putPlace(h);
   return h;
 }
@@ -1142,7 +1142,14 @@ class _PlacePickerState extends State<_PlacePicker> {
   @override
   Widget build(BuildContext context) {
     final t = context.tones;
+    final l = context.l10n;
+    final store = Deps.of(context).store;
     final net = _api!;
+    final q = _c.text.trim();
+    final saved = [
+      for (final p in (q.isEmpty ? savedPlacesInCity(store) : matchSavedPlaces(store, q, l)))
+        if (!widget.home || p.name != widget.name) p,
+    ];
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SizedBox(
@@ -1195,6 +1202,23 @@ class _PlacePickerState extends State<_PlacePicker> {
                       Navigator.pop(context, widget.home ? (label: _nearMe, pts: [approxPoint(p)]) : (label: context.l10n.plannerMyLocation, pts: [p]));
                     },
                   ),
+                  for (final p in saved)
+                    ListTile(
+                      key: ValueKey('plannerSaved-${p.name}'),
+                      leading: SizedBox(
+                        width: 32,
+                        height: 32,
+                        child: Center(child: Text(p.displayEmoji, style: const TextStyle(fontSize: 20))),
+                      ),
+                      title: q.isEmpty
+                          ? Text(savedPlaceTitle(p, l))
+                          : PlaceTitle(savedPlaceTitle(p, l), query: _c.text),
+                      subtitle: p.label.isEmpty ? null : Text(p.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      onTap: () => Navigator.pop(context, (
+                        label: savedPlaceTitle(p, l),
+                        pts: [(p.lat, p.lon)],
+                      )),
+                    ),
                   if (_nearestMetro case final station?)
                     ListTile(
                       key: const ValueKey('nearestMetro'),
@@ -1256,7 +1280,7 @@ class _PlacePickerState extends State<_PlacePicker> {
                       padding: const EdgeInsets.all(16),
                       child: Text(context.l10n.searchLocalOffline, style: TextStyle(color: t.muted)),
                     ),
-                  if (_c.text.trim().length >= 2 && _hits.isEmpty && _osm.isEmpty)
+                  if (_c.text.trim().length >= 2 && saved.isEmpty && _hits.isEmpty && _osm.isEmpty)
                     Padding(
                       padding: const EdgeInsets.all(16),
                       child: Text(_searching ? context.l10n.commonSearching : '${Deps.of(context).api.city.localName} · ${context.l10n.plannerPlaceNotFound}',

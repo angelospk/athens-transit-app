@@ -4,8 +4,8 @@
 // «Δρομολόγια»: today's timetable by direction, the runs already gone marked as seen or missed.
 // A line with two directions (by terminus, core/directions.dart, as the web): «→ X | → Y» side by side, one
 // always picked; under it the rider's own stop (core/line_stop.dart) with this line's next buses.
-// The header and «Τώρα / Δρομολόγια» stay pinned while the rest scrolls; yesterday's quality pill
-// (core/quality.dart) sits first; the stops fold around the stop that matters (core/stop_window.dart).
+// The header and «Τώρα / Δρομολόγια» stay pinned while the rest scrolls; the stops fold around the
+// stop that matters (core/stop_window.dart); line quality and stats sit collapsed below the live list.
 
 import 'dart:async';
 
@@ -238,9 +238,10 @@ class _LinePanelState extends State<LinePanel> with WidgetsBindingObserver, Acti
       if (every.length > _drawMax) {
         final r = picked == null ? null : every.where((r) => setEquals(r.variants, picked)).firstOrNull;
         return [
-          QualityPill(line: widget.line, headsign: r == null ? null : s.variants[r.variants.first]!.headsign),
           ..._routeList(t, s, every, r, vs, all: null, ends: true, pick: pick),
           if (r != null) ..._rail(t, s, r.stops, r.variants, vs, lineLive) else ..._buses(t, s, vs),
+          const SizedBox(height: 12),
+          QualityPill(line: widget.line, headsign: r == null ? null : s.variants[r.variants.first]!.headsign),
         ];
       }
     }
@@ -289,7 +290,6 @@ class _LinePanelState extends State<LinePanel> with WidgetsBindingObserver, Acti
     }
     if (shown == null) {
       return [
-        QualityPill(line: widget.line),
         chips,
         for (final g in groups) ...[
           InkWell(
@@ -305,6 +305,8 @@ class _LinePanelState extends State<LinePanel> with WidgetsBindingObserver, Acti
           ),
           ..._buses(t, s, vs.where((v) => g.variants.contains(v.variant)).toList()),
         ],
+        const SizedBox(height: 12),
+        QualityPill(line: widget.line),
       ];
     }
     final routes = lineRoutes(s, shown.variants, terminus: shown.to);
@@ -316,7 +318,6 @@ class _LinePanelState extends State<LinePanel> with WidgetsBindingObserver, Acti
     final dir = route?.variants ?? shown.variants;
     String name(LineRoute r) => r.via == null ? titleCase(r.label) : context.l10n.lineVia(titleCase(r.label), titleCase(r.via!));
     return [
-      QualityPill(line: widget.line, headsign: route == null ? shown.headsign : s.variants[route.variants.first]!.headsign),
       chips,
       if (starts && routes.length <= _drawMax) ...[
         const SizedBox(height: 12),
@@ -340,6 +341,8 @@ class _LinePanelState extends State<LinePanel> with WidgetsBindingObserver, Acti
       ] else if (starts)
         ..._routeList(t, s, routes, route, vs, all: shown.variants, ends: false, pick: pick),
       ..._rail(t, s, order, dir, vs, lineLive),
+      const SizedBox(height: 12),
+      QualityPill(line: widget.line, headsign: route == null ? shown.headsign : s.variants[route.variants.first]!.headsign),
     ];
   }
 

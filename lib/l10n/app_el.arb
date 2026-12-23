@@ -2152,6 +2152,10 @@
   "welcomePlanTitle": "Από εδώ ως εκεί",
   "welcomePlanBody": "Η «Διαδρομή» στο μενού βρίσκει πώς πας κάπου, με τις αλλαγές και τους χρόνους από τα λεωφορεία που κινούνται τώρα.",
   "welcomeSkip": "Παράλειψη",
+  "welcomeNotNow": "Όχι τώρα",
+  "@welcomeNotNow": {
+    "description": "Secondary button on onboarding permission steps to skip granting the permission for now."
+  },
   "welcomeStart": "Ξεκίνα",
   "@welcomeStart": {
     "description": "The last welcome button: opens the map."
@@ -3268,6 +3272,10 @@
   "@lineStats": {
     "description": "Button on the line card: the line's statistics."
   },
+  "qualitySectionTitle": "Ποιότητα γραμμής",
+  "@qualitySectionTitle": {
+    "description": "Collapsed disclosure header on line/vehicle panels grouping yesterday's quality summary, 7-day chart, and statistics."
+  },
   "qualityYesterday": "Χθες",
   "@qualityYesterday": {
     "description": "Quality pill: the day of the stats."
@@ -4304,6 +4312,10 @@
   },
   "placeReplaceAction": "Αντικατάσταση",
   "placeSaveFailed": "Η αποθήκευση απέτυχε",
+  "placeEmojiTitle": "Εικονίδιο μέρους",
+  "@placeEmojiTitle": {
+    "description": "Title of the emoji picker sheet/section for a saved place."
+  },
   "nearestMetroSuggestion": "Πλησιέστερο μετρό · {metres} μ.",
   "@nearestMetroSuggestion": {
     "placeholders": {

@@ -643,6 +643,7 @@
   "welcomePlanTitle": "From here to there",
   "welcomePlanBody": "“Directions” in the menu finds how to get somewhere, with changes and times from the buses running right now.",
   "welcomeSkip": "Skip",
+  "welcomeNotNow": "Not now",
   "welcomeStart": "Get started",
   "welcomePermissionsTitle": "Two permissions",
   "welcomePermissionsBody": "Both are optional. You can change them any time in your phone’s settings.",
@@ -933,6 +934,7 @@
   "lineStopsFolded": "{n} stops",
   "lineBusesOn": "{n, plural, =1{1 bus} other{{n} buses}}",
   "lineStats": "Statistics",
+  "qualitySectionTitle": "Line quality",
   "qualityYesterday": "Yesterday",
   "qualityDayBefore": "Day before",
   "qualityWait": "wait",
@@ -1148,6 +1150,7 @@
   },
   "placeReplaceAction": "Replace",
   "placeSaveFailed": "Could not save place",
+  "placeEmojiTitle": "Place icon",
   "nearestMetroSuggestion": "Nearest metro · {metres} m",
   "@nearestMetroSuggestion": {
     "placeholders": {

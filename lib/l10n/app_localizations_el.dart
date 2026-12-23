@@ -2308,6 +2308,9 @@ class AppLocalizationsEl extends AppLocalizations {
   String get welcomeSkip => 'Παράλειψη';
 
   @override
+  String get welcomeNotNow => 'Όχι τώρα';
+
+  @override
   String get welcomeStart => 'Ξεκίνα';
 
   @override
@@ -3168,6 +3171,9 @@ class AppLocalizationsEl extends AppLocalizations {
   String get lineStats => 'Στατιστικά';
 
   @override
+  String get qualitySectionTitle => 'Ποιότητα γραμμής';
+
+  @override
   String get qualityYesterday => 'Χθες';
 
   @override
@@ -3847,6 +3853,9 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get placeSaveFailed => 'Η αποθήκευση απέτυχε';
+
+  @override
+  String get placeEmojiTitle => 'Εικονίδιο μέρους';
 
   @override
   String nearestMetroSuggestion(int metres) {

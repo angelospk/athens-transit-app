@@ -313,18 +313,19 @@ class _VehiclePanelState extends State<VehiclePanel> with WidgetsBindingObserver
       ] else
         Text(tx.vehicleUnknownTrip, style: TextStyle(color: t.muted)),
       const SizedBox(height: 8),
-      // The line's day (the line card's pill; a tap opens its week).
-      QualityPill(line: widget.line, headsign: variant?.headsign),
+      // The line's quality disclosure (collapsed by default; stats tucked inside).
+      QualityPill(
+        line: widget.line,
+        headsign: variant?.headsign,
+        onStats: () => showLineSpeed(context, line: widget.line, vehicle: v),
+        statsLabel: tx.vehicleLineSpeeds,
+      ),
       Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 12, children: [
         if (run != null) Text(v.tripGuess ? tx.vehicleTripGuess(run) : tx.vehicleTrip(run), style: muted),
         // A citybus.gr id identifies a trip slot, not a vehicle.
         if (d.store.city.code == null) Text(tx.vehicleId(v.id), style: muted),
         if (delay != null && ph != null && ph.level.live)
           Text(delayWords(delay), style: TextStyle(fontSize: 14, color: delay >= 60 ? t.late : t.onTime)),
-        TextButton(
-          onPressed: () => showLineSpeed(context, line: widget.line, vehicle: v),
-          child: Text(tx.vehicleLineSpeeds),
-        ),
       ]),
       const SizedBox(height: 12),
       // The buttons last, by the thumb. Waiting: «Είμαι μέσα» (where you get off) beside «Πότε να φύγω» (stop

@@ -1,7 +1,7 @@
-// The line card's quality pill (staseis-rt docs/QUALITY.md; web QualityPill.svelte): «Χθες · αναμονή ~4′» on a
-// 3-bar meter, green / yellow / red against the usual; nothing when the day file has nothing for it. A tap opens
-// the day's detail and the last 7 days under it (the 7 day files are fetched only then). Beside it, the line's
-// statistics (speeds day by day, its place among all lines) one tap away.
+// The line card's quality disclosure (staseis-rt docs/QUALITY.md; web QualityPill.svelte): collapsed by default
+// under «Ποιότητα γραμμής» so historical stats do not clutter live stops/buses. Opening it reveals the
+// day's summary («Χθες / Προχθές · αναμονή ~4′» on a 3-bar meter), the 7-day chart (fetched only then),
+// and the line's «Στατιστικά» button. Hidden when neither quality data nor statistics are available.
 
 import 'dart:math';
 
@@ -16,9 +16,11 @@ import 'widgets.dart';
 const _levels = {3: Color(0xFF1A7F37), 2: Color(0xFFA87C00), 1: Color(0xFFC92A2A)};
 
 class QualityPill extends StatefulWidget {
-  const QualityPill({super.key, required this.line, this.headsign});
+  const QualityPill({super.key, required this.line, this.headsign, this.onStats, this.statsLabel});
   final String line;
   final String? headsign; // the shown direction's; null: all directions (the on-time share only)
+  final VoidCallback? onStats; // overrides default showLineSpeed(line: line) (e.g. to include vehicle)
+  final String? statsLabel; // optional custom label for the stats button inside the expanded section
 
   @override
   State<QualityPill> createState() => _QualityPillState();
@@ -27,7 +29,7 @@ class QualityPill extends StatefulWidget {
 class _QualityPillState extends State<QualityPill> {
   ({Map<String, dynamic> day, bool yesterday})? _day;
   List<Map<String, dynamic>> _dirs = const [];
-  bool _asked = false, _open = false;
+  bool _asked = false, _open = false, _weekAsked = false;
   List<(String, Map<String, dynamic>?)>? _week;
   int _gen = 0; // each open of the detail; a late answer of an older one is dropped
   Object? _barsKey;
@@ -46,6 +48,7 @@ class _QualityPillState extends State<QualityPill> {
       _day = null;
       _dirs = const [];
       _open = false;
+      _weekAsked = false;
       _week = null;
       _load();
     }
@@ -58,6 +61,7 @@ class _QualityPillState extends State<QualityPill> {
       final d = await api.qualityDay();
       if (!mounted || line != widget.line) return;
       setState(() => _day = d);
+      _maybeLoadWeek();
       // A frequent line's wait is per direction of the stats, which only the timetable names.
       final hw = d?.day['headways'];
       final has = hw is Map && hw['by_line'] is List && (hw['by_line'] as List).any((h) => h is Map && h['line'] == line);
@@ -65,8 +69,9 @@ class _QualityPillState extends State<QualityPill> {
       final j = await api.cachedSchedule(line);
       if (!mounted || line != widget.line) return;
       setState(() => _dirs = [for (final x in j?['directions'] as List? ?? const []) if (x is Map<String, dynamic>) x]);
+      _maybeLoadWeek();
     } catch (_) {
-      // No pill for now. A failed first load (offline, a server error; a missing day file is null,
+      // No disclosure for now. A failed first load (offline, a server error; a missing day file is null,
       // not an error) is tried again in 30 s and at the next change of the card's dependencies.
       if (!mounted || line != widget.line) return;
       _asked = false;
@@ -76,14 +81,39 @@ class _QualityPillState extends State<QualityPill> {
     }
   }
 
+  void _maybeLoadWeek() {
+    if (!_open || _weekAsked) return;
+    final d = _day;
+    if (d == null) return;
+    final end = d.day['date'] as String?;
+    if (end == null) return;
+    final h = widget.headsign;
+    final dir = h == null || _dirs.isEmpty ? null : matchDirection(_dirs, h);
+    if (lineQuality(d.day, widget.line, dir) != null) _loadWeek(end);
+  }
+
   // Every open asks the 7 day files again: the api keeps the found ones and retries a failed one (an empty slot now).
-  Future<void> _toggle(String end) async {
-    final gen = ++_gen;
+  Future<void> _toggle(String? end) async {
+    final opening = !_open;
     setState(() {
-      _open = !_open;
+      _open = opening;
+      _weekAsked = false;
       _week = null;
     });
-    if (!_open) return;
+    if (!opening) {
+      _gen++;
+      return;
+    }
+    if (end != null) {
+      await _loadWeek(end);
+    } else {
+      _maybeLoadWeek();
+    }
+  }
+
+  Future<void> _loadWeek(String end) async {
+    _weekAsked = true;
+    final gen = ++_gen;
     final api = Deps.of(context).api, line = widget.line;
     final week = await Future.wait([
       for (final d in lastDates(end, 7))
@@ -101,25 +131,72 @@ class _QualityPillState extends State<QualityPill> {
     final stats = api.city.stats;
     if (q == null && !stats) return const SizedBox.shrink();
     final l = context.l10n;
+    final date = d?.day['date'] as String?;
+    final word = d == null ? '' : (d.yesterday ? l.qualityYesterday : l.qualityDayBefore);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          if (q != null && d != null) Flexible(child: _pill(context, t, l, q, d.day['date'] as String, d.yesterday ? l.qualityYesterday : l.qualityDayBefore)),
-          const Spacer(),
-          if (stats)
-            TextButton.icon(
-              onPressed: () => showLineSpeed(context, line: widget.line),
-              icon: const Icon(Icons.insights, size: 18),
-              label: Text(l.lineStats),
+      padding: const EdgeInsets.only(top: 4, bottom: 8),
+      child: Material(
+        color: t.surface,
+        borderRadius: BorderRadius.circular(Ds.rMd),
+        clipBehavior: Clip.antiAlias,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Semantics(
+            button: true,
+            expanded: _open,
+            child: InkWell(
+              key: const ValueKey('qualityDisclosure'),
+              onTap: () => _toggle(q != null ? date : null),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                child: Row(children: [
+                  Icon(Icons.insights, size: 18, color: t.muted),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      l.qualitySectionTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: t.ink),
+                    ),
+                  ),
+                  AnimatedRotation(
+                    turns: _open ? .25 : 0,
+                    duration: const Duration(milliseconds: 200),
+                    child: Icon(Icons.chevron_right, size: 20, color: t.muted),
+                  ),
+                ]),
+              ),
             ),
+          ),
+          if (_open) ...[
+            Divider(height: 1, color: t.rule),
+            if (q != null && d != null) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+                child: _summary(t, l, q, word),
+              ),
+              _detail(context, t, l, q, dir, word),
+            ],
+            if (stats)
+              Padding(
+                padding: EdgeInsets.fromLTRB(4, q != null ? 0 : 4, 4, 4),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    key: const ValueKey('qualityStatsButton'),
+                    onPressed: widget.onStats ?? () => showLineSpeed(context, line: widget.line),
+                    icon: const Icon(Icons.insights, size: 18),
+                    label: Text(widget.statsLabel ?? l.lineStats),
+                  ),
+                ),
+              ),
+          ],
         ]),
-        if (q != null && d != null && _open) _detail(context, t, l, q, dir, d.yesterday ? l.qualityYesterday : l.qualityDayBefore),
-      ]),
+      ),
     );
   }
 
-  Widget _pill(BuildContext context, Tones t, AppLocalizations l, LineQuality q, String date, String word) {
+  Widget _summary(Tones t, AppLocalizations l, LineQuality q, String word) {
     final plain = TextSpan(style: TextStyle(fontSize: 13, color: t.muted), children: [
       TextSpan(text: '$word · '),
       if (q.kind == QualityKind.wait) ...[
@@ -130,44 +207,23 @@ class _QualityPillState extends State<QualityPill> {
         TextSpan(text: l.qualityOnTime(q.value)),
     ]);
     final level = q.level == 3 ? l.qualityLevelNormal : q.level == 2 ? l.qualityLevelWorse : l.qualityLevelMuchWorse;
-    return Semantics(
-      button: true,
-      expanded: _open,
-      child: Material(
-        color: t.surface,
-        borderRadius: BorderRadius.circular(Ds.rPill),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(Ds.rPill),
-          onTap: () => _toggle(date),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 6, 8, 6),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              // The meter: lit bars in the level's colour, the rest muted.
-              for (var b = 1; b <= 3; b++)
-                Container(
-                  width: 4,
-                  height: 6.0 + b * 3,
-                  margin: const EdgeInsets.only(right: 2),
-                  decoration: BoxDecoration(
-                    color: b <= q.level ? _levels[q.level] : t.muted.withValues(alpha: .3),
-                    borderRadius: BorderRadius.circular(1),
-                  ),
-                ),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text.rich(plain, maxLines: 1, overflow: TextOverflow.ellipsis, semanticsLabel: '${plain.toPlainText()}, $level'),
-              ),
-              const SizedBox(width: 4),
-              AnimatedRotation(
-                turns: _open ? .25 : 0,
-                duration: const Duration(milliseconds: 200),
-                child: Icon(Icons.chevron_right, size: 18, color: t.muted),
-              ),
-            ]),
+    return Row(children: [
+      // The meter: lit bars in the level's colour, the rest muted.
+      for (var b = 1; b <= 3; b++)
+        Container(
+          width: 4,
+          height: 6.0 + b * 3,
+          margin: const EdgeInsets.only(right: 2),
+          decoration: BoxDecoration(
+            color: b <= q.level ? _levels[q.level] : t.muted.withValues(alpha: .3),
+            borderRadius: BorderRadius.circular(1),
           ),
         ),
+      const SizedBox(width: 6),
+      Expanded(
+        child: Text.rich(plain, maxLines: 2, overflow: TextOverflow.ellipsis, semanticsLabel: '${plain.toPlainText()}, $level'),
       ),
-    );
+    ]);
   }
 
   Widget _detail(BuildContext context, Tones t, AppLocalizations l, LineQuality q, int? dir, String word) {
@@ -189,10 +245,8 @@ class _QualityPillState extends State<QualityPill> {
           Text(text, style: small),
         ]);
 
-    return Container(
-      margin: const EdgeInsets.only(top: 6),
+    return Padding(
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
-      decoration: BoxDecoration(color: t.surface, borderRadius: BorderRadius.circular(10)),
       child: Semantics(
         container: true,
         label: l.qualityDetailLabel,

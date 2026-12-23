@@ -37,17 +37,19 @@ const favouriteWalkRadiusM = 1500.0;
 
 const homeNearM = 500.0; // closer than this the user is home
 
-/// The one smart card: a weekday morning (06:00-10:00) at home with a «Δουλειά» place, to work; away
-/// from home, home; otherwise the next bus of a favourite stop. Without «Σπίτι» and favourites the card
-/// asks where home is.
+/// The one smart card: a weekday daytime (06:00-16:00) near home (< 500 m) with «Δουλειά» saved suggests
+/// work; away from home (including near work) suggests home (or eveningHome between 19:00 and 03:00);
+/// otherwise the next bus of a favourite stop. Without «Σπίτι» and favourites the card asks where home is.
 Smart pickSmart({required DateTime utc, required Pt? me, required Pt? home, required Pt? work, required bool hasFav}) {
   final rest = hasFav ? Smart.nextFav : Smart.none;
   if (me == null) return rest;
   if (home == null) return hasFav ? Smart.nextFav : Smart.askHome;
   final w = athensWall(utc);
   if (distM(me, home) >= homeNearM) {
-    return w.hour >= 19 || w.hour < 3 ? Smart.eveningHome : Smart.goHome;
+    if (w.hour >= 19 || w.hour < 3) return Smart.eveningHome;
+    if (work != null && distM(me, work) < homeNearM) return Smart.goHome;
+    return Smart.goHome;
   }
-  if (work != null && w.weekday <= DateTime.friday && w.hour >= 6 && w.hour < 10) return Smart.toWork;
+  if (work != null && w.weekday <= DateTime.friday && w.hour >= 6 && w.hour < 16) return Smart.toWork;
   return rest;
 }

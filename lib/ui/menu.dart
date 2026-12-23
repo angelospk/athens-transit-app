@@ -325,9 +325,34 @@ class PlacesScreen extends StatelessWidget {
   const PlacesScreen({super.key});
 
   Future<void> _addOther(BuildContext context) async {
-    final name = await showDialog<String>(context: context, builder: (_) => const _NewPlace());
-    if (name == null || name.isEmpty || !context.mounted) return;
-    await askPlace(context, name);
+    final added = await showDialog<({String name, String? emoji})>(context: context, builder: (_) => const _NewPlace());
+    if (added == null || added.name.isEmpty || !context.mounted) return;
+    await askPlace(context, added.name, emoji: added.emoji);
+  }
+
+  Future<void> _pickEmoji(BuildContext context, AppStore store, SavedPlace p) async {
+    final l = context.l10n;
+    final chosen = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(l.placeEmojiTitle, style: Ds.title),
+            const SizedBox(height: 12),
+            PlaceEmojiPicker(
+              selected: p.displayEmoji,
+              onSelect: (e) => Navigator.pop(context, e),
+            ),
+          ]),
+        ),
+      ),
+    );
+    if (chosen != null && chosen != p.emoji) {
+      await store.putPlace(p.withEmoji(chosen));
+    }
   }
 
   @override
@@ -342,13 +367,30 @@ class PlacesScreen extends StatelessWidget {
         String shown(String name) => name == homeName ? l.commonHome : name == workName ? l.commonWork : name;
         SavedPlace? inCity(SavedPlace? p) => p != null && Deps.of(context).api.city.containsPlace((p.lat, p.lon)) ? p : null;
         Widget row(String name, IconData icon, SavedPlace? p) => ListTile(
-              leading: Icon(icon),
+              leading: p == null
+                  ? Icon(icon)
+                  : InkWell(
+                      key: ValueKey('placeEmoji-${p.name}'),
+                      borderRadius: BorderRadius.circular(Ds.rPill),
+                      onTap: () => _pickEmoji(context, store, p),
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: t.surface,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: t.rule),
+                        ),
+                        child: Text(p.displayEmoji, style: const TextStyle(fontSize: 20)),
+                      ),
+                    ),
               title: Text(shown(name), style: const TextStyle(fontWeight: FontWeight.w600)),
               subtitle: Text(p == null ? l.menuPlaceAdd : '${p.label}${p.approx ? ' · ${l.menuPlaceApprox}' : ''}'),
               trailing: p == null
                   ? const Icon(Icons.add)
                   : IconButton(tooltip: '${l.commonDelete}: ${shown(name)}', icon: const Icon(Icons.close), onPressed: () => store.removePlace(name)),
-              onTap: () => askPlace(context, name),
+              onTap: () => askPlace(context, name, emoji: p?.emoji),
             );
         return ListView(padding: const EdgeInsets.symmetric(vertical: 8), children: [
           row(homeName, Icons.home_outlined, inCity(store.home)),
@@ -367,6 +409,48 @@ class PlacesScreen extends StatelessWidget {
   }
 }
 
+/// Horizontal curated emoji selector for saved places.
+class PlaceEmojiPicker extends StatelessWidget {
+  const PlaceEmojiPicker({super.key, required this.selected, required this.onSelect});
+  final String? selected;
+  final ValueChanged<String> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<Tones>() ?? Tones.light;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(children: [
+        for (final emoji in placeEmojis)
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: Semantics(
+              button: true,
+              selected: selected == emoji,
+              label: emoji,
+              child: Material(
+                color: selected == emoji ? t.accentSoft : t.surface,
+                shape: CircleBorder(
+                  side: BorderSide(color: selected == emoji ? t.accent : t.rule, width: selected == emoji ? 2 : 1),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  key: ValueKey('emoji-$emoji'),
+                  onTap: () => onSelect(emoji),
+                  child: SizedBox(
+                    width: 42,
+                    height: 42,
+                    child: Center(child: Text(emoji, style: const TextStyle(fontSize: 20))),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ]),
+    );
+  }
+}
+
 /// Saves a map result directly in the existing local places collection.
 Future<void> savePlaceAt(
   BuildContext context, {
@@ -375,45 +459,61 @@ Future<void> savePlaceAt(
   required double lon,
 }) async {
   final l = context.l10n;
+  String? chosenEmoji;
   final name = await showModalBottomSheet<String>(
     context: context,
     showDragHandle: true,
     useSafeArea: true,
-    builder: (context) => SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ListTile(
-            leading: const Icon(Icons.home_outlined),
-            title: Text(l.commonHome),
-            onTap: () => Navigator.pop(context, homeName),
-          ),
-          ListTile(
-            leading: const Icon(Icons.work_outline),
-            title: Text(l.commonWork),
-            onTap: () => Navigator.pop(context, workName),
-          ),
-          ListTile(
-            leading: const Icon(Icons.place_outlined),
-            title: Text(l.placeSaveOther),
-            onTap: () => Navigator.pop(context, ''),
-          ),
-          ListTile(
-            title: Text(l.commonCancel),
-            onTap: () => Navigator.pop(context),
-          ),
-        ],
+    builder: (context) => StatefulBuilder(
+      builder: (context, setSheetState) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: PlaceEmojiPicker(
+                selected: chosenEmoji,
+                onSelect: (e) => setSheetState(() => chosenEmoji = e),
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.home_outlined),
+              title: Text(l.commonHome),
+              onTap: () => Navigator.pop(context, homeName),
+            ),
+            ListTile(
+              leading: const Icon(Icons.work_outline),
+              title: Text(l.commonWork),
+              onTap: () => Navigator.pop(context, workName),
+            ),
+            ListTile(
+              leading: const Icon(Icons.place_outlined),
+              title: Text(l.placeSaveOther),
+              onTap: () => Navigator.pop(context, ''),
+            ),
+            ListTile(
+              title: Text(l.commonCancel),
+              onTap: () => Navigator.pop(context),
+            ),
+          ],
+        ),
       ),
     ),
   );
   if (name == null || !context.mounted) return;
-  final chosen = name.isNotEmpty
-      ? name
-      : await showDialog<String>(
-          context: context,
-          builder: (_) => const _NewPlace(save: true),
-        );
-  if (chosen == null || chosen.isEmpty || !context.mounted) return;
+  String chosen;
+  if (name.isNotEmpty) {
+    chosen = name;
+  } else {
+    final added = await showDialog<({String name, String? emoji})>(
+      context: context,
+      builder: (_) => _NewPlace(save: true, initialEmoji: chosenEmoji),
+    );
+    if (added == null || added.name.isEmpty || !context.mounted) return;
+    chosen = added.name;
+    chosenEmoji = added.emoji ?? chosenEmoji;
+  }
   final store = Deps.of(context).store;
   final old = store.placeNamed(chosen);
   final shown = chosen == homeName
@@ -443,7 +543,7 @@ Future<void> savePlaceAt(
   var saved = false;
   try {
     saved = await store.putPlace(
-      SavedPlace(name: chosen, label: label, lat: lat, lon: lon, approx: false),
+      SavedPlace(name: chosen, label: label, lat: lat, lon: lon, approx: false, emoji: chosenEmoji ?? old?.emoji),
     );
   } catch (_) { /* Keep the selected address so the user can retry. */ }
   if (!context.mounted) return;
@@ -451,16 +551,18 @@ Future<void> savePlaceAt(
       ?.showSnackBar(SnackBar(content: Text(saved ? l.placeSavedAs(shown) : l.placeSaveFailed)));
 }
 
-// The new place's name. The field's controller lives as long as the dialog, its closing animation too.
+// The new place's name and emoji. The field's controller lives as long as the dialog, its closing animation too.
 class _NewPlace extends StatefulWidget {
-  const _NewPlace({this.save = false});
+  const _NewPlace({this.save = false, this.initialEmoji});
   final bool save;
+  final String? initialEmoji;
   @override
   State<_NewPlace> createState() => _NewPlaceState();
 }
 
 class _NewPlaceState extends State<_NewPlace> {
   final _c = TextEditingController();
+  late String? _emoji = widget.initialEmoji;
 
   @override
   void dispose() {
@@ -471,13 +573,31 @@ class _NewPlaceState extends State<_NewPlace> {
   @override
   Widget build(BuildContext context) => AlertDialog(
         title: Text(context.l10n.menuNewPlace),
-        content: TextField(controller: _c,
-      onChanged: (_) => setState(() {}), autofocus: true, decoration: InputDecoration(hintText: context.l10n.menuNewPlaceHint)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: _c,
+              onChanged: (_) => setState(() {}),
+              autofocus: true,
+              decoration: InputDecoration(hintText: context.l10n.menuNewPlaceHint),
+            ),
+            const SizedBox(height: 14),
+            PlaceEmojiPicker(
+              selected: _emoji ?? '📍',
+              onSelect: (e) => setState(() => _emoji = e),
+            ),
+          ],
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: Text(context.l10n.commonCancel)),
-          TextButton(onPressed: _c.text.trim().isEmpty
-            ? null: () => Navigator.pop(context, _c.text.trim()), child: Text(
-          widget.save ? context.l10n.commonSave :context.l10n.commonNext)),
+          TextButton(
+            onPressed: _c.text.trim().isEmpty
+                ? null
+                : () => Navigator.pop(context, (name: _c.text.trim(), emoji: _emoji)),
+            child: Text(widget.save ? context.l10n.commonSave : context.l10n.commonNext),
+          ),
         ],
       );
 }
