@@ -6,7 +6,7 @@
 
 import 'dart:math';
 
-import 'geo.dart' show Pt, distM;
+import 'geo.dart' show Pt, distM, pointAt, project, shapeLength;
 
 const tauS = 10.0; // a gap closes with this time constant...
 const catchMax = 6.0; // ...at most this much faster than the target (m/s): no burst after new data
@@ -21,6 +21,28 @@ const behindDeg = 110.0; // a fix this far off the travel bearing is behind
 const noiseM = 25.0; // shorter backward moves are GPS noise
 const offS = 1.2; // a sideways offset fades out over at least this...
 const offV = 5.0; // ...and at most this fast (m/s at the steepest point)
+
+/// Fuses a clean rider projection into a stale bus marker.
+Pt fuseOnboardBusPosition({
+  required Pt backendPosition,
+  required List<Pt> route,
+  required double riderAlongM,
+  double? backendAlongM,
+  int backendAgeS = 0,
+  double maxAdvanceM = 500,
+  double riderOffRouteM = 0,
+}) {
+  if (route.length < 2 || !riderAlongM.isFinite || riderOffRouteM > 120) {
+    return backendPosition;
+  }
+  final length = shapeLength(route);
+  if (!length.isFinite || length <= 0) return backendPosition;
+  final base = (backendAlongM ?? project(route, backendPosition, maxOffM: 120)?.s) ?? 0;
+  if (!base.isFinite || riderAlongM < base - 45) return backendPosition;
+  final cap = max(0, maxAdvanceM) + min(180, max(0, backendAgeS) * 8.0);
+  final target = min(length, min(riderAlongM, base + cap));
+  return target <= base + 8 ? backendPosition : pointAt(route, target);
+}
 
 // Driving with stops (docs/research/realistic-motion.md on the web): the bus cruises, brakes into
 // every stop, waits there and pulls away again. Its mean speed, stops included, is pace times the

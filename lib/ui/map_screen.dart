@@ -30,6 +30,8 @@ import '../core/map_geo.dart';
 import '../core/marker.dart';
 import '../core/models.dart';
 import '../core/motion.dart';
+import '../core/rider_progress.dart';
+import '../core/rules.dart' show RuleKind;
 import '../core/muni.dart';
 import '../core/near_home.dart';
 import '../core/nearby.dart';
@@ -275,6 +277,8 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   String? _offered;
   int _onBusT = 0; // when the GPS check last put the phone on a bus (s)
   Pt? _me;
+  ({Pt at, double accuracy, double speed, int t})? _deviceFix;
+  final _riderAlong = <String, double>{};
   Pt? _nearPin;
 
   void _pinNearby(Pt at) {
@@ -1208,6 +1212,30 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     return _motion.step(id, nowS);
   }
 
+  bool _onboard(Vehicle v, ActiveTrip? trip, AppStore store, int nowS) {
+    final key = '${v.line}|${v.id}';
+    if (onBus.value == key) return true;
+    if (trip?.bus == '${trip?.run.leg}|${v.id}' && trip?.activeBusLine == v.line) return true;
+    return store.rules.any((r) => r.kind == RuleKind.ride && r.vehicle == v.id &&
+        r.lineKey == (v.line ?? '') && r.activeAt(DateTime.fromMillisecondsSinceEpoch(nowS * 1000, isUtc: true)));
+  }
+
+  Pt? _fuseOnboard(Vehicle v, Pt backend, int nowS, ActiveTrip? trip, AppStore store) {
+    final fix = _deviceFix;
+    final line = v.line, variantId = v.variant;
+    if (fix == null || line == null || variantId == null || nowS - fix.t > 30 || !_onboard(v, trip, store, nowS)) return null;
+    final st = Deps.of(context).live.statics[line];
+    final variant = st?.variants[variantId];
+    if (st == null || variant == null) return null;
+    final progress = RiderProgress.estimate(staticLine: st, variantId: variantId, position: fix.at,
+        accuracyM: fix.accuracy, previousAlongM: _riderAlong['$line|${v.id}'], speedMps: fix.speed);
+    if (progress == null) return null;
+    _riderAlong['$line|${v.id}'] = progress.alongM;
+    final route = variant.shape.length >= 2 ? variant.shape : [for (final id in variant.stops) if (st.stops[id] case final s?) (s.lat, s.lon)];
+    return fuseOnboardBusPosition(backendPosition: backend, route: route, riderAlongM: progress.alongM,
+        backendAlongM: v.alongM?.toDouble(), backendAgeS: max(0, nowS - v.positionAt), riderOffRouteM: progress.offRouteM);
+  }
+
   // The static shape of a vehicle with along_m (contract rev 20), so it drives on along the whole
   // shape. Its line's file is asked for with a concurrency cap (4) and LRU-capped history (64);
   // stop offsets are read from cache only so the DP solver never stalls a 10 Hz animation frame.
@@ -1284,18 +1312,20 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       _busTrack.clear();
       return;
     }
-    final p = await quietPosition();
+    final sample = await quietPositionSample();
     if (!mounted || !shown()) {
       _myTrack.clear();
       _busTrack.clear();
       return;
     }
-    if (p == null) {
+    if (sample == null) {
       _myTrack.clear();
       _busTrack.clear();
       return;
     }
     final t = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final p = (sample.latitude, sample.longitude);
+    _deviceFix = (at: p, accuracy: sample.accuracy, speed: sample.speed, t: t);
     // A gap (the app was paused, a page over the map): the minute together starts again.
     if (_myTrack.isNotEmpty && t - _myTrack.last.t > 25) {
       _myTrack.clear();
@@ -1492,7 +1522,8 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       // colours are gone (docs/QUALITY.md, step 4): every vehicle is its line's colour, or blue.
       final lv = detail.contains(line) ? live.qualityOf(line)?.value.levelOf(v.id) : null;
       final c = lineColor(store, line);
-      final p = _glidePos(v, nowS, horizon: offline ? offlineHorizonS : horizonS);
+      var p = _glidePos(v, nowS, horizon: offline ? offlineHorizonS : horizonS);
+      p = _fuseOnboard(v, p, now, trip, store) ?? p;
       final mid = '${v.line}|${v.id}';
       shown.add(mid);
       final hd = _motion.heading(mid, nowS, fallback: () => headingOf(v, p));

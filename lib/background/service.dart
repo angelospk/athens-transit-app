@@ -34,6 +34,7 @@ import '../core/last_bus.dart';
 import '../core/eta.dart';
 import '../core/city.dart';
 import '../core/models.dart';
+import '../core/rider_progress.dart';
 import '../core/route_steps.dart' show StepKind, cancelledSteps;
 import '../core/rules.dart';
 import '../core/trip_bus.dart' show TripBusWatch, freshTripSample;
@@ -849,6 +850,7 @@ class RuleTask extends TaskHandler {
   final _tripOffline = <String>{};
   TripBusWatch? _tripWatch;
   (String, int)? _tripWait;
+  final _riderAlong = <String, double>{};
 
   @override
   Future<void> onStart(DateTime timestamp, TaskStarter starter) async {
@@ -991,6 +993,7 @@ class RuleTask extends TaskHandler {
       final looking = lookingRules(all, boarded);
       _boarding.removeWhere((id, _) => !looking.any((r) => r.id == id));
       final active = watchedRules(all, boarded);
+      await _holdLocation(ridesAlong(active) && await AlertService._canLocate());
       if (Platform.isIOS) await _ensureTrip(all, trip: trip != null);
       final byKey = {for (final r in all) r.lineKey: r};
       final lines = byKey.keys.take(maxLines).toSet();
@@ -1016,6 +1019,7 @@ class RuleTask extends TaskHandler {
         }));
       }
       final lives = {for (final l in lines) l: ?_lives[l]};
+      final deviceProgress = await _deviceProgress(active);
       await _look(p, looking, lives, nowS);
       // A rule that alerted once and follows its bus: past the stop, lost for 3′ or 20′ after the alert, it
       // stops as «Σταμάτα» does (the card goes with it).
@@ -1026,7 +1030,7 @@ class RuleTask extends TaskHandler {
         all.removeWhere((x) => x.id == id);
         active.removeWhere((x) => x.id == id);
       }
-      final found = _watcher.check(active, _statics, lives, nowS);
+      final found = _watcher.check(active, _statics, lives, nowS, deviceProgress: deviceProgress);
       final hits = firstHits(found, active);
       for (final h in found) {
         if (!hits.contains(h)) _watcher.unfire(h);
@@ -1070,7 +1074,7 @@ class RuleTask extends TaskHandler {
       }
       // iOS: the card is the trip's (a ride first); a stop alert's card would freeze after the lock.
       final cards = active.where((r) => r.live && (!Platform.isIOS || ridesAlong([r]))).toList();
-      await _updateLive(cards, lives, nowS, looking: looking, locks: _watcher.locks);
+      await _updateLive(cards, lives, nowS, looking: looking, locks: _watcher.locks, deviceProgress: deviceProgress);
     } finally {
       _busy = false;
       if (_again && !_ended) {
@@ -1120,6 +1124,7 @@ class RuleTask extends TaskHandler {
     nowS = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final me = fix != null && freshTripSample(fix, nowS) ? fix.at : null;
     int? eta, left;
+    RiderProgress? riderProgress;
     var onLine = false, busPassed = false, holdBusWait = false;
     var bus = trip.bus;
     final waiting = d != null && run.phase == TripPhase.wait;
@@ -1141,10 +1146,25 @@ class RuleTask extends TaskHandler {
         if (id != null) {
           left = stepStopsLeft(s, id, nowS: nowS, st: d.st, live: d.live);
           if (me != null) onLine = stillOnBus(id, me, d.live, nowS);
+          if (d.st != null && s.variant != null && me != null && fix != null) {
+            riderProgress = RiderProgress.estimate(
+              staticLine: d.st!,
+              variantId: s.variant!,
+              position: me,
+              accuracyM: _fix?.accuracy ?? 65,
+              targetStopIdx: s.j,
+              previousAlongM: _riderAlong['trip:${trip.id}'],
+              speedMps: _fix?.speed,
+            );
+            if (riderProgress != null) {
+              _riderAlong['trip:${trip.id}'] = riderProgress.alongM;
+              left ??= riderProgress.stopsLeft;
+            }
+          }
         }
       }
     }
-    final tick = TripTick(now: nowS, me: me, onLine: onLine, busEtaS: eta, stopsLeft: left,
+    final tick = TripTick(now: nowS, me: me, onLine: onLine, busEtaS: eta, stopsLeft: left, riderProgress: riderProgress,
         busPassed: busPassed, holdBusWait: holdBusWait, cancelled: cancelledSteps(trip.steps));
     final r = tripStep(trip.plan, run, tick);
     var next = trip;
@@ -1197,16 +1217,49 @@ class RuleTask extends TaskHandler {
 
   // The phone's place: the trip stream's fix, else one asked now (none underground, or without the permission).
   Future<Fix?> _here() async {
-    final p = _fix;
-    if (p != null && freshFix(p, DateTime.now().toUtc()) != null) return tripLocationSample(p);
+    final p = await _devicePosition();
+    if (p != null) return tripLocationSample(p);
+    return null;
+  }
+
+  Future<Position?> _devicePosition() async {
+    final current = _fix;
+    if (current != null && freshFix(current, DateTime.now().toUtc()) != null) return current;
     try {
       if (!await AlertService._canLocate()) return null;
       final pos = await Geolocator.getCurrentPosition(
           locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 8)));
-      return tripLocationSample(pos);
+      _fix = pos;
+      return pos;
     } catch (_) {
       return null;
     }
+  }
+
+  Future<Map<String, RiderProgress>> _deviceProgress(List<Rule> rules) async {
+    final rides = rules.where((r) => r.kind == RuleKind.ride && r.vehicle != null).toList();
+    if (rides.isEmpty) return const {};
+    final p = await _devicePosition();
+    if (p == null || freshFix(p, DateTime.now().toUtc()) == null) return const {};
+    final out = <String, RiderProgress>{};
+    for (final r in rides) {
+      final st = _statics[r.lineKey];
+      if (st == null) continue;
+      final progress = RiderProgress.estimate(
+        staticLine: st,
+        variantId: r.variant,
+        position: (p.latitude, p.longitude),
+        accuracyM: p.accuracy,
+        targetStopId: r.stopId,
+        previousAlongM: _riderAlong[r.id],
+        speedMps: p.speed,
+      );
+      if (progress != null) {
+        out[r.id] = progress;
+        _riderAlong[r.id] = progress.alongM;
+      }
+    }
+    return out;
   }
 
   // The trip's bus line: its stops (kept), its buses when their data is due, today's timetable (the offline pack
@@ -1298,7 +1351,8 @@ class RuleTask extends TaskHandler {
   // alerted once ([locks]) shows only the bus that fired it, and keeps the card while that bus is lost. A tap opens
   // that bus, or the rule ('rule:<id>') while no bus is known.
   Future<void> _updateLive(List<Rule> rules, Map<String, LineLive> lives, int nowS,
-      {List<Rule> looking = const [], Map<String, HitLock> locks = const {}}) async {
+      {List<Rule> looking = const [], Map<String, HitLock> locks = const {},
+      Map<String, RiderProgress> deviceProgress = const {}}) async {
     // iOS: a Live Activity only while the trip stream keeps the app running; otherwise it would freeze
     // on the lock screen once iOS suspends the app (#37).
     if (_ended || _again) return; // a newer set of rules is already queued
@@ -1310,7 +1364,15 @@ class RuleTask extends TaskHandler {
     for (final r in rules) {
       final st = _statics[r.lineKey], live = lives[r.lineKey];
       final lock = locks[r.id];
-      arrs[r.id] = st == null || live == null
+      final rider = deviceProgress[r.id];
+      final deviceArrival = rider == null || r.vehicle == null
+          ? null
+          : Arrival(line: r.line, variant: r.variant,
+              headsign: st?.variants[r.variant]?.headsign ?? '', vehicleId: r.vehicle!,
+              etaS: rider.etaS, stopsLeft: rider.stopsLeft, delayS: null, positionAt: nowS, estimate: true);
+      arrs[r.id] = deviceArrival != null
+          ? [deviceArrival]
+          : st == null || live == null
           ? const <Arrival>[]
           : arrivalsAt(r.stopId, {r.line: st}, {r.line: live}, nowS)
               .where((a) => a.variant == r.variant && (r.vehicle == null || a.vehicleId == r.vehicle))

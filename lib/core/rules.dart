@@ -2,6 +2,7 @@ import 'athens_time.dart';
 import 'eta.dart';
 import '../l10n/l10n.dart';
 import 'models.dart';
+import 'rider_progress.dart';
 
 enum AlertMode { minutes, stops }
 
@@ -353,7 +354,8 @@ class RuleWatcher {
 
   /// [rules] are the ones active now (the caller filters). A locked rule gives no hit at all: it alerted
   /// once, its card follows that bus.
-  List<RuleHit> check(List<Rule> rules, Map<String, LineStatic> statics, Map<String, LineLive> lives, int nowS) {
+  List<RuleHit> check(List<Rule> rules, Map<String, LineStatic> statics, Map<String, LineLive> lives, int nowS,
+      {Map<String, RiderProgress> deviceProgress = const {}}) {
     _fired.removeWhere((_, at) => nowS - at > _keepS);
     final hits = <RuleHit>[];
     for (final r in rules) {
@@ -361,6 +363,22 @@ class RuleWatcher {
       final st = statics[r.lineKey];
       final stops = st?.variants[r.variant]?.stops;
       if (st == null || stops == null) continue;
+      // A ride is watched by the phone after boarding. Its device fix remains
+      // useful when the OASA fix is old, missing, or has no next_stop_id.
+      final rider = deviceProgress[r.id];
+      if (r.kind == RuleKind.ride && rider != null && r.vehicle != null) {
+        final key = '${r.id}|${r.vehicle}';
+        final eta = rider.etaS;
+        final fire = switch (r.mode) {
+          AlertMode.minutes => eta <= r.n * 60,
+          AlertMode.stops => rider.stopsLeft >= 1 && rider.stopsLeft <= r.n,
+        };
+        if (fire && !_fired.containsKey(key)) {
+          _fired[key] = nowS;
+          hits.add(RuleHit(ruleId: r.id, line: r.line, vehicleId: r.vehicle!,
+              stopsLeft: rider.stopsLeft, etaS: eta, delayS: null));
+        }
+      }
       for (final v in lives[r.lineKey]?.vehicles ?? const <Vehicle>[]) {
         if (nowS - v.positionAt > maxFixAgeS) continue;
         if (r.vehicle != null && v.id != r.vehicle) continue;

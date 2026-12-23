@@ -26,6 +26,7 @@ import '../core/plan.dart';
 import '../core/rail_live.dart' show missedLink, railTrainOf, readTrain;
 import '../core/route_steps.dart';
 import '../core/trip_run.dart';
+import '../core/rider_progress.dart';
 import '../core/trip_bus.dart';
 import '../data/api.dart' show Api;
 import '../data/locate.dart' show quietPositionSample;
@@ -502,6 +503,10 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
       final vehicle = run.phase == TripPhase.ride && tracked != null && tracked.startsWith('${run.leg}|')
           ? tracked.substring(tracked.indexOf('|') + 1)
           : null;
+      final riderProgress = vehicle == null || st == null || s.variant == null || me == null
+          ? null
+          : RiderProgress.estimate(staticLine: st, variantId: s.variant!, position: me,
+              accuracyM: 65, targetStopIdx: s.j);
       final r = tripStep(
         plan,
         run,
@@ -514,6 +519,7 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
           busEtaS: key == null ? null : stepBusEta(s, nowS: now, st: st, live: live,
               schedule: _scheduleFor == (api, line) ? _schedule : null),
           stopsLeft: vehicle == null ? null : stepStopsLeft(s, vehicle, nowS: now, st: st, live: live),
+          riderProgress: riderProgress,
           cancelled: cancelledSteps(steps ?? trip.steps),
         ),
       );

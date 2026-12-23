@@ -12,6 +12,7 @@ import 'dart:math';
 
 import 'geo.dart';
 import 'plan.dart';
+import 'rider_progress.dart';
 
 enum TripPhase { walk, wait, ride, arrived }
 
@@ -137,7 +138,8 @@ class TripRun {
 /// [busEtaS]: the next bus of this stage at its boarding stop (live, or the timetable offline).
 /// [stopsLeft]: on the ride, the stops to the one to get off at.
 class TripTick {
-  const TripTick({required this.now, this.me, this.onLine = false, this.busEtaS, this.stopsLeft, this.busPassed = false, this.holdBusWait = false, this.cancelled = const {}});
+  const TripTick({required this.now, this.me, this.onLine = false, this.busEtaS, this.stopsLeft,
+      this.deviceStopsLeft, this.riderProgress, this.busPassed = false, this.holdBusWait = false, this.cancelled = const {}});
   final int now;
   final Set<int> cancelled; // the legs whose train the live board cancelled: their wait holds, the card says so
   final Pt? me;
@@ -145,6 +147,9 @@ class TripTick {
   final bool busPassed; // a fresh observation confirms passage while the rider was still there
   final bool holdBusWait; // live or recent rider evidence takes precedence over the clock fallback
   final int? busEtaS, stopsLeft;
+  /// Device route progress is used only when the backend stop count is absent.
+  final int? deviceStopsLeft;
+  final RiderProgress? riderProgress;
 }
 
 bool _rail(PlanLeg l) => _railModes.contains(l.mode);
@@ -222,7 +227,7 @@ int tripArrivalAt(Itinerary it, TripRun run, int now) {
             );
           }
           fire(TripMoment.getOffNow);
-        } else if (t.stopsLeft == 1) {
+        } else if ((t.stopsLeft ?? t.deviceStopsLeft ?? t.riderProgress?.stopsLeft) == 1) {
           fire(TripMoment.getOffNext);
         } else if (t.stopsLeft == null && leg.arriveAt > t.now && leg.arriveAt - t.now <= 90) {
           fire(TripMoment.approachingOff);
