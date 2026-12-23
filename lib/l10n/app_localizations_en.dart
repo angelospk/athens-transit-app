@@ -1640,6 +1640,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Departure time from the first stop + the ride to here at average speed. Not live.';
 
   @override
+  String stopEstimatedFrom(String time) {
+    return 'Estimated from $time · times may have changed';
+  }
+
+  @override
   String stopPlannedMore(int n) {
     return 'More (+$n)';
   }
@@ -3142,12 +3147,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mapNorthUp => 'North up';
 
   @override
-  String get mapZoomLock => 'Lock zoom';
-
-  @override
-  String get mapExploreMode => 'Free explore';
-
-  @override
   String get mapCompassOn => 'Turn the map with the compass';
 
   @override
@@ -3589,6 +3588,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tripReplan => 'Find a new route';
+
+  @override
+  String get tripReroute => 'Reroute';
+
+  @override
+  String get tripRerouteSearching => 'Off route · searching for a new route…';
+
+  @override
+  String get tripRerouteReady => 'New route from your location';
+
+  @override
+  String get tripRerouteUndo => 'Undo';
+
+  @override
+  String get tripRerouteFailed => 'Could not find a new route';
+
+  @override
+  String get tripRerouteOffline =>
+      'Rerouting needs a connection and a location';
+
+  @override
+  String get tripRerouteFromHere => 'My location';
 
   @override
   String tripMissed(String line) {

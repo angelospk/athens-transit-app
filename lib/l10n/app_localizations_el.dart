@@ -1657,6 +1657,11 @@ class AppLocalizationsEl extends AppLocalizations {
       'Ώρα αναχώρησης από την αφετηρία + η διαδρομή ως εδώ με μέση ταχύτητα. Όχι live.';
 
   @override
+  String stopEstimatedFrom(String time) {
+    return 'Εκτίμηση από $time · οι χρόνοι ενδέχεται να έχουν αλλάξει';
+  }
+
+  @override
   String stopPlannedMore(int n) {
     return 'Περισσότερα (+$n)';
   }
@@ -3140,12 +3145,6 @@ class AppLocalizationsEl extends AppLocalizations {
   String get mapNorthUp => 'Βόρειος πάνω';
 
   @override
-  String get mapZoomLock => 'Κλείδωμα ζουμ';
-
-  @override
-  String get mapExploreMode => 'Ελεύθερη εξερεύνηση';
-
-  @override
   String get mapCompassOn => 'Γύρνα τον χάρτη με την πυξίδα';
 
   @override
@@ -3587,6 +3586,29 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get tripReplan => 'Βρες νέα διαδρομή';
+
+  @override
+  String get tripReroute => 'Αναπροσαρμογή';
+
+  @override
+  String get tripRerouteSearching =>
+      'Εκτός διαδρομής · αναζήτηση νέας διαδρομής…';
+
+  @override
+  String get tripRerouteReady => 'Νέα διαδρομή από τη θέση σου';
+
+  @override
+  String get tripRerouteUndo => 'Αναίρεση';
+
+  @override
+  String get tripRerouteFailed => 'Δεν βρέθηκε νέα διαδρομή';
+
+  @override
+  String get tripRerouteOffline =>
+      'Η αναπροσαρμογή χρειάζεται σύνδεση και θέση';
+
+  @override
+  String get tripRerouteFromHere => 'Η θέση μου';
 
   @override
   String tripMissed(String line) {

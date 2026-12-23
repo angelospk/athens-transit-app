@@ -1583,6 +1583,15 @@
     "description": "Stop card heading in a city whose buses send no position: the timetable's runs, started or not"
   },
   "stopPlannedNote": "Ώρα αναχώρησης από την αφετηρία + η διαδρομή ως εδώ με μέση ταχύτητα. Όχι live.",
+  "stopEstimatedFrom": "Εκτίμηση από {time} · οι χρόνοι ενδέχεται να έχουν αλλάξει",
+  "@stopEstimatedFrom": {
+    "description": "Subtle note on a stop board when showing cached offline arrivals counting down from a past snapshot.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "stopPlannedMore": "Περισσότερα (+{n})",
   "@stopPlannedMore": {
     "placeholders": {
@@ -3227,14 +3236,6 @@
   "@mapNorthUp": {
     "description": "Map button: rotate the map back so north is up."
   },
-  "mapZoomLock": "Κλείδωμα ζουμ",
-  "@mapZoomLock": {
-    "description": "Map button tooltip: turn on Explore mode so selections do not move the camera."
-  },
-  "mapExploreMode": "Ελεύθερη εξερεύνηση",
-  "@mapExploreMode": {
-    "description": "Map button tooltip when Explore mode (zoom lock) is active."
-  },
   "mapCompassOn": "Γύρνα τον χάρτη με την πυξίδα",
   "@mapCompassOn": {
     "description": "Map button tooltip after centring: the next tap rotates the map with the phone's compass."
@@ -3898,6 +3899,13 @@
     }
   },
   "tripReplan": "Βρες νέα διαδρομή",
+  "tripReroute": "Αναπροσαρμογή",
+  "tripRerouteSearching": "Εκτός διαδρομής · αναζήτηση νέας διαδρομής…",
+  "tripRerouteReady": "Νέα διαδρομή από τη θέση σου",
+  "tripRerouteUndo": "Αναίρεση",
+  "tripRerouteFailed": "Δεν βρέθηκε νέα διαδρομή",
+  "tripRerouteOffline": "Η αναπροσαρμογή χρειάζεται σύνδεση και θέση",
+  "tripRerouteFromHere": "Η θέση μου",
   "tripMissed": "Το έχασες · περίμενε το επόμενο {line}",
   "@tripMissed": {
     "description": "Trip focus card: the planned bus has gone, the user is still at the stop.",

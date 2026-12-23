@@ -60,7 +60,10 @@ class Itinerary {
 
   // Before Follow the rider still has the whole walk ahead, even with an older plan open.
   int platformAt(int nowS) {
-    final walkEnd = legs.takeWhile((l) => l.kind == 'walk').lastOrNull?.arriveAt;
+    final walkEnd = legs
+        .takeWhile((l) => l.kind == 'walk')
+        .lastOrNull
+        ?.arriveAt;
     return walkEnd == null ? nowS : walkEnd + max(0, nowS - departAt);
   }
 
@@ -75,7 +78,10 @@ class Itinerary {
   /// A direct train prediction shifts the boarding time, with the ride and
   /// subsequent walk retaining their planned lengths.
   ({int walk, int wait, int ride})? timeBreakdown({int shift = 0}) {
-    if (legs.isEmpty || legs.first.departAt != departAt || legs.last.arriveAt != arriveAt) return null;
+    if (legs.isEmpty ||
+        legs.first.departAt != departAt ||
+        legs.last.arriveAt != arriveAt)
+      return null;
     var walk = 0, wait = 0, ride = 0, previous = departAt;
     for (final leg in legs) {
       final gap = leg.departAt - previous;
@@ -96,19 +102,30 @@ class Itinerary {
     return wait < 0 ? null : (walk: walk, wait: wait, ride: ride);
   }
 
-  List<PlanLeg> get rides => [for (final l in legs) if (l.kind == 'ride') l];
+  List<PlanLeg> get rides => [
+    for (final l in legs)
+      if (l.kind == 'ride') l,
+  ];
 }
 
 class PlanResponse {
   final List<Itinerary> itineraries;
-  final Map<String, Map<String, dynamic>> lines, stops; // by id, as the response sends them
+  final Map<String, Map<String, dynamic>> lines,
+      stops; // by id, as the response sends them
   final int? walkOnlyS;
-  const PlanResponse({required this.itineraries, this.lines = const {}, this.stops = const {}, this.walkOnlyS});
+  const PlanResponse({
+    required this.itineraries,
+    this.lines = const {},
+    this.stops = const {},
+    this.walkOnlyS,
+  });
 
   /// The line's label, else its id after the source prefix ("oasa:122" -> "122").
   String lineLabel(String id) {
     final label = lines[id]?['label'];
-    return label is String && label.isNotEmpty ? label : id.substring(id.indexOf(':') + 1);
+    return label is String && label.isNotEmpty
+        ? label
+        : id.substring(id.indexOf(':') + 1);
   }
 
   /// The line as a rider reads it: its label («M3», «040»), else its name (the planner sends a Προαστιακός
@@ -116,7 +133,10 @@ class PlanResponse {
   /// [lineLabel] stays the short id that matching uses (a corridor of assets/suburban.json, the STASY line).
   String lineDisplay(String id) {
     final code = id.substring(id.indexOf(':') + 1);
-    return _lineString(id, 'label') ?? _lineString(id, 'name') ?? suburbanCorridorName(code) ?? code;
+    return _lineString(id, 'label') ??
+        _lineString(id, 'name') ??
+        suburbanCorridorName(code) ??
+        code;
   }
 
   String? _lineString(String id, String key) {
@@ -140,7 +160,9 @@ String? _str(Object? v) => v is String ? v : null;
 Pt? _point(Object? p) {
   if (p is! Map) return null;
   final lat = p['lat'], lon = p['lon'];
-  return lat is num && lon is num && lat.isFinite && lon.isFinite ? (lat.toDouble(), lon.toDouble()) : null;
+  return lat is num && lon is num && lat.isFinite && lon.isFinite
+      ? (lat.toDouble(), lon.toDouble())
+      : null;
 }
 
 PlanLeg? _leg(Object? j) {
@@ -153,7 +175,12 @@ PlanLeg? _leg(Object? j) {
   if (a == null || b == null) return null;
   final shape = <Pt>[
     for (final e in j['shape'] is List ? j['shape'] as List : const [])
-      if (e is List && e.length >= 2 && e[0] is num && e[1] is num && (e[0] as num).isFinite && (e[1] as num).isFinite)
+      if (e is List &&
+          e.length >= 2 &&
+          e[0] is num &&
+          e[1] is num &&
+          (e[0] as num).isFinite &&
+          (e[1] as num).isFinite)
         ((e[0] as num).toDouble(), (e[1] as num).toDouble()),
   ];
   return PlanLeg(
@@ -193,10 +220,11 @@ Itinerary? _itinerary(Object? j) {
 }
 
 Map<String, Map<String, dynamic>> _byId(Object? m) => {
-      if (m is Map)
-        for (final e in m.entries)
-          if (e.key is String && e.value is Map) e.key as String: Map<String, dynamic>.from(e.value as Map),
-    };
+  if (m is Map)
+    for (final e in m.entries)
+      if (e.key is String && e.value is Map)
+        e.key as String: Map<String, dynamic>.from(e.value as Map),
+};
 
 /// Null unless [body] is a map with a list of itineraries. Broken itineraries (no legs, no times) are
 /// dropped; the others are kept.
@@ -204,10 +232,11 @@ PlanResponse? parsePlan(Object? body) {
   if (body is! Map || body['itineraries'] is! List) return null;
   return PlanResponse(
     itineraries: [
-      for (final it in body['itineraries'] as List)
-        ?_itinerary(it),
+      for (final it in body['itineraries'] as List) ?_itinerary(it),
     ],
-    walkOnlyS: body['walk_only'] is Map ? _int(body['walk_only']['duration_s']) : null,
+    walkOnlyS: body['walk_only'] is Map
+        ? _int(body['walk_only']['duration_s'])
+        : null,
     lines: _byId(body['lines']),
     stops: _byId(body['stops']),
   );
@@ -224,7 +253,12 @@ List<int> _stopIndexes(TripIndex ix, String? planId) {
 }
 
 // The first variant of the line that runs from the boarding stop to a later get-off stop.
-({String variant, int i, int j})? _variant(TripIndex ix, String label, String? fromStop, String? toStop) {
+({String variant, int i, int j})? _variant(
+  TripIndex ix,
+  String label,
+  String? fromStop,
+  String? toStop,
+) {
   final variants = ix.l[label];
   if (variants == null) return null;
   final from = _stopIndexes(ix, fromStop), to = _stopIndexes(ix, toStop);
@@ -246,27 +280,53 @@ List<int> _stopIndexes(TripIndex ix, String? planId) {
 /// knows the line and both stops. The planner counts a station's own minutes into the walks (staseis-rt #207,
 /// 120 s a metro end): the part above walking the distance is a step of its own, into a station (UX v2 7A),
 /// out of it (#38), and a change inside one from train to train.
-List<RouteStep> planSteps(Itinerary it, PlanResponse r, TripIndex? ix, {int? trainAt, int? startAt}) {
+List<RouteStep> planSteps(
+  Itinerary it,
+  PlanResponse r,
+  TripIndex? ix, {
+  int? trainAt,
+  int? startAt,
+}) {
   final shift = it.directShift(trainAt);
   final directTrain = trainAt != null && it.rides.length == 1;
   final walkShift = startAt == null ? 0 : max(0, startAt - it.departAt);
   final steps = <RouteStep>[];
   var prevEnd = it.departAt + walkShift; // end of the last leg that made a step
   var afterRail = false; // the last ride was a train: a walk from its station starts with the way out
-  bool railRide(PlanLeg? l) => l != null && l.kind == 'ride' && _railModes.contains(l.mode ?? r.lineMode(l.line ?? ''));
+  bool railRide(PlanLeg? l) =>
+      l != null &&
+      l.kind == 'ride' &&
+      _railModes.contains(l.mode ?? r.lineMode(l.line ?? ''));
   for (var n = 0; n < it.legs.length; n++) {
     final l = it.legs[n];
     if (l.kind == 'walk') {
       final next = n + 1 < it.legs.length ? it.legs[n + 1] : null;
       final from = l.fromStop == null ? '' : r.stopName(l.fromStop!);
+      final dur = max(0, l.arriveAt - l.departAt);
       final distance = l.distanceM ?? 0;
       final shortWalk = distance < _walkStepM;
-      final extra = l.arriveAt - l.departAt - distance / _walkMps; // the station's minutes in this walk
-      var walkMin = max(0, (l.arriveAt - l.departAt + 59) ~/ 60);
+      final extra = l.distanceM == null
+          ? 0
+          : max(
+              0,
+              dur - (distance / _walkMps).round(),
+            ); // the station's seconds in this walk
+      final totalMin = dur == 0 ? 0 : max(1, (dur / 60).round());
       // A change from train to train inside one station: its minutes are the station's.
       if (afterRail && railRide(next) && l.fromStop != null && shortWalk) {
-        steps.add(RouteStep(
-            kind: StepKind.walk, from: from, to: from, fromAt: l.fromAt, toAt: l.fromAt, line: r.lineLabel(next!.line ?? ''), lineName: _nameOf(r, next.line), min: walkMin, change: true));
+        steps.add(
+          RouteStep(
+            kind: StepKind.walk,
+            from: from,
+            to: from,
+            fromAt: l.fromAt,
+            toAt: l.fromAt,
+            line: r.lineLabel(next!.line ?? ''),
+            lineName: _nameOf(r, next.line),
+            min: totalMin,
+            change: true,
+          ),
+        );
         prevEnd = l.arriveAt;
         continue;
       }
@@ -274,66 +334,108 @@ List<RouteStep> planSteps(Itinerary it, PlanResponse r, TripIndex? ix, {int? tra
       final into = !afterRail && railRide(next) && l.toStop != null ? extra : 0;
       if (shortWalk && into >= 60) {
         final to = r.stopName(l.toStop!);
-        steps.add(RouteStep(kind: StepKind.walk, from: to, to: to, fromAt: l.toAt, toAt: l.toAt, min: (into / 60).round(),
-            arriveAt: directTrain ? l.arriveAt + walkShift : null, entry: true));
+        steps.add(
+          RouteStep(
+            kind: StepKind.walk,
+            from: to,
+            to: to,
+            fromAt: l.toAt,
+            toAt: l.toAt,
+            min: (into / 60).round(),
+            arriveAt: directTrain ? l.arriveAt + walkShift : null,
+            entry: true,
+          ),
+        );
         prevEnd = l.arriveAt + walkShift;
         continue;
       }
       // After a train the planner counts the station's way out in this walk (staseis-rt #207): the time above
       // walking the distance is its own step, so the minutes on the street are the street's (#38).
       final out = afterRail && l.fromStop != null ? extra : 0;
-      if (out >= 60) {
-        final outMin = min(walkMin, (out / 60).round());
-        steps.add(RouteStep(kind: StepKind.walk, from: from, to: from, fromAt: l.fromAt, toAt: l.fromAt, min: outMin,
-            arriveAt: shortWalk && directTrain ? l.arriveAt + shift : null, exit: true));
-        walkMin -= outMin;
+      final outSec = out >= 60 ? out : 0;
+      final outMin = outSec > 0 ? (outSec / 60).round() : 0;
+      if (outSec > 0) {
+        steps.add(
+          RouteStep(
+            kind: StepKind.walk,
+            from: from,
+            to: from,
+            fromAt: l.fromAt,
+            toAt: l.fromAt,
+            min: outMin,
+            arriveAt: shortWalk && directTrain ? l.arriveAt + shift : null,
+            exit: true,
+          ),
+        );
         if (shortWalk) prevEnd = l.arriveAt + shift;
       }
       if (shortWalk) continue;
-      final inMin = into >= 60 ? min(walkMin, (into / 60).round()) : 0;
-      walkMin -= inMin;
+      final inSec = into >= 60 ? into : 0;
+      final inMin = inSec > 0 ? (inSec / 60).round() : 0;
+      final walkSec = max(0, dur - outSec - inSec);
+      final walkMin = walkSec == 0 ? 0 : max(1, (walkSec / 60).round());
       final to = l.toStop == null ? '' : r.stopName(l.toStop!);
-      steps.add(RouteStep(
-        kind: StepKind.walk,
-        from: from,
-        to: to,
-        fromAt: l.fromStop == null ? null : l.fromAt,
-        toAt: l.toStop == null ? null : l.toAt,
-        min: walkMin,
-        arriveAt: directTrain ? l.arriveAt - inMin * 60 + (afterRail ? shift : walkShift) : null,
-      ));
+      steps.add(
+        RouteStep(
+          kind: StepKind.walk,
+          from: from,
+          to: to,
+          fromAt: l.fromStop == null ? null : l.fromAt,
+          toAt: l.toStop == null ? null : l.toAt,
+          distanceM: l.distanceM,
+          min: walkMin,
+          arriveAt: directTrain
+              ? l.arriveAt - inSec + (afterRail ? shift : walkShift)
+              : null,
+        ),
+      );
       if (inMin > 0) {
-        steps.add(RouteStep(kind: StepKind.walk, from: to, to: to, fromAt: l.toAt, toAt: l.toAt, min: inMin,
-            arriveAt: directTrain ? l.arriveAt + walkShift : null, entry: true));
+        steps.add(
+          RouteStep(
+            kind: StepKind.walk,
+            from: to,
+            to: to,
+            fromAt: l.toAt,
+            toAt: l.toAt,
+            min: inMin,
+            arriveAt: directTrain ? l.arriveAt + walkShift : null,
+            entry: true,
+          ),
+        );
       }
     } else {
       final id = l.line ?? '';
       final label = r.lineLabel(id);
       final mode = l.mode ?? r.lineMode(id);
       final rail = _railModes.contains(mode);
-      final v = !rail && ix != null ? _variant(ix, label, l.fromStop, l.toStop) : null;
-      steps.add(RouteStep(
-        kind: rail ? StepKind.metro : StepKind.bus,
-        line: label,
-        lineName: rail ? _nameOf(r, id) : null,
-        variant: v?.variant,
-        from: l.fromStop == null ? '' : r.stopName(l.fromStop!),
-        to: l.toStop == null ? '' : r.stopName(l.toStop!),
-        toward: l.headsign,
-        fromAt: l.fromAt,
-        toAt: l.toAt,
-        i: v?.i,
-        j: v?.j,
-        stops: l.hops ?? 0,
-        min: ((l.arriveAt - l.departAt) / 60).round(),
-        wait: max(0, ((l.departAt + shift - prevEnd) / 60).round()),
-        suburban: mode == 'suburban' || mode == 'rail',
-        departAt: l.departAt + shift,
-        arriveAt: directTrain ? l.arriveAt + shift : null,
-        fromStop: l.fromStop,
-        toStop: l.toStop,
-        run: l.run,
-      ));
+      final v = !rail && ix != null
+          ? _variant(ix, label, l.fromStop, l.toStop)
+          : null;
+      steps.add(
+        RouteStep(
+          kind: rail ? StepKind.metro : StepKind.bus,
+          line: label,
+          lineName: rail ? _nameOf(r, id) : null,
+          variant: v?.variant,
+          from: l.fromStop == null ? '' : r.stopName(l.fromStop!),
+          to: l.toStop == null ? '' : r.stopName(l.toStop!),
+          toward: l.headsign,
+          fromAt: l.fromAt,
+          toAt: l.toAt,
+          shape: l.shape,
+          i: v?.i,
+          j: v?.j,
+          stops: l.hops ?? 0,
+          min: ((l.arriveAt - l.departAt) / 60).round(),
+          wait: max(0, ((l.departAt + shift - prevEnd) / 60).round()),
+          suburban: mode == 'suburban' || mode == 'rail',
+          departAt: l.departAt + shift,
+          arriveAt: directTrain ? l.arriveAt + shift : null,
+          fromStop: l.fromStop,
+          toStop: l.toStop,
+          run: l.run,
+        ),
+      );
       afterRail = rail;
     }
     prevEnd = l.arriveAt + (afterRail ? shift : walkShift);
@@ -349,22 +451,35 @@ String? _nameOf(PlanResponse r, String? id) {
 
 /// The minutes of the walk at each end of [it] (0: it starts or ends with a ride), station minutes included.
 ({int first, int last}) planWalkEnds(Itinerary it) {
-  int m(PlanLeg? l) => l == null || l.kind != 'walk' ? 0 : max(0, (l.arriveAt - l.departAt + 59) ~/ 60);
-  return (first: m(it.legs.firstOrNull), last: m(it.legs.length > 1 ? it.legs.last : null));
+  int m(PlanLeg? l) => l == null || l.kind != 'walk'
+      ? 0
+      : max(0, (l.arriveAt - l.departAt + 59) ~/ 60);
+  return (
+    first: m(it.legs.firstOrNull),
+    last: m(it.legs.length > 1 ? it.legs.last : null),
+  );
 }
 
 /// The seconds to spare at each change of [it]: a ride's departure less the end of the leg before it (the walk
 /// to it, the station's minutes in it, or the ride before).
 List<int> planChangeSlacks(Itinerary it) => [
-      for (var n = 1; n < it.legs.length; n++)
-        if (it.legs[n].kind == 'ride' && it.legs.take(n).any((l) => l.kind == 'ride')) it.legs[n].departAt - it.legs[n - 1].arriveAt,
-    ];
+  for (var n = 1; n < it.legs.length; n++)
+    if (it.legs[n].kind == 'ride' &&
+        it.legs.take(n).any((l) => l.kind == 'ride'))
+      it.legs[n].departAt - it.legs[n - 1].arriveAt,
+];
 
 /// A change with less than 3′ to spare is tight («οριακά»): one late bus or a slow stair and it is gone.
 bool changeTight(int slackS) => slackS < 180;
 
 /// Why a trip is tight, kept separate from UI/localization so list and detail can share the same decision.
-enum PlanTightReason { leaveNow, leaveInOne, changeNow, changeInOne, changeInTwo }
+enum PlanTightReason {
+  leaveNow,
+  leaveInOne,
+  changeNow,
+  changeInOne,
+  changeInTwo,
+}
 
 class PlanTightness {
   final PlanTightReason reason;
@@ -372,7 +487,10 @@ class PlanTightness {
   const PlanTightness(this.reason, this.minutes);
 
   @override
-  bool operator ==(Object other) => other is PlanTightness && other.reason == reason && other.minutes == minutes;
+  bool operator ==(Object other) =>
+      other is PlanTightness &&
+      other.reason == reason &&
+      other.minutes == minutes;
 
   @override
   int get hashCode => Object.hash(reason, minutes);
@@ -410,14 +528,11 @@ PlanTightness? planTightness(Itinerary it, {required int nowS}) {
   if (waitS == null) return null;
   final wait = (waitS / 60).round();
   if (wait > 2) return null;
-  return PlanTightness(
-    switch (wait) {
-      0 => PlanTightReason.changeNow,
-      1 => PlanTightReason.changeInOne,
-      _ => PlanTightReason.changeInTwo,
-    },
-    wait,
-  );
+  return PlanTightness(switch (wait) {
+    0 => PlanTightReason.changeNow,
+    1 => PlanTightReason.changeInOne,
+    _ => PlanTightReason.changeInTwo,
+  }, wait);
 }
 
 /// Picks the closest comfortable alternative, falling back to the closest duration.
@@ -439,7 +554,13 @@ T? planAlternative<T>(
 const planWalkColor = '#5F6368';
 const planRideFallback = '#1A73E8';
 
-typedef PlanVehicle = ({String? id, String line, String? mode, String? stop, String? run});
+typedef PlanVehicle = ({
+  String? id,
+  String line,
+  String? mode,
+  String? stop,
+  String? run,
+});
 
 /// A planned trip ready for the map: GeoJSON (lon, lat) of its legs and pins, and every point to frame.
 class TripDraw {
@@ -449,12 +570,20 @@ class TripDraw {
   const TripDraw(this.geo, this.points, {this.firstVehicle});
 }
 
-String _rideColor(String? s) => s != null && RegExp(r'^#?[0-9a-fA-F]{6}$').hasMatch(s) ? '#${s.replaceFirst('#', '').toUpperCase()}' : planRideFallback;
+String _rideColor(String? s) =>
+    s != null && RegExp(r'^#?[0-9a-fA-F]{6}$').hasMatch(s)
+    ? '#${s.replaceFirst('#', '').toUpperCase()}'
+    : planRideFallback;
 
 /// An itinerary as map features: each leg a LineString (`kind` walk or ride, `color`), drawn through all its
 /// shape points (straight from end to end when it has none); a walk of 0 m is left out. Then a Point (`kind`
 /// pin) at each stop to get on, change at or get off (a change at one stop is one pin).
-TripDraw planDraw(Itinerary it, PlanResponse r, {String? firstVehicle, bool trackFirst = false}) {
+TripDraw planDraw(
+  Itinerary it,
+  PlanResponse r, {
+  String? firstVehicle,
+  bool trackFirst = false,
+}) {
   final features = <Map<String, Object>>[];
   final points = <Pt>[];
   List<double> lonLat(Pt p) => [p.$2, p.$1];
@@ -464,8 +593,16 @@ TripDraw planDraw(Itinerary it, PlanResponse r, {String? firstVehicle, bool trac
     points.addAll(shape);
     features.add({
       'type': 'Feature',
-      'properties': {'kind': l.kind, 'color': l.kind == 'ride' ? _rideColor(r.lineColor(l.line ?? '')) : planWalkColor},
-      'geometry': {'type': 'LineString', 'coordinates': [for (final p in shape) lonLat(p)]},
+      'properties': {
+        'kind': l.kind,
+        'color': l.kind == 'ride'
+            ? _rideColor(r.lineColor(l.line ?? ''))
+            : planWalkColor,
+      },
+      'geometry': {
+        'type': 'LineString',
+        'coordinates': [for (final p in shape) lonLat(p)],
+      },
     });
   }
   String? prev;
@@ -476,7 +613,10 @@ TripDraw planDraw(Itinerary it, PlanResponse r, {String? firstVehicle, bool trac
       points.add(at);
       features.add({
         'type': 'Feature',
-        'properties': {'kind': 'pin', 'color': _rideColor(r.lineColor(l.line ?? ''))},
+        'properties': {
+          'kind': 'pin',
+          'color': _rideColor(r.lineColor(l.line ?? '')),
+        },
         'geometry': {'type': 'Point', 'coordinates': lonLat(at)},
       });
       prev = id;
@@ -484,8 +624,17 @@ TripDraw planDraw(Itinerary it, PlanResponse r, {String? firstVehicle, bool trac
   }
   final first = it.rides.firstOrNull;
   final line = first?.line;
-  return TripDraw({'type': 'FeatureCollection', 'features': features}, points,
-      firstVehicle: line == null || (!trackFirst && firstVehicle == null)
-          ? null
-          : (id: firstVehicle, line: line, mode: first?.mode ?? r.lineMode(line), stop: first?.fromStop, run: first?.run));
+  return TripDraw(
+    {'type': 'FeatureCollection', 'features': features},
+    points,
+    firstVehicle: line == null || (!trackFirst && firstVehicle == null)
+        ? null
+        : (
+            id: firstVehicle,
+            line: line,
+            mode: first?.mode ?? r.lineMode(line),
+            stop: first?.fromStop,
+            run: first?.run,
+          ),
+  );
 }

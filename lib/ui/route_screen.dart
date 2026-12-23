@@ -896,9 +896,11 @@ class _StepTileState extends State<_StepTile> {
             widget.change ? context.l10n.routeChangeWait(s.wait) : context.l10n.routeStopWait(s.wait),
         ],
     };
-    // A street walk: its metres (straight line) and Google Maps to where it ends.
+    // A street walk: its routed metres when the planner gives them, else straight line, and Google Maps to where it ends.
     final a = street ? walkStart(s, widget.from) : null, b = street ? walkTarget(s, widget.to) : null;
-    final rawMetres = a != null && b != null ? roundWalkM(distM(a, b)) : null;
+    final rawMetres = street && s.distanceM != null && s.distanceM! > 0
+        ? roundWalkM(s.distanceM!.toDouble())
+        : (a != null && b != null ? roundWalkM(distM(a, b)) : null);
     final metres = rawMetres != null && rawMetres >= 20 ? rawMetres : null;
     final mins = Text('${s.min}′', style: TextStyle(fontSize: 15, color: t.muted));
     // The board's caret, where the step can open one; a station's step opens on the map instead.

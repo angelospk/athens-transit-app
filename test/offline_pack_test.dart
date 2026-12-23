@@ -7,9 +7,11 @@ import 'package:athens_transit/core/athens_time.dart';
 import 'package:athens_transit/data/api.dart';
 import 'package:athens_transit/data/cache.dart';
 import 'package:athens_transit/data/offline_pack.dart';
+import 'package:athens_transit/data/store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 String day(int ahead) {
   final w = athensWall(DateTime.now().toUtc()).add(Duration(days: ahead));
@@ -79,5 +81,24 @@ void main() {
     online = true;
     await a.lineSchedule('040');
     expect(a.net.value, isTrue);
+  });
+
+  test('offlineLines includes recently visited lines and stops, capped', () async {
+    SharedPreferences.setMockInitialValues({
+      'search.recent.athens': jsonEncode([
+        {'k': 'line', 'n': '040', 'd': '', 'l': '040', 'a': 0, 'o': 0, 'ls': []},
+        {'k': 'stop', 'n': 'ΣΥΝΤΑΓΜΑ', 'd': '550, A3', 'a': 37.97, 'o': 23.73, 'ls': ['550', 'A3', 'X95']},
+        {'k': 'place', 'n': 'Home', 'd': '', 'a': 37.97, 'o': 23.73, 'ls': []},
+        {'k': 'stop', 'n': 'MANY', 'd': '', 'a': 37.97, 'o': 23.73, 'ls': [for (var i = 1; i <= 15; i++) 'L$i']},
+      ]),
+    });
+    final prefs = await SharedPreferences.getInstance();
+    final store = AppStore(prefs);
+    store.toggleMyLine('025');
+
+    final lines = offlineLines(store);
+    expect(lines, containsAll(['025', '040', '550', 'A3', 'X95']));
+    // 1 starred line + maxRecentOfflineLines (10) recent lines.
+    expect(lines.length, 1 + maxRecentOfflineLines);
   });
 }

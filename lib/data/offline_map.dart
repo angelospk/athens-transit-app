@@ -17,10 +17,70 @@ import 'package:http/http.dart' as http;
 import 'package:maplibre_gl/maplibre_gl.dart';
 
 import '../core/city.dart';
+import '../core/geo.dart';
+import 'basemap.dart';
 import 'cache.dart';
 
 const tileJsonUrl = 'https://tiles.openfreemap.org/planet';
 const mapStyles = ['https://tiles.openfreemap.org/styles/positron', 'https://tiles.openfreemap.org/styles/dark'];
+
+const _corridorBufferM = 400.0;
+const _corridorAreaCap = 0.08; // degrees², a deliberately small trip-sized region
+
+({double south, double west, double north, double east}) corridorBounds(List<Pt> points, {double bufferM = _corridorBufferM}) {
+  if (points.isEmpty) throw ArgumentError.value(points, 'points', 'must not be empty');
+  final minLat = points.map((p) => p.$1).reduce(min);
+  final maxLat = points.map((p) => p.$1).reduce(max);
+  final minLon = points.map((p) => p.$2).reduce(min);
+  final maxLon = points.map((p) => p.$2).reduce(max);
+  final midLat = (minLat + maxLat) / 2;
+  final latBuffer = bufferM / 111320;
+  final lonBuffer = bufferM / (111320 * cos(midLat * pi / 180).clamp(.2, 1.0));
+  return (south: minLat - latBuffer, west: minLon - lonBuffer, north: maxLat + latBuffer, east: maxLon + lonBuffer);
+}
+
+double corridorArea(({double south, double west, double north, double east}) b) => (b.north - b.south) * (b.east - b.west);
+
+final _corridorBusy = <String>{};
+
+/// Cache the streets around an active trip. It uses a small, deduplicated LRU of corridor regions.
+Future<void> prefetchCorridor(List<Pt> points, {required bool dark}) async {
+  if (points.isEmpty) return;
+  final network = await Connectivity().checkConnectivity();
+  if (!_wifi(network)) return;
+  final b = corridorBounds(points);
+  if (corridorArea(b) > _corridorAreaCap) return;
+  final key = '${dark ? 'dark' : 'light'}:${b.south.toStringAsFixed(4)},${b.west.toStringAsFixed(4)},${b.north.toStringAsFixed(4)},${b.east.toStringAsFixed(4)}';
+  if (!_corridorBusy.add(key)) return;
+  try {
+    final regions = await getListOfRegions();
+    final same = regions.where((r) => r.metadata['corridorKey'] == key).toList();
+    for (final r in same) {
+      if (r.metadata['corridor'] == true && (await getOfflineRegionStatus(r.id)).isComplete) return;
+    }
+    final old = regions.where((r) => r.metadata['corridor'] == true).toList()
+      ..sort((a, b) => ((b.metadata['at'] as num?)?.toInt() ?? 0).compareTo((a.metadata['at'] as num?)?.toInt() ?? 0));
+    for (final r in old.skip(7)) {
+      try {
+        await deleteOfflineRegion(r.id);
+      } catch (_) {/* an old region can already be gone */}
+    }
+    await setOfflineTileCountLimit(100000);
+    await _download(
+      OfflineRegionDefinition(
+        bounds: LatLngBounds(southwest: LatLng(b.south, b.west), northeast: LatLng(b.north, b.east)),
+        mapStyleUrl: dark ? mapStyles[1] : mapStyles[0],
+        minZoom: 12,
+        maxZoom: 14,
+      ),
+      {'corridor': true, 'corridorKey': key, 'at': DateTime.now().millisecondsSinceEpoch},
+    );
+  } catch (_) {
+    // Corridor caching is opportunistic and must never block trip start.
+  } finally {
+    _corridorBusy.remove(key);
+  }
+}
 
 enum MapAction { keep, download, delete }
 
@@ -101,6 +161,7 @@ Future<void> _sync(City city, bool enabled, DiskCache c) async {
     whole = r != null && (await getOfflineRegionStatus(r.id)).isComplete; // a repair cut short is not whole
   }
   final wifi = _wifi(await Connectivity().checkConnectivity());
+  if (wifi) await prefetchMapStyles(cache: c);
   final version = wifi ? await _version() : null;
   final act = mapAction(enabled: true, wifi: wifi, version: version, have: [if (whole && recV != null) (city: city.id, v: recV)], city: city.id);
   if (act != MapAction.download) return;

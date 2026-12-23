@@ -60,6 +60,7 @@ class _StopPanelState extends State<StopPanel> with WidgetsBindingObserver, Acti
   bool all = false;
   bool _allPlanned = false;
   Timer? _timer;
+  Timer? _tickTimer;
   StopBoard? _board;
   StopBoard? _loadingBoard;
   ({String name, double lat, double lon, int m, String? stopId})? _across;
@@ -73,12 +74,20 @@ class _StopPanelState extends State<StopPanel> with WidgetsBindingObserver, Acti
     _timer ??= Timer.periodic(const Duration(seconds: 30), (_) {
       if (pollActive) _load();
     });
+    _tickTimer ??= Timer.periodic(const Duration(seconds: 15), (_) {
+      final board = _board;
+      if (mounted && pollActive && board != null && (board.offline || board.server?.fromCache == true)) {
+        setState(() {});
+      }
+    });
   }
 
   @override
   void onPollPause() {
     _timer?.cancel();
     _timer = null;
+    _tickTimer?.cancel();
+    _tickTimer = null;
     _boardTimer?.cancel();
     _boardTimer = null;
   }
@@ -196,6 +205,7 @@ class _StopPanelState extends State<StopPanel> with WidgetsBindingObserver, Acti
   @override
   void dispose() {
     _timer?.cancel();
+    _tickTimer?.cancel();
     _boardTimer?.cancel();
     super.dispose();
   }
@@ -317,6 +327,22 @@ class _StopPanelState extends State<StopPanel> with WidgetsBindingObserver, Acti
                   Expanded(child: Text(note, style: TextStyle(fontSize: 12.5, color: t.muted))),
                 ]),
               ),
+            if ((board.offline || board.server?.fromCache == true) && board.dataAt != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Icon(Icons.schedule, size: 15, color: t.muted),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      groups.isNotEmpty
+                          ? tx.stopEstimatedFrom(dataClock(board.dataAt!, d.live.nowS))
+                          : netBarText(tx, board.dataAt, d.live.nowS),
+                      style: Ds.meta.copyWith(color: t.muted),
+                    ),
+                  ),
+                ]),
+              ),
             const SizedBox(height: 4),
             // After a backend restart a line has no poll yet: its buses may still come.
             if (groups.isEmpty && board.server?.warming == true && d.api.net.value && !d.live.isOffline)
@@ -436,7 +462,7 @@ class _StopPanelState extends State<StopPanel> with WidgetsBindingObserver, Acti
                       ),
               ),
             const SizedBox(height: 16),
-            const LiveNote(),
+            LiveNote(dataAt: board.dataAt),
             // Give the sign code its own footer line, even when the label wraps.
             if (board.code case final code? when code.trim().isNotEmpty)
               Align(

@@ -37,7 +37,6 @@ import '../core/rules.dart' show RuleKind, ruleLineKey;
 import '../core/muni.dart';
 import '../core/near_home.dart';
 import '../core/nearby.dart';
-import '../core/plan.dart' show planWalkColor;
 import '../core/rail.dart';
 import '../core/train_marker.dart';
 import '../core/stopfix.dart';
@@ -46,6 +45,7 @@ import '../data/api.dart' show MuniData, Place;
 import '../data/basemap.dart';
 import '../data/live.dart' show LiveHub;
 import '../data/locate.dart';
+import '../data/offline_map.dart' show prefetchCorridor;
 import '../data/stopfix_store.dart';
 import '../data/store.dart' hide Place;
 import '../l10n/l10n.dart';
@@ -88,7 +88,7 @@ const _tabsW = 300.0, _tabsDp = 76.0, _tabsOpenDp = 66.0, _tabsGap = 12.0;
 
 // The map buttons' capsule: 50 × 98 for two buttons, 48 more for north up, 12 under the search field (its foot 56
 // under the status bar).
-const _capW = 50.0, _capDp = 98.0, _northDp = 48.0, _lockDp = 48.0, _capTop = 68.0;
+const _capW = 50.0, _capDp = 98.0, _northDp = 48.0, _capTop = 68.0;
 
 /// The home bar shows with nothing open on the map: a line, a bus or a stop, a followed trip and a stop fix hide it.
 bool showsHomeBar(MapSel? sel, {required bool trip, required bool fixing}) => sel == null && !trip && !fixing;
@@ -243,8 +243,10 @@ List<Pt> tripStopPts(ActiveTrip trip) {
 
 /// Whether a selection is allowed to move the camera in the current Explore mode.
 /// Explicit callers can pass [force] for actions such as Locate and route preview.
-bool shouldFrameSelection(MapSel? selection, {required bool zoomLocked, bool force = false}) =>
-    !zoomLocked || force || (selection is! BusSel && selection is! LineSel && selection is! MuniSel);
+/// Whether a map selection should move/zoom the camera.
+/// Direct taps on map features keep the user's current camera view for easy exploring;
+/// selections from search, favourites, planner, links or explicit actions frame normally.
+bool shouldFrameSelection({required bool fromMap, bool force = false}) => force || !fromMap;
 
 class MapScreen extends StatefulWidget {
   const MapScreen({super.key});
@@ -316,7 +318,11 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   // «Πού είμαι» as in Google Maps: a first tap centres on the user, a second turns the map with the phone's
   // compass (MapLibre's own heading), a third puts north back up. A drag leaves the compass mode.
   bool _centred = false, _compass = false;
-  bool _zoomLocked = false; // session-local Explore mode: selection cards stay open without moving the camera
+  bool _skipNextFrame = false; // set by direct map taps so exploring features does not hijack camera zoom
+  void _selectFromMap(MapSel sel) {
+    _skipNextFrame = true;
+    mapSel.value = sel;
+  }
   final _bearing = ValueNotifier<double>(0); // the map's rotation, degrees; a needle shows when it is not north-up
   bool _located = false; // the first position request has answered (with a place or without)
   List<Station> _metroSt = const [], _railSt = const []; // for the nearest stops
@@ -361,7 +367,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   LineSel? _browsed; // the user moved the map while this line was loading
   LineStatic? _routeSt; // the line whose stops are drawn on its route: a tap on one opens it
   Map<String, MuniStop>? _muniStops; // the open municipal line's stops are drawn: a tap opens one
-  String? _dark; // the lightened dark style (JSON); the plain URL until it loads
+  String? _dark, _light; // cached style JSON; the remote URL only until the first cache read
   final _near = NearMemo(); // the home sheet's nearest stops, searched again only when they can change
 
   bool _paused = false;
@@ -392,8 +398,21 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       if (!_paused && mapShown(context)) _loadTiles(force: true);
     });
     _boardTimer = Timer.periodic(const Duration(seconds: 15), (_) => _sampleBoard());
-    darkStyle().then((j) {
-      if (mounted && j != null) setState(() => _dark = j);
+    Future.wait([cachedStyle(dark: true), cachedStyle(dark: false)]).then((styles) {
+      if (!mounted) return;
+      final dark = styles[0], light = styles[1];
+      if (dark != null || light != null) setState(() {
+        _dark = dark ?? _dark;
+        _light = light ?? _light;
+      });
+      Future.wait([darkStyle(), lightStyle()]).then((styles) {
+        if (!mounted) return;
+        final dark = styles[0], light = styles[1];
+        if (dark != null || light != null) setState(() {
+          _dark = dark ?? _dark;
+          _light = light ?? _light;
+        });
+      });
     });
     mapSel.addListener(_onSel);
     homeOpen.addListener(_onHome);
@@ -488,7 +507,11 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     _routesGen++;
     _drawTrip();
     _draw();
-    if (t != null) _fitTripFocus(t);
+    if (t != null) {
+      _fitTripFocus(t);
+      final points = t.draw?.points ?? tripStopPts(t);
+      unawaited(prefetchCorridor(points, dark: Theme.of(context).brightness == Brightness.dark));
+    }
   }
 
   // The next step: the bus shown is the next one to ride.
@@ -673,13 +696,15 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     if (!mounted) return;
     setState(() {});
     final s = mapSel.value;
+    final fromMap = _skipNextFrame;
+    _skipNextFrame = false;
     final browsed = _browsed;
     _browsed = null;
     // Over an open home tab: closing the selection comes back to the tab at the height it had.
     final size = _sheetSize;
     if (_selWas == null && s != null && homeOpen.value && size != null) _homeAt = size.clamp(_half, _full);
     _selWas = s;
-    followBus.value = s is BusSel && !_zoomLocked; // Explore mode keeps the camera still
+    followBus.value = s is BusSel && !fromMap; // direct map tap keeps the camera still while exploring
     // Closed: the map as it was before, the home tab open or only its bar.
     final to = s != null ? sheetExtentFor(s) : homeOpen.value ? _homeAt : _collapsed;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -690,7 +715,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     _routesPending = null;
     _routesGen++;
     _draw();
-    _frame(s, previous: browsed);
+    _frame(s, previous: browsed, fromMap: fromMap);
   }
 
   // A home tab opens the sheet half way; folded, it goes down under the bar and hides (the sheet's Offstage). Another
@@ -722,8 +747,8 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
 
   // The camera goes to a selection, framed in the map its sheet leaves free (viewExtent). Before the map exists (a
   // link opened the app) onMapCreated calls it again.
-  void _frame(MapSel? s, {LineSel? previous, bool force = false}) {
-    if (!shouldFrameSelection(s, zoomLocked: _zoomLocked, force: force)) return;
+  void _frame(MapSel? s, {LineSel? previous, bool fromMap = false, bool force = false}) {
+    if (!shouldFrameSelection(fromMap: fromMap, force: force)) return;
     final ext = viewExtent(sheetExtentFor(s), _collapsed);
     switch (s) {
       case StopSel(:final stop):
@@ -747,7 +772,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       case LineSel(:final line, :final variants):
         // The static can come seconds later: by then the user may be looking elsewhere on the map.
         Deps.of(context).api.lineStatic(line).then((st) {
-          if (!mounted || !identical(mapSel.value, s) || identical(_browsed, s) || !shouldFrameSelection(s, zoomLocked: _zoomLocked, force: force)) return;
+          if (!mounted || !identical(mapSel.value, s) || identical(_browsed, s)) return;
           // LinePanel resolves the default direction of a two-way line after loading.
           // It is still the same selection, even though its variants have just appeared.
           final resolving = previous?.line == line && previous?.variants == null;
@@ -854,6 +879,8 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     _stopsShown = null; // a new style shows its stops: trip focus mode hides them again
     if (!mounted) return;
     final showTracks = Deps.of(context).store.showTracks;
+    final walkColor = dark ? '#B8C4D4' : '#4A5568';
+    final walkCasing = dark ? '#1B1D21' : '#FFFFFF';
     // MapLibre iOS decodes at screen scale, Android at raw pixel size.
     // The station and stop artwork comes from staseis-map's mapIcons.ts.
     final px = (Platform.isIOS ? View.of(context).devicePixelRatio : 1.0) / 128;
@@ -954,8 +981,11 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     await add('trip-plan-ride', () => m.addLineLayer('trip-plan', 'trip-plan-ride',
         const LineLayerProperties(lineColor: ['get', 'color'], lineWidth: 5, lineJoin: 'round', lineCap: 'round'),
         filter: ['==', ['get', 'kind'], 'ride'], enableInteraction: false));
+    await add('trip-plan-walk-casing', () => m.addLineLayer('trip-plan', 'trip-plan-walk-casing',
+        LineLayerProperties(lineColor: walkCasing, lineWidth: 6.5, lineDasharray: const [2.2, 1.6], lineJoin: 'round', lineCap: 'butt'),
+        filter: ['==', ['get', 'kind'], 'walk'], enableInteraction: false));
     await add('trip-plan-walk', () => m.addLineLayer('trip-plan', 'trip-plan-walk',
-        const LineLayerProperties(lineColor: planWalkColor, lineWidth: 4, lineDasharray: [0, 2], lineJoin: 'round', lineCap: 'round'),
+        LineLayerProperties(lineColor: walkColor, lineWidth: 4.5, lineDasharray: const [2.2, 1.6], lineJoin: 'round', lineCap: 'butt'),
         filter: ['==', ['get', 'kind'], 'walk'], enableInteraction: false));
     await add('trip-plan-pin', () => m.addCircleLayer('trip-plan', 'trip-plan-pin',
         const CircleLayerProperties(circleRadius: ['interpolate', ['linear'], ['zoom'], 11, 4, 16, 7], circleColor: '#FFFFFF', circleStrokeColor: ['get', 'color'], circleStrokeWidth: 3),
@@ -1621,7 +1651,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       await m.setGeoJsonSource('vehicles', {'type': 'FeatureCollection', 'features': features});
     }
     if (vehiclesOnly) return;
-    if (!_zoomLocked && followBus.value && sel is BusSel) {
+    if (followBus.value && sel is BusSel) {
       final v = vehicles.where((x) => x.id == sel.vehicleId && x.line == sel.line).firstOrNull;
       if (v != null) {
         final base = _motion.shown('${v.line}|${v.id}') ?? _glidePos(v, nowS);
@@ -1887,34 +1917,34 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       final name = id.substring(3);
       final p = _drawnPlaces.where((x) => x.name == name).firstOrNull ?? Deps.of(context).store.placeNamed(name);
       if (p != null) {
-        mapSel.value = PlaceSel(savedPlaceTitle(p, context.l10n), (p.lat, p.lon), detail: p.label);
+        _selectFromMap(PlaceSel(savedPlaceTitle(p, context.l10n), (p.lat, p.lon), detail: p.label));
       }
     } else if (id.startsWith('r|')) {
       Deps.of(context).api.suburban().then((sub) {
         final st = sub.stations[id.substring(2)];
-        if (st != null) mapSel.value = StationSel(st.name, (st.lat, st.lon), lines: st.corridors, railId: st.id);
+        if (st != null) _selectFromMap(StationSel(st.name, (st.lat, st.lon), lines: st.corridors, railId: st.id));
       });
     } else if (RegExp(r'^m\d+$').hasMatch(id) && _metroJson != null) {
       final list = _metroJson!['stations'] as List;
       final i = int.parse(id.substring(1));
       if (i >= list.length) return;
       final st = list[i] as Map<String, dynamic>;
-      mapSel.value = StationSel(st['name'] as String, ((st['lat'] as num).toDouble(), (st['lon'] as num).toDouble()),
-          lines: [for (final l in st['lines'] as List) l as String]);
+      _selectFromMap(StationSel(st['name'] as String, ((st['lat'] as num).toDouble(), (st['lon'] as num).toDouble()),
+          lines: [for (final l in st['lines'] as List) l as String]));
     } else if (id.startsWith('ms|') && _muniStops?[id.substring(3)] != null) {
-      mapSel.value = MuniStopSel(id.substring(3), _muniStops![id.substring(3)]!);
+      _selectFromMap(MuniStopSel(id.substring(3), _muniStops![id.substring(3)]!));
     } else if (id.startsWith('v|')) {
       final p = id.split('|');
       final stop = switch (mapSel.value) { StopSel(:final stop) => stop, BusSel(:final stop) => stop, _ => null };
-      mapSel.value = BusSel(p[1], p[2], stop: stop);
+      _selectFromMap(BusSel(p[1], p[2], stop: stop));
     } else if (id.startsWith('s') && _ix != null) {
       final i = int.tryParse(id.substring(1));
       if (i == null || i >= _ix!.s.length) return;
       final s = _ix!.s[i];
       final sid = i < _ix!.ids.length && _ix!.ids[i].isNotEmpty ? _ix!.ids[i] : null;
-      mapSel.value = StopSel(StopRef(name: s.$1, lat: s.$2, lon: s.$3, lines: linesAt(_ix!, s.$1, s.$2, s.$3, stopId: sid), stopId: sid));
+      _selectFromMap(StopSel(StopRef(name: s.$1, lat: s.$2, lon: s.$3, lines: linesAt(_ix!, s.$1, s.$2, s.$3, stopId: sid), stopId: sid)));
     } else if (id.startsWith('rs|') && _routeSt?.stops[id.substring(3)] != null) {
-      mapSel.value = StopSel(routeStopRef(_routeSt!, id.substring(3), _ix));
+      _selectFromMap(StopSel(routeStopRef(_routeSt!, id.substring(3), _ix)));
     } else if (layer == 'route') {
       // The halo lies under the route, and the map gives a tap to the topmost layer: the route takes every tap on a
       // slow segment. As the web, the segment's speeds come first.
@@ -1927,7 +1957,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         if (sel is BusSel) {
           final v = _vehicles(Deps.of(context).store).where((x) => x.id == sel.vehicleId && x.line == sel.line).firstOrNull;
           final vv = v?.variant ?? sel.variant;
-          mapSel.value = LineSel(sel.line, variants: vv == null ? null : {vv}, stop: sel.stop);
+          _selectFromMap(LineSel(sel.line, variants: vv == null ? null : {vv}, stop: sel.stop));
         }
       });
     }
@@ -1938,7 +1968,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     final d = Deps.of(context);
     final t = context.tones;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final style = dark ? _dark ?? '${_style}dark' : '${_style}positron';
+    final style = dark ? _dark ?? '${_style}dark' : _light ?? '${_style}positron';
     if (_styleFor != null && _styleFor != style) _styled = false;
     _styleFor = style;
     final start = _me != null && _inCity(_me!) ? _me! : d.api.city.centre;
@@ -2025,7 +2055,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                   builder: (context, _) {
                     final b = _bearing.value;
                     final north = !_compass && b > 2 && b < 358;
-                    final foot = inset.top + _capTop + _capDp + _lockDp + (north ? _northDp : 0) + 8;
+                    final foot = inset.top + _capTop + _capDp + (north ? _northDp : 0) + 8;
                     final covered = !folded && h * (1 - _extent.value) < foot;
                     return IgnorePointer(
                       ignoring: covered,
@@ -2037,14 +2067,9 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                           compass: _compass,
                           centred: _centred,
                           bearing: b,
-                          zoomLocked: _zoomLocked,
                           onLayers: () => _mapSheet(context, d.store),
                           onNorth: () => _map?.animateCamera(CameraUpdate.bearingTo(0)),
                           onLocate: _locate,
-                          onZoomLock: () => setState(() {
-                            _zoomLocked = !_zoomLocked;
-                            if (_zoomLocked) followBus.value = false;
-                          }),
                         ),
                       ),
                     );
@@ -2973,13 +2998,10 @@ class MapControls extends StatelessWidget {
     required this.onLayers,
     required this.onLocate,
     required this.onNorth,
-    this.zoomLocked = false,
-    this.onZoomLock,
   });
-  final bool layersOn, compass, centred, zoomLocked;
+  final bool layersOn, compass, centred;
   final double bearing; // the map's rotation, degrees
   final VoidCallback onLayers, onLocate, onNorth;
-  final VoidCallback? onZoomLock;
 
   @override
   Widget build(BuildContext context) {
@@ -2992,7 +3014,7 @@ class MapControls extends StatelessWidget {
     Widget rule() => Container(width: 30, height: 1, color: t.ink.withValues(alpha: .2));
     return SizedBox(
       width: _capW,
-      height: _capDp + (onZoomLock != null ? _lockDp : 0) + (north ? _northDp : 0),
+      height: _capDp + (north ? _northDp : 0),
       child: _Glass(
         child: Column(children: [
           button('mapLayersBtn', layersOn ? l.mapLayersMine : l.mapLayers,
@@ -3004,11 +3026,6 @@ class MapControls extends StatelessWidget {
             rule(),
             button('mapNorthBtn', l.mapNorthUp,
                 Transform.rotate(angle: -bearing * pi / 180, child: const Icon(Icons.navigation, color: Color(0xFFD93025))), onNorth),
-          ],
-          if (onZoomLock != null) ...[
-            rule(),
-            button('mapZoomLockBtn', zoomLocked ? l.mapExploreMode : l.mapZoomLock,
-                Icon(zoomLocked ? Icons.lock : Icons.lock_open, color: zoomLocked ? t.accent : t.ink), onZoomLock!),
           ],
         ]),
       ),

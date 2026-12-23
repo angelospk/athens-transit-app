@@ -8,7 +8,7 @@ import 'dart:isolate';
 
 import 'package:flutter/services.dart';
 
-import 'nearby.dart' show fold;
+import 'nearby.dart' show fold, greeklish;
 
 final _accented = RegExp('[ΆΈΉΊΌΎΏΪΫάέήίόύώϊϋΐΰ]');
 final _word = RegExp(r'\p{L}+', unicode: true);
@@ -40,11 +40,39 @@ Map<String, String> _buildAccentsMap(String raw) {
 }
 
 Map<String, String>? _accents;
+Map<String, String>? _greeklishDict;
 final _titleCache = <String, String>{};
+final _latinWord = RegExp(r'\b[A-Za-z]{3,}\b');
+
+/// Builds a map from [greeklish] key to accented Greek word for words of length >= 3.
+Map<String, String> buildGreeklishDict(Iterable<String> words) {
+  final out = <String, String>{};
+  for (final w in words) {
+    if (w.length < 3) continue;
+    out.putIfAbsent(greeklish(w), () => w);
+  }
+  return out;
+}
+
+/// Converts Latin tokens (length >= 3) in [query] to Greek using [dict] (keyed by [greeklish]).
+/// Numbers, punctuation and Greek tokens are preserved. Returns null if nothing changed.
+String? greeklishToGreekQuery(String query, Map<String, String> dict) {
+  if (dict.isEmpty) return null;
+  var changed = false;
+  final out = query.replaceAllMapped(_latinWord, (m) {
+    final tok = m[0]!;
+    final hit = dict[greeklish(tok)];
+    if (hit == null) return tok;
+    changed = true;
+    return hit;
+  });
+  return changed ? out : null;
+}
 
 /// The word table (accented, lower case). Null drops it.
 void setAccents(List<String>? words) {
   _accents = words == null ? null : {for (final a in words) _foldWord(a): a};
+  _greeklishDict = null;
   _titleCache.clear();
 }
 
@@ -53,8 +81,16 @@ Future<void> loadAccents() async {
   try {
     final raw = await rootBundle.loadString('assets/accents.json');
     _accents = await Isolate.run(() => _buildAccentsMap(raw));
+    _greeklishDict = null;
     _titleCache.clear();
   } catch (_) {}
+}
+
+/// Lazily returns the greeklish -> Greek word map from the loaded accents table.
+Future<Map<String, String>> loadGreeklishDict() async {
+  if (_greeklishDict case final d?) return d;
+  if (_accents == null) await loadAccents();
+  return _greeklishDict = _accents == null ? const {} : buildGreeklishDict(_accents!.values);
 }
 
 const _acronyms = {'ΙΚΑ', 'ΟΤΕ', 'ΗΣΑΠ', 'ΔΕΗ', 'ΕΥΔΑΠ', 'ΚΑΠΗ', 'ΟΑΕΔ', 'ΤΥΠΕΤ', 'ΕΚΑΒ', 'ΚΑΤ', 'ΚΤΕΛ', 'ΟΑΚΑ', 'ΤΕΙ', 'ΕΛΤΑ', 'ΟΣΕ', 'ΣΕΦ', 'ΟΑΣΑ', 'ΕΡΤ', 'ΕΟΤ'};

@@ -2689,6 +2689,12 @@ abstract class AppLocalizations {
   /// **'Ώρα αναχώρησης από την αφετηρία + η διαδρομή ως εδώ με μέση ταχύτητα. Όχι live.'**
   String get stopPlannedNote;
 
+  /// Subtle note on a stop board when showing cached offline arrivals counting down from a past snapshot.
+  ///
+  /// In el, this message translates to:
+  /// **'Εκτίμηση από {time} · οι χρόνοι ενδέχεται να έχουν αλλάξει'**
+  String stopEstimatedFrom(String time);
+
   /// No description provided for @stopPlannedMore.
   ///
   /// In el, this message translates to:
@@ -4963,18 +4969,6 @@ abstract class AppLocalizations {
   /// **'Βόρειος πάνω'**
   String get mapNorthUp;
 
-  /// Map button tooltip: turn on Explore mode so selections do not move the camera.
-  ///
-  /// In el, this message translates to:
-  /// **'Κλείδωμα ζουμ'**
-  String get mapZoomLock;
-
-  /// Map button tooltip when Explore mode (zoom lock) is active.
-  ///
-  /// In el, this message translates to:
-  /// **'Ελεύθερη εξερεύνηση'**
-  String get mapExploreMode;
-
   /// Map button tooltip after centring: the next tap rotates the map with the phone's compass.
   ///
   /// In el, this message translates to:
@@ -5646,6 +5640,48 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Βρες νέα διαδρομή'**
   String get tripReplan;
+
+  /// No description provided for @tripReroute.
+  ///
+  /// In el, this message translates to:
+  /// **'Αναπροσαρμογή'**
+  String get tripReroute;
+
+  /// No description provided for @tripRerouteSearching.
+  ///
+  /// In el, this message translates to:
+  /// **'Εκτός διαδρομής · αναζήτηση νέας διαδρομής…'**
+  String get tripRerouteSearching;
+
+  /// No description provided for @tripRerouteReady.
+  ///
+  /// In el, this message translates to:
+  /// **'Νέα διαδρομή από τη θέση σου'**
+  String get tripRerouteReady;
+
+  /// No description provided for @tripRerouteUndo.
+  ///
+  /// In el, this message translates to:
+  /// **'Αναίρεση'**
+  String get tripRerouteUndo;
+
+  /// No description provided for @tripRerouteFailed.
+  ///
+  /// In el, this message translates to:
+  /// **'Δεν βρέθηκε νέα διαδρομή'**
+  String get tripRerouteFailed;
+
+  /// No description provided for @tripRerouteOffline.
+  ///
+  /// In el, this message translates to:
+  /// **'Η αναπροσαρμογή χρειάζεται σύνδεση και θέση'**
+  String get tripRerouteOffline;
+
+  /// No description provided for @tripRerouteFromHere.
+  ///
+  /// In el, this message translates to:
+  /// **'Η θέση μου'**
+  String get tripRerouteFromHere;
 
   /// Trip focus card: the planned bus has gone, the user is still at the stop.
   ///

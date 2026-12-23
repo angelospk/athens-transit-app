@@ -4,6 +4,7 @@
 import 'models.dart';
 import 'muni.dart';
 import 'rail.dart';
+import 'geo.dart';
 
 typedef Geo = Map<String, dynamic>;
 typedef DrawnLine = ({String line, String color, LineStatic st, Set<String>? only});
@@ -66,11 +67,59 @@ Geo muniStopsGeo(MuniCard c, Map<String, MuniStop> stops, String color) => _fc([
 
 bool isTram(String line) => line.startsWith('T');
 
+class _MetroStation {
+  _MetroStation({required this.index, required this.name, required this.lat, required this.lon, required this.lines});
+  int index;
+  String name;
+  double lat, lon;
+  List<String> lines;
+}
+
+List<_MetroStation> _mergeMetroStations(List<_MetroStation> input) {
+  final out = <_MetroStation>[];
+  for (final station in input) {
+    final metro = station.lines.where((line) => !isTram(line)).toSet();
+    var match = -1;
+    for (var i = 0; i < out.length; i++) {
+      final other = out[i];
+      if (metro.intersection(other.lines.where((line) => !isTram(line)).toSet()).isNotEmpty &&
+          distM((station.lat, station.lon), (other.lat, other.lon)) <= 150) {
+        match = i;
+        break;
+      }
+    }
+    if (match < 0) {
+      out.add(station);
+      continue;
+    }
+    final other = out[match];
+    final stationIsCanonical = !isTram(station.lines.firstOrNull ?? '');
+    final otherIsCanonical = !isTram(other.lines.firstOrNull ?? '');
+    if (stationIsCanonical && !otherIsCanonical) {
+      station.lines = [...station.lines, ...other.lines].toSet().toList();
+      out[match] = station;
+    } else {
+      other.lines = [...other.lines, ...station.lines].toSet().toList();
+    }
+  }
+  return out;
+}
+
 // metro.json: tracks and stations. `tram` is true for tram tracks and for stations only the tram
 // serves, so the map can hide metro and tram apart; a shared station counts as a metro station.
 Geo metroGeo(Map<String, dynamic> j, {required String Function(String) name}) {
   final lines = [for (final l in j['lines'] as List) l as Map<String, dynamic>];
   final colors = {for (final l in lines) l['id']: l['color']};
+  final stations = _mergeMetroStations([
+    for (final (i, s) in (j['stations'] as List).indexed)
+      _MetroStation(
+        index: i,
+        name: s['name'] as String,
+        lat: (s['lat'] as num).toDouble(),
+        lon: (s['lon'] as num).toDouble(),
+        lines: [for (final x in s['lines'] as List) x as String],
+      ),
+  ]);
   return _fc([
     for (final l in lines)
       for (final p in l['paths'] as List)
@@ -79,15 +128,15 @@ Geo metroGeo(Map<String, dynamic> j, {required String Function(String) name}) {
           'properties': {'color': l['color'], 'tram': isTram(l['id'] as String)},
           'geometry': {'type': 'LineString', 'coordinates': p},
         },
-    for (final (i, s) in (j['stations'] as List).indexed)
+    for (final s in stations)
       () {
-        final ids = [for (final x in s['lines'] as List) x as String];
+        final ids = s.lines;
         final first = ids.where((x) => !isTram(x)).firstOrNull ?? ids.firstOrNull;
         return {
           'type': 'Feature',
-          'id': 'm$i',
-          'properties': {'name': name(s['name'] as String), 'color': colors[first] ?? '#43474E', 'tram': ids.every(isTram)},
-          'geometry': {'type': 'Point', 'coordinates': [s['lon'], s['lat']]},
+          'id': 'm${s.index}',
+          'properties': {'name': name(s.name), 'lines': ids, 'color': colors[first] ?? '#43474E', 'tram': ids.every(isTram)},
+          'geometry': {'type': 'Point', 'coordinates': [s.lon, s.lat]},
         };
       }(),
   ]);

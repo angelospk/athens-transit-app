@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:athens_transit/core/basemap.dart';
+import 'package:athens_transit/data/basemap.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -20,5 +21,12 @@ void main() {
     expect(ls[1]['paint'], {'line-color': '#3a3d44', 'line-width': 2});
     expect(ls[2]['paint']['text-color'], '#a8adb5');
     expect(ls[3]['paint']['line-color'], '#000');
+  });
+
+  test('map style validation requires sources and layers', () {
+    expect(validMapStyle({'sources': {}, 'layers': []}), isTrue);
+    expect(validMapStyle({'layers': []}), isFalse);
+    expect(validMapStyle({'sources': {}}), isFalse);
+    expect(validMapStyle('not json'), isFalse);
   });
 }

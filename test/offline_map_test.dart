@@ -28,4 +28,13 @@ void main() {
     expect(b.s < 37.95 && b.n > 38.05 && b.w < 23.65 && b.e > 23.95, isTrue); // Piraeus to Kifisia, the airport
     expect((b.n - b.s) * (b.e - b.w), lessThan(0.2)); // 0.3 x 0.5 degrees: measured ~38 MB (z0-14)
   });
+
+  test('corridor bounds add a 400 m buffer around all trip points', () {
+    final b = corridorBounds([(37.98, 23.72), (37.99, 23.73)]);
+    expect(b.south, closeTo(37.9764, .0001));
+    expect(b.west, lessThan(23.716));
+    expect(b.north, closeTo(37.9936, .0001));
+    expect(b.east, greaterThan(23.734));
+    expect(corridorArea(b), lessThan(.001));
+  });
 }

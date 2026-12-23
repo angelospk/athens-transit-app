@@ -52,8 +52,8 @@ void main() {
     expect((exit.exit, exit.from, exit.to), (true, 'Σύνταγμα', 'Σύνταγμα'));
     expect(exit.fromAt, isNotNull); // a tap shows the station on the map
     expect((walk.exit, walk.from, walk.to), (false, 'Σύνταγμα', ''));
-    // The two keep the final walk's minutes (255 s, rounded up: 5): 3 out, 2 on the street.
-    expect((exit.min, walk.min), (3, 2));
+    // The two keep the final walk's minutes (255 s: 109 m / 1.33 m/s = 82 s -> 1′ street, 173 s -> 3′ out).
+    expect((exit.min, walk.min), (3, 1));
   });
 
   test('no exit step: a walk that only covers its distance, a walk after a bus, a walk that starts no ride', () {
@@ -67,7 +67,7 @@ void main() {
       leg('walk', 'oasa:2', null, 2900, 3155, dist: 109),
     ]);
     expect(bus.where((x) => x.exit), isEmpty);
-    expect(bus.last.min, 5);
+    expect(bus.last.min, 4);
   });
 
   test('a short final walk keeps the station exit and its minutes', () {
@@ -100,7 +100,7 @@ void main() {
       leg('ride', 'stasy:b', 'stasy:a', 3100, 3400, line: 'stasy:M3', mode: 'metro'),
     ]);
     expect(change.map((s) => s.kind), [StepKind.metro, StepKind.walk, StepKind.metro]);
-    expect((change[1].change, change[1].exit, change[1].min, change.last.wait), (true, false, 3, 1));
+    expect((change[1].change, change[1].exit, change[1].min, change.last.wait), (true, false, 2, 1));
   });
 
   testWidgets('the route screen names the way out', (t) async {

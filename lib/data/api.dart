@@ -23,6 +23,7 @@ import '../core/eta.dart' show Arrival;
 import '../core/geo.dart';
 import '../core/models.dart';
 import '../core/muni.dart';
+import '../core/names.dart' show greeklishToGreekQuery, loadGreeklishDict;
 import '../core/nearby.dart' show fold, nameMatches;
 import '../core/plan.dart';
 import '../core/train_marker.dart';
@@ -234,7 +235,7 @@ class ServerArrival {
 
   /// The app's arrival at server time [nowS] (seconds until [at], never past 0), or null for a timetable run
   /// or an arrival more than 60 s past its time (matching the web's GONE_MS).
-  Arrival? toArrival(int nowS) {
+  Arrival? toArrival(int nowS, {bool estimate = false}) {
     if (source == 'schedule') return null;
     final left = at - nowS;
     if (left < -60) return null;
@@ -247,10 +248,14 @@ class ServerArrival {
       stopsLeft: stopsAway,
       delayS: delayS,
       positionAt: positionAt,
+      estimate: estimate,
       distanceM: distanceM,
     );
   }
 }
+
+/// How long a disk-cached stop board stays usable when offline (seconds).
+const stopBoardMaxAgeS = 3 * 3600;
 
 /// The backend's stop board (`GET /v1/stops/{id}`).
 class ServerStopBoard {
@@ -261,13 +266,27 @@ class ServerStopBoard {
     required this.refreshing,
     required this.updatedAt,
     this.code,
+    this.fromCache = false,
   });
   final List<ServerArrival> arrivals;
   final List<Map<String, dynamic>> usual;
   final bool warming, refreshing;
   final int updatedAt;
   final String? code;
+  final bool fromCache;
   bool get pending => warming || refreshing;
+
+  ServerStopBoard asCached() => fromCache
+      ? this
+      : ServerStopBoard(
+          arrivals: arrivals,
+          usual: usual,
+          warming: warming,
+          refreshing: refreshing,
+          updatedAt: updatedAt,
+          code: code,
+          fromCache: true,
+        );
 }
 
 ServerStopBoard? parseServerStopBoard(Object? body) {
@@ -701,8 +720,26 @@ class Api {
   final _stopBoards = <String, ({ServerStopBoard board, int until})>{};
   final _stopBoardFlights = <String, Future<ServerStopBoard?>>{};
 
+  ServerStopBoard? _freshCachedStopBoard(ServerStopBoard? b) {
+    if (b == null || b.pending || b.updatedAt <= 0) return null;
+    if (nowS - b.updatedAt > stopBoardMaxAgeS) return null;
+    return b.asCached();
+  }
+
+  Future<ServerStopBoard?> _cachedStopBoard(String stopId) async {
+    final mem = _freshCachedStopBoard(_stopBoards[stopId]?.board);
+    if (mem != null) return mem;
+    try {
+      final raw = await _cache.read(_key('stop_$stopId'));
+      return _freshCachedStopBoard(parseServerStopBoard(raw));
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// The stop's board from `/v1/stops/{id}` (CONTRACT rev 22): cached for 15 s when settled, never when
-  /// warming or refreshing (the caller retries those in 2 s). Null on a failed or malformed answer.
+  /// warming or refreshing (the caller retries those in 2 s). Settled boards are persisted to disk so
+  /// offline visits keep counting down from the last snapshot for up to 3 hours.
   Future<ServerStopBoard?> stopBoard(String stopId) {
     final hit = _stopBoards[stopId];
     if (hit != null && _monoMs() < hit.until) return Future.value(hit.board);
@@ -710,16 +747,24 @@ class Api {
     if (flight != null) return flight;
     final f = () async {
       try {
-        final b = parseServerStopBoard(await _get('${city.api}/v1/stops/${Uri.encodeComponent(stopId)}', timeout: const Duration(seconds: 10)));
-        if (b != null) _stopBoards[stopId] = (board: b, until: b.pending ? 0 : _monoMs() + 15000);
-        return b;
+        final raw = await _get('${city.api}/v1/stops/${Uri.encodeComponent(stopId)}', timeout: const Duration(seconds: 10));
+        final b = parseServerStopBoard(raw);
+        if (b != null) {
+          _stopBoards[stopId] = (board: b, until: b.pending ? 0 : _monoMs() + 15000);
+          if (!b.pending && b.updatedAt > 0) {
+            await _cache.write(_key('stop_$stopId'), raw).catchError((_) {});
+          }
+          return b;
+        }
+        return null;
       } on ApiError catch (e) {
         if (e.warmingUp) {
           return const ServerStopBoard(arrivals: [], usual: [], warming: true, refreshing: false, updatedAt: 0);
         }
+        if (e.status == 0 || e.status >= 500) return await _cachedStopBoard(stopId);
         return null;
       } catch (_) {
-        return null;
+        return await _cachedStopBoard(stopId);
       }
     }();
     _stopBoardFlights[stopId] = f;
@@ -1073,7 +1118,14 @@ class Api {
       return _parseFeatures(j, matchQuery, numbered: numbered);
     }
 
-    if (!numbered) return (hits: await ask(q, false, q), numbered: null);
+    if (!numbered) {
+      var found = await ask(q, false, q);
+      if (found.isEmpty && RegExp(r'[A-Za-z]').hasMatch(q)) {
+        final alt = greeklishToGreekQuery(q, await loadGreeklishDict());
+        if (alt != null) found = await ask(alt, false, q);
+      }
+      return (hits: found, numbered: null);
+    }
     final address = _addressQuery.firstMatch(q);
     var found = await ask(q, true, q);
     List<Place> matchesOf(List<Place> list) => [for (final p in list) if (p.address == AddressCheck.matched) p];
@@ -1083,6 +1135,13 @@ class Api {
       // One targeted address-layer retry for an approved alias; combine before deciding.
       found = _combine(found, await ask(retry.query, true, q));
       matches = matchesOf(found);
+    }
+    if (found.isEmpty && RegExp(r'[A-Za-z]').hasMatch(q)) {
+      final alt = greeklishToGreekQuery(q, await loadGreeklishDict());
+      if (alt != null) {
+        found = _combine(found, await ask(alt, true, q));
+        matches = matchesOf(found);
+      }
     }
     if (found.isEmpty) {
       // A miss in the address layer asks once more without a filter; keep that fallback preview-only.

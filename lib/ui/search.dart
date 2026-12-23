@@ -100,6 +100,7 @@ class _SearchFieldState extends State<SearchField> {
   // back. [_picked]: the field shows the pick, not a query (no results, and back goes to the card first).
   bool _picked = false;
   bool _offline = false;
+  bool _placesDone = false;
   String _query = '';
   List<_Recent> _recent = [];
   Api? _api;
@@ -125,6 +126,7 @@ class _SearchFieldState extends State<SearchField> {
       _picked = false;
       _hidden = 0;
       _offline = false;
+      _placesDone = false;
       _query = '';
       _c.clear();
       _sync();
@@ -360,6 +362,7 @@ class _SearchFieldState extends State<SearchField> {
     _wait?.cancel();
     final n = ++_asked;
     _offline = false;
+    _placesDone = false;
     if (f.isEmpty) {
       setState(() {
         _lineHits = [];
@@ -386,13 +389,17 @@ class _SearchFieldState extends State<SearchField> {
           if (mounted && n == _asked && identical(_api, api)) {
             setState(() {
               _offline = false;
+              _placesDone = true;
               _remote = ps;
               _placeHits = _mergedPlaces(query);
             });
           }
         } catch (_) {
           if (mounted && n == _asked && identical(_api, api)) {
-            setState(() => _offline = true);
+            setState(() {
+              _offline = true;
+              _placesDone = true;
+            });
           }
         }
       });
@@ -743,6 +750,30 @@ class _SearchFieldState extends State<SearchField> {
               for (final p in _placeHits) placeRow(p),
             ]),
         )),
+      if (!_picked &&
+          !_offline &&
+          _placesDone &&
+          _c.text.trim().length >= 2 &&
+          _hidden == 0 &&
+          _cityHits.isEmpty &&
+          savedHits.isEmpty &&
+          _lineHits.isEmpty &&
+          _muniHits.isEmpty &&
+          _stopHits.isEmpty &&
+          _placeHits.isEmpty &&
+          _stationHits.isEmpty)
+        Material(
+          color: t.ground,
+          elevation: 3,
+          borderRadius: BorderRadius.circular(20),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Text(
+              context.l10n.plannerPlaceNotFound,
+              style: TextStyle(fontSize: 13.5, color: t.muted),
+            ),
+          ),
+        ),
     ]));
   }
 }

@@ -33,6 +33,7 @@ class StopArrivalSummary extends StatefulWidget {
 class _StopArrivalSummaryState extends State<StopArrivalSummary> with WidgetsBindingObserver, ActivePollMixin {
   StopBoard? _board;
   Timer? _timer;
+  Timer? _tickTimer;
   StopBoard? _loadingBoard;
 
   void _startTimer() {
@@ -40,12 +41,20 @@ class _StopArrivalSummaryState extends State<StopArrivalSummary> with WidgetsBin
     _timer ??= Timer.periodic(const Duration(seconds: 30), (_) {
       if (pollActive) _load();
     });
+    _tickTimer ??= Timer.periodic(const Duration(seconds: 15), (_) {
+      final board = _board;
+      if (mounted && pollActive && board != null && (board.offline || board.server?.fromCache == true)) {
+        setState(() {});
+      }
+    });
   }
 
   @override
   void onPollPause() {
     _timer?.cancel();
     _timer = null;
+    _tickTimer?.cancel();
+    _tickTimer = null;
   }
 
   @override
@@ -110,6 +119,7 @@ class _StopArrivalSummaryState extends State<StopArrivalSummary> with WidgetsBin
   @override
   void dispose() {
     _timer?.cancel();
+    _tickTimer?.cancel();
     super.dispose();
   }
 
@@ -146,8 +156,13 @@ class _StopArrivalSummaryState extends State<StopArrivalSummary> with WidgetsBin
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (board.offline)
-              Text(l.widgetsOffline, style: Ds.meta.copyWith(color: t.muted)),
+            if (board.offline || board.server?.fromCache == true)
+              Text(
+                (!d.api.net.value || board.server?.fromCache == true) && board.dataAt != null
+                    ? netBarText(l, board.dataAt, d.live.nowS)
+                    : l.widgetsOffline,
+                style: Ds.meta.copyWith(color: t.muted),
+              ),
             for (final g in live)
               ArrivalRow(
                 first: g.$1,

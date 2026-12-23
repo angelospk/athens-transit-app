@@ -3,14 +3,58 @@
 // far as the backend serves). Small: about 8 KB a timetable day, so it runs on any network. A new GTFS
 // reaches the disk with the next day's run (the static files also refresh behind every read).
 
+import 'dart:convert';
+
 import '../core/athens_time.dart';
 import 'api.dart';
 import 'store.dart';
 
 const packDays = 8;
+const maxRecentOfflineLines = 10;
 
-/// The lines to keep: starred, on saved stops, in alerts.
-Set<String> offlineLines(AppStore s) => {...s.myLines, for (final f in s.favs) ...f.lines, for (final r in s.rules) if (r.city == s.city.id) r.line};
+/// Recently visited lines (and lines serving recently visited stops) from search history.
+List<String> _recentLines(AppStore s) {
+  final out = <String>[];
+  final seen = <String>{};
+  void add(String line) {
+    if (line.isNotEmpty && seen.add(line) && out.length < maxRecentOfflineLines) {
+      out.add(line);
+    }
+  }
+
+  try {
+    final raw = s.prefs.getString('search.recent.${s.city.id}');
+    if (raw == null) return out;
+    final decoded = jsonDecode(raw);
+    if (decoded is! List) return out;
+    for (final item in decoded) {
+      if (item is! Map) continue;
+      final kind = item['k'];
+      if (kind == 'line') {
+        final line = item['l'];
+        if (line is String) add(line);
+      } else if (kind == 'stop') {
+        final lines = item['ls'];
+        if (lines is List) {
+          for (final l in lines) {
+            if (l is String) add(l);
+          }
+        }
+      }
+      if (out.length >= maxRecentOfflineLines) break;
+    }
+  } catch (_) {/* ignore unreadable history */}
+  return out;
+}
+
+/// The lines to keep: starred, on saved stops, in alerts, and recently visited lines/stops.
+Set<String> offlineLines(AppStore s) => {
+      ...s.myLines,
+      for (final f in s.favs) ...f.lines,
+      for (final r in s.rules)
+        if (r.city == s.city.id) r.line,
+      ..._recentLines(s),
+    };
 
 bool _busy = false;
 int _epoch = 0; // «Διαγραφή όλων» moves it on: a run in progress stops before its next line

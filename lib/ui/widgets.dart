@@ -432,19 +432,21 @@ class Dot extends StatelessWidget {
 // «τελ. ενημέρωση: 23:08:14» (the last fetch that worked; it changes with each automatic refresh; nothing
 // before the first one) or the offline note.
 class LiveNote extends StatelessWidget {
-  const LiveNote({super.key});
+  const LiveNote({super.key, this.dataAt});
+  final int? dataAt; // optional override (e.g. a stop board's own cached timestamp)
   @override
   Widget build(BuildContext context) {
-    final live = Deps.of(context).live;
+    final d = Deps.of(context);
+    final live = d.live;
     final t = context.tones;
     return ListenableBuilder(
-      listenable: live,
+      listenable: Listenable.merge([live, d.api.net]),
       builder: (context, _) {
         final at = live.lastOkAt;
         final l = context.l10n;
-        if (live.isOffline) {
-          final dataAt = live.dataAt; // the data's own time, not the fetch's
-          final when = dataAt == null ? '' : ' · ${l.widgetsLastData(dataClock(dataAt, live.nowS))}';
+        if (live.isOffline || !d.api.net.value) {
+          final ts = dataAt ?? live.dataAt; // the data's own time, not the fetch's
+          final when = ts == null ? '' : ' · ${l.widgetsLastData(dataClock(ts, live.nowS))}';
           // No Flexible: the note often sits in a Row beside an Expanded, where its width is unbounded.
           return Row(mainAxisSize: MainAxisSize.min, children: [Dot(t.late), const SizedBox(width: 6), Text('${l.widgetsOffline}$when', style: TextStyle(fontSize: 12, color: t.muted))]);
         }

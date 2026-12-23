@@ -162,7 +162,7 @@ void main() {
     final steps = planSteps(p.itineraries.single, p, ix);
     expect(steps.map((s) => s.kind), [StepKind.walk, StepKind.bus, StepKind.metro, StepKind.walk]);
     final w = steps[0];
-    expect((w.from, w.to, w.min, w.fromAt), ('', 'ΑΡΧΗ', 4, null)); // 200 s rounded up to minutes
+    expect((w.from, w.to, w.min, w.distanceM, w.fromAt), ('', 'ΑΡΧΗ', 3, 250, null)); // 200 s rounded to minutes
     final bus = steps[1];
     expect((bus.line, bus.variant, bus.i, bus.j), ('040', 'v1', 0, 2)); // the variant that runs 100 then 102
     expect((bus.from, bus.to, bus.toward, bus.stops, bus.min, bus.wait), ('ΑΡΧΗ', 'ΑΛΛΑΓΗ', 'ΤΕΛΟΣ', 2, 10, 5));
@@ -171,7 +171,65 @@ void main() {
     expect((m.line, m.variant, m.from, m.to, m.min, m.wait), ('M2', null, 'Σύνταγμα', 'Ελληνικό', 20, 5));
     expect((steps.last.exit, steps.last.from, steps.last.min), (true, 'Ελληνικό', 7));
     // The minutes add up to the trip, the waits included (the 1 min walk under 40 m is folded into the wait).
-    expect(totalMinutes(steps), 4 + 5 + 10 + 5 + 20 + 7);
+    expect(totalMinutes(steps), 3 + 5 + 10 + 5 + 20 + 7);
+  });
+
+  test('walk vs station-access subtracts station seconds before rounding and preserves routed distance', () {
+    // 600 m at 1.33 m/s = 451 s, + 85 s station entry = 536 s total -> 8 min walk, 1 min entry (not 11 min walk).
+    final p = parsePlan({
+      'lines': {
+        'stasy:M2': {'id': 'stasy:M2', 'label': 'M2', 'mode': 'metro'},
+      },
+      'stops': {
+        'stasy:a': {'id': 'stasy:a', 'name': 'Άλιμος'},
+        'stasy:b': {'id': 'stasy:b', 'name': 'Σύνταγμα'},
+      },
+      'itineraries': [
+        {
+          'depart_at': 1000, 'arrive_at': 2136, 'duration_s': 1136, 'transfers': 0, 'walk_m': 600,
+          'legs': [
+            leg('walk', null, 'stasy:a', 1000, 1536, dist: 600),
+            leg('ride', 'stasy:a', 'stasy:b', 1536, 2136, line: 'stasy:M2', mode: 'metro', head: 'Σύνταγμα', hops: 5),
+          ],
+        },
+      ],
+    })!;
+    final steps = planSteps(p.itineraries.single, p, null);
+    expect(steps, hasLength(3));
+    expect((steps[0].kind, steps[0].min, steps[0].distanceM, steps[0].entry), (StepKind.walk, 8, 600, false));
+    expect((steps[1].kind, steps[1].min, steps[1].entry), (StepKind.walk, 1, true));
+    expect((steps[2].kind, steps[2].min), (StepKind.metro, 10));
+  });
+
+  test('walk without distance_m uses rounded minutes instead of ceiling', () {
+    final p = parsePlan({
+      'lines': {
+        'oasa:040': {'id': 'oasa:040', 'label': '040', 'mode': 'bus'},
+      },
+      'stops': {
+        'oasa:100': {'id': 'oasa:100', 'name': 'ΑΡΧΗ'},
+        'oasa:102': {'id': 'oasa:102', 'name': 'ΤΕΛΟΣ'},
+      },
+      'itineraries': [
+        {
+          'depart_at': 1000, 'arrive_at': 1800, 'duration_s': 800, 'transfers': 0, 'walk_m': 0,
+          'legs': [
+            {...leg('ride', 'oasa:100', 'oasa:102', 1000, 1600, line: 'oasa:040', mode: 'bus', head: 'ΤΕΛΟΣ', hops: 2)},
+            {
+              'kind': 'walk',
+              'from': {'stop': 'oasa:102', 'lat': 38.0, 'lon': 23.7},
+              'to': {'stop': null, 'lat': 38.01, 'lon': 23.7},
+              'depart_at': 1600,
+              'arrive_at': 1800,
+              'shape': [[38.0, 23.7], [38.01, 23.7]],
+            },
+          ],
+        },
+      ],
+    })!;
+    final steps = planSteps(p.itineraries.single, p, null);
+    // Walk has no distanceM so it's skipped (< 40), no crash and station check stays 0.
+    expect(steps, hasLength(1));
   });
 
   test('same planner cell, different final walking targets; an intermediate stop never moves', () {

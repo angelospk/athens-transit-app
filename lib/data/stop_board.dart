@@ -154,14 +154,14 @@ class StopBoard {
     return {for (final l in lines) if (hub.offline.contains(l) && !liveServer.contains(l)) l};
   }
 
-  List<Arrival> _serverArrivals(int nowS) {
+  List<Arrival> _serverArrivals(int nowS, {bool estimate = false}) {
     final b = server;
     if (b == null) return const [];
     final out = <Arrival>[];
     for (final row in b.arrivals) {
       if (lines.isNotEmpty && !lines.contains(row.line)) continue;
       if (row.at < nowS - 60) continue;
-      final a = row.toArrival(nowS);
+      final a = row.toArrival(nowS, estimate: estimate);
       if (a != null) out.add(a);
     }
     return out;
@@ -229,6 +229,23 @@ class StopBoard {
       !hub.api.net.value ||
       (lines.isNotEmpty && lines.every(hub.offline.contains));
 
+  /// The freshest Unix epoch timestamp (seconds) among this stop's server board and cached line snapshots.
+  int? get dataAt {
+    int? best;
+    void take(int? t) {
+      if (t != null && t > 0 && (best == null || t > best!)) best = t;
+    }
+
+    take(server?.updatedAt);
+    for (final line in lines) {
+      take(hub.lives[line]?.updatedAt);
+      take(_nearby[line]?.updatedAt);
+      take(_savedNearby[line]?.updatedAt);
+      take(_savedLines[line]?.updatedAt);
+    }
+    return best;
+  }
+
   /// An empty result only confirms the absence of an approaching GPS bus when
   /// every line has current coverage.
   bool get hasLiveCoverage => _knowsLines && lines.every(_hasLineCoverage);
@@ -270,7 +287,10 @@ class StopBoard {
 
   List<Arrival> _arrivals({required bool includeEstimates}) {
     final now = hub.nowS;
-    final serverRows = offline ? const <Arrival>[] : _serverArrivals(now);
+    final serverOffline = offline || (server?.fromCache ?? false);
+    final serverRows = serverOffline
+        ? (includeEstimates ? _serverArrivals(now, estimate: true) : const <Arrival>[])
+        : _serverArrivals(now);
     final out = <Arrival>[];
     for (final line in lines) {
       final st = hub.statics[line];

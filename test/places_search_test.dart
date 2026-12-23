@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:athens_transit/core/address_rules.dart';
 import 'package:athens_transit/core/city.dart';
+import 'package:athens_transit/core/names.dart' show buildGreeklishDict, greeklishToGreekQuery, setAccents;
 import 'package:athens_transit/core/nearby.dart' show fold;
 import 'package:athens_transit/core/places_index.dart';
 import 'package:athens_transit/data/api.dart';
@@ -710,6 +711,62 @@ void main() {
       }
       expect(api.cachedPlaces('q0'), isNull);
       expect(api.cachedPlaces('q${Api.placeCacheMax + 4}'), isNotNull);
+    });
+  });
+
+  group('Greeklish query fallback', () {
+    setUp(() {
+      final raw = File('assets/accents.json').readAsStringSync();
+      setAccents((jsonDecode(raw) as List).cast<String>());
+    });
+
+    tearDown(() => setAccents(null));
+
+    test('greeklishToGreekQuery transliterates Latin words and leaves Greek/numbers alone', () {
+      final raw = File('assets/accents.json').readAsStringSync();
+      final dict = buildGreeklishDict((jsonDecode(raw) as List).cast<String>());
+      expect(greeklishToGreekQuery('Eschilou alimos', dict), 'αισχύλου άλιμος');
+      expect(greeklishToGreekQuery('Eschilou 12 alimos', dict), 'αισχύλου 12 άλιμος');
+      expect(greeklishToGreekQuery('Αισχύλου Άλιμος', dict), isNull);
+      expect(greeklishToGreekQuery('12', dict), isNull);
+      expect(greeklishToGreekQuery('ab cd', dict), isNull);
+    });
+
+    test('Api.places retries once with Greek query when Latin query returns empty', () async {
+      final queries = <String>[];
+      final api = _api(MockClient((r) async {
+        final q = r.url.queryParameters['q']!;
+        queries.add(q);
+        if (q == 'αισχύλου άλιμος') return _tachyon([('Αισχύλου', 37.915, 23.719)]);
+        return _tachyon([]);
+      }));
+      final hits = await api.places('Eschilou alimos');
+      expect(queries, ['Eschilou alimos', 'αισχύλου άλιμος']);
+      expect(hits.single.name, 'Αισχύλου');
+    });
+
+    test('numbered Greeklish fallback keeps structured verification intact', () async {
+      final queries = <(String, String?)>[];
+      final api = _api(MockClient((r) async {
+        final q = r.url.queryParameters['q']!;
+        final layer = r.url.queryParameters['layer'];
+        queries.add((q, layer));
+        if (q == 'αισχύλου 12 άλιμος' && layer == 'address') {
+          return http.Response.bytes(utf8.encode(jsonEncode({
+            'features': [
+              {
+                'properties': {'type': 'house', 'street': 'Αισχύλου', 'housenumber': '12', 'city': 'Άλιμος'},
+                'geometry': {'coordinates': [23.719, 37.915]},
+              },
+            ],
+          })), 200);
+        }
+        return _tachyon([]);
+      }));
+      final hits = await api.places('Eschilou 12 alimos');
+      expect(queries, [('Eschilou 12 alimos', 'address'), ('αισχύλου 12 άλιμος', 'address')]);
+      // Extra locality without comma stays unconfirmed, never auto-selected as matched.
+      expect(hits.single.address, AddressCheck.unconfirmed);
     });
   });
 

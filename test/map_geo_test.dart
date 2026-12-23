@@ -89,5 +89,27 @@ void main() {
       expect(stations.last['properties']['color'], '#00A651');
       expect(stations.first['geometry'], {'type': 'Point', 'coordinates': [23.66, 37.94]});
     });
+
+    test('merges the three M2–T6 duplicate records and keeps a pure tram stop', () {
+      final paired = {
+        'lines': [
+          {'id': 'M2', 'color': '#E2231A', 'paths': []},
+          {'id': 'T6', 'color': '#F6A01A', 'paths': []},
+        ],
+        'stations': [
+          {'name': 'ΣΥΝΤΑΓΜΑ', 'lat': 37.975096, 'lon': 23.735739, 'lines': ['M2', 'M3']},
+          {'name': 'Σύνταγμα (Κέντρο)', 'lat': 37.974509, 'lon': 23.735288, 'lines': ['T6', 'M2', 'M3']},
+          {'name': 'ΣΥΓΓΡΟΥ-ΦΙΞ', 'lat': 37.964179, 'lon': 23.726479, 'lines': ['M2']},
+          {'name': 'Φιξ', 'lat': 37.964797, 'lon': 23.727612, 'lines': ['T6', 'M2']},
+          {'name': 'Ν.ΚΟΣΜΟΣ', 'lat': 37.957626, 'lon': 23.728515, 'lines': ['M2']},
+          {'name': 'Νέος Κόσμος', 'lat': 37.957593, 'lon': 23.727401, 'lines': ['T6', 'M2']},
+          {'name': 'Πικροδάφνη', 'lat': 37.915863, 'lon': 23.705438, 'lines': ['T6']},
+        ],
+      };
+      final stations = feats(metroGeo(paired, name: (s) => s)).where((f) => f['geometry']['type'] == 'Point').toList();
+      expect(stations.map((f) => f['properties']['name']), ['ΣΥΝΤΑΓΜΑ', 'ΣΥΓΓΡΟΥ-ΦΙΞ', 'Ν.ΚΟΣΜΟΣ', 'Πικροδάφνη']);
+      expect(stations.take(3).every((f) => f['properties']['tram'] == false), isTrue);
+      expect(stations.last['properties']['tram'], true);
+    });
   });
 }
