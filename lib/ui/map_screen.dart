@@ -11,6 +11,8 @@ import 'dart:io' show Platform;
 import 'dart:isolate';
 import 'dart:math';
 import 'dart:ui' show ImageFilter;
+import 'dart:ui' as ui show ImageByteFormat, MaskFilter, PictureRecorder;
+import 'package:flutter/foundation.dart' show Uint8List;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
@@ -327,6 +329,9 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   ActiveTrip? _trip; // the followed trip whose steps are listened to
   bool? _stopsShown; // the stops layer's visibility on the map now (hidden in trip focus mode); null: not set
   String _routesKey = ''; // what the route layers show now: redrawn only when it changes
+  String _placesKey = ''; // what the saved-places layer shows now: redrawn only when places/theme/trip change
+  final Map<String, String> _placeImages = {}; // emoji|dark -> MapLibre image id registered on the current style
+  List<SavedPlace> _drawnPlaces = const [];
   int _routesGen = 0; // the newest route draw; an older one stops before writing
   String? _routesPending; // the key being drawn: the same draw is not started twice
   // Live quality (web v0.2.38): the lines whose levels are asked for (the open line, my lines), the slow segments drawn
@@ -832,6 +837,8 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     _styled = false;
     _retrySetup = false;
     _routesKey = '';
+    _placesKey = '';
+    _placeImages.clear();
     _haloKey = '';
     _routesPending = null;
     _routesGen++;
@@ -966,6 +973,26 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     await add('addrpin', () => m.addGeoJsonSource('addrpin', _empty)); // address confirmation: the chosen map point
     await add('addrpin-dot', () => m.addCircleLayer('addrpin', 'addrpin-dot',
         const CircleLayerProperties(circleRadius: 10, circleColor: '#1A73E8', circleStrokeColor: '#FFFFFF', circleStrokeWidth: 3),
+        enableInteraction: false));
+    await add('saved-places', () => m.addGeoJsonSource('saved-places', _empty));
+    await add('saved-place-icon', () => m.addSymbolLayer('saved-places', 'saved-place-icon',
+        SymbolLayerProperties(
+          iconImage: ['get', 'icon'],
+          iconSize: (34.0 / 96.0) * (Platform.isIOS ? View.of(context).devicePixelRatio : 1.0),
+          iconAllowOverlap: true,
+          iconIgnorePlacement: true,
+        )));
+    await add('saved-place-name', () => m.addSymbolLayer('saved-places', 'saved-place-name',
+        SymbolLayerProperties(
+          textField: ['get', 'label'],
+          textFont: ['Noto Sans Bold'],
+          textSize: 11,
+          textOffset: [0, 1.8],
+          textColor: dark ? '#ECEDE9' : '#16181B',
+          textHaloColor: halo,
+          textHaloWidth: 1.5,
+        ),
+        minzoom: 13,
         enableInteraction: false));
     await add('rail-station', () => m.addCircleLayer('rail', 'rail-station',
         const CircleLayerProperties(circleRadius: ['interpolate', ['linear'], ['zoom'], 9, 2.5, 15, 7], circleColor: '#FFFFFF', circleStrokeColor: ['get', 'color'], circleStrokeWidth: 3),
@@ -1566,6 +1593,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       _followedAt = null;
     }
     await _drawRoutes(m, store, sel, vehicles: vehicles, focusMode: trip != null);
+    await _drawPlaces(m, store, focusMode: trip != null);
     await _drawHalos(m, live);
     if (_stopsShown != (trip == null)) {
       final show = _stopsShown = trip == null;
@@ -1677,6 +1705,78 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     if (statics.length == want.length && (mc == null || muniStops != null)) _routesKey = key; // a failed load is tried again on the next draw
   }
 
+  Future<Uint8List> _renderEmojiPin(String emoji, {required bool dark}) async {
+    const size = 96.0;
+    const center = Offset(size / 2, size / 2);
+    const radius = 36.0;
+    final tones = dark ? Tones.dark : Tones.light;
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    canvas.drawCircle(
+      center.translate(0, 2),
+      radius,
+      Paint()
+        ..color = const Color(0x33000000)
+        ..maskFilter = const ui.MaskFilter.blur(BlurStyle.normal, 4),
+    );
+    canvas.drawCircle(center, radius, Paint()..color = tones.card);
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..color = tones.rule
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3,
+    );
+    final tp = TextPainter(
+      text: TextSpan(text: emoji, style: const TextStyle(fontSize: 40)),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(canvas, Offset((size - tp.width) / 2, (size - tp.height) / 2));
+    final img = await recorder.endRecording().toImage(size.toInt(), size.toInt());
+    final data = await img.toByteData(format: ui.ImageByteFormat.png);
+    return data!.buffer.asUint8List();
+  }
+
+  Future<void> _drawPlaces(MapLibreMapController m, AppStore store, {required bool focusMode}) async {
+    if (!mounted) return;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final l = context.l10n;
+    final inCity = focusMode ? const <SavedPlace>[] : savedPlacesInCity(store);
+    final key = '$dark|$focusMode|${store.city.id}|${l.localeName}|${inCity.map((p) => '${p.name}:${p.displayEmoji}:${p.lat}:${p.lon}').join('|')}';
+    if (key == _placesKey) return;
+    final features = <Map<String, Object>>[];
+    for (final p in inCity) {
+      final emoji = p.displayEmoji;
+      final cacheKey = '$emoji|$dark';
+      var imgId = _placeImages[cacheKey];
+      if (imgId == null) {
+        imgId = 'saved-place-${emoji.runes.join('-')}-${dark ? 'd' : 'l'}';
+        try {
+          final bytes = await _renderEmojiPin(emoji, dark: dark);
+          if (!mounted || !identical(_map, m) || !_styled) return;
+          await m.addImage(imgId, bytes);
+          _placeImages[cacheKey] = imgId;
+        } catch (_) {
+          continue;
+        }
+      }
+      features.add({
+        'type': 'Feature',
+        'id': 'sp|${p.name}',
+        'properties': {
+          'icon': imgId,
+          'label': savedPlaceTitle(p, l),
+        },
+        'geometry': {'type': 'Point', 'coordinates': [p.lon, p.lat]},
+      });
+    }
+    if (!mounted || !identical(_map, m) || !_styled) return;
+    _drawnPlaces = inCity;
+    await m.setGeoJsonSource('saved-places', {'type': 'FeatureCollection', 'features': features});
+    _placesKey = key;
+  }
+
   // A tap on a slow segment says its stops and speeds (web v0.2.38: «Καλλιθέα → Φιξ · πιο αργό: 14 km/h, συνήθως 19»).
   // The text is split at ' · ' and ':', which Greek and English segment texts share.
   void _showSegment(String id) {
@@ -1732,6 +1832,12 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     }
     if (id.startsWith('hs|')) {
       _showSegment(id);
+    } else if (id.startsWith('sp|')) {
+      final name = id.substring(3);
+      final p = _drawnPlaces.where((x) => x.name == name).firstOrNull ?? Deps.of(context).store.placeNamed(name);
+      if (p != null) {
+        mapSel.value = PlaceSel(savedPlaceTitle(p, context.l10n), (p.lat, p.lon), detail: p.label);
+      }
     } else if (id.startsWith('r|')) {
       Deps.of(context).api.suburban().then((sub) {
         final st = sub.stations[id.substring(2)];

@@ -5,8 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-Finder button(String key) => find.descendant(of: find.byKey(ValueKey(key)), matching: find.byWidgetPredicate((w) => w is ButtonStyleButton));
-
 Widget app(Widget home) => MaterialApp(theme: buildTheme(Brightness.light), home: home);
 
 void main() {
@@ -23,7 +21,7 @@ void main() {
     expect(needsWelcome(p), isFalse);
   });
 
-  testWidgets('four cards, then the permissions; each permission asks once, «Ξεκίνα» ends', (t) async {
+  testWidgets('four cards, then dedicated location and notifications steps triggered by the primary button', (t) async {
     var loc = 0, notes = 0, done = 0;
     await t.pumpWidget(app(WelcomeScreen(
       onDone: () => done++,
@@ -35,23 +33,51 @@ void main() {
       await t.tap(find.text('Επόμενο'));
       await t.pumpAndSettle();
     }
-    expect(find.text('Δύο άδειες'), findsOneWidget);
-    expect(find.text('Επόμενο'), findsNothing);
+    // Dedicated Location step
+    expect(find.text('Τοποθεσία'), findsOneWidget);
     expect(find.text('Χωρίς λογαριασμό, διαφημίσεις ή tracking'), findsOneWidget);
+    expect(find.text('Όχι τώρα'), findsOneWidget);
+    expect((loc, notes, done), (0, 0, 0));
 
-    await t.tap(button('ask-location'));
+    // Primary button proactively calls askLocation() and advances to Notifications step
+    await t.tap(find.byKey(const ValueKey('ask-location')));
     await t.pumpAndSettle();
-    await t.ensureVisible(button('ask-notifications'));
-    await t.pumpAndSettle();
-    await t.tap(button('ask-notifications'));
-    await t.pumpAndSettle();
-    expect((loc, notes), (1, 1));
-    expect(find.text('Δόθηκε'), findsOneWidget); // location only
-    expect(done, 0);
+    expect((loc, notes, done), (1, 0, 0));
+    expect(find.text('Ειδοποιήσεις'), findsOneWidget);
+    expect(find.text('Όχι τώρα'), findsOneWidget);
 
-    await t.tap(find.text('Ξεκίνα'));
+    // Primary button proactively calls askNotifications() and finishes onboarding
+    await t.tap(find.byKey(const ValueKey('ask-notifications')));
     await t.pumpAndSettle();
-    expect(done, 1);
+    expect((loc, notes, done), (1, 1, 1));
+  });
+
+  testWidgets('«Όχι τώρα» skips location and notifications without prompting', (t) async {
+    var loc = 0, notes = 0, done = 0;
+    await t.pumpWidget(app(WelcomeScreen(
+      onDone: () => done++,
+      askLocation: () async {
+        loc++;
+        return true;
+      },
+      askNotifications: () async {
+        notes++;
+        return true;
+      },
+    )));
+    await t.tap(find.text('Παράλειψη'));
+    await t.pumpAndSettle();
+    expect(find.text('Τοποθεσία'), findsOneWidget);
+    expect(find.text('Παράλειψη'), findsNothing);
+
+    await t.tap(find.byKey(const ValueKey('skip-location')));
+    await t.pumpAndSettle();
+    expect(find.text('Ειδοποιήσεις'), findsOneWidget);
+    expect((loc, notes, done), (0, 0, 0));
+
+    await t.tap(find.byKey(const ValueKey('skip-notifications')));
+    await t.pumpAndSettle();
+    expect((loc, notes, done), (0, 0, 1));
   });
 
   testWidgets('«Παράλειψη» skips the tour, not the permissions', (t) async {
@@ -59,7 +85,7 @@ void main() {
     await t.pumpWidget(app(WelcomeScreen(onDone: () => done++, askLocation: () async => true, askNotifications: () async => true)));
     await t.tap(find.text('Παράλειψη'));
     await t.pumpAndSettle();
-    expect(find.text('Δύο άδειες'), findsOneWidget);
+    expect(find.text('Τοποθεσία'), findsOneWidget);
     expect(find.text('Παράλειψη'), findsNothing);
     expect(done, 0);
   });

@@ -1,5 +1,6 @@
-// The first run: four short cards on what the app does, then the two permissions with a reason each.
-// Only a new install sees it by itself; the menu's «Πώς δουλεύει» opens it again.
+// The first run: four short cards on what the app does, then dedicated steps for location and
+// notifications that trigger the OS prompt directly on Next. Only a new install sees it by itself;
+// the menu's «Πώς δουλεύει» opens it again.
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -49,8 +50,11 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   final _pages = PageController();
   int _at = 0;
   bool? _loc, _notes; // null: not asked yet
+  bool _asking = false;
 
-  static const _last = 4; // the permissions page
+  static const _locPage = 4;
+  static const _notesPage = 5;
+  static const _last = _notesPage;
 
   @override
   void dispose() {
@@ -60,10 +64,72 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 
   void _go(int i) => _pages.animateToPage(i, duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic);
 
+  Future<void> _onPrimary() async {
+    if (_asking) return;
+    if (_at < _locPage) {
+      _go(_at + 1);
+      return;
+    }
+    if (_at == _locPage) {
+      if (_loc != true) {
+        setState(() => _asking = true);
+        bool ok = false;
+        try {
+          ok = await widget.askLocation();
+        } finally {
+          if (mounted) {
+            setState(() {
+              _loc = ok;
+              _asking = false;
+            });
+          }
+        }
+      }
+      if (mounted) _go(_notesPage);
+      return;
+    }
+    if (_notes != true) {
+      setState(() => _asking = true);
+      bool ok = false;
+      try {
+        ok = await widget.askNotifications();
+      } finally {
+        if (mounted) {
+          setState(() {
+            _notes = ok;
+            _asking = false;
+          });
+        }
+      }
+    }
+    if (mounted) widget.onDone();
+  }
+
+  void _onNotNow() {
+    if (_asking) return;
+    if (_at == _locPage) {
+      _go(_notesPage);
+    } else {
+      widget.onDone();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.tones;
     final l = context.l10n;
+    final onLoc = _at == _locPage;
+    final onNotes = _at == _notesPage;
+    final primaryLabel = onNotes
+        ? (_notes == true ? l.welcomeStart : l.welcomeAllow)
+        : onLoc
+            ? (_loc == true ? l.commonNext : l.welcomeAllow)
+            : l.commonNext;
+    final primaryKey = onLoc
+        ? const ValueKey('ask-location')
+        : onNotes
+            ? const ValueKey('ask-notifications')
+            : null;
     return Scaffold(
       backgroundColor: t.ground,
       body: SafeArea(
@@ -73,7 +139,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
             child: Row(children: [
               _language(context, l),
               const Spacer(),
-              if (_at < _last) TextButton(onPressed: () => _go(_last), child: Text(l.welcomeSkip)),
+              if (_at < _locPage) TextButton(onPressed: () => _go(_locPage), child: Text(l.welcomeSkip)),
             ]),
           ),
           Expanded(
@@ -82,7 +148,22 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               onPageChanged: (i) => setState(() => _at = i),
               children: [
                 for (final (shot, part, title, body) in _cards(l)) _Card(shot: shot, part: part, title: title, body: body),
-                _permissions(t, l),
+                _PermissionStep(
+                  icon: Icons.my_location,
+                  title: l.welcomeLocationTitle,
+                  body: l.welcomeLocationBody,
+                  allowed: _loc,
+                  noteTitle: l.welcomePrivacyTitle,
+                  noteBody: l.welcomePrivacyBody,
+                  noteIcon: Icons.lock_outline,
+                ),
+                _PermissionStep(
+                  icon: Icons.notifications_outlined,
+                  title: l.welcomeNotificationsTitle,
+                  body: l.welcomeNotificationsBody,
+                  allowed: _notes,
+                  footnote: l.menuUnofficialNote,
+                ),
               ],
             ),
           ),
@@ -98,9 +179,18 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                   decoration: BoxDecoration(color: i == _at ? t.accent : t.rule, borderRadius: BorderRadius.circular(3)),
                 ),
               const Spacer(),
+              if (onLoc || onNotes) ...[
+                TextButton(
+                  key: ValueKey(onLoc ? 'skip-location' : 'skip-notifications'),
+                  onPressed: _asking ? null : _onNotNow,
+                  child: Text(l.welcomeNotNow),
+                ),
+                const SizedBox(width: 8),
+              ],
               FilledButton(
-                onPressed: _at < _last ? () => _go(_at + 1) : widget.onDone,
-                child: Text(_at < _last ? l.commonNext : l.welcomeStart),
+                key: primaryKey,
+                onPressed: _asking ? null : _onPrimary,
+                child: Text(primaryLabel),
               ),
             ]),
           ),
@@ -124,58 +214,6 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       ],
     );
   }
-
-  Widget _permissions(Tones t, AppLocalizations l) => ListView(padding: const EdgeInsets.symmetric(horizontal: 24), children: [
-        const SizedBox(height: 24),
-        Text(l.welcomePermissionsTitle, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
-        const SizedBox(height: 8),
-        Text(l.welcomePermissionsBody,
-            style: TextStyle(fontSize: 15, height: 1.4, color: t.muted)),
-        const SizedBox(height: 20),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: t.accent.withValues(alpha: .08), borderRadius: BorderRadius.circular(16)),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(Icons.lock_outline, color: t.accent),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(l.welcomePrivacyTitle, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 4),
-                Text(l.welcomePrivacyBody,
-                    style: TextStyle(fontSize: 13.5, height: 1.35, color: t.muted)),
-              ]),
-            ),
-          ]),
-        ),
-        const SizedBox(height: 12),
-        _Permission(
-          key: const ValueKey('ask-location'),
-          icon: Icons.my_location,
-          title: l.welcomeLocationTitle,
-          body: l.welcomeLocationBody,
-          allowed: _loc,
-          onAsk: () async {
-            final ok = await widget.askLocation();
-            if (mounted) setState(() => _loc = ok);
-          },
-        ),
-        const SizedBox(height: 12),
-        _Permission(
-          key: const ValueKey('ask-notifications'),
-          icon: Icons.notifications_outlined,
-          title: l.welcomeNotificationsTitle,
-          body: l.welcomeNotificationsBody,
-          allowed: _notes,
-          onAsk: () async {
-            final ok = await widget.askNotifications();
-            if (mounted) setState(() => _notes = ok);
-          },
-        ),
-        const SizedBox(height: 20),
-        Text(l.menuUnofficialNote, style: TextStyle(fontSize: 12.5, height: 1.4, color: t.muted)),
-        const SizedBox(height: 16),
-      ]);
 }
 
 class _Card extends StatelessWidget {
@@ -212,41 +250,80 @@ class _Card extends StatelessWidget {
   }
 }
 
-class _Permission extends StatelessWidget {
-  const _Permission({super.key, required this.icon, required this.title, required this.body, required this.allowed, required this.onAsk});
+class _PermissionStep extends StatelessWidget {
+  const _PermissionStep({
+    required this.icon,
+    required this.title,
+    required this.body,
+    required this.allowed,
+    this.noteTitle,
+    this.noteBody,
+    this.noteIcon,
+    this.footnote,
+  });
+
   final IconData icon;
   final String title, body;
   final bool? allowed;
-  final VoidCallback onAsk;
+  final String? noteTitle, noteBody, footnote;
+  final IconData? noteIcon;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tones;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: t.surface, borderRadius: BorderRadius.circular(16)),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(icon, color: t.accent),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 4),
-            Text(body, style: TextStyle(fontSize: 13.5, height: 1.35, color: t.muted)),
-            const SizedBox(height: 10),
-            switch (allowed) {
-              true => Row(children: [
-                  Icon(Icons.check_circle, size: 18, color: t.onTime),
-                  const SizedBox(width: 6),
-                  Text(context.l10n.welcomeGranted, style: TextStyle(fontWeight: FontWeight.w600, color: t.onTime)),
-                ]),
-              // Refused: another tap asks again, or opens the phone's settings when it no longer asks.
-              false => OutlinedButton(onPressed: onAsk, child: Text(context.l10n.welcomeDenied)),
-              null => FilledButton.tonal(onPressed: onAsk, child: Text(context.l10n.welcomeAllow)),
-            },
-          ]),
+    final l = context.l10n;
+    return ListView(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      children: [
+        const SizedBox(height: 40),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Container(
+            width: 60,
+            height: 60,
+            decoration: BoxDecoration(
+              color: t.accentSoft,
+              borderRadius: BorderRadius.circular(Ds.rLg),
+            ),
+            child: Icon(icon, size: 30, color: t.accent),
+          ),
         ),
-      ]),
+        const SizedBox(height: 24),
+        Text(title, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700, height: 1.2)),
+        const SizedBox(height: 10),
+        Text(body, style: TextStyle(fontSize: 16, height: 1.45, color: t.muted)),
+        if (allowed == true) ...[
+          const SizedBox(height: 16),
+          Row(children: [
+            Icon(Icons.check_circle, size: 18, color: t.onTime),
+            const SizedBox(width: 6),
+            Text(l.welcomeGranted, style: TextStyle(fontWeight: FontWeight.w600, color: t.onTime)),
+          ]),
+        ],
+        if (noteTitle != null && noteBody != null) ...[
+          const SizedBox(height: 28),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(color: t.surface, borderRadius: BorderRadius.circular(Ds.rLg)),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(noteIcon ?? Icons.lock_outline, color: t.accent, size: 22),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(noteTitle!, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 4),
+                  Text(noteBody!, style: TextStyle(fontSize: 13.5, height: 1.35, color: t.muted)),
+                ]),
+              ),
+            ]),
+          ),
+        ],
+        if (footnote != null) ...[
+          const SizedBox(height: 28),
+          Text(footnote!, style: TextStyle(fontSize: 12.5, height: 1.4, color: t.muted)),
+        ],
+        const SizedBox(height: 16),
+      ],
     );
   }
 }

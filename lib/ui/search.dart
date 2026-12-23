@@ -11,6 +11,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../data/api.dart';
+import '../data/store.dart' show AppStore, SavedPlace, homeName, workName;
 import '../core/address_rules.dart';
 import '../core/city.dart';
 import '../core/geo.dart';
@@ -39,6 +40,24 @@ bool takeReopenSearchAfterCity() {
   final v = _reopenSearchAfterCity;
   _reopenSearchAfterCity = false;
   return v;
+}
+
+/// Display name for a saved place in the current locale.
+String savedPlaceTitle(SavedPlace p, AppLocalizations l) =>
+    p.name == homeName ? l.commonHome : p.name == workName ? l.commonWork : p.name;
+
+/// Saved places belonging to the store's current city.
+List<SavedPlace> savedPlacesInCity(AppStore store) =>
+    store.places.where((p) => store.city.containsPlace((p.lat, p.lon))).toList();
+
+/// Saved places matching [query] (accent- and case-folded) on custom name, localized name, or address label.
+List<SavedPlace> matchSavedPlaces(AppStore store, String query, AppLocalizations l) {
+  final f = fold(query.trim());
+  if (f.isEmpty) return const [];
+  return [
+    for (final p in savedPlacesInCity(store))
+      if (fold(p.name).contains(f) || fold(savedPlaceTitle(p, l)).contains(f) || nameMatches(p.label, query)) p,
+  ];
 }
 
 /// Closes the open search (text, results, keyboard). False when none is open: back goes on to its other jobs.
@@ -432,10 +451,36 @@ class _SearchFieldState extends State<SearchField> {
     final store = Deps.of(context).store;
     final tx = context.l10n;
     final api = Deps.of(context).api;
+    final savedInCity = savedPlacesInCity(store);
+    final savedHits = _picked || _c.text.trim().isEmpty ? const <SavedPlace>[] : matchSavedPlaces(store, _c.text, tx);
     // A heading over each kind of result when more than one kind has hits: stops, lines and places never blend.
-    final kinds = [_lineHits.isNotEmpty || _muniHits.isNotEmpty, _stationHits.isNotEmpty, _stopHits.isNotEmpty, _placeHits.isNotEmpty]
+    final kinds = [savedHits.isNotEmpty, _lineHits.isNotEmpty || _muniHits.isNotEmpty, _stationHits.isNotEmpty, _stopHits.isNotEmpty, _placeHits.isNotEmpty]
         .where((x) => x)
         .length;
+    Widget savedRow(SavedPlace p, {bool fromEmpty = false}) {
+      final title = savedPlaceTitle(p, tx);
+      return ListTile(
+        key: ValueKey('savedPlace-${p.name}'),
+        leading: SizedBox(
+          width: 32,
+          height: 32,
+          child: Center(child: Text(p.displayEmoji, style: const TextStyle(fontSize: 20))),
+        ),
+        title: fromEmpty ? Text(title, maxLines: 1, overflow: TextOverflow.ellipsis) : PlaceTitle(title, query: _c.text),
+        subtitle: p.label.isEmpty ? null : Text(p.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+        trailing: store.city.plan
+            ? IconButton(
+                tooltip: tx.mapPlanToPlace,
+                icon: Icon(Icons.directions, color: Theme.of(context).colorScheme.primary),
+                onPressed: () {
+                  _clear();
+                  showPlanner(to: (label: title, pts: [(p.lat, p.lon)]));
+                },
+              )
+            : null,
+        onTap: () => _pick(_Recent.place(title, p.lat, p.lon, p.label)),
+      );
+    }
     Widget head(String x) => Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
           child: Text(x, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: t.muted)),
@@ -541,36 +586,45 @@ class _SearchFieldState extends State<SearchField> {
       if (_offline && _c.text.isNotEmpty && !_picked)
         Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           child: Text(context.l10n.searchLocalOffline, style: TextStyle(fontSize: 13, color: t.muted))),
-      // Before typing: the last picks (UX v2, 5A).
-      if (_focus.hasFocus && _c.text.isEmpty && _recent.isNotEmpty)
+      // Before typing: saved places first, then the last picks (UX v2, 5A).
+      if (_focus.hasFocus && _c.text.isEmpty && (savedInCity.isNotEmpty || _recent.isNotEmpty))
         Flexible(child: Material(
           color: t.ground,
           elevation: 3,
           borderRadius: BorderRadius.circular(20),
           clipBehavior: Clip.antiAlias,
           child: ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 2),
-              child: Text(context.l10n.searchRecent, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.muted)),
-            ),
-            for (final r in _recent)
-              ListTile(
-                leading: r.line != null ? LineBadge(r.line!) : Icon(r.icon),
-                title: Text(r.shown, maxLines: 1, overflow: TextOverflow.ellipsis),
-                subtitle: r.toward == null && r.detail.isEmpty ? null : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  if (r.toward case final w?) TowardRow(w),
-                  if (r.detail.isNotEmpty) Text(r.detail, maxLines: 1, overflow: TextOverflow.ellipsis),
-                ]),
-                trailing: IconButton(
-                  tooltip: tx.searchRecentRemove,
-                  icon: Icon(Icons.close, size: 18, color: t.muted),
-                  onPressed: () => setState(() => _updateRecent(r, remove: true)),
-                ),
-                onTap: () => _pick(r),
+            if (savedInCity.isNotEmpty) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 2),
+                child: Text(tx.menuPlaces, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.muted)),
               ),
+              for (final p in savedInCity) savedRow(p, fromEmpty: true),
+            ],
+            if (_recent.isNotEmpty) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 2),
+                child: Text(context.l10n.searchRecent, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.muted)),
+              ),
+              for (final r in _recent)
+                ListTile(
+                  leading: r.line != null ? LineBadge(r.line!) : Icon(r.icon),
+                  title: Text(r.shown, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  subtitle: r.toward == null && r.detail.isEmpty ? null : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    if (r.toward case final w?) TowardRow(w),
+                    if (r.detail.isNotEmpty) Text(r.detail, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ]),
+                  trailing: IconButton(
+                    tooltip: tx.searchRecentRemove,
+                    icon: Icon(Icons.close, size: 18, color: t.muted),
+                    onPressed: () => setState(() => _updateRecent(r, remove: true)),
+                  ),
+                  onTap: () => _pick(r),
+                ),
+            ],
           ]),
         )),
-      if (!_picked && _hidden > 0 && _lineHits.isEmpty && _muniHits.isEmpty && _stopHits.isEmpty && _stationHits.isEmpty)
+      if (!_picked && _hidden > 0 && savedHits.isEmpty && _lineHits.isEmpty && _muniHits.isEmpty && _stopHits.isEmpty && _stationHits.isEmpty)
         Material(
           color: t.ground,
           elevation: 3,
@@ -581,7 +635,7 @@ class _SearchFieldState extends State<SearchField> {
             trailing: TextButton(onPressed: _showAll, child: Text(context.l10n.searchShow)),
           ),
         ),
-      if (!_picked && (_cityHits.isNotEmpty || _lineHits.isNotEmpty || _muniHits.isNotEmpty || _stopHits.isNotEmpty || _placeHits.isNotEmpty || _stationHits.isNotEmpty))
+      if (!_picked && (_cityHits.isNotEmpty || savedHits.isNotEmpty || _lineHits.isNotEmpty || _muniHits.isNotEmpty || _stopHits.isNotEmpty || _placeHits.isNotEmpty || _stationHits.isNotEmpty))
         // Above the keyboard, and scrolls when lines, stops and places do not fit: the room left in the
         // map's body, which the Scaffold already shrinks for the keyboard (viewInsets read 0 here).
         Flexible(
@@ -610,6 +664,8 @@ class _SearchFieldState extends State<SearchField> {
                     ),
                   ),
                 ),
+              if (kinds > 1 && savedHits.isNotEmpty) head(tx.menuPlaces),
+              for (final p in savedHits) savedRow(p),
               if (kinds > 1 && (_lineHits.isNotEmpty || _muniHits.isNotEmpty)) head(tx.searchSectionLines),
               for (final l in _lineHits)
                 ListTile(

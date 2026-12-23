@@ -131,11 +131,15 @@ void main() {
     expect(y(rows.last), lessThan(y(more)));
     expect(y(more), lessThan(y(vehicle)));
     expect(y(vehicle), lessThan(y(find.text('Είμαι μέσα'))));
-    // The old big number and «Περισσότερα» are gone.
+    // The old big number and «Περισσότερα» are gone; stats live collapsed inside «Ποιότητα γραμμής».
     expect(find.text('Περισσότερα'), findsNothing);
     expect(find.textContaining('στην επόμενη στάση'), findsNothing);
-    expect(find.text('ταχύτητες γραμμής'), findsOneWidget);
+    expect(find.text('Ποιότητα γραμμής'), findsOneWidget);
+    expect(find.text('ταχύτητες γραμμής'), findsNothing);
     expect(y(find.byType(LineButton)), lessThan(y(fix)));
+    await t.tap(find.byKey(const ValueKey('qualityDisclosure')));
+    await t.pump();
+    expect(find.text('ταχύτητες γραμμής'), findsOneWidget);
     await t.tap(more);
     await t.pump();
     expect(rows.evaluate().length, greaterThan(5));

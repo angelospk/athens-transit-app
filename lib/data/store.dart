@@ -51,23 +51,39 @@ class FavStop {
 
 const homeName = 'Σπίτι', workName = 'Δουλειά';
 
+/// Curated emojis offered for saved places («Μέρη»).
+const placeEmojis = ['🏠', '💼', '🎓', '🏋️', '❤️', '☕', '🏥', '🛍️', '✈️', '📍'];
+
 /// A place of «Μέρη» (Σπίτι, Δουλειά, or any name): an address, an area, or a point snapped to a
 /// ~250 m grid ([approx]), so nobody has to give the exact address. It stays on the phone.
 class SavedPlace {
-  const SavedPlace({this.name = homeName, required this.label, required this.lat, required this.lon, this.approx = false});
+  const SavedPlace({this.name = homeName, required this.label, required this.lat, required this.lon, this.approx = false, this.emoji});
   final String name, label;
   final double lat, lon;
   final bool approx;
+  final String? emoji;
 
-  SavedPlace named(String n) => SavedPlace(name: n, label: label, lat: lat, lon: lon, approx: approx);
+  String get defaultEmoji => name == homeName ? '🏠' : name == workName ? '💼' : '📍';
+  String get displayEmoji => (emoji != null && emoji!.isNotEmpty) ? emoji! : defaultEmoji;
 
-  Map<String, dynamic> toJson() => {'name': name, 'label': label, 'lat': lat, 'lon': lon, if (approx) 'approx': true};
+  SavedPlace named(String n) => SavedPlace(name: n, label: label, lat: lat, lon: lon, approx: approx, emoji: emoji);
+  SavedPlace withEmoji(String? e) => SavedPlace(name: name, label: label, lat: lat, lon: lon, approx: approx, emoji: e);
+
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'label': label,
+        'lat': lat,
+        'lon': lon,
+        if (approx) 'approx': true,
+        if (emoji != null && emoji!.isNotEmpty) 'emoji': emoji,
+      };
   factory SavedPlace.fromJson(Map<String, dynamic> j) => SavedPlace(
       name: j['name'] as String? ?? homeName,
       label: j['label'] as String,
       lat: (j['lat'] as num).toDouble(),
       lon: (j['lon'] as num).toDouble(),
-      approx: j['approx'] == true);
+      approx: j['approx'] == true,
+      emoji: j['emoji'] as String?);
 }
 
 const _grid = .0025; // degrees: ~280 m north-south, ~220 m east-west in Athens

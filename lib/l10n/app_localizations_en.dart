@@ -2281,6 +2281,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get welcomeSkip => 'Skip';
 
   @override
+  String get welcomeNotNow => 'Not now';
+
+  @override
   String get welcomeStart => 'Get started';
 
   @override
@@ -3170,6 +3173,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lineStats => 'Statistics';
 
   @override
+  String get qualitySectionTitle => 'Line quality';
+
+  @override
   String get qualityYesterday => 'Yesterday';
 
   @override
@@ -3849,6 +3855,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get placeSaveFailed => 'Could not save place';
+
+  @override
+  String get placeEmojiTitle => 'Place icon';
 
   @override
   String nearestMetroSuggestion(int metres) {

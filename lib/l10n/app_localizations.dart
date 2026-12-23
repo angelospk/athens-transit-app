@@ -3733,6 +3733,12 @@ abstract class AppLocalizations {
   /// **'Παράλειψη'**
   String get welcomeSkip;
 
+  /// Secondary button on onboarding permission steps to skip granting the permission for now.
+  ///
+  /// In el, this message translates to:
+  /// **'Όχι τώρα'**
+  String get welcomeNotNow;
+
   /// The last welcome button: opens the map.
   ///
   /// In el, this message translates to:
@@ -4999,6 +5005,12 @@ abstract class AppLocalizations {
   /// **'Στατιστικά'**
   String get lineStats;
 
+  /// Collapsed disclosure header on line/vehicle panels grouping yesterday's quality summary, 7-day chart, and statistics.
+  ///
+  /// In el, this message translates to:
+  /// **'Ποιότητα γραμμής'**
+  String get qualitySectionTitle;
+
   /// Quality pill: the day of the stats.
   ///
   /// In el, this message translates to:
@@ -6042,6 +6054,12 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Η αποθήκευση απέτυχε'**
   String get placeSaveFailed;
+
+  /// Title of the emoji picker sheet/section for a saved place.
+  ///
+  /// In el, this message translates to:
+  /// **'Εικονίδιο μέρους'**
+  String get placeEmojiTitle;
 
   /// No description provided for @nearestMetroSuggestion.
   ///

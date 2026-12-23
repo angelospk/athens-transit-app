@@ -73,25 +73,35 @@ final _busAhead = Vehicle(id: 'b', lat: 38.2, lon: 21.7, positionAt: 1000, varia
 void main() {
   tearDown(() => debugLocale = null);
 
-  testWidgets('the pill of a sparse citybus line: «Χθες · 10 στα 10 δρομολόγια στην ώρα»; days asked from its folder', (t) async {
+  testWidgets('the pill of a sparse citybus line: expanding shows «Χθες · 10 στα 10 δρομολόγια στην ώρα»; days asked from its folder', (t) async {
     await _pump(t, City.patras, (_) => const SingleChildScrollView(child: QualityPill(line: '101')));
     const pill = 'Χθες · 10 στα 10 δρομολόγια στην ώρα';
+    await settle(t, () => _asked.any((u) => u.contains('/days/')));
+    await t.pump(const Duration(milliseconds: 100));
+    expect(find.text('Ποιότητα γραμμής'), findsOneWidget);
+    expect(find.text(pill, findRichText: true), findsNothing);
+    await t.tap(find.byKey(const ValueKey('qualityDisclosure')));
+    await t.pump();
     await settle(t, () => find.text(pill, findRichText: true).evaluate().isNotEmpty);
     expect(find.text(pill, findRichText: true), findsOneWidget);
     expect(_asked.where((u) => u.contains('/days/')).every((u) => u.contains('/stats/v1/patras/days/')), isTrue, reason: _asked.join('\n'));
   });
 
-  testWidgets('a line with too few measured runs has no pill, but its speeds stay one tap away', (t) async {
+  testWidgets('a line with too few measured runs has no pill, but its speeds stay inside the disclosure', (t) async {
     await _pump(t, City.patras, (_) => const SingleChildScrollView(child: QualityPill(line: '103')));
     await settle(t, () => _asked.any((u) => u.contains('/days/')));
     await t.pump(const Duration(milliseconds: 100));
     expect(find.textContaining('στα 10 δρομολόγια'), findsNothing);
+    expect(find.text('Στατιστικά'), findsNothing);
+    await t.tap(find.byKey(const ValueKey('qualityDisclosure')));
+    await t.pump();
     expect(find.text('Στατιστικά'), findsOneWidget);
   });
 
-  testWidgets('a city with no GPS history has neither pill nor speeds button, and asks for no statistics', (t) async {
+  testWidgets('a city with no GPS history has no disclosure row, and asks for no statistics', (t) async {
     await _pump(t, City.drama, (_) => const SingleChildScrollView(child: QualityPill(line: '101')));
     await t.pump(const Duration(milliseconds: 100));
+    expect(find.byKey(const ValueKey('qualityDisclosure')), findsNothing);
     expect(find.byType(TextButton), findsNothing);
     expect(_asked.where((u) => u.contains('/stats/')), isEmpty);
   });

@@ -124,6 +124,20 @@ void main() {
     expect(find.textContaining('αφετηρίες'), findsNothing);
   });
 
+  testWidgets('QualityPill sits collapsed below the live stops list in LinePanel', (t) async {
+    await _pump(t, '31', city: City.thessaloniki, variants: {'23029'});
+    t.view.physicalSize = const Size(1080, 8000);
+    await t.pump();
+    await _until(t, find.byKey(const ValueKey('qualityDisclosure')));
+    final stopsHeader = find.text('Στάσεις και λεωφορεία τώρα');
+    final disclosure = find.byKey(const ValueKey('qualityDisclosure'));
+    expect(stopsHeader, findsOneWidget);
+    expect(disclosure, findsOneWidget);
+    expect(t.getTopLeft(disclosure).dy, greaterThan(t.getBottomLeft(stopsHeader).dy));
+    expect(find.text('Στατιστικά'), findsNothing);
+    expect(find.textContaining('Προχθές'), findsNothing);
+  });
+
   // UX v2 2C: one rail in one colour runs behind every row, from the first stop's middle to the last one's; the
   // folded stops keep it, with dots. A bus sits on it as a 26 px disc in its live level's fill; a gap well over the
   // usual is said loudly in red, beside its minutes.

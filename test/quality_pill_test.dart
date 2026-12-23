@@ -76,37 +76,49 @@ void main() {
   tearDown(() => debugLocale = null);
 
   const pill = 'Χθες · αναμονή ~7′ (κανονικά ~4½′)';
+  const disclosure = 'Ποιότητα γραμμής';
 
-  testWidgets('closed: the pill only; the 7 day files are not asked yet', (t) async {
+  testWidgets('closed by default: «Ποιότητα γραμμής» only; no Χθες/Προχθές or 7-day files yet', (t) async {
     await _pump(t, headsign: 'ΠΕΙΡΑΙΑΣ - ΣΥΝΤΑΓΜΑ');
-    await settle(t, () => find.text(pill, findRichText: true).evaluate().isNotEmpty);
-    expect(find.text(pill, findRichText: true), findsOneWidget);
+    await settle(t, () => _asked.isNotEmpty);
+    await t.pump(const Duration(milliseconds: 100));
+    expect(find.text(disclosure), findsOneWidget);
+    expect(find.textContaining('Χθες'), findsNothing);
+    expect(find.textContaining('Προχθές'), findsNothing);
+    expect(find.text('Στατιστικά'), findsNothing);
     expect(find.textContaining('τελευταίες 7 μέρες'), findsNothing);
     expect(_asked.length, lessThanOrEqualTo(2)); // yesterday, maybe the day before
   });
 
-  testWidgets('a tap opens the wait of the last 7 days, a second tap closes it', (t) async {
+  testWidgets('expanding reveals summary, stats button, and 7-day wait chart; collapsing hides them', (t) async {
     await _pump(t, headsign: 'ΠΕΙΡΑΙΑΣ - ΣΥΝΤΑΓΜΑ');
-    await settle(t, () => find.text(pill, findRichText: true).evaluate().isNotEmpty);
-    await t.tap(find.text(pill, findRichText: true));
+    await settle(t, () => _asked.isNotEmpty);
+    await t.pump(const Duration(milliseconds: 100));
+    await t.tap(find.byKey(const ValueKey('qualityDisclosure')));
     await t.pump();
+    await settle(t, () => find.text(pill, findRichText: true).evaluate().isNotEmpty && find.textContaining('διελεύσεις').evaluate().isNotEmpty && _asked.toSet().length >= 7);
+    expect(find.text(pill, findRichText: true), findsOneWidget);
+    expect(find.text('Στατιστικά'), findsOneWidget);
     expect(find.text('Μέση αναμονή στη στάση, τελευταίες 7 μέρες'), findsOneWidget);
-    await settle(t, () => find.textContaining('διελεύσεις').evaluate().isNotEmpty && _asked.toSet().length >= 7);
     expect(_asked.toSet().length, greaterThanOrEqualTo(7));
     expect(find.textContaining('Χθες: 91 διελεύσεις 07–21, κάθε ~9′ κατά μέσο όρο· 2 στις 10 ήρθαν μαζί με άλλο ή μετά από μεγάλο κενό.'), findsOneWidget);
     expect(find.byType(CustomPaint), findsWidgets);
-    await t.tap(find.text(pill, findRichText: true));
+    await t.tap(find.byKey(const ValueKey('qualityDisclosure')));
     await t.pumpAndSettle();
     expect(find.text('Μέση αναμονή στη στάση, τελευταίες 7 μέρες'), findsNothing);
+    expect(find.textContaining('Χθες'), findsNothing);
+    expect(find.text('Στατιστικά'), findsNothing);
   });
 
-  testWidgets('a sparse line: the on-time split of the day and the on-time share of the 7 days', (t) async {
+  testWidgets('a sparse line: expanding reveals the on-time split and 7-day share', (t) async {
     await _pump(t, line: '601');
     const otp = 'Χθες · 8 στα 10 δρομολόγια στην ώρα';
-    await settle(t, () => find.text(otp, findRichText: true).evaluate().isNotEmpty);
-    await t.tap(find.text(otp, findRichText: true));
+    await settle(t, () => _asked.isNotEmpty);
+    await t.pump(const Duration(milliseconds: 100));
+    expect(find.text(otp, findRichText: true), findsNothing);
+    await t.tap(find.byKey(const ValueKey('qualityDisclosure')));
     await t.pump();
-    await settle(t, () => _asked.toSet().length >= 7);
+    await settle(t, () => _asked.toSet().length >= 7 && find.text(otp, findRichText: true).evaluate().isNotEmpty);
     expect(find.text('Χθες, αναχώρηση από την αφετηρία (20 δρομολόγια)'), findsOneWidget);
     expect(find.text('νωρίτερα 2'), findsOneWidget);
     expect(find.text('στην ώρα 15'), findsOneWidget);
@@ -118,10 +130,12 @@ void main() {
   testWidgets('in English, with no Greek in the detail', (t) async {
     await _pump(t, headsign: 'ΠΕΙΡΑΙΑΣ - ΣΥΝΤΑΓΜΑ', locale: english);
     const en = 'Yesterday · wait ~7′ (usually ~4½′)';
-    await settle(t, () => find.text(en, findRichText: true).evaluate().isNotEmpty);
-    await t.tap(find.text(en, findRichText: true));
+    await settle(t, () => _asked.isNotEmpty);
+    await t.pump(const Duration(milliseconds: 100));
+    expect(find.text('Line quality'), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('qualityDisclosure')));
     await t.pump();
-    await settle(t, () => find.textContaining('passes').evaluate().isNotEmpty);
+    await settle(t, () => find.text(en, findRichText: true).evaluate().isNotEmpty && find.textContaining('passes').evaluate().isNotEmpty);
     expect(find.text('Average wait at the stop, last 7 days'), findsOneWidget);
     expect(find.textContaining('Yesterday: 91 passes 07–21, every ~9′ on average'), findsOneWidget);
   });
