@@ -117,6 +117,9 @@ bool takeFrameRequest() {
 /// screen opens; cleared when that screen is left by back, or when the map's sheet is closed.
 final tripDraw = ValueNotifier<TripDraw?>(null);
 
+/// Selected leg feature index in [tripDraw] for step-to-map highlighting; null: show all legs equally.
+final tripPreviewLeg = ValueNotifier<int?>(null);
+
 /// The trip the user follows on the map (trip focus mode, UX v2 7A frame 3); null: none. Set by «Ακολούθησε τη
 /// διαδρομή» on the route screen ([startTripFocus]), cleared by «Σταμάτα» ([stopTripFocus]).
 final activeTrip = ValueNotifier<ActiveTrip?>(null);
@@ -150,7 +153,10 @@ void _track() {
     _return = null;
     if (!_goingBack) searchReturn = null;
     // Closed: the trip goes; back to its pages keeps it, and so does a trip being followed.
-    if (!_goingBack && activeTrip.value == null) tripDraw.value = null;
+    if (!_goingBack && activeTrip.value == null) {
+      tripDraw.value = null;
+      tripPreviewLeg.value = null;
+    }
   } else if (!_goingBack && was != null && !identical(was, v) && !_same(was, v)) {
     final seen = _history.indexWhere((h) => _same(h, v));
     if (seen >= 0) {
@@ -333,7 +339,10 @@ Future<void> openPage(String title, Widget body) =>
 var _toMapping = false;
 
 void _toMap({bool keepTrip = false}) {
-  if (!keepTrip) tripDraw.value = null; // the planner or favorites replace the trip on the map
+  if (!keepTrip) {
+    tripDraw.value = null; // the planner or favorites replace the trip on the map
+    tripPreviewLeg.value = null;
+  }
   _toMapping = keepTrip;
   try {
     navKey.currentState?.popUntil((r) => r.isFirst);
@@ -344,7 +353,10 @@ void _toMap({bool keepTrip = false}) {
 
 /// A route screen was left (its pop callback also fires for the jump to the map, which keeps the trip).
 void leftTripPage() {
-  if (!_toMapping) tripDraw.value = activeTrip.value?.draw;
+  if (!_toMapping) {
+    tripDraw.value = activeTrip.value?.draw;
+    tripPreviewLeg.value = null;
+  }
 }
 
 /// Trip focus mode: the map alone (the pages over it close, its sheet too), the trip drawn on it and followed
@@ -352,6 +364,7 @@ void leftTripPage() {
 void startTripFocus(ActiveTrip trip, {String? city}) {
   activeTrip.value = trip;
   mapSel.value = null;
+  tripPreviewLeg.value = null;
   _toMap(keepTrip: true); // the route screen's back must not take the trip off the map
   tripDraw.value = trip.draw;
   syncActiveTripToWatch(trip, city: city);
@@ -362,6 +375,7 @@ ActiveTrip? stopTripFocus() {
   final prev = activeTrip.value;
   activeTrip.value = null;
   tripDraw.value = null;
+  tripPreviewLeg.value = null;
   unawaited(clearWatchTrip(city: prev?.city ?? ''));
   return prev;
 }

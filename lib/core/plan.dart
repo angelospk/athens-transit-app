@@ -551,6 +551,71 @@ T? planAlternative<T>(
   return others.reduce((a, b) => rank(a) <= rank(b) ? a : b);
 }
 
+const planTransferPenaltyMin = 8.0;
+const planShortFirstLegPenaltyMin = 10.0;
+const planMinTransferSavingMin = 8.0;
+
+int _planTransfers(Itinerary it) => max(it.transfers, max(0, it.rides.length - 1));
+
+double _planDurationMin(Itinerary it) =>
+    (it.durationS > 0 ? it.durationS : max(0, it.arriveAt - it.departAt)) / 60.0;
+
+bool _isShortNonRailFirstLeg(Itinerary it, PlanResponse? response) {
+  final first = it.rides.firstOrNull;
+  if (first == null) return false;
+  final mode = first.mode ?? response?.lineMode(first.line ?? '');
+  if (_railModes.contains(mode)) return false;
+  final hops = first.hops;
+  return hops != null && hops <= 2;
+}
+
+/// Rider Score (lower is better): duration in minutes plus transfer penalty (+8′ each)
+/// and a short (≤2-stop) non-rail first-leg penalty (+10′) when a direct option exists.
+double planRiderScore(Itinerary it, {required bool hasDirect, PlanResponse? response}) {
+  final transfers = _planTransfers(it);
+  var score = _planDurationMin(it) + transfers * planTransferPenaltyMin;
+  if (hasDirect && transfers > 0 && _isShortNonRailFirstLeg(it, response)) {
+    score += planShortFirstLegPenaltyMin;
+  }
+  return score;
+}
+
+/// Ranks itineraries by Rider Score:
+/// - +8′ equivalent per transfer
+/// - +10′ equivalent for a ≤2-stop non-rail first leg when a direct option exists
+/// - demotes transfer routes that save less than 8′ over the best direct option
+/// - sorts by Rider Score ascending, then arrival time, then transfers.
+List<Itinerary> rankPlans(List<Itinerary> plans, {PlanResponse? response}) {
+  if (plans.length <= 1) return List<Itinerary>.of(plans);
+  final directs = [
+    for (final it in plans)
+      if (_planTransfers(it) == 0) it,
+  ];
+  final hasDirect = directs.isNotEmpty;
+  final bestDirectMin = hasDirect ? directs.map(_planDurationMin).reduce(min) : 0.0;
+  final ranked = [
+    for (final (idx, it) in plans.indexed)
+      (
+        it: it,
+        idx: idx,
+        demoted: hasDirect && _planTransfers(it) > 0 && (bestDirectMin - _planDurationMin(it)) < planMinTransferSavingMin,
+        score: planRiderScore(it, hasDirect: hasDirect, response: response),
+        transfers: _planTransfers(it),
+      ),
+  ];
+  ranked.sort((a, b) {
+    if (a.demoted != b.demoted) return a.demoted ? 1 : -1;
+    final sc = a.score.compareTo(b.score);
+    if (sc != 0) return sc;
+    final arr = a.it.arriveAt.compareTo(b.it.arriveAt);
+    if (arr != 0) return arr;
+    final tr = a.transfers.compareTo(b.transfers);
+    if (tr != 0) return tr;
+    return a.idx.compareTo(b.idx);
+  });
+  return [for (final r in ranked) r.it];
+}
+
 const planWalkColor = '#5F6368';
 const planRideFallback = '#1A73E8';
 
@@ -562,12 +627,103 @@ typedef PlanVehicle = ({
   String? run,
 });
 
+/// Metadata linking a [TripDraw] GeoJSON LineString back to its originating leg for step-to-map highlight.
+typedef TripLegMeta = ({
+  int featureIndex,
+  String kind,
+  String? line,
+  Pt fromAt,
+  Pt toAt,
+});
+
 /// A planned trip ready for the map: GeoJSON (lon, lat) of its legs and pins, and every point to frame.
 class TripDraw {
   final Map<String, Object> geo;
   final List<Pt> points;
   final PlanVehicle? firstVehicle;
-  const TripDraw(this.geo, this.points, {this.firstVehicle});
+  final List<TripLegMeta> legs;
+  const TripDraw(this.geo, this.points, {this.firstVehicle, this.legs = const []});
+}
+
+/// Finds the [TripDraw.geo] feature index corresponding to a route [step], or null when none matches.
+int? tripLegForStep(TripDraw? draw, RouteStep step) {
+  if (draw == null || draw.legs.isEmpty) return null;
+  final wantKind = step.kind == StepKind.walk ? 'walk' : 'ride';
+  int? best;
+  var bestScore = double.infinity;
+  for (final leg in draw.legs) {
+    if (leg.kind != wantKind) continue;
+    if (wantKind == 'ride') {
+      final lineOk = step.line != null &&
+          leg.line != null &&
+          (leg.line == step.line || leg.line!.endsWith(':${step.line}'));
+      var dist = 0.0;
+      if (step.fromAt != null) dist += distM(step.fromAt!, leg.fromAt);
+      if (step.toAt != null) dist += distM(step.toAt!, leg.toAt);
+      final score = (lineOk ? 0.0 : 5000.0) + dist;
+      if (score < bestScore && (lineOk || dist < 300)) {
+        bestScore = score;
+        best = leg.featureIndex;
+      }
+    } else {
+      var hits = 0;
+      var dist = 0.0;
+      if (step.fromAt != null) {
+        final d = distM(step.fromAt!, leg.fromAt);
+        if (d < 200) {
+          hits++;
+          dist += d;
+        }
+      }
+      if (step.toAt != null) {
+        final d = distM(step.toAt!, leg.toAt);
+        if (d < 200) {
+          hits++;
+          dist += d;
+        }
+      }
+      if (hits > 0) {
+        final score = (2 - hits) * 1000.0 + dist;
+        if (score < bestScore) {
+          bestScore = score;
+          best = leg.featureIndex;
+        }
+      }
+    }
+  }
+  return best;
+}
+
+/// Returns [geo] unchanged when [activeFeatureIndex] is null, or a copy where the active LineString
+/// is emphasized and non-selected LineStrings are dimmed.
+Map<String, Object> applyPreviewLegHighlight(Map<String, Object> geo, int? activeFeatureIndex) {
+  if (activeFeatureIndex == null) return geo;
+  final raw = geo['features'];
+  if (raw is! List) return geo;
+  final out = <Map<String, Object>>[];
+  for (var i = 0; i < raw.length; i++) {
+    final item = raw[i];
+    if (item is! Map) continue;
+    final props = item['properties'] is Map
+        ? Map<String, Object?>.from(item['properties'] as Map)
+        : <String, Object?>{};
+    final geom = item['geometry'];
+    final isLine = geom is Map && geom['type'] == 'LineString';
+    if (isLine) {
+      final isRide = props['kind'] == 'ride';
+      final active = i == activeFeatureIndex;
+      props['active'] = active;
+      props['op'] = active ? 1.0 : 0.22;
+      props['w'] = isRide ? (active ? 7.0 : 3.5) : (active ? 6.0 : 3.0);
+      props['cw'] = isRide ? (active ? 11.0 : 5.5) : (active ? 8.0 : 4.5);
+    }
+    out.add({
+      for (final e in item.entries)
+        if (e.key is String && e.key != 'properties') e.key as String: e.value as Object,
+      'properties': props,
+    });
+  }
+  return {'type': 'FeatureCollection', 'features': out};
 }
 
 String _rideColor(String? s) =>
@@ -586,11 +742,13 @@ TripDraw planDraw(
 }) {
   final features = <Map<String, Object>>[];
   final points = <Pt>[];
+  final meta = <TripLegMeta>[];
   List<double> lonLat(Pt p) => [p.$2, p.$1];
   for (final l in it.legs) {
     if (l.kind == 'walk' && l.distanceM == 0) continue;
     final shape = l.shape.length >= 2 ? l.shape : [l.fromAt, l.toAt];
     points.addAll(shape);
+    meta.add((featureIndex: features.length, kind: l.kind, line: l.line, fromAt: l.fromAt, toAt: l.toAt));
     features.add({
       'type': 'Feature',
       'properties': {
@@ -627,6 +785,7 @@ TripDraw planDraw(
   return TripDraw(
     {'type': 'FeatureCollection', 'features': features},
     points,
+    legs: meta,
     firstVehicle: line == null || (!trackFirst && firstVehicle == null)
         ? null
         : (

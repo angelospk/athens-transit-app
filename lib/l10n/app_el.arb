@@ -1528,7 +1528,7 @@
       }
     }
   },
-  "stopAcross": "Απέναντι στάση · {m} μ.",
+  "stopAcross": "Αντίθετη κατεύθυνση · {m} μ.",
   "@stopAcross": {
     "placeholders": {
       "m": {
@@ -4470,5 +4470,56 @@
         "type": "String"
       }
     }
+  },
+  "routeStartAtFollow": "Ξεκίνα στις {time} · Ακολούθησε",
+  "@routeStartAtFollow": {
+    "description": "Route screen: primary action button for a scheduled trip.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "routeToward": "προς {toward}",
+  "@routeToward": {
+    "description": "Route screen: direction text beside a line badge without repeating the line number.",
+    "placeholders": {
+      "toward": {
+        "type": "String"
+      }
+    }
+  },
+  "routeLiveShort": "Live",
+  "@routeLiveShort": {
+    "description": "Route screen: compact label for live arrival status on a ride step."
+  },
+  "routeScheduledShort": "Πρόγρ.",
+  "@routeScheduledShort": {
+    "description": "Route screen: compact label for scheduled/timetable arrival status on a ride step."
+  },
+  "plannerBestChoice": "Καλύτερη επιλογή",
+  "@plannerBestChoice": {
+    "description": "Planner: badge on the top-ranked route when multiple options exist."
+  },
+  "saveAsHome": "Αποθήκευση ως σπίτι",
+  "@saveAsHome": {
+    "description": "Area search: action to save a place or pin directly as Home."
+  },
+  "savedHomeCurrent": "Αποθηκευμένο ως σπίτι",
+  "@savedHomeCurrent": {
+    "description": "Area search: tooltip when a result is already saved as Home."
+  },
+  "savedAsHome": "Αποθηκεύτηκε ως σπίτι: {place}",
+  "@savedAsHome": {
+    "description": "Area search: confirmation snackbar after saving a place as Home.",
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "routeTelegramBotOpened": "Άνοιξε το @oasa_bus_bot",
+  "@routeTelegramBotOpened": {
+    "description": "Route screen: snackbar confirming the Telegram bot share link opened."
   }
 }

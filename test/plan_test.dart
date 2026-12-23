@@ -280,4 +280,154 @@ void main() {
     final bus = planSteps(it, p, ix)[1];
     expect((bus.kind, bus.line, bus.variant, bus.i, bus.j, bus.from, bus.to), (StepKind.bus, '040', 'v1', 0, 2, 'ΑΡΧΗ', 'ΑΛΛΑΓΗ'));
   });
+
+  group('rankPlans (Rider Score)', () {
+    Itinerary makeIt({
+      required int departAt,
+      required int durationS,
+      required int transfers,
+      required List<Map<String, dynamic>> legs,
+    }) =>
+        parsePlan({
+          'itineraries': [
+            {
+              'depart_at': departAt,
+              'arrive_at': departAt + durationS,
+              'duration_s': durationS,
+              'transfers': transfers,
+              'legs': legs,
+            },
+          ],
+        })!
+            .itineraries
+            .single;
+
+    test('direct 52 beats 3K (2-stop bus) -> 52 even when transfer is slightly faster', () {
+      // 3K 2-stop -> 52 takes 26 min (4 min faster than direct 52 at 30 min).
+      // Penalty: +8 (transfer) +10 (<=2-stop non-rail first leg), and savings < 8 min -> demoted.
+      final xfer3k52 = makeIt(
+        departAt: 1000,
+        durationS: 26 * 60,
+        transfers: 1,
+        legs: [
+          leg('ride', 'oasa:1', 'oasa:2', 1000, 1240, line: 'oasa:3K', mode: 'bus', hops: 2),
+          leg('ride', 'oasa:2', 'oasa:3', 1360, 2560, line: 'oasa:52', mode: 'bus', hops: 10),
+        ],
+      );
+      final direct52 = makeIt(
+        departAt: 1000,
+        durationS: 30 * 60,
+        transfers: 0,
+        legs: [
+          leg('ride', 'oasa:1', 'oasa:3', 1000, 2800, line: 'oasa:52', mode: 'bus', hops: 12),
+        ],
+      );
+      final ranked = rankPlans([xfer3k52, direct52]);
+      expect(ranked.first, same(direct52));
+      expect(ranked.last, same(xfer3k52));
+    });
+
+    test('transfer route saving < 8 min over direct is demoted below direct', () {
+      final fastXfer = makeIt(
+        departAt: 1000,
+        durationS: 23 * 60, // saves 7 min < 8 min
+        transfers: 1,
+        legs: [
+          leg('ride', 'oasa:1', 'oasa:2', 1000, 1600, line: 'oasa:040', mode: 'bus', hops: 5),
+          leg('ride', 'oasa:2', 'oasa:3', 1780, 2380, line: 'oasa:52', mode: 'bus', hops: 5),
+        ],
+      );
+      final direct = makeIt(
+        departAt: 1000,
+        durationS: 30 * 60,
+        transfers: 0,
+        legs: [
+          leg('ride', 'oasa:1', 'oasa:3', 1000, 2800, line: 'oasa:52', mode: 'bus', hops: 12),
+        ],
+      );
+      expect(rankPlans([fastXfer, direct]).first, same(direct));
+    });
+
+    test('transfer route saving >= 8 min beats direct when first leg is not short non-rail', () {
+      final metroXfer = makeIt(
+        departAt: 1000,
+        durationS: 28 * 60, // saves 12 min over 40 min direct
+        transfers: 1,
+        legs: [
+          leg('ride', 'stasy:a', 'stasy:b', 1000, 1300, line: 'stasy:M2', mode: 'metro', hops: 2),
+          leg('ride', 'oasa:2', 'oasa:3', 1480, 2680, line: 'oasa:52', mode: 'bus', hops: 8),
+        ],
+      );
+      final direct = makeIt(
+        departAt: 1000,
+        durationS: 40 * 60,
+        transfers: 0,
+        legs: [
+          leg('ride', 'oasa:1', 'oasa:3', 1000, 3400, line: 'oasa:52', mode: 'bus', hops: 15),
+        ],
+      );
+      expect(rankPlans([direct, metroXfer]).first, same(metroXfer));
+    });
+
+    test('short <=2-stop non-rail first leg penalty keeps direct #1 even at 10 min savings', () {
+      final shortBusXfer = makeIt(
+        departAt: 1000,
+        durationS: 30 * 60, // 30 + 8 + 10 = 48 > 40
+        transfers: 1,
+        legs: [
+          leg('ride', 'oasa:1', 'oasa:2', 1000, 1240, line: 'oasa:3K', mode: 'bus', hops: 2),
+          leg('ride', 'oasa:2', 'oasa:3', 1420, 2800, line: 'oasa:52', mode: 'bus', hops: 10),
+        ],
+      );
+      final direct = makeIt(
+        departAt: 1000,
+        durationS: 40 * 60,
+        transfers: 0,
+        legs: [
+          leg('ride', 'oasa:1', 'oasa:3', 1000, 3400, line: 'oasa:52', mode: 'bus', hops: 15),
+        ],
+      );
+      expect(rankPlans([shortBusXfer, direct]).first, same(direct));
+    });
+
+    test('tie-breaks by arrival time, then fewer transfers', () {
+      final later = makeIt(
+        departAt: 1200,
+        durationS: 20 * 60,
+        transfers: 0,
+        legs: [leg('ride', 'oasa:1', 'oasa:3', 1200, 2400, line: 'oasa:52', mode: 'bus', hops: 5)],
+      );
+      final earlier = makeIt(
+        departAt: 1000,
+        durationS: 20 * 60,
+        transfers: 0,
+        legs: [leg('ride', 'oasa:1', 'oasa:3', 1000, 2200, line: 'oasa:52', mode: 'bus', hops: 5)],
+      );
+      expect(rankPlans([later, earlier]), [earlier, later]);
+    });
+  });
+
+  group('step-to-map highlight helpers', () {
+    test('tripLegForStep matches ride legs and applyPreviewLegHighlight dims non-selected legs', () {
+      final p = parsePlan(body())!;
+      final it = p.itineraries.single;
+      final draw = planDraw(it, p);
+      final steps = planSteps(it, p, ix);
+      final busStep = steps.firstWhere((s) => s.kind == StepKind.bus);
+      final metroStep = steps.firstWhere((s) => s.kind == StepKind.metro);
+      final busIdx = tripLegForStep(draw, busStep);
+      final metroIdx = tripLegForStep(draw, metroStep);
+      expect(busIdx, isNotNull);
+      expect(metroIdx, isNotNull);
+      expect(busIdx, isNot(metroIdx));
+
+      expect(applyPreviewLegHighlight(draw.geo, null), same(draw.geo));
+      final hi = applyPreviewLegHighlight(draw.geo, busIdx);
+      final features = (hi['features'] as List).cast<Map<String, dynamic>>();
+      expect(features[busIdx!]['properties']['active'], isTrue);
+      expect(features[busIdx]['properties']['op'], 1.0);
+      expect(features[metroIdx!]['properties']['active'], isFalse);
+      expect(features[metroIdx]['properties']['op'], lessThan(0.5));
+    });
+  });
 }

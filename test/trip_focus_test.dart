@@ -94,7 +94,6 @@ void main() {
       final btn = find.byKey(const ValueKey('routeFollowTripBtn'));
       expect(btn, findsOneWidget);
       expect(find.text('Ακολούθησε τη διαδρομή'), findsOneWidget);
-      expect(find.text('Βήμα-βήμα στον χάρτη · και χωρίς σύνδεση'), findsOneWidget);
       mapSel.value = const PlaceSel('x', _end);
       await t.tap(btn);
       await t.pump();

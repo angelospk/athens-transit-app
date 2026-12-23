@@ -176,7 +176,7 @@ void main() {
     await _mount(t, () => now, []);
     const board = ValueKey('routeInlineBoard');
     expect(find.byKey(board), findsNothing);
-    expect(find.byIcon(Icons.expand_more), findsNWidgets(2), reason: 'the steps say they open something');
+    expect(find.byIcon(Icons.expand_more), findsOneWidget, reason: 'only the ride step owns the stop dropdown (no double dropdown)');
 
     await t.tap(find.byKey(const ValueKey('routeStepTap1')));
     await t.pumpAndSettle();
@@ -234,14 +234,14 @@ void main() {
     await _dispose(t);
   });
 
-  testWidgets('the walk to the stop opens the same board, the walk to the end keeps the place', (t) async {
+  testWidgets('the walk to a boarding stop does not open a duplicate board; it jumps to the stop card', (t) async {
     var now = _now;
     await _mount(t, () => now, []);
     await t.tap(find.byKey(const ValueKey('routeStepTap0')));
     await t.pumpAndSettle();
-    expect(find.byKey(const ValueKey('routeInlineBoard')), findsOneWidget);
-    expect(find.descendant(of: find.byKey(const ValueKey('routeInlineBoard')), matching: find.text('040')), findsOneWidget);
-    expect(find.byIcon(Icons.expand_less), findsOneWidget);
+    expect(find.byKey(const ValueKey('routeInlineBoard')), findsNothing, reason: 'no double dropdown on walk step');
+    expect(mapSel.value, isA<StopSel>());
+    expect((mapSel.value! as StopSel).stop.stopId, _stopId);
     await _dispose(t);
   });
 
@@ -253,7 +253,7 @@ void main() {
     for (var k = 0; k < station.length; k++) {
       expect(boardOfStep(_ix, station, k), isNull, reason: 'step $k');
     }
-    expect(boardOfStep(_ix, _steps, 0)?.stopId, _stopId, reason: 'the walk to the boarding stop');
+    expect(boardOfStep(_ix, _steps, 0), isNull, reason: 'walk ending at the next ride boarding stop has no duplicate board');
     expect(boardOfStep(_ix, _steps, 1)?.stopId, _stopId);
     expect(boardOfStep(_ix, _steps, 2), isNull, reason: 'the walk to the trip\'s end');
   });
@@ -262,7 +262,7 @@ void main() {
     // A train, the way out, a street walk and a bus: the way out is still the station's step.
     expect(boardOfStep(_ix, _metroToBus, 0), isNull, reason: 'the ride');
     expect(boardOfStep(_ix, _metroToBus, 1), isNull, reason: 'the way out of the station');
-    expect(boardOfStep(_ix, _metroToBus, 2)?.stopId, _stopId, reason: 'the street walk to the bus');
+    expect(boardOfStep(_ix, _metroToBus, 2), isNull, reason: 'walk ending at the next bus boarding stop has no duplicate board');
     expect(boardOfStep(_ix, _metroToBus, 3)?.stopId, _stopId, reason: 'the bus');
     // Its tap opens the station on the map, as before.
     final sel = routeStepSel(_metroToBus, 1, ix: _ix, from: _from, to: _to);

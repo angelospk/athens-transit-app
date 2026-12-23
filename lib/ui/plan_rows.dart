@@ -66,12 +66,13 @@ Widget planRideChip(BuildContext context, PlanResponse r, PlanLeg l) {
 }
 
 class PlanRow extends StatelessWidget {
-  const PlanRow({super.key, required this.it, required this.r, required this.ix, required this.now, required this.onTap});
+  const PlanRow({super.key, required this.it, required this.r, required this.ix, required this.now, required this.onTap, this.best = false});
   final Itinerary it;
   final PlanResponse r;
   final TripIndex? ix;
   final bool now; // leaving now: a live bus may stand for the first ride
   final VoidCallback onTap;
+  final bool best; // #1 ranked option when multiple plans exist
 
   @override
   Widget build(BuildContext context) {
@@ -115,6 +116,7 @@ class PlanRow extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Text('${((it.durationS + shift) / 60).round()}′', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, fontFeatures: Ds.tabular)),
+              if (best && tight == null) ...[const SizedBox(width: 8), _bestBadge(context)],
               if (tight != null) ...[const SizedBox(width: 8), _tightBadge(context)],
             ]),
             const SizedBox(height: 8),
@@ -142,6 +144,20 @@ class PlanRow extends StatelessWidget {
           ]),
         ),
       ),
+    );
+  }
+
+  Widget _bestBadge(BuildContext context) {
+    final t = context.tones;
+    return Container(
+      key: const ValueKey('planBestBadge'),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: t.onTime.withValues(alpha: .12),
+        border: Border.all(color: t.onTime.withValues(alpha: .45)),
+        borderRadius: BorderRadius.circular(Ds.rSm),
+      ),
+      child: Text(context.l10n.plannerBestChoice, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: t.onTime)),
     );
   }
 

@@ -436,7 +436,7 @@
   "stopReturn": "{place} (return)",
   "stopBellOn": "Alert for the {line}: on",
   "stopBellOff": "Notify me about the {line}",
-  "stopAcross": "Stop across the road · {m} m",
+  "stopAcross": "Opposite direction · {m} m",
   "stopSave": "Save stop",
   "stopSaved": "Saved stop",
   "stopNoBus": "No bus with GPS is coming right now.",
@@ -1247,5 +1247,14 @@
   "eveningAlertFailed": "Couldn’t set the leave alert.",
   "searchCityBar": "City: {city} · Change city",
   "searchCityHint": "City · tap to change city",
-  "routeShareStart": "Start at {time}"
+  "routeShareStart": "Start at {time}",
+  "routeStartAtFollow": "Start at {time} · Follow",
+  "routeToward": "toward {toward}",
+  "routeLiveShort": "Live",
+  "routeScheduledShort": "Sched.",
+  "plannerBestChoice": "Best choice",
+  "saveAsHome": "Save as home",
+  "savedHomeCurrent": "Saved as home",
+  "savedAsHome": "Saved as home: {place}",
+  "routeTelegramBotOpened": "Opened @oasa_bus_bot"
 }

@@ -151,7 +151,7 @@ class _LinePanelState extends State<LinePanel> with WidgetsBindingObserver, Acti
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
           const SheetHandle(),
-          // Single compact header row matching StationPanel: back, badge, name, fit-route, star, close.
+          // Single compact header row matching StationPanel: back, badge, name, star, close.
           Row(children: [
             const BackSel(),
             const SizedBox(width: 2),
@@ -159,15 +159,6 @@ class _LinePanelState extends State<LinePanel> with WidgetsBindingObserver, Acti
             const SizedBox(width: 6),
             Expanded(
               child: Text(titleCase(name), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-            ),
-            IconButton(
-              key: const ValueKey('lineFitRoute'),
-              tooltip: context.l10n.lineFitRoute,
-              constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-              visualDensity: VisualDensity.compact,
-              padding: EdgeInsets.zero,
-              icon: const Icon(Icons.fit_screen_outlined),
-              onPressed: requestFitSelection,
             ),
             IconButton.filledTonal(
               tooltip: mine ? context.l10n.lineRemoveMine : context.l10n.lineAddMine,
@@ -187,17 +178,34 @@ class _LinePanelState extends State<LinePanel> with WidgetsBindingObserver, Acti
             const CloseSel(),
           ]),
           const SizedBox(height: 8),
-          SegmentedButton<bool>(
-            segments: [
-              ButtonSegment(value: false, label: Text(context.l10n.lineNow), icon: const Icon(Icons.directions_bus_outlined)),
-              ButtonSegment(value: true, label: Text(context.l10n.lineTimetable), icon: const Icon(Icons.schedule)),
-            ],
-            selected: {_timetable},
-            showSelectedIcon: false,
-            onSelectionChanged: (v) => setState(() {
-              _timetable = v.first;
-              if (_timetable) _sched ??= d.api.lineSchedule(widget.line);
-            }),
+          Row(children: [
+            Expanded(
+              child: SegmentedButton<bool>(
+                segments: [
+                  ButtonSegment(value: false, label: Text(context.l10n.lineNow), icon: const Icon(Icons.directions_bus_outlined)),
+                  ButtonSegment(value: true, label: Text(context.l10n.lineTimetable), icon: const Icon(Icons.schedule)),
+                ],
+                selected: {_timetable},
+                showSelectedIcon: false,
+                onSelectionChanged: (v) => setState(() {
+                  _timetable = v.first;
+                  if (_timetable) _sched ??= d.api.lineSchedule(widget.line);
+                }),
+              ),
+            ),
+          ]),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              key: const ValueKey('lineFitRoute'),
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              ),
+              icon: const Icon(Icons.fit_screen_outlined, size: 18),
+              label: Text(context.l10n.lineFitRoute),
+              onPressed: requestFitSelection,
+            ),
           ),
             ]),
           ),

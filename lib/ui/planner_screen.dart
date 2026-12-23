@@ -445,10 +445,11 @@ class _PlannerScreenState extends State<PlannerScreen> {
     );
   }
 
-  // The timed trips still to leave (one gone a minute ago still shows).
+  // The timed trips still to leave (one gone a minute ago still shows), ranked by Rider Score.
   List<Itinerary> _upcoming(PlanResponse? r) {
     final nowS = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    return [for (final it in r?.itineraries ?? const <Itinerary>[]) if (it.departAt > nowS - 60) it];
+    final list = [for (final it in r?.itineraries ?? const <Itinerary>[]) if (it.departAt > nowS - 60) it];
+    return rankPlans(list, response: r);
   }
 
   Widget _endTile(Tones t, IconData icon, String label, String value, VoidCallback onTap) => InkWell(
@@ -566,8 +567,16 @@ class _PlannerScreenState extends State<PlannerScreen> {
             if (store.planTimeline)
               PlanTimeline(its: its, r: r, onOpen: (it) => _openTimed(ix, r, it))
             else
-              for (final it in its)
-                PlanRow(key: ObjectKey(it), it: it, r: r, ix: ix, now: _at == null, onTap: () => _openTimed(ix, r, it)),
+              for (var i = 0; i < its.length; i++)
+                PlanRow(
+                  key: ObjectKey(its[i]),
+                  it: its[i],
+                  r: r,
+                  ix: ix,
+                  now: _at == null,
+                  best: its.length > 1 && i == 0,
+                  onTap: () => _openTimed(ix, r, its[i]),
+                ),
           ],
           ...timed ? rest(r, its) : rest(null, const []),
         ]);

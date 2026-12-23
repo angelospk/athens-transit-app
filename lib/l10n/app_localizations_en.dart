@@ -1594,7 +1594,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String stopAcross(int m) {
-    return 'Stop across the road · $m m';
+    return 'Opposite direction · $m m';
   }
 
   @override
@@ -4048,4 +4048,37 @@ class AppLocalizationsEn extends AppLocalizations {
   String routeShareStart(String time) {
     return 'Start at $time';
   }
+
+  @override
+  String routeStartAtFollow(String time) {
+    return 'Start at $time · Follow';
+  }
+
+  @override
+  String routeToward(String toward) {
+    return 'toward $toward';
+  }
+
+  @override
+  String get routeLiveShort => 'Live';
+
+  @override
+  String get routeScheduledShort => 'Sched.';
+
+  @override
+  String get plannerBestChoice => 'Best choice';
+
+  @override
+  String get saveAsHome => 'Save as home';
+
+  @override
+  String get savedHomeCurrent => 'Saved as home';
+
+  @override
+  String savedAsHome(String place) {
+    return 'Saved as home: $place';
+  }
+
+  @override
+  String get routeTelegramBotOpened => 'Opened @oasa_bus_bot';
 }

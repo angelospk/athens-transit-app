@@ -132,11 +132,14 @@ class _MuniPanelState extends State<MuniPanel> with _MuniLoad {
             const SizedBox(width: 10),
             Expanded(child: Text(c.name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600))),
           ]),
-          action: IconButton(
+          action: TextButton.icon(
             key: const ValueKey('lineFitRoute'),
-            tooltip: context.l10n.lineFitRoute,
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.fit_screen_outlined),
+            style: TextButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            ),
+            icon: const Icon(Icons.fit_screen_outlined, size: 18),
+            label: Text(context.l10n.lineFitRoute),
             onPressed: requestFitSelection,
           ),
         ),

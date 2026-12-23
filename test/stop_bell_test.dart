@@ -97,7 +97,7 @@ void main() {
     expect(find.text('Πώς πάω εκεί'), findsNothing);
     expect(find.text('Ταξίδι από εδώ'), findsNothing);
     expect(find.text('1 γραμμή'), findsNothing);
-    final link = find.text('Απέναντι στάση · 58 μ.');
+    final link = find.text('Αντίθετη κατεύθυνση · 58 μ.');
     expect(link, findsOneWidget);
     final name = find.byType(Text).first; // the stop's name
     expect(t.getTopLeft(link).dy, greaterThan(t.getBottomLeft(name).dy - 1)); // under the name, not beside it

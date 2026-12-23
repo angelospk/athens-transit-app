@@ -2614,7 +2614,7 @@ abstract class AppLocalizations {
   /// No description provided for @stopAcross.
   ///
   /// In el, this message translates to:
-  /// **'Απέναντι στάση · {m} μ.'**
+  /// **'Αντίθετη κατεύθυνση · {m} μ.'**
   String stopAcross(int m);
 
   /// A button tooltip.
@@ -6384,6 +6384,60 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Ξεκίνα στις {time}'**
   String routeShareStart(String time);
+
+  /// Route screen: primary action button for a scheduled trip.
+  ///
+  /// In el, this message translates to:
+  /// **'Ξεκίνα στις {time} · Ακολούθησε'**
+  String routeStartAtFollow(String time);
+
+  /// Route screen: direction text beside a line badge without repeating the line number.
+  ///
+  /// In el, this message translates to:
+  /// **'προς {toward}'**
+  String routeToward(String toward);
+
+  /// Route screen: compact label for live arrival status on a ride step.
+  ///
+  /// In el, this message translates to:
+  /// **'Live'**
+  String get routeLiveShort;
+
+  /// Route screen: compact label for scheduled/timetable arrival status on a ride step.
+  ///
+  /// In el, this message translates to:
+  /// **'Πρόγρ.'**
+  String get routeScheduledShort;
+
+  /// Planner: badge on the top-ranked route when multiple options exist.
+  ///
+  /// In el, this message translates to:
+  /// **'Καλύτερη επιλογή'**
+  String get plannerBestChoice;
+
+  /// Area search: action to save a place or pin directly as Home.
+  ///
+  /// In el, this message translates to:
+  /// **'Αποθήκευση ως σπίτι'**
+  String get saveAsHome;
+
+  /// Area search: tooltip when a result is already saved as Home.
+  ///
+  /// In el, this message translates to:
+  /// **'Αποθηκευμένο ως σπίτι'**
+  String get savedHomeCurrent;
+
+  /// Area search: confirmation snackbar after saving a place as Home.
+  ///
+  /// In el, this message translates to:
+  /// **'Αποθηκεύτηκε ως σπίτι: {place}'**
+  String savedAsHome(String place);
+
+  /// Route screen: snackbar confirming the Telegram bot share link opened.
+  ///
+  /// In el, this message translates to:
+  /// **'Άνοιξε το @oasa_bus_bot'**
+  String get routeTelegramBotOpened;
 }
 
 class _AppLocalizationsDelegate

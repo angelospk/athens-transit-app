@@ -73,61 +73,105 @@ void main() {
     ].join('\n'));
   });
 
-  testWidgets('the route screen shows «Στείλε το στο Telegram»', (t) async {
+  testWidgets('the route screen shows «Στείλε το στο Telegram» icon button', (t) async {
     debugLocale = greek;
     addTearDown(() => debugLocale = null);
     await _pump(t, greek);
     await t.pump();
-    expect(find.byKey(const ValueKey('routeShareTelegram')), findsOneWidget);
-    expect(find.text('Στείλε το στο Telegram'), findsOneWidget);
+    final btn = find.byKey(const ValueKey('routeShareTelegram'));
+    expect(btn, findsOneWidget);
+    expect(t.widget<IconButton>(btn).tooltip, 'Στείλε το στο Telegram');
   });
 
-  testWidgets('the switch opens Telegram with the trip and «Ξεκίνα στις HH:MM»', (t) async {
+  testWidgets('Telegram button posts to bot API and opens t.me/oasa_bus_bot?start=<token>', (t) async {
     debugLocale = greek;
     addTearDown(() => debugLocale = null);
-    final previous = tripShareLauncher;
+    final prevLaunch = tripShareLauncher;
+    final prevReq = tripTelegramRequester;
     final shared = <Uri>[];
+    Map<String, Object?>? sentTrip;
+    String? sentCity;
+    const token = 't0123456789abcdef0123';
+    tripTelegramRequester = (trip, city) async {
+      sentTrip = trip;
+      sentCity = city;
+      return token;
+    };
     tripShareLauncher = (url) async {
       shared.add(url);
       return true;
     };
-    addTearDown(() => tripShareLauncher = previous);
+    addTearDown(() {
+      tripShareLauncher = prevLaunch;
+      tripTelegramRequester = prevReq;
+    });
+    final depart = DateTime.now().add(const Duration(minutes: 9));
+    await _pump(t, greek, timed: (depart: depart, arrive: depart.add(const Duration(minutes: 30))));
+    await t.pump();
+    await t.tap(find.byKey(const ValueKey('routeShareTelegram')));
+    await t.pumpAndSettle();
+    expect(sentCity, 'athens');
+    expect(sentTrip?['from'], 'Σύνταγμα');
+    expect(sentTrip?['to'], 'Κηφισιά');
+    expect(sentTrip?['rides'], hasLength(2));
+    expect(shared.single.toString(), 'https://t.me/oasa_bus_bot?start=$token');
+    expect(find.text('Άνοιξε το @oasa_bus_bot'), findsOneWidget);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('Telegram button falls back cleanly to share/url when bot request fails', (t) async {
+    debugLocale = greek;
+    addTearDown(() => debugLocale = null);
+    final prevLaunch = tripShareLauncher;
+    final prevReq = tripTelegramRequester;
+    final shared = <Uri>[];
+    tripTelegramRequester = (trip, city) async => null;
+    tripShareLauncher = (url) async {
+      shared.add(url);
+      return true;
+    };
+    addTearDown(() {
+      tripShareLauncher = prevLaunch;
+      tripTelegramRequester = prevReq;
+    });
     final depart = DateTime.now().add(const Duration(minutes: 9));
     await _pump(t, greek, timed: (depart: depart, arrive: depart.add(const Duration(minutes: 30))));
     await t.pump();
     final clock = RouteScreen.hm(depart);
-    expect(find.text('Η διαδρομή και η ώρα έναρξης.'), findsOneWidget, reason: 'off: what it will share');
     await t.tap(find.byKey(const ValueKey('routeShareTelegram')));
     await t.pumpAndSettle();
+    expect(shared.single.host, 't.me');
+    expect(shared.single.path, '/share/url');
     final text = shared.single.queryParameters['text']!;
     expect(text, startsWith('Διαδρομή: Σύνταγμα → Κηφισιά'));
     expect(text, contains('Ξεκίνα στις $clock'));
-    expect(shared.single.host, 't.me');
-    expect(find.text('Άνοιξε το Telegram · Ξεκίνα στις $clock'), findsOneWidget);
-    expect(t.widget<SwitchListTile>(find.byKey(const ValueKey('routeShareTelegram'))).value, isTrue);
     await t.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('a Telegram that does not open leaves the switch off and says so', (t) async {
+  testWidgets('a Telegram that does not open says so', (t) async {
     debugLocale = greek;
     addTearDown(() => debugLocale = null);
-    final previous = tripShareLauncher;
+    final prevLaunch = tripShareLauncher;
+    final prevReq = tripTelegramRequester;
+    tripTelegramRequester = (trip, city) async => null;
     tripShareLauncher = (url) async => false;
-    addTearDown(() => tripShareLauncher = previous);
+    addTearDown(() {
+      tripShareLauncher = prevLaunch;
+      tripTelegramRequester = prevReq;
+    });
     await _pump(t, greek);
     await t.pump();
     await t.tap(find.byKey(const ValueKey('routeShareTelegram')));
     await t.pumpAndSettle();
-    expect(t.widget<SwitchListTile>(find.byKey(const ValueKey('routeShareTelegram'))).value, isFalse);
     expect(find.text('Δεν άνοιξε το Telegram.'), findsOneWidget);
     await t.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('in English the button reads «Send it to Telegram»', (t) async {
+  testWidgets('in English the button tooltip reads «Send it to Telegram»', (t) async {
     debugLocale = english;
     addTearDown(() => debugLocale = null);
     await _pump(t, english);
     await t.pump();
-    expect(find.text('Send it to Telegram'), findsOneWidget);
+    expect(t.widget<IconButton>(find.byKey(const ValueKey('routeShareTelegram'))).tooltip, 'Send it to Telegram');
   });
 }

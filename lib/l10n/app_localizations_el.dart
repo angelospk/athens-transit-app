@@ -1611,7 +1611,7 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String stopAcross(int m) {
-    return 'Απέναντι στάση · $m μ.';
+    return 'Αντίθετη κατεύθυνση · $m μ.';
   }
 
   @override
@@ -4047,4 +4047,37 @@ class AppLocalizationsEl extends AppLocalizations {
   String routeShareStart(String time) {
     return 'Ξεκίνα στις $time';
   }
+
+  @override
+  String routeStartAtFollow(String time) {
+    return 'Ξεκίνα στις $time · Ακολούθησε';
+  }
+
+  @override
+  String routeToward(String toward) {
+    return 'προς $toward';
+  }
+
+  @override
+  String get routeLiveShort => 'Live';
+
+  @override
+  String get routeScheduledShort => 'Πρόγρ.';
+
+  @override
+  String get plannerBestChoice => 'Καλύτερη επιλογή';
+
+  @override
+  String get saveAsHome => 'Αποθήκευση ως σπίτι';
+
+  @override
+  String get savedHomeCurrent => 'Αποθηκευμένο ως σπίτι';
+
+  @override
+  String savedAsHome(String place) {
+    return 'Αποθηκεύτηκε ως σπίτι: $place';
+  }
+
+  @override
+  String get routeTelegramBotOpened => 'Άνοιξε το @oasa_bus_bot';
 }

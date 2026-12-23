@@ -125,19 +125,19 @@ String? _body(List<MethodCall> calls) {
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  testWidgets('the switch arms a reminder at the departure and says when it will speak', (t) async {
+  testWidgets('the reminder toggle arms a reminder at the departure and updates tooltip', (t) async {
     final calls = _notifications(t);
     await _mount(t);
     expect(find.byKey(_reminder), findsOneWidget);
-    expect(find.text('Tell me when to start'), findsOneWidget);
-    expect(find.text('A reminder when it is time.'), findsOneWidget);
+    expect(t.widget<IconButton>(find.byKey(_reminder)).tooltip, 'Tell me when to start');
+    expect(find.text('Start at ${_hm(_departS)} · Follow'), findsOneWidget);
     expect(await AlertService.startReminder(), isNull);
 
     await t.tap(find.byKey(_reminder));
     await t.pumpAndSettle();
     expect(await AlertService.startReminder(), (key: _key, at: _departS));
-    expect(t.widget<SwitchListTile>(find.byKey(_reminder)).value, isTrue);
-    expect(find.text("I'll tell you at ${_hm(_departS)} (in 10′)."), findsOneWidget);
+    expect(t.widget<IconButton>(find.byKey(_reminder)).isSelected, isTrue);
+    expect(t.widget<IconButton>(find.byKey(_reminder)).tooltip, "I'll tell you at ${_hm(_departS)} (in 10′).");
     expect(
       calls.where((c) => c.method == 'zonedSchedule'),
       isNotEmpty,
@@ -148,8 +148,8 @@ void main() {
     await t.tap(find.byKey(_reminder));
     await t.pumpAndSettle();
     expect(await AlertService.startReminder(), isNull);
-    expect(t.widget<SwitchListTile>(find.byKey(_reminder)).value, isFalse);
-    expect(find.text('A reminder when it is time.'), findsOneWidget);
+    expect(t.widget<IconButton>(find.byKey(_reminder)).isSelected, isFalse);
+    expect(t.widget<IconButton>(find.byKey(_reminder)).tooltip, 'Tell me when to start');
     await _dispose(t);
   });
 
@@ -157,20 +157,20 @@ void main() {
     _notifications(t);
     await AlertService.setStartReminder(_key, _departS, 'Time to start!', 'Σύνταγμα → Κηφισιά');
     await _mount(t);
-    expect(t.widget<SwitchListTile>(find.byKey(_reminder)).value, isTrue);
-    expect(find.text("I'll tell you at ${_hm(_departS)} (in 10′)."), findsOneWidget);
+    expect(t.widget<IconButton>(find.byKey(_reminder)).isSelected, isTrue);
+    expect(t.widget<IconButton>(find.byKey(_reminder)).tooltip, "I'll tell you at ${_hm(_departS)} (in 10′).");
     await t.tap(find.byKey(_reminder));
     await t.pumpAndSettle();
     expect(await AlertService.startReminder(), isNull);
     await _dispose(t);
   });
 
-  testWidgets('another trip\'s reminder does not turn this switch on', (t) async {
+  testWidgets('another trip\'s reminder does not turn this toggle on', (t) async {
     _notifications(t);
     expect((await SharedPreferences.getInstance()).getStringList(_atKey), isNull);
     await AlertService.setStartReminder('other→trip@1', _departS, 'Time to start!', 'other → trip');
     await _mount(t);
-    expect(t.widget<SwitchListTile>(find.byKey(_reminder)).value, isFalse);
+    expect(t.widget<IconButton>(find.byKey(_reminder)).isSelected, isFalse);
     expect(await AlertService.startReminder(), (key: 'other→trip@1', at: _departS));
     await _dispose(t);
   });
@@ -179,22 +179,27 @@ void main() {
     _notifications(t);
     await _mount(t, depart: _nowS - 600);
     expect(find.byKey(_reminder), findsOneWidget);
-    expect(t.widget<SwitchListTile>(find.byKey(_reminder)).onChanged, isNull);
+    expect(t.widget<IconButton>(find.byKey(_reminder)).onPressed, isNull);
     await t.tap(find.byKey(_reminder));
     await t.pumpAndSettle();
     expect(await AlertService.startReminder(), isNull);
     await _dispose(t);
   });
 
-  testWidgets('a rebuilt route screen gives the switches the new trip', (t) async {
+  testWidgets('a rebuilt route screen gives the action bar the new trip', (t) async {
     _notifications(t);
     // The reminder of the trip the screen moves to, armed when it was shown before.
     final later = _departS + 300;
     final laterKey = '${_from.label}→${_to.label}@$later';
     await AlertService.setStartReminder(laterKey, later, 'Time to start!', 'Σύνταγμα → Κηφισιά');
     final previous = tripShareLauncher;
+    final prevReq = tripTelegramRequester;
+    tripTelegramRequester = (trip, city) async => null;
     tripShareLauncher = (url) async => true;
-    addTearDown(() => tripShareLauncher = previous);
+    addTearDown(() {
+      tripShareLauncher = previous;
+      tripTelegramRequester = prevReq;
+    });
     final at = ValueNotifier(_departS);
     addTearDown(at.dispose);
     final api = Api(
@@ -235,22 +240,18 @@ void main() {
     );
     await t.pumpAndSettle();
     const telegram = ValueKey('routeShareTelegram');
-    expect(t.widget<SwitchListTile>(find.byKey(_reminder)).value, isFalse, reason: 'another trip\'s reminder');
-    await t.tap(find.byKey(telegram));
-    await t.pumpAndSettle();
-    expect(t.widget<SwitchListTile>(find.byKey(telegram)).value, isTrue);
+    expect(t.widget<IconButton>(find.byKey(_reminder)).isSelected, isFalse, reason: 'another trip\'s reminder');
+    expect(find.byKey(telegram), findsOneWidget);
 
-    // The same screen, another trip: its own switches, never the old trip's.
+    // The same screen, another trip: its own state, never the old trip's.
     at.value = later;
     await t.pumpAndSettle();
-    expect(t.widget<SwitchListTile>(find.byKey(telegram)).value, isFalse, reason: 'the new trip shares itself');
-    expect(find.text('A reminder when it is time.'), findsNothing);
-    expect(t.widget<SwitchListTile>(find.byKey(_reminder)).value, isTrue, reason: 'the new trip\'s reminder');
-    expect(find.text("I'll tell you at ${_hm(later)} (in 15′)."), findsOneWidget);
+    expect(t.widget<IconButton>(find.byKey(_reminder)).isSelected, isTrue, reason: 'the new trip\'s reminder');
+    expect(t.widget<IconButton>(find.byKey(_reminder)).tooltip, "I'll tell you at ${_hm(later)} (in 15′).");
     await _dispose(t);
   });
 
-  testWidgets('a trip leaving now has no start reminder at all', (t) async {
+  testWidgets('a trip leaving now has no start reminder and uses Follow the trip CTA', (t) async {
     _notifications(t);
     final api = Api(client: MockClient((_) async => http.Response('', 404)), cache: MemoryCache());
     final live = LiveHub(api);
@@ -277,6 +278,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byKey(_reminder), findsNothing);
     expect(find.byKey(const ValueKey('routeShareTelegram')), findsOneWidget);
+    expect(find.text('Follow the trip'), findsOneWidget);
     await _dispose(t);
   });
 }

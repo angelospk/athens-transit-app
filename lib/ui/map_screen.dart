@@ -21,7 +21,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/address_rules.dart' show AddressCheck;
-import '../core/plan.dart' show TripDraw;
+import '../core/plan.dart' show TripDraw, applyPreviewLegHighlight;
 import '../core/board.dart';
 import '../core/city.dart' show cityInName, inAnyCity, nearestCity;
 import '../core/directions.dart';
@@ -440,6 +440,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       });
     }
     tripDraw.addListener(_drawTrip);
+    tripPreviewLeg.addListener(_drawTrip);
     activeTrip.addListener(_onActiveTrip);
     _trip = activeTrip.value?..currentLegIndex.addListener(_onLeg);
     stopFix.addListener(_onFix);
@@ -553,6 +554,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     homeOpen.removeListener(_onHome);
     homeTab.removeListener(_clearPin);
     tripDraw.removeListener(_drawTrip);
+    tripPreviewLeg.removeListener(_drawTrip);
     activeTrip.removeListener(_onActiveTrip);
     _trip?.currentLegIndex.removeListener(_onLeg);
     _store?.removeListener(_onData);
@@ -671,7 +673,11 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
 
   void _drawTrip() {
     if (!_styled) return; // the style's setup draws it once it is ready
-    _map?.setGeoJsonSource('trip-plan', tripDraw.value?.geo ?? _empty);
+    final draw = tripDraw.value;
+    _map?.setGeoJsonSource(
+      'trip-plan',
+      draw == null ? _empty : applyPreviewLegHighlight(draw.geo, tripPreviewLeg.value),
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(_loadPlannedVehicle());
     });
@@ -996,16 +1002,42 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     // grey (as the web), a ringed pin where to get on, change and get off.
     await add('trip-plan', () => m.addGeoJsonSource('trip-plan', _empty));
     await add('trip-plan-casing', () => m.addLineLayer('trip-plan', 'trip-plan-casing',
-        const LineLayerProperties(lineColor: '#FFFFFF', lineWidth: 9, lineJoin: 'round', lineCap: 'round'),
+        const LineLayerProperties(
+          lineColor: '#FFFFFF',
+          lineWidth: ['coalesce', ['get', 'cw'], 9],
+          lineOpacity: ['coalesce', ['get', 'op'], 1],
+          lineJoin: 'round',
+          lineCap: 'round',
+        ),
         filter: ['==', ['get', 'kind'], 'ride'], enableInteraction: false));
     await add('trip-plan-ride', () => m.addLineLayer('trip-plan', 'trip-plan-ride',
-        const LineLayerProperties(lineColor: ['get', 'color'], lineWidth: 5, lineJoin: 'round', lineCap: 'round'),
+        const LineLayerProperties(
+          lineColor: ['get', 'color'],
+          lineWidth: ['coalesce', ['get', 'w'], 5],
+          lineOpacity: ['coalesce', ['get', 'op'], 1],
+          lineJoin: 'round',
+          lineCap: 'round',
+        ),
         filter: ['==', ['get', 'kind'], 'ride'], enableInteraction: false));
     await add('trip-plan-walk-casing', () => m.addLineLayer('trip-plan', 'trip-plan-walk-casing',
-        LineLayerProperties(lineColor: walkCasing, lineWidth: 6.5, lineDasharray: const [2.2, 1.6], lineJoin: 'round', lineCap: 'butt'),
+        LineLayerProperties(
+          lineColor: walkCasing,
+          lineWidth: const ['coalesce', ['get', 'cw'], 6.5],
+          lineOpacity: const ['coalesce', ['get', 'op'], 1],
+          lineDasharray: const [2.2, 1.6],
+          lineJoin: 'round',
+          lineCap: 'butt',
+        ),
         filter: ['==', ['get', 'kind'], 'walk'], enableInteraction: false));
     await add('trip-plan-walk', () => m.addLineLayer('trip-plan', 'trip-plan-walk',
-        LineLayerProperties(lineColor: walkColor, lineWidth: 4.5, lineDasharray: const [2.2, 1.6], lineJoin: 'round', lineCap: 'butt'),
+        LineLayerProperties(
+          lineColor: walkColor,
+          lineWidth: const ['coalesce', ['get', 'w'], 4.5],
+          lineOpacity: const ['coalesce', ['get', 'op'], 1],
+          lineDasharray: const [2.2, 1.6],
+          lineJoin: 'round',
+          lineCap: 'butt',
+        ),
         filter: ['==', ['get', 'kind'], 'walk'], enableInteraction: false));
     await add('trip-plan-pin', () => m.addCircleLayer('trip-plan', 'trip-plan-pin',
         const CircleLayerProperties(circleRadius: ['interpolate', ['linear'], ['zoom'], 11, 4, 16, 7], circleColor: '#FFFFFF', circleStrokeColor: ['get', 'color'], circleStrokeWidth: 3),
@@ -2068,6 +2100,42 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
               onStyleLoadedCallback: _onStyle,
               onCameraIdle: _loadTiles,
             ))),
+            // Direct Trip Planner pill opposite MapControls so riders can plan a trip in one tap.
+            if (trip == null && sel == null && stopFix.value == null && !searchOpen.value && d.store.city.plan)
+              Positioned(
+                left: Ds.gutter,
+                top: inset.top + _capTop,
+                child: ValueListenableBuilder<double>(
+                  valueListenable: _extent,
+                  builder: (context, ext, child) {
+                    final foot = inset.top + _capTop + 44 + 8;
+                    final covered = !folded && h * (1 - ext) < foot;
+                    return IgnorePointer(
+                      ignoring: covered,
+                      child: AnimatedOpacity(
+                        opacity: covered ? 0 : 1,
+                        duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 150),
+                        child: child!,
+                      ),
+                    );
+                  },
+                  child: _Glass(
+                    child: InkWell(
+                      key: const ValueKey('homePlannerBtn'),
+                      customBorder: const StadiumBorder(),
+                      onTap: showPlanner,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(Icons.directions, size: 19, color: t.accent),
+                          const SizedBox(width: 6),
+                          Text(context.l10n.plannerTitle, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: t.ink)),
+                        ]),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             // Layers and «πού είμαι» in one capsule under the search field; it fades out where the sheet would cover
             // it. Only it and the search follow a drag (_extent): the map is not rebuilt.
             if (trip == null)
@@ -2495,26 +2563,54 @@ class _AreaSearchState extends State<AreaSearch> {
     super.dispose();
   }
 
+  bool _isHome(SavedPlace? home, double lat, double lon) =>
+      home != null && distM((home.lat, home.lon), (lat, lon)) < 50;
+
   @override
-  Widget build(BuildContext context) => Column(children: [
-    TextField(
-      controller: _text,
-      onChanged: _search,
-      decoration: InputDecoration(hintText: context.l10n.mapAreaSearch, prefixIcon: const Icon(Icons.search)),
-    ),
-    if (_results?.isEmpty == true) Text(context.l10n.mapAreaEmpty),
-    for (final p in _results?.take(5) ?? const <Place>[])
-      ListTile(
-        title: Text(p.name),
-        subtitle: Text(p.detail),
-        onTap: () {
-          FocusScope.of(context).unfocus();
-          _text.clear();
-          _search('');
-          widget.onPin((p.lat, p.lon));
-        },
-      ),
-  ]);
+  Widget build(BuildContext context) {
+    final store = Deps.of(context).store;
+    final l = context.l10n;
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) {
+        final home = store.home;
+        return Column(children: [
+          TextField(
+            controller: _text,
+            onChanged: _search,
+            decoration: InputDecoration(hintText: l.mapAreaSearch, prefixIcon: const Icon(Icons.search)),
+          ),
+          if (_results?.isEmpty == true) Text(l.mapAreaEmpty),
+          for (final p in _results?.take(5) ?? const <Place>[]) ...[
+            () {
+              final saved = _isHome(home, p.lat, p.lon);
+              return ListTile(
+                title: Text(p.name),
+                subtitle: Text(p.detail),
+                trailing: IconButton(
+                  key: ValueKey('areaSaveHome-${p.name}'),
+                  tooltip: saved ? l.savedHomeCurrent : l.saveAsHome,
+                  icon: Icon(saved ? Icons.home : Icons.home_outlined, size: 22),
+                  onPressed: () {
+                    store.setHome(SavedPlace(name: homeName, label: p.name, lat: p.lat, lon: p.lon));
+                    ScaffoldMessenger.of(context)
+                      ..hideCurrentSnackBar()
+                      ..showSnackBar(SnackBar(content: Text(l.savedAsHome(p.name))));
+                  },
+                ),
+                onTap: () {
+                  FocusScope.of(context).unfocus();
+                  _text.clear();
+                  _search('');
+                  widget.onPin((p.lat, p.lon));
+                },
+              );
+            }(),
+          ],
+        ]);
+      },
+    );
+  }
 }
 
 // A home tab open: its title, then the smart card and its list. «Κοντά σου»: the nearest bus stop with my lines,
@@ -2588,8 +2684,34 @@ class _HomeSheetState extends State<_HomeSheet> {
       HomeHeader(tab: _tab, pinned: widget.pin != null, onFold: widget.onFold),
       const SizedBox(height: 8),
       if (_tab == 0) AreaSearch(key: ValueKey(widget.pin), onPin: widget.onPin, me: widget.pin ?? me),
-      if (widget.pin != null)
-        TextButton.icon(onPressed: widget.onLocate, icon: const Icon(Icons.my_location), label: Text(context.l10n.mapUseMyLocation))
+      if (widget.pin case final pin?)
+        Builder(builder: (context) {
+          final store = Deps.of(context).store;
+          final l = context.l10n;
+          final home = store.home;
+          final saved = home != null && distM((home.lat, home.lon), pin) < 50;
+          return Row(children: [
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(onPressed: widget.onLocate, icon: const Icon(Icons.my_location), label: Text(l.mapUseMyLocation)),
+              ),
+            ),
+            IconButton(
+              key: const ValueKey('pinSaveHomeBtn'),
+              tooltip: saved ? l.savedHomeCurrent : l.saveAsHome,
+              icon: Icon(saved ? Icons.home : Icons.home_outlined),
+              onPressed: () {
+                final near = ix == null ? null : nearbyStops(ix!, pin, radiusM: 600, max: 1).firstOrNull;
+                final label = near == null ? l.mapNearPin : l.plannerNearStop(titleCase(near.name));
+                store.setHome(SavedPlace(name: homeName, label: label, lat: pin.$1, lon: pin.$2));
+                ScaffoldMessenger.of(context)
+                  ..hideCurrentSnackBar()
+                  ..showSnackBar(SnackBar(content: Text(l.savedAsHome(label))));
+              },
+            ),
+          ]);
+        })
       else
         SmartCard(me: me, ix: ix, visible: widget.visible),
       ..._tab == 0 ? _near(context, groups) : _favs(context),
