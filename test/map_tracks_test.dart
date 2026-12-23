@@ -11,6 +11,10 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     final store = AppStore(prefs);
     expect(store.showTracks, isFalse);
+    expect(store.autoFrame, isFalse);
+    store.setAutoFrame(true);
+    expect(AppStore(prefs).autoFrame, isTrue);
+    store.setAutoFrame(false);
     expect((store.showMetro, store.showTram, store.showRail), (true, true, true));
     store.setRail(tracks: true);
     expect(AppStore(prefs).showTracks, isTrue);

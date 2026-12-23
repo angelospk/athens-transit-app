@@ -290,8 +290,15 @@ void main() {
     await t.pumpWidget(_app(api: api, hub: hub, store: store, child: LinePanel(line: '040', scroll: ScrollController())));
     await t.pump();
     expect(find.byKey(const ValueKey('lineFitRoute')), findsOneWidget);
-    expect(find.text('Όλη η γραμμή'), findsOneWidget);
-    expect(find.byIcon(Icons.fit_screen_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.map_outlined), findsOneWidget);
+    expect(store.autoFrame, isFalse);
+    await t.tap(find.byKey(const ValueKey('lineFitRoute')));
+    await t.pump();
+    expect(store.autoFrame, isTrue);
+    expect(find.byIcon(Icons.map), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('lineFitRoute')));
+    await t.pump();
+    expect(store.autoFrame, isFalse);
 
     const card = MuniCard(
       id: 'm1',
@@ -305,7 +312,10 @@ void main() {
     await t.pumpWidget(_app(api: api, hub: hub, store: store, child: MuniPanel(card: card, scroll: ScrollController())));
     await t.pump();
     expect(find.byKey(const ValueKey('lineFitRoute')), findsOneWidget);
-    expect(find.text('Όλη η γραμμή'), findsOneWidget);
-    expect(find.byIcon(Icons.fit_screen_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.map_outlined), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('lineFitRoute')));
+    await t.pump();
+    expect(store.autoFrame, isTrue);
+    expect(find.byIcon(Icons.map), findsOneWidget);
   });
 }

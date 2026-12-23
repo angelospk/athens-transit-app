@@ -628,6 +628,36 @@ class BackSel extends StatelessWidget {
       );
 }
 
+// «Όλη η γραμμή» as a toggle: when on, opening a card frames the whole line on the map; stored in the store.
+class AutoFrameButton extends StatelessWidget {
+  const AutoFrameButton({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final d = Deps.of(context);
+    return ListenableBuilder(
+      listenable: d.store,
+      builder: (context, _) {
+        final on = d.store.autoFrame;
+        return IconButton(
+          key: const ValueKey('lineFitRoute'),
+          tooltip: context.l10n.lineFitRoute,
+          isSelected: on,
+          style: IconButton.styleFrom(foregroundColor: on ? Theme.of(context).colorScheme.primary : null),
+          constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+          visualDensity: VisualDensity.compact,
+          padding: EdgeInsets.zero,
+          icon: const Icon(Icons.map_outlined),
+          selectedIcon: const Icon(Icons.map),
+          onPressed: () {
+            d.store.setAutoFrame(!on);
+            if (!on) requestFitSelection();
+          },
+        );
+      },
+    );
+  }
+}
+
 // A line's badge that opens the line: the badge with a small arrow, so it reads as a button.
 class LineButton extends StatelessWidget {
   const LineButton(this.line, {super.key, this.variants, this.stop});

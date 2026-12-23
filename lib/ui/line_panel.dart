@@ -168,6 +168,7 @@ class _LinePanelState extends State<LinePanel> with WidgetsBindingObserver, Acti
             Expanded(
               child: Text(titleCase(name), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
             ),
+            const AutoFrameButton(),
             IconButton.filledTonal(
               tooltip: mine ? context.l10n.lineRemoveMine : context.l10n.lineAddMine,
               isSelected: mine,
@@ -202,19 +203,6 @@ class _LinePanelState extends State<LinePanel> with WidgetsBindingObserver, Acti
               ),
             ),
           ]),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              key: const ValueKey('lineFitRoute'),
-              style: TextButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              ),
-              icon: const Icon(Icons.fit_screen_outlined, size: 18),
-              label: Text(context.l10n.lineFitRoute),
-              onPressed: requestFitSelection,
-            ),
-          ),
             ]),
           ),
         );

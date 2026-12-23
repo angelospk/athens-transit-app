@@ -255,8 +255,8 @@ bool handleEmptyMapTap() {
 
 /// Whether a map selection should move/zoom the camera.
 /// Selections from explicit entry points (search, favourites, menu, planner, deep links) opt in;
-/// direct map taps, in-card taps, direction toggles and Back leave the camera calm.
-bool shouldFrameSelection({required bool fromMap, bool force = false}) => force || !fromMap;
+/// direct map taps, in-card taps, direction toggles and Back leave the camera calm unless [autoFrame] is on.
+bool shouldFrameSelection({required bool fromMap, bool force = false, bool autoFrame = false}) => force || autoFrame || !fromMap;
 
 class MapScreen extends StatefulWidget {
   const MapScreen({super.key});
@@ -773,7 +773,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   // The camera goes to a selection, framed in the map its sheet leaves free (viewExtent). Before the map exists (a
   // link opened the app) onMapCreated calls it again.
   void _frame(MapSel? s, {LineSel? previous, bool fromMap = false, bool force = false}) {
-    if (!shouldFrameSelection(fromMap: fromMap, force: force)) return;
+    if (!shouldFrameSelection(fromMap: fromMap, force: force, autoFrame: Deps.of(context).store.autoFrame)) return;
     final ext = viewExtent(sheetExtentFor(s), _collapsed);
     switch (s) {
       case StopSel(:final stop):

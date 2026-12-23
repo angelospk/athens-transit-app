@@ -156,6 +156,7 @@ class AppStore extends ChangeNotifier {
   int walkMin = 4; // to the home stop, for "when to leave"
   bool showMetro = true, showTram = true, showRail = true; // stations by mode
   bool showTracks = false; // background rail lines; selected routes remain visible
+  bool autoFrame = false; // «Όλη η γραμμή» toggle: opening a card frames the whole line on the map
   Others others = Others.dim; // the other buses stay subtly visible while one is open
   bool onlyFresh = false, onlyOnTime = false, showAges = false; // the map's filters and age labels
   bool liveDefault = true; // a new alert starts with its live card on
@@ -204,6 +205,7 @@ class AppStore extends ChangeNotifier {
     showTram = j['showTram'] != false;
     showRail = j['showRail'] != false;
     showTracks = j['showTracks'] == true;
+    autoFrame = j['autoFrame'] == true;
     others = Others.values.where((o) => o.name == j['others']).firstOrNull ?? Others.dim;
     onlyFresh = j['onlyFresh'] == true;
     onlyOnTime = j['onlyOnTime'] == true;
@@ -260,6 +262,7 @@ class AppStore extends ChangeNotifier {
       'showTram': showTram,
       'showRail': showRail,
       'showTracks': showTracks,
+      'autoFrame': autoFrame,
       'others': others.name,
       'onlyFresh': onlyFresh,
       'onlyOnTime': onlyOnTime,
@@ -399,6 +402,11 @@ class AppStore extends ChangeNotifier {
     showMetro = metro ?? showMetro;
     showTram = tram ?? showTram;
     showRail = rail ?? showRail;
+    _save();
+  }
+
+  void setAutoFrame(bool v) {
+    autoFrame = v;
     _save();
   }
 

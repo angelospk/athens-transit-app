@@ -166,6 +166,8 @@ void main() {
       expect(shouldFrameSelection(fromMap: true), isFalse);
       expect(shouldFrameSelection(fromMap: false), isTrue);
       expect(shouldFrameSelection(fromMap: true, force: true), isTrue);
+      expect(shouldFrameSelection(fromMap: true, autoFrame: true), isTrue);
+      expect(shouldFrameSelection(fromMap: false, autoFrame: true), isTrue);
     });
 
     testWidgets('glass: blurred over the map; plain and opaque when animations are off', (t) async {
