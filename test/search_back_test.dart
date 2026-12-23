@@ -68,15 +68,28 @@ void main() {
     await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 500))); // the places timer
   });
 
-  testWidgets('a focused empty field counts as open too', (t) async {
+  testWidgets('a focused empty field counts as open too and shows close button', (t) async {
     await _pump(t);
     await t.tap(find.byType(TextField));
     await t.pump();
     expect(searchOpen.value, isTrue);
+    expect(find.byIcon(Icons.close), findsOneWidget);
     expect(closeSearchIfOpen(), isTrue);
     await t.pump();
     expect(_focused(), isFalse);
     expect(searchOpen.value, isFalse);
+  });
+
+  testWidgets('dragging the results handle dismisses search', (t) async {
+    await _pump(t);
+    await t.tap(find.byType(TextField));
+    await t.enterText(find.byType(TextField), '040');
+    await t.pump();
+    expect(find.byKey(const ValueKey('searchDragHandle')), findsOneWidget);
+    await t.fling(find.byKey(const ValueKey('searchDragHandle')), const Offset(0, 100), 500);
+    await t.pump();
+    expect(searchOpen.value, isFalse);
+    expect(find.text('Συνταγμα - Πειραιας'), findsNothing);
   });
 
   testWidgets('while searching the menu button is a back arrow, and it closes the search', (t) async {

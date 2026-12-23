@@ -580,10 +580,29 @@ class _PlannerScreenState extends State<PlannerScreen> {
     if (from == null || to == null) return;
     final steps = planSteps(it, r, ix);
     if (steps.isEmpty) return;
+    final nowS = Deps.of(context).live.nowS;
+    String tripKey(Itinerary row) => '${row.departAt}|${row.rides.map((ride) => ride.line ?? '').join('|')}';
+    final picked = planTightness(it, nowS: nowS) == null
+        ? null
+        : planAlternative(
+            _upcoming(r),
+            currentAt: tripKey(it),
+            currentMins: (it.durationS / 60).round(),
+            at: tripKey,
+            mins: (row) => (row.durationS / 60).round(),
+            tight: (row) => planTightness(row, nowS: nowS) != null,
+          );
+    final alternative = picked != null && planTightness(picked, nowS: nowS) == null ? picked : null;
     openRoute(context, ix: ix, steps: steps, from: from, to: to, live: _at == null, stations: _stations,
         draw: planDraw(it, r),
         itinerary: it,
         planResponse: r,
+        onAlternative: alternative == null
+            ? null
+            : () {
+                Navigator.of(context).pop();
+                _openTimed(ix, r, alternative);
+              },
         timed: (depart: DateTime.fromMillisecondsSinceEpoch(it.departAt * 1000), arrive: DateTime.fromMillisecondsSinceEpoch(it.arriveAt * 1000)));
   }
 
@@ -854,7 +873,9 @@ class _DirectCardState extends State<_DirectCard> {
     final toStop = walkMinutes(widget.from.map((p) => distM(p, (lat, lon))).reduce(min));
     // The first bus there is still time to walk to, its ETA aged since it was read.
     final age = _arrivals.isEmpty ? 0 : max(0, Deps.of(context).live.nowS - _at);
-    final next = _arrivals.map((a) => (a: a, eta: a.etaS - age)).where((x) => x.eta >= toStop * 60).firstOrNull;
+    final readings = _arrivals.map((a) => (a: a, eta: a.etaS - age)).toList();
+    final next = readings.where((x) => x.eta >= toStop * 60).firstOrNull;
+    final missed = justMissedRun(readings, reachS: toStop * 60);
     final leave = next == null ? null : leaveInMinutes(next.eta, toStop, 1);
     // Leaving now: the wait at the stop is what is left of the bus's ETA after walking there.
     final total = r.min + (next == null ? 0 : max(0, next.eta / 60 - toStop));
@@ -886,6 +907,11 @@ class _DirectCardState extends State<_DirectCard> {
               Text(context.l10n.routeGetOff(titleCase(off.$1)), style: TextStyle(fontSize: 13, color: t.muted)),
               if (widget.live) ...[
                 const SizedBox(height: 6),
+                if (missed != null)
+                  Text(
+                    context.l10n.routeJustMissed(mins(missed.eta), toStop),
+                    style: TextStyle(fontSize: 13, color: t.late, fontWeight: FontWeight.w600),
+                  ),
                 if (next == null)
                   Text(
                     _asked ? (_arrivals.isEmpty ? context.l10n.routeNoBusNear : context.l10n.routeCantCatch) : '',
@@ -894,8 +920,8 @@ class _DirectCardState extends State<_DirectCard> {
                 else
                   Row(
                     children: [
-                      Dot(delayNote(context, next.a.delayS)?.$2 ?? t.onTime),
-                      const SizedBox(width: 6),
+                      EtaChip(mins(next.eta), live: true),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           '${context.l10n.routeNextCatch(mins(next.eta), clockIn(next.eta))}${leave == null

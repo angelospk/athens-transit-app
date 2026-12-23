@@ -493,6 +493,8 @@
   },
   "routeNoBusNear": "Κανένα λεωφορείο με GPS κοντά τώρα",
   "routeCantCatch": "Δεν προλαβαίνεις αυτά που έρχονται τώρα",
+  "routeJustMissed": "σε {eta} · θέλει {walk}′ περπάτημα",
+  "@routeJustMissed": {"placeholders": {"eta": {}, "walk": {}}},
   "routeSearchingNext": "Αναζήτηση επόμενου λεωφορείου…",
   "routeNextCatch": "Το επόμενο που προλαβαίνεις σε {eta} ({clock})",
   "@routeNextCatch": {
@@ -3225,6 +3227,14 @@
   "@mapNorthUp": {
     "description": "Map button: rotate the map back so north is up."
   },
+  "mapZoomLock": "Κλείδωμα ζουμ",
+  "@mapZoomLock": {
+    "description": "Map button tooltip: turn on Explore mode so selections do not move the camera."
+  },
+  "mapExploreMode": "Ελεύθερη εξερεύνηση",
+  "@mapExploreMode": {
+    "description": "Map button tooltip when Explore mode (zoom lock) is active."
+  },
   "mapCompassOn": "Γύρνα τον χάρτη με την πυξίδα",
   "@mapCompassOn": {
     "description": "Map button tooltip after centring: the next tap rotates the map with the phone's compass."
@@ -3349,6 +3359,10 @@
     "description": "Planner row: 3 min or more to spare at the change"
   },
   "plannerChangeTight": "αλλαγή οριακά",
+  "plannerTight": "Οριακά",
+  "plannerOnTime": "Προλαβαίνεις",
+  "plannerAlternative": "Υπάρχει πιο άνετη διαδρομή",
+  "plannerSeeAlternative": "Δες την",
   "@plannerChangeTight": {
     "description": "Planner row: under 3 min to spare at a change"
   },

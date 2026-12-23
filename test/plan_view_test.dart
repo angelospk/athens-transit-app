@@ -86,7 +86,7 @@ Future<void> _pump(WidgetTester t, Widget child) async {
 const _ix = TripIndex(v: '', s: [], l: {});
 
 void main() {
-  testWidgets('a row: times, the chain with the walk at both ends, from where, the change comfortable', (t) async {
+  testWidgets('a row: times, the chain with the walk at both ends, from where, no comfortable-change noise', (t) async {
     final r = _plan();
     final it = r.itineraries.first;
     var tapped = 0;
@@ -99,7 +99,7 @@ void main() {
     expect(find.text('M2'), findsOneWidget);
     expect(find.text(planClock(1480)), findsOneWidget); // the metro: its timetable clock
     expect(find.text('από Κηφισιά'), findsOneWidget);
-    expect(find.text('αλλαγή άνετα'), findsOneWidget);
+    expect(find.text('αλλαγή άνετα'), findsNothing);
     await t.tap(find.text('από Κηφισιά'));
     expect(tapped, 1);
   });
@@ -120,7 +120,7 @@ void main() {
     expect(find.byKey(const ValueKey('bar-0')), findsOneWidget);
     expect(find.byKey(const ValueKey('bar-1')), findsOneWidget);
     expect(find.text('Φύγε ${planClock(1000)}'), findsOneWidget);
-    expect(find.text('αλλαγή Ομόνοια άνετα'), findsOneWidget);
+    expect(find.text('αλλαγή Ομόνοια άνετα'), findsNothing);
     expect(find.text('Κατέβα: Ομόνοια'), findsOneWidget);
     expect(find.text('Κατέβα: Σύνταγμα'), findsOneWidget);
     expect(find.text('Πάτα μια μπάρα για να διαλέξεις.'), findsOneWidget);
@@ -128,7 +128,7 @@ void main() {
     await t.tap(find.byKey(const ValueKey('bar-1')));
     await t.pump();
     expect(find.text('Φύγε ${planClock(1600)}'), findsOneWidget);
-    expect(find.text('αλλαγή Ομόνοια οριακά'), findsOneWidget);
+    expect(find.text('Οριακά'), findsWidgets);
     await t.tap(find.text('Βήματα'));
     expect(opened, same(r.itineraries[1]));
   });

@@ -162,6 +162,41 @@ void main() {
       expect(find.byTooltip('Σταμάτα την πυξίδα'), findsOneWidget);
     });
 
+    testWidgets('Explore mode adds a lock button with an active state', (t) async {
+      var locked = false;
+      await _pump(
+        t,
+        StatefulBuilder(
+          builder: (context, setState) => MapControls(
+            layersOn: false,
+            compass: false,
+            centred: false,
+            bearing: 0,
+            zoomLocked: locked,
+            onLayers: () {},
+            onLocate: () {},
+            onNorth: () {},
+            onZoomLock: () => setState(() => locked = !locked),
+          ),
+        ),
+      );
+      expect(t.getSize(find.byType(MapControls)), const Size(50, 146));
+      expect(find.byKey(const ValueKey('mapZoomLockBtn')), findsOneWidget);
+      expect(find.byTooltip('Κλείδωμα ζουμ'), findsOneWidget);
+      await t.tap(find.byKey(const ValueKey('mapZoomLockBtn')));
+      await t.pump();
+      expect(find.byTooltip('Ελεύθερη εξερεύνηση'), findsOneWidget);
+      expect(t.widget<IconButton>(find.byKey(const ValueKey('mapZoomLockBtn'))).icon, isA<Icon>());
+    });
+
+    test('Explore mode only blocks camera framing for selection cards', () {
+      expect(shouldFrameSelection(const BusSel('040', 'v1'), zoomLocked: true), isFalse);
+      expect(shouldFrameSelection(const LineSel('040'), zoomLocked: true), isFalse);
+      expect(shouldFrameSelection(const StopSel(_stop), zoomLocked: true), isTrue);
+      expect(shouldFrameSelection(const StationSel('Σύνταγμα', (37.97, 23.73)), zoomLocked: true), isTrue);
+      expect(shouldFrameSelection(const BusSel('040', 'v1'), zoomLocked: true, force: true), isTrue);
+    });
+
     testWidgets('glass: blurred over the map; plain and opaque when animations are off', (t) async {
       await _pump(t, capsule());
       expect(find.byType(BackdropFilter), findsOneWidget);

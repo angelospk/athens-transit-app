@@ -160,7 +160,9 @@ class _SearchFieldState extends State<SearchField> {
               for (final st in j['stations'] as List)
                 () {
                   final ls = [for (final l in st['lines'] as List) l as String];
-                  return _Station(st['name'] as String, (st['lat'] as num).toDouble(), (st['lon'] as num).toDouble(), ls, ls.every(isTram) ? _Mode.tram : _Mode.metro);
+                  final name = st['name'] as String;
+                  return _Station(name, (st['lat'] as num).toDouble(), (st['lon'] as num).toDouble(), ls, ls.every(isTram) ? _Mode.tram : _Mode.metro,
+                      displayName: metroPassengerName(name));
                 }(),
             ]),
         api.suburban().then((sub) => [for (final st in sub.stations.values) _Station(st.name, st.lat, st.lon, st.corridors, _Mode.rail, railId: st.id)]),
@@ -407,7 +409,7 @@ class _SearchFieldState extends State<SearchField> {
     final cityHits = findCitySuggestions(q, Deps.of(context).api.city);
     final lines = lineHits(_lines, q).take(5).toList();
     final muni = f.length > 1 ? findMuniCards(_muni, q).take(4).toList() : <MuniCard>[];
-    final stations = f.length > 1 ? _stations.where((st) => nameMatches(st.name, q)).toList() : <_Station>[];
+    final stations = f.length > 1 ? _stations.where((st) => _stationMatches(st, q)).toList() : <_Station>[];
     final stops = ix != null && f.length > 1 ? stopHits(ix, q) : <int>[];
     final shownStations = [for (final st in stations) if (_on(st.mode)) st];
     _cityHits = cityHits.take(4).toList();
@@ -485,6 +487,21 @@ class _SearchFieldState extends State<SearchField> {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
           child: Text(x, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: t.muted)),
         );
+    Widget dragHandle() => GestureDetector(
+          key: const ValueKey('searchDragHandle'),
+          behavior: HitTestBehavior.opaque,
+          onVerticalDragEnd: (d) {
+            if ((d.primaryVelocity ?? 0).abs() > 160) _clear();
+          },
+          child: Center(
+            child: Container(
+              width: 34,
+              height: 3,
+              margin: const EdgeInsets.symmetric(vertical: 7),
+              decoration: BoxDecoration(color: t.muted.withValues(alpha: .35), borderRadius: BorderRadius.circular(2)),
+            ),
+          ),
+        );
     Widget placeRow(Place p) {
       final warn = addressWarning(context, api, _c.text, p, near: widget.me);
       return ListTile(
@@ -536,9 +553,9 @@ class _SearchFieldState extends State<SearchField> {
                 : searchOpen.value
                     ? IconButton(tooltip: context.l10n.mapSelBack, icon: const Icon(Icons.arrow_back), onPressed: _clear)
                     : widget.leading ?? const Icon(Icons.search),
-            suffixIcon: _c.text.isNotEmpty
+            suffixIcon: _c.text.isNotEmpty || _focus.hasFocus
                 ? IconButton(tooltip: context.l10n.searchClear, icon: const Icon(Icons.close), onPressed: _clear)
-                : _focus.hasFocus ? null : const LiveAlertButton(),
+                : const LiveAlertButton(),
             hintText:
               '${context.l10n.searchHint} · ${Deps.of(context).api.city.localName}',
             border: InputBorder.none,
@@ -594,6 +611,7 @@ class _SearchFieldState extends State<SearchField> {
           borderRadius: BorderRadius.circular(20),
           clipBehavior: Clip.antiAlias,
           child: ListView(shrinkWrap: true, padding: EdgeInsets.zero, children: [
+            dragHandle(),
             if (savedInCity.isNotEmpty) ...[
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 2),
@@ -645,6 +663,7 @@ class _SearchFieldState extends State<SearchField> {
           borderRadius: BorderRadius.circular(20),
           clipBehavior: Clip.antiAlias,
           child: ListView(shrinkWrap: true, padding: const EdgeInsets.symmetric(vertical: 6), children: [
+              dragHandle(),
               for (final c in _cityHits)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(8, 4, 8, 6),
@@ -703,9 +722,10 @@ class _SearchFieldState extends State<SearchField> {
               for (final st in _stationHits)
                 ListTile(
                   leading: Icon(st.mode.icon),
-                  title: Text(titleCase(st.name)),
+                  title: Text(st.displayName ?? titleCase(st.name)),
                   subtitle: Text('${st.mode.label} · ${st.lines.join(', ')}', maxLines: 1, overflow: TextOverflow.ellipsis),
-                  onTap: () => _pick(_Recent.station(titleCase(st.name), st.lat, st.lon, st.lines, st.railId, '${st.mode.label} · ${st.lines.join(', ')}')),
+                  onTap: () => _pick(_Recent.station(st.name, st.lat, st.lon, st.lines, st.railId, '${st.mode.label} · ${st.lines.join(', ')}',
+                      display: st.displayName)),
                 ),
               if (kinds > 1 && _stopHits.isNotEmpty) head(tx.searchSectionStops),
               for (final k in _stopHits)
@@ -766,17 +786,38 @@ enum _Mode {
 }
 
 class _Station {
-  const _Station(this.name, this.lat, this.lon, this.lines, this.mode, {this.railId});
+  const _Station(this.name, this.lat, this.lon, this.lines, this.mode, {this.railId, this.displayName});
   final String name;
   final double lat, lon;
   final List<String> lines;
   final _Mode mode;
   final String? railId;
+  final String? displayName;
 }
+
+// STASY's feed uses short signs. Search also accepts the names passengers use.
+const _metroAliases = <String, String>{
+  'Δ. ΠΛΑΚΕΝΤΙΑΣ': 'Δουκίσσης Πλακεντίας',
+  'ΕΛ. ΒΕΝΙΖΕΛΟΣ': 'Αεροδρόμιο',
+  'Σ. ΛΑΡΙΣΗΣ': 'Σταθμός Λαρίσης',
+  'ΑΓ. ΔΗΜΗΤΡΙΟΣ': 'Άγιος Δημήτριος',
+  'Ν.ΚΟΣΜΟΣ': 'Νέος Κόσμος',
+  'ΚΕΡΑΜΙΚΟΣ': 'Κεραμεικός',
+  'ΚΑΝΤΖΑ': 'Παιανία-Κάντζα',
+  'ΣΥΝΔΕΣΗ ΠΡΟΑΣΤΙΑΚΟΥ': 'Δουκίσσης Πλακεντίας',
+};
+
+bool _stationMatches(_Station station, String query) => stationNameMatches(station.name, station.displayName, query);
+
+/// Passenger-facing STASY aliases are used by both the result label and its matcher.
+String? metroPassengerName(String raw) => _metroAliases[raw.toUpperCase()];
+
+bool stationNameMatches(String name, String? displayName, String query) =>
+    nameMatches(name, query) || (displayName != null && nameMatches(displayName, query));
 
 /// A pick of the search, kept among «Πρόσφατα» (per city, the last 5) and reopened from there.
 class _Recent {
-  const _Recent(this.kind, this.name, {this.line, this.lat = 0, this.lon = 0, this.lines = const [], this.railId, this.detail = '', this.stopId, this.toward});
+  const _Recent(this.kind, this.name, {this.line, this.lat = 0, this.lon = 0, this.lines = const [], this.railId, this.detail = '', this.display, this.stopId, this.toward});
   _Recent.line(String id, String name) : this('line', name, line: id);
   factory _Recent.stop(TripIndex ix, int k) {
     final (name, lat, lon) = ix.s[k];
@@ -784,12 +825,12 @@ class _Recent {
     final id = k < ix.ids.length && ix.ids[k].isNotEmpty ? ix.ids[k] : null;
     return _Recent('stop', name, lat: lat, lon: lon, lines: lines, detail: lines.join(', '), stopId: id, toward: towardOf(ix, k));
   }
-  _Recent.station(String name, double lat, double lon, List<String> lines, String? railId, String detail)
-      : this('station', name, lat: lat, lon: lon, lines: lines, railId: railId, detail: detail);
+  _Recent.station(String name, double lat, double lon, List<String> lines, String? railId, String detail, {String? display})
+      : this('station', name, lat: lat, lon: lon, lines: lines, railId: railId, detail: detail, display: display);
   _Recent.place(String name, double lat, double lon, String detail) : this('place', name, lat: lat, lon: lon, detail: detail);
 
   final String kind, name, detail;
-  final String? line, railId, stopId;
+  final String? line, railId, stopId, display;
   final Toward? toward; // always from the current index, never a saved bearing or translated label
   final double lat, lon;
   final List<String> lines;
@@ -828,15 +869,26 @@ class _Recent {
       };
 
   // A stop is shown in title case but kept with its own name: the card finds its arrivals by it.
-  String get shown => kind == 'stop' ? titleCase(name) : name;
+  String get shown => display ?? (kind == 'stop' || kind == 'station' ? titleCase(name) : name);
 
-  Map<String, Object?> toJson() =>
-      {'k': kind, 'n': name, 'd': detail, if (line != null) 'l': line, 'a': lat, 'o': lon, 'ls': lines, if (railId != null) 'r': railId, if (stopId != null) 'sid': stopId};
+  Map<String, Object?> toJson() => {
+        'k': kind,
+        'n': name,
+        'd': detail,
+        if (display != null) 'display': display,
+        if (line != null) 'l': line,
+        'a': lat,
+        'o': lon,
+        'ls': lines,
+        if (railId != null) 'r': railId,
+        if (stopId != null) 'sid': stopId,
+      };
 
   factory _Recent.fromJson(Map<String, dynamic> j) => _Recent(
         j['k'] as String,
         j['n'] as String,
         detail: (j['d'] as String?) ?? '',
+        display: j['display'] as String?,
         line: j['l'] as String?,
         lat: (j['a'] as num?)?.toDouble() ?? 0,
         lon: (j['o'] as num?)?.toDouble() ?? 0,

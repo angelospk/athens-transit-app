@@ -15,6 +15,15 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  test('passenger metro names match STASY short station names', () {
+    final display = metroPassengerName('Δ. ΠΛΑΚΕΝΤΙΑΣ');
+    expect(display, 'Δουκίσσης Πλακεντίας');
+    expect(stationNameMatches('Δ. ΠΛΑΚΕΝΤΙΑΣ', display, 'Δουκίσσης Πλακεντίας'), isTrue);
+    expect(stationNameMatches('Δ. ΠΛΑΚΕΝΤΙΑΣ', display, 'πλακεντιας'), isTrue);
+    expect(metroPassengerName('ΕΛ. ΒΕΝΙΖΕΛΟΣ'), 'Αεροδρόμιο');
+    expect(metroPassengerName('ΣΥΝΔΕΣΗ ΠΡΟΑΣΤΙΑΚΟΥ'), 'Δουκίσσης Πλακεντίας');
+  });
+
   testWidgets('typing a line number lists the line under the field', (t) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
