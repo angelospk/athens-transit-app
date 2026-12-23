@@ -63,7 +63,7 @@ import 'search.dart';
 import 'station_panel.dart';
 import 'stop_screen.dart';
 import 'stop_arrival_summary.dart';
-import 'menu.dart' show WidgetsScreen, pickCity, savePlaceAt;
+import 'menu.dart' show WidgetsScreen, savePlaceAt;
 import 'stopfix_bar.dart';
 import 'theme.dart';
 import 'trip_focus.dart' show ActiveTrip, TripFocusOverlay;
@@ -2245,7 +2245,6 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                           ix: _ix,
                           me: _me,
                           leading: IconButton(tooltip: context.l10n.mapMenu, icon: const Icon(Icons.menu), onPressed: () => Scaffold.of(context).openDrawer()),
-                          onChangeCity: () => pickCity(context, reopenSearch: true),
                         ),
                       ),
                     ]),
