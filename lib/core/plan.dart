@@ -626,14 +626,12 @@ double planRiderScore(Itinerary it, {required bool hasDirect, PlanResponse? resp
 bool _sameCorridorStop(PlanLeg a, PlanLeg b, {required bool board}) {
   final aStop = board ? a.fromStop : a.toStop;
   final bStop = board ? b.fromStop : b.toStop;
-  if (aStop != null && bStop != null && aStop == bStop) return true;
-  final aAt = board ? a.fromAt : a.toAt;
-  final bAt = board ? b.fromAt : b.toAt;
-  return distM(aAt, bAt) < planCorridorStopDistM;
+  return aStop != null && bStop != null && aStop == bStop;
 }
 
 bool _sameCorridor(Itinerary a, Itinerary b, PlanResponse? response) {
   if (_planTransfers(a) != _planTransfers(b)) return false;
+  if ((a.departAt - b.departAt).abs() > 900) return false;
   if ((_planDurationS(a) - _planDurationS(b)).abs() > planCorridorDurationTolS) {
     return false;
   }
@@ -649,6 +647,9 @@ bool _sameCorridor(Itinerary a, Itinerary b, PlanResponse? response) {
     if (ma != mb) return false;
     if (!_sameCorridorStop(ra, rb, board: true) ||
         !_sameCorridorStop(ra, rb, board: false)) {
+      return false;
+    }
+    if (ra.line != null && ra.line == rb.line && ra.departAt != rb.departAt) {
       return false;
     }
     if (ra.line != rb.line || rb.altLines.any((l) => l != ra.line)) {

@@ -575,10 +575,9 @@ void main() {
       expect(ranked[1].rides.single.altLines, isEmpty);
     });
 
-    test('matches stops < 100 m apart and rejects stops >= 100 m apart or duration diff > 300 s', () {
+    test('requires exact stop IDs and rejects duration diff > 300 s', () {
       const a = (37.9755, 23.7348);
-      const near = (37.9759, 23.7348); // ~44 m north
-      const far = (37.9770, 23.7348); // ~167 m north
+      const near = (37.9759, 23.7348); // ~44 m north, different stop ID
       const dest = (37.9475, 23.6425);
 
       final base = makePlan(
@@ -587,17 +586,17 @@ void main() {
         transfers: 0,
         legs: [customLeg('ride', 'oasa:1', 'oasa:2', 1000, 2800, fromAt: a, toAt: dest, line: 'oasa:040', mode: 'bus')],
       );
-      final nearStop = makePlan(
+      final sameStopAtLimit = makePlan(
         departAt: 1060,
-        durationS: 1800 + 300, // exactly +5 min: grouped
+        durationS: 1800 + 300, // exactly +5 min at exact same stop: grouped
         transfers: 0,
-        legs: [customLeg('ride', 'oasa:9', 'oasa:2', 1060, 1060 + 2100, fromAt: near, toAt: dest, line: 'oasa:A2', mode: 'bus')],
+        legs: [customLeg('ride', 'oasa:1', 'oasa:2', 1060, 1060 + 2100, fromAt: a, toAt: dest, line: 'oasa:A2', mode: 'bus')],
       );
-      final farStop = makePlan(
+      final diffStopNear = makePlan(
         departAt: 1060,
         durationS: 1800,
         transfers: 0,
-        legs: [customLeg('ride', 'oasa:8', 'oasa:2', 1060, 2860, fromAt: far, toAt: dest, line: 'oasa:B2', mode: 'bus')],
+        legs: [customLeg('ride', 'oasa:9', 'oasa:2', 1060, 2860, fromAt: near, toAt: dest, line: 'oasa:B2', mode: 'bus')],
       );
       final tooSlow = makePlan(
         departAt: 1060,
@@ -606,7 +605,7 @@ void main() {
         legs: [customLeg('ride', 'oasa:1', 'oasa:2', 1060, 1060 + 2101, fromAt: a, toAt: dest, line: 'oasa:X95', mode: 'bus')],
       );
 
-      final grouped = groupCorridorPlans([nearStop, base, farStop, tooSlow]);
+      final grouped = groupCorridorPlans([sameStopAtLimit, base, diffStopNear, tooSlow]);
       expect(grouped, hasLength(3));
       expect(grouped[0].rides.single.line, 'oasa:040');
       expect(grouped[0].rides.single.altLines, ['oasa:A2']);
