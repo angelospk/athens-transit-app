@@ -1,14 +1,17 @@
-// Screen 4 · Αγαπημένα: saved stops, ordered by the time of day (home in the morning, work in the
-// afternoon), each with its lines' next arrivals and, in small type, the next of the other lines there;
-// then the saved lines ("οι γραμμές μου"), each opening on the map.
+// Screen 4 · Αγαπημένα: pinned Home & Work commute routines on top (with next useful option +
+// Live/Timetable indicator), evening last-bus guidance every night, saved stops ordered by time
+// of day, and saved lines ("οι γραμμές μου").
 
 import 'add_stop_screen.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../core/city.dart';
+import '../core/eta.dart';
 import '../core/models.dart';
 import '../data/live.dart';
+import '../data/stop_board.dart';
 
 import '../core/athens_time.dart';
 import '../core/last_bus.dart';
@@ -41,6 +44,8 @@ class FavsScreen extends StatelessWidget {
         final home = d.store.lastBusNudge && lastBusEvening(now)
             ? d.store.favs.where((f) => f.place == Place.home && f.lines.isNotEmpty).firstOrNull
             : null;
+        final homeFav = d.store.favs.where((f) => f.place == Place.home).firstOrNull;
+        final workFav = d.store.favs.where((f) => f.place == Place.work).firstOrNull;
         return Scaffold(
           floatingActionButton: FloatingActionButton.extended(
             onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AddStopScreen())),
@@ -49,36 +54,41 @@ class FavsScreen extends StatelessWidget {
           ),
           body: SafeArea(
             child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 96), children: [
-              // «Σπίτι», «Δουλειά» and other places live in «Μέρη».
-              Card(
-                elevation: 0,
-                color: t.surface,
-                margin: const EdgeInsets.fromLTRB(4, 4, 4, 8),
-                child: ListTile(
-                  leading: const Icon(Icons.place_outlined),
-                  title: Text(d.store.home == null ? s.favsWhereHome : '${s.commonHome} · ${d.store.home!.label}'),
-                  subtitle: Text(s.favsPlacesSub, style: TextStyle(fontSize: 12.5, color: t.muted)),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => openPage(s.favsPlaces, const PlacesScreen()),
-                ),
+              // Pinned Home & Work commute routines always stay at the top above regular favourites.
+              _section(t, s.favsRoutines),
+              _RoutineRow(
+                key: const ValueKey('routine-home'),
+                place: Place.home,
+                savedPlace: d.store.home,
+                favStop: homeFav,
+              ),
+              const SizedBox(height: 8),
+              _RoutineRow(
+                key: const ValueKey('routine-work'),
+                place: Place.work,
+                savedPlace: d.store.work,
+                favStop: workFav,
               ),
               // The time-of-day order only matters once a stop is marked «Σπίτι» or «Δουλειά».
               if (d.store.favs.any((f) => f.place != null))
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
+                  padding: const EdgeInsets.fromLTRB(8, 12, 8, 4),
                   child: Row(children: [
-                    Dot(t.onTime),
+                    Icon(Icons.schedule, size: 15, color: t.onTime),
                     const SizedBox(width: 6),
                     Text(morning ? s.favsMorning : s.favsAfternoon, style: TextStyle(fontSize: 13, color: t.muted)),
                   ]),
                 ),
-              if (home != null) _LastHome(key: ValueKey('last-${home.key}'), fav: home),
+              if (home != null) ...[
+                const SizedBox(height: 10),
+                _LastHome(key: ValueKey('last-${home.key}'), fav: home),
+              ],
+              _section(t, s.favsStops),
               if (favs.isEmpty)
                 Padding(
-                  padding: const EdgeInsets.all(24),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
                   child: Text(s.favsEmpty, style: TextStyle(color: t.muted)),
                 ),
-              _section(t, s.favsStops),
               for (final f in favs) _FavCard(key: ValueKey(f.key), fav: f),
               _section(t, s.favsLines),
               if (d.store.myLines.isEmpty)
@@ -100,8 +110,163 @@ class FavsScreen extends StatelessWidget {
       );
 }
 
-// Friday or Saturday evening (screen 24): the last bus of the day for the home stop, with an alert
-// 30′ before it passes.
+/// Pinned Home or Work commute routine row showing the next useful option and an explicit
+/// Live / Πρόγραμμα indicator.
+class _RoutineRow extends StatelessWidget {
+  const _RoutineRow({
+    super.key,
+    required this.place,
+    required this.savedPlace,
+    required this.favStop,
+  });
+
+  final Place place;
+  final SavedPlace? savedPlace;
+  final FavStop? favStop;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = Deps.of(context);
+    final t = context.tones;
+    final s = context.l10n;
+    final isHome = place == Place.home;
+    final title = isHome ? s.commonHome : s.commonWork;
+    final icon = isHome ? Icons.home_outlined : Icons.work_outline;
+    final timetableOnly = d.store.city.service == Service.timetable;
+
+    // Look for a fresh live arrival if a favourite stop is tagged with this place.
+    Arrival? nextLive;
+    if (favStop != null && favStop!.lines.isNotEmpty) {
+      final board = StopBoard(
+        d.live,
+        name: favStop!.name,
+        lat: favStop!.lat,
+        lon: favStop!.lon,
+        selected: favStop!.lines,
+        stopId: favStop!.stopId,
+        knownLines: favStop!.lines,
+      );
+      nextLive = board.arrivals.firstOrNull;
+    }
+
+    final hasFreshLive = nextLive != null &&
+        !timetableOnly &&
+        d.api.net.value &&
+        !nextLive.estimate &&
+        (nextLive.positionAt == 0 || d.live.nowS - nextLive.positionAt <= freshGpsAgeS);
+    final isLive = favStop != null ? hasFreshLive : !timetableOnly;
+
+    final subtitle = favStop != null
+        ? (nextLive != null
+            ? '${nextLive.line} → ${towards(nextLive)} · ${titleCase(favStop!.name)}'
+            : titleCase(favStop!.name))
+        : (savedPlace != null ? savedPlace!.label : s.favsSetPlace);
+
+    void onTap() {
+      if (favStop != null) {
+        showOnMap(StopSel(StopRef(
+          name: favStop!.name,
+          lat: favStop!.lat,
+          lon: favStop!.lon,
+          lines: favStop!.lines,
+          stopId: favStop!.stopId,
+        )));
+      } else if (savedPlace != null && d.store.city.plan) {
+        showPlanner(to: (label: title, pts: [(savedPlace!.lat, savedPlace!.lon)]));
+      } else {
+        openPage(s.favsPlaces, const PlacesScreen());
+      }
+    }
+
+    return Material(
+      color: t.card,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Ds.rLg),
+        side: BorderSide(color: t.rule),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 10, 12, 10),
+          child: Row(children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: favStop != null || savedPlace != null ? t.accentSoft : t.surface,
+                borderRadius: BorderRadius.circular(Ds.rMd),
+              ),
+              child: Icon(icon, size: 20, color: favStop != null || savedPlace != null ? t.accent : t.muted),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: Ds.bodyStrong),
+                const SizedBox(height: 1),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Ds.meta.copyWith(color: t.muted, fontSize: 12.5),
+                ),
+              ]),
+            ),
+            const SizedBox(width: 8),
+            if (favStop != null || savedPlace != null)
+              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                if (nextLive != null) ...[
+                  EtaChip(
+                    nextLive.atStop ? s.commonAtStop : mins(nextLive.etaS),
+                    tier: hasFreshLive ? EtaTier.live : EtaTier.estimate,
+                  ),
+                  const SizedBox(height: 3),
+                ],
+                _ConfidenceLabel(live: isLive),
+              ])
+            else
+              Icon(Icons.chevron_right, color: t.muted),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Clean text/outlined confidence pill without decorative dots.
+class _ConfidenceLabel extends StatelessWidget {
+  const _ConfidenceLabel({required this.live, this.timetableOnlyText});
+  final bool live;
+  final String? timetableOnlyText;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tones;
+    final l = context.l10n;
+    final label = live ? l.favsLiveBadge : (timetableOnlyText ?? l.favsTimetableBadge);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: live ? t.plate : t.surface,
+        borderRadius: BorderRadius.circular(Ds.rXs),
+        border: Border.all(color: live ? t.plateEdge : t.rule),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w700,
+          height: 1.15,
+          color: live ? t.amber : t.muted,
+        ),
+      ),
+    );
+  }
+}
+
+// Every evening (20:00–24:00 Athens, including Sundays, holidays & timetable-only cities):
+// the last bus of the day for the home stop, with explicit Live vs Μόνο πρόγραμμα confidence
+// and an alert 30′ before it passes.
 class _LastHome extends StatefulWidget {
   const _LastHome({super.key, required this.fav});
   final FavStop fav;
@@ -125,29 +290,58 @@ class _LastHomeState extends State<_LastHome> {
 
   @override
   Widget build(BuildContext context) {
+    final d = Deps.of(context);
     final t = context.tones;
     final s = context.l10n;
     final f = widget.fav;
+    final line = f.lines.first;
+    final isLive = lastBusIsLive(
+      live: d.live.lives[line],
+      nowS: d.live.nowS,
+      timetableOnly: d.store.city.service == Service.timetable,
+    );
     return FutureBuilder(
       future: _last,
       builder: (context, snap) {
+        if (snap.connectionState != ConnectionState.done) {
+          return Container(
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.all(14),
+            decoration: Ds.card(t),
+            child: const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SkeletonLine(width: 180, height: 15),
+                SizedBox(height: 8),
+                SkeletonLine(height: 12),
+              ],
+            ),
+          );
+        }
         final got = snap.data;
         if (got == null) return const SizedBox.shrink();
         final (st, h) = got;
-        final line = f.lines.first;
         return Container(
           margin: const EdgeInsets.only(bottom: 8),
-          padding: const EdgeInsets.fromLTRB(14, 12, 8, 8),
-          decoration: BoxDecoration(color: t.surface, borderRadius: BorderRadius.circular(18)),
+          padding: const EdgeInsets.fromLTRB(14, 12, 10, 8),
+          decoration: BoxDecoration(
+            color: t.surface,
+            borderRadius: BorderRadius.circular(Ds.rLg),
+            border: Border.all(color: t.rule),
+          ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              const Icon(Icons.nightlight_outlined),
-              const SizedBox(width: 10),
+              const Icon(Icons.nightlight_outlined, size: 20),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(s.favsLastHome(line), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
               ),
+              _ConfidenceLabel(
+                live: isLive,
+                timetableOnlyText: s.favsTimetableOnlyBadge,
+              ),
             ]),
-            const SizedBox(height: 4),
+            const SizedBox(height: 6),
             Text(
               s.favsLastHomeBody(gtfsClock(h.t), titleCase(h.from), dayClock(h.atStopS), titleCase(f.name)),
               style: TextStyle(fontSize: 14, color: t.muted),

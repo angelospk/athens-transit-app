@@ -616,30 +616,156 @@ List<T> _rankSort<T>(List<T> items, int Function(T) rank) {
   return [for (final e in r) e.$3];
 }
 
+/// Parsed query tokens for smarter search: cleaned [text], optional mode boost
+/// (`'bus'`, `'metro'`, `'tram'`, `'rail'`), and optional target [direction] (folded).
+typedef ParsedSearch = ({String text, String? mode, String? direction});
+
+const _modeTokens = <String, String>{
+  'λεωφορειο': 'bus',
+  'λεωφορεια': 'bus',
+  'bus': 'bus',
+  'buses': 'bus',
+  'μετρο': 'metro',
+  'metro': 'metro',
+  'ησαπ': 'metro',
+  'isap': 'metro',
+  'υπογειο': 'metro',
+  'τραμ': 'tram',
+  'tram': 'tram',
+  'προαστιακοσ': 'rail',
+  'προαστιακο': 'rail',
+  'suburban': 'rail',
+  'train': 'rail',
+  'τρενο': 'rail',
+};
+
+final _dirTokenRe = RegExp(r'(?:^|\s)(?:προς|πρωσ|για|towards?|to)\s+(.+)$', caseSensitive: false);
+
+/// Parses mode words (e.g. `μετρό`, `τραμ`, `metro`) and direction phrases (e.g. `προς πειραιά`).
+ParsedSearch parseSearchQuery(String raw) {
+  var rest = raw.trim();
+  if (rest.isEmpty) return (text: '', mode: null, direction: null);
+
+  String? direction;
+  final foldedRest = fold(rest);
+  final dirMatch = _dirTokenRe.firstMatch(foldedRest);
+  if (dirMatch != null) {
+    final dirRaw = dirMatch.group(1)?.trim() ?? '';
+    if (dirRaw.isNotEmpty) {
+      direction = dirRaw;
+      rest = rest.substring(0, dirMatch.start).trim();
+    }
+  }
+
+  String? mode;
+  final parts = rest.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+  final kept = <String>[];
+  for (final p in parts) {
+    final m = mode == null ? _modeTokens[fold(p)] : null;
+    if (m != null) {
+      mode = m;
+    } else {
+      kept.add(p);
+    }
+  }
+  return (text: kept.join(' ').trim(), mode: mode, direction: direction);
+}
+
+/// Lightweight Damerau-Levenshtein check: true when [a] and [b] are at most 1 edit apart
+/// (insertion, deletion, substitution, or adjacent transposition). Zero allocations.
+bool withinOneEdit(String a, String b) {
+  final la = a.length, lb = b.length;
+  if ((la - lb).abs() > 1) return false;
+  if (a == b) return true;
+  if (la == lb) {
+    var first = -1;
+    for (var i = 0; i < la; i++) {
+      if (a.codeUnitAt(i) != b.codeUnitAt(i)) {
+        if (first < 0) {
+          first = i;
+        } else if (i == first + 1 &&
+            a.codeUnitAt(first) == b.codeUnitAt(i) &&
+            a.codeUnitAt(i) == b.codeUnitAt(first)) {
+          // Verify remaining suffix matches exactly.
+          for (var j = i + 1; j < la; j++) {
+            if (a.codeUnitAt(j) != b.codeUnitAt(j)) return false;
+          }
+          return true;
+        } else {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+  final s = la < lb ? a : b;
+  final l = la < lb ? b : a;
+  var i = 0, j = 0, diff = 0;
+  while (i < s.length && j < l.length) {
+    if (s.codeUnitAt(i) == l.codeUnitAt(j)) {
+      i++;
+      j++;
+    } else {
+      diff++;
+      if (diff > 1) return false;
+      j++;
+    }
+  }
+  return true;
+}
+
+/// True when any word in [foldedName] is within 1 Damerau-Levenshtein edit of [foldedQuery]
+/// (query length >= 4 avoids noisy matches on short strings).
+bool fuzzyWordMatches(String foldedName, String foldedQuery) {
+  if (foldedQuery.length < 4) return false;
+  for (final w in _words(foldedName)) {
+    if (withinOneEdit(w, foldedQuery)) return true;
+  }
+  return false;
+}
+
 /// Lines for a search query, as on the web (finder.ts findLines): the line number exactly (with or without
 /// leading zeros) first, then a number that starts with it, then a name that has it (Greek, English or
-/// Greeklish; only from 2 letters).
-List<LineInfo> lineHits(List<LineInfo> lines, String q) {
+/// Greeklish; only from 2 letters). Optional [direction] boosts lines whose name mentions that destination.
+/// Falls back to a 1-edit Damerau-Levenshtein check when exact/prefix/substring returns empty.
+List<LineInfo> lineHits(List<LineInfo> lines, String q, {String? direction}) {
   final fq = fold(q.trim());
-  if (fq.isEmpty) return [];
-  final qid = fold(_normalizeLineId(q));
+  final fdir = direction == null ? '' : fold(direction.trim());
+  if (fq.isEmpty && fdir.isEmpty) return [];
+  final effectiveQ = fq.isEmpty ? fdir : fq;
+  final qid = fold(_normalizeLineId(effectiveQ));
   final qz = _noZeros(qid);
-  final gq = _hasLatin(fq) ? greeklishKeys(fq) : const <String>[];
+  final gq = _hasLatin(effectiveQ) ? greeklishKeys(effectiveQ) : const <String>[];
+  int dirBoost(LineInfo l) {
+    if (fdir.isEmpty) return 0;
+    return nameMatches(l.name, fdir) || (l.nameEn.isNotEmpty && nameMatches(l.nameEn, fdir)) ? -1 : 0;
+  }
+
   int rank(LineInfo l) {
     final id = fold(_normalizeLineId(l.id));
     final iz = _noZeros(id);
-    if (id == qid || iz == qz) return 0;
-    if (id.startsWith(qid) || iz.startsWith(qz)) return 1;
-    if (fq.length < 2) return -1;
-    if (fold(l.name).contains(fq) || (l.nameEn.isNotEmpty && fold(l.nameEn).contains(fq))) return 2;
+    if (id == qid || iz == qz) return 0 + dirBoost(l);
+    if (id.startsWith(qid) || iz.startsWith(qz)) return 2 + dirBoost(l);
+    if (effectiveQ.length < 2) return -1;
+    if (fold(l.name).contains(effectiveQ) || (l.nameEn.isNotEmpty && fold(l.nameEn).contains(effectiveQ))) {
+      return 4 + dirBoost(l);
+    }
     if (gq.isNotEmpty) {
       final g = greeklish(l.name);
-      if (gq.any(g.contains)) return 2;
+      if (gq.any(g.contains)) return 4 + dirBoost(l);
     }
+    if (fq.isNotEmpty && fdir.isNotEmpty && dirBoost(l) < 0) return -1;
     return -1;
   }
 
-  return _rankSort(lines, rank);
+  final direct = _rankSort(lines, rank);
+  if (direct.isNotEmpty || effectiveQ.length < 4) return direct;
+  return _rankSort(
+    lines,
+    (l) => fuzzyWordMatches(fold(l.name), effectiveQ) || (l.nameEn.isNotEmpty && fuzzyWordMatches(fold(l.nameEn), effectiveQ))
+        ? 0 + dirBoost(l)
+        : -1,
+  );
 }
 
 // The words OASA and OSETH write short in stop names, folded: each full form and the short one read as one
@@ -682,21 +808,26 @@ bool _wordMatches(String q, String stem, String? qa, String n) {
 /// Search: the stops whose name matches [q], best first: the name starts with it, a word starts with it, the
 /// name has it, then every word of it is in the name in a full or short form or another ending («Πλατεία
 /// Κολωνακίου» finds «ΠΛ. ΚΟΛΩΝΑΚΙΟΥ»). A Latin query is matched as Greeklish. Each side of the road its own
-/// hit: each hit pulls in the same-name stops within 150 m of it. At most [max], cut after the ranking.
-List<int> stopHits(TripIndex ix, String q, {int max = 6}) {
+/// hit: each hit pulls in the same-name stops within 150 m of it. Optional [near] tie-breaks equal-rank
+/// hits by distance. Optional [direction] boosts stops whose buses head toward that place. Falls back to
+/// 1-edit Damerau-Levenshtein fuzzy word matching when exact/prefix/substring search returns empty.
+/// At most [max], cut after the ranking.
+List<int> stopHits(TripIndex ix, String q, {int max = 6, Pt? near, String? direction}) {
+  final fdir = direction == null ? '' : fold(direction.trim());
   final raw = fold(q.trim());
-  if (raw.length < 2) return [];
-  final latin = _hasLatin(raw);
+  if (raw.length < 2 && fdir.length < 2) return [];
+  final query = raw.length >= 2 ? raw : fdir;
+  final latin = _hasLatin(query);
   final meta = _metaOf(ix);
   final b0 = <int>[], b2 = <int>[], b4 = <int>[], b6 = <int>[];
   if (!latin) {
     final folded = meta.folded;
-    final qw = _words(raw);
+    final qw = _words(query);
     final qa = [for (final w in qw) _abbrevQuery(w)];
     final stems = [for (final w in qw) w.replaceFirst(_endingRe, '')];
     for (var i = 0; i < folded.length; i++) {
       final name = folded[i];
-      final idx = name.indexOf(raw);
+      final idx = name.indexOf(query);
       if (idx < 0) {
         if (qw.isEmpty) continue;
         final nw = meta.words[i];
@@ -709,14 +840,14 @@ List<int> stopHits(TripIndex ix, String q, {int max = 6}) {
       }
       if (idx == 0) {
         b0.add(i);
-      } else if (!_letterOrDigit.hasMatch(name[idx - 1]) || _wordStarts(name, raw)) {
+      } else if (!_letterOrDigit.hasMatch(name[idx - 1]) || _wordStarts(name, query)) {
         b2.add(i);
       } else {
         b4.add(i);
       }
     }
   } else {
-    final qs = greeklishKeys(raw);
+    final qs = greeklishKeys(query);
     for (var i = 0; i < ix.s.length; i++) {
       final name = greeklish(ix.s[i].$1);
       var best = 99;
@@ -738,6 +869,57 @@ List<int> stopHits(TripIndex ix, String q, {int max = 6}) {
       }
     }
   }
+
+  final dirCache = <int, bool>{};
+  bool matchesDir(int i) {
+    if (fdir.isEmpty) return false;
+    return dirCache.putIfAbsent(i, () {
+      final tw = towardOf(ix, i)?.names;
+      if (tw != null && tw.any((n) => nameMatches(n, fdir))) return true;
+      return _towardsOf(ix, [i]).any((n) => nameMatches(n, fdir));
+    });
+  }
+
+  void orderBucket(List<int> bucket) {
+    if (bucket.length < 2 || (near == null && fdir.isEmpty)) return;
+    final orig = {for (final (idx, k) in bucket.indexed) k: idx};
+    bucket.sort((a, b) {
+      if (fdir.isNotEmpty) {
+        final da = matchesDir(a), db = matchesDir(b);
+        if (da != db) return da ? -1 : 1;
+      }
+      if (near != null) {
+        final sa = ix.s[a], sb = ix.s[b];
+        final da = distM(near, (sa.$2, sa.$3));
+        final db = distM(near, (sb.$2, sb.$3));
+        final c = da.compareTo(db);
+        if (c != 0) return c;
+      }
+      return orig[a]!.compareTo(orig[b]!);
+    });
+  }
+
+  // If the user typed only a direction (e.g. `προς πειραιά`), also include stops pointing toward it.
+  if (raw.isEmpty && fdir.length >= 2) {
+    final seen = {...b0, ...b2, ...b4, ...b6};
+    for (var i = 0; i < ix.s.length && b6.length < max * 4; i++) {
+      if (!seen.contains(i) && matchesDir(i)) b0.add(i);
+    }
+  }
+
+  // Lightweight 1-edit Damerau-Levenshtein fallback when exact/prefix/substring returns empty.
+  final fuzzy = <int>[];
+  if (b0.isEmpty && b2.isEmpty && b4.isEmpty && b6.isEmpty && query.length >= 4 && !latin) {
+    for (var i = 0; i < meta.folded.length; i++) {
+      if (meta.words[i].any((w) => withinOneEdit(w, query))) fuzzy.add(i);
+    }
+  }
+
+  orderBucket(b0);
+  orderBucket(b2);
+  orderBucket(b4);
+  orderBucket(b6);
+  orderBucket(fuzzy);
 
   final out = <int>[];
   final taken = <int>{};
@@ -762,5 +944,6 @@ List<int> stopHits(TripIndex ix, String q, {int max = 6}) {
   if (out.length < max) takeFrom(b2);
   if (out.length < max) takeFrom(b4);
   if (out.length < max) takeFrom(b6);
+  if (out.length < max) takeFrom(fuzzy);
   return out;
 }

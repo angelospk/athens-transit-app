@@ -74,9 +74,9 @@ void main() {
 
     await t.tap(globe);
     await t.pumpAndSettle();
-    expect(find.text('Ελληνικά'), findsOneWidget);
-    expect(find.text('English'), findsOneWidget);
-    await t.tap(find.text('English'));
+    expect(find.descendant(of: find.byType(CheckedPopupMenuItem<String>), matching: find.text('Ελληνικά')), findsOneWidget);
+    expect(find.descendant(of: find.byType(CheckedPopupMenuItem<String>), matching: find.text('English')), findsOneWidget);
+    await t.tap(find.descendant(of: find.byType(CheckedPopupMenuItem<String>), matching: find.text('English')));
     await t.pumpAndSettle();
 
     expect(store.localeCode, 'en');
@@ -89,7 +89,7 @@ void main() {
     await t.pumpAndSettle();
     final checked = t.widget<CheckedPopupMenuItem<String>>(find.ancestor(of: find.text('English'), matching: find.byType(CheckedPopupMenuItem<String>)));
     expect(checked.checked, isTrue);
-    await t.tap(find.text('Ελληνικά'));
+    await t.tap(find.descendant(of: find.byType(CheckedPopupMenuItem<String>), matching: find.text('Ελληνικά')));
     await t.pumpAndSettle();
     expect(find.text('Καλώς ήρθες στις Στάσεις'), findsOneWidget);
     expect(store.localeCode, 'el');

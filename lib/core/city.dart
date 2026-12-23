@@ -331,6 +331,27 @@ String cityInName(City c, [AppLocalizations? t]) {
   return l.localeName == 'el' ? c.inName : l.cityCitybusIn(c.nameEn);
 }
 
+/// Compact capability pills shown in the city picker before switching cities.
+enum CityCapability { liveGps, metro, routes, timetableOnly }
+
+/// Derives capability badges from [city] flags.
+List<CityCapability> cityCapabilities(City city) => [
+      if (city.service == Service.timetable) CityCapability.timetableOnly else CityCapability.liveGps,
+      if (city.rail) CityCapability.metro,
+      if (city.plan) CityCapability.routes,
+    ];
+
+/// Localized label for a city capability pill.
+String cityCapabilityLabel(CityCapability cap, [AppLocalizations? t]) {
+  final l = t ?? l10n;
+  return switch (cap) {
+    CityCapability.liveGps => l.cityCapLiveGps,
+    CityCapability.metro => l.commonMetro,
+    CityCapability.routes => l.cityCapRoutes,
+    CityCapability.timetableOnly => l.cityCapTimetableOnly,
+  };
+}
+
 /// The short tag beside a city whose buses do not all send a position; null when it is live.
 String? serviceTag(Service s, [AppLocalizations? t]) {
   final l = t ?? l10n;

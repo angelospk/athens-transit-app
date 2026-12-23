@@ -5,6 +5,7 @@ import 'package:athens_transit/data/api.dart';
 import 'package:athens_transit/data/cache.dart';
 import 'package:athens_transit/data/live.dart';
 import 'package:athens_transit/data/store.dart';
+import 'package:athens_transit/ui/alerts_screen.dart';
 import 'package:athens_transit/ui/map_sel.dart';
 import 'package:athens_transit/ui/menu.dart';
 import 'package:athens_transit/ui/theme.dart';
@@ -69,7 +70,7 @@ void main() {
       for (final x in ['Διαδρομή', 'Γραμμές', 'Ενημερώσεις', 'Ειδοποιήσεις', 'Μέρη', 'Widgets', 'Στατιστικά', 'Ρυθμίσεις']) {
         expect(find.text(x), findsOneWidget, reason: x);
       }
-      expect(find.text('όχι ακόμη στη Δράμα'), findsNWidgets(City.drama.plan ? 3 : 4));
+      expect(find.text('όχι ακόμη στη Δράμα'), findsNWidgets(City.drama.plan ? 2 : 3));
       await tester.tap(find.text('Widgets'));
       await tester.pumpAndSettle();
       expect(find.byType(WidgetsScreen), findsOneWidget);
@@ -88,12 +89,14 @@ void main() {
     }
   });
 
-  testWidgets('a live city: only «Ενημερώσεις» is faded (no city has the announcements yet)', (tester) async {
+  testWidgets('a live city: «Ενημερώσεις» opens AlertsScreen (no faded rows in Athens)', (tester) async {
     await _menu(tester);
-    expect(find.text('όχι ακόμη στην Αθήνα'), findsOneWidget);
+    expect(find.text('όχι ακόμη στην Αθήνα'), findsNothing);
     await tester.tap(find.text('Ενημερώσεις'));
-    await tester.pumpAndSettle();
-    expect(find.text('Δεν υπάρχει ακόμη στην Αθήνα'), findsOneWidget);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.byType(AlertsScreen), findsOneWidget);
+    expect(find.text('Ενημερώσεις σήμερα'), findsOneWidget);
   });
 
   testWidgets('«Πόλη» picks a city: the store switches to it', (tester) async {
@@ -114,7 +117,7 @@ void main() {
     await tester.enterText(find.byType(TextField), 'δραμ');
     await tester.pumpAndSettle();
     expect(find.text('Δράμα'), findsOneWidget);
-    expect(find.text('μόνο πρόγραμμα'), findsOneWidget);
+    expect(find.text('Μόνο Πρόγραμμα'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'πατ');
     await tester.pumpAndSettle();
     expect(find.text('Δράμα'), findsNothing);

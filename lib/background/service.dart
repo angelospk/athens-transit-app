@@ -83,6 +83,11 @@ AndroidNotificationDetails get _hitChannel => AndroidNotificationDetails('hits',
     channelDescription: l10n.serviceHitChannelDescription,
     importance: Importance.high, priority: Priority.high, category: AndroidNotificationCategory.reminder, icon: 'ic_stat_bus');
 
+AndroidNotificationDetails get _quietChannel => AndroidNotificationDetails('hits_quiet', l10n.serviceHitChannelName,
+    channelDescription: l10n.serviceHitChannelDescription,
+    importance: Importance.low, priority: Priority.low, playSound: false, enableVibration: false,
+    onlyAlertOnce: true, category: AndroidNotificationCategory.reminder, icon: 'ic_stat_bus');
+
 Future<void> _initNotes({void Function(String payload)? onOpen}) => _notes.initialize(
       // iOS: no permission question at launch; ensurePermissions asks when an alert is first set.
       settings: const InitializationSettings(
@@ -371,7 +376,7 @@ class AlertService {
     final stopped = _stopped(p, now.millisecondsSinceEpoch ~/ 1000);
     final active = store.rules.where((r) => r.activeAt(now) && !stopped.contains(r.id)).toList();
     final trip = loadTrip(p) != null; // #60: a trip followed in the background keeps the service too
-    final needsLocation = trip || ridesAlong(active);
+    final needsLocation = trip || ridesAlong(active) || active.any((r) => r.kind == RuleKind.leave && r.dynamicWalk);
     final where = needsLocation && await _canLocate();
     // One Live Activity: a ride's or the trip's own card wins over every stop alert's push one.
     if (Platform.isIOS) {
@@ -851,6 +856,7 @@ class RuleTask extends TaskHandler {
   TripBusWatch? _tripWatch;
   (String, int)? _tripWait;
   final _riderAlong = <String, double>{};
+  final _leaveSent = <String, ({String vehicleId, int etaS, int atS, bool delayedNotified})>{};
 
   @override
   Future<void> onStart(DateTime timestamp, TaskStarter starter) async {
@@ -997,7 +1003,9 @@ class RuleTask extends TaskHandler {
       _riderAlong.removeWhere((k, _) => k.startsWith('trip:')
           ? trip == null || k != 'trip:${trip.id}'
           : !activeIds.contains(k));
-      await _holdLocation((ridesAlong(active) || trip != null) && await AlertService._canLocate());
+      _leaveSent.removeWhere((id, _) => !activeIds.contains(id));
+      final needsDynamicLeave = active.any((r) => r.kind == RuleKind.leave && r.dynamicWalk);
+      await _holdLocation((ridesAlong(active) || trip != null || needsDynamicLeave) && await AlertService._canLocate());
       if (Platform.isIOS) await _ensureTrip(all, trip: trip != null);
       final byKey = {for (final r in all) r.lineKey: r};
       final lines = byKey.keys.take(maxLines).toSet();
@@ -1023,7 +1031,68 @@ class RuleTask extends TaskHandler {
         }));
       }
       final lives = {for (final l in lines) l: ?_lives[l]};
-      final deviceProgress = await _deviceProgress(active);
+      final devicePos = (ridesAlong(active) || needsDynamicLeave) ? await _devicePosition() : null;
+      final mePt = devicePos != null && freshFix(devicePos, DateTime.now().toUtc()) != null
+          ? (devicePos.latitude, devicePos.longitude)
+          : null;
+      final deviceProgress = _deviceProgressFromPos(active, devicePos);
+      // Dynamic leave estimates: recompute walk from live GPS, stop once within 50 m of the stop.
+      final leaveEstimates = <String, DynamicLeaveEstimate>{};
+      for (final r in active.toList()) {
+        if (r.kind != RuleKind.leave) continue;
+        final st = _statics[r.lineKey];
+        final stopInfo = st?.stops[r.stopId];
+        final stopPt = stopInfo == null ? null : (stopInfo.lat, stopInfo.lon);
+        final lineLive = lives[r.lineKey];
+        Vehicle? bestV;
+        int? bestEta;
+        if (st != null && lineLive != null && r.stopIndex >= 0) {
+          for (final v in lineLive.vehicles) {
+            if (v.variant != r.variant) continue;
+            if (r.vehicle != null && v.id != r.vehicle) continue;
+            final age = nowS - v.positionAt;
+            if (age < 0 || age > maxProjectedGpsAgeS) continue;
+            final e = etaSeconds(st, v, r.stopIndex, nowS);
+            if (e == null) continue;
+            if (bestEta == null || e < bestEta) {
+              bestEta = e;
+              bestV = v;
+            }
+          }
+        }
+        int? timetableEta;
+        if (bestEta == null && st != null && r.stopIndex >= 0) {
+          try {
+            final sched = await _apiOf(r.city).cachedSchedule(r.line);
+            final variant = st.variants[r.variant];
+            final deps = sched == null || variant == null ? null : departuresFor(sched, variant);
+            if (deps != null) {
+              final w = athensWall(now);
+              final wallS = w.hour * 3600 + w.minute * 60 + w.second;
+              timetableEta = plannedEtas(deps, st, r.variant, r.stopIndex, wallS, byStop: true).firstOrNull;
+            }
+          } catch (_) {/* no cached schedule */}
+        }
+        final est = evaluateDynamicLeave(
+          rule: r,
+          nowS: nowS,
+          me: mePt,
+          stopPt: stopPt,
+          vehicleEtaS: bestEta,
+          vehiclePositionAt: bestV?.positionAt,
+          timetableEtaS: timetableEta,
+          observedDelayS: bestV?.delayS,
+        );
+        if (est == null) continue;
+        if (r.dynamicWalk && est.atStop) {
+          await p.setInt('$_stoppedPrefix${r.id}', stopUntilS(r, now));
+          all.removeWhere((x) => x.id == r.id);
+          active.removeWhere((x) => x.id == r.id);
+          _leaveSent.remove(r.id);
+          continue;
+        }
+        leaveEstimates[r.id] = est;
+      }
       await _look(p, looking, lives, nowS);
       // A rule that alerted once and follows its bus: past the stop, lost for 3′ or 20′ after the alert, it
       // stops as «Σταμάτα» does (the card goes with it).
@@ -1033,6 +1102,8 @@ class RuleTask extends TaskHandler {
         await p.setInt('$_stoppedPrefix$id', until);
         all.removeWhere((x) => x.id == id);
         active.removeWhere((x) => x.id == id);
+        _leaveSent.remove(id);
+        leaveEstimates.remove(id);
       }
       final found = _watcher.check(active, _statics, lives, nowS, deviceProgress: deviceProgress);
       final hits = firstHits(found, active);
@@ -1043,6 +1114,9 @@ class RuleTask extends TaskHandler {
         final r = active.firstWhere((x) => x.id == h.ruleId);
         // "Είμαι μέσα" is one ride: done once it fired, or the bus's next run would fire it again.
         if (r.kind == RuleKind.ride) await p.setInt('$_stoppedPrefix${r.id}', r.untilS ?? nowS + 3 * 3600);
+        if (r.kind == RuleKind.leave && !h.late && h.etaS != null) {
+          _leaveSent[r.id] = (vehicleId: h.vehicleId, etaS: h.etaS!, atS: nowS, delayedNotified: false);
+        }
         final (title, body) = ruleHitText(r, h, r.stopName);
         final lineEst = _offline.contains(r.lineKey);
         await _notes.show(
@@ -1064,6 +1138,32 @@ class RuleTask extends TaskHandler {
             break;
         }
       }
+      // Single quiet update if the bus delays by >= 3′ after leaveNow fired.
+      for (final r in active) {
+        final sent = _leaveSent[r.id];
+        if (sent == null || sent.delayedNotified || r.kind != RuleKind.leave) continue;
+        final st = _statics[r.lineKey];
+        final v = lives[r.lineKey]?.vehicles.where((x) => x.id == sent.vehicleId).firstOrNull;
+        if (st == null || v == null || nowS - v.positionAt > maxFixAgeS) continue;
+        final curEta = etaSeconds(st, v, r.stopIndex, nowS);
+        if (curEta == null) continue;
+        final slip = leaveDelaySlipS(
+          initialEtaS: sent.etaS,
+          initialAtS: sent.atS,
+          currentEtaS: curEta,
+          nowS: nowS,
+          alreadyNotified: sent.delayedNotified,
+        );
+        if (slip == null) continue;
+        _leaveSent[r.id] = (vehicleId: sent.vehicleId, etaS: sent.etaS, atS: sent.atS, delayedNotified: true);
+        await _notes.show(
+          id: 'leave_delay|${r.id}|${sent.vehicleId}'.hashCode & 0x7fffffff,
+          title: l10n.ruleLeaveDelayedTitle(r.line, (slip / 60).round()),
+          body: l10n.ruleLeaveDelayedBody(titleCase(r.stopName), mins(curEta)),
+          notificationDetails: NotificationDetails(android: _quietChannel),
+          payload: _openPayload(r, sent.vehicleId, st.stops[r.stopId], lives[r.lineKey]),
+        );
+      }
       final watcherJson = jsonEncode(_watcher.toJson());
       if (watcherJson != _lastWatcherJson) {
         _lastWatcherJson = watcherJson;
@@ -1078,7 +1178,7 @@ class RuleTask extends TaskHandler {
       }
       // iOS: the card is the trip's (a ride first); a stop alert's card would freeze after the lock.
       final cards = active.where((r) => r.live && (!Platform.isIOS || ridesAlong([r]))).toList();
-      await _updateLive(cards, lives, nowS, looking: looking, locks: _watcher.locks, deviceProgress: deviceProgress);
+      await _updateLive(cards, lives, nowS, looking: looking, locks: _watcher.locks, deviceProgress: deviceProgress, leaveEstimates: leaveEstimates);
     } finally {
       _busy = false;
       if (_again && !_ended) {
@@ -1123,8 +1223,12 @@ class RuleTask extends TaskHandler {
     // No place to reach: GPS cannot say when it is reached, the timetable does (as the app).
     final pos = (s.kind == StepKind.walk ? walkTarget(s, trip.to) : s.toAt) == null ? null : await _devicePosition();
     final fix = pos == null ? null : tripLocationSample(pos);
-    final d = s.kind == StepKind.bus && s.line != null && run.phase != TripPhase.walk
-        ? await _tripData(trip.city, s.line!, nowS)
+    final walkRide = run.phase == TripPhase.walk
+        ? trip.steps.skip(run.leg + 1).where((x) => x.kind != StepKind.walk).firstOrNull
+        : null;
+    final busStep = s.kind == StepKind.bus ? s : (walkRide != null && walkRide.kind == StepKind.bus ? walkRide : null);
+    final d = busStep != null && busStep.line != null
+        ? await _tripData(trip.city, busStep.line!, nowS)
         : null;
     nowS = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final me = fix != null && freshTripSample(fix, nowS) ? fix.at : null;
@@ -1139,7 +1243,9 @@ class RuleTask extends TaskHandler {
       _tripWatch = waiting ? TripBusWatch() : null;
     }
     if (d != null) {
-      if (waiting) {
+      if (run.phase == TripPhase.walk && busStep != null) {
+        eta = stepBusEta(busStep, nowS: nowS, st: d.st, live: d.live, schedule: d.sched);
+      } else if (waiting) {
         eta = stepBusEta(s, nowS: nowS, st: d.st, live: d.live, schedule: d.sched);
         final observed = _tripWatch!.observe(s, leg, now: nowS, fix: fix, st: d.st, live: d.live);
         onLine = observed.boarded;
@@ -1214,7 +1320,7 @@ class RuleTask extends TaskHandler {
     await _showTrip(
       next,
       r.run,
-      TripTick(now: nowS, busEtaS: r.run.sameStage(run) ? eta : null, cancelled: cancelledSteps(next.steps)),
+      TripTick(now: nowS, me: me, busEtaS: r.run.sameStage(run) ? eta : null, cancelled: cancelledSteps(next.steps)),
       estimated: d?.estimated ?? false,
     );
     return true;
@@ -1234,11 +1340,9 @@ class RuleTask extends TaskHandler {
     }
   }
 
-  Future<Map<String, RiderProgress>> _deviceProgress(List<Rule> rules) async {
+  Map<String, RiderProgress> _deviceProgressFromPos(List<Rule> rules, Position? p) {
     final rides = rules.where((r) => r.kind == RuleKind.ride && r.vehicle != null).toList();
-    if (rides.isEmpty) return const {};
-    final p = await _devicePosition();
-    if (p == null || freshFix(p, DateTime.now().toUtc()) == null) return const {};
+    if (rides.isEmpty || p == null || freshFix(p, DateTime.now().toUtc()) == null) return const {};
     final out = <String, RiderProgress>{};
     for (final r in rides) {
       final st = _statics[r.lineKey];
@@ -1351,7 +1455,8 @@ class RuleTask extends TaskHandler {
   // that bus, or the rule ('rule:<id>') while no bus is known.
   Future<void> _updateLive(List<Rule> rules, Map<String, LineLive> lives, int nowS,
       {List<Rule> looking = const [], Map<String, HitLock> locks = const {},
-      Map<String, RiderProgress> deviceProgress = const {}}) async {
+      Map<String, RiderProgress> deviceProgress = const {},
+      Map<String, DynamicLeaveEstimate> leaveEstimates = const {}}) async {
     // iOS: a Live Activity only while the trip stream keeps the app running; otherwise it would freeze
     // on the lock screen once iOS suspends the app (#37).
     if (_ended || _again) return; // a newer set of rules is already queued
@@ -1420,21 +1525,33 @@ class RuleTask extends TaskHandler {
         final a = arr.first;
         final left = a.stopsLeft;
         final d = a.delayS ?? 0;
-        final late = d >= 60
+        final late = d >= lateDelayThresholdS
             ? '+${(d / 60).round()}′'
-            : d <= -60
+            : d <= earlyDelayThresholdS
                 ? '−${(-d / 60).round()}′'
                 : l10n.commonOnTime;
         final stop = titleCase(r.stopName);
         final at = athensWall(DateTime.fromMillisecondsSinceEpoch((nowS + a.etaS) * 1000, isUtc: true));
         final tilde = est ? '~' : '';
-        title = a.etaS < 45 ? l10n.serviceArrivingNow(r.line, stop) : l10n.serviceArrivingIn(r.line, stop, '$tilde${mins(a.etaS)}');
+        final leaveEst = r.kind == RuleKind.leave ? leaveEstimates[r.id] : null;
+        if (leaveEst != null) {
+          final isFresh = leaveEst.confidence == LeaveConfidence.live;
+          sub = isFresh ? 'live' : l10n.serviceOffline;
+          title = '${r.line} · ${leaveCountdownText(leaveEst, l10n)}';
+          chip = leaveEst.leaveNow
+              ? l10n.commonNow
+              : isFresh
+                  ? '${max(1, (leaveEst.midS / 60).round())}′'
+                  : '${max(0, leaveEst.lowMin)}–${max(max(0, leaveEst.lowMin), leaveEst.highMin)}′';
+        } else {
+          title = a.etaS < 45 ? l10n.serviceArrivingNow(r.line, stop) : l10n.serviceArrivingIn(r.line, stop, '$tilde${mins(a.etaS)}');
+          chip = '$tilde${mins(a.etaS)}';
+        }
         text = [
           if (a.etaS >= 45) l10n.serviceArrivesAt('$tilde${at.hour}:${at.minute.toString().padLeft(2, '0')}'),
           if (left != null) left == 1 ? l10n.serviceNextStop : l10n.stopsCount(left),
           if (est) l10n.serviceOfflineEstimate else late,
         ].join(' · ');
-        chip = '$tilde${mins(a.etaS)}';
         open = _openPayload(r, a.vehicleId, st?.stops[r.stopId], live);
         if (left != null) {
           final start = _startLeft[a.vehicleId] ??= left + 1;

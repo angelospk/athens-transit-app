@@ -44,21 +44,32 @@ void main() {
     expect((h.variant, h.t, h.from), ('out', '24:40', 'a'));
   });
 
-  test('the evening nudge: next Friday or Saturday at 21:00 Athens', () {
-    // Wednesday 2026-10-28 12:00 UTC (14:00 Athens, EET) -> Friday 30th 21:00 Athens = 19:00 UTC.
-    expect(nextNudgeUtc(DateTime.utc(2026, 10, 28, 12)), DateTime.utc(2026, 10, 30, 19));
+  test('the evening nudge: next evening at 21:00 Athens (every day)', () {
+    // Wednesday 2026-10-28 12:00 UTC (14:00 Athens, EET) -> same day 21:00 Athens = 19:00 UTC.
+    expect(nextNudgeUtc(DateTime.utc(2026, 10, 28, 12)), DateTime.utc(2026, 10, 28, 19));
     // Friday 21:30 Athens -> Saturday 21:00.
     expect(nextNudgeUtc(DateTime.utc(2026, 10, 30, 19, 30)), DateTime.utc(2026, 10, 31, 19));
-    // Saturday 22:00 Athens -> next Friday.
-    expect(nextNudgeUtc(DateTime.utc(2026, 10, 31, 20)), DateTime.utc(2026, 11, 6, 19));
+    // Saturday 22:00 Athens -> Sunday 21:00.
+    expect(nextNudgeUtc(DateTime.utc(2026, 10, 31, 20)), DateTime.utc(2026, 11, 1, 19));
   });
 
-  test('the evening of the suggestion: Friday or Saturday from 20:00 Athens to midnight', () {
+  test('the evening of the suggestion: any evening from 20:00 Athens to midnight', () {
     expect(lastBusEvening(DateTime.utc(2026, 10, 30, 18, 30)), isTrue); // Fri 20:30
     expect(lastBusEvening(DateTime.utc(2026, 10, 31, 21, 30)), isTrue); // Sat 23:30
+    expect(lastBusEvening(DateTime.utc(2026, 10, 29, 19)), isTrue); // Thu 21:00
+    expect(lastBusEvening(DateTime.utc(2026, 11, 1, 19)), isTrue); // Sun 21:00
     expect(lastBusEvening(DateTime.utc(2026, 10, 30, 23, 30)), isFalse); // Sat 01:30: the timetable is Saturday's
-    expect(lastBusEvening(DateTime.utc(2026, 10, 29, 19)), isFalse); // Thu 21:00
     expect(lastBusEvening(DateTime.utc(2026, 10, 31, 12)), isFalse); // Sat 14:00
+  });
+
+  test('lastBusIsLive requires non-timetable city and fresh vehicle GPS', () {
+    final live = LineLive(line: '040', updatedAt: 1000, nextUpdateAt: 1030, vehicles: const [
+      Vehicle(id: 'b1', lat: 37.9, lon: 23.7, positionAt: 980),
+    ]);
+    expect(lastBusIsLive(live: live, nowS: 1000, timetableOnly: false), isTrue);
+    expect(lastBusIsLive(live: live, nowS: 1000, timetableOnly: true), isFalse);
+    expect(lastBusIsLive(live: live, nowS: 1200, timetableOnly: false), isFalse); // stale GPS
+    expect(lastBusIsLive(live: null, nowS: 1000, timetableOnly: false), isFalse);
   });
 
   test('Athens midnight in UTC, either side of the October change', () {

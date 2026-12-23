@@ -92,7 +92,8 @@ class _SearchFieldState extends State<SearchField> {
   List<_Station> _stationHits = [];
   List<City> _cityHits = [];
   int _hidden = 0; // hits left out because their mode is off
-  bool _buses = true; // bus lines and stops in the results (the map always shows buses)
+  // Local search filter flags: decoupled from persistent map rail layer visibility.
+  bool _buses = true, _metro = true, _tram = true, _rail = true;
   Timer? _wait; // places are asked once typing pauses
   int _asked = 0;
   static const _placeMax = 5;
@@ -307,22 +308,23 @@ class _SearchFieldState extends State<SearchField> {
     _sync();
   }
 
-  bool _on(_Mode m) {
-    final store = Deps.of(context).store;
-    return switch (m) { _Mode.bus => _buses, _Mode.metro => store.showMetro, _Mode.tram => store.showTram, _Mode.rail => store.showRail };
-  }
+  bool _on(_Mode m) => switch (m) {
+        _Mode.bus => _buses,
+        _Mode.metro => _metro,
+        _Mode.tram => _tram,
+        _Mode.rail => _rail,
+      };
 
   void _toggle(_Mode m) {
-    final store = Deps.of(context).store;
     switch (m) {
       case _Mode.bus:
         _buses = !_buses;
       case _Mode.metro:
-        store.setRail(metro: !store.showMetro);
+        _metro = !_metro;
       case _Mode.tram:
-        store.setRail(tram: !store.showTram);
+        _tram = !_tram;
       case _Mode.rail:
-        store.setRail(rail: !store.showRail);
+        _rail = !_rail;
     }
     _search(_c.text);
   }
@@ -330,7 +332,9 @@ class _SearchFieldState extends State<SearchField> {
   // Turn on every mode: a query found only hidden ones.
   void _showAll() {
     _buses = true;
-    Deps.of(context).store.setRail(metro: true, tram: true, rail: true);
+    _metro = true;
+    _tram = true;
+    _rail = true;
     _search(_c.text);
   }
 
@@ -347,14 +351,36 @@ class _SearchFieldState extends State<SearchField> {
     super.dispose();
   }
 
-  // The gazetteer's places for [q] and Tachyon's ([_remote]) in one list.
-  List<Place> _mergedPlaces(String q) =>
-      Deps.of(context).api.numberedPlaces(q, near: widget.me)?.take(_placeMax).toList() ??
-      mergePlaces(searchLocalPlaces(Deps.of(context).api.city.id, q, max: 20)
-        .where((p) => Deps.of(context).api.city.containsPlace((p.lat, p.lon)))
-        .toList(), _remote
-        .where((p) => Deps.of(context).api.city.containsPlace((p.lat, p.lon)))
-        .toList(), max: _placeMax);
+  // The gazetteer's places for [q] and Tachyon's ([_remote]) in one list,
+  // tie-breaking exact-name duplicates by distance when user location is known.
+  List<Place> _mergedPlaces(String q) {
+    final parsed = parseSearchQuery(q);
+    final effective = parsed.text.isNotEmpty ? parsed.text : (parsed.direction ?? q);
+    final raw = Deps.of(context).api.numberedPlaces(effective, near: widget.me)?.take(_placeMax).toList() ??
+        mergePlaces(
+          searchLocalPlaces(Deps.of(context).api.city.id, effective, max: 20)
+              .where((p) => Deps.of(context).api.city.containsPlace((p.lat, p.lon)))
+              .toList(),
+          _remote.where((p) => Deps.of(context).api.city.containsPlace((p.lat, p.lon))).toList(),
+          max: _placeMax,
+        );
+    final me = widget.me;
+    if (me == null || raw.length < 2) return raw;
+    final fe = fold(effective.trim());
+    int matchRank(Place p) {
+      final fp = fold(p.name);
+      if (fp == fe) return 0;
+      if (fp.startsWith(fe)) return 1;
+      return 2;
+    }
+
+    return List<Place>.of(raw)
+      ..sort((a, b) {
+        final c = matchRank(a).compareTo(matchRank(b));
+        if (c != 0) return c;
+        return distM(me, (a.lat, a.lon)).compareTo(distM(me, (b.lat, b.lon)));
+      });
+  }
 
   void _search(String q) {
     final f = fold(q.trim());
@@ -378,10 +404,14 @@ class _SearchFieldState extends State<SearchField> {
     }
     // In 0 ms: the gazetteer, and Tachyon's places of this query or of the letters before it that still match.
     // Never a place of an earlier query that this one does not match.
-    final api = Deps.of(context).api, query = q.trim();
-    _remote = api.cachedPlaces(query, near: widget.me) ??
-        [for (final p in _remote) if (nameMatches(p.name, query) || nameMatches(p.detail, query)) p];
-    _placeHits = _mergedPlaces(query);
+    final api = Deps.of(context).api, rawQuery = q.trim();
+    final parsed = parseSearchQuery(rawQuery);
+    final query = parsed.text.isNotEmpty ? parsed.text : (parsed.direction ?? '');
+    _remote = query.isEmpty
+        ? []
+        : api.cachedPlaces(query, near: widget.me) ??
+            [for (final p in _remote) if (nameMatches(p.name, query) || nameMatches(p.detail, query)) p];
+    _placeHits = query.isEmpty ? [] : _mergedPlaces(rawQuery);
     if (query.length >= 2) {
       _wait = Timer(const Duration(milliseconds: 150), () async {
         try {
@@ -391,7 +421,7 @@ class _SearchFieldState extends State<SearchField> {
               _offline = false;
               _placesDone = true;
               _remote = ps;
-              _placeHits = _mergedPlaces(query);
+              _placeHits = _mergedPlaces(rawQuery);
             });
           }
         } catch (_) {
@@ -404,20 +434,65 @@ class _SearchFieldState extends State<SearchField> {
         }
       });
     }
-    setState(() => _local(query));
+    setState(() => _local(rawQuery));
   }
 
   // Lines, municipal lines, stations and stops of [query] (the field's text when null): no network, so it
   // runs again whenever one of their lists loads. Nothing while the field shows a pick or no query.
   void _local([String? query]) {
-    final q = query ?? _c.text, ix = widget.ix;
-    final f = fold(q.trim());
+    final raw = query ?? _c.text, ix = widget.ix;
+    final f = fold(raw.trim());
     if (_picked || f.isEmpty) return;
-    final cityHits = findCitySuggestions(q, Deps.of(context).api.city);
-    final lines = lineHits(_lines, q).take(5).toList();
-    final muni = f.length > 1 ? findMuniCards(_muni, q).take(4).toList() : <MuniCard>[];
-    final stations = f.length > 1 ? _stations.where((st) => _stationMatches(st, q)).toList() : <_Station>[];
-    final stops = ix != null && f.length > 1 ? stopHits(ix, q) : <int>[];
+    final parsed = parseSearchQuery(raw);
+    final q = parsed.text;
+    final fq = fold(q);
+    final dir = parsed.direction;
+    final modeHint = parsed.mode;
+    final effective = fq.isNotEmpty ? q : (dir ?? '');
+    final fe = fold(effective);
+    final cityHits = findCitySuggestions(raw, Deps.of(context).api.city);
+    final lines = effective.isEmpty
+        ? <LineInfo>[]
+        : lineHits(_lines, q, direction: dir).take(5).toList();
+    final muni = fe.length > 1 ? findMuniCards(_muni, effective).take(4).toList() : <MuniCard>[];
+
+    List<_Station> stations = [];
+    if (fe.length > 1) {
+      stations = _stations.where((st) => _stationMatches(st, effective)).toList();
+      if (stations.isEmpty && fe.length >= 4) {
+        stations = _stations
+            .where((st) =>
+                fuzzyWordMatches(fold(st.name), fe) ||
+                (st.displayName != null && fuzzyWordMatches(fold(st.displayName!), fe)))
+            .toList();
+      }
+    } else if (fq.isEmpty && modeHint != null && modeHint != 'bus') {
+      // Bare mode query like "τραμ" or "μετρό".
+      stations = _stations.where((st) => st.mode.name == modeHint).toList();
+    }
+    if (stations.length > 1) {
+      final me = widget.me;
+      stations.sort((a, b) {
+        if (modeHint != null) {
+          final am = a.mode.name == modeHint ? 0 : 1;
+          final bm = b.mode.name == modeHint ? 0 : 1;
+          if (am != bm) return am.compareTo(bm);
+        }
+        if (dir != null && dir.isNotEmpty) {
+          final ad = nameMatches(a.name, dir) || (a.displayName != null && nameMatches(a.displayName!, dir)) ? 0 : 1;
+          final bd = nameMatches(b.name, dir) || (b.displayName != null && nameMatches(b.displayName!, dir)) ? 0 : 1;
+          if (ad != bd) return ad.compareTo(bd);
+        }
+        if (me != null) {
+          return distM(me, (a.lat, a.lon)).compareTo(distM(me, (b.lat, b.lon)));
+        }
+        return 0;
+      });
+    }
+
+    final stops = ix != null && (fq.length > 1 || (dir != null && dir.length > 1))
+        ? stopHits(ix, q, near: widget.me, direction: dir)
+        : <int>[];
     final shownStations = [for (final st in stations) if (_on(st.mode)) st];
     _cityHits = cityHits.take(4).toList();
     _lineHits = _buses ? lines : [];

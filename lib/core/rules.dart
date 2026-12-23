@@ -1,5 +1,9 @@
+import 'dart:math';
+
 import 'athens_time.dart';
 import 'eta.dart';
+import 'geo.dart';
+import 'leave.dart';
 import '../l10n/l10n.dart';
 import 'models.dart';
 import 'rider_progress.dart';
@@ -51,6 +55,15 @@ class Rule {
   /// The city of the line and stop (a City id): its backend serves the line. Rules from before the other cities are Athens's.
   final String city;
 
+  /// Extra minutes before the bus arrives that a leave alert targets (default 3).
+  final int marginMin;
+
+  /// Recompute walk time from live phone location for leave rules (default true for [RuleKind.leave]).
+  final bool dynamicWalk;
+
+  /// Fallback walk minutes when live phone location is unavailable or [dynamicWalk] is false.
+  final int? fallbackWalkMin;
+
   const Rule({
     required this.id,
     required this.line,
@@ -72,7 +85,10 @@ class Rule {
     this.lateMin,
     this.everyBus = false,
     this.city = 'athens',
-  });
+    this.marginMin = 3,
+    bool? dynamicWalk,
+    this.fallbackWalkMin,
+  }) : dynamicWalk = dynamicWalk ?? (kind == RuleKind.leave);
 
   Rule copyWith({
     String? id,
@@ -95,29 +111,37 @@ class Rule {
     int? lateMin,
     bool? everyBus,
     String? city,
-  }) =>
-      Rule(
-        id: id ?? this.id,
-        line: line ?? this.line,
-        variant: variant ?? this.variant,
-        stopIndex: stopIndex ?? this.stopIndex,
-        stopId: stopId ?? this.stopId,
-        stopName: stopName ?? this.stopName,
-        mode: mode ?? this.mode,
-        n: n ?? this.n,
-        days: days ?? this.days,
-        startMin: startMin ?? this.startMin,
-        endMin: endMin ?? this.endMin,
-        untilS: untilS ?? this.untilS,
-        live: live ?? this.live,
-        enabled: enabled ?? this.enabled,
-        pausedUntilS: pausedUntilS ?? this.pausedUntilS,
-        kind: kind ?? this.kind,
-        vehicle: vehicle ?? this.vehicle,
-        lateMin: lateMin ?? this.lateMin,
-        everyBus: everyBus ?? this.everyBus,
-        city: city ?? this.city,
-      );
+    int? marginMin,
+    bool? dynamicWalk,
+    int? fallbackWalkMin,
+  }) {
+    final nextKind = kind ?? this.kind;
+    return Rule(
+      id: id ?? this.id,
+      line: line ?? this.line,
+      variant: variant ?? this.variant,
+      stopIndex: stopIndex ?? this.stopIndex,
+      stopId: stopId ?? this.stopId,
+      stopName: stopName ?? this.stopName,
+      mode: mode ?? this.mode,
+      n: n ?? this.n,
+      days: days ?? this.days,
+      startMin: startMin ?? this.startMin,
+      endMin: endMin ?? this.endMin,
+      untilS: untilS ?? this.untilS,
+      live: live ?? this.live,
+      enabled: enabled ?? this.enabled,
+      pausedUntilS: pausedUntilS ?? this.pausedUntilS,
+      kind: nextKind,
+      vehicle: vehicle ?? this.vehicle,
+      lateMin: lateMin ?? this.lateMin,
+      everyBus: everyBus ?? this.everyBus,
+      city: city ?? this.city,
+      marginMin: marginMin ?? this.marginMin,
+      dynamicWalk: dynamicWalk ?? (kind != null && kind != this.kind ? nextKind == RuleKind.leave : this.dynamicWalk),
+      fallbackWalkMin: fallbackWalkMin ?? this.fallbackWalkMin,
+    );
+  }
 
   /// The key of this rule's line in the maps of statics and live data: two cities may share a line id.
   String get lineKey => ruleLineKey(city, line);
@@ -154,30 +178,39 @@ class Rule {
         'lateMin': ?lateMin,
         if (everyBus) 'everyBus': true,
         if (city != 'athens') 'city': city,
+        if (marginMin != 3) 'marginMin': marginMin,
+        if (dynamicWalk != (kind == RuleKind.leave)) 'dynamicWalk': dynamicWalk,
+        'fallbackWalkMin': ?fallbackWalkMin,
       };
 
-  factory Rule.fromJson(Map<String, dynamic> j) => Rule(
-        id: j['id'] as String,
-        line: j['line'] as String,
-        variant: j['variant'] as String,
-        stopIndex: (j['stopIndex'] as num).toInt(),
-        stopId: j['stopId'] as String,
-        stopName: (j['stopName'] as String?) ?? '',
-        mode: AlertMode.values.firstWhere((m) => m.name == j['mode'], orElse: () => AlertMode.minutes),
-        n: (j['n'] as num).toInt(),
-        days: (j['days'] as num?)?.toInt() ?? 0,
-        startMin: (j['startMin'] as num?)?.toInt() ?? 0,
-        endMin: (j['endMin'] as num?)?.toInt() ?? 0,
-        untilS: (j['untilS'] as num?)?.toInt(),
-        live: j['live'] as bool? ?? true,
-        enabled: j['enabled'] as bool? ?? true,
-        pausedUntilS: (j['pausedUntilS'] as num?)?.toInt(),
-        kind: RuleKind.values.firstWhere((k) => k.name == j['kind'], orElse: () => RuleKind.arrive),
-        vehicle: j['vehicle'] as String?,
-        lateMin: (j['lateMin'] as num?)?.toInt(),
-        everyBus: j['everyBus'] as bool? ?? false,
-        city: j['city'] as String? ?? 'athens',
-      );
+  factory Rule.fromJson(Map<String, dynamic> j) {
+    final kind = RuleKind.values.firstWhere((k) => k.name == j['kind'], orElse: () => RuleKind.arrive);
+    return Rule(
+      id: j['id'] as String,
+      line: j['line'] as String,
+      variant: j['variant'] as String,
+      stopIndex: (j['stopIndex'] as num).toInt(),
+      stopId: j['stopId'] as String,
+      stopName: (j['stopName'] as String?) ?? '',
+      mode: AlertMode.values.firstWhere((m) => m.name == j['mode'], orElse: () => AlertMode.minutes),
+      n: (j['n'] as num).toInt(),
+      days: (j['days'] as num?)?.toInt() ?? 0,
+      startMin: (j['startMin'] as num?)?.toInt() ?? 0,
+      endMin: (j['endMin'] as num?)?.toInt() ?? 0,
+      untilS: (j['untilS'] as num?)?.toInt(),
+      live: j['live'] as bool? ?? true,
+      enabled: j['enabled'] as bool? ?? true,
+      pausedUntilS: (j['pausedUntilS'] as num?)?.toInt(),
+      kind: kind,
+      vehicle: j['vehicle'] as String?,
+      lateMin: (j['lateMin'] as num?)?.toInt(),
+      everyBus: j['everyBus'] as bool? ?? false,
+      city: j['city'] as String? ?? 'athens',
+      marginMin: (j['marginMin'] as num?)?.toInt() ?? 3,
+      dynamicWalk: j['dynamicWalk'] as bool? ?? (kind == RuleKind.leave),
+      fallbackWalkMin: (j['fallbackWalkMin'] as num?)?.toInt(),
+    );
+  }
 
   @override
   bool operator ==(Object other) =>
@@ -201,11 +234,14 @@ class Rule {
       other.vehicle == vehicle &&
       other.lateMin == lateMin &&
       other.everyBus == everyBus &&
-      other.city == city;
+      other.city == city &&
+      other.marginMin == marginMin &&
+      other.dynamicWalk == dynamicWalk &&
+      other.fallbackWalkMin == fallbackWalkMin;
 
   @override
   int get hashCode => Object.hashAll([
-        id, line, variant, stopIndex, stopId, stopName, mode, n, days, startMin, endMin, untilS, live, enabled, pausedUntilS, kind, vehicle, lateMin, everyBus, city,
+        id, line, variant, stopIndex, stopId, stopName, mode, n, days, startMin, endMin, untilS, live, enabled, pausedUntilS, kind, vehicle, lateMin, everyBus, city, marginMin, dynamicWalk, fallbackWalkMin,
       ]);
 }
 
@@ -427,12 +463,168 @@ bool _pastStop(LineStatic st, List<String> stops, int i, Vehicle v) {
 /// "Το 622 είναι 2 στάσεις πριν από ΑΓΟΡΑ (καθυστέρηση 3′), σε ~5′."
 String hitText(RuleHit h, String stop) {
   final d = h.delayS;
-  final late = d != null && d >= 60 ? ' (${l10n.ruleHitDelay((d / 60).round())})' : '';
+  final late = d != null && d >= lateDelayThresholdS ? ' (${l10n.ruleHitDelay((d / 60).round())})' : '';
   final e = _etaShown(h);
   final left = h.stopsLeft;
   if (left == 1) return l10n.ruleHitNextStop(h.line, stop, late);
   if (left == null) return l10n.ruleHitArrives(h.line, stop, late, e == null ? '' : ' ${l10n.ruleHitIn((e / 60).round())}');
   return l10n.ruleHitStopsAway(h.line, l10n.stopsCount(left), stop, late, e == null ? '' : ', ${l10n.ruleHitIn((e / 60).round())}');
+}
+
+/// Confidence tier of a [DynamicLeaveEstimate].
+enum LeaveConfidence {
+  /// Fresh live vehicle GPS (`<= 90s`).
+  live,
+
+  /// Stale or projected GPS (`90–300s`), widened into an honest range.
+  estimated,
+
+  /// Timetable departure (+ optional observed delay) when no usable GPS fix exists yet.
+  scheduled,
+}
+
+/// Distance threshold (m) at which the rider is considered already at the stop.
+const leaveAtStopM = 50.0;
+
+/// Maximum GPS fix age (s) usable as a projected leave estimate before falling back to timetable.
+const maxProjectedGpsAgeS = 300;
+
+/// Delay shift (s) after `leaveNow` that triggers a single quiet follow-up update.
+const leaveDelayUpdateThresholdS = 180;
+
+/// Result of [evaluateDynamicLeave] for a [RuleKind.leave] rule.
+class DynamicLeaveEstimate {
+  const DynamicLeaveEstimate({
+    required this.lowS,
+    required this.midS,
+    required this.highS,
+    required this.confidence,
+    required this.walkMin,
+    required this.marginMin,
+    this.distanceM,
+    this.atStop = false,
+  });
+
+  /// Earliest / expected / latest seconds from now until the rider should leave (<= 0 means leave now).
+  final int lowS, midS, highS;
+  final LeaveConfidence confidence;
+  final int walkMin, marginMin;
+  final double? distanceM;
+
+  /// True when the rider is within [leaveAtStopM] (50 m) of the stop.
+  final bool atStop;
+
+  bool get leaveNow => midS <= 0;
+  int get lowMin => (lowS / 60).floor();
+  int get midMin => (midS / 60).floor();
+  int get highMin => (highS / 60).ceil();
+}
+
+/// Pure dynamic leave-time computation from:
+/// 1. Live fresh GPS (`age <= 90s`) → exact estimate ([LeaveConfidence.live]).
+/// 2. Stale/projected GPS (`90s < age <= 300s`) → widened honest range ([LeaveConfidence.estimated]).
+/// 3. Timetable + observed delay when no usable GPS fix exists yet → wider range ([LeaveConfidence.scheduled]).
+///
+/// Walk duration is recomputed as `walkMinutes(distM(me, stopPt))` when [rule.dynamicWalk] is true and
+/// [me] and [stopPt] are available; otherwise falls back to [rule.fallbackWalkMin] (or `max(0, rule.n - rule.marginMin)`).
+DynamicLeaveEstimate? evaluateDynamicLeave({
+  required Rule rule,
+  required int nowS,
+  Pt? me,
+  Pt? stopPt,
+  int? vehicleEtaS,
+  int? vehiclePositionAt,
+  int? timetableEtaS,
+  int? observedDelayS,
+}) {
+  final distanceM = me != null && stopPt != null ? distM(me, stopPt) : null;
+  final atStop = distanceM != null && distanceM <= leaveAtStopM;
+  final walkMin = atStop
+      ? 0
+      : (rule.dynamicWalk && distanceM != null)
+          ? walkMinutes(distanceM)
+          : (rule.fallbackWalkMin ?? max(0, rule.n - rule.marginMin));
+  final marginMin = rule.marginMin;
+  final leadS = (walkMin + marginMin) * 60;
+
+  if (vehicleEtaS != null && vehiclePositionAt != null) {
+    final ageS = max(0, nowS - vehiclePositionAt);
+    if (ageS <= freshGpsAgeS) {
+      final mid = vehicleEtaS - leadS;
+      return DynamicLeaveEstimate(
+        lowS: mid,
+        midS: mid,
+        highS: mid,
+        confidence: LeaveConfidence.live,
+        walkMin: walkMin,
+        marginMin: marginMin,
+        distanceM: distanceM,
+        atStop: atStop,
+      );
+    }
+    if (ageS <= maxProjectedGpsAgeS) {
+      // Widen linearly from ±60s right past 90s up to ±180s at 300s.
+      final spreadS = (60 + ((ageS - freshGpsAgeS) / (maxProjectedGpsAgeS - freshGpsAgeS) * 120).round()).clamp(60, 180);
+      final mid = vehicleEtaS - leadS;
+      return DynamicLeaveEstimate(
+        lowS: mid - spreadS,
+        midS: mid,
+        highS: mid + spreadS,
+        confidence: LeaveConfidence.estimated,
+        walkMin: walkMin,
+        marginMin: marginMin,
+        distanceM: distanceM,
+        atStop: atStop,
+      );
+    }
+  }
+
+  if (timetableEtaS != null) {
+    final mid = timetableEtaS + (observedDelayS ?? 0) - leadS;
+    const schedSpreadS = 120; // ±2 min honest timetable uncertainty
+    return DynamicLeaveEstimate(
+      lowS: mid - schedSpreadS,
+      midS: mid,
+      highS: mid + schedSpreadS,
+      confidence: LeaveConfidence.scheduled,
+      walkMin: walkMin,
+      marginMin: marginMin,
+      distanceM: distanceM,
+      atStop: atStop,
+    );
+  }
+
+  return null;
+}
+
+/// Formats the lock-screen leave text: exact (`Φύγε σε 4′`) for fresh live GPS, or honest range
+/// (`Φύγε σε 3–6′`) when estimated/scheduled.
+String leaveCountdownText(DynamicLeaveEstimate est, [AppLocalizations? tx]) {
+  final l = tx ?? l10n;
+  String cap(String s) => s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1)}';
+  if (est.leaveNow) return cap(l.routeLeaveNow);
+  if (est.confidence == LeaveConfidence.live) {
+    return cap(l.routeLeaveIn(max(1, (est.midS / 60).round())));
+  }
+  final lo = max(0, est.lowMin);
+  final hi = max(lo, est.highMin);
+  return lo >= hi ? cap(l.routeLeaveIn(max(1, lo))) : l.ruleLeaveInRange(lo, hi);
+}
+
+/// Returns how many seconds later the bus is now predicted to arrive compared to when `leaveNow` fired,
+/// if it slipped by at least [leaveDelayUpdateThresholdS] (3′); otherwise null.
+int? leaveDelaySlipS({
+  required int initialEtaS,
+  required int initialAtS,
+  required int currentEtaS,
+  required int nowS,
+  required bool alreadyNotified,
+}) {
+  if (alreadyNotified) return null;
+  final elapsedS = nowS > initialAtS ? nowS - initialAtS : 0;
+  final expectedRemainingS = initialEtaS - elapsedS;
+  final slipS = currentEtaS - expectedRemainingS;
+  return slipS >= leaveDelayUpdateThresholdS ? slipS : null;
 }
 
 /// The notification's title and text for a hit of [r]: the arrival wording, or "leave now", or "get

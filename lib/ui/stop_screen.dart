@@ -66,6 +66,7 @@ class _StopPanelState extends State<StopPanel> with WidgetsBindingObserver, Acti
   ({String name, double lat, double lon, int m, String? stopId})? _across;
   Timer? _boardTimer;
   int _boardQuick = 0;
+  bool _loadError = false;
 
   StopRef get s => widget.stop;
 
@@ -150,6 +151,7 @@ class _StopPanelState extends State<StopPanel> with WidgetsBindingObserver, Acti
     final board = _board!;
     if (identical(_loadingBoard, board)) return;
     _loadingBoard = board;
+    if (_loadError && mounted) setState(() => _loadError = false);
     var hadIndex = board.index != null;
     try {
       await board.load(
@@ -163,6 +165,12 @@ class _StopPanelState extends State<StopPanel> with WidgetsBindingObserver, Acti
           });
         },
       );
+      if (mounted && identical(_board, board)) {
+        final failed = board.offline && board.displayArrivals.isEmpty && board.plannedAfter(board.displayArrivals).isEmpty;
+        if (failed != _loadError) setState(() => _loadError = failed);
+      }
+    } catch (_) {
+      if (mounted && identical(_board, board)) setState(() => _loadError = true);
     } finally {
       if (identical(_loadingBoard, board)) _loadingBoard = null;
     }
@@ -253,12 +261,15 @@ class _StopPanelState extends State<StopPanel> with WidgetsBindingObserver, Acti
         ).toList();
         final timetable = d.store.city.service == Service.timetable;
         final shownPlanned = _allPlanned ? planned : planned.take(plannedCap).toList();
+        final nowS = d.live.nowS;
+        bool isStale(Arrival a) =>
+            a.estimate || !d.api.net.value || (a.positionAt > 0 && nowS - a.positionAt > freshGpsAgeS);
         Widget row((Arrival, List<Arrival>) g) => DecoratedBox(
               decoration: BoxDecoration(border: Border(bottom: BorderSide(color: t.rule))),
               child: ArrivalRow(
                 first: g.$1,
                 then: g.$2,
-                estimate: g.$1.estimate,
+                estimate: isStale(g.$1),
                 minutesOnly: true, // one number per row; delay, stops away and the next buses are on the bus card
                 onTap: () => mapSel.value = BusSel(g.$1.line, g.$1.vehicleId, stop: stop),
                 trailing: d.store.city.alerts ? _bell(context, s, g.$1) : null, // stop alerts: every city with live buses
@@ -355,21 +366,46 @@ class _StopPanelState extends State<StopPanel> with WidgetsBindingObserver, Acti
             // After a backend restart a line has no poll yet: its buses may still come.
             if (groups.isEmpty && board.server?.warming == true && d.api.net.value && !d.live.isOffline)
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 24),
-                child: Row(children: [
-                  SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: t.muted)),
-                  const SizedBox(width: 10),
-                  Text(tx.stopArrivalsLoading, style: TextStyle(color: t.muted)),
-                ]),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(tx.stopArrivalsLoading, style: TextStyle(fontSize: 13, color: t.muted)),
+                    const SizedBox(height: 8),
+                    SkeletonBoard(rows: 3, label: tx.stopArrivalsLoading),
+                  ],
+                ),
+              )
+            // Initial load: smooth skeleton matching arrival board rows.
+            else if (groups.isEmpty && planned.isEmpty && !timetable && !board.loaded && !_loadError)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: SkeletonBoard(rows: 3, label: tx.stopArrivalsLoading),
+              )
+            // Load failure or offline with no cached rows: explicit Retry action.
+            else if (groups.isEmpty && planned.isEmpty && !timetable && (_loadError || (board.offline && !d.api.net.value)))
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(d.api.net.value ? tx.stopLoadError : tx.stopArrivalsUnknown, style: TextStyle(color: t.muted)),
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      key: const ValueKey('stop-retry'),
+                      onPressed: _load,
+                      icon: const Icon(Icons.refresh, size: 18),
+                      label: Text(tx.commonRetry),
+                    ),
+                  ],
+                ),
               )
             // A city whose buses send no position (app#61): no «no GPS bus» lines, the service note says it.
             else if (groups.isEmpty && planned.isEmpty && !timetable)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 24),
                 child: Text(
-                  !board.loaded
-                      ? tx.stopArrivalsLoading
-                      : board.hasLiveCoverage ? tx.stopNoBus : tx.stopArrivalsUnknown,
+                  board.hasLiveCoverage ? tx.stopNoBus : tx.stopArrivalsUnknown,
                   style: TextStyle(color: t.muted),
                 ),
               ),
@@ -422,9 +458,16 @@ class _StopPanelState extends State<StopPanel> with WidgetsBindingObserver, Acti
                       ),
                       const SizedBox(width: 8),
                       Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                        Text('~${mins(p.etas.first)} · ${clockIn(p.etas.first)}', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: t.muted)),
+                        Row(mainAxisSize: MainAxisSize.min, children: [
+                          EtaChip('~${mins(p.etas.first)}', tier: EtaTier.estimate),
+                          const SizedBox(width: 6),
+                          EtaChip(clockIn(p.etas.first), tier: EtaTier.scheduled),
+                        ]),
                         if (p.etas.length > 1)
-                          Text(tx.widgetsThen(p.etas.skip(1).take(2).map((e) => '~${mins(e)}').join(', ')), style: TextStyle(fontSize: 12, color: t.muted)),
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text(tx.widgetsThen(p.etas.skip(1).take(2).map((e) => '~${mins(e)}').join(', ')), style: TextStyle(fontSize: 12, color: t.muted)),
+                          ),
                       ]),
                       if (timetable)
                         IconButton(

@@ -15,6 +15,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
 
 import '../core/address_rules.dart';
+import '../core/alerts.dart';
 import '../core/evening_plan.dart';
 import '../core/athens_time.dart';
 import '../core/city.dart';
@@ -706,6 +707,12 @@ class Api {
     } on http.ClientException {
       return (plan: null, status: 0);
     }
+  }
+
+  /// Service disruptions and notices from `/v2/alerts` (CONTRACT rev 13).
+  Future<AlertsData> alerts() async {
+    final j = await _get('${city.api}/v2/alerts', timeout: const Duration(seconds: 10));
+    return parseAlerts(j);
   }
 
   /// The current boarding predictions, without the static stop cache.

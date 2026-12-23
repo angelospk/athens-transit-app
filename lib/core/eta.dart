@@ -4,6 +4,9 @@ import 'motion.dart';
 import 'nearby.dart' show fold;
 
 const maxFixAgeS = 120; // an older position says nothing about where the bus is now
+const freshGpsAgeS = 90; // GPS fixes up to this age count as fresh live data
+const lateDelayThresholdS = 120; // >= 2 min late across arrival views
+const earlyDelayThresholdS = -60; // <= -1 min early across arrival views
 const _fallbackSpeed = 3.5; // m/s, as driveSeconds (athens-transit-map/src/lib/eta.ts)
 const _minSpeed = 1.0; // m/s: slower than this is a standstill, not a speed
 const _maxSpeed = 15.0; // m/s

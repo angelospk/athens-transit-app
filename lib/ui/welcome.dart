@@ -1,6 +1,6 @@
-// The first run: four short cards on what the app does, then dedicated steps for location and
-// notifications that trigger the OS prompt directly on Next. Only a new install sees it by itself;
-// the menu's «Πώς δουλεύει» opens it again.
+// The first run: 3 crisp vector-first slides (live map & stops, routes & alerts,
+// combined optional permissions for location and notifications). Only a new install
+// sees it by itself; the menu's «Πώς δουλεύει» opens it again.
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -22,15 +22,6 @@ bool needsWelcome(SharedPreferences p) => p.getBool(welcomeKey) != true && p.get
 
 Future<void> markWelcomed(SharedPreferences p) => p.setBool(welcomeKey, true);
 
-// A screenshot of the feature on each card (assets/welcome, from docs/store/screenshots/src), and the
-// part of it to show: the map, or the sheet at the bottom.
-List<(String, Alignment, String, String)> _cards(AppLocalizations l) => [
-      ('home', Alignment.center, l.welcomeHomeTitle, l.welcomeHomeBody),
-      ('stop', Alignment.bottomCenter, l.welcomeStopTitle, l.welcomeStopBody),
-      ('alert', Alignment.bottomCenter, l.welcomeAlertTitle, l.welcomeAlertBody),
-      ('plan', Alignment.topCenter, l.welcomePlanTitle, l.welcomePlanBody),
-    ];
-
 class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({
     super.key,
@@ -50,11 +41,10 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   final _pages = PageController();
   int _at = 0;
   bool? _loc, _notes; // null: not asked yet
-  bool _asking = false;
+  bool _askingLoc = false, _askingNotes = false;
 
-  static const _locPage = 4;
-  static const _notesPage = 5;
-  static const _last = _notesPage;
+  static const _permPage = 2;
+  static const _last = _permPage;
 
   @override
   void dispose() {
@@ -62,84 +52,71 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     super.dispose();
   }
 
-  void _go(int i) => _pages.animateToPage(i, duration: const Duration(milliseconds: 280), curve: Curves.easeOutCubic);
+  void _go(int i) => _pages.animateToPage(
+        i,
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+      );
 
-  Future<void> _onPrimary() async {
-    if (_asking) return;
-    if (_at < _locPage) {
+  Future<void> _requestLocation() async {
+    if (_askingLoc) return;
+    setState(() => _askingLoc = true);
+    var ok = false;
+    try {
+      ok = await widget.askLocation();
+    } finally {
+      if (mounted) {
+        setState(() {
+          _loc = ok;
+          _askingLoc = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _requestNotifications() async {
+    if (_askingNotes) return;
+    setState(() => _askingNotes = true);
+    var ok = false;
+    try {
+      ok = await widget.askNotifications();
+    } finally {
+      if (mounted) {
+        setState(() {
+          _notes = ok;
+          _askingNotes = false;
+        });
+      }
+    }
+  }
+
+  void _onPrimary() {
+    if (_at < _permPage) {
       _go(_at + 1);
       return;
     }
-    if (_at == _locPage) {
-      if (_loc != true) {
-        setState(() => _asking = true);
-        bool ok = false;
-        try {
-          ok = await widget.askLocation();
-        } finally {
-          if (mounted) {
-            setState(() {
-              _loc = ok;
-              _asking = false;
-            });
-          }
-        }
-      }
-      if (mounted) _go(_notesPage);
-      return;
-    }
-    if (_notes != true) {
-      setState(() => _asking = true);
-      bool ok = false;
-      try {
-        ok = await widget.askNotifications();
-      } finally {
-        if (mounted) {
-          setState(() {
-            _notes = ok;
-            _asking = false;
-          });
-        }
-      }
-    }
-    if (mounted) widget.onDone();
-  }
-
-  void _onNotNow() {
-    if (_asking) return;
-    if (_at == _locPage) {
-      _go(_notesPage);
-    } else {
-      widget.onDone();
-    }
+    widget.onDone();
   }
 
   @override
   Widget build(BuildContext context) {
     final t = context.tones;
     final l = context.l10n;
-    final onLoc = _at == _locPage;
-    final onNotes = _at == _notesPage;
-    final primaryLabel = onNotes
-        ? (_notes == true ? l.welcomeStart : l.welcomeAllow)
-        : onLoc
-            ? (_loc == true ? l.commonNext : l.welcomeAllow)
-            : l.commonNext;
-    final primaryKey = onLoc
-        ? const ValueKey('ask-location')
-        : onNotes
-            ? const ValueKey('ask-notifications')
-            : null;
+    final onPerm = _at == _permPage;
     return Scaffold(
       backgroundColor: t.ground,
       body: SafeArea(
         child: Column(children: [
-          SizedBox(
-            height: 48,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
             child: Row(children: [
               _language(context, l),
               const Spacer(),
-              if (_at < _locPage) TextButton(onPressed: () => _go(_locPage), child: Text(l.welcomeSkip)),
+              if (!onPerm)
+                TextButton(
+                  onPressed: () => _go(_permPage),
+                  child: Text(l.welcomeSkip),
+                ),
             ]),
           ),
           Expanded(
@@ -147,22 +124,23 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               controller: _pages,
               onPageChanged: (i) => setState(() => _at = i),
               children: [
-                for (final (shot, part, title, body) in _cards(l)) _Card(shot: shot, part: part, title: title, body: body),
-                _PermissionStep(
-                  icon: Icons.my_location,
-                  title: l.welcomeLocationTitle,
-                  body: l.welcomeLocationBody,
-                  allowed: _loc,
-                  noteTitle: l.welcomePrivacyTitle,
-                  noteBody: l.welcomePrivacyBody,
-                  noteIcon: Icons.lock_outline,
+                _FeatureSlide(
+                  illustration: const _LiveMapIllustration(),
+                  title: l.welcomeHomeTitle,
+                  body: l.welcomeHomeBody,
                 ),
-                _PermissionStep(
-                  icon: Icons.notifications_outlined,
-                  title: l.welcomeNotificationsTitle,
-                  body: l.welcomeNotificationsBody,
-                  allowed: _notes,
-                  footnote: l.menuUnofficialNote,
+                _FeatureSlide(
+                  illustration: const _RoutesAlertsIllustration(),
+                  title: l.welcomePlanTitle,
+                  body: l.welcomePlanBody,
+                ),
+                _PermissionsSlide(
+                  locAllowed: _loc,
+                  notesAllowed: _notes,
+                  askingLoc: _askingLoc,
+                  askingNotes: _askingNotes,
+                  onAskLocation: _requestLocation,
+                  onAskNotifications: _requestNotifications,
                 ),
               ],
             ),
@@ -174,23 +152,26 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                 AnimatedContainer(
                   duration: const Duration(milliseconds: 200),
                   margin: const EdgeInsets.only(right: 6),
-                  width: i == _at ? 18 : 6,
+                  width: i == _at ? 20 : 6,
                   height: 6,
-                  decoration: BoxDecoration(color: i == _at ? t.accent : t.rule, borderRadius: BorderRadius.circular(3)),
+                  decoration: BoxDecoration(
+                    color: i == _at ? t.accent : t.rule,
+                    borderRadius: BorderRadius.circular(3),
+                  ),
                 ),
               const Spacer(),
-              if (onLoc || onNotes) ...[
+              if (onPerm) ...[
                 TextButton(
-                  key: ValueKey(onLoc ? 'skip-location' : 'skip-notifications'),
-                  onPressed: _asking ? null : _onNotNow,
+                  key: const ValueKey('skip-permissions'),
+                  onPressed: (_askingLoc || _askingNotes) ? null : widget.onDone,
                   child: Text(l.welcomeNotNow),
                 ),
                 const SizedBox(width: 8),
               ],
               FilledButton(
-                key: primaryKey,
-                onPressed: _asking ? null : _onPrimary,
-                child: Text(primaryLabel),
+                key: ValueKey(onPerm ? 'welcome-start' : 'welcome-next'),
+                onPressed: (_askingLoc || _askingNotes) ? null : _onPrimary,
+                child: Text(onPerm ? l.welcomeStart : l.commonNext),
               ),
             ]),
           ),
@@ -199,27 +180,39 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     );
   }
 
-  // The globe: Ελληνικά or English, each in its own language, the one shown checked. The whole app follows.
   Widget _language(BuildContext context, AppLocalizations l) {
     final now = Localizations.localeOf(context).languageCode;
     final store = Deps.maybeOf(context)?.store;
     return PopupMenuButton<String>(
       key: const ValueKey('welcomeLanguageBtn'),
       tooltip: 'Γλώσσα / Language',
-      icon: const Icon(Icons.language),
       onSelected: (code) => store?.setLocaleCode(code),
       itemBuilder: (_) => [
         CheckedPopupMenuItem(value: 'el', checked: now == 'el', child: Text(l.languageGreek)),
         CheckedPopupMenuItem(value: 'en', checked: now == 'en', child: Text(l.languageEnglish)),
       ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.language, size: 20),
+          const SizedBox(width: 6),
+          Text(l.welcomeLanguageLabel, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+          const Icon(Icons.arrow_drop_down, size: 18),
+        ]),
+      ),
     );
   }
 }
 
-class _Card extends StatelessWidget {
-  const _Card({required this.shot, required this.part, required this.title, required this.body});
-  final String shot, title, body;
-  final Alignment part;
+class _FeatureSlide extends StatelessWidget {
+  const _FeatureSlide({
+    required this.illustration,
+    required this.title,
+    required this.body,
+  });
+
+  final Widget illustration;
+  final String title, body;
 
   @override
   Widget build(BuildContext context) {
@@ -227,103 +220,324 @@ class _Card extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        // A phone-shaped frame: as large as the screen allows above the text.
         Expanded(
           child: Center(
-            child: AspectRatio(
-              aspectRatio: .62,
-              child: Container(
-                decoration: BoxDecoration(borderRadius: BorderRadius.circular(24), border: Border.all(color: t.rule, width: 1.5)),
-                clipBehavior: Clip.antiAlias,
-                child: Image.asset('assets/welcome/$shot.webp', fit: BoxFit.cover, alignment: part),
-              ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 320, maxHeight: 280),
+              child: illustration,
             ),
           ),
         ),
         const SizedBox(height: 24),
-        Text(title, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, height: 1.2)),
+        Text(title, style: Ds.titleLg.copyWith(fontSize: 26, height: 1.18)),
         const SizedBox(height: 10),
         Text(body, style: TextStyle(fontSize: 16, height: 1.45, color: t.muted)),
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
       ]),
     );
   }
 }
 
-class _PermissionStep extends StatelessWidget {
-  const _PermissionStep({
-    required this.icon,
-    required this.title,
-    required this.body,
-    required this.allowed,
-    this.noteTitle,
-    this.noteBody,
-    this.noteIcon,
-    this.footnote,
+class _LiveMapIllustration extends StatelessWidget {
+  const _LiveMapIllustration();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tones;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: t.mapGround,
+        borderRadius: BorderRadius.circular(Ds.rXl),
+        border: Border.all(color: t.rule),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          // Stylized vector transit corridor with stop markers and live plate.
+          Row(
+            children: [
+              _node(t, filled: false, icon: Icons.directions_bus_outlined),
+              Expanded(child: Container(height: 4, color: t.accent)),
+              _node(t, filled: true, icon: Icons.my_location),
+              Expanded(child: Container(height: 4, color: t.outline)),
+              _node(t, filled: false, icon: Icons.place_outlined),
+            ],
+          ),
+          const SizedBox(height: 28),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: Ds.card(t),
+            child: Row(
+              children: [
+                Container(
+                  constraints: const BoxConstraints(minWidth: 44, minHeight: 30),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  decoration: BoxDecoration(color: t.accent, borderRadius: BorderRadius.circular(Ds.rSm)),
+                  child: Center(
+                    widthFactor: 1,
+                    heightFactor: 1,
+                    child: Text('040', style: Ds.badge.copyWith(color: t.onAccent)),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(height: 10, width: 112, decoration: BoxDecoration(color: t.ink.withValues(alpha: 0.78), borderRadius: BorderRadius.circular(Ds.rXs))),
+                      const SizedBox(height: 6),
+                      Container(height: 8, width: 72, decoration: BoxDecoration(color: t.rule, borderRadius: BorderRadius.circular(Ds.rXs))),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: t.plate,
+                    borderRadius: BorderRadius.circular(Ds.rXs),
+                    border: Border.all(color: t.plateEdge),
+                  ),
+                  child: Text(
+                    '3′',
+                    style: TextStyle(
+                      color: t.amber,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      height: 1.05,
+                      fontFeatures: Ds.tabular,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _node(Tones t, {required bool filled, required IconData icon}) => Container(
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(
+          color: filled ? t.accent : t.card,
+          shape: BoxShape.circle,
+          border: Border.all(color: filled ? t.accent : t.outline, width: 2),
+        ),
+        child: Icon(icon, size: 22, color: filled ? t.onAccent : t.ink),
+      );
+}
+
+class _RoutesAlertsIllustration extends StatelessWidget {
+  const _RoutesAlertsIllustration();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tones;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: t.surface,
+        borderRadius: BorderRadius.circular(Ds.rXl),
+        border: Border.all(color: t.rule),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: Ds.card(t),
+            child: Row(children: [
+              Icon(Icons.directions_walk, size: 22, color: t.muted),
+              const SizedBox(width: 8),
+              Icon(Icons.arrow_forward, size: 16, color: t.muted),
+              const SizedBox(width: 8),
+              Icon(Icons.directions_bus, size: 22, color: t.accent),
+              const SizedBox(width: 8),
+              Icon(Icons.arrow_forward, size: 16, color: t.muted),
+              const SizedBox(width: 8),
+              Icon(Icons.subway_outlined, size: 22, color: t.ink),
+              const Spacer(),
+              Text('18′', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: t.accent, fontFeatures: Ds.tabular)),
+            ]),
+          ),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: Ds.card(t),
+            child: Row(children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(color: t.accentSoft, borderRadius: BorderRadius.circular(Ds.rMd)),
+                child: Icon(Icons.notifications_active_outlined, size: 20, color: t.accent),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(height: 10, width: 120, decoration: BoxDecoration(color: t.ink.withValues(alpha: 0.78), borderRadius: BorderRadius.circular(Ds.rXs))),
+                    const SizedBox(height: 6),
+                    Container(height: 8, width: 88, decoration: BoxDecoration(color: t.rule, borderRadius: BorderRadius.circular(Ds.rXs))),
+                  ],
+                ),
+              ),
+              Icon(Icons.schedule, size: 18, color: t.onTime),
+            ]),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PermissionsSlide extends StatelessWidget {
+  const _PermissionsSlide({
+    required this.locAllowed,
+    required this.notesAllowed,
+    required this.askingLoc,
+    required this.askingNotes,
+    required this.onAskLocation,
+    required this.onAskNotifications,
   });
 
-  final IconData icon;
-  final String title, body;
-  final bool? allowed;
-  final String? noteTitle, noteBody, footnote;
-  final IconData? noteIcon;
+  final bool? locAllowed, notesAllowed;
+  final bool askingLoc, askingNotes;
+  final VoidCallback onAskLocation, onAskNotifications;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tones;
     final l = context.l10n;
     return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
+      padding: const EdgeInsets.symmetric(horizontal: 20),
       children: [
-        const SizedBox(height: 40),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Container(
-            width: 60,
-            height: 60,
-            decoration: BoxDecoration(
-              color: t.accentSoft,
-              borderRadius: BorderRadius.circular(Ds.rLg),
-            ),
-            child: Icon(icon, size: 30, color: t.accent),
-          ),
+        const SizedBox(height: 6),
+        Text(l.welcomePermissionsHeader, style: Ds.titleLg.copyWith(fontSize: 24, height: 1.15)),
+        const SizedBox(height: 4),
+        Text(l.welcomePermissionsSubtitle, style: TextStyle(fontSize: 14, height: 1.35, color: t.muted)),
+        const SizedBox(height: 12),
+        _PermissionRow(
+          buttonKey: const ValueKey('ask-location'),
+          icon: Icons.my_location,
+          title: l.welcomeLocationTitle,
+          body: l.welcomeLocationBody,
+          allowed: locAllowed,
+          busy: askingLoc,
+          onPressed: onAskLocation,
         ),
-        const SizedBox(height: 24),
-        Text(title, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700, height: 1.2)),
         const SizedBox(height: 10),
-        Text(body, style: TextStyle(fontSize: 16, height: 1.45, color: t.muted)),
-        if (allowed == true) ...[
-          const SizedBox(height: 16),
-          Row(children: [
-            Icon(Icons.check_circle, size: 18, color: t.onTime),
-            const SizedBox(width: 6),
-            Text(l.welcomeGranted, style: TextStyle(fontWeight: FontWeight.w600, color: t.onTime)),
+        _PermissionRow(
+          buttonKey: const ValueKey('ask-notifications'),
+          icon: Icons.notifications_outlined,
+          title: l.welcomeNotificationsTitle,
+          body: l.welcomeNotificationsBody,
+          allowed: notesAllowed,
+          busy: askingNotes,
+          onPressed: onAskNotifications,
+        ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: t.surface, borderRadius: BorderRadius.circular(Ds.rLg)),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(Icons.lock_outline, color: t.accent, size: 18),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(l.welcomePrivacyTitle, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 2),
+                Text(l.welcomePrivacyBody, style: TextStyle(fontSize: 12.5, height: 1.3, color: t.muted)),
+              ]),
+            ),
           ]),
-        ],
-        if (noteTitle != null && noteBody != null) ...[
-          const SizedBox(height: 28),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(color: t.surface, borderRadius: BorderRadius.circular(Ds.rLg)),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Icon(noteIcon ?? Icons.lock_outline, color: t.accent, size: 22),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(noteTitle!, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 4),
-                  Text(noteBody!, style: TextStyle(fontSize: 13.5, height: 1.35, color: t.muted)),
+        ),
+        const SizedBox(height: 10),
+        Text(l.menuUnofficialNote, style: TextStyle(fontSize: 11.5, height: 1.35, color: t.muted)),
+        const SizedBox(height: 10),
+      ],
+    );
+  }
+}
+
+class _PermissionRow extends StatelessWidget {
+  const _PermissionRow({
+    required this.buttonKey,
+    required this.icon,
+    required this.title,
+    required this.body,
+    required this.allowed,
+    required this.busy,
+    required this.onPressed,
+  });
+
+  final Key buttonKey;
+  final IconData icon;
+  final String title, body;
+  final bool? allowed;
+  final bool busy;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tones;
+    final l = context.l10n;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: Ds.card(t),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(color: t.accentSoft, borderRadius: BorderRadius.circular(Ds.rMd)),
+              child: Icon(icon, size: 18, color: t.accent),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: Ds.title.copyWith(fontSize: 15.5)),
+                const SizedBox(height: 2),
+                Text(body, style: TextStyle(fontSize: 12.5, height: 1.3, color: t.muted)),
+              ]),
+            ),
+          ]),
+          const SizedBox(height: 6),
+          Row(children: [
+            if (allowed == true)
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.check_circle, size: 17, color: t.onTime),
+                const SizedBox(width: 5),
+                Text(l.welcomeGranted, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.onTime)),
+              ])
+            else if (allowed == false)
+              Flexible(
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.info_outline, size: 17, color: t.late),
+                  const SizedBox(width: 5),
+                  Flexible(child: Text(l.welcomeDenied, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.late))),
                 ]),
               ),
-            ]),
-          ),
+            const Spacer(),
+            if (allowed != true)
+              OutlinedButton(
+                key: buttonKey,
+                onPressed: busy ? null : onPressed,
+                style: OutlinedButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                ),
+                child: Text(l.welcomeAllow),
+              ),
+          ]),
         ],
-        if (footnote != null) ...[
-          const SizedBox(height: 28),
-          Text(footnote!, style: TextStyle(fontSize: 12.5, height: 1.4, color: t.muted)),
-        ],
-        const SizedBox(height: 16),
-      ],
+      ),
     );
   }
 }

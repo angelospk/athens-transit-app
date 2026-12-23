@@ -1279,18 +1279,25 @@ class _NextBusState extends State<_NextBus> {
             ),
           ])
         else
-          Row(children: [
-            EtaChip(mins(next.eta), live: true),
-            const SizedBox(width: 6),
-            const _StatusChip(live: true),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                '${planned != null ? context.l10n.routePlannedBus(mins(next.eta), clockIn(next.eta)) : context.l10n.routeNextCatch(mins(next.eta), clockIn(next.eta))}${leave == null ? '' : leave <= 0 ? ' · ${context.l10n.routeLeaveNow}' : ' · ${context.l10n.routeLeaveIn(leave)}'}',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: leave != null && leave <= 0 ? t.late : null),
+          () {
+            final isFresh = !next.a.estimate &&
+                (next.a.positionAt <= 0 || now - next.a.positionAt <= freshGpsAgeS);
+            return Row(children: [
+              EtaChip(
+                isFresh ? mins(next.eta) : '~${mins(next.eta)}',
+                tier: isFresh ? EtaTier.live : EtaTier.estimate,
               ),
-            ),
-          ]),
+              const SizedBox(width: 6),
+              _StatusChip(live: isFresh),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '${planned != null ? context.l10n.routePlannedBus(mins(next.eta), clockIn(next.eta)) : context.l10n.routeNextCatch(mins(next.eta), clockIn(next.eta))}${leave == null ? '' : leave <= 0 ? ' · ${context.l10n.routeLeaveNow}' : ' · ${context.l10n.routeLeaveIn(leave)}'}',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: leave != null && leave <= 0 ? t.late : null),
+                ),
+              ),
+            ]);
+          }(),
         Wrap(spacing: 4, children: [
           if (widget.first && next != null)
             TextButton.icon(

@@ -3652,7 +3652,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsLastBusBody.
   ///
   /// In el, this message translates to:
-  /// **'Παρασκευή και Σάββατο στις 21:00 θα λαμβάνεις ειδοποίηση για το τελευταίο λεωφορείο της στάσης «Σπίτι».'**
+  /// **'Κάθε βράδυ στις 21:00 θα λαμβάνεις υπενθύμιση για το τελευταίο λεωφορείο της στάσης «Σπίτι».'**
   String get settingsLastBusBody;
 
   /// No description provided for @settingsMapHelp.
@@ -3700,7 +3700,7 @@ abstract class AppLocalizations {
   /// No description provided for @welcomeHomeBody.
   ///
   /// In el, this message translates to:
-  /// **'Κάθε λεωφορείο της πόλης στον χάρτη, ζωντανά. Άνοιξε ή κράτα μια γραμμή: το περίγραμμα στα οχήματά της τα συγκρίνει με το συνηθισμένο.'**
+  /// **'Κάθε λεωφορείο, μετρό και τραμ στον χάρτη, ζωντανά. Πάτα μια στάση για αφίξεις και κράτα τις αγαπημένες σου.'**
   String get welcomeHomeBody;
 
   /// No description provided for @welcomeStopTitle.
@@ -3730,13 +3730,13 @@ abstract class AppLocalizations {
   /// No description provided for @welcomePlanTitle.
   ///
   /// In el, this message translates to:
-  /// **'Από εδώ ως εκεί'**
+  /// **'Διαδρομές & ειδοποιήσεις'**
   String get welcomePlanTitle;
 
   /// No description provided for @welcomePlanBody.
   ///
   /// In el, this message translates to:
-  /// **'Η «Διαδρομή» στο μενού βρίσκει πώς πας κάπου, με τις αλλαγές και τους χρόνους από τα λεωφορεία που κινούνται τώρα.'**
+  /// **'Βρες διαδρομές με ζωντανούς χρόνους και πάτα το καμπανάκι σε μια στάση για να ξέρεις πότε να φύγεις.'**
   String get welcomePlanBody;
 
   /// No description provided for @welcomeSkip.
@@ -3778,7 +3778,7 @@ abstract class AppLocalizations {
   /// No description provided for @welcomePrivacyBody.
   ///
   /// In el, this message translates to:
-  /// **'Η θέση σου, το σπίτι και η δουλειά μένουν στο κινητό. Αν ενεργοποιήσεις τις ανακοινώσεις ΟΑΣΑ στο iPhone, στέλνουμε τους κωδικούς των αγαπημένων γραμμών σου στον διακομιστή ειδοποιήσεων.'**
+  /// **'Η θέση σου, το σπίτι και η δουλειά μένουν στο κινητό σου.'**
   String get welcomePrivacyBody;
 
   /// A permission card.
@@ -3802,7 +3802,7 @@ abstract class AppLocalizations {
   /// No description provided for @welcomeNotificationsBody.
   ///
   /// In el, this message translates to:
-  /// **'Για να σου λέμε πότε να φύγεις και πότε φτάνει το λεωφορείο σου.'**
+  /// **'Για να σου λέμε πότε να φύγεις και πότε φτάνει το λεωφορείο σου. Αν ενεργοποιήσεις τις ανακοινώσεις ΟΑΣΑ στο iPhone, στέλνουμε τους κωδικούς των αγαπημένων γραμμών σου στον διακομιστή ειδοποιήσεων.'**
   String get welcomeNotificationsBody;
 
   /// A permission was granted.
@@ -6438,6 +6438,192 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Άνοιξε το @oasa_bus_bot'**
   String get routeTelegramBotOpened;
+
+  /// Leave notification when ETA is uncertain or projected: a minute range.
+  ///
+  /// In el, this message translates to:
+  /// **'Φύγε σε {low}–{high}′'**
+  String ruleLeaveInRange(int low, int high);
+
+  /// Quiet follow-up notification when the bus delays by 3+ minutes after leave-now.
+  ///
+  /// In el, this message translates to:
+  /// **'{line}: καθυστέρηση +{min}′'**
+  String ruleLeaveDelayedTitle(String line, int min);
+
+  /// Body of the quiet follow-up notification when the bus delays after leave-now.
+  ///
+  /// In el, this message translates to:
+  /// **'Πλησιάζει στη στάση {stop} σε {eta}.'**
+  String ruleLeaveDelayedBody(String stop, String eta);
+
+  /// Vehicle panel: collapsed 1-tap disclosure header for vehicle ID, fresh GPS age, speed, and trip guess.
+  ///
+  /// In el, this message translates to:
+  /// **'Λεπτομέρειες οχήματος'**
+  String get vehicleDetails;
+
+  /// Accessibility label for an estimated arrival time.
+  ///
+  /// In el, this message translates to:
+  /// **'εκτίμηση: {time}'**
+  String etaEstimateSemantics(String time);
+
+  /// Accessibility label for a scheduled timetable arrival time.
+  ///
+  /// In el, this message translates to:
+  /// **'προγραμματισμένο: {time}'**
+  String etaScheduledSemantics(String time);
+
+  /// No description provided for @menuUpdatesToday.
+  ///
+  /// In el, this message translates to:
+  /// **'Ενημερώσεις σήμερα'**
+  String get menuUpdatesToday;
+
+  /// No description provided for @alertsYourLines.
+  ///
+  /// In el, this message translates to:
+  /// **'Για τις γραμμές και στάσεις σου'**
+  String get alertsYourLines;
+
+  /// No description provided for @alertsAll.
+  ///
+  /// In el, this message translates to:
+  /// **'Όλες οι ενημερώσεις'**
+  String get alertsAll;
+
+  /// No description provided for @alertsEmpty.
+  ///
+  /// In el, this message translates to:
+  /// **'Δεν υπάρχουν ενεργές ενημερώσεις σήμερα.'**
+  String get alertsEmpty;
+
+  /// No description provided for @alertsError.
+  ///
+  /// In el, this message translates to:
+  /// **'Δεν φορτώθηκαν οι ενημερώσεις.'**
+  String get alertsError;
+
+  /// No description provided for @alertsOpenNotice.
+  ///
+  /// In el, this message translates to:
+  /// **'Άνοιγμα ανακοίνωσης'**
+  String get alertsOpenNotice;
+
+  /// No description provided for @alertsImpactStrike.
+  ///
+  /// In el, this message translates to:
+  /// **'Απεργία'**
+  String get alertsImpactStrike;
+
+  /// No description provided for @alertsImpactStopSkipped.
+  ///
+  /// In el, this message translates to:
+  /// **'Δεν σταματά εδώ'**
+  String get alertsImpactStopSkipped;
+
+  /// No description provided for @alertsImpactDiversion.
+  ///
+  /// In el, this message translates to:
+  /// **'Εκτροπή'**
+  String get alertsImpactDiversion;
+
+  /// No description provided for @alertsImpactGeneral.
+  ///
+  /// In el, this message translates to:
+  /// **'Ανακοίνωση'**
+  String get alertsImpactGeneral;
+
+  /// No description provided for @alertsPeriod.
+  ///
+  /// In el, this message translates to:
+  /// **'{from} – {until}'**
+  String alertsPeriod(String from, String until);
+
+  /// No description provided for @cityCapLiveGps.
+  ///
+  /// In el, this message translates to:
+  /// **'Live GPS'**
+  String get cityCapLiveGps;
+
+  /// No description provided for @cityCapRoutes.
+  ///
+  /// In el, this message translates to:
+  /// **'Διαδρομές'**
+  String get cityCapRoutes;
+
+  /// No description provided for @cityCapTimetableOnly.
+  ///
+  /// In el, this message translates to:
+  /// **'Μόνο Πρόγραμμα'**
+  String get cityCapTimetableOnly;
+
+  /// No description provided for @favsRoutines.
+  ///
+  /// In el, this message translates to:
+  /// **'Ρουτίνες'**
+  String get favsRoutines;
+
+  /// No description provided for @favsSetPlace.
+  ///
+  /// In el, this message translates to:
+  /// **'Όρισε διεύθυνση'**
+  String get favsSetPlace;
+
+  /// No description provided for @favsLiveBadge.
+  ///
+  /// In el, this message translates to:
+  /// **'Live'**
+  String get favsLiveBadge;
+
+  /// No description provided for @favsTimetableBadge.
+  ///
+  /// In el, this message translates to:
+  /// **'Πρόγραμμα'**
+  String get favsTimetableBadge;
+
+  /// No description provided for @favsTimetableOnlyBadge.
+  ///
+  /// In el, this message translates to:
+  /// **'Μόνο πρόγραμμα'**
+  String get favsTimetableOnlyBadge;
+
+  /// No description provided for @favsPlanTo.
+  ///
+  /// In el, this message translates to:
+  /// **'Διαδρομή'**
+  String get favsPlanTo;
+
+  /// No description provided for @lineLoadError.
+  ///
+  /// In el, this message translates to:
+  /// **'Δεν φορτώθηκε η γραμμή.'**
+  String get lineLoadError;
+
+  /// No description provided for @stopLoadError.
+  ///
+  /// In el, this message translates to:
+  /// **'Δεν φορτώθηκαν οι αφίξεις.'**
+  String get stopLoadError;
+
+  /// No description provided for @welcomeLanguageLabel.
+  ///
+  /// In el, this message translates to:
+  /// **'Ελληνικά'**
+  String get welcomeLanguageLabel;
+
+  /// No description provided for @welcomePermissionsHeader.
+  ///
+  /// In el, this message translates to:
+  /// **'Άδειες'**
+  String get welcomePermissionsHeader;
+
+  /// No description provided for @welcomePermissionsSubtitle.
+  ///
+  /// In el, this message translates to:
+  /// **'Και οι δύο είναι προαιρετικές. Τις αλλάζεις όποτε θέλεις από τις ρυθμίσεις.'**
+  String get welcomePermissionsSubtitle;
 }
 
 class _AppLocalizationsDelegate

@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import '../core/quality.dart';
 import '../l10n/l10n.dart';
 import 'line_speed.dart' show showLineSpeed;
+import 'motion_fx.dart' show motionOff;
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -135,65 +136,88 @@ class _QualityPillState extends State<QualityPill> {
     final l = context.l10n;
     final date = d?.day['date'] as String?;
     final word = d == null ? '' : (d.yesterday ? l.qualityYesterday : l.qualityDayBefore);
+    final summaryFigure = q == null
+        ? null
+        : q.kind == QualityKind.wait
+            ? q.value
+            : '${(q.raw * 100).round()}%';
     return Padding(
       padding: const EdgeInsets.only(top: 4, bottom: 8),
       child: Material(
         color: t.surface,
         borderRadius: BorderRadius.circular(Ds.rMd),
         clipBehavior: Clip.antiAlias,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Semantics(
-            button: true,
-            expanded: _open,
-            child: InkWell(
-              key: const ValueKey('qualityDisclosure'),
-              onTap: () => _toggle(q != null ? date : null),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                child: Row(children: [
-                  Icon(Icons.insights, size: 18, color: t.muted),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      l.qualitySectionTitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: t.ink),
+        child: AnimatedSize(
+          duration: motionOff(context) ? Duration.zero : const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Semantics(
+              button: true,
+              expanded: _open,
+              child: InkWell(
+                key: const ValueKey('qualityDisclosure'),
+                onTap: () => _toggle(q != null ? date : null),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  child: Row(children: [
+                    Icon(Icons.insights, size: 18, color: t.muted),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        l.qualitySectionTitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: t.ink),
+                      ),
                     ),
-                  ),
-                  AnimatedRotation(
-                    turns: _open ? .25 : 0,
-                    duration: const Duration(milliseconds: 200),
-                    child: Icon(Icons.chevron_right, size: 20, color: t.muted),
-                  ),
-                ]),
-              ),
-            ),
-          ),
-          if (_open) ...[
-            Divider(height: 1, color: t.rule),
-            if (q != null && d != null) ...[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-                child: _summary(t, l, q, word),
-              ),
-              _detail(context, t, l, q, dir, word),
-            ],
-            if (stats)
-              Padding(
-                padding: EdgeInsets.fromLTRB(4, q != null ? 0 : 4, 4, 4),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    key: const ValueKey('qualityStatsButton'),
-                    onPressed: widget.onStats ?? () => showLineSpeed(context, line: widget.line),
-                    icon: const Icon(Icons.insights, size: 18),
-                    label: Text(widget.statsLabel ?? l.lineStats),
-                  ),
+                    if (summaryFigure != null && q != null) ...[
+                      Text(
+                        summaryFigure,
+                        key: const ValueKey('qualityInlineSummary'),
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: _levels[q.level] ?? t.muted,
+                          fontFeatures: Ds.tabular,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                    ],
+                    AnimatedRotation(
+                      turns: _open ? .25 : 0,
+                      duration: motionOff(context) ? Duration.zero : const Duration(milliseconds: 200),
+                      child: Icon(Icons.chevron_right, size: 20, color: t.muted),
+                    ),
+                  ]),
                 ),
               ),
-          ],
-        ]),
+            ),
+            if (_open) ...[
+              Divider(height: 1, color: t.rule),
+              if (q != null && d != null) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+                  child: _summary(t, l, q, word),
+                ),
+                _detail(context, t, l, q, dir, word),
+              ],
+              if (stats)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(4, q != null ? 0 : 4, 4, 4),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      key: const ValueKey('qualityStatsButton'),
+                      onPressed: widget.onStats ?? () => showLineSpeed(context, line: widget.line),
+                      icon: const Icon(Icons.insights, size: 18),
+                      label: Text(widget.statsLabel ?? l.lineStats),
+                    ),
+                  ),
+                ),
+            ],
+          ]),
+        ),
       ),
     );
   }

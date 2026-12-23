@@ -62,9 +62,9 @@ List<Map<String, Object?>> widgetRows(
       'at': [
         for (final a in [first, ...then].take(3)) now + a.etaS,
       ],
-      if (first.delayS case final d? when d.abs() >= 60) ...{
+      if (first.delayS case final d? when d >= lateDelayThresholdS || d <= earlyDelayThresholdS) ...{
         'delay': delayWords(d),
-        'late': d > 0,
+        'late': d >= lateDelayThresholdS,
       },
     },
 ];

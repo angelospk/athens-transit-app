@@ -2263,7 +2263,7 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get settingsLastBusBody =>
-      'Παρασκευή και Σάββατο στις 21:00 θα λαμβάνεις ειδοποίηση για το τελευταίο λεωφορείο της στάσης «Σπίτι».';
+      'Κάθε βράδυ στις 21:00 θα λαμβάνεις υπενθύμιση για το τελευταίο λεωφορείο της στάσης «Σπίτι».';
 
   @override
   String get settingsMapHelp => 'Πώς διαβάζεται ο χάρτης';
@@ -2291,7 +2291,7 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get welcomeHomeBody =>
-      'Κάθε λεωφορείο της πόλης στον χάρτη, ζωντανά. Άνοιξε ή κράτα μια γραμμή: το περίγραμμα στα οχήματά της τα συγκρίνει με το συνηθισμένο.';
+      'Κάθε λεωφορείο, μετρό και τραμ στον χάρτη, ζωντανά. Πάτα μια στάση για αφίξεις και κράτα τις αγαπημένες σου.';
 
   @override
   String get welcomeStopTitle => 'Στάσεις και αγαπημένα';
@@ -2308,11 +2308,11 @@ class AppLocalizationsEl extends AppLocalizations {
       'Πάτα το καμπανάκι δίπλα σε ένα λεωφορείο και θα σε ειδοποιήσουμε λίγο πριν φτάσει. Ή φτιάξε κανόνα για κάθε πρωί.';
 
   @override
-  String get welcomePlanTitle => 'Από εδώ ως εκεί';
+  String get welcomePlanTitle => 'Διαδρομές & ειδοποιήσεις';
 
   @override
   String get welcomePlanBody =>
-      'Η «Διαδρομή» στο μενού βρίσκει πώς πας κάπου, με τις αλλαγές και τους χρόνους από τα λεωφορεία που κινούνται τώρα.';
+      'Βρες διαδρομές με ζωντανούς χρόνους και πάτα το καμπανάκι σε μια στάση για να ξέρεις πότε να φύγεις.';
 
   @override
   String get welcomeSkip => 'Παράλειψη';
@@ -2335,7 +2335,7 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get welcomePrivacyBody =>
-      'Η θέση σου, το σπίτι και η δουλειά μένουν στο κινητό. Αν ενεργοποιήσεις τις ανακοινώσεις ΟΑΣΑ στο iPhone, στέλνουμε τους κωδικούς των αγαπημένων γραμμών σου στον διακομιστή ειδοποιήσεων.';
+      'Η θέση σου, το σπίτι και η δουλειά μένουν στο κινητό σου.';
 
   @override
   String get welcomeLocationTitle => 'Τοποθεσία';
@@ -2349,7 +2349,7 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get welcomeNotificationsBody =>
-      'Για να σου λέμε πότε να φύγεις και πότε φτάνει το λεωφορείο σου.';
+      'Για να σου λέμε πότε να φύγεις και πότε φτάνει το λεωφορείο σου. Αν ενεργοποιήσεις τις ανακοινώσεις ΟΑΣΑ στο iPhone, στέλνουμε τους κωδικούς των αγαπημένων γραμμών σου στον διακομιστή ειδοποιήσεων.';
 
   @override
   String get welcomeGranted => 'Δόθηκε';
@@ -4080,4 +4080,110 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get routeTelegramBotOpened => 'Άνοιξε το @oasa_bus_bot';
+
+  @override
+  String ruleLeaveInRange(int low, int high) {
+    return 'Φύγε σε $low–$high′';
+  }
+
+  @override
+  String ruleLeaveDelayedTitle(String line, int min) {
+    return '$line: καθυστέρηση +$min′';
+  }
+
+  @override
+  String ruleLeaveDelayedBody(String stop, String eta) {
+    return 'Πλησιάζει στη στάση $stop σε $eta.';
+  }
+
+  @override
+  String get vehicleDetails => 'Λεπτομέρειες οχήματος';
+
+  @override
+  String etaEstimateSemantics(String time) {
+    return 'εκτίμηση: $time';
+  }
+
+  @override
+  String etaScheduledSemantics(String time) {
+    return 'προγραμματισμένο: $time';
+  }
+
+  @override
+  String get menuUpdatesToday => 'Ενημερώσεις σήμερα';
+
+  @override
+  String get alertsYourLines => 'Για τις γραμμές και στάσεις σου';
+
+  @override
+  String get alertsAll => 'Όλες οι ενημερώσεις';
+
+  @override
+  String get alertsEmpty => 'Δεν υπάρχουν ενεργές ενημερώσεις σήμερα.';
+
+  @override
+  String get alertsError => 'Δεν φορτώθηκαν οι ενημερώσεις.';
+
+  @override
+  String get alertsOpenNotice => 'Άνοιγμα ανακοίνωσης';
+
+  @override
+  String get alertsImpactStrike => 'Απεργία';
+
+  @override
+  String get alertsImpactStopSkipped => 'Δεν σταματά εδώ';
+
+  @override
+  String get alertsImpactDiversion => 'Εκτροπή';
+
+  @override
+  String get alertsImpactGeneral => 'Ανακοίνωση';
+
+  @override
+  String alertsPeriod(String from, String until) {
+    return '$from – $until';
+  }
+
+  @override
+  String get cityCapLiveGps => 'Live GPS';
+
+  @override
+  String get cityCapRoutes => 'Διαδρομές';
+
+  @override
+  String get cityCapTimetableOnly => 'Μόνο Πρόγραμμα';
+
+  @override
+  String get favsRoutines => 'Ρουτίνες';
+
+  @override
+  String get favsSetPlace => 'Όρισε διεύθυνση';
+
+  @override
+  String get favsLiveBadge => 'Live';
+
+  @override
+  String get favsTimetableBadge => 'Πρόγραμμα';
+
+  @override
+  String get favsTimetableOnlyBadge => 'Μόνο πρόγραμμα';
+
+  @override
+  String get favsPlanTo => 'Διαδρομή';
+
+  @override
+  String get lineLoadError => 'Δεν φορτώθηκε η γραμμή.';
+
+  @override
+  String get stopLoadError => 'Δεν φορτώθηκαν οι αφίξεις.';
+
+  @override
+  String get welcomeLanguageLabel => 'Ελληνικά';
+
+  @override
+  String get welcomePermissionsHeader => 'Άδειες';
+
+  @override
+  String get welcomePermissionsSubtitle =>
+      'Και οι δύο είναι προαιρετικές. Τις αλλάζεις όποτε θέλεις από τις ρυθμίσεις.';
 }

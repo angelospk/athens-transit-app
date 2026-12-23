@@ -56,11 +56,16 @@ void main() {
     await t.pump(const Duration(seconds: 15)); // the retry timer, in fake time
     await settle(t, () => shown(find.text('Πότε να φύγω')));
     expect(find.textContaining('χωρίς σύνδεση'), findsNothing);
-    // UX v2 1A: two buttons while you wait; the number is visible without expanding a section.
+    // Pack 4: clean top surface; vehicle ID, fresh GPS age, speed, and run guess sit inside collapsed disclosure.
     expect(find.text('Είμαι μέσα'), findsOneWidget);
     expect(find.text('Πότε να φύγω'), findsOneWidget);
     expect(find.text('Κλείδωσε στο λεωφορείο'), findsNothing);
-    expect(find.byType(ExpansionTile), findsNothing);
+    expect(find.byKey(const ValueKey('vehicleStaleWarning')), findsNothing);
+    expect(find.byType(ExpansionTile), findsOneWidget);
+    expect(find.text('Λεπτομέρειες οχήματος'), findsOneWidget);
+    expect(find.text('όχημα 44548'), findsNothing);
+    await t.tap(find.byKey(const ValueKey('vehicleDetailsTile')));
+    await t.pumpAndSettle();
     expect(find.text('όχημα 44548'), findsOneWidget);
   });
 
@@ -108,37 +113,42 @@ void main() {
     expect(find.byTooltip('Βγάλε από τις γραμμές μου'), findsOneWidget);
   });
 
-  // UX v2 1A: the stops first, then the line's day, the run and vehicle, the buttons last.
+  // UX v2 1A + Pack 4: next stops first, details tucked inside collapsed disclosure, buttons last.
   testWidgets('the bus card puts its next stops first and its buttons last', (t) async {
     t.view.physicalSize = const Size(1080, 2400); // a phone's height: the whole card is built
     t.view.devicePixelRatio = 2.75;
     addTearDown(t.view.reset);
     await _pump(t, bus: '44537'); // mid-route: more than five stops ahead
-    final fix = find.textContaining('θέση πριν');
     final here = find.textContaining('εδώ τώρα');
-    final vehicle = find.text('όχημα 44537');
-    expect(fix, findsOneWidget);
+    final detailsTile = find.byKey(const ValueKey('vehicleDetailsTile'));
+    expect(find.byKey(const ValueKey('vehicleStaleWarning')), findsNothing);
+    expect(find.textContaining('θέση πριν'), findsNothing);
+    expect(find.text('όχημα 44537'), findsNothing);
     expect(here, findsOneWidget);
-    expect(vehicle, findsOneWidget);
+    expect(detailsTile, findsOneWidget);
     // Five stops with their minutes, then a link to the rest.
     final more = find.textContaining('Όλες οι επόμενες (');
     expect(more, findsOneWidget);
     final rows = find.byKey(const ValueKey('busStop'));
     expect(rows, findsNWidgets(5));
     double y(Finder f) => t.getTopLeft(f).dy;
-    expect(y(fix), lessThan(y(here)));
+    expect(y(find.byType(LineButton)), lessThan(y(here)));
     expect(y(here), lessThan(y(rows.first)));
     expect(y(rows.last), lessThan(y(more)));
-    expect(y(more), lessThan(y(vehicle)));
-    expect(y(vehicle), lessThan(y(find.text('Είμαι μέσα'))));
+    expect(y(more), lessThan(y(detailsTile)));
+    expect(y(detailsTile), lessThan(y(find.text('Είμαι μέσα'))));
+    // Expanding vehicle details reveals fresh GPS age and vehicle ID.
+    await t.tap(detailsTile);
+    await t.pumpAndSettle();
+    expect(find.textContaining('θέση πριν'), findsOneWidget);
+    expect(find.text('όχημα 44537'), findsOneWidget);
     // The old big number and «Περισσότερα» are gone; stats live collapsed inside «Ποιότητα γραμμής».
     expect(find.text('Περισσότερα'), findsNothing);
     expect(find.textContaining('στην επόμενη στάση'), findsNothing);
     expect(find.text('Ποιότητα γραμμής'), findsOneWidget);
     expect(find.text('ταχύτητες γραμμής'), findsNothing);
-    expect(y(find.byType(LineButton)), lessThan(y(fix)));
     await t.tap(find.byKey(const ValueKey('qualityDisclosure')));
-    await t.pump();
+    await t.pumpAndSettle();
     expect(find.text('ταχύτητες γραμμής'), findsOneWidget);
     await t.tap(more);
     await t.pump();
@@ -177,22 +187,24 @@ void main() {
     expect(find.textContaining('στάσεις'), findsNothing);
   });
 
-  test('the delay reads as words, not as a signed number; on time within ±60 s', () {
+  test('the delay reads as words, not as a signed number; late >= +120 s, early <= -60 s', () {
     expect(delayWords(0), 'στην ώρα του');
     expect(delayWords(59), 'στην ώρα του');
+    expect(delayWords(119), 'στην ώρα του');
     expect(delayWords(-59), 'στην ώρα του');
-    expect(delayWords(60), 'αργεί 1′');
+    expect(delayWords(120), 'αργεί 2′');
     expect(delayWords(-60), 'νωρίτερα 1′');
     expect(delayWords(20 * 60), 'αργεί 20′');
     expect(delayWords(-3 * 60), 'νωρίτερα 3′');
   });
 
-  testWidgets('delayNote: on time within ±59 s, late from +60 s', (t) async {
+  testWidgets('delayNote: on time within [-59 s, +119 s], late from +120 s, early from -60 s', (t) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     final api = Api(client: MockClient((_) async => http.Response('{}', 404)), cache: DiskCache(dir: Directory.systemTemp.createTempSync()));
     final got = <int?, (String, Color)?>{};
     Color? lateColor;
+    Color? onTimeColor;
     await t.pumpWidget(Deps(
       store: AppStore(prefs),
       live: LiveHub(api),
@@ -201,7 +213,8 @@ void main() {
         theme: buildTheme(Brightness.light),
         home: Builder(builder: (c) {
           lateColor = c.tones.late;
-          for (final d in [null, 0, 59, -59, 60]) {
+          onTimeColor = c.tones.onTime;
+          for (final d in [null, -60, -59, 0, 59, 119, 120]) {
             got[d] = delayNote(c, d);
           }
           return const SizedBox();
@@ -209,11 +222,14 @@ void main() {
       ),
     ));
     expect(got[null], isNull);
-    for (final d in [0, 59, -59]) {
+    for (final d in [-59, 0, 59, 119]) {
       expect(got[d]!.$1, 'στην ώρα του', reason: '$d s');
+      expect(got[d]!.$2, onTimeColor);
     }
-    expect(got[60]!.$1, 'αργεί 1′');
-    expect(got[60]!.$2, lateColor);
+    expect(got[-60]!.$1, 'νωρίτερα 1′');
+    expect(got[-60]!.$2, onTimeColor);
+    expect(got[120]!.$1, 'αργεί 2′');
+    expect(got[120]!.$2, lateColor);
   });
 }
 

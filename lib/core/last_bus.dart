@@ -30,11 +30,17 @@ const nudgeHour = 21; // the evening notification, Athens
   return (variant: best.variant, i: best.i, t: r.t, atStopS: r.atStopS, from: st.stops[first]?.name ?? first);
 }
 
-/// Friday or Saturday evening in Athens, 20:00 to midnight. After midnight today's timetable is the
-/// next day's already: its last run is tomorrow night's.
+/// True when [live] has a fresh GPS position for a city that supports live tracking.
+bool lastBusIsLive({required LineLive? live, required int nowS, required bool timetableOnly}) {
+  if (timetableOnly || live == null) return false;
+  return live.vehicles.any((v) => v.positionAt > 0 && nowS - v.positionAt <= freshGpsAgeS);
+}
+
+/// Any evening in Athens, 20:00 to midnight (including Sundays, holidays, and timetable-only cities).
+/// After midnight today's timetable is the next day's already: its last run is tomorrow night's.
 bool lastBusEvening(DateTime utc) {
   final w = athensWall(utc);
-  return (w.weekday == DateTime.friday || w.weekday == DateTime.saturday) && w.hour >= 20;
+  return w.hour >= 20;
 }
 
 /// Today's Athens midnight, in UTC.
@@ -75,18 +81,17 @@ String? lastRunDayLabel(DateTime nowUtc, DateTime atUtc) {
   return days[athensWall(atUtc).weekday - 1];
 }
 
-/// The next Friday or Saturday at [nudgeHour] Athens, strictly after [nowUtc].
+/// The next evening at [nudgeHour] Athens, strictly after [nowUtc].
 DateTime nextNudgeUtc(DateTime nowUtc) {
   final wall = athensWall(nowUtc);
-  for (var k = 0; k <= 7; k++) {
+  for (var k = 0; k <= 2; k++) {
     final day = DateTime.utc(wall.year, wall.month, wall.day + k);
-    if (day.weekday != DateTime.friday && day.weekday != DateTime.saturday) continue;
     final wallAt = day.add(const Duration(hours: nudgeHour));
     var utc = wallAt.subtract(const Duration(hours: 2));
     if (athensOffsetHours(utc) == 3) utc = wallAt.subtract(const Duration(hours: 3));
     if (utc.isAfter(nowUtc)) return utc;
   }
-  throw StateError('no Friday in a week');
+  throw StateError('no evening nudge in range');
 }
 
 /// The next [n] evening nudges, for iOS, which sets them ahead.

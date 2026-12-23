@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 
+import '../core/eta.dart';
 import '../core/models.dart';
 import '../data/stop_board.dart';
 import '../l10n/l10n.dart';
@@ -133,6 +134,9 @@ class _StopArrivalSummaryState extends State<StopArrivalSummary> with WidgetsBin
       listenable: Listenable.merge([d.live, d.api.net]),
       builder: (context, _) {
         final arrivals = board.displayArrivals;
+        final nowS = d.live.nowS;
+        bool isStale(Arrival a) =>
+            a.estimate || !d.api.net.value || (a.positionAt > 0 && nowS - a.positionAt > freshGpsAgeS);
         final live = groupArrivals(arrivals);
         final planned = board.plannedAfter(arrivals).take(4).toList();
         final offlineLines = board.offlineLines;
@@ -167,7 +171,7 @@ class _StopArrivalSummaryState extends State<StopArrivalSummary> with WidgetsBin
               ArrivalRow(
                 first: g.$1,
                 then: g.$2,
-                estimate: g.$1.estimate,
+                estimate: isStale(g.$1),
                 minutesOnly: true,
               ),
             if (!board.offline)
@@ -196,27 +200,43 @@ class _StopArrivalSummaryState extends State<StopArrivalSummary> with WidgetsBin
                       ),
                     ),
                     const SizedBox(width: 6),
-                    Icon(Icons.schedule, size: 15, color: t.muted),
-                    const SizedBox(width: 4),
-                    Text(
-                      '${clockIn(p.etas.first)} · ${l.stopArrivalsSchedule}',
-                      style: Ds.meta.copyWith(color: t.muted),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            EtaChip('~${mins(p.etas.first)}', tier: EtaTier.estimate),
+                            const SizedBox(width: 6),
+                            EtaChip(clockIn(p.etas.first), tier: EtaTier.scheduled),
+                          ],
+                        ),
+                        if (p.etas.length > 1)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text(
+                              l.widgetsThen(p.etas.skip(1).take(2).map((e) => '~${mins(e)}').join(', ')),
+                              style: TextStyle(fontSize: 12, color: t.muted),
+                            ),
+                          ),
+                      ],
                     ),
                   ],
                 ),
               ),
             if (live.isEmpty && planned.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Text(
-                  !board.loaded
-                      ? l.stopArrivalsLoading
-                      : board.hasLiveCoverage
-                      ? l.stopNoBus
-                      : l.stopArrivalsUnknown,
-                  style: Ds.meta.copyWith(color: t.muted),
-                ),
-              ),
+              !board.loaded
+                  ? Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: SkeletonBoard(rows: 2, label: l.stopArrivalsLoading),
+                    )
+                  : Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Text(
+                        board.hasLiveCoverage ? l.stopNoBus : l.stopArrivalsUnknown,
+                        style: Ds.meta.copyWith(color: t.muted),
+                      ),
+                    ),
             if (quiet.isNotEmpty) StopLineLinks(stop: stop, lines: quiet),
           ],
         );

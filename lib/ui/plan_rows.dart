@@ -195,6 +195,8 @@ class _FirstRide extends StatefulWidget {
 class _FirstRideState extends State<_FirstRide> {
   int? _eta; // s from [_at] of the live bus that fits the planned run
   int _at = 0;
+  int? _etaPosAt; // GPS fix timestamp of the picked bus for freshness checks
+  bool _etaEstimate = false;
   StasyPick? _stasy; // the metro or tram departure of the timetable that fits the planned one
   Timer? _timer;
 
@@ -243,6 +245,8 @@ class _FirstRideState extends State<_FirstRide> {
       if (mounted) {
         setState(() {
           _eta = pick?.eta;
+          _etaPosAt = pick?.a.positionAt;
+          _etaEstimate = pick?.a.estimate ?? false;
           _at = now;
         });
       }
@@ -273,8 +277,15 @@ class _FirstRideState extends State<_FirstRide> {
     final t = context.tones;
     final l = context.l10n;
     final nowS = Deps.of(context).live.nowS;
-    // A live plate only while its bus is still to come (a failed poll keeps an old one): then the timetable.
-    if (_eta case final e? when e - (nowS - _at) > -30) return EtaChip(mins(max(0, e - (nowS - _at))), live: true);
+    // A live plate only while its bus has fresh GPS and is still to come; stale/estimated uses the estimate chip.
+    if (_eta case final e? when e - (nowS - _at) > -30) {
+      final leftS = max(0, e - (nowS - _at));
+      final fresh = !_etaEstimate && (_etaPosAt == null || _etaPosAt! <= 0 || nowS - _etaPosAt! <= freshGpsAgeS);
+      return EtaChip(
+        fresh ? mins(leftS) : '~${mins(leftS)}',
+        tier: fresh ? EtaTier.live : EtaTier.estimate,
+      );
+    }
     final ride = widget.it.rides.first;
     if (widget.train case final d?) {
       if (d.cancelled) {

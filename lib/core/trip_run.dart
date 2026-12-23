@@ -11,6 +11,7 @@
 import 'dart:math';
 
 import 'geo.dart';
+import 'leave.dart';
 import 'plan.dart';
 import 'rider_progress.dart';
 
@@ -616,11 +617,14 @@ TripCard tripCard(Itinerary it, TripRun r, TripTick t) {
           it.legs.take(r.leg).any((l) => l.kind == 'ride') && ride != null;
       final start = _walkStart(leg, r, t.now);
       final now = max(t.now, start ?? t.now);
+      final gpsWalkS = t.me != null
+          ? (distM(t.me!, leg.toAt) * streetDetour / walkMetresPerMin * 60).round()
+          : null;
       return TripWalk(
         to: leg.toStop,
-        walkS: max(0, _walkEnd(leg, start) - now),
+        walkS: max(0, gpsWalkS ?? (_walkEnd(leg, start) - now)),
         line: ride?.line,
-        busS: ride == null ? null : left(ride.departAt),
+        busS: ride == null ? null : (t.busEtaS ?? left(ride.departAt)),
         transfer: transfer,
       );
     case TripPhase.wait:

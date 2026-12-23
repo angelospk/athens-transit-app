@@ -45,11 +45,12 @@ void main() {
     expect(r['late'], isFalse);
   });
 
-  test('on time (under 60 s either way) shows nothing: no delay key', () {
+  test('on time (-59 s to +119 s) shows nothing: no delay key; late >= 120 s, early <= -60 s', () {
     expect(rows([(_a('040', 120, 59), const [])]).single.containsKey('delay'), isFalse);
+    expect(rows([(_a('040', 120, 119), const [])]).single.containsKey('delay'), isFalse);
     expect(rows([(_a('040', 120, -59), const [])]).single.containsKey('delay'), isFalse);
     expect(rows([(_a('040', 120, 0), const [])]).single.containsKey('delay'), isFalse);
-    expect(rows([(_a('040', 120, 60), const [])]).single['delay'], 'αργεί 1′'); // 60 s is the app's threshold
+    expect(rows([(_a('040', 120, 120), const [])]).single['delay'], 'αργεί 2′');
     expect(rows([(_a('040', 120, -60), const [])]).single['delay'], 'νωρίτερα 1′');
   });
 

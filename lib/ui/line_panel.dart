@@ -57,6 +57,7 @@ class _LinePanelState extends State<LinePanel> with WidgetsBindingObserver, Acti
   Timer? _timer;
   bool _timetable = false;
   bool _allStops = false; // the folded stops opened
+  bool _loadError = false;
   Future<Map<String, dynamic>?>? _sched;
   Pt? _me; // the user, when location is already allowed: the nearest stop and the walk
 
@@ -99,6 +100,7 @@ class _LinePanelState extends State<LinePanel> with WidgetsBindingObserver, Acti
       st = null;
       live = null;
       name = '';
+      _loadError = false;
       _sched = _timetable ? Deps.of(context).api.lineSchedule(widget.line) : null;
       _load();
     }
@@ -113,13 +115,19 @@ class _LinePanelState extends State<LinePanel> with WidgetsBindingObserver, Acti
   Future<void> _load() async {
     final api = Deps.of(context).api;
     final line = widget.line;
+    if (_loadError && mounted) setState(() => _loadError = false);
     try {
       final s = await api.lineStatic(line);
       if (!mounted || line != widget.line) return;
-      setState(() => st = s);
+      setState(() {
+        st = s;
+        _loadError = false;
+      });
       final info = (await api.lines()).where((l) => l.id == line).firstOrNull;
       if (mounted && line == widget.line) setState(() => name = info?.name ?? '');
-    } catch (_) {/* the header still shows the line */}
+    } catch (_) {
+      if (mounted && line == widget.line) setState(() => _loadError = true);
+    }
     if (mounted) await _loadLive();
   }
 
@@ -229,7 +237,28 @@ class _LinePanelState extends State<LinePanel> with WidgetsBindingObserver, Acti
               label: Text(context.l10n.noticeOpenOasa),
             ),
           if (_timetable) _schedule(t),
-          if (!_timetable && s == null) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+          if (!_timetable && s == null)
+            _loadError
+                ? Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(context.l10n.lineLoadError, style: TextStyle(color: t.muted)),
+                        const SizedBox(height: 10),
+                        OutlinedButton.icon(
+                          key: const ValueKey('line-retry'),
+                          onPressed: _load,
+                          icon: const Icon(Icons.refresh, size: 18),
+                          label: Text(context.l10n.commonRetry),
+                        ),
+                      ],
+                    ),
+                  )
+                : const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: SkeletonBoard(rows: 4),
+                  ),
           if (!_timetable && s != null) ..._directions(t, s, vs, mine ? d.live.lives[widget.line] ?? live : live),
           const SizedBox(height: 16),
           const LiveNote(),
@@ -472,6 +501,19 @@ class _LinePanelState extends State<LinePanel> with WidgetsBindingObserver, Acti
             ? StopRef(name: f.name, lat: f.lat, lon: f.lon, lines: f.lines, stopId: f.stopId ?? me.id)
             : StopRef(name: meStop.name, lat: meStop.lat, lon: meStop.lon, lines: [widget.line], stopId: me.id));
 
+    final mine = d.store.myLines.contains(widget.line);
+    bool isVehicleFresh(Vehicle v) {
+      if (!d.api.net.value || d.live.offline.contains(widget.line)) return false;
+      if (mine && !d.live.isLineLive(widget.line)) return false;
+      return now - v.positionAt <= freshGpsAgeS;
+    }
+
+    bool isArrivalFresh(Arrival a) {
+      if (a.estimate || !d.api.net.value || d.live.offline.contains(widget.line)) return false;
+      if (mine && !d.live.isLineLive(widget.line)) return false;
+      return now - a.positionAt <= freshGpsAgeS;
+    }
+
     Widget bus(int i) {
       final v = onRail[i];
       final q = held?.value.vehicles[v.id];
@@ -544,7 +586,17 @@ class _LinePanelState extends State<LinePanel> with WidgetsBindingObserver, Acti
                   ),
                 ),
               ),
-              if (toMe != null) Padding(padding: const EdgeInsets.only(left: 6), child: EtaChip(mins(toMe), live: true)),
+              if (toMe != null)
+                Padding(
+                  padding: const EdgeInsets.only(left: 6),
+                  child: () {
+                    final fresh = isVehicleFresh(v);
+                    return EtaChip(
+                      fresh ? mins(toMe) : '~${mins(toMe)}',
+                      tier: fresh ? EtaTier.live : EtaTier.estimate,
+                    );
+                  }(),
+                ),
             ]),
           ),
         ),
@@ -578,7 +630,17 @@ class _LinePanelState extends State<LinePanel> with WidgetsBindingObserver, Acti
                 trailing: k != mark
                     ? null
                     : Row(mainAxisSize: MainAxisSize.min, children: [
-                        for (final a in arrivals.take(2)) Padding(padding: const EdgeInsets.only(left: 4), child: EtaChip(mins(a.etaS), live: true)),
+                        for (final a in arrivals.take(2))
+                          Padding(
+                            padding: const EdgeInsets.only(left: 4),
+                            child: () {
+                              final fresh = isArrivalFresh(a);
+                              return EtaChip(
+                                fresh ? mins(a.etaS) : '~${mins(a.etaS)}',
+                                tier: fresh ? EtaTier.live : EtaTier.estimate,
+                              );
+                            }(),
+                          ),
                         if (d.store.city.alerts && arrivals.isNotEmpty && ref != null)
                           IconButton(
                             visualDensity: VisualDensity.compact,
@@ -690,12 +752,31 @@ class _LinePanelState extends State<LinePanel> with WidgetsBindingObserver, Acti
   Widget _schedule(Tones t) => FutureBuilder<Map<String, dynamic>?>(
         future: _sched,
         builder: (context, snap) {
-          if (snap.connectionState != ConnectionState.done) return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
+          if (snap.connectionState != ConnectionState.done) {
+            return const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: SkeletonBoard(rows: 3),
+            );
+          }
           final j = snap.data;
           if (snap.hasError || j == null) {
             return Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Text(snap.hasError ? context.l10n.lineScheduleError : context.l10n.lineScheduleMissing, style: TextStyle(color: t.muted)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(snap.hasError ? context.l10n.lineScheduleError : context.l10n.lineScheduleMissing, style: TextStyle(color: t.muted)),
+                  if (snap.hasError) ...[
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      key: const ValueKey('schedule-retry'),
+                      onPressed: () => setState(() => _sched = Deps.of(context).api.lineSchedule(widget.line)),
+                      icon: const Icon(Icons.refresh, size: 18),
+                      label: Text(context.l10n.commonRetry),
+                    ),
+                  ],
+                ],
+              ),
             );
           }
           final wall = athensWall(DateTime.now().toUtc());

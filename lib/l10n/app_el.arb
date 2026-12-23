@@ -2147,7 +2147,7 @@
   "settingsLineDisruptionsPermission": "Επίτρεψε τις ειδοποιήσεις στις Ρυθμίσεις του iPhone για ενεργοποίηση.",
   "settingsLineDisruptionsRemoving": "Η απενεργοποίηση εκκρεμεί. Θα δοκιμάσουμε ξανά όταν συνδεθείς ή ανοίξεις την εφαρμογή.",
   "settingsLastBus": "Τελευταίο λεωφορείο για το σπίτι",
-  "settingsLastBusBody": "Παρασκευή και Σάββατο στις 21:00 θα λαμβάνεις ειδοποίηση για το τελευταίο λεωφορείο της στάσης «Σπίτι».",
+  "settingsLastBusBody": "Κάθε βράδυ στις 21:00 θα λαμβάνεις υπενθύμιση για το τελευταίο λεωφορείο της στάσης «Σπίτι».",
   "settingsMapHelp": "Πώς διαβάζεται ο χάρτης",
   "settingsMapHelpBody": "Χρώματα, σύμβολα, από πού έρχονται οι χρόνοι",
   "settingsDeleteAll": "Διαγραφή όλων των δεδομένων",
@@ -2155,13 +2155,13 @@
   "settingsDeleteAllTitle": "Διαγραφή όλων των δεδομένων;",
   "settingsDeleteAllWarning": "Θα διαγραφούν από αυτό το κινητό τα αγαπημένα, τα μέρη, οι ειδοποιήσεις και οι ρυθμίσεις. Δεν αναιρείται.",
   "welcomeHomeTitle": "Καλώς ήρθες στις Στάσεις",
-  "welcomeHomeBody": "Κάθε λεωφορείο της πόλης στον χάρτη, ζωντανά. Άνοιξε ή κράτα μια γραμμή: το περίγραμμα στα οχήματά της τα συγκρίνει με το συνηθισμένο.",
+  "welcomeHomeBody": "Κάθε λεωφορείο, μετρό και τραμ στον χάρτη, ζωντανά. Πάτα μια στάση για αφίξεις και κράτα τις αγαπημένες σου.",
   "welcomeStopTitle": "Στάσεις και αγαπημένα",
   "welcomeStopBody": "Πάτα μια στάση για να δεις τι έρχεται και σε πόσα λεπτά. Με το αστέρι την κρατάς στα αγαπημένα.",
   "welcomeAlertTitle": "Πες μου πότε να φύγω",
   "welcomeAlertBody": "Πάτα το καμπανάκι δίπλα σε ένα λεωφορείο και θα σε ειδοποιήσουμε λίγο πριν φτάσει. Ή φτιάξε κανόνα για κάθε πρωί.",
-  "welcomePlanTitle": "Από εδώ ως εκεί",
-  "welcomePlanBody": "Η «Διαδρομή» στο μενού βρίσκει πώς πας κάπου, με τις αλλαγές και τους χρόνους από τα λεωφορεία που κινούνται τώρα.",
+  "welcomePlanTitle": "Διαδρομές & ειδοποιήσεις",
+  "welcomePlanBody": "Βρες διαδρομές με ζωντανούς χρόνους και πάτα το καμπανάκι σε μια στάση για να ξέρεις πότε να φύγεις.",
   "welcomeSkip": "Παράλειψη",
   "welcomeNotNow": "Όχι τώρα",
   "@welcomeNotNow": {
@@ -2174,7 +2174,7 @@
   "welcomePermissionsTitle": "Δύο άδειες",
   "welcomePermissionsBody": "Και οι δύο είναι προαιρετικές. Τις αλλάζεις όποτε θέλεις από τις ρυθμίσεις του κινητού.",
   "welcomePrivacyTitle": "Χωρίς λογαριασμό, διαφημίσεις ή tracking",
-  "welcomePrivacyBody": "Η θέση σου, το σπίτι και η δουλειά μένουν στο κινητό. Αν ενεργοποιήσεις τις ανακοινώσεις ΟΑΣΑ στο iPhone, στέλνουμε τους κωδικούς των αγαπημένων γραμμών σου στον διακομιστή ειδοποιήσεων.",
+  "welcomePrivacyBody": "Η θέση σου, το σπίτι και η δουλειά μένουν στο κινητό σου.",
   "welcomeLocationTitle": "Τοποθεσία",
   "@welcomeLocationTitle": {
     "description": "A permission card."
@@ -2184,7 +2184,7 @@
   "@welcomeNotificationsTitle": {
     "description": "A permission card."
   },
-  "welcomeNotificationsBody": "Για να σου λέμε πότε να φύγεις και πότε φτάνει το λεωφορείο σου.",
+  "welcomeNotificationsBody": "Για να σου λέμε πότε να φύγεις και πότε φτάνει το λεωφορείο σου. Αν ενεργοποιήσεις τις ανακοινώσεις ΟΑΣΑ στο iPhone, στέλνουμε τους κωδικούς των αγαπημένων γραμμών σου στον διακομιστή ειδοποιήσεων.",
   "welcomeGranted": "Δόθηκε",
   "@welcomeGranted": {
     "description": "A permission was granted."
@@ -4521,5 +4521,98 @@
   "routeTelegramBotOpened": "Άνοιξε το @oasa_bus_bot",
   "@routeTelegramBotOpened": {
     "description": "Route screen: snackbar confirming the Telegram bot share link opened."
-  }
+  },
+  "ruleLeaveInRange": "Φύγε σε {low}–{high}′",
+  "@ruleLeaveInRange": {
+    "description": "Leave notification when ETA is uncertain or projected: a minute range.",
+    "placeholders": {
+      "low": {
+        "type": "int"
+      },
+      "high": {
+        "type": "int"
+      }
+    }
+  },
+  "ruleLeaveDelayedTitle": "{line}: καθυστέρηση +{min}′",
+  "@ruleLeaveDelayedTitle": {
+    "description": "Quiet follow-up notification when the bus delays by 3+ minutes after leave-now.",
+    "placeholders": {
+      "line": {
+        "type": "String"
+      },
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "ruleLeaveDelayedBody": "Πλησιάζει στη στάση {stop} σε {eta}.",
+  "@ruleLeaveDelayedBody": {
+    "description": "Body of the quiet follow-up notification when the bus delays after leave-now.",
+    "placeholders": {
+      "stop": {
+        "type": "String"
+      },
+      "eta": {
+        "type": "String"
+      }
+    }
+  },
+  "vehicleDetails": "Λεπτομέρειες οχήματος",
+  "@vehicleDetails": {
+    "description": "Vehicle panel: collapsed 1-tap disclosure header for vehicle ID, fresh GPS age, speed, and trip guess."
+  },
+  "etaEstimateSemantics": "εκτίμηση: {time}",
+  "@etaEstimateSemantics": {
+    "description": "Accessibility label for an estimated arrival time.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "etaScheduledSemantics": "προγραμματισμένο: {time}",
+  "@etaScheduledSemantics": {
+    "description": "Accessibility label for a scheduled timetable arrival time.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "menuUpdatesToday": "Ενημερώσεις σήμερα",
+  "alertsYourLines": "Για τις γραμμές και στάσεις σου",
+  "alertsAll": "Όλες οι ενημερώσεις",
+  "alertsEmpty": "Δεν υπάρχουν ενεργές ενημερώσεις σήμερα.",
+  "alertsError": "Δεν φορτώθηκαν οι ενημερώσεις.",
+  "alertsOpenNotice": "Άνοιγμα ανακοίνωσης",
+  "alertsImpactStrike": "Απεργία",
+  "alertsImpactStopSkipped": "Δεν σταματά εδώ",
+  "alertsImpactDiversion": "Εκτροπή",
+  "alertsImpactGeneral": "Ανακοίνωση",
+  "alertsPeriod": "{from} – {until}",
+  "@alertsPeriod": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "until": {
+        "type": "String"
+      }
+    }
+  },
+  "cityCapLiveGps": "Live GPS",
+  "cityCapRoutes": "Διαδρομές",
+  "cityCapTimetableOnly": "Μόνο Πρόγραμμα",
+  "favsRoutines": "Ρουτίνες",
+  "favsSetPlace": "Όρισε διεύθυνση",
+  "favsLiveBadge": "Live",
+  "favsTimetableBadge": "Πρόγραμμα",
+  "favsTimetableOnlyBadge": "Μόνο πρόγραμμα",
+  "favsPlanTo": "Διαδρομή",
+  "lineLoadError": "Δεν φορτώθηκε η γραμμή.",
+  "stopLoadError": "Δεν φορτώθηκαν οι αφίξεις.",
+  "welcomeLanguageLabel": "Ελληνικά",
+  "welcomePermissionsHeader": "Άδειες",
+  "welcomePermissionsSubtitle": "Και οι δύο είναι προαιρετικές. Τις αλλάζεις όποτε θέλεις από τις ρυθμίσεις."
 }

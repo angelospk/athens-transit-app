@@ -38,13 +38,13 @@ void main() {
     expect(startsWithin([rule('a', days: 0x7F)], now, max: 5).length, 5);
   });
 
-  test('the next evening nudges: Friday and Saturday 21:00 Athens', () {
+  test('the next evening nudges: consecutive evenings at 21:00 Athens', () {
     final n = nextNudgesUtc(DateTime.utc(2026, 11, 2, 7), 4); // Mon 2 Nov
     expect(n, [
-      DateTime.utc(2026, 11, 6, 19), // Fri 21:00 EET
-      DateTime.utc(2026, 11, 7, 19),
-      DateTime.utc(2026, 11, 13, 19),
-      DateTime.utc(2026, 11, 14, 19),
+      DateTime.utc(2026, 11, 2, 19), // Mon 21:00 EET
+      DateTime.utc(2026, 11, 3, 19), // Tue 21:00 EET
+      DateTime.utc(2026, 11, 4, 19), // Wed 21:00 EET
+      DateTime.utc(2026, 11, 5, 19), // Thu 21:00 EET
     ]);
   });
 }

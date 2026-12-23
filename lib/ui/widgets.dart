@@ -20,6 +20,7 @@ import 'motion_fx.dart' show motionOff;
 import 'stop_screen.dart' show StopRef;
 import 'theme.dart';
 
+export '../core/eta.dart' show earlyDelayThresholdS, freshGpsAgeS, lateDelayThresholdS;
 export '../core/names.dart' show titleCase, headsignTo;
 
 // The app's services, reachable from any screen.
@@ -192,51 +193,167 @@ class BoardPlate extends StatelessWidget {
   }
 }
 
-// An arrival time in the shared ETA style: live → the board plate; an estimate or timetable time → muted
-// number, no plate. Row size 24, «τώρα» 17; [big] (a stop's first row) 28, «τώρα» 19.
+/// Unified 3-tier arrival confidence language shared across cards and rows.
+enum EtaTier {
+  /// Fresh live vehicle GPS (`<= 90s`): amber digits on dark [BoardPlate].
+  live,
+  /// Projected, stale, offline, or uncertain range estimate: neutral outlined tabular chip.
+  estimate,
+  /// Timetable departure with no live vehicle fix: clock icon + `HH:MM`.
+  scheduled,
+}
+
+/// Formats an arrival display string from an optional `[lowMin, highMin]` range.
+/// When [lowMin] and [highMin] are both set, renders `low–high′` (or `~low′` / `low′` when equal).
+String formatEtaText(String fallback, {EtaTier tier = EtaTier.live, int? lowMin, int? highMin}) {
+  if (lowMin != null && highMin != null) {
+    final lo = min(lowMin, highMin);
+    final hi = max(lowMin, highMin);
+    if (lo < hi) return '$lo–$hi′';
+    return tier == EtaTier.estimate ? '~$lo′' : '$lo′';
+  }
+  return fallback;
+}
+
+// An arrival time in the shared 3-tier ETA style:
+// - live → the amber [BoardPlate];
+// - estimate → neutral outlined tabular chip (supports optional low–high′ range);
+// - scheduled → clock icon + muted tabular `HH:MM`.
+// Row size 24, «τώρα» 17; [big] (a stop's first row) 28, «τώρα» 19.
 class EtaText extends StatelessWidget {
-  const EtaText(this.text, {super.key, required this.live, this.big = false});
+  const EtaText(this.text, {super.key, this.live = false, this.tier, this.lowMin, this.highMin, this.big = false});
   final String text;
   final bool live, big;
+  final EtaTier? tier;
+  final int? lowMin, highMin;
 
   @override
   Widget build(BuildContext context) {
-    if (live) return BoardPlate(text, size: big ? 28 : 24);
-    final now = text.endsWith(l10n.commonNow);
-    return Text(text,
-        style: TextStyle(
-          fontSize: now ? (big ? 19 : 17) : (big ? 28 : 24),
-          height: 1.05,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.4,
-          color: context.tones.muted,
-          fontFeatures: Ds.tabular,
-        ));
+    final effectiveTier = tier ?? (live ? EtaTier.live : EtaTier.estimate);
+    final shown = formatEtaText(text, tier: effectiveTier, lowMin: lowMin, highMin: highMin);
+    final t = context.tones;
+    final l = context.l10n;
+    if (effectiveTier == EtaTier.live) return BoardPlate(shown, size: big ? 28 : 24);
+    final now = shown.endsWith(l.commonNow);
+    final size = now ? (big ? 19.0 : 17.0) : (big ? 28.0 : 24.0);
+    if (effectiveTier == EtaTier.scheduled) {
+      return Semantics(
+        label: l.etaScheduledSemantics(shown),
+        excludeSemantics: true,
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.schedule, size: big ? 20 : 17, color: t.muted),
+          const SizedBox(width: 4),
+          Text(shown,
+              style: TextStyle(
+                fontSize: big ? 22 : 18,
+                height: 1.05,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.3,
+                color: t.muted,
+                fontFeatures: Ds.tabular,
+              )),
+        ]),
+      );
+    }
+    return Semantics(
+      label: l.etaEstimateSemantics(shown),
+      excludeSemantics: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+        decoration: BoxDecoration(
+          color: t.surface,
+          borderRadius: BorderRadius.circular(Ds.rXs),
+          border: Border.all(color: t.outline),
+        ),
+        child: Text(shown,
+            style: TextStyle(
+              fontSize: size,
+              height: 1.05,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.4,
+              color: t.muted,
+              fontFeatures: Ds.tabular,
+            )),
+      ),
+    );
   }
 }
 
-// The compact form (home pills, favourites rows), height 24, stadium: live → plate fill and amber text; otherwise
-// the plain token style ([style], default muted 15 / 800).
+// The compact form (home pills, favourites rows, route rows), height 24, stadium:
+// - live → plate fill and amber text;
+// - estimate → neutral outlined tabular chip (with optional low–high′ range);
+// - scheduled → clock icon + muted tabular `HH:MM`.
 class EtaChip extends StatelessWidget {
-  const EtaChip(this.text, {super.key, required this.live, this.style});
+  const EtaChip(this.text, {super.key, this.live = false, this.tier, this.lowMin, this.highMin, this.style});
   final String text;
   final bool live;
+  final EtaTier? tier;
+  final int? lowMin, highMin;
   final TextStyle? style;
 
   @override
   Widget build(BuildContext context) {
+    final effectiveTier = tier ?? (live ? EtaTier.live : EtaTier.estimate);
+    final shown = formatEtaText(text, tier: effectiveTier, lowMin: lowMin, highMin: highMin);
     final t = context.tones;
-    // Not live (timetable, offline estimate): muted and still; motion is for live times only.
-    if (!live) return Text(text, style: style ?? TextStyle(fontSize: 15, fontWeight: FontWeight.w800, fontFeatures: Ds.tabular, color: t.muted));
+    final l = context.l10n;
+    if (effectiveTier == EtaTier.scheduled) {
+      return Semantics(
+        label: l.etaScheduledSemantics(shown),
+        excludeSemantics: true,
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.schedule, size: 14, color: style?.color ?? t.muted),
+          const SizedBox(width: 3),
+          Text(shown,
+              style: style ??
+                  TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    height: 1,
+                    fontFeatures: Ds.tabular,
+                    color: t.muted,
+                  )),
+        ]),
+      );
+    }
+    // Not live (estimate / range): neutral outlined tabular chip; motion is for live times only.
+    if (effectiveTier == EtaTier.estimate) {
+      return Semantics(
+        label: l.etaEstimateSemantics(shown),
+        excludeSemantics: true,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 24),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          decoration: BoxDecoration(
+            color: t.surface,
+            borderRadius: BorderRadius.circular(Ds.rPill),
+            border: Border.all(color: t.outline),
+          ),
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: Text(shown,
+                style: style ??
+                    TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      height: 1,
+                      fontFeatures: Ds.tabular,
+                      color: t.muted,
+                    )),
+          ),
+        ),
+      );
+    }
     return Semantics(
-      label: context.l10n.widgetsLive(text),
+      label: l.widgetsLive(shown),
       excludeSemantics: true,
       child: Container(
         constraints: const BoxConstraints(minHeight: 24),
         padding: const EdgeInsets.symmetric(horizontal: 9),
         decoration: BoxDecoration(color: t.plate, borderRadius: BorderRadius.circular(Ds.rPill), border: Border.all(color: t.plateEdge)),
         // heightFactor 1: 24 tall (more only for large text), never the full height of the row around it
-        child: Center(widthFactor: 1, heightFactor: 1, child: Flip(value: text, child: Text(text, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, height: 1, fontFeatures: Ds.tabular, color: t.amber)))),
+        child: Center(widthFactor: 1, heightFactor: 1, child: Flip(value: shown, child: Text(shown, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, height: 1, fontFeatures: Ds.tabular, color: t.amber)))),
       ),
     );
   }
@@ -278,10 +395,10 @@ String ago(int s) => s < 60 ? '$s″' : '${s ~/ 60}′';
 // In the device's language (also in the background service): «τώρα» under 45 s, else «5′».
 String mins(int s) => l10n.countdown(s);
 
-// A delay as words under the minutes: "αργεί 20′", "νωρίτερα 3′", "στην ώρα του" within ±60 s.
-String delayWords(int delayS) => delayS >= 60
+// A delay as words under the minutes: "αργεί 20′" (>= +120 s), "νωρίτερα 3′" (<= -60 s), "στην ώρα του" otherwise.
+String delayWords(int delayS) => delayS >= lateDelayThresholdS
     ? l10n.widgetsLate((delayS / 60).round())
-    : delayS <= -60
+    : delayS <= earlyDelayThresholdS
         ? l10n.widgetsEarly((-delayS / 60).round())
         : l10n.commonOnTime;
 
@@ -289,7 +406,8 @@ String delayWords(int delayS) => delayS >= 60
 (String, Color)? delayNote(BuildContext c, int? delayS) {
   final t = c.tones;
   if (delayS == null) return null;
-  if (delayS.abs() >= 60) return (delayWords(delayS), delayS >= 60 ? t.late : t.onTime);
+  if (delayS >= lateDelayThresholdS) return (delayWords(delayS), t.late);
+  if (delayS <= earlyDelayThresholdS) return (delayWords(delayS), t.onTime);
   return (l10n.commonOnTime, t.onTime);
 }
 
@@ -300,7 +418,7 @@ class ArrivalRow extends StatelessWidget {
   final Arrival first;
   final List<Arrival> then;
   final bool estimate; // offline: the times are estimates from the last data
-  final bool timetable; // no GPS: the time is from the timetable (muted, no plate, «από το πρόγραμμα»)
+  final bool timetable; // no GPS: the time is from the timetable (muted, clock icon, «από το πρόγραμμα»)
   final Widget? trailing;
   final VoidCallback? onTap;
   final bool big;
@@ -313,8 +431,13 @@ class ArrivalRow extends StatelessWidget {
     final left = first.stopsLeft;
     // One fact under the headsign: an estimate, or a delay, or how far the bus is.
     final live = !estimate && !timetable;
+    final tier = timetable
+        ? EtaTier.scheduled
+        : estimate
+            ? EtaTier.estimate
+            : EtaTier.live;
     final atStop = live && first.atStop;
-    final late = live && (first.delayS ?? 0) >= 60;
+    final late = live && (first.delayS ?? 0) >= lateDelayThresholdS;
     final far = live && !atStop && !late && left != null;
     final l = context.l10n;
     final fact = timetable
@@ -351,7 +474,7 @@ class ArrivalRow extends StatelessWidget {
             ]),
           ),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            EtaText(atStop ? l.commonAtStop : '$tilde${mins(first.etaS)}', live: live, big: big),
+            EtaText(atStop ? l.commonAtStop : '$tilde${mins(first.etaS)}', tier: tier, big: big),
             // The next buses of the same line and way, muted under the first: also on the stop card, so a busy
             // stop shows them on this one row.
             if (then.isNotEmpty)
@@ -678,6 +801,99 @@ class CancelledChip extends StatelessWidget {
         const SizedBox(width: 4),
         Flexible(child: Text(text ?? context.l10n.mapCancelled, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: t.problemFg))),
       ]),
+    );
+  }
+}
+
+/// Reusable skeleton bar with a subtle pulse animation that respects [motionOff].
+class SkeletonLine extends StatefulWidget {
+  const SkeletonLine({super.key, this.width = double.infinity, this.height = 14, this.radius = Ds.rXs});
+  final double width, height, radius;
+
+  @override
+  State<SkeletonLine> createState() => _SkeletonLineState();
+}
+
+class _SkeletonLineState extends State<SkeletonLine> with SingleTickerProviderStateMixin {
+  AnimationController? _ctrl;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (motionOff(context)) {
+      _ctrl?.dispose();
+      _ctrl = null;
+    } else {
+      _ctrl ??= AnimationController(
+        vsync: this,
+        duration: const Duration(milliseconds: 1100),
+      )..repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tones;
+    final box = Container(
+      width: widget.width,
+      height: widget.height,
+      decoration: BoxDecoration(
+        color: t.rule,
+        borderRadius: BorderRadius.circular(widget.radius),
+      ),
+    );
+    final ctrl = _ctrl;
+    if (ctrl == null) return box;
+    return AnimatedBuilder(
+      animation: ctrl,
+      builder: (_, child) => Opacity(opacity: 0.45 + 0.45 * Curves.easeInOut.transform(ctrl.value), child: child),
+      child: box,
+    );
+  }
+}
+
+/// Arrival-board skeleton placeholder matching [LineBadge] + headsign + [EtaChip] proportions.
+class SkeletonBoard extends StatelessWidget {
+  const SkeletonBoard({super.key, this.rows = 3, this.label});
+  final int rows;
+  final String? label;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tones;
+    final semantics = label ?? context.l10n.stopArrivalsLoading;
+    return Semantics(
+      label: semantics,
+      excludeSemantics: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < rows; i++)
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              decoration: i < rows - 1 ? BoxDecoration(border: Border(bottom: BorderSide(color: t.rule))) : null,
+              child: Row(children: [
+                const SkeletonLine(width: 44, height: 30, radius: Ds.rSm),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    SkeletonLine(width: i.isEven ? 168 : 132, height: 14),
+                    const SizedBox(height: 6),
+                    SkeletonLine(width: i.isEven ? 96 : 112, height: 11),
+                  ]),
+                ),
+                const SizedBox(width: 12),
+                const SkeletonLine(width: 52, height: 28, radius: Ds.rXs),
+              ]),
+            ),
+        ],
+      ),
     );
   }
 }

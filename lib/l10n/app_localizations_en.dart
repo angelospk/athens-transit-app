@@ -2236,7 +2236,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsLastBusBody =>
-      'On Friday and Saturday at 21:00 you get a notification with the last bus from your “Home” stop.';
+      'Every evening at 21:00 you get a reminder with the last bus from your “Home” stop.';
 
   @override
   String get settingsMapHelp => 'How to read the map';
@@ -2264,7 +2264,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get welcomeHomeBody =>
-      'Every bus in the city on the map, live. Open a line or save it: a ring round its buses compares them with the usual service.';
+      'Every bus, metro and tram live on the map. Tap a stop for arrivals and save your favourites.';
 
   @override
   String get welcomeStopTitle => 'Stops and favourites';
@@ -2281,11 +2281,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Tap the bell next to a bus and we’ll notify you just before it arrives. Or set up an alert for every morning.';
 
   @override
-  String get welcomePlanTitle => 'From here to there';
+  String get welcomePlanTitle => 'Routes & alerts';
 
   @override
   String get welcomePlanBody =>
-      '“Directions” in the menu finds how to get somewhere, with changes and times from the buses running right now.';
+      'Plan trips with live times and tap the bell on a stop to know when to leave.';
 
   @override
   String get welcomeSkip => 'Skip';
@@ -2308,7 +2308,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get welcomePrivacyBody =>
-      'Your location, home and work stay on your phone. If you enable OASA notices on iPhone, we send your favourite line IDs to the push server.';
+      'Your location, home and work stay on your phone.';
 
   @override
   String get welcomeLocationTitle => 'Location';
@@ -2322,7 +2322,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get welcomeNotificationsBody =>
-      'So we can tell you when to leave and when your bus is coming.';
+      'So we can tell you when to leave and when your bus is coming. If you enable OASA notices on iPhone, we send your favourite line IDs to the push server.';
 
   @override
   String get welcomeGranted => 'Allowed';
@@ -4081,4 +4081,110 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get routeTelegramBotOpened => 'Opened @oasa_bus_bot';
+
+  @override
+  String ruleLeaveInRange(int low, int high) {
+    return 'Leave in $low–$high′';
+  }
+
+  @override
+  String ruleLeaveDelayedTitle(String line, int min) {
+    return '$line: delayed +$min′';
+  }
+
+  @override
+  String ruleLeaveDelayedBody(String stop, String eta) {
+    return 'Now reaching $stop in $eta.';
+  }
+
+  @override
+  String get vehicleDetails => 'Vehicle details';
+
+  @override
+  String etaEstimateSemantics(String time) {
+    return 'estimate: $time';
+  }
+
+  @override
+  String etaScheduledSemantics(String time) {
+    return 'scheduled: $time';
+  }
+
+  @override
+  String get menuUpdatesToday => 'Service updates today';
+
+  @override
+  String get alertsYourLines => 'For your lines & stops';
+
+  @override
+  String get alertsAll => 'All updates';
+
+  @override
+  String get alertsEmpty => 'No active service updates today.';
+
+  @override
+  String get alertsError => 'Couldn’t load service updates.';
+
+  @override
+  String get alertsOpenNotice => 'Open notice';
+
+  @override
+  String get alertsImpactStrike => 'Strike';
+
+  @override
+  String get alertsImpactStopSkipped => 'Stop skipped';
+
+  @override
+  String get alertsImpactDiversion => 'Diversion';
+
+  @override
+  String get alertsImpactGeneral => 'Notice';
+
+  @override
+  String alertsPeriod(String from, String until) {
+    return '$from – $until';
+  }
+
+  @override
+  String get cityCapLiveGps => 'Live GPS';
+
+  @override
+  String get cityCapRoutes => 'Routes';
+
+  @override
+  String get cityCapTimetableOnly => 'Timetable only';
+
+  @override
+  String get favsRoutines => 'Routines';
+
+  @override
+  String get favsSetPlace => 'Set address';
+
+  @override
+  String get favsLiveBadge => 'Live';
+
+  @override
+  String get favsTimetableBadge => 'Timetable';
+
+  @override
+  String get favsTimetableOnlyBadge => 'Timetable only';
+
+  @override
+  String get favsPlanTo => 'Route';
+
+  @override
+  String get lineLoadError => 'Couldn’t load line details.';
+
+  @override
+  String get stopLoadError => 'Couldn’t load arrivals.';
+
+  @override
+  String get welcomeLanguageLabel => 'English';
+
+  @override
+  String get welcomePermissionsHeader => 'Permissions';
+
+  @override
+  String get welcomePermissionsSubtitle =>
+      'Both are optional. You can change them any time in your phone’s settings.';
 }

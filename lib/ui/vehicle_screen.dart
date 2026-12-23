@@ -228,9 +228,12 @@ class _VehiclePanelState extends State<VehiclePanel> with WidgetsBindingObserver
     final ph = vehiclePhrase(d.live.qualityOf(widget.line)?.value.vehicles[v.id], delay, tx);
     final level = ph != null && ph.level.live ? (ph.text, levelText(context, ph.level)) : delayNote(context, delay);
     final offline = d.live.isOffline || !d.api.net.value || !d.live.isLineLive(widget.line);
-    final lagging = offline || age > maxFixAgeS;
+    final lagging = offline || age > freshGpsAgeS;
     final shownTo = allStops ? stops.length : min(stops.length, from + _firstStops);
     final passed = from > 0 && from <= stops.length ? titleCase(s.stops[stops[from - 1]]?.name ?? stops[from - 1]) : null;
+    final nextStopName = nextK >= 0 && from < stops.length ? titleCase(s.stops[stops[from]]?.name ?? stops[from]) : null;
+    final nextEta = nextK >= 0 && from < stops.length && (from - nextK) < etas.length ? etas[from - nextK] : null;
+    final hasDetails = !lagging || v.speed != null || run != null || d.store.city.code == null || (delay != null && ph != null && ph.level.live);
     return ListView(controller: widget.scroll, padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
       const SheetHandle(),
       // Single compact header row matching StationPanel: back, line button, destination, star, close.
@@ -268,26 +271,37 @@ class _VehiclePanelState extends State<VehiclePanel> with WidgetsBindingObserver
           padding: const EdgeInsets.only(top: 2),
           child: Text(titleCase(n), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: t.muted)),
         ),
-      // UX v2 1A: one line, always shown: how fresh the position is, the speed against the usual, the level.
-      const SizedBox(height: 6),
-      Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 6, runSpacing: 2, children: [
-        for (final (i, w) in [
-          // No network or lagging GPS (UX v2, 4A): the map draws it faded where it probably is now; say so, with its last real fix.
-          if (lagging)
-            Text(tx.vehicleEstimate(dataClock(v.positionAt, now)), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: t.muted))
-          else
-            Text(tx.vehicleFixAge(ago(age)), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: age <= 90 ? t.onTime : t.late)),
-          if (v.speed != null)
-            Text.rich(TextSpan(children: [
-              TextSpan(text: tx.vehicleSpeed(kmh(v.speed!)), style: TextStyle(fontWeight: FontWeight.w600, color: slow ? t.late : t.ink)),
-              if (usual != null) TextSpan(text: ' ${tx.vehicleUsually(kmh(usual))}', style: TextStyle(color: t.muted)),
-            ]), style: const TextStyle(fontSize: 14)),
-          if (level case (final text, final color)) Text(text, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: color)),
-        ].indexed) ...[
-          if (i > 0) Text('·', style: muted),
-          w,
-        ],
-      ]),
+      // Top surface kept clean: next stop + live ETA, and stale warning ONLY when GPS age > 90s (or offline).
+      if (nextStopName != null && nextEta != null) ...[
+        const SizedBox(height: 6),
+        Row(children: [
+          Expanded(
+            child: Text(
+              tx.lineNextStop(nextStopName),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: t.ink),
+            ),
+          ),
+          const SizedBox(width: 8),
+          EtaChip(
+            lagging ? '~${mins(nextEta)}' : mins(nextEta),
+            tier: lagging ? EtaTier.estimate : EtaTier.live,
+          ),
+        ]),
+      ],
+      if (lagging) ...[
+        const SizedBox(height: 4),
+        Text(
+          tx.vehicleEstimate(dataClock(v.positionAt, now)),
+          key: const ValueKey('vehicleStaleWarning'),
+          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: t.muted),
+        ),
+      ],
+      if (level case (final text, final color)) ...[
+        const SizedBox(height: 4),
+        Text(text, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: color)),
+      ],
       const SizedBox(height: 8),
       if (ride != null) ...[
         // On board, a stop set: where you get off and when; the same as the trip's Live Activity will say.
@@ -323,13 +337,39 @@ class _VehiclePanelState extends State<VehiclePanel> with WidgetsBindingObserver
         onStats: () => showLineSpeed(context, line: widget.line, vehicle: v),
         statsLabel: tx.vehicleLineSpeeds,
       ),
-      Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 12, children: [
-        if (run != null) Text(v.tripGuess ? tx.vehicleTripGuess(run) : tx.vehicleTrip(run), style: muted),
-        // A citybus.gr id identifies a trip slot, not a vehicle.
-        if (d.store.city.code == null) Text(tx.vehicleId(v.id), style: muted),
-        if (delay != null && ph != null && ph.level.live)
-          Text(delayWords(delay), style: TextStyle(fontSize: 14, color: delay >= 60 ? t.late : t.onTime)),
-      ]),
+      if (hasDetails)
+        Material(
+          color: t.surface,
+          borderRadius: BorderRadius.circular(Ds.rMd),
+          clipBehavior: Clip.antiAlias,
+          child: ExpansionTile(
+            key: const ValueKey('vehicleDetailsTile'),
+            tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+            childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            shape: const Border(),
+            collapsedShape: const Border(),
+            initiallyExpanded: false,
+            leading: Icon(Icons.info_outline, size: 18, color: t.muted),
+            title: Text(tx.vehicleDetails, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: t.ink)),
+            expandedCrossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 10, runSpacing: 4, children: [
+                if (!lagging)
+                  Text(tx.vehicleFixAge(ago(age)), style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: t.onTime)),
+                if (v.speed != null)
+                  Text.rich(TextSpan(children: [
+                    TextSpan(text: tx.vehicleSpeed(kmh(v.speed!)), style: TextStyle(fontWeight: FontWeight.w600, color: slow ? t.late : t.ink)),
+                    if (usual != null) TextSpan(text: ' ${tx.vehicleUsually(kmh(usual))}', style: TextStyle(color: t.muted)),
+                  ]), style: const TextStyle(fontSize: 13.5)),
+                if (run != null) Text(v.tripGuess ? tx.vehicleTripGuess(run) : tx.vehicleTrip(run), style: muted),
+                // A citybus.gr id identifies a trip slot, not a vehicle.
+                if (d.store.city.code == null) Text(tx.vehicleId(v.id), style: muted),
+                if (delay != null && ph != null && ph.level.live)
+                  Text(delayWords(delay), style: TextStyle(fontSize: 13.5, color: delay >= lateDelayThresholdS ? t.late : t.onTime)),
+              ]),
+            ],
+          ),
+        ),
       const SizedBox(height: 12),
       // The buttons last, by the thumb. Waiting: «Είμαι μέσα» (where you get off) beside «Πότε να φύγω» (stop
       // alerts are Athens only: elsewhere it is not there). On board (GPS or a stop set): where you get off.

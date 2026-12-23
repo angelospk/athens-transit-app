@@ -14,6 +14,7 @@ import '../core/nearby.dart';
 import '../data/store.dart';
 import '../l10n/l10n.dart';
 import 'about.dart';
+import 'alerts_screen.dart';
 import 'map_sel.dart';
 import 'planner_screen.dart';
 import 'rules_screen.dart';
@@ -71,10 +72,10 @@ class AppMenu extends StatelessWidget {
           ),
           // The same rows in every city, in the same order (UX v2, Harold 2026-12-10). What the backend lacks there is
           // a City flag: the planner (plan), stop alerts and statistics (city.alerts, city.stats); widgets need live
-          // arrivals. The operator's announcements need the backend's /v2/alerts (rt#43): missing everywhere.
+          // arrivals. Service updates read `/v2/alerts`.
           item(Icons.directions, l.menuPlanner, () => go(l.menuPlanner, const PlannerScreen()), missing: city.plan ? null : l.menuMissingPlanner),
           item(Icons.format_list_bulleted, l.menuLines, () => go(l.menuLines, const LinesScreen())),
-          item(Icons.campaign_outlined, l.menuUpdates, () {}, missing: l.menuMissingUpdates),
+          item(Icons.campaign_outlined, l.menuUpdates, () => go(l.menuUpdatesToday, const AlertsScreen())),
           item(Icons.notifications_outlined, l.menuAlerts, () => go(l.menuAlerts, const RulesScreen()), missing: city.alerts ? null : (noLive ?? l.menuMissingLive)),
           item(Icons.place_outlined, l.menuPlaces, () => go(l.menuPlaces, const PlacesScreen())),
           // Home-screen widgets exist only on Android.
@@ -129,6 +130,36 @@ class _CityPicker extends StatefulWidget {
 class _CityPickerState extends State<_CityPicker> {
   String _q = '';
 
+  Widget _capPills(City city) {
+    final t = context.tones;
+    final l = context.l10n;
+    final caps = cityCapabilities(city);
+    return Wrap(
+      spacing: 4,
+      runSpacing: 4,
+      children: [
+        for (final cap in caps)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(
+              color: cap == CityCapability.timetableOnly ? t.surface : t.accentSoft,
+              borderRadius: BorderRadius.circular(Ds.rPill),
+              border: Border.all(color: cap == CityCapability.timetableOnly ? t.rule : t.outline),
+            ),
+            child: Text(
+              cityCapabilityLabel(cap, l),
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w600,
+                height: 1.15,
+                color: cap == CityCapability.timetableOnly ? t.muted : t.ink,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
   Widget _main(City city) {
     final t = context.tones;
     final l = context.l10n;
@@ -152,6 +183,8 @@ class _CityPickerState extends State<_CityPicker> {
               Text(cityName(city, l), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
               const SizedBox(height: 2),
               Text(hint, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: t.muted)),
+              const SizedBox(height: 8),
+              _capPills(city),
             ]),
           ),
         ),
@@ -206,15 +239,15 @@ class _CityPickerState extends State<_CityPicker> {
           DecoratedBox(
             decoration: BoxDecoration(border: Border(bottom: BorderSide(color: t.rule))),
             child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
               minTileHeight: 48,
               selected: city == widget.current,
               title: Text(cityName(city, l), style: const TextStyle(fontSize: 16)),
-              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                if (serviceTag(city.service, l) case final tag?)
-                  Text(tag, style: TextStyle(fontSize: 12.5, color: t.muted)),
-                if (city == widget.current) ...[const SizedBox(width: 8), Icon(Icons.check, size: 20, color: t.accent)],
-              ]),
+              subtitle: Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: _capPills(city),
+              ),
+              trailing: city == widget.current ? Icon(Icons.check, size: 20, color: t.accent) : null,
               onTap: () => Navigator.pop(context, city),
             ),
           ),
