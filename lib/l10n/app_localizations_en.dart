@@ -567,6 +567,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get routeCantCatch => 'You can’t catch the ones coming now';
 
   @override
+  String routeJustMissed(Object eta, Object walk) {
+    return 'in $eta · needs $walk′ walking';
+  }
+
+  @override
   String get routeSearchingNext => 'Looking for the next bus…';
 
   @override
@@ -3134,6 +3139,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mapNorthUp => 'North up';
 
   @override
+  String get mapZoomLock => 'Lock zoom';
+
+  @override
+  String get mapExploreMode => 'Free explore';
+
+  @override
   String get mapCompassOn => 'Turn the map with the compass';
 
   @override
@@ -3218,6 +3229,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get plannerChangeTight => 'tight change';
+
+  @override
+  String get plannerTight => 'Tight';
+
+  @override
+  String get plannerOnTime => 'You can make it';
+
+  @override
+  String get plannerAlternative => 'A more comfortable trip is available';
+
+  @override
+  String get plannerSeeAlternative => 'See it';
 
   @override
   String plannerChangeEasyAt(String stop) {

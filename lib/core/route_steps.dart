@@ -116,6 +116,12 @@ String? stopIdOfStep(TripIndex ix, RouteStep s, {bool board = true}) {
 
 const _runSlackS = 600;
 
+/// The live bus that is closest to the walking deadline, but arrived just before it (within 3 min).
+/// Useful feedback even when the bus cannot be selected as the planned run.
+({Arrival a, int eta})? justMissedRun(List<({Arrival a, int eta})> xs, {required int reachS}) => xs
+    .where((x) => x.eta >= 0 && x.eta >= reachS - 180 && x.eta < reachS)
+    .fold<({Arrival a, int eta})?>(null, (best, x) => best == null || x.eta > best.eta ? x : best);
+
 int totalMinutes(List<RouteStep> steps) => steps.fold(0, (a, s) => a + s.min + s.wait);
 
 double _nearestM(Pt p, List<Pt> pts) => pts.map((q) => distM(p, q)).reduce(min);

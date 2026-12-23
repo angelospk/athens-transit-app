@@ -27,6 +27,13 @@ void main() {
     expect(pickRun(buses, reachS: 900, plannedInS: 720), isNull);
   });
 
+  test('a live bus just before the walking deadline is reported separately', () {
+    final xs = [(a: _a('missed', 180), eta: 180), (a: _a('caught', 300), eta: 300), (a: _a('too-early', 119), eta: 119)];
+    expect(justMissedRun(xs, reachS: 300)?.a.vehicleId, 'missed');
+    expect(justMissedRun(xs, reachS: 180)?.a.vehicleId, 'too-early');
+    expect(justMissedRun([(a: _a('passed', -10), eta: -10)], reachS: 120), isNull);
+  });
+
   test('a timed plan gives each bus step its planned departure', () {
     final p = parsePlan(body())!;
     final steps = planSteps(p.itineraries.single, p, null);

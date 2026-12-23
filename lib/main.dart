@@ -321,14 +321,19 @@ Future<MapSel?> deepLinkSel(Api api, DeepLink link) async {
         return StopSel(StopRef(name: s.$1, lat: s.$2, lon: s.$3, lines: linesAt(ix, s.$1, s.$2, s.$3, stopId: id), stopId: id));
       }
       if (ns == 'stasy' && city.rail) {
-        // The web's STASY id: the station's folded name and its mode (web legacy.ts stationCard).
+        // The web's STASY id: the station's folded words joined by '-' and its mode (web legacy.ts stasyKey).
         final metro = id.endsWith('-metro'), tram = id.endsWith('-tram');
-        final name = metro || tram ? id.substring(0, id.lastIndexOf('-')) : id;
-        String key(String n) => fold(n).replaceAll(RegExp(r'\s+'), ' ').trim();
+        final mode = metro ? 'metro' : tram ? 'tram' : null;
+        final name = mode == null ? id : id.substring(0, id.length - mode.length - 1);
+        String key(String n, [String? suffix]) {
+          final words = fold(n).split(RegExp(r'[\s/-]+')).where((x) => x.isNotEmpty).join('-');
+          return suffix == null ? words : '$words-$suffix';
+        }
+        final wanted = key(name, mode);
         final all = [for (final s in (await api.metro())['stations'] as List? ?? const []) s as Map<String, dynamic>];
-        final named = all.where((s) => key(s['name'] as String) == name).toList();
         bool isMetro(Map<String, dynamic> s) => (s['lines'] as List? ?? const []).any((l) => '$l'.startsWith('M'));
-        final st = named.where((s) => !(metro || tram) || isMetro(s) == metro).firstOrNull ?? named.firstOrNull;
+        final st = all.where((s) => key(s['name'] as String, isMetro(s) ? 'metro' : 'tram') == wanted).firstOrNull ??
+            all.where((s) => key(s['name'] as String) == key(name)).firstOrNull;
         if (st == null) return null;
         return StationSel(st['name'] as String, ((st['lat'] as num).toDouble(), (st['lon'] as num).toDouble()),
             lines: [for (final l in st['lines'] as List? ?? const []) '$l']);

@@ -56,6 +56,7 @@ Widget planRideChip(BuildContext context, PlanResponse r, PlanLeg l) {
   final t = context.tones, l = context.l10n;
   final k = [for (var i = 0; i < slacks.length; i++) i].reduce((a, b) => slacks[b] < slacks[a] ? b : a);
   final tight = changeTight(slacks[k]);
+  if (!tight) return null;
   final rides = it.rides;
   final stop = k + 1 < rides.length && rides[k + 1].fromStop != null ? titleCase(r.stopName(rides[k + 1].fromStop!)) : '';
   return (
@@ -88,10 +89,10 @@ class PlanRow extends StatelessWidget {
     final l = context.l10n;
     final rides = it.rides;
     final shift = it.directShift(reading?.expectedAt);
-    final times = it.timeBreakdown(shift: shift);
     final ends = planWalkEnds(it);
     final first = rides.firstOrNull;
     final change = planChangeWords(context, it, r);
+    final tight = planTightness(it, nowS: Deps.of(context).live.nowS);
     Widget walk(int m) => Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(Icons.directions_walk, size: 17, color: t.muted),
           Text('$m', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.muted, fontFeatures: Ds.tabular)),
@@ -108,18 +109,14 @@ class PlanRow extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              Text('${planClock(it.departAt)} – ${planClock(it.arriveAt + shift)}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, fontFeatures: Ds.tabular)),
-              const Spacer(),
-              Text('${((it.durationS + shift) / 60).round()}′', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, fontFeatures: Ds.tabular)),
-            ]),
-            if (times != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Text(
-                  l.plannerTimeBreakdown((times.walk / 60).round(), (times.wait / 60).round(), (times.ride / 60).round()),
-                  style: TextStyle(fontSize: 13, color: t.muted, fontFeatures: Ds.tabular),
-                ),
+              Expanded(
+                child: Text('${planClock(it.departAt)} – ${planClock(it.arriveAt + shift)}',
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, fontFeatures: Ds.tabular)),
               ),
+              const SizedBox(width: 8),
+              Text('${((it.durationS + shift) / 60).round()}′', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, fontFeatures: Ds.tabular)),
+              if (tight != null) ...[const SizedBox(width: 8), _tightBadge(context)],
+            ]),
             const SizedBox(height: 8),
             Wrap(spacing: 4, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
               if (ends.first > 0) walk(ends.first),
@@ -145,6 +142,20 @@ class PlanRow extends StatelessWidget {
           ]),
         ),
       ),
+    );
+  }
+
+  Widget _tightBadge(BuildContext context) {
+    final t = context.tones;
+    return Container(
+      key: const ValueKey('planTightBadge'),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: t.late.withValues(alpha: .10),
+        border: Border.all(color: t.late.withValues(alpha: .55)),
+        borderRadius: BorderRadius.circular(Ds.rSm),
+      ),
+      child: Text(context.l10n.plannerTight, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: t.late)),
     );
   }
 }
@@ -322,7 +333,7 @@ class _PlanTimelineState extends State<PlanTimeline> {
     final t1 = (its.map((i) => i.arriveAt).reduce(max) + q - 1) ~/ q * q;
     final ticks = [for (var s = t0; s <= t1; s += q) s];
     const labelW = 40.0; // «08:15» at 11 px, with air
-    final change = planChangeWords(context, on, widget.r, at: true);
+    final tight = planTightness(on, nowS: Deps.of(context).live.nowS);
     final first = on.rides.firstOrNull;
     final steps = planSteps(on, widget.r, null);
     final from = (label: '', pts: [on.legs.first.fromAt]);
@@ -358,11 +369,28 @@ class _PlanTimelineState extends State<PlanTimeline> {
                   padding: const EdgeInsets.symmetric(vertical: 5),
                   decoration: BoxDecoration(color: its[i] == on ? t.indicator : null, borderRadius: BorderRadius.circular(10)),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Padding(
-                      padding: EdgeInsets.only(left: x(its[i].departAt).clamp(0, max(0, w - 140)).toDouble()),
-                      child: Text('${planClock(its[i].departAt)} → ${planClock(its[i].arriveAt)} · ${(its[i].durationS / 60).round()}′',
-                          style: TextStyle(fontSize: 12, fontWeight: its[i] == on ? FontWeight.w700 : FontWeight.w500, color: t.ink, fontFeatures: Ds.tabular)),
-                    ),
+                    Builder(builder: (context) {
+                      final left = x(its[i].departAt).clamp(0, max(0, w - 140)).toDouble();
+                      final tight = planTightness(its[i], nowS: Deps.of(context).live.nowS);
+                      return Padding(
+                        padding: EdgeInsets.only(left: left),
+                        child: SizedBox(
+                          width: max(0, w - left),
+                          child: Row(children: [
+                            Expanded(
+                              child: Text('${planClock(its[i].departAt)} → ${planClock(its[i].arriveAt)} · ${(its[i].durationS / 60).round()}′',
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontSize: 12, fontWeight: its[i] == on ? FontWeight.w700 : FontWeight.w500, color: t.ink, fontFeatures: Ds.tabular)),
+                            ),
+                            if (tight != null)
+                              Padding(
+                                padding: const EdgeInsets.only(left: 6),
+                                child: Text(l.plannerTight, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: t.late)),
+                              ),
+                          ]),
+                        ),
+                      );
+                    }),
                     const SizedBox(height: 3),
                     SizedBox(
                       height: 22,
@@ -393,7 +421,7 @@ class _PlanTimelineState extends State<PlanTimeline> {
                     Text(planClock(first.departAt), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, fontFeatures: Ds.tabular)),
                 ],
               ]),
-              if (change case (final w, final c)) Padding(padding: const EdgeInsets.only(top: 4), child: Text(w, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: c))),
+              if (tight != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(l.plannerTight, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: t.late))),
               for (final (k, step) in steps.indexed)
                 if (step.kind != StepKind.walk) ...[
                   if (step.to.isNotEmpty)

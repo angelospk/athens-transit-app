@@ -577,6 +577,11 @@ class AppLocalizationsEl extends AppLocalizations {
   String get routeCantCatch => 'Δεν προλαβαίνεις αυτά που έρχονται τώρα';
 
   @override
+  String routeJustMissed(Object eta, Object walk) {
+    return 'σε $eta · θέλει $walk′ περπάτημα';
+  }
+
+  @override
   String get routeSearchingNext => 'Αναζήτηση επόμενου λεωφορείου…';
 
   @override
@@ -3132,6 +3137,12 @@ class AppLocalizationsEl extends AppLocalizations {
   String get mapNorthUp => 'Βόρειος πάνω';
 
   @override
+  String get mapZoomLock => 'Κλείδωμα ζουμ';
+
+  @override
+  String get mapExploreMode => 'Ελεύθερη εξερεύνηση';
+
+  @override
   String get mapCompassOn => 'Γύρνα τον χάρτη με την πυξίδα';
 
   @override
@@ -3216,6 +3227,18 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get plannerChangeTight => 'αλλαγή οριακά';
+
+  @override
+  String get plannerTight => 'Οριακά';
+
+  @override
+  String get plannerOnTime => 'Προλαβαίνεις';
+
+  @override
+  String get plannerAlternative => 'Υπάρχει πιο άνετη διαδρομή';
+
+  @override
+  String get plannerSeeAlternative => 'Δες την';
 
   @override
   String plannerChangeEasyAt(String stop) {

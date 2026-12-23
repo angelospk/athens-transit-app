@@ -84,7 +84,7 @@ const _tabsW = 300.0, _tabsDp = 76.0, _tabsOpenDp = 66.0, _tabsGap = 12.0;
 
 // The map buttons' capsule: 50 × 98 for two buttons, 48 more for north up, 12 under the search field (its foot 56
 // under the status bar).
-const _capW = 50.0, _capDp = 98.0, _northDp = 48.0, _capTop = 68.0;
+const _capW = 50.0, _capDp = 98.0, _northDp = 48.0, _lockDp = 48.0, _capTop = 68.0;
 
 /// The home bar shows with nothing open on the map: a line, a bus or a stop, a followed trip and a stop fix hide it.
 bool showsHomeBar(MapSel? sel, {required bool trip, required bool fixing}) => sel == null && !trip && !fixing;
@@ -237,6 +237,11 @@ List<Pt> tripStopPts(ActiveTrip trip) {
   return out;
 }
 
+/// Whether a selection is allowed to move the camera in the current Explore mode.
+/// Explicit callers can pass [force] for actions such as Locate and route preview.
+bool shouldFrameSelection(MapSel? selection, {required bool zoomLocked, bool force = false}) =>
+    !zoomLocked || force || (selection is! BusSel && selection is! LineSel && selection is! MuniSel);
+
 class MapScreen extends StatefulWidget {
   const MapScreen({super.key});
   @override
@@ -304,6 +309,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   // «Πού είμαι» as in Google Maps: a first tap centres on the user, a second turns the map with the phone's
   // compass (MapLibre's own heading), a third puts north back up. A drag leaves the compass mode.
   bool _centred = false, _compass = false;
+  bool _zoomLocked = false; // session-local Explore mode: selection cards stay open without moving the camera
   final _bearing = ValueNotifier<double>(0); // the map's rotation, degrees; a needle shows when it is not north-up
   bool _located = false; // the first position request has answered (with a place or without)
   List<Station> _metroSt = const [], _railSt = const []; // for the nearest stops
@@ -663,7 +669,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     final size = _sheetSize;
     if (_selWas == null && s != null && homeOpen.value && size != null) _homeAt = size.clamp(_half, _full);
     _selWas = s;
-    followBus.value = s is BusSel; // the map follows an open bus until the user moves the map
+    followBus.value = s is BusSel && !_zoomLocked; // Explore mode keeps the camera still
     // Closed: the map as it was before, the home tab open or only its bar.
     final to = s != null ? sheetExtentFor(s) : homeOpen.value ? _homeAt : _collapsed;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -706,7 +712,8 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
 
   // The camera goes to a selection, framed in the map its sheet leaves free (viewExtent). Before the map exists (a
   // link opened the app) onMapCreated calls it again.
-  void _frame(MapSel? s, {LineSel? previous}) {
+  void _frame(MapSel? s, {LineSel? previous, bool force = false}) {
+    if (!shouldFrameSelection(s, zoomLocked: _zoomLocked, force: force)) return;
     final ext = viewExtent(sheetExtentFor(s), _collapsed);
     switch (s) {
       case StopSel(:final stop):
@@ -730,7 +737,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       case LineSel(:final line, :final variants):
         // The static can come seconds later: by then the user may be looking elsewhere on the map.
         Deps.of(context).api.lineStatic(line).then((st) {
-          if (!mounted || !identical(mapSel.value, s) || identical(_browsed, s)) return;
+          if (!mounted || !identical(mapSel.value, s) || identical(_browsed, s) || !shouldFrameSelection(s, zoomLocked: _zoomLocked, force: force)) return;
           // LinePanel resolves the default direction of a two-way line after loading.
           // It is still the same selection, even though its variants have just appeared.
           final resolving = previous?.line == line && previous?.variants == null;
@@ -1521,7 +1528,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       await m.setGeoJsonSource('vehicles', {'type': 'FeatureCollection', 'features': features});
     }
     if (vehiclesOnly) return;
-    if (followBus.value && sel is BusSel) {
+    if (!_zoomLocked && followBus.value && sel is BusSel) {
       final v = vehicles.where((x) => x.id == sel.vehicleId && x.line == sel.line).firstOrNull;
       if (v != null) {
         final p = _motion.shown('${v.line}|${v.id}') ?? _glidePos(v, nowS);
@@ -1837,7 +1844,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                   builder: (context, _) {
                     final b = _bearing.value;
                     final north = !_compass && b > 2 && b < 358;
-                    final foot = inset.top + _capTop + _capDp + (north ? _northDp : 0) + 8;
+                    final foot = inset.top + _capTop + _capDp + _lockDp + (north ? _northDp : 0) + 8;
                     final covered = !folded && h * (1 - _extent.value) < foot;
                     return IgnorePointer(
                       ignoring: covered,
@@ -1849,9 +1856,14 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                           compass: _compass,
                           centred: _centred,
                           bearing: b,
+                          zoomLocked: _zoomLocked,
                           onLayers: () => _mapSheet(context, d.store),
                           onNorth: () => _map?.animateCamera(CameraUpdate.bearingTo(0)),
                           onLocate: _locate,
+                          onZoomLock: () => setState(() {
+                            _zoomLocked = !_zoomLocked;
+                            if (_zoomLocked) followBus.value = false;
+                          }),
                         ),
                       ),
                     );
@@ -2002,6 +2014,16 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
             if (showsHomeBar(sel, trip: trip != null, fixing: stopFix.value != null))
               Positioned(left: 0, right: 0, bottom: inset.bottom + _tabsGap, child: const Center(child: HomeBar())),
             // Last, so the search results lie over the map buttons and the sheet.
+            if (stopFix.value == null && trip == null)
+              if (searchOpen.value)
+                Positioned.fill(
+                  child: GestureDetector(
+                    key: const ValueKey('searchDismissScrim'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: closeSearchIfOpen,
+                    child: ColoredBox(color: t.ink.withValues(alpha: .10)),
+                  ),
+                ),
             if (stopFix.value == null && trip == null)
               ValueListenableBuilder<double>(
                 valueListenable: _extent,
@@ -2770,10 +2792,13 @@ class MapControls extends StatelessWidget {
     required this.onLayers,
     required this.onLocate,
     required this.onNorth,
+    this.zoomLocked = false,
+    this.onZoomLock,
   });
-  final bool layersOn, compass, centred;
+  final bool layersOn, compass, centred, zoomLocked;
   final double bearing; // the map's rotation, degrees
   final VoidCallback onLayers, onLocate, onNorth;
+  final VoidCallback? onZoomLock;
 
   @override
   Widget build(BuildContext context) {
@@ -2786,7 +2811,7 @@ class MapControls extends StatelessWidget {
     Widget rule() => Container(width: 30, height: 1, color: t.ink.withValues(alpha: .2));
     return SizedBox(
       width: _capW,
-      height: _capDp + (north ? _northDp : 0),
+      height: _capDp + (onZoomLock != null ? _lockDp : 0) + (north ? _northDp : 0),
       child: _Glass(
         child: Column(children: [
           button('mapLayersBtn', layersOn ? l.mapLayersMine : l.mapLayers,
@@ -2798,6 +2823,11 @@ class MapControls extends StatelessWidget {
             rule(),
             button('mapNorthBtn', l.mapNorthUp,
                 Transform.rotate(angle: -bearing * pi / 180, child: const Icon(Icons.navigation, color: Color(0xFFD93025))), onNorth),
+          ],
+          if (onZoomLock != null) ...[
+            rule(),
+            button('mapZoomLockBtn', zoomLocked ? l.mapExploreMode : l.mapZoomLock,
+                Icon(zoomLocked ? Icons.lock : Icons.lock_open, color: zoomLocked ? t.accent : t.ink), onZoomLock!),
           ],
         ]),
       ),

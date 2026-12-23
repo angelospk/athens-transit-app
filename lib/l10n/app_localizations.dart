@@ -1004,6 +1004,12 @@ abstract class AppLocalizations {
   /// **'Δεν προλαβαίνεις αυτά που έρχονται τώρα'**
   String get routeCantCatch;
 
+  /// No description provided for @routeJustMissed.
+  ///
+  /// In el, this message translates to:
+  /// **'σε {eta} · θέλει {walk}′ περπάτημα'**
+  String routeJustMissed(Object eta, Object walk);
+
   /// No description provided for @routeSearchingNext.
   ///
   /// In el, this message translates to:
@@ -4951,6 +4957,18 @@ abstract class AppLocalizations {
   /// **'Βόρειος πάνω'**
   String get mapNorthUp;
 
+  /// Map button tooltip: turn on Explore mode so selections do not move the camera.
+  ///
+  /// In el, this message translates to:
+  /// **'Κλείδωμα ζουμ'**
+  String get mapZoomLock;
+
+  /// Map button tooltip when Explore mode (zoom lock) is active.
+  ///
+  /// In el, this message translates to:
+  /// **'Ελεύθερη εξερεύνηση'**
+  String get mapExploreMode;
+
   /// Map button tooltip after centring: the next tap rotates the map with the phone's compass.
   ///
   /// In el, this message translates to:
@@ -5082,6 +5100,30 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'αλλαγή οριακά'**
   String get plannerChangeTight;
+
+  /// No description provided for @plannerTight.
+  ///
+  /// In el, this message translates to:
+  /// **'Οριακά'**
+  String get plannerTight;
+
+  /// No description provided for @plannerOnTime.
+  ///
+  /// In el, this message translates to:
+  /// **'Προλαβαίνεις'**
+  String get plannerOnTime;
+
+  /// No description provided for @plannerAlternative.
+  ///
+  /// In el, this message translates to:
+  /// **'Υπάρχει πιο άνετη διαδρομή'**
+  String get plannerAlternative;
+
+  /// No description provided for @plannerSeeAlternative.
+  ///
+  /// In el, this message translates to:
+  /// **'Δες την'**
+  String get plannerSeeAlternative;
 
   /// No description provided for @plannerChangeEasyAt.
   ///

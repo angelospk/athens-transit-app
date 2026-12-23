@@ -25,7 +25,7 @@ import '../core/models.dart';
 import '../core/near_home.dart' show departureClock;
 import '../core/nearby.dart';
 import '../core/geo.dart' show distM;
-import '../core/plan.dart' show Itinerary, PlanResponse, TripDraw, planSteps;
+import '../core/plan.dart' show Itinerary, PlanResponse, TripDraw, planSteps, planTightness;
 import '../core/rail.dart';
 import '../core/rail_live.dart';
 import '../core/route_steps.dart';
@@ -59,13 +59,14 @@ void openRoute(BuildContext context,
         ({DateTime depart, DateTime arrive})? timed,
         Itinerary? itinerary,
         PlanResponse? planResponse,
+        VoidCallback? onAlternative,
         bool evening = false}) {
   // A preview opened during trip focus leaves the followed route on the map.
   if (activeTrip.value == null) tripDraw.value = draw;
   Navigator.of(context).push(MaterialPageRoute<void>(
     settings: RouteSettings(name: context.l10n.plannerTitle),
     builder: (_) => RouteScreen(
-        ix: ix, steps: steps, from: from, to: to, live: live, stations: stations, timed: timed, draw: draw, itinerary: itinerary, planResponse: planResponse, evening: evening),
+        ix: ix, steps: steps, from: from, to: to, live: live, stations: stations, timed: timed, draw: draw, itinerary: itinerary, planResponse: planResponse, onAlternative: onAlternative, evening: evening),
   ));
 }
 
@@ -83,11 +84,13 @@ class RouteScreen extends StatelessWidget {
     this.itinerary,
     this.evening = false,
     this.planResponse,
+    this.onAlternative,
   });
   final TripDraw? draw; // the trip's legs for the map; null: not drawn
   final bool evening;
   final Itinerary? itinerary; // a timed trip: the planner's itinerary
   final PlanResponse? planResponse; // a timed trip: the planner's answer (line colours)
+  final VoidCallback? onAlternative;
   final TripIndex ix;
   final List<RouteStep> steps;
   final PlanEnd from, to;
@@ -148,6 +151,7 @@ class RouteScreen extends StatelessWidget {
     final steps = start == null ? this.steps : trainSteps(start);
     final times = start == null ? null : stepItinerary(steps, from: from, to: to, startS: start);
     final t = context.tones;
+    final tight = itinerary == null ? null : planTightness(itinerary!, nowS: Deps.of(context).live.nowS);
     final tm = times == null ? timed : (
       depart: DateTime.fromMillisecondsSinceEpoch(times.departAt * 1000),
       arrive: DateTime.fromMillisecondsSinceEpoch(times.arriveAt * 1000),
@@ -301,6 +305,26 @@ class RouteScreen extends StatelessWidget {
             }),
           ),
           Divider(height: 1, color: t.rule),
+          if (tight != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+              child: Material(
+                color: t.late.withValues(alpha: .10),
+                borderRadius: BorderRadius.circular(Ds.rSm),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 9, 8, 9),
+                  child: Row(children: [
+                    Icon(Icons.warning_amber_outlined, size: 19, color: t.late),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(context.l10n.plannerTight, style: TextStyle(fontWeight: FontWeight.w700, color: t.late)),
+                    ),
+                    if (onAlternative != null)
+                      TextButton(onPressed: onAlternative, child: Text(context.l10n.plannerSeeAlternative)),
+                  ]),
+                ),
+              ),
+            ),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -1098,7 +1122,9 @@ class _NextBusState extends State<_NextBus> {
     final age = _arrivals.isEmpty ? 0 : max(0, now - _at);
     // A timed trip follows its planned run (#38); else the first bus there is time to reach.
     final planned = s.departAt == null ? null : s.departAt! - now;
-    final next = pickRun([for (final a in _arrivals) (a: a, eta: a.etaS - age)], reachS: widget.reachMin * 60, plannedInS: planned);
+    final readings = [for (final a in _arrivals) (a: a, eta: a.etaS - age)];
+    final next = pickRun(readings, reachS: widget.reachMin * 60, plannedInS: planned);
+    final missed = justMissedRun(readings, reachS: widget.reachMin * 60);
     final leaveAt = next?.eta ?? planned;
     final leave = leaveAt == null || !widget.first ? null : leaveInMinutes(leaveAt, widget.reachMin, 1);
     final (name, lat, lon) = _stop;
@@ -1106,7 +1132,12 @@ class _NextBusState extends State<_NextBus> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: 6),
-        if (next == null && planned != null && planned > -60 && _asked) // the planned run, not live (yet)
+        if (missed != null)
+          Text(
+            context.l10n.routeJustMissed(mins(missed.eta), widget.reachMin),
+            style: TextStyle(fontSize: 13, color: t.late, fontWeight: FontWeight.w600),
+          ),
+        if (next == null && missed == null && planned != null && planned > -60 && _asked) // the planned run, not live (yet)
           Text(
             '${context.l10n.routePlannedNotLive(clockIn(planned))}${leave == null ? '' : leave <= 0 ? ' · ${context.l10n.routeLeaveNow}' : ' · ${context.l10n.routeLeaveIn(leave)}'}',
             style: TextStyle(fontSize: 13, color: t.muted),
@@ -1118,8 +1149,8 @@ class _NextBusState extends State<_NextBus> {
           )
         else
           Row(children: [
-            Dot(delayNote(context, next.a.delayS)?.$2 ?? t.onTime),
-            const SizedBox(width: 6),
+            EtaChip(mins(next.eta), live: true),
+            const SizedBox(width: 8),
             Expanded(
               child: Text(
                 '${planned != null ? context.l10n.routePlannedBus(mins(next.eta), clockIn(next.eta)) : context.l10n.routeNextCatch(mins(next.eta), clockIn(next.eta))}${leave == null ? '' : leave <= 0 ? ' · ${context.l10n.routeLeaveNow}' : ' · ${context.l10n.routeLeaveIn(leave)}'}',

@@ -55,6 +55,9 @@ const _metro = {
   'stations': [
     {'name': 'Σύνταγμα', 'lat': 37.9753, 'lon': 23.7355, 'lines': ['M2', 'M3']},
     {'name': 'Σύνταγμα', 'lat': 37.9750, 'lon': 23.7360, 'lines': ['T6']},
+    {'name': 'Δ. ΠΛΑΚΕΝΤΙΑΣ', 'lat': 38.0246, 'lon': 23.8343, 'lines': ['M3']},
+    {'name': 'Ελληνικό', 'lat': 37.8924, 'lon': 23.7474, 'lines': ['M2']},
+    {'name': 'Ελληνικό', 'lat': 37.8925, 'lon': 23.7475, 'lines': ['T7']},
   ],
 };
 
@@ -156,6 +159,27 @@ void main() {
     await open('https://staseis.gr/athens/stop/stasy-%CF%83%CF%85%CE%BD%CF%84%CE%B1%CE%B3%CE%BC%CE%B1-tram');
     sel = mapSel.value as StationSel;
     expect(sel.lines, ['T6']);
+  });
+
+  test('STASY station ids normalize separators and keep metro or tram mode', () async {
+    await open('https://staseis.gr/athens/stop/stasy-%CE%B4.%20%CF%80%CE%BB%CE%B1%CE%BA%CE%B5%CE%BD%CF%84%CE%B9%CE%B1%CF%82-metro');
+    var sel = mapSel.value as StationSel;
+    expect(sel.name, 'Δ. ΠΛΑΚΕΝΤΙΑΣ');
+    expect(sel.lines, ['M3']);
+
+    await open('https://staseis.gr/athens/stop/stasy-%CE%B5%CE%BB%CE%BB%CE%B7%CE%BD%CE%B9%CE%BA%CE%BF-metro');
+    sel = mapSel.value as StationSel;
+    expect(sel.lines, ['M2']);
+
+    await open('https://staseis.gr/athens/stop/stasy-%CE%B5%CE%BB%CE%BB%CE%B7%CE%BD%CE%B9%CE%BA%CE%BF-tram');
+    sel = mapSel.value as StationSel;
+    expect(sel.lines, ['T7']);
+
+    // Mode-less STASY link falls back cleanly to the matching station name.
+    await open('https://staseis.gr/athens/stop/stasy-%CE%B4.-%CF%80%CE%BB%CE%B1%CE%BA%CE%B5%CE%BD%CF%84%CE%B9%CE%B1%CF%82');
+    sel = mapSel.value as StationSel;
+    expect(sel.name, 'Δ. ΠΛΑΚΕΝΤΙΑΣ');
+    expect(sel.lines, ['M3']);
   });
 
   test('a suburban rail station opens with its railway id', () async {

@@ -168,6 +168,8 @@
   "routeLeaveInTime": "Leave on time",
   "routeNoBusNear": "No bus with GPS nearby right now",
   "routeCantCatch": "You can’t catch the ones coming now",
+  "routeJustMissed": "in {eta} · needs {walk}′ walking",
+  "@routeJustMissed": {"placeholders": {"eta": {}, "walk": {}}},
   "routeSearchingNext": "Looking for the next bus…",
   "routeNextCatch": "Next one you can catch: {eta} ({clock})",
   "routePlannedBus": "Your planned bus in {eta} ({clock})",
@@ -925,6 +927,8 @@
   "compassNW": "NW",
   "mapStopTowards": "towards {dest}",
   "mapNorthUp": "North up",
+  "mapZoomLock": "Lock zoom",
+  "mapExploreMode": "Free explore",
   "mapCompassOn": "Turn the map with the compass",
   "mapCompassOff": "Stop the compass",
   "lineStopsCount": "Stops · {n}",
@@ -954,6 +958,10 @@
   },
   "plannerChangeEasy": "easy change",
   "plannerChangeTight": "tight change",
+  "plannerTight": "Tight",
+  "plannerOnTime": "You can make it",
+  "plannerAlternative": "A more comfortable trip is available",
+  "plannerSeeAlternative": "See it",
   "plannerChangeEasyAt": "change at {stop}, easy",
   "@plannerChangeEasyAt": {
     "placeholders": {
