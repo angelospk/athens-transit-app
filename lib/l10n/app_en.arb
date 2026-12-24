@@ -962,8 +962,14 @@
   "plannerChangeTight": "tight change",
   "plannerTight": "Tight",
   "plannerOnTime": "You can make it",
-  "plannerAlternative": "A more comfortable trip is available",
+  "plannerOnTimeChange": "You can make it · {min}′ before the change",
+  "plannerAlternative": "More comfortable option: {depart} → {arrive} · {mins}′",
+  "plannerAlternativeSame": "same duration",
   "plannerSeeAlternative": "See it",
+  "plannerTightLeaveNow": "Tight: leave now",
+  "plannerTightLeaveIn": "Tight: {min}′ to leave",
+  "plannerTightChangeNow": "Tight: change with no wait",
+  "plannerTightChangeIn": "Tight: change with {min}′ wait",
   "plannerChangeEasyAt": "change at {stop}, easy",
   "@plannerChangeEasyAt": {
     "placeholders": {

@@ -5125,17 +5125,53 @@ abstract class AppLocalizations {
   /// **'Προλαβαίνεις'**
   String get plannerOnTime;
 
+  /// No description provided for @plannerOnTimeChange.
+  ///
+  /// In el, this message translates to:
+  /// **'Προλαβαίνεις · φτάνεις {min}′ πριν την αλλαγή'**
+  String plannerOnTimeChange(int min);
+
   /// No description provided for @plannerAlternative.
   ///
   /// In el, this message translates to:
-  /// **'Υπάρχει πιο άνετη διαδρομή'**
-  String get plannerAlternative;
+  /// **'Πιο άνετη επιλογή: {depart} → {arrive} · {mins}′'**
+  String plannerAlternative(String depart, String arrive, int mins);
+
+  /// No description provided for @plannerAlternativeSame.
+  ///
+  /// In el, this message translates to:
+  /// **'ίδια διάρκεια'**
+  String get plannerAlternativeSame;
 
   /// No description provided for @plannerSeeAlternative.
   ///
   /// In el, this message translates to:
   /// **'Δες την'**
   String get plannerSeeAlternative;
+
+  /// No description provided for @plannerTightLeaveNow.
+  ///
+  /// In el, this message translates to:
+  /// **'Οριακά: ξεκίνα τώρα'**
+  String get plannerTightLeaveNow;
+
+  /// No description provided for @plannerTightLeaveIn.
+  ///
+  /// In el, this message translates to:
+  /// **'Οριακά: {min}′ για να ξεκινήσεις'**
+  String plannerTightLeaveIn(int min);
+
+  /// No description provided for @plannerTightChangeNow.
+  ///
+  /// In el, this message translates to:
+  /// **'Οριακά: αλλαγή χωρίς αναμονή'**
+  String get plannerTightChangeNow;
+
+  /// No description provided for @plannerTightChangeIn.
+  ///
+  /// In el, this message translates to:
+  /// **'Οριακά: αλλαγή με {min}′ αναμονή'**
+  String plannerTightChangeIn(int min);
 
   /// No description provided for @plannerChangeEasyAt.
   ///

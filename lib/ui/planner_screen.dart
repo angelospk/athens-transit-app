@@ -591,7 +591,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
     if (steps.isEmpty) return;
     final nowS = Deps.of(context).live.nowS;
     String tripKey(Itinerary row) => '${row.departAt}|${row.rides.map((ride) => ride.line ?? '').join('|')}';
-    final picked = planTightness(it, nowS: nowS) == null
+    final alternative = planTightness(it, nowS: nowS) == null
         ? null
         : planAlternative(
             _upcoming(r),
@@ -601,11 +601,11 @@ class _PlannerScreenState extends State<PlannerScreen> {
             mins: (row) => (row.durationS / 60).round(),
             tight: (row) => planTightness(row, nowS: nowS) != null,
           );
-    final alternative = picked != null && planTightness(picked, nowS: nowS) == null ? picked : null;
     openRoute(context, ix: ix, steps: steps, from: from, to: to, live: _at == null, stations: _stations,
         draw: planDraw(it, r),
         itinerary: it,
         planResponse: r,
+        alternative: alternative,
         onAlternative: alternative == null
             ? null
             : () {

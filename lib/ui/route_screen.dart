@@ -27,7 +27,7 @@ import '../core/models.dart';
 import '../core/near_home.dart' show departureClock;
 import '../core/nearby.dart';
 import '../core/geo.dart' show distM;
-import '../core/plan.dart' show Itinerary, PlanResponse, TripDraw, planSteps, planTightness, tripLegForStep;
+import '../core/plan.dart' show Itinerary, PlanResponse, PlanTightReason, TripDraw, planChangeWait, planSteps, planTightness, tripLegForStep;
 import '../core/rail.dart';
 import '../core/rail_live.dart';
 import '../core/route_steps.dart';
@@ -117,6 +117,7 @@ void openRoute(BuildContext context,
         ({DateTime depart, DateTime arrive})? timed,
         Itinerary? itinerary,
         PlanResponse? planResponse,
+        Itinerary? alternative,
         VoidCallback? onAlternative,
         bool evening = false}) {
   // A preview opened during trip focus leaves the followed route on the map.
@@ -124,7 +125,7 @@ void openRoute(BuildContext context,
   Navigator.of(context).push(MaterialPageRoute<void>(
     settings: RouteSettings(name: context.l10n.plannerTitle),
     builder: (_) => RouteScreen(
-        ix: ix, steps: steps, from: from, to: to, live: live, stations: stations, timed: timed, draw: draw, itinerary: itinerary, planResponse: planResponse, onAlternative: onAlternative, evening: evening),
+        ix: ix, steps: steps, from: from, to: to, live: live, stations: stations, timed: timed, draw: draw, itinerary: itinerary, planResponse: planResponse, alternative: alternative, onAlternative: onAlternative, evening: evening),
   ));
 }
 
@@ -142,12 +143,14 @@ class RouteScreen extends StatelessWidget {
     this.itinerary,
     this.evening = false,
     this.planResponse,
+    this.alternative,
     this.onAlternative,
   });
   final TripDraw? draw; // the trip's legs for the map; null: not drawn
   final bool evening;
   final Itinerary? itinerary; // a timed trip: the planner's itinerary
   final PlanResponse? planResponse; // a timed trip: the planner's answer (line colours)
+  final Itinerary? alternative; // a tight trip: the suggested alternative
   final VoidCallback? onAlternative;
   final TripIndex ix;
   final List<RouteStep> steps;
@@ -209,7 +212,25 @@ class RouteScreen extends StatelessWidget {
     final steps = start == null ? this.steps : trainSteps(start);
     final times = start == null ? null : stepItinerary(steps, from: from, to: to, startS: start);
     final t = context.tones;
+    final l = context.l10n;
     final tight = itinerary == null ? null : planTightness(itinerary!, nowS: Deps.of(context).live.nowS);
+    final changeWaitS = itinerary == null ? null : planChangeWait(itinerary!);
+    final tightReason = tight == null ? null : switch (tight.reason) {
+      PlanTightReason.leaveNow => l.plannerTightLeaveNow,
+      PlanTightReason.leaveInOne => l.plannerTightLeaveIn(tight.minutes),
+      PlanTightReason.changeNow => l.plannerTightChangeNow,
+      PlanTightReason.changeInOne => l.plannerTightChangeIn(tight.minutes),
+      PlanTightReason.changeInTwo => l.plannerTightChangeIn(tight.minutes),
+    };
+    final alt = alternative;
+    String? altLine;
+    if (tight != null && alt != null && itinerary != null) {
+      final altMins = (alt.durationS / 60).round();
+      final diff = altMins - (itinerary!.durationS / 60).round();
+      final depart = hm(DateTime.fromMillisecondsSinceEpoch(alt.departAt * 1000, isUtc: true));
+      final arrive = hm(DateTime.fromMillisecondsSinceEpoch(alt.arriveAt * 1000, isUtc: true));
+      altLine = '${l.plannerAlternative(depart, arrive, altMins)}${diff == 0 ? ' · ${l.plannerAlternativeSame}' : ' (${diff > 0 ? '+' : ''}$diff′)'}';
+    }
     final tm = times == null ? timed : (
       depart: DateTime.fromMillisecondsSinceEpoch(times.departAt * 1000),
       arrive: DateTime.fromMillisecondsSinceEpoch(times.arriveAt * 1000),
@@ -352,6 +373,17 @@ class RouteScreen extends StatelessWidget {
                       style: TextStyle(fontSize: 12, color: t.muted),
                     ),
                   ],
+                  if (itinerary != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      tight != null
+                          ? l.plannerTight
+                          : changeWaitS == null
+                              ? l.plannerOnTime
+                              : l.plannerOnTimeChange((changeWaitS / 60).round()),
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: tight != null ? t.late : t.onTime),
+                    ),
+                  ],
                 ],
               );
               final buttons = [
@@ -381,6 +413,7 @@ class RouteScreen extends StatelessWidget {
           Divider(height: 1, color: t.rule),
           if (tight != null)
             Padding(
+              key: const ValueKey('plannerTightBox'),
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
               child: Material(
                 color: t.late.withValues(alpha: .10),
@@ -391,10 +424,16 @@ class RouteScreen extends StatelessWidget {
                     Icon(Icons.warning_amber_outlined, size: 19, color: t.late),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Text(context.l10n.plannerTight, style: TextStyle(fontWeight: FontWeight.w700, color: t.late)),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(tightReason!, style: TextStyle(fontWeight: FontWeight.w700, color: t.late)),
+                        if (altLine != null) ...[
+                          const SizedBox(height: 2),
+                          Text(altLine, style: TextStyle(fontSize: 12.5, color: t.muted)),
+                        ],
+                      ]),
                     ),
                     if (onAlternative != null)
-                      TextButton(onPressed: onAlternative, child: Text(context.l10n.plannerSeeAlternative)),
+                      TextButton(onPressed: onAlternative, child: Text(l.plannerSeeAlternative)),
                   ]),
                 ),
               ),

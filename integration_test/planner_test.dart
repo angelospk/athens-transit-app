@@ -33,8 +33,9 @@ Map<String, dynamic> _leg(String kind, String? a, String? b, (double, double) p,
     };
 
 // Two trips around now: M1 then M2 with 3′ to spare at Ομόνοια; the 550 then M2 with 90 s: tight.
+// Ten minutes ahead keeps the comfortable trip's departure clear of the tight threshold while the test runs.
 Map<String, dynamic> _plan() {
-  final n = nowS() ~/ 60 * 60 + 120;
+  final n = (nowS() ~/ 60 + 10) * 60;
   return {
     'service_day': '2026-12-10',
     'after': n,
@@ -96,29 +97,46 @@ void main() {
       await beat(t);
       showPlanner(from: (label: 'Κηφισιά', pts: [_kifStart]), to: (label: 'Σύνταγμα', pts: [_synEnd]));
 
-      // 7A: each trip a row.
+      // 7A: each trip a row; the tight change has the «Οριακά» badge, the comfortable trip none.
       await waitFor(t, find.text('Επόμενες διαδρομές'));
       await waitFor(t, find.text('από Κηφισιά'));
-      expect(find.text('αλλαγή άνετα'), findsOneWidget);
-      expect(find.text('αλλαγή οριακά'), findsOneWidget);
-      expect(find.text('Περπάτημα 11′ · Αναμονή 4′ · Διαδρομή 36′'), findsOneWidget);
+      expect(find.byKey(const ValueKey('planTightBadge')), findsOneWidget);
+      expect(find.text('αλλαγή άνετα'), findsNothing);
       expect(find.text('M1'), findsOneWidget);
       await idle(t, const Duration(seconds: 2));
 
-      // 7C: the same trips on one time axis.
+      // A tight trip's detail: «Οριακά» with the reason, the best alternative and «Δες την».
+      await t.tap(find.text('550'));
+      await waitFor(t, find.byKey(const ValueKey('plannerTightBox')));
+      await waitFor(t, find.text('Οριακά: αλλαγή με 2′ αναμονή'));
+      expect(find.text('Οριακά'), findsOneWidget);
+      expect(find.textContaining('Πιο άνετη επιλογή:'), findsOneWidget);
+      expect(find.textContaining('(+11′'), findsOneWidget);
+      await t.tap(find.text('Δες την'));
+      await waitFor(t, find.text('Προλαβαίνεις · φτάνεις 3′ πριν την αλλαγή'));
+      expect(find.byKey(const ValueKey('plannerTightBox')), findsNothing);
+      expect(find.text('Δες την'), findsNothing);
+      await idle(t, const Duration(seconds: 1));
+      await t.binding.handlePopRoute();
+      await waitFor(t, find.text('από Κηφισιά'));
+
+      // 7C: the same trips on one time axis; the first bar is the tight 550 trip, the second the M1 trip.
       await t.tap(find.byKey(const ValueKey('planView')));
       await waitFor(t, find.text('Πάτα μια μπάρα για να διαλέξεις.'));
-      expect(find.text('αλλαγή Ομόνοια άνετα'), findsOneWidget);
+      expect(find.text('αλλαγή Ομόνοια άνετα'), findsNothing);
+      expect(find.text('Οριακά'), findsWidgets);
+      expect(find.text('Κατέβα: Ομόνοια'), findsNothing);
       await t.tap(find.byKey(const ValueKey('bar-1')));
-      await waitFor(t, find.text('αλλαγή Ομόνοια οριακά'));
+      await waitFor(t, find.text('Κατέβα: Ομόνοια'));
+      expect(find.text('Οριακά'), findsOneWidget); // only the tight bar's badge remains
       await idle(t, const Duration(seconds: 1));
-      await t.tap(find.byKey(const ValueKey('bar-0')));
-      await waitFor(t, find.text('αλλαγή Ομόνοια άνετα'));
 
       // Its steps: down to the platform, the change inside the station, the way out with OSM metro exit,
       // a Google Maps walking button, and the sticky «Ακολούθησε τη διαδρομή» CTA.
       await t.tap(find.text('Βήματα'));
       await waitFor(t, find.text('Στην αποβάθρα · σταθμός Κηφισιά'));
+      expect(find.text('Προλαβαίνεις · φτάνεις 3′ πριν την αλλαγή'), findsOneWidget);
+      expect(find.byKey(const ValueKey('plannerTightBox')), findsNothing);
       expect(find.text('Αλλαγή στη M2 · Ομόνοια'), findsOneWidget);
       expect(find.byKey(const ValueKey('routeWalkMaps0')), findsOneWidget);
       expect(find.byKey(const ValueKey('routeFollowTripBtn')), findsOneWidget);

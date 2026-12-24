@@ -3366,8 +3366,48 @@
   "plannerChangeTight": "αλλαγή οριακά",
   "plannerTight": "Οριακά",
   "plannerOnTime": "Προλαβαίνεις",
-  "plannerAlternative": "Υπάρχει πιο άνετη διαδρομή",
+  "plannerOnTimeChange": "Προλαβαίνεις · φτάνεις {min}′ πριν την αλλαγή",
+  "@plannerOnTimeChange": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "plannerAlternative": "Πιο άνετη επιλογή: {depart} → {arrive} · {mins}′",
+  "@plannerAlternative": {
+    "placeholders": {
+      "depart": {
+        "type": "String"
+      },
+      "arrive": {
+        "type": "String"
+      },
+      "mins": {
+        "type": "int"
+      }
+    }
+  },
+  "plannerAlternativeSame": "ίδια διάρκεια",
   "plannerSeeAlternative": "Δες την",
+  "plannerTightLeaveNow": "Οριακά: ξεκίνα τώρα",
+  "plannerTightLeaveIn": "Οριακά: {min}′ για να ξεκινήσεις",
+  "@plannerTightLeaveIn": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "plannerTightChangeNow": "Οριακά: αλλαγή χωρίς αναμονή",
+  "plannerTightChangeIn": "Οριακά: αλλαγή με {min}′ αναμονή",
+  "@plannerTightChangeIn": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
   "@plannerChangeTight": {
     "description": "Planner row: under 3 min to spare at a change"
   },

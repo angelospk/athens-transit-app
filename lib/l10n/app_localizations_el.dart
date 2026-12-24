@@ -3243,10 +3243,36 @@ class AppLocalizationsEl extends AppLocalizations {
   String get plannerOnTime => 'Προλαβαίνεις';
 
   @override
-  String get plannerAlternative => 'Υπάρχει πιο άνετη διαδρομή';
+  String plannerOnTimeChange(int min) {
+    return 'Προλαβαίνεις · φτάνεις $min′ πριν την αλλαγή';
+  }
+
+  @override
+  String plannerAlternative(String depart, String arrive, int mins) {
+    return 'Πιο άνετη επιλογή: $depart → $arrive · $mins′';
+  }
+
+  @override
+  String get plannerAlternativeSame => 'ίδια διάρκεια';
 
   @override
   String get plannerSeeAlternative => 'Δες την';
+
+  @override
+  String get plannerTightLeaveNow => 'Οριακά: ξεκίνα τώρα';
+
+  @override
+  String plannerTightLeaveIn(int min) {
+    return 'Οριακά: $min′ για να ξεκινήσεις';
+  }
+
+  @override
+  String get plannerTightChangeNow => 'Οριακά: αλλαγή χωρίς αναμονή';
+
+  @override
+  String plannerTightChangeIn(int min) {
+    return 'Οριακά: αλλαγή με $min′ αναμονή';
+  }
 
   @override
   String plannerChangeEasyAt(String stop) {

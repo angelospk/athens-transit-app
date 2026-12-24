@@ -155,6 +155,24 @@ void main() {
     expect(picked?.at, '08:10');
   });
 
+  test('planAlternative falls back to the closest duration when every alternative is tight', () {
+    const rows = [
+      (at: '08:00', mins: 30, tight: true),
+      (at: '08:05', mins: 34, tight: true),
+      (at: '08:10', mins: 32, tight: true),
+      (at: '08:15', mins: 25, tight: true),
+    ];
+    final picked = planAlternative(
+      rows,
+      currentAt: '08:00',
+      currentMins: 30,
+      at: (r) => r.at,
+      mins: (r) => r.mins,
+      tight: (r) => r.tight,
+    );
+    expect(picked?.at, '08:10');
+  });
+
   test('the breakdown counts the gaps before rides independently of the reported total', () {
     final raw = body();
     (raw['itineraries'] as List).first['duration_s'] = 9999;

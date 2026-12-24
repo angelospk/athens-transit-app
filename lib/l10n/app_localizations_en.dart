@@ -3245,10 +3245,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get plannerOnTime => 'You can make it';
 
   @override
-  String get plannerAlternative => 'A more comfortable trip is available';
+  String plannerOnTimeChange(int min) {
+    return 'You can make it · $min′ before the change';
+  }
+
+  @override
+  String plannerAlternative(String depart, String arrive, int mins) {
+    return 'More comfortable option: $depart → $arrive · $mins′';
+  }
+
+  @override
+  String get plannerAlternativeSame => 'same duration';
 
   @override
   String get plannerSeeAlternative => 'See it';
+
+  @override
+  String get plannerTightLeaveNow => 'Tight: leave now';
+
+  @override
+  String plannerTightLeaveIn(int min) {
+    return 'Tight: $min′ to leave';
+  }
+
+  @override
+  String get plannerTightChangeNow => 'Tight: change with no wait';
+
+  @override
+  String plannerTightChangeIn(int min) {
+    return 'Tight: change with $min′ wait';
+  }
 
   @override
   String plannerChangeEasyAt(String stop) {
