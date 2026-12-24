@@ -68,7 +68,9 @@ class _LinePanelState extends State<LinePanel> with WidgetsBindingObserver, Acti
   void _startTimer() {
     if (!pollActive) return;
     _timer ??= Timer.periodic(const Duration(seconds: 30), (_) {
-      if (pollActive) _loadLive();
+      if (!pollActive) return;
+      if (_timetable && _history != null) setState(() {});
+      _loadLive();
     });
   }
 
@@ -159,8 +161,9 @@ class _LinePanelState extends State<LinePanel> with WidgetsBindingObserver, Acti
     final api = Deps.of(context).api;
     if (!api.city.stats || schedule['source'] != 'oasa-daily' || schedule['expired'] == true) return const [];
     final line = widget.line;
-    final now = DateTime.now().toUtc();
+    final now = DateTime.fromMillisecondsSinceEpoch(Deps.of(context).live.nowMs, isUtc: true);
     final wall = athensWall(now);
+    if (wall.weekday > DateTime.friday) return const [];
     final dates = <String>[];
     for (var days = 1; dates.length < 10; days++) {
       final date = DateTime.utc(wall.year, wall.month, wall.day - days);
@@ -173,10 +176,10 @@ class _LinePanelState extends State<LinePanel> with WidgetsBindingObserver, Acti
         return null;
       }
     }
-    final first = [for (final day in await Future.wait(dates.take(5).map(fetch))) if (day != null) day];
+    final first = [for (final day in await Future.wait(dates.take(5).map(fetch))) ?day];
     var result = missedHistory(dayFiles: first, line: line, schedule: schedule, now: now);
     if (usableMissedHistoryDays(dayFiles: first, line: line, now: now) < 5) {
-      final older = [for (final day in await Future.wait(dates.skip(5).map(fetch))) if (day != null) day];
+      final older = [for (final day in await Future.wait(dates.skip(5).map(fetch))) ?day];
       result = missedHistory(dayFiles: [...first, ...older], line: line, schedule: schedule, now: now);
     }
     return result;
@@ -810,15 +813,10 @@ class _LinePanelState extends State<LinePanel> with WidgetsBindingObserver, Acti
             _historyFor = j;
             _history = _loadMissedHistory(j);
           }
-          final wall = athensWall(DateTime.now().toUtc());
-          final nowMin = wall.hour * 60 + wall.minute;
           int minOf(String hm) {
             final p = hm.split(':');
             return p.length < 2 ? 0 : (int.tryParse(p[0]) ?? 0) * 60 + (int.tryParse(p[1]) ?? 0);
           }
-
-          // When clocks roll back, a confirmed run can look future by wall time.
-          bool isPast(Map<String, dynamic> run) => run['seen'] == true || minOf(run['t'] as String? ?? '') < nowMin;
 
           final dirs = [for (final x in j['directions'] as List? ?? const []) x as Map<String, dynamic>];
           if (dirs.isEmpty) return Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(context.l10n.lineNoRunsToday, style: TextStyle(color: t.muted)));
@@ -826,7 +824,15 @@ class _LinePanelState extends State<LinePanel> with WidgetsBindingObserver, Acti
           return FutureBuilder<List<MissedDeparture>>(
             future: _history,
             builder: (context, historySnap) {
-              final history = historySnap.data ?? const <MissedDeparture>[];
+              final now = DateTime.fromMillisecondsSinceEpoch(Deps.of(context).live.nowMs, isUtc: true);
+              final wall = athensWall(now);
+              final nowMin = wall.hour * 60 + wall.minute;
+              final history = j['date'] == athensDay(now) && historySnap.connectionState == ConnectionState.done
+                  ? historySnap.data?.where((flag) => minOf(flag.time) > nowMin).toList() ?? const <MissedDeparture>[]
+                  : const <MissedDeparture>[];
+              // When clocks roll back, a confirmed run can look future by wall time.
+              bool isPast(Map<String, dynamic> run) => run['seen'] == true || minOf(run['t'] as String? ?? '') < nowMin;
+
               return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (j['expired'] == true)
               Padding(
@@ -835,6 +841,7 @@ class _LinePanelState extends State<LinePanel> with WidgetsBindingObserver, Acti
               ),
             for (final dir in dirs) ...() {
               final deps = [for (final x in dir['departures'] as List? ?? const []) x as Map<String, dynamic>];
+              final flags = history.where((x) => x.direction == dir['direction']).toList();
               final gone = deps.where(isPast).toList();
               final seen = gone.where((x) => x['seen'] == true).length, known = gone.where((x) => x['seen'] != null).length;
               return [
@@ -849,6 +856,7 @@ class _LinePanelState extends State<LinePanel> with WidgetsBindingObserver, Acti
                   ].join(' · '),
                   style: TextStyle(fontSize: 13, color: known > 0 && seen < known ? t.late : t.muted),
                 ),
+                if (flags.isNotEmpty) _oftenMissedNote(t, flags),
                 const SizedBox(height: 6),
                 Wrap(spacing: 10, runSpacing: 4, children: [
                   for (final x in deps)
@@ -856,7 +864,7 @@ class _LinePanelState extends State<LinePanel> with WidgetsBindingObserver, Acti
                       final hm = x['t'] as String? ?? '';
                       final past = isPast(x);
                       final missed = past && x['seen'] == false;
-                      final flagged = history.contains(MissedDeparture(direction: dir['direction'] as int? ?? -1, time: gtfsClock(hm)));
+                      final flagged = x['seen'] == null && minOf(hm) < 1440 && flags.any((flag) => flag.time == gtfsClock(hm));
                       final shown = gtfsClock(hm);
                       return Text(shown,
                           style: TextStyle(
@@ -868,8 +876,6 @@ class _LinePanelState extends State<LinePanel> with WidgetsBindingObserver, Acti
                           ));
                     }(),
                 ]),
-                if (history.any((x) => x.direction == (dir['direction'] as int? ?? -1)))
-                  _oftenMissedNote(t, history.where((x) => x.direction == (dir['direction'] as int? ?? -1)).toList()),
               ];
             }(),
             const SizedBox(height: 10),

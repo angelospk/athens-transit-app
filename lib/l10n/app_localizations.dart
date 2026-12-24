@@ -6652,7 +6652,7 @@ abstract class AppLocalizations {
   /// No description provided for @lineOftenMissedMore.
   ///
   /// In el, this message translates to:
-  /// **'και άλλες {count}'**
+  /// **'{count, plural, =1{και άλλη 1} other{και άλλες {count}}}'**
   String lineOftenMissedMore(int count);
 
   /// No description provided for @lineOftenMissedDetail.

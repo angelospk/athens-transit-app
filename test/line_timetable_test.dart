@@ -20,10 +20,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-int _nowMin() {
-  final w = athensWall(DateTime.now().toUtc());
-  return w.hour * 60 + w.minute;
-}
+final _noon = DateTime.utc(2026, 12, 24, 10); // Thursday, 12:00 in Athens
+int _nowMin() => 12 * 60;
 
 // "HH:MM" (GTFS "24:xx" too) of [minute] since Athens midnight.
 String _hm(int minute) => '${(minute ~/ 60).toString().padLeft(2, '0')}:${(minute % 60).toString().padLeft(2, '0')}';
@@ -37,21 +35,9 @@ Future<void> _waitFor(WidgetTester t, Finder finder) async {
   expect(finder, findsWidgets);
 }
 
-// Keep the fixture's current minute from rolling over while the panel builds (and at 00:00, when no
-// clock time is past yet, wait for 00:01).
-Future<void> _settleClock(WidgetTester t) async {
-  while (true) {
-    final now = DateTime.now();
-    final w = athensWall(now.toUtc());
-    if (!(w.hour == 0 && w.minute == 0) && now.second < 50) return;
-    final waitMs = (60 - now.second) * 1000 - now.millisecond + 50;
-    await t.runAsync(() => Future<void>.delayed(Duration(milliseconds: waitMs)));
-  }
-}
-
 Map<String, dynamic> _schedule(List<Map<String, dynamic>> deps) => {
       'line': '040',
-      'date': athensDay(DateTime.now().toUtc()),
+      'date': athensDay(_noon),
       'expired': false,
       'source': 'oasa-daily',
       'directions': [
@@ -59,7 +45,7 @@ Map<String, dynamic> _schedule(List<Map<String, dynamic>> deps) => {
       ],
     };
 
-Map<String, dynamic> _historyDay(String date, String time) => {
+Map<String, dynamic> _historyDay(String date, List<String> times) => {
       'version': 1,
       'date': date,
       'tz': 'Europe/Athens',
@@ -70,11 +56,16 @@ Map<String, dynamic> _historyDay(String date, String time) => {
       'by_line': [{'line': '040', 'dist_m': 1, 'time_s': 1}],
       'trips': {
         'planned': 20, 'run': 15, 'partial': 2, 'missed': 1, 'unmeasured': 0,
-        'by_line': [{'line': '040', 'schedule_source': 'oasa_daily', 'planned': 4, 'run': 3, 'partial': 1, 'missed': 1, 'unmeasured': 0, 'missed_trips': ['go $time']}],
+        'by_line': [{'line': '040', 'schedule_source': 'oasa_daily', 'planned': 4, 'run': 3, 'partial': 1, 'missed': 1, 'unmeasured': 0, 'missed_trips': [for (final time in times) 'go $time']}],
       },
     };
 
-Future<void> _pump(WidgetTester t, Map<String, dynamic> Function() schedule, {Future<http.Response> Function(Uri)? history, ValueNotifier<String>? selectedLine}) async {
+http.Response _historyResponse(Uri uri, List<String> times) {
+  final date = uri.pathSegments.last.substring(0, 10);
+  return http.Response(jsonEncode(_historyDay(date, times)), 200, headers: {'content-type': 'application/json'});
+}
+
+Future<void> _pump(WidgetTester t, Map<String, dynamic> Function() schedule, {Future<http.Response> Function(Uri)? history, ValueNotifier<String>? selectedLine, int Function()? clockMs}) async {
   debugLocale = greek;
   t.view.physicalSize = const Size(900, 2400);
   t.view.devicePixelRatio = 2.5;
@@ -93,14 +84,14 @@ Future<void> _pump(WidgetTester t, Map<String, dynamic> Function() schedule, {Fu
   final api = Api(client: client, cache: DiskCache(dir: Directory.systemTemp.createTempSync()));
   await t.pumpWidget(Deps(
     store: AppStore(prefs),
-    live: LiveHub(api),
+    live: LiveHub(api, clockMs: clockMs ?? () => _noon.millisecondsSinceEpoch),
     api: api,
     child: MaterialApp(
       theme: buildTheme(Brightness.light),
       locale: greek,
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
-      home: Scaffold(body: selectedLine == null ? LinePanel(line: '040', scroll: ScrollController()) : ValueListenableBuilder<String>(valueListenable: selectedLine, builder: (_, line, __) => LinePanel(line: line, scroll: ScrollController()))),
+      home: Scaffold(body: selectedLine == null ? LinePanel(line: '040', scroll: ScrollController()) : ValueListenableBuilder<String>(valueListenable: selectedLine, builder: (_, line, _) => LinePanel(line: line, scroll: ScrollController()))),
     ),
   ));
   await t.pump();
@@ -123,7 +114,6 @@ void main() {
   });
 
   testWidgets('future seen:false stays upcoming and is not counted in ran-so-far', (t) async {
-    await _settleClock(t);
     late String past, future;
     await _pump(t, () {
       past = _past(3);
@@ -143,7 +133,6 @@ void main() {
   });
 
   testWidgets('after the unseen run passes it counts as missed: 1 of 2 ran', (t) async {
-    await _settleClock(t);
     late String seenPast, missedPast;
     await _pump(t, () {
       seenPast = _past(10);
@@ -156,14 +145,12 @@ void main() {
     final sum = find.text('2 δρομολόγια σήμερα · έγιναν 1 από 2 ως τώρα');
     expect(sum, findsOneWidget);
     expect(t.widget<Text>(sum).style!.color, Tones.light.late);
-    // Near 00:00 both past runs show the same clock time; only the unseen one is struck.
     final struck = t.widgetList<Text>(find.text(gtfsClock(missedPast))).where((w) => w.style!.decoration == TextDecoration.lineThrough).toList();
     expect(struck, hasLength(1));
     expect(struck.single.style!.color, Tones.light.late);
   });
 
   testWidgets('a 24:xx unseen run is shown as 00:xx and stays upcoming', (t) async {
-    await _settleClock(t);
     await _pump(t, () => _schedule([
           {'t': '24:10', 'seen': false},
         ]));
@@ -175,7 +162,6 @@ void main() {
   });
 
   testWidgets('a run at the current minute is not yet counted or struck', (t) async {
-    await _settleClock(t);
     late String past, now, future;
     await _pump(t, () {
       past = _past(5);
@@ -210,34 +196,29 @@ void main() {
     expect(style.decoration, isNull);
   });
 
-  testWidgets('often-missed flags appear after five measured history days', (
-    t,
-  ) async {
-    await _settleClock(t);
-    late String future;
-    await _pump(
-      t,
-      () {
-        future = _future(20);
-        return _schedule([
-          {'t': future, 'seen': null},
-        ]);
-      },
-      history: (uri) async {
-        final date = uri.pathSegments.last.substring(0, 10);
-        return http.Response(
-          jsonEncode(_historyDay(date, future)),
-          200,
-          headers: {'content-type': 'application/json'},
-        );
-      },
-    );
-    await _waitFor(t, find.textContaining('Συχνά δεν περνάει'));
-    expect(find.textContaining(gtfsClock(future)), findsWidgets);
+  testWidgets('the summary lists the next three times and counts the remaining departure', (t) async {
+    const times = ['12:40', '12:10', '12:20', '12:30'];
+    await _pump(t, () => _schedule([for (final time in times) {'t': time}]),
+        history: (uri) async => _historyResponse(uri, times));
+    await _waitFor(t, find.text('Συχνά δεν περνάει: 12:10, 12:20, 12:30 · και άλλη 1'));
+    expect(t.widget<Text>(find.text('12:40')).style!.color, Tones.light.late);
+  });
+
+  testWidgets('a cached warning disappears as the departure time arrives', (t) async {
+    var now = _noon;
+    const time = '12:01';
+    await _pump(t, () => _schedule([{'t': time}]),
+        clockMs: () => now.millisecondsSinceEpoch,
+        history: (uri) async => _historyResponse(uri, [time]));
+    final warning = find.text('Συχνά δεν περνάει: $time');
+    await _waitFor(t, warning);
+    now = now.add(const Duration(minutes: 1));
+    await t.pump(const Duration(seconds: 30));
+    expect(warning, findsNothing);
+    expect(t.widget<Text>(find.text(time)).style!.color, isNot(Tones.light.late));
   });
 
   testWidgets('timetable renders before history responds', (t) async {
-    await _settleClock(t);
     late String future;
     final historyGate = Completer<http.Response>();
     await _pump(t, () {
@@ -255,7 +236,6 @@ void main() {
   });
 
   testWidgets('history failure leaves the timetable intact', (t) async {
-    await _settleClock(t);
     late String future;
     await _pump(t, () {
       future = _future(20);
@@ -270,11 +250,10 @@ void main() {
   testWidgets('a late history response for a previous line is ignored', (
     t,
   ) async {
-    await _settleClock(t);
     final selected = ValueNotifier<String>('040');
     addTearDown(selected.dispose);
     late String future;
-    final oldHistory = Completer<http.Response>();
+    final oldHistory = Completer<void>();
     await _pump(
       t,
       () {
@@ -283,14 +262,15 @@ void main() {
           {'t': future, 'seen': null},
         ])..['source'] = selected.value == '040' ? 'oasa-daily' : 'gtfs';
       },
-      history: (_) => oldHistory.future,
+      history: (uri) async {
+        await oldHistory.future;
+        return _historyResponse(uri, [future]);
+      },
       selectedLine: selected,
     );
     selected.value = '609';
     await t.pump();
-    oldHistory.complete(
-      http.Response('{}', 200, headers: {'content-type': 'application/json'}),
-    );
+    oldHistory.complete();
     await t.pump(const Duration(milliseconds: 200));
     expect(find.textContaining('Συχνά δεν περνάει'), findsNothing);
   });
@@ -298,7 +278,6 @@ void main() {
   testWidgets(
     'often-missed colouring does not strike through an upcoming run',
     (t) async {
-      await _settleClock(t);
       late String future;
       await _pump(
         t,
@@ -308,14 +287,7 @@ void main() {
             {'t': future, 'seen': null},
           ]);
         },
-        history: (uri) async {
-          final date = uri.pathSegments.last.substring(0, 10);
-          return http.Response(
-            jsonEncode(_historyDay(date, future)),
-            200,
-            headers: {'content-type': 'application/json'},
-          );
-        },
+        history: (uri) async => _historyResponse(uri, [future]),
       );
       await _waitFor(t, find.textContaining('Συχνά δεν περνάει'));
       final run = t.widget<Text>(find.text(gtfsClock(future)).first);

@@ -4657,7 +4657,7 @@
   "lineLoadError": "Δεν φορτώθηκε η γραμμή.",
   "lineOftenMissed": "Συχνά δεν περνάει: {times}",
   "@lineOftenMissed": {"placeholders": {"times": {"type": "String"}}},
-  "lineOftenMissedMore": "και άλλες {count}",
+  "lineOftenMissedMore": "{count, plural, =1{και άλλη 1} other{και άλλες {count}}}",
   "@lineOftenMissedMore": {"placeholders": {"count": {"type": "int"}}},
   "lineOftenMissedDetail": "Δεν είδαμε λεωφορείο σε τουλάχιστον 4 από τις 5 τελευταίες μετρημένες καθημερινές. Ίσως έλειπε μόνο το GPS.",
   "stopLoadError": "Δεν φορτώθηκαν οι αφίξεις.",

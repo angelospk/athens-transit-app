@@ -4210,7 +4210,13 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String lineOftenMissedMore(int count) {
-    return 'και άλλες $count';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'και άλλες $count',
+      one: 'και άλλη 1',
+    );
+    return '$_temp0';
   }
 
   @override

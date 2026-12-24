@@ -83,10 +83,35 @@ void main() {
     expect(missedHistory(dayFiles: files, line: '040', schedule: _schedule(), now: now), hasLength(1));
   });
 
-  test('rejects invalid sources, unmeasured lines, weekends, past and malformed departures', () {
+  test('rejects invalid sources and unmeasured lines', () {
     final files = [for (final date in _dates()) _day(date, source: 'gtfs', missed: ['go 14:30'])];
     expect(missedHistory(dayFiles: files, line: '040', schedule: _schedule(), now: now), isEmpty);
     expect(missedHistory(dayFiles: [for (final date in _dates()) _day(date, missed: ['go 14:30'], unmeasured: 1)], line: '040', schedule: _schedule(), now: now), isEmpty);
     expect(missedHistory(dayFiles: [for (final date in _dates()) _day(date, missed: ['go 14:30'])], line: '040', schedule: _schedule(source: 'gtfs'), now: now), isEmpty);
+  });
+
+  test('ignores weekends, expired schedules, seen runs and malformed or overnight times', () {
+    final files = [
+      for (final date in _dates())
+        _day(date, missed: ['go 12:00', 'go 11:59', 'go 24:10', 'go 14:30', 'go 16:15', 'go 18:00', 'come 15:00', 'bad', 'come 17:00:bad']),
+    ];
+    final schedule = _schedule();
+    final dirs = schedule['directions'] as List;
+    dirs[0]['departures'] = [
+      {'t': '12:00'}, {'t': '11:59'}, {'t': '24:10'}, {'t': '14:30', 'seen': true},
+      {'t': '16:15', 'seen': false}, {'t': 'bad'}, null,
+    ];
+    dirs[1]['departures'] = [{'t': '15:00'}, {'t': '17:00'}];
+    dirs.add({'direction': 2, 'departures': [{'t': '18:00'}]});
+    List<MissedDeparture> flags(DateTime at) => missedHistory(dayFiles: files, line: '040', schedule: schedule, now: at);
+    expect(flags(now), [const MissedDeparture(direction: 1, time: '15:00')]);
+    expect(flags(DateTime.utc(2026, 12, 26, 10)), isEmpty);
+    schedule['expired'] = true;
+    expect(flags(now), isEmpty);
+  });
+
+  test('null missed_trips counts as a measured day without a miss', () {
+    final files = [for (final date in _dates()) _day(date, missed: date == _dates().first ? null : ['go 14:30'])];
+    expect(missedHistory(dayFiles: files, line: '040', schedule: _schedule(), now: now), hasLength(1));
   });
 }

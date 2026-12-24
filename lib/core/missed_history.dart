@@ -19,14 +19,11 @@ int _number(Object? value) => value is num ? value.toInt() : 0;
 
 String? _date(Object? value) => value is String && RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value) ? value : null;
 
+final _validTime = RegExp(r'^([01][0-9]|2[0-3]):[0-5][0-9]$');
+
 int? _minute(Object? value) {
-  if (value is! String) return null;
-  final p = value.split(':');
-  if (p.length < 2) return null;
-  final h = int.tryParse(p[0]);
-  final m = int.tryParse(p[1]);
-  if (h == null || m == null || h < 0 || h >= 24 || m < 0 || m >= 60) return null;
-  return h * 60 + m;
+  if (value is! String || !_validTime.hasMatch(value)) return null;
+  return int.parse(value.substring(0, 2)) * 60 + int.parse(value.substring(3));
 }
 
 String _clock(int minute) => '${(minute ~/ 60).toString().padLeft(2, '0')}:${(minute % 60).toString().padLeft(2, '0')}';
@@ -105,7 +102,9 @@ List<MissedDeparture> missedHistory({
       final minute = _minute(p[1]);
       if (direction < 0 || minute == null || !seenThisDay.add((direction, minute))) continue;
     }
-    for (final key in seenThisDay) missedDays[key] = (missedDays[key] ?? 0) + 1;
+    for (final key in seenThisDay) {
+      missedDays[key] = (missedDays[key] ?? 0) + 1;
+    }
   }
 
   final out = <MissedDeparture>{};
