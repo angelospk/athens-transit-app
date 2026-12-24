@@ -45,49 +45,59 @@ only when:
 - it depends on, or blocks, work in another repo;
 - it is large enough that two agents could collide on it (several sessions).
 
-Open a PR when someone else must review it before it goes live, or for a risky change
-(data migration, auth, push notifications, a release build). Batch all of the repo's finished
-issue fixes for the day into that PR.
+Open a PR for issue fixes, when someone else must review it before it goes live, or for a risky
+change (data migration, auth, push notifications, a release build); batch the repo's finished
+issue fixes for the work block into that PR, never one PR per issue.
 
 ### Batch PRs and the Greptile budget
 
-Greptile gives 100 reviews a month, and one PR costs one review. Never open one PR per issue;
-one batch PR covers the repo's finished issue fixes from today or the current work block.
+Use one batch PR per repo and work block. Never open one PR per issue. Tiny, unissue'd app and
+web tweaks may go straight to `main`; issue-driven work uses the batch, even when the first
+batch has one issue.
 
-1. Work each issue on its own branch from `origin/main`. Run its own checks and local review,
-   then commit with `Refs #N` or `Fixes #N`.
-2. When the batch is ready, merge the finished issue branches into one branch from fresh
-   `origin/main` named `batch/<YYYY-MM-DD>` (add `-2`, `-3` if today's already merged). Run the
-   repo's full checks on the merged tree and resolve conflicts there.
-3. Open ONE PR for the batch: the title summarizes the batch, and the body lists one `Fixes #N`
-   line per issue plus a one-line summary of each. If the repo already has an open batch PR,
-   push the new commits to its branch and update its body instead of opening another PR. Do
-   not hold the batch for unfinished or failing work.
-4. Rely on the PR's automatic initial Greptile review only. Fix its findings locally and push.
-   Never comment `@greptileai` or use the retrigger link. A second Greptile review is allowed
-   only when the first score is 2/5 or lower, once, after all findings are fixed and local
-   checks pass; never a third.
-5. After the batch PR opens, `track move <repo> <num> Review` for each issue in it; after merge,
-   `track done <repo> <num> "<PR, checks, review>"` for each. Delete the batch and issue
-   branches.
-6. Outage or security hotfixes skip batching and land immediately.
+1. Work each issue on its own branch from fresh `origin/main`. Run its targeted checks,
+   relevant E2E tests and local review, then commit with `Refs #N` or `Fixes #N`.
+2. Before assembling, fetch `origin` and check open PRs and remote `batch/<YYYY-MM-DD>` branches.
+   Reuse an open batch branch/PR; never create a second batch PR for the same repo and work
+   block. The first push claims the batch branch. Never force-push, rebase or squash a shared
+   batch branch; if a push is rejected, merge the remote branch and push again. Merge finished
+   issue branches with `git merge --no-ff <issue-branch>` and resolve conflicts on the batch.
+3. The batch is ready when every included issue passed its targeted checks and local review,
+   conflicts are resolved, parity work is checked or linked, and the repo's full checks pass on
+   the final batch tree. Do not wait for a second issue to open a ready one-issue batch.
+4. Open ONE PR for the batch: the title summarizes it; the body has one line per issue
+   `Fixes #N — short summary`, plus verification, review status and final batch SHA. Move
+   included issues to `Review` with `track move` only when the PR is ready and checks pass.
+   Run `track done` for each issue after merge and any required deployment evidence. Delete
+   merged issue and batch branches.
+5. Rely on the PR's automatic initial Greptile review. Greptile gives 100 reviews a month, so
+   never request another pass as a rule. A second review is allowed only when the initial score
+   is 2/5 or lower, all confirmed findings are fixed, and full local checks pass. Check PR
+   comments for `Greptile second review used`; if absent, post one comment containing both
+   `@greptileai` and `Greptile second review used`. If the marker exists, never trigger again;
+   never a third review. Later pushes are reviewed locally; a Greptile score covers only the
+   commit Greptile actually reviewed.
+6. If an issue fails before merge, fix it on the batch branch or drop its changes with a revert
+   commit there and leave the issue `In progress` or `Blocked`; if it fails after merge, open a
+   follow-up issue and revert only that issue in a new batch PR.
+7. Outage or security hotfixes skip batching and land immediately.
 
 ### Tracked work
 
 1. Before you start, look for existing work: `track list`, `gh issue list` AND `gh pr list`
    in the repo (a PR is a task too; people often open a PR without an issue). Read the latest
    comments of the parent issue. Open a new issue only when neither exists, then `track add`.
-   If the item is `In progress` or is in an open PR (including a batch PR), someone else has it:
-   stop and say so.
+   If this item is `In progress` or is already in a PR (including a batch PR), someone else has
+   it: stop and say so. A different issue may join an open batch PR.
 2. Claim it: `track claim <repo> <num> "<agent> in <thread link>"`. This sets `In progress`,
    assigns it and comments.
 3. A new problem found during the work gets its own issue (`gh issue create` + `track add`),
    not a fix folded into the current task.
 4. Commits say `Refs #N` or `Fixes #N`; the batch PR body lists one `Fixes #N` line per issue.
-5. A batch PR waiting for review: `track move <repo> <num> Review` for each issue in it. After
-   the batch PR merges: `track done <repo> <num> "<PR, tests, review>"` for each issue.
-   Blocked: `track block <repo> <num> <by-repo> <by-num>`, or `track move ... Blocked` plus a
-   comment that names the person.
+5. When a ready batch PR opens: `track move <repo> <num> Review` for each issue in it. After
+   merge and required deployment evidence: `track done <repo> <num> "<PR, tests, review>"` for
+   each issue. Blocked: `track block <repo> <num> <by-repo> <by-num>`, or `track move ...
+   Blocked` plus a comment that names the person.
 6. Work for a person (deploy, test on a phone, a decision) gets the `human` label and an
    assignee: `angelospk` (Harold — app, web, backend and hosting),
    `imertz` (Yiannis, contributor).
