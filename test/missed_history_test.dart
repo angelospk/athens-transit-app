@@ -5,8 +5,8 @@ Map<String, dynamic> _day(String date, {List<String>? missed, String source = 'o
       'version': 1,
       'date': date,
       'tz': 'Europe/Athens',
-      'first_fix': 1767222000,
-      'last_fix': 1767304800,
+      'first_fix': DateTime.utc(int.parse(date.substring(0, 4)), int.parse(date.substring(5, 7)), int.parse(date.substring(8, 10)) - 1, 22).millisecondsSinceEpoch ~/ 1000,
+      'last_fix': DateTime.utc(int.parse(date.substring(0, 4)), int.parse(date.substring(5, 7)), int.parse(date.substring(8, 10)), 21).millisecondsSinceEpoch ~/ 1000,
       'fixes': 24,
       'hours': [for (var h = 0; h < 24; h++) {'h': h, 'fixes': 1, 'vehicles': 1, 'dist_m': 1, 'time_s': 1}],
       'by_line': [

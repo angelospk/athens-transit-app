@@ -4205,13 +4205,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lineLoadError => 'Couldn’t load line details.';
 
   @override
-  String lineOftenMissed(String times) => 'Often doesn\'t run: $times';
+  String lineOftenMissed(String times) {
+    return 'Often doesn\'t run: $times';
+  }
 
   @override
-  String lineOftenMissedMore(int count) => 'and $count more';
+  String lineOftenMissedMore(int count) {
+    return 'and $count more';
+  }
 
   @override
-  String get lineOftenMissedDetail => 'We saw no bus on at least 4 of the last 5 measured weekdays. It may only have been missing GPS.';
+  String get lineOftenMissedDetail =>
+      'We saw no bus on at least 4 of the last 5 measured weekdays. It may only have been missing GPS.';
 
   @override
   String get stopLoadError => 'Couldn’t load arrivals.';
