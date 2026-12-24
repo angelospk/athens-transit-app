@@ -69,6 +69,133 @@ void main() {
     },
   );
 
+  test(
+    'boarding history survives a failed board across an onward-leg replan',
+    () {
+      const now = 1000000;
+      final p = parsePlan(eveningFixture(now))!;
+      final options = eveningOptions(
+        [p],
+        {'oasa:1': parseBoardings(eveningBoard(now + 570))},
+      );
+      final offline = eveningOptions([p], {'oasa:1': null}, previous: options);
+      expect(offline.first.live, isFalse);
+      final emptyAfter = eveningOptions(
+        [p],
+        {'oasa:1': const []},
+        previous: offline,
+      ).firstWhere((o) => o.first.run == 'first');
+      expect(
+        emptyAfter.canCatch(now),
+        isFalse,
+        reason: 'a failed board keeps the record of a run seen live',
+      );
+
+      final raw = eveningFixture(now);
+      final changed = parsePlan({
+        ...raw,
+        'itineraries': [
+          for (final trip in raw['itineraries'] as List)
+            {
+              ...(trip as Map<String, Object?>),
+              'legs': [
+                for (final leg in trip['legs'] as List)
+                  if ((leg as Map<String, Object?>)['run'] == 'link')
+                    {...leg, 'run': 'link2'}
+                  else
+                    leg,
+              ],
+            },
+        ],
+      })!;
+      final changedMissing = eveningOptions(
+        [changed],
+        {'oasa:1': const []},
+        previous: options,
+      ).firstWhere((o) => o.first.run == 'first');
+      expect(
+        changedMissing.canCatch(now),
+        isFalse,
+        reason: 'an onward-leg change keeps history for the same first run',
+      );
+    },
+  );
+
+  test(
+    'cancelled first run stays uncatchable through a failed and an empty board',
+    () {
+      const now = 1000000;
+      final p = parsePlan(eveningFixture(now))!;
+      final cancelled = eveningOptions(
+        [p],
+        {
+          'oasa:1': parseBoardings({
+            'arrivals': [
+              {
+                'run': 'first',
+                'at': now + 600,
+                'source': 'timetable',
+                'status': 'cancelled',
+              },
+            ],
+          }),
+        },
+      );
+      final failed = eveningOptions([p], {'oasa:1': null}, previous: cancelled);
+      final afterFailed = failed.firstWhere((o) => o.first.run == 'first');
+      expect(afterFailed.canCatch(now), isFalse);
+      expect(
+        afterFailed.dropped,
+        isFalse,
+        reason: 'a failed board does not mark the run dropped',
+      );
+      final afterEmpty = eveningOptions(
+        [p],
+        {'oasa:1': const []},
+        previous: failed,
+      ).firstWhere((o) => o.first.run == 'first');
+      expect(afterEmpty.canCatch(now), isFalse);
+      expect(afterEmpty.dropped, isTrue);
+    },
+  );
+
+  test('evening options sort by adjusted arrival, not raw arrival', () {
+    const now = 1000000;
+    PlanLeg ride(int start, int end, String run) => PlanLeg(
+      kind: 'ride',
+      line: 'oasa:040',
+      run: run,
+      departAt: now + start,
+      arriveAt: now + end,
+      fromStop: 'oasa:1',
+      toStop: 'oasa:3',
+      fromAt: (37.974, 23.735),
+      toAt: (37.894, 23.747),
+    );
+    final plan = PlanResponse(
+      itineraries: [
+        Itinerary(
+          departAt: now + 500,
+          arriveAt: now + 1000,
+          legs: [ride(500, 1000, 'a')],
+        ),
+        Itinerary(
+          departAt: now + 520,
+          arriveAt: now + 1010,
+          legs: [ride(520, 1010, 'b')],
+        ),
+      ],
+    );
+    final rows = parseBoardings({
+      'arrivals': [
+        {'run': 'a', 'at': now + 800, 'source': 'live'},
+        {'run': 'b', 'at': now + 800, 'source': 'live'},
+      ],
+    });
+    final options = eveningOptions([plan], {'oasa:1': rows});
+    expect(options.map((o) => o.first.run), ['b', 'a']);
+  });
+
   test('walk-only response and fresh last-trip query', () {
     expect(
       parsePlan({
