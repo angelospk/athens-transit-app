@@ -6643,6 +6643,12 @@ abstract class AppLocalizations {
   /// **'Δεν φορτώθηκε η γραμμή.'**
   String get lineLoadError;
 
+  String lineOftenMissed(String times);
+
+  String lineOftenMissedMore(int count);
+
+  String get lineOftenMissedDetail;
+
   /// No description provided for @stopLoadError.
   ///
   /// In el, this message translates to:
