@@ -28,7 +28,7 @@ String kindLabel(NearKind k) => switch (k) {
 
 /// Google Maps walking directions to a point (the app); [walkWebUri] when the app is missing.
 Uri walkUri(double lat, double lon) => Uri.parse('google.navigation:q=$lat,$lon&mode=w');
-Uri walkWebUri(double lat, double lon) => Uri.parse('https://www.google.com/maps/dir/?api=1&destination=$lat,$lon&travelmode=walking');
+Uri walkWebUri(double lat, double lon) => Uri.parse('https://www.google.com/maps/dir/?api=1&destination=$lat,$lon&travelmode=walking&dir_action=navigate');
 
 enum Smart { toWork, goHome, eveningHome, askHome, nextFav, none }
 

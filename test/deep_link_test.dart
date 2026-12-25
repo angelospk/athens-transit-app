@@ -19,6 +19,13 @@ void main() {
     expect(findCities('ΠΑΤΡΑΣ'), [City.patras]);
     expect(p('https://staseis.gr/skg-old/'), isNull);
   });
+  test('a shared trip: both ends with their names, or no trip', () {
+    expect(p('https://staseis.gr/athens/?from=37.97625,23.73625&fn=%CE%A3%CF%8D%CE%BD%CF%84%CE%B1%CE%B3%CE%BC%CE%B1&to=38.07375,23.80875&tn=Kifisia'),
+        const DeepLink(city: City.athens, from: (label: 'Σύνταγμα', at: (37.97625, 23.73625)), to: (label: 'Kifisia', at: (38.07375, 23.80875))));
+    for (final q in ['from=37.9,23.7', 'from=a,b&to=37.9,23.7', 'from=0,0&to=37.9,23.7', 'from=NaN,23.7&to=37.9,23.7', 'from=37.9,23.7,5&to=37.9,23.7']) {
+      expect(p('https://staseis.gr/athens/?$q'), const DeepLink(city: City.athens), reason: q);
+    }
+  });
   group('canonical paths', () {
     test('the home page: no city, no card', () {
       expect(p('https://staseis.gr'), const DeepLink());

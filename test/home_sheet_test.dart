@@ -112,7 +112,7 @@ void main() {
 
   test('the walk button opens Google Maps walking directions to the stop', () {
     expect(walkUri(37.975, 23.735).toString(), 'google.navigation:q=37.975,23.735&mode=w');
-    expect(walkWebUri(37.975, 23.735).toString(), 'https://www.google.com/maps/dir/?api=1&destination=37.975,23.735&travelmode=walking');
+    expect(walkWebUri(37.975, 23.735).toString(), 'https://www.google.com/maps/dir/?api=1&destination=37.975,23.735&travelmode=walking&dir_action=navigate');
   });
 
   group('pickSmart', () {

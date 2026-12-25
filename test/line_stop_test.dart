@@ -39,6 +39,6 @@ void main() {
 
   test('the walking directions open the platform map app', () {
     expect(walkUrl(37.98, 23.7, ios: true).toString(), 'https://maps.apple.com/?daddr=37.98,23.7&dirflg=w');
-    expect(walkUrl(37.98, 23.7, ios: false).toString(), 'https://www.google.com/maps/dir/?api=1&destination=37.98,23.7&travelmode=walking');
+    expect(walkUrl(37.98, 23.7, ios: false).toString(), 'https://www.google.com/maps/dir/?api=1&destination=37.98,23.7&travelmode=walking&dir_action=navigate');
   });
 }
