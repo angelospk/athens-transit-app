@@ -1,0 +1,32 @@
+name: PR Checks
+
+# Run the analyzer and the unit/widget tests on every pull request, the same checks staging.yml runs
+# on main, so a regression fails before merge instead of after the push to main.
+on:
+  pull_request:
+    branches: [main]
+    paths-ignore: ['**/*.md', 'LICENSE']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-checks-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      # integration_test needs the generated fixtures.g.dart (tool/e2e.sh), so analyze lib and test only.
+      # The repo has pre-existing info lints; warnings and errors still fail.
+      - run: flutter analyze --no-fatal-infos lib test
+      - run: flutter test
