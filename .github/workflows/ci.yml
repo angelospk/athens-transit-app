@@ -5,14 +5,14 @@ name: PR Checks
 on:
   pull_request:
     branches: [main]
-    paths-ignore: ['**/*.md', 'docs/**', 'LICENSE']
+    paths-ignore: ['**/*.md', 'LICENSE']
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: pr-checks-${{ github.head_ref || github.ref_name }}
+  group: pr-checks-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
