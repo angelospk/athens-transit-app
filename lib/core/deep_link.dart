@@ -11,16 +11,21 @@
 // The Android manifest claims only these paths too (test/deep_link_test.dart checks it).
 
 import 'city.dart';
+import 'geo.dart' show Pt;
+
+/// One end of a shared trip (`?from=lat,lon&fn=name&to=lat,lon&tn=name`, web tripUrl.ts); [label] may be empty.
+typedef LinkEnd = ({String label, Pt at});
 
 const linkHost = 'staseis.gr';
 
 /// What a link opens. [city] null: the city open now (the home page, an old link without ?city=).
 /// [stop], [line], [vehicle]: /v2 ids ("oasa:60718", "oasa:040"); a vehicle comes with its line.
 class DeepLink {
-  const DeepLink({this.city, this.stop, this.line, this.dir, this.vehicle});
+  const DeepLink({this.city, this.stop, this.line, this.dir, this.vehicle, this.from, this.to});
   final City? city;
   final String? stop, line, vehicle;
   final int? dir; // the line's direction (0, 1), as the web's line card numbers them
+  final LinkEnd? from, to; // a shared trip: both or neither
 
   @override
   bool operator ==(Object other) =>
@@ -29,13 +34,15 @@ class DeepLink {
       other.stop == stop &&
       other.line == line &&
       other.dir == dir &&
-      other.vehicle == vehicle;
+      other.vehicle == vehicle &&
+      other.from == from &&
+      other.to == to;
 
   @override
-  int get hashCode => Object.hash(city, stop, line, dir, vehicle);
+  int get hashCode => Object.hash(city, stop, line, dir, vehicle, from, to);
 
   @override
-  String toString() => 'DeepLink(${city?.id}, stop: $stop, line: $line, dir: $dir, vehicle: $vehicle)';
+  String toString() => 'DeepLink(${city?.id}, stop: $stop, line: $line, dir: $dir, vehicle: $vehicle, from: $from, to: $to)';
 }
 
 /// "oasa-040" -> "oasa:040"; null without a namespace or an id.
@@ -48,6 +55,15 @@ int? _dir(String? d) => d == '0' || d == '1' ? int.parse(d!) : null;
 
 String? _nonEmpty(String? s) => s == null || s.isEmpty ? null : s;
 
+LinkEnd? _end(Map<String, String> q, String key, String name) {
+  final at = (q[key] ?? '').split(',').map(double.tryParse).toList();
+  if (at.length != 2) return null;
+  final [lat, lon] = at;
+  if (lat == null || lon == null || !(lat > 34 && lat < 42 && lon > 19 && lon < 30)) return null; // Greece
+  final label = q[name] ?? '';
+  return (label: label.length > 80 ? label.substring(0, 80) : label, at: (lat, lon));
+}
+
 // Latin capitals that look like Greek ones: a line pick is kept in Greek (web selection.ts normalizeLineId).
 const _lookalike = {
   'A': 'Α', 'B': 'Β', 'E': 'Ε', 'Z': 'Ζ', 'H': 'Η', 'I': 'Ι', 'K': 'Κ', 'M': 'Μ', 'N': 'Ν', 'O': 'Ο', 'P': 'Ρ', 'T': 'Τ',
@@ -56,6 +72,8 @@ const _lookalike = {
 
 /// The card of an old link's query (web cards.ts cardFromQuery); a line pick (?l=040,Α1) opens its first line.
 DeepLink _fromQuery(City? city, Map<String, String> q) {
+  final from = _end(q, 'from', 'fn'), to = _end(q, 'to', 'tn');
+  if (from != null && to != null) return DeepLink(city: city, from: from, to: to);
   final vehicle = _nonEmpty(q['vehicle']), line = _nonEmpty(q['line']), stop = _nonEmpty(q['stop']);
   if (vehicle != null && line != null) return DeepLink(city: city, line: line, vehicle: vehicle);
   if (stop != null) return DeepLink(city: city, stop: stop);

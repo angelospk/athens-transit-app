@@ -108,6 +108,17 @@ void main() {
     expect((mapSel.value as StopSel).stop.name, 'ΚΑΜΑΡΑ');
   });
 
+  test('a trip link asks the planner for both ends, in its city', () async {
+    addTearDown(() => planRequest.value = null);
+    store.setCity(City.thessaloniki);
+    await open('https://staseis.gr/athens/?from=37.97625,23.73625&fn=A&to=38.07375,23.80875');
+    expect(store.city, City.athens);
+    expect(planRequest.value?.from?.label, 'A');
+    expect(planRequest.value?.from?.pts, [(37.97625, 23.73625)]);
+    expect(planRequest.value?.to?.pts, [(38.07375, 23.80875)]);
+    expect(planRequest.value?.to?.label, isNotEmpty);
+  });
+
   test('a city page only switches the city', () async {
     await open('https://staseis.gr/thessaloniki/');
     expect(store.city, City.thessaloniki);
