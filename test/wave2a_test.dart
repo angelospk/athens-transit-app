@@ -293,12 +293,14 @@ void main() {
       debugLocale = greek;
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
+      final dayRe = RegExp(r'/days/(\d{4}-\d{2}-\d{2})\.json$');
       final client = MockClient((r) async {
-        if (r.url.path.contains('/days/')) {
+        final dayMatch = dayRe.firstMatch(r.url.path);
+        if (dayMatch != null) {
           return http.Response(
             jsonEncode({
               'version': 1,
-              'date': '2026-12-22',
+              'date': dayMatch[1],
               'headways': {
                 'from_h': 7,
                 'to_h': 21,

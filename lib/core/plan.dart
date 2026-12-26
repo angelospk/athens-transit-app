@@ -735,13 +735,15 @@ List<({Itinerary it, int idx, bool demoted, double score, int transfers})> _scor
   ];
   final hasDirect = directs.isNotEmpty;
   final bestDirectMin = hasDirect ? directs.map(_planDurationMin).reduce(min) : 0.0;
+  // The clock starts at the earliest departure: waiting for a later option is cost too.
+  final firstDepartAt = plans.isEmpty ? 0 : plans.map((it) => it.departAt).reduce(min);
   final ranked = [
     for (final (idx, it) in plans.indexed)
       (
         it: it,
         idx: idx,
         demoted: hasDirect && _planTransfers(it) > 0 && (bestDirectMin - _planDurationMin(it)) < planMinTransferSavingMin,
-        score: planRiderScore(it, hasDirect: hasDirect, response: response),
+        score: planRiderScore(it, hasDirect: hasDirect, response: response) + (it.departAt - firstDepartAt) / 60.0,
         transfers: _planTransfers(it),
       ),
   ];
@@ -788,6 +790,7 @@ List<Itinerary> groupCorridorPlans(List<Itinerary> plans, {PlanResponse? respons
 /// Ranks itineraries by Rider Score:
 /// - +8′ equivalent per transfer
 /// - +10′ equivalent for a ≤2-stop non-rail first leg when a direct option exists
+/// - + the wait from the earliest departure when an option leaves later
 /// - demotes transfer routes that save less than 8′ over the best direct option
 /// - sorts by Rider Score ascending, then arrival time, then transfers
 /// - groups co-serving corridor lines via [groupCorridorPlans].

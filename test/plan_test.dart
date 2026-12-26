@@ -434,6 +434,22 @@ void main() {
       );
       expect(rankPlans([later, earlier]), [earlier, later]);
     });
+
+    test('charges the wait for a later departure', () {
+      final later = makeIt(
+        departAt: 1800,
+        durationS: 500,
+        transfers: 0,
+        legs: [leg('ride', 'oasa:1', 'oasa:3', 1800, 2300, line: 'oasa:52', mode: 'bus', hops: 5)],
+      );
+      final earlier = makeIt(
+        departAt: 1000,
+        durationS: 1200,
+        transfers: 0,
+        legs: [leg('ride', 'oasa:1', 'oasa:3', 1000, 2200, line: 'oasa:52', mode: 'bus', hops: 5)],
+      );
+      expect(rankPlans([later, earlier]).first, same(earlier));
+    });
   });
 
   group('alt_lines & groupCorridorPlans', () {

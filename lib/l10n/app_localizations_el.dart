@@ -4204,6 +4204,26 @@ class AppLocalizationsEl extends AppLocalizations {
   String get lineLoadError => 'Δεν φορτώθηκε η γραμμή.';
 
   @override
+  String lineOftenMissed(String times) {
+    return 'Συχνά δεν περνάει: $times';
+  }
+
+  @override
+  String lineOftenMissedMore(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'και άλλες $count',
+      one: 'και άλλη 1',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get lineOftenMissedDetail =>
+      'Δεν είδαμε λεωφορείο σε τουλάχιστον 4 από τις 5 τελευταίες μετρημένες καθημερινές. Ίσως έλειπε μόνο το GPS.';
+
+  @override
   String get stopLoadError => 'Δεν φορτώθηκαν οι αφίξεις.';
 
   @override

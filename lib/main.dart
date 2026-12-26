@@ -297,6 +297,15 @@ Future<void> openDeepLink(AppStore store, DeepLink link, {Api Function(City) api
     // the way (no app built: a test) there is no old map to wait for.
     if (WidgetsBinding.instance.hasScheduledFrame) await WidgetsBinding.instance.endOfFrame;
   }
+  if (link case DeepLink(:final from?, :final to?)) {
+    if (!city.plan) return;
+    // A cold start: the navigator is there after the first frame.
+    if (WidgetsBinding.instance.hasScheduledFrame) await WidgetsBinding.instance.endOfFrame;
+    if (store.city != city) return;
+    PlanEnd end(LinkEnd e) => (label: e.label.isEmpty ? pointLabel(e.at) : e.label, pts: [e.at]);
+    showPlanner(from: end(from), to: end(to));
+    return;
+  }
   final sel = await deepLinkSel(api(city), link);
   if (sel == null || store.city != city) return; // the user switched city during the lookup
   showOnMap(sel is LineSel && notice != null ? LineSel(sel.line, notice: notice) : sel);

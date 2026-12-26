@@ -6643,6 +6643,24 @@ abstract class AppLocalizations {
   /// **'Δεν φορτώθηκε η γραμμή.'**
   String get lineLoadError;
 
+  /// No description provided for @lineOftenMissed.
+  ///
+  /// In el, this message translates to:
+  /// **'Συχνά δεν περνάει: {times}'**
+  String lineOftenMissed(String times);
+
+  /// No description provided for @lineOftenMissedMore.
+  ///
+  /// In el, this message translates to:
+  /// **'{count, plural, =1{και άλλη 1} other{και άλλες {count}}}'**
+  String lineOftenMissedMore(int count);
+
+  /// No description provided for @lineOftenMissedDetail.
+  ///
+  /// In el, this message translates to:
+  /// **'Δεν είδαμε λεωφορείο σε τουλάχιστον 4 από τις 5 τελευταίες μετρημένες καθημερινές. Ίσως έλειπε μόνο το GPS.'**
+  String get lineOftenMissedDetail;
+
   /// No description provided for @stopLoadError.
   ///
   /// In el, this message translates to:

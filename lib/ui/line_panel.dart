@@ -21,6 +21,7 @@ import '../core/geo.dart';
 import '../core/held.dart';
 import '../core/line_stop.dart';
 import '../core/live_quality.dart';
+import '../core/missed_history.dart';
 import '../core/models.dart';
 import '../core/nearby.dart';
 import '../core/routes.dart';
@@ -59,12 +60,17 @@ class _LinePanelState extends State<LinePanel> with WidgetsBindingObserver, Acti
   bool _allStops = false; // the folded stops opened
   bool _loadError = false;
   Future<Map<String, dynamic>?>? _sched;
+  Future<List<MissedDeparture>>? _history;
+  Object? _historyFor;
+  Object? _historyApi;
   Pt? _me; // the user, when location is already allowed: the nearest stop and the walk
 
   void _startTimer() {
     if (!pollActive) return;
     _timer ??= Timer.periodic(const Duration(seconds: 30), (_) {
-      if (pollActive) _loadLive();
+      if (!pollActive) return;
+      if (_timetable && _history != null) setState(() {});
+      _loadLive();
     });
   }
 
@@ -83,6 +89,12 @@ class _LinePanelState extends State<LinePanel> with WidgetsBindingObserver, Acti
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final api = Deps.of(context).api;
+    if (!identical(_historyApi, api)) {
+      _historyApi = api;
+      _history = null;
+      _historyFor = null;
+    }
     _startTimer();
     if (st == null) _load();
     if (_me == null) {
@@ -102,6 +114,8 @@ class _LinePanelState extends State<LinePanel> with WidgetsBindingObserver, Acti
       name = '';
       _loadError = false;
       _sched = _timetable ? Deps.of(context).api.lineSchedule(widget.line) : null;
+      _history = null;
+      _historyFor = null;
       _load();
     }
   }
@@ -141,6 +155,34 @@ class _LinePanelState extends State<LinePanel> with WidgetsBindingObserver, Acti
       d.live.markOk(dataAt: l.updatedAt);
       if (mounted && line == widget.line) setState(() => live = l);
     } catch (_) {/* kept until the next poll */}
+  }
+
+  Future<List<MissedDeparture>> _loadMissedHistory(Map<String, dynamic> schedule) async {
+    final api = Deps.of(context).api;
+    if (!api.city.stats || schedule['source'] != 'oasa-daily' || schedule['expired'] == true) return const [];
+    final line = widget.line;
+    final now = DateTime.fromMillisecondsSinceEpoch(Deps.of(context).live.nowMs, isUtc: true);
+    final wall = athensWall(now);
+    if (wall.weekday > DateTime.friday) return const [];
+    final dates = <String>[];
+    for (var days = 1; dates.length < 10; days++) {
+      final date = DateTime.utc(wall.year, wall.month, wall.day - days);
+      if (date.weekday <= DateTime.friday) dates.add('${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}');
+    }
+    Future<Map<String, dynamic>?> fetch(String date) async {
+      try {
+        return await api.qualityDayOn(date);
+      } catch (_) {
+        return null;
+      }
+    }
+    final first = [for (final day in await Future.wait(dates.take(5).map(fetch))) ?day];
+    var result = missedHistory(dayFiles: first, line: line, schedule: schedule, now: now);
+    if (usableMissedHistoryDays(dayFiles: first, line: line, now: now) < 5) {
+      final older = [for (final day in await Future.wait(dates.skip(5).map(fetch))) ?day];
+      result = missedHistory(dayFiles: [...first, ...older], line: line, schedule: schedule, now: now);
+    }
+    return result;
   }
 
   @override
@@ -767,20 +809,31 @@ class _LinePanelState extends State<LinePanel> with WidgetsBindingObserver, Acti
               ),
             );
           }
-          final wall = athensWall(DateTime.now().toUtc());
-          final nowMin = wall.hour * 60 + wall.minute;
+          if (!identical(_historyFor, j)) {
+            _historyFor = j;
+            _history = _loadMissedHistory(j);
+          }
           int minOf(String hm) {
             final p = hm.split(':');
             return p.length < 2 ? 0 : (int.tryParse(p[0]) ?? 0) * 60 + (int.tryParse(p[1]) ?? 0);
           }
 
-          // When clocks roll back, a confirmed run can look future by wall time.
-          bool isPast(Map<String, dynamic> run) => run['seen'] == true || minOf(run['t'] as String? ?? '') < nowMin;
-
           final dirs = [for (final x in j['directions'] as List? ?? const []) x as Map<String, dynamic>];
           if (dirs.isEmpty) return Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(context.l10n.lineNoRunsToday, style: TextStyle(color: t.muted)));
           final agency = cityAgency(Deps.of(context).store.city, context.l10n);
-          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          return FutureBuilder<List<MissedDeparture>>(
+            future: _history,
+            builder: (context, historySnap) {
+              final now = DateTime.fromMillisecondsSinceEpoch(Deps.of(context).live.nowMs, isUtc: true);
+              final wall = athensWall(now);
+              final nowMin = wall.hour * 60 + wall.minute;
+              final history = j['date'] == athensDay(now) && historySnap.connectionState == ConnectionState.done
+                  ? historySnap.data?.where((flag) => minOf(flag.time) > nowMin).toList() ?? const <MissedDeparture>[]
+                  : const <MissedDeparture>[];
+              // When clocks roll back, a confirmed run can look future by wall time.
+              bool isPast(Map<String, dynamic> run) => run['seen'] == true || minOf(run['t'] as String? ?? '') < nowMin;
+
+              return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (j['expired'] == true)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
@@ -788,6 +841,7 @@ class _LinePanelState extends State<LinePanel> with WidgetsBindingObserver, Acti
               ),
             for (final dir in dirs) ...() {
               final deps = [for (final x in dir['departures'] as List? ?? const []) x as Map<String, dynamic>];
+              final flags = history.where((x) => x.direction == dir['direction']).toList();
               final gone = deps.where(isPast).toList();
               final seen = gone.where((x) => x['seen'] == true).length, known = gone.where((x) => x['seen'] != null).length;
               return [
@@ -802,6 +856,7 @@ class _LinePanelState extends State<LinePanel> with WidgetsBindingObserver, Acti
                   ].join(' · '),
                   style: TextStyle(fontSize: 13, color: known > 0 && seen < known ? t.late : t.muted),
                 ),
+                if (flags.isNotEmpty) _oftenMissedNote(t, flags),
                 const SizedBox(height: 6),
                 Wrap(spacing: 10, runSpacing: 4, children: [
                   for (final x in deps)
@@ -809,13 +864,14 @@ class _LinePanelState extends State<LinePanel> with WidgetsBindingObserver, Acti
                       final hm = x['t'] as String? ?? '';
                       final past = isPast(x);
                       final missed = past && x['seen'] == false;
+                      final flagged = x['seen'] == null && minOf(hm) < 1440 && flags.any((flag) => flag.time == gtfsClock(hm));
                       final shown = gtfsClock(hm);
                       return Text(shown,
                           style: TextStyle(
                             fontSize: 15,
                             fontFeatures: const [FontFeature.tabularFigures()],
                             fontWeight: past ? FontWeight.w400 : FontWeight.w600,
-                            color: missed ? t.late : (past ? t.muted : null),
+                            color: flagged || missed ? t.late : (past ? t.muted : null),
                             decoration: missed ? TextDecoration.lineThrough : null,
                           ));
                     }(),
@@ -829,8 +885,26 @@ class _LinePanelState extends State<LinePanel> with WidgetsBindingObserver, Acti
                     : context.l10n.lineSource(agency),
                 style: TextStyle(fontSize: 12, color: t.muted)),
           ]);
+            },
+          );
         },
       );
+
+  Widget _oftenMissedNote(Tones t, List<MissedDeparture> flags) {
+    final shown = flags.take(3).map((x) => x.time).join(', ');
+    final more = flags.length - 3;
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(
+          more > 0 ? '${context.l10n.lineOftenMissed(shown)} · ${context.l10n.lineOftenMissedMore(more)}' : context.l10n.lineOftenMissed(shown),
+          style: TextStyle(fontSize: 13, color: t.late, fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 2),
+        Text(context.l10n.lineOftenMissedDetail, style: TextStyle(fontSize: 12, color: t.muted)),
+      ]),
+    );
+  }
 
   List<Widget> _buses(Tones t, LineStatic s, List<Vehicle> vs) {
     if (vs.isEmpty) return [Text(context.l10n.lineNoGps, style: TextStyle(fontSize: 13, color: t.muted))];

@@ -36,4 +36,4 @@ const nearM = 1500.0;
 /// (its app on Android opens the link, with the site as the fallback).
 Uri walkUrl(double lat, double lon, {required bool ios}) => ios
     ? Uri.parse('https://maps.apple.com/?daddr=$lat,$lon&dirflg=w')
-    : Uri.parse('https://www.google.com/maps/dir/?api=1&destination=$lat,$lon&travelmode=walking');
+    : Uri.parse('https://www.google.com/maps/dir/?api=1&destination=$lat,$lon&travelmode=walking&dir_action=navigate');
