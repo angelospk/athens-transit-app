@@ -67,6 +67,14 @@ void main() {
   });
 
   group('encodeAlert / decodeAlert (web tests)', () {
+    test('uses the exact suspension payload shared with the web bot', () {
+      final closed = TripIndex(v: '2026-11-18-closed-400507', s: ix.s, l: {'622': {'5433': [0, 1, 2]}});
+      final lines = [pick('622', '5433', 2)];
+      final p = encodeAlert(closed, 3, lines)!;
+      expect(p, '11xt-NDAwNTA3_300002');
+      expect(decodeAlert(closed, p).lines, lines);
+      expect(decodeAlert(ix, p).why, 'old');
+    });
     test('round-trips lines, variants, boarding positions and n, in the link alphabet', () {
       final lines = [AlertLines('622', [(id: '5433', i: 2), (id: '5432', i: 1)]), pick('Α1', '10', 45)];
       final p = encodeAlert(ix, 3, lines)!;

@@ -110,7 +110,7 @@ void main() {
     final rules = [stopRule('a')];
     server.postStatus = 503;
     await push.sync(rules, now: now);
-    expect(server.posts.single['p'], '31qw7nod0xsp86300002');
+    expect(server.posts.single['p'], '11xt-NDAwNTA3_300002');
     expect(push.statusOf('a'), PushStatus.pending);
     server.postStatus = 201;
     await push.sync(rules, now: now);
