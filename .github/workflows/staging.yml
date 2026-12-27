@@ -37,8 +37,7 @@ jobs:
           channel: stable
           cache: true
 
-      - run: flutter pub get
-      - run: flutter test
+      - run: tool/ci_checks.sh
 
       - name: Signing key
         env:

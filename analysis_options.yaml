@@ -8,3 +8,10 @@ analyzer:
     # A vendored plugin, kept as upstream ships it (packages/flutter_foreground_task/PATCH.md): its
     # deprecations are theirs to fix, and test/ios_terminate_guard_test.dart reads the one patch.
     - packages/flutter_foreground_task/**
+
+linter:
+  rules:
+    # Async work must be explicit. Use await for sequencing, or unawaited(...)
+    # when the lifetime is intentionally detached.
+    - unawaited_futures
+    - cancel_subscriptions
