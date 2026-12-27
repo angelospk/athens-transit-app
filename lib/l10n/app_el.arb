@@ -4663,5 +4663,9 @@
   "stopLoadError": "Δεν φορτώθηκαν οι αφίξεις.",
   "welcomeLanguageLabel": "Ελληνικά",
   "welcomePermissionsHeader": "Άδειες",
-  "welcomePermissionsSubtitle": "Και οι δύο είναι προαιρετικές. Τις αλλάζεις όποτε θέλεις από τις ρυθμίσεις."
+  "welcomePermissionsSubtitle": "Και οι δύο είναι προαιρετικές. Τις αλλάζεις όποτε θέλεις από τις ρυθμίσεις.",
+  "lineReliabilityLabel": "Δεν φάνηκε",
+  "lineReliabilityWeekdays": "καθημερινές",
+  "lineReliabilityWeekend": "Σαββατοκύριακα",
+  "lineReliabilityNote": "Πλήρεις μέρες με το ημερήσιο πρόγραμμα ΟΑΣΑ. Μπορεί να έλειπε μόνο το GPS."
 }

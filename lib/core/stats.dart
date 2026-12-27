@@ -40,9 +40,11 @@ class TripLine {
         run = _i(j['run']),
         partial = _i(j['partial']),
         missed = _i(j['missed']),
-        unmeasured = _i(j['unmeasured']);
+        unmeasured = _i(j['unmeasured']),
+        scheduleSource = j['schedule_source'] as String?;
   final String line;
   final int planned, run, partial, missed, unmeasured;
+  final String? scheduleSource;
 }
 
 class TripStats {
@@ -205,6 +207,36 @@ bool complete(DayStats d, {bool citybus = false}) => gaps(d, citybus: citybus).i
 
 // Saturday and Sunday, from the calendar date of the day file.
 bool isWeekend(String date) => DateTime.parse('${date}T12:00:00Z').weekday >= DateTime.saturday;
+
+
+typedef ReliabilityPart = ({int missed, int measured});
+typedef LineReliabilityData = ({ReliabilityPart? weekday, ReliabilityPart? weekend});
+
+/// Missed scheduled runs for one line over complete OASA daily files, split by weekday type.
+/// A day is ignored when the whole day's measurement is unreliable or its timetable is expired.
+LineReliabilityData lineReliability(List<DayStats> days, String line, {int minMeasured = 20, bool citybus = false}) {
+  var wdMissed = 0, wdMeasured = 0, weMissed = 0, weMeasured = 0;
+  for (final day in days) {
+    if (!complete(day, citybus: citybus)) continue;
+    final trips = day.trips;
+    final row = trips?.byLine.where((x) => x.line == line).firstOrNull;
+    if (trips == null || trips.gtfsExpired || row == null || row.scheduleSource != 'oasa_daily' || row.unmeasured > 0 || row.run + row.partial <= 0) continue;
+    final measured = row.planned - row.unmeasured;
+    final totalMeasured = trips.planned - trips.unmeasured;
+    if (measured <= 0 || totalMeasured <= 0 || trips.missed / totalMeasured > .25) continue;
+    if (isWeekend(day.date)) {
+      weMissed += row.missed;
+      weMeasured += measured;
+    } else {
+      wdMissed += row.missed;
+      wdMeasured += measured;
+    }
+  }
+  return (
+    weekday: wdMeasured >= minMeasured ? (missed: wdMissed, measured: wdMeasured) : null,
+    weekend: weMeasured >= minMeasured ? (missed: weMissed, measured: weMeasured) : null,
+  );
+}
 
 typedef WorstOver = ({List<Worst> missed, List<Ranked> slow, int expiredDays});
 

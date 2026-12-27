@@ -6684,6 +6684,30 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Και οι δύο είναι προαιρετικές. Τις αλλάζεις όποτε θέλεις από τις ρυθμίσεις.'**
   String get welcomePermissionsSubtitle;
+
+  /// No description provided for @lineReliabilityLabel.
+  ///
+  /// In el, this message translates to:
+  /// **'Δεν φάνηκε'**
+  String get lineReliabilityLabel;
+
+  /// No description provided for @lineReliabilityWeekdays.
+  ///
+  /// In el, this message translates to:
+  /// **'καθημερινές'**
+  String get lineReliabilityWeekdays;
+
+  /// No description provided for @lineReliabilityWeekend.
+  ///
+  /// In el, this message translates to:
+  /// **'Σαββατοκύριακα'**
+  String get lineReliabilityWeekend;
+
+  /// No description provided for @lineReliabilityNote.
+  ///
+  /// In el, this message translates to:
+  /// **'Πλήρεις μέρες με το ημερήσιο πρόγραμμα ΟΑΣΑ. Μπορεί να έλειπε μόνο το GPS.'**
+  String get lineReliabilityNote;
 }
 
 class _AppLocalizationsDelegate

@@ -34,6 +34,7 @@ import 'active_poll.dart';
 import 'alert_sheet.dart';
 import 'levels.dart';
 import 'map_sel.dart';
+import 'line_reliability.dart';
 import 'quality_pill.dart';
 import 'stop_screen.dart';
 import 'theme.dart';
@@ -317,6 +318,7 @@ class _LinePanelState extends State<LinePanel> with WidgetsBindingObserver, Acti
           ..._routeList(t, s, every, r, vs, all: null, ends: true, pick: pick),
           if (r != null) ..._rail(t, s, r.stops, r.variants, vs, lineLive) else ..._buses(t, s, vs),
           const SizedBox(height: 12),
+          LineReliability(line: widget.line),
           QualityPill(line: widget.line, headsign: r == null ? null : s.variants[r.variants.first]!.headsign),
         ];
       }
@@ -382,6 +384,7 @@ class _LinePanelState extends State<LinePanel> with WidgetsBindingObserver, Acti
           ..._buses(t, s, vs.where((v) => g.variants.contains(v.variant)).toList()),
         ],
         const SizedBox(height: 12),
+        LineReliability(line: widget.line),
         QualityPill(line: widget.line),
       ];
     }
@@ -418,6 +421,7 @@ class _LinePanelState extends State<LinePanel> with WidgetsBindingObserver, Acti
         ..._routeList(t, s, routes, route, vs, all: shown.variants, ends: false, pick: pick),
       ..._rail(t, s, order, dir, vs, lineLive),
       const SizedBox(height: 12),
+      LineReliability(line: widget.line),
       QualityPill(line: widget.line, headsign: route == null ? shown.headsign : s.variants[route.variants.first]!.headsign),
     ];
   }

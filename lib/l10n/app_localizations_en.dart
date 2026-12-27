@@ -4230,4 +4230,17 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get welcomePermissionsSubtitle =>
       'Both are optional. You can change them any time in your phone’s settings.';
+
+  @override
+  String get lineReliabilityLabel => 'Didn’t run';
+
+  @override
+  String get lineReliabilityWeekdays => 'weekdays';
+
+  @override
+  String get lineReliabilityWeekend => 'weekends';
+
+  @override
+  String get lineReliabilityNote =>
+      'Full days with the OASA daily timetable. It may only have been missing GPS.';
 }

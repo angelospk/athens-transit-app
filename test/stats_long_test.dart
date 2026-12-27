@@ -196,6 +196,36 @@ void main() {
     });
   });
 
+  group('lineReliability', () {
+    DayStats reliabilityDay(String date, {required int missed, bool expired = false, int totalMissed = 5, String source = 'oasa_daily'}) {
+      final row = {'line': 'A', 'planned': 20, 'run': 18, 'partial': 0, 'missed': missed, 'unmeasured': 0, 'schedule_source': source};
+      return DayStats.fromJson({
+        ..._file(date: date, fixes: 1, first: t0, last: t24),
+        'trips': {
+          'gtfs': 'g', 'gtfs_expired': expired, 'planned': 100, 'run': 95, 'partial': 0,
+          'missed': totalMissed, 'unmeasured': 0, 'by_line': [row],
+        },
+      });
+    }
+
+    test('splits complete OASA days and ignores expired or unreliable days', () {
+      final r = lineReliability([
+        reliabilityDay('2026-10-08', missed: 2), // weekday
+        reliabilityDay('2026-10-10', missed: 3), // weekend
+        reliabilityDay('2026-10-12', missed: 9, expired: true),
+        reliabilityDay('2026-10-13', missed: 9, totalMissed: 30),
+      ], 'A', minMeasured: 1);
+      expect(r.weekday, (missed: 2, measured: 20));
+      expect(r.weekend, (missed: 3, measured: 20));
+    });
+
+    test('requires the minimum measured trips for each side', () {
+      final r = lineReliability([reliabilityDay('2026-10-08', missed: 1)], 'A', minMeasured: 21);
+      expect(r.weekday, isNull);
+      expect(r.weekend, isNull);
+    });
+  });
+
   group('worstOver', () {
     test('sums missed trips per line over the days and ranks by share; small lines are not ranked', () {
       final days = [

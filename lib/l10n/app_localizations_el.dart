@@ -4235,4 +4235,17 @@ class AppLocalizationsEl extends AppLocalizations {
   @override
   String get welcomePermissionsSubtitle =>
       'Και οι δύο είναι προαιρετικές. Τις αλλάζεις όποτε θέλεις από τις ρυθμίσεις.';
+
+  @override
+  String get lineReliabilityLabel => 'Δεν φάνηκε';
+
+  @override
+  String get lineReliabilityWeekdays => 'καθημερινές';
+
+  @override
+  String get lineReliabilityWeekend => 'Σαββατοκύριακα';
+
+  @override
+  String get lineReliabilityNote =>
+      'Πλήρεις μέρες με το ημερήσιο πρόγραμμα ΟΑΣΑ. Μπορεί να έλειπε μόνο το GPS.';
 }
