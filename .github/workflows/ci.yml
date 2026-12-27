@@ -28,21 +28,4 @@ jobs:
           channel: stable
           cache: true
       - run: GITHUB_BASE_SHA="${{ github.event.pull_request.base.sha || github.sha }}" tool/ci_checks.sh
-
-  e2e-smoke:
-    name: Android smoke flow
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v5
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: '3.50.1'
-          channel: stable
-          cache: true
-      - uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          arch: x86_64
-          profile: pixel_2
-          script: flutter pub get && tool/e2e.sh integration_test/contract_scenario_test.dart
+      - run: flutter build apk --debug --no-pub

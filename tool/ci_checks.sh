@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-flutter pub get
+flutter pub get --enforce-lockfile
 python3 tool/generate_fixtures.py integration_test/fixtures.g.dart
 
 # The repository predates the current Dart formatter. Checking only changed files
