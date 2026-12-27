@@ -32,6 +32,8 @@ jobs:
   e2e-smoke:
     name: Android smoke flow
     runs-on: ubuntu-latest
+    env:
+      ANDROID_I_WANT_MY_TCG: yes
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
