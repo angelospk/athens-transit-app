@@ -27,6 +27,7 @@ import '../core/muni.dart';
 import '../core/names.dart' show greeklishToGreekQuery, loadGreeklishDict;
 import '../core/nearby.dart' show fold, nameMatches;
 import '../core/plan.dart';
+import '../core/server_status.dart';
 import '../core/train_marker.dart';
 import '../core/plan_retry.dart' show PlanTry;
 import '../core/rail.dart';
@@ -67,8 +68,11 @@ Future<Suburban> _parseSuburbanOff(String raw) => raw.length > 100 * 1024
     : Future.value(Suburban.fromJson(jsonDecode(raw) as Map<String, dynamic>));
 
 const staticTtlMs = 6 * 3600 * 1000;
+const statusPollEvery = Duration(seconds: 60); // the web's STATUS_EVERY_MS
 
-const metroUrl = 'https://bus.haroldpoi.dev/metro.json'; // metro, ISAP, tram: STASY GTFS + OSM tracks
+// Shared with the web's BASE_URL assets on staseis.gr (the old bus.haroldpoi.dev alias only redirects there).
+const sharedStaticBase = 'https://staseis.gr';
+const metroUrl = '$sharedStaticBase/metro.json'; // metro, ISAP, tram: STASY GTFS + OSM tracks
 const statsBase =
     'https://raw.githubusercontent.com/angelospk/staseis-rt/stats/v1';
 // A folder per city on the stats branch (the web's STATS_DIRS): Athens in v1 itself, every other city in
@@ -77,7 +81,7 @@ String statsBaseOf(City c) =>
     c == City.athens ? statsBase : '$statsBase/${c.id}';
 const railUrl = 'https://railway.gov.gr/api/public'; // suburban rail boards (docs/research/rail-data.md)
 const municipalUrl = '$apiBase/v2/municipal'; // «Δημοτικά»: municipal routes and stops (OSM, ODbL)
-const muniTimesUrl = 'https://staseis.gr/municipal-times.json'; // the timetables the web checked, built with it
+const muniTimesUrl = '$sharedStaticBase/municipal-times.json'; // the timetables the web checked, built with it
 typedef MuniData = ({Municipal data, List<MuniCard> cards});
 
 const placesUrl = 'https://geocode.haroldpoi.dev/api'; // OSM geocoder: addresses, areas, shops, landmarks
@@ -570,6 +574,10 @@ class Api {
   int _networkRecoveries = 0;
   int get networkRecoveries => _networkRecoveries;
 
+  // The last good answer of /v1/status (null before the first good one).
+  final serverStatus = ValueNotifier<ServerStatus?>(null);
+  Timer? _statusTimer;
+
   Future<dynamic> _get(
     String url, {
     Duration timeout = const Duration(seconds: 15),
@@ -623,8 +631,12 @@ class Api {
   // lines.json / trips.json this session); a saved copy under another version is bypassed online and kept as
   // the offline fallback. Offline, or when the version cannot be read, the saved copy is served at once and
   // refreshed behind with ETag/If-None-Match once past [staticTtlMs].
-  Future<String?>? _gtfsFlight;
   String? _gtfsVersion;
+  int? _gtfsCheckedAt; // when _gtfsVersion was last confirmed by /v1/status
+  int _gtfsGen = 0; // bumped by fresh payloads, which stay authoritative over a slower status reply
+  Future<void>? _statusFlight;
+  int _statusRetryAt =
+      0; // static revalidation backs off after a failed status request
 
   static String? _payloadVersion(Object? j) {
     if (j is! Map) return null;
@@ -634,30 +646,49 @@ class Api {
 
   void _rememberGtfs(Object? j) {
     final v = _payloadVersion(j);
-    if (v != null) _gtfsVersion = v;
+    if (v != null) {
+      _gtfsVersion = v;
+      _gtfsCheckedAt = _clockMs();
+      _gtfsGen++;
+    }
   }
 
-  Future<String?> _currentGtfs() async {
+  Future<String?> _currentGtfs({bool revalidate = false}) async {
     if (!net.value) return null; // offline: keep the saved copies
-    if (_gtfsVersion case final v?) return v;
-    final flight = _gtfsFlight ??= () async {
+    if (_gtfsVersion case final v?) {
+      if (!revalidate) return v;
+      final at = _gtfsCheckedAt;
+      if (at != null && _clockMs() - at < staticTtlMs) return v;
+    }
+    if (_clockMs() < _statusRetryAt) return _gtfsVersion;
+    await _statusOnce().timeout(const Duration(seconds: 2), onTimeout: () {});
+    return _gtfsVersion;
+  }
+
+  /// One /v1/status request at a time, shared by the 60 s poll and static GTFS revalidation.
+  /// A good answer updates both the status surface and the static GTFS version/freshness; a failure
+  /// keeps the last good status and briefly backs off static revalidation.
+  Future<void> _statusOnce() async {
+    final flight = _statusFlight ??= () async {
+      final gen = _gtfsGen;
       try {
-        final j = await _get(
-          '${city.api}/v1/status',
-          timeout: const Duration(seconds: 2),
-        );
+        final j = (await _get('${city.api}/v1/status')) as Map<String, dynamic>;
+        _statusRetryAt = 0;
+        serverStatus.value = ServerStatus.fromJson(j);
         final v = _payloadVersion(j);
-        if (v == null) return _gtfsVersion;
-        return _gtfsVersion ??=
-            v; // a fresh payload seen meanwhile stays authoritative
+        if (v != null && _gtfsGen == gen) {
+          _gtfsVersion = v;
+          _gtfsCheckedAt = _clockMs();
+          _gtfsGen++;
+        }
       } catch (_) {
-        return _gtfsVersion;
+        _statusRetryAt = _clockMs() + 30 * 1000;
       }
     }();
     try {
-      return await flight;
+      await flight;
     } finally {
-      if (identical(_gtfsFlight, flight)) _gtfsFlight = null;
+      if (identical(_statusFlight, flight)) _statusFlight = null;
     }
   }
 
@@ -710,9 +741,11 @@ class Api {
       final savedV = _payloadVersion(saved) ?? await _cache.read(vk);
       final meta = await _cache.readMeta(k);
       final fetchedAt = meta?['fetchedAt'];
+      final hasFetchedAt = fetchedAt is num;
       final fresh =
-          fetchedAt is num && _clockMs() - fetchedAt.toInt() < staticTtlMs;
-      final current = await _currentGtfs();
+          hasFetchedAt && _clockMs() - fetchedAt.toInt() < staticTtlMs;
+      final stale = !fresh;
+      final current = await _currentGtfs(revalidate: stale);
       if (current != null && savedV != current) {
         // A new GTFS: never use the previous deploy's copy online; offline still falls back to it.
         try {
@@ -721,13 +754,13 @@ class Api {
           return saved;
         }
       }
-      if (!fresh && (current == null || savedV != current)) {
+      if (stale && net.value) {
         _refreshStatic(
           key,
           k,
           url,
           etag: meta?['etag'] as String?,
-          version: savedV is String ? savedV : null,
+          version: current ?? (savedV is String ? savedV : null),
         ).ignore();
       }
       return saved;
@@ -782,19 +815,41 @@ class Api {
       await _cache.write(_staticVersionKey(k), version).catchError((_) {});
     }
     _memo.remove(key);
+    _memoAt.remove(key);
+    if (key == 'municipal' || key == 'muni_times') {
+      _memo.remove('muni');
+      _memoAt.remove('muni');
+    }
     if (key.startsWith('stop_code_')) {
       _memo.remove('stopCode_${key.substring(10)}');
+      _memoAt.remove('stopCode_${key.substring(10)}');
     }
   }
 
   // One request per key at a time; a failed one is forgotten so the next call tries again.
   final _memo = <String, Future<Object?>>{};
-  Future<T> _once<T>(String key, Future<T> Function() make) {
-    final f = (_memo[key] ??= make()) as Future<T>;
+  final _memoAt = <String, int>{};
+  Future<T> _once<T>(String key, Future<T> Function() make, {int? ttlMs}) {
+    if (ttlMs != null && _memo.containsKey(key)) {
+      final at = _memoAt[key];
+      if (at != null && _clockMs() - at >= ttlMs) {
+        _memo.remove(key);
+        _memoAt.remove(key);
+      }
+    }
+    final old = _memo[key];
+    if (old != null) return old as Future<T>;
+    final f = make();
+    _memo[key] = f;
     f.then(
-      (_) {},
+      (_) {
+        if (identical(_memo[key], f)) _memoAt[key] = _clockMs();
+      },
       onError: (_) {
-        if (identical(_memo[key], f)) _memo.remove(key);
+        if (identical(_memo[key], f)) {
+          _memo.remove(key);
+          _memoAt.remove(key);
+        }
       },
     );
     return f;
@@ -814,6 +869,7 @@ class Api {
   Future<List<LineInfo>> lines() => _once(
     'lines',
     () => _static('lines', '${city.static}/lines.json').then(parseLines),
+    ttlMs: staticTtlMs,
   );
 
   // A new day every day: the network first (each time the screen opens), the disk copy only without one.
@@ -1068,6 +1124,7 @@ class Api {
   Future<TripIndex> trips() => _once(
     'trips',
     () => _static('trips', city.trips).then(_parseTripIndexOff),
+    ttlMs: staticTtlMs,
   );
 
   /// Fetches the stop index straight from the network (bypassing stale-while-revalidate caches) and
@@ -1080,6 +1137,7 @@ class Api {
     );
     final ix = await _parseTripIndexOff(j);
     _memo['trips'] = Future<TripIndex>.value(ix);
+    _memoAt['trips'] = _clockMs();
     return ix;
   }
 
@@ -1096,6 +1154,7 @@ class Api {
     _memo['line_$line'] = Future<LineStatic>.value(
       await _parseLineStaticOff(j),
     ); // typed: lineStatic() casts it back
+    _memoAt['line_$line'] = _clockMs();
   }
 
   Future<LineStatic> lineStatic(String line) => _once(
@@ -1104,6 +1163,7 @@ class Api {
       'line_$line',
       '${city.static}/lines/${Uri.encodeComponent(line)}.json',
     ).then(_parseLineStaticOff),
+    ttlMs: staticTtlMs,
   );
 
   /// The municipal lines, one card each, with their timetables; null while the backend has no routes.
@@ -1118,12 +1178,13 @@ class Api {
       muniTimesUrl,
     ).then(parseMuniTimes).catchError((_) => const <MuniTable>[]);
     return (data: d, cards: muniCards(d, t));
-  });
+  }, ttlMs: staticTtlMs);
 
   // GeoJSON-ready raw data: {lines: [{id, name, color, paths: [[[lon, lat]...]...]}], stations: [...]}.
   Future<Map<String, dynamic>> metro() => _once(
     'metro',
     () async => (await _static('metro', metroUrl)) as Map<String, dynamic>,
+    ttlMs: staticTtlMs,
   );
 
   Future<LineLive> live(String line, {Duration? timeout}) async {
@@ -1803,6 +1864,23 @@ class Api {
 
   Future<Map<String, dynamic>> status() async =>
       (await _get('${city.api}/v1/status')) as Map<String, dynamic>;
+
+  /// Polls /v1/status at a bounded interval (60 s, as the web) while the app is in the foreground.
+  /// A failure keeps the last good status and never throws to the caller.
+  void startStatusPolling({Duration every = statusPollEvery}) {
+    _statusTimer?.cancel();
+    unawaited(refreshStatus());
+    _statusTimer = Timer.periodic(every, (_) => unawaited(refreshStatus()));
+  }
+
+  void stopStatusPolling() {
+    _statusTimer?.cancel();
+    _statusTimer = null;
+  }
+
+  Future<void> refreshStatus() async {
+    await _statusOnce();
+  }
 }
 
 class _ScheduleEntry {
