@@ -313,32 +313,55 @@ class _StatsScreenState extends State<StatsScreen> {
         ),
       );
 
-  List<Widget> _tripsSection(Tones t, TripShare s) => [
-        _title(context.l10n.statsTrips),
-        Text(context.l10n.statsTripsShare((s.share * 100).round()), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-        Text(context.l10n.statsRunOf(s.run, s.measured), style: TextStyle(color: t.muted)),
-        if (s.expired)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text(context.l10n.statsExpired(s.gtfs.split('-').reversed.join('/')),
-                style: TextStyle(fontSize: 13, color: t.late)),
-          ),
-        const SizedBox(height: 8),
-        for (final w in s.worst)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 3),
-            child: Row(children: [
-              LineBadge(w.line),
-              const SizedBox(width: 12),
-              Expanded(child: Text(context.l10n.statsMissedOf(w.missed, w.measured))),
-            ]),
-          ),
-        if (s.unseen > 0)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text(context.l10n.statsUnseen(s.unseen), style: TextStyle(fontSize: 13, color: t.muted)),
-          ),
-      ];
+  List<Widget> _tripsSection(Tones t, TripShare s) {
+    final l = context.l10n;
+    final city = Deps.of(context).api.city;
+    final agencyOf = switch (city.id) {
+      'athens' => l.cityAthensAgencyOf,
+      'thessaloniki' => l.cityThessalonikiAgencyOf,
+      _ => l.cityCitybusAgencyOf,
+    };
+    return [
+      _title(l.statsTrips),
+      Text(l.statsTripsShare((s.share * 100).round()), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+      Text(l.statsRunOf(s.run, s.measured), style: TextStyle(color: t.muted)),
+      if (s.source == 'citybus_timetable')
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(l.statsCitybusPlan, style: TextStyle(fontSize: 13, color: t.muted)),
+        )
+      else if (s.source != 'gtfs')
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(l.statsPlanDaily(agencyOf), style: TextStyle(fontSize: 13, color: t.muted)),
+        ),
+      if (s.expired && s.source == 'mixed')
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(l.statsExpiredMixed(s.gtfsLines, s.gtfs), style: TextStyle(fontSize: 13, color: t.late)),
+        )
+      else if (s.expired)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(l.statsExpired(s.gtfs.split('-').reversed.join('/')), style: TextStyle(fontSize: 13, color: t.late)),
+        ),
+      const SizedBox(height: 8),
+      for (final w in s.worst)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(children: [
+            LineBadge(w.line),
+            const SizedBox(width: 12),
+            Expanded(child: Text(l.statsMissedOf(w.missed, w.measured))),
+          ]),
+        ),
+      if (s.unseen > 0)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(l.statsUnseen(s.unseen), style: TextStyle(fontSize: 13, color: t.muted)),
+        ),
+    ];
+  }
 
   // Vehicles per hour 0-23, a bar each; the hour is labelled every 3 h.
   Widget _bars(Tones t, DayStats d) {
