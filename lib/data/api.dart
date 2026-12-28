@@ -625,6 +625,8 @@ class Api {
   // refreshed behind with ETag/If-None-Match once past [staticTtlMs].
   Future<String?>? _gtfsFlight;
   String? _gtfsVersion;
+  int? _gtfsCheckedAt; // when _gtfsVersion was last confirmed by /v1/status
+  int _gtfsGen = 0; // bumped by fresh payloads, which stay authoritative over a slower status reply
 
   static String? _payloadVersion(Object? j) {
     if (j is! Map) return null;
@@ -634,13 +636,22 @@ class Api {
 
   void _rememberGtfs(Object? j) {
     final v = _payloadVersion(j);
-    if (v != null) _gtfsVersion = v;
+    if (v != null) {
+      _gtfsVersion = v;
+      _gtfsCheckedAt = _clockMs();
+      _gtfsGen++;
+    }
   }
 
-  Future<String?> _currentGtfs() async {
+  Future<String?> _currentGtfs({bool revalidate = false}) async {
     if (!net.value) return null; // offline: keep the saved copies
-    if (_gtfsVersion case final v?) return v;
+    if (_gtfsVersion case final v?) {
+      if (!revalidate) return v;
+      final at = _gtfsCheckedAt;
+      if (at != null && _clockMs() - at < staticTtlMs) return v;
+    }
     final flight = _gtfsFlight ??= () async {
+      final gen = _gtfsGen;
       try {
         final j = await _get(
           '${city.api}/v1/status',
@@ -648,8 +659,13 @@ class Api {
         );
         final v = _payloadVersion(j);
         if (v == null) return _gtfsVersion;
-        return _gtfsVersion ??=
-            v; // a fresh payload seen meanwhile stays authoritative
+        if (_gtfsVersion != null && _gtfsGen != gen) {
+          return _gtfsVersion; // a fresh payload seen meanwhile stays authoritative
+        }
+        _gtfsVersion = v;
+        _gtfsCheckedAt = _clockMs();
+        _gtfsGen++;
+        return v;
       } catch (_) {
         return _gtfsVersion;
       }
@@ -710,9 +726,11 @@ class Api {
       final savedV = _payloadVersion(saved) ?? await _cache.read(vk);
       final meta = await _cache.readMeta(k);
       final fetchedAt = meta?['fetchedAt'];
+      final hasFetchedAt = fetchedAt is num;
       final fresh =
-          fetchedAt is num && _clockMs() - fetchedAt.toInt() < staticTtlMs;
-      final current = await _currentGtfs();
+          hasFetchedAt && _clockMs() - fetchedAt.toInt() < staticTtlMs;
+      final stale = hasFetchedAt && !fresh;
+      final current = await _currentGtfs(revalidate: stale);
       if (current != null && savedV != current) {
         // A new GTFS: never use the previous deploy's copy online; offline still falls back to it.
         try {
@@ -721,13 +739,13 @@ class Api {
           return saved;
         }
       }
-      if (!fresh && (current == null || savedV != current)) {
+      if (stale || (!hasFetchedAt && (current == null || savedV != current))) {
         _refreshStatic(
           key,
           k,
           url,
           etag: meta?['etag'] as String?,
-          version: savedV is String ? savedV : null,
+          version: current ?? (savedV is String ? savedV : null),
         ).ignore();
       }
       return saved;
@@ -782,19 +800,33 @@ class Api {
       await _cache.write(_staticVersionKey(k), version).catchError((_) {});
     }
     _memo.remove(key);
+    _memoAt.remove(key);
     if (key.startsWith('stop_code_')) {
       _memo.remove('stopCode_${key.substring(10)}');
+      _memoAt.remove('stopCode_${key.substring(10)}');
     }
   }
 
   // One request per key at a time; a failed one is forgotten so the next call tries again.
   final _memo = <String, Future<Object?>>{};
-  Future<T> _once<T>(String key, Future<T> Function() make) {
+  final _memoAt = <String, int>{};
+  Future<T> _once<T>(String key, Future<T> Function() make, {int? ttlMs}) {
+    if (ttlMs != null && _memo.containsKey(key)) {
+      final at = _memoAt[key];
+      if (at == null || _clockMs() - at >= ttlMs) {
+        _memo.remove(key);
+        _memoAt.remove(key);
+      }
+    }
     final f = (_memo[key] ??= make()) as Future<T>;
+    _memoAt.putIfAbsent(key, _clockMs);
     f.then(
       (_) {},
       onError: (_) {
-        if (identical(_memo[key], f)) _memo.remove(key);
+        if (identical(_memo[key], f)) {
+          _memo.remove(key);
+          _memoAt.remove(key);
+        }
       },
     );
     return f;
@@ -814,6 +846,7 @@ class Api {
   Future<List<LineInfo>> lines() => _once(
     'lines',
     () => _static('lines', '${city.static}/lines.json').then(parseLines),
+    ttlMs: staticTtlMs,
   );
 
   // A new day every day: the network first (each time the screen opens), the disk copy only without one.
@@ -1068,6 +1101,7 @@ class Api {
   Future<TripIndex> trips() => _once(
     'trips',
     () => _static('trips', city.trips).then(_parseTripIndexOff),
+    ttlMs: staticTtlMs,
   );
 
   /// Fetches the stop index straight from the network (bypassing stale-while-revalidate caches) and
@@ -1080,6 +1114,7 @@ class Api {
     );
     final ix = await _parseTripIndexOff(j);
     _memo['trips'] = Future<TripIndex>.value(ix);
+    _memoAt['trips'] = _clockMs();
     return ix;
   }
 
@@ -1096,6 +1131,7 @@ class Api {
     _memo['line_$line'] = Future<LineStatic>.value(
       await _parseLineStaticOff(j),
     ); // typed: lineStatic() casts it back
+    _memoAt['line_$line'] = _clockMs();
   }
 
   Future<LineStatic> lineStatic(String line) => _once(
@@ -1104,6 +1140,7 @@ class Api {
       'line_$line',
       '${city.static}/lines/${Uri.encodeComponent(line)}.json',
     ).then(_parseLineStaticOff),
+    ttlMs: staticTtlMs,
   );
 
   /// The municipal lines, one card each, with their timetables; null while the backend has no routes.
@@ -1118,12 +1155,13 @@ class Api {
       muniTimesUrl,
     ).then(parseMuniTimes).catchError((_) => const <MuniTable>[]);
     return (data: d, cards: muniCards(d, t));
-  });
+  }, ttlMs: staticTtlMs);
 
   // GeoJSON-ready raw data: {lines: [{id, name, color, paths: [[[lon, lat]...]...]}], stations: [...]}.
   Future<Map<String, dynamic>> metro() => _once(
     'metro',
     () async => (await _static('metro', metroUrl)) as Map<String, dynamic>,
+    ttlMs: staticTtlMs,
   );
 
   Future<LineLive> live(String line, {Duration? timeout}) async {
