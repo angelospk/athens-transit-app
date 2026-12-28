@@ -732,6 +732,12 @@ void main() {
       expect(greeklishToGreekQuery('ab cd', dict), isNull);
     });
 
+    test('greeklish lookup finds a word added in the synced accents table', () {
+      final raw = File('assets/accents.json').readAsStringSync();
+      final dict = buildGreeklishDict((jsonDecode(raw) as List).cast<String>());
+      expect(greeklishToGreekQuery('spata gerakas', dict), 'σπάτα γέρακας');
+    });
+
     test('Api.places retries once with Greek query when Latin query returns empty', () async {
       final queries = <String>[];
       final api = _api(MockClient((r) async {
