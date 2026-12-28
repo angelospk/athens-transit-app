@@ -1300,9 +1300,10 @@
   "welcomeLanguageLabel": "English",
   "welcomePermissionsHeader": "Permissions",
   "welcomePermissionsSubtitle": "Both are optional. You can change them any time in your phone’s settings.",
-  "lineReliabilityLabel": "Didn’t run",
+  "lineReliabilityLabel": "Not seen",
   "lineReliabilityWeekdays": "weekdays",
   "lineReliabilityWeekend": "weekends",
-  "lineReliabilityNote": "Last 28 complete days with the OASA daily timetable. It may only have been missing GPS.",
+  "lineReliabilityNote": "{from}–{to} · {count, plural, =1{1 full day} other{{count} full days}}. It may only have been missing GPS.",
+  "@lineReliabilityNote": {"placeholders": {"from": {"type": "String"}, "to": {"type": "String"}, "count": {"type": "int"}}},
   "lineReliabilityUnavailable": "Reliability is unavailable right now."
 }

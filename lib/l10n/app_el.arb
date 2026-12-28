@@ -4664,9 +4664,10 @@
   "welcomeLanguageLabel": "Ελληνικά",
   "welcomePermissionsHeader": "Άδειες",
   "welcomePermissionsSubtitle": "Και οι δύο είναι προαιρετικές. Τις αλλάζεις όποτε θέλεις από τις ρυθμίσεις.",
-  "lineReliabilityLabel": "Δεν φάνηκε",
+  "lineReliabilityLabel": "Δεν φάνηκαν",
   "lineReliabilityWeekdays": "καθημερινές",
   "lineReliabilityWeekend": "Σαββατοκύριακα",
-  "lineReliabilityNote": "Οι 28 τελευταίες πλήρεις μέρες με το ημερήσιο πρόγραμμα ΟΑΣΑ. Μπορεί να έλειπε μόνο το GPS.",
+  "lineReliabilityNote": "{from}–{to} · {count, plural, =1{1 πλήρης μέρα} other{{count} πλήρεις μέρες}}. Μπορεί να έλειπε μόνο το GPS.",
+  "@lineReliabilityNote": {"placeholders": {"from": {"type": "String"}, "to": {"type": "String"}, "count": {"type": "int"}}},
   "lineReliabilityUnavailable": "Η αξιοπιστία δεν είναι διαθέσιμη τώρα."
 }

@@ -6688,7 +6688,7 @@ abstract class AppLocalizations {
   /// No description provided for @lineReliabilityLabel.
   ///
   /// In el, this message translates to:
-  /// **'Δεν φάνηκε'**
+  /// **'Δεν φάνηκαν'**
   String get lineReliabilityLabel;
 
   /// No description provided for @lineReliabilityWeekdays.
@@ -6706,8 +6706,8 @@ abstract class AppLocalizations {
   /// No description provided for @lineReliabilityNote.
   ///
   /// In el, this message translates to:
-  /// **'Οι 28 τελευταίες πλήρεις μέρες με το ημερήσιο πρόγραμμα ΟΑΣΑ. Μπορεί να έλειπε μόνο το GPS.'**
-  String get lineReliabilityNote;
+  /// **'{from}–{to} · {count, plural, =1{1 πλήρης μέρα} other{{count} πλήρεις μέρες}}. Μπορεί να έλειπε μόνο το GPS.'**
+  String lineReliabilityNote(String from, String to, int count);
 
   /// No description provided for @lineReliabilityUnavailable.
   ///

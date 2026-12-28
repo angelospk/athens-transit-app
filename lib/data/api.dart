@@ -862,6 +862,27 @@ class Api {
     return complete(d, citybus: city.code != null) ? d : null;
   }
 
+  ({int at, Future<Map<String, LineReliabilityData>> load})? _reliability;
+
+  /// Every Athens line's trips that were not seen, from the backend's central file (the web's
+  /// centralReliability): kept for an hour. Throws when it cannot be read; a failure is not kept.
+  Future<Map<String, LineReliabilityData>> reliability() {
+    final kept = _reliability;
+    if (kept != null && _monoMs() - kept.at < 3600 * 1000) return kept.load;
+    final load = _get(
+      '$statsBase/reliability.json',
+      timeout: const Duration(seconds: 10),
+    ).then(parseReliability);
+    _reliability = (at: _monoMs(), load: load);
+    load.then(
+      (_) {},
+      onError: (_) {
+        if (identical(_reliability?.load, load)) _reliability = null;
+      },
+    );
+    return load;
+  }
+
   // The line card's quality pill (core/quality.dart): yesterday's day file, or the day before's while
   // yesterday's is not written yet (mornings, until about 13:00). Raw: the pill reads `headways` and
   // `origin_otp`, which DayStats leaves out. Only the cities with stats; null when neither day exists.

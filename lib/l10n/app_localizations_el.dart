@@ -4237,7 +4237,7 @@ class AppLocalizationsEl extends AppLocalizations {
       'Και οι δύο είναι προαιρετικές. Τις αλλάζεις όποτε θέλεις από τις ρυθμίσεις.';
 
   @override
-  String get lineReliabilityLabel => 'Δεν φάνηκε';
+  String get lineReliabilityLabel => 'Δεν φάνηκαν';
 
   @override
   String get lineReliabilityWeekdays => 'καθημερινές';
@@ -4246,8 +4246,15 @@ class AppLocalizationsEl extends AppLocalizations {
   String get lineReliabilityWeekend => 'Σαββατοκύριακα';
 
   @override
-  String get lineReliabilityNote =>
-      'Οι 28 τελευταίες πλήρεις μέρες με το ημερήσιο πρόγραμμα ΟΑΣΑ. Μπορεί να έλειπε μόνο το GPS.';
+  String lineReliabilityNote(String from, String to, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count πλήρεις μέρες',
+      one: '1 πλήρης μέρα',
+    );
+    return '$from–$to · $_temp0. Μπορεί να έλειπε μόνο το GPS.';
+  }
 
   @override
   String get lineReliabilityUnavailable =>
