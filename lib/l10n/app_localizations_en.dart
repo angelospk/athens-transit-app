@@ -186,6 +186,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mapLoadingStops => 'Loading stops…';
 
   @override
+  String get mapLoadingVehicles => 'Loading vehicles…';
+
+  @override
+  String get mapLoadFailed => 'Couldn’t load vehicles ·';
+
+  @override
+  String get mapLoadRetry => 'Try again';
+
+  @override
   String get mapNoStopWithin => 'No stops within 2.5 km.';
 
   @override
@@ -2110,6 +2119,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aboutFeedbackAgain => 'Send another';
 
   @override
+  String aboutExpiredTitle(String agency, String date) {
+    return 'The $agency timetable expired on $date.';
+  }
+
+  @override
+  String aboutExpiredBody(String agencyThe) {
+    return '$agencyThe has not published a new GTFS timetable yet, so the app uses the latest one. Vehicle positions are live; delays and trips come from the old timetable, so they are approximate. When a new one is published, the app picks it up automatically.';
+  }
+
+  @override
+  String aboutExpiredLink(String host) {
+    return 'The file on $host';
+  }
+
+  @override
   String get aboutWhatsNew => 'What’s new';
 
   @override
@@ -2571,6 +2595,26 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String statsPlanDaily(String agencyOf) {
+    return 'Compared with the daily timetable $agencyOf.';
+  }
+
+  @override
+  String get statsCitybusPlan =>
+      'Trips count against the citybus.gr timetable. A bus without a run code matches a run about 3 times in 4, so some runs that happened count as unseen.';
+
+  @override
+  String statsExpiredMixed(int count, String gtfs) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count lines',
+      one: '1 line',
+    );
+    return 'For $_temp0 without a daily timetable, the comparison uses the expired official timetable (GTFS), from version $gtfs.';
+  }
+
+  @override
   String statsUnseen(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -3006,6 +3050,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cityAthensAgency => 'OASA';
 
   @override
+  String get cityAthensAgencyOf => 'of OASA';
+
+  @override
+  String get cityAthensAgencyThe => 'OASA';
+
+  @override
   String get cityAthensIn => 'in Athens';
 
   @override
@@ -3015,10 +3065,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cityThessalonikiAgency => 'OSETH';
 
   @override
+  String get cityThessalonikiAgencyOf => 'of OSETH';
+
+  @override
+  String get cityThessalonikiAgencyThe => 'OSETH';
+
+  @override
   String get cityThessalonikiIn => 'in Thessaloniki';
 
   @override
   String get cityCitybusAgency => 'KTEL';
+
+  @override
+  String get cityCitybusAgencyOf => 'of KTEL';
+
+  @override
+  String get cityCitybusAgencyThe => 'KTEL';
 
   @override
   String cityCitybusIn(String name) {
