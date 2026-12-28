@@ -70,13 +70,11 @@ batch has one issue.
    included issues to `Review` with `track move` only when the PR is ready and checks pass.
    Run `track done` for each issue after merge and any required deployment evidence. Delete
    merged issue and batch branches.
-5. Rely on the PR's automatic initial Greptile review. Greptile gives 100 reviews a month, so
-   never request another pass as a rule. A second review is allowed only when the initial score
-   is 2/5 or lower, all confirmed findings are fixed, and full local checks pass. Check PR
-   comments for `Greptile second review used`; if absent, post one comment containing both
-   `@greptileai` and `Greptile second review used`. If the marker exists, never trigger again;
-   never a third review. Later pushes are reviewed locally; a Greptile score covers only the
-   commit Greptile actually reviewed.
+5. Greptile runs only by reservation. Check the source branch has the manual-only
+   Base configuration before opening. Follow the shared Στάσεις Greptile budget.
+   Never request a review or a low-score retry without a fresh reservation for
+   this PR and commit. If unavailable, use Astra and Gemini Helium instead.
+   Report the SHA actually reviewed and address all findings.
 6. If an issue fails before merge, fix it on the batch branch or drop its changes with a revert
    commit there and leave the issue `In progress` or `Blocked`; if it fails after merge, open a
    follow-up issue and revert only that issue in a new batch PR.
