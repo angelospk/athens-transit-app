@@ -416,6 +416,24 @@ abstract class AppLocalizations {
   /// **'Φόρτωση στάσεων…'**
   String get mapLoadingStops;
 
+  /// No description provided for @mapLoadingVehicles.
+  ///
+  /// In el, this message translates to:
+  /// **'Φορτώνουμε τα οχήματα…'**
+  String get mapLoadingVehicles;
+
+  /// No description provided for @mapLoadFailed.
+  ///
+  /// In el, this message translates to:
+  /// **'Δεν φορτώθηκαν τα οχήματα ·'**
+  String get mapLoadFailed;
+
+  /// No description provided for @mapLoadRetry.
+  ///
+  /// In el, this message translates to:
+  /// **'Ξανά'**
+  String get mapLoadRetry;
+
   /// No description provided for @mapNoStopWithin.
   ///
   /// In el, this message translates to:

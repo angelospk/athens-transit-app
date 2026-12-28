@@ -35,6 +35,7 @@ import 'platform/app_update_platform.dart';
 import 'ui/connection_indicator.dart';
 import 'ui/map_screen.dart';
 import 'ui/map_sel.dart';
+import 'ui/map_load_status.dart';
 import 'ui/menu.dart';
 import 'ui/stop_screen.dart';
 import 'ui/theme.dart';
@@ -776,6 +777,16 @@ class _NetBarState extends State<NetBar> {
   int _lastMinute = 0;
 
   @override
+  void initState() {
+    super.initState();
+    mapLoadStatus.addListener(_onLoad);
+  }
+
+  void _onLoad() {
+    if (mounted) setState(() {});
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final d = Deps.of(context);
@@ -823,6 +834,7 @@ class _NetBarState extends State<NetBar> {
 
   @override
   void dispose() {
+    mapLoadStatus.removeListener(_onLoad);
     _net?.removeListener(_onNet);
     _live?.removeListener(_onNet);
     _backTimer?.cancel();
@@ -834,7 +846,10 @@ class _NetBarState extends State<NetBar> {
     final d = Deps.of(context);
     final down = _wasDown;
     final t = context.tones;
-    final shown = down || _back;
+    final l = context.l10n;
+    final failed = !down && !_back && mapLoadStatus.showFailed;
+    final loading = !down && !_back && !failed && mapLoadStatus.showLoading;
+    final shown = down || _back || failed || loading;
     final phase = connectionPhaseOf(
       netUp: !down,
       hubOffline: false,
@@ -871,29 +886,68 @@ class _NetBarState extends State<NetBar> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            ConnectionGlyph(
-                              phase: phase,
-                              size: 15,
-                              color: t.ground,
-                            ),
-                            const SizedBox(width: 8),
-                            Flexible(
-                              child: Text(
-                                _back
-                                    ? context.l10n.netBack
-                                    : netBarText(
-                                        context.l10n,
-                                        d.live.dataAt,
-                                        d.live.nowS,
-                                      ),
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  color: t.ground,
-                                  decoration: TextDecoration.none,
+                            if (!failed && !loading) ...[
+                              ConnectionGlyph(
+                                phase: phase,
+                                size: 15,
+                                color: t.ground,
+                              ),
+                              const SizedBox(width: 8),
+                            ],
+                            if (failed) ...[
+                              Flexible(
+                                child: Text(
+                                  l.mapLoadFailed,
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    color: t.ground,
+                                    decoration: TextDecoration.none,
+                                  ),
                                 ),
                               ),
-                            ),
+                              TextButton(
+                                key: const ValueKey('mapLoadRetry'),
+                                onPressed: mapLoadStatus.retry,
+                                style: TextButton.styleFrom(
+                                  foregroundColor: t.ground,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 4,
+                                  ),
+                                  minimumSize: Size.zero,
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                                child: Text(
+                                  l.mapLoadRetry,
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                    decoration: TextDecoration.underline,
+                                  ),
+                                ),
+                              ),
+                            ] else
+                              Flexible(
+                                child: Text(
+                                  loading
+                                      ? l.mapLoadingVehicles
+                                      : _back
+                                      ? l.netBack
+                                      : netBarText(
+                                          l,
+                                          d.live.dataAt,
+                                          d.live.nowS,
+                                        ),
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    color: t.ground,
+                                    decoration: TextDecoration.none,
+                                  ),
+                                ),
+                              ),
                           ],
                         ),
                       ),

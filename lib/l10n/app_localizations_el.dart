@@ -188,6 +188,15 @@ class AppLocalizationsEl extends AppLocalizations {
   String get mapLoadingStops => 'Φόρτωση στάσεων…';
 
   @override
+  String get mapLoadingVehicles => 'Φορτώνουμε τα οχήματα…';
+
+  @override
+  String get mapLoadFailed => 'Δεν φορτώθηκαν τα οχήματα ·';
+
+  @override
+  String get mapLoadRetry => 'Ξανά';
+
+  @override
   String get mapNoStopWithin => 'Καμία στάση σε 2,5 χλμ.';
 
   @override

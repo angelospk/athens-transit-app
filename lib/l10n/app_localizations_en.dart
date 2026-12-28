@@ -186,6 +186,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mapLoadingStops => 'Loading stops…';
 
   @override
+  String get mapLoadingVehicles => 'Loading vehicles…';
+
+  @override
+  String get mapLoadFailed => 'Couldn’t load vehicles ·';
+
+  @override
+  String get mapLoadRetry => 'Try again';
+
+  @override
   String get mapNoStopWithin => 'No stops within 2.5 km.';
 
   @override
