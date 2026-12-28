@@ -2110,6 +2110,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aboutFeedbackAgain => 'Send another';
 
   @override
+  String aboutExpiredTitle(String agency, String date) {
+    return 'The $agency timetable expired on $date.';
+  }
+
+  @override
+  String aboutExpiredBody(String agencyThe) {
+    return '$agencyThe has not published a new GTFS timetable yet, so the app uses the latest one. Vehicle positions are live; delays and trips come from the old timetable, so they are approximate. When a new one is published, the app picks it up automatically.';
+  }
+
+  @override
+  String aboutExpiredLink(String host) {
+    return 'The file on $host';
+  }
+
+  @override
   String get aboutWhatsNew => 'What’s new';
 
   @override
@@ -3029,6 +3044,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cityAthensAgencyOf => 'of OASA';
 
   @override
+  String get cityAthensAgencyThe => 'OASA';
+
+  @override
   String get cityAthensIn => 'in Athens';
 
   @override
@@ -3041,6 +3059,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cityThessalonikiAgencyOf => 'of OSETH';
 
   @override
+  String get cityThessalonikiAgencyThe => 'OSETH';
+
+  @override
   String get cityThessalonikiIn => 'in Thessaloniki';
 
   @override
@@ -3048,6 +3069,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cityCitybusAgencyOf => 'of KTEL';
+
+  @override
+  String get cityCitybusAgencyThe => 'KTEL';
 
   @override
   String cityCitybusIn(String name) {

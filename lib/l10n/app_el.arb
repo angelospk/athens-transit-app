@@ -2069,6 +2069,36 @@
   "aboutFeedbackFollowAsk": "Θες να μαθαίνεις τα νέα της εφαρμογής;",
   "aboutFeedbackFollow": "Ακολούθησε το @twiceuponatimes",
   "aboutFeedbackAgain": "Στείλε κι άλλο",
+  "aboutExpiredTitle": "Το πρόγραμμα του {agency} έληξε στις {date}.",
+  "@aboutExpiredTitle": {
+    "description": "The published GTFS timetable is past its last day.",
+    "placeholders": {
+      "agency": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "aboutExpiredBody": "{agencyThe} δεν έχει δημοσιεύσει ακόμα νέο πρόγραμμα δρομολογίων (GTFS), οπότε η εφαρμογή χρησιμοποιεί το τελευταίο. Οι θέσεις των οχημάτων είναι ζωντανές· οι καθυστερήσεις και τα δρομολόγια βγαίνουν από το παλιό πρόγραμμα, άρα είναι κατά προσέγγιση. Μόλις βγει νέο, η εφαρμογή το παίρνει αυτόματα.",
+  "@aboutExpiredBody": {
+    "description": "What an expired GTFS timetable means for what the rider sees.",
+    "placeholders": {
+      "agencyThe": {
+        "type": "String"
+      }
+    }
+  },
+  "aboutExpiredLink": "Το αρχείο στο {host}",
+  "@aboutExpiredLink": {
+    "description": "Link to the operator's GTFS page.",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
   "aboutWhatsNew": "Τι νέο",
   "aboutWhatsNewLoading": "Φόρτωση…",
   "aboutWhatsNewFailed": "Δεν φορτώθηκαν.",
@@ -3091,6 +3121,7 @@
     "description": "The transit agency of Athens"
   },
   "cityAthensAgencyOf": "του ΟΑΣΑ",
+  "cityAthensAgencyThe": "Ο ΟΑΣΑ",
   "cityAthensIn": "στην Αθήνα",
   "cityThessalonikiName": "Θεσσαλονίκη",
   "cityThessalonikiAgency": "ΟΣΕΘ",
@@ -3098,12 +3129,14 @@
     "description": "The transit agency of Thessaloniki"
   },
   "cityThessalonikiAgencyOf": "του ΟΣΕΘ",
+  "cityThessalonikiAgencyThe": "Ο ΟΣΕΘ",
   "cityThessalonikiIn": "στη Θεσσαλονίκη",
   "cityCitybusAgency": "ΚΤΕΛ",
   "@cityCitybusAgency": {
     "description": "The transit agency of a citybus.gr city"
   },
   "cityCitybusAgencyOf": "του Αστικού ΚΤΕΛ",
+  "cityCitybusAgencyThe": "Το ΚΤΕΛ",
   "cityCitybusIn": "{name}",
   "@cityCitybusIn": {
     "description": "«in the city» of a citybus.gr city. Greek uses the stored Greek form, so this is only used in other languages: «in Patras»",

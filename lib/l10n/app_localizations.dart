@@ -3433,6 +3433,24 @@ abstract class AppLocalizations {
   /// **'Στείλε κι άλλο'**
   String get aboutFeedbackAgain;
 
+  /// The published GTFS timetable is past its last day.
+  ///
+  /// In el, this message translates to:
+  /// **'Το πρόγραμμα του {agency} έληξε στις {date}.'**
+  String aboutExpiredTitle(String agency, String date);
+
+  /// What an expired GTFS timetable means for what the rider sees.
+  ///
+  /// In el, this message translates to:
+  /// **'{agencyThe} δεν έχει δημοσιεύσει ακόμα νέο πρόγραμμα δρομολογίων (GTFS), οπότε η εφαρμογή χρησιμοποιεί το τελευταίο. Οι θέσεις των οχημάτων είναι ζωντανές· οι καθυστερήσεις και τα δρομολόγια βγαίνουν από το παλιό πρόγραμμα, άρα είναι κατά προσέγγιση. Μόλις βγει νέο, η εφαρμογή το παίρνει αυτόματα.'**
+  String aboutExpiredBody(String agencyThe);
+
+  /// Link to the operator's GTFS page.
+  ///
+  /// In el, this message translates to:
+  /// **'Το αρχείο στο {host}'**
+  String aboutExpiredLink(String host);
+
   /// No description provided for @aboutWhatsNew.
   ///
   /// In el, this message translates to:
@@ -4747,6 +4765,12 @@ abstract class AppLocalizations {
   /// **'του ΟΑΣΑ'**
   String get cityAthensAgencyOf;
 
+  /// No description provided for @cityAthensAgencyThe.
+  ///
+  /// In el, this message translates to:
+  /// **'Ο ΟΑΣΑ'**
+  String get cityAthensAgencyThe;
+
   /// No description provided for @cityAthensIn.
   ///
   /// In el, this message translates to:
@@ -4771,6 +4795,12 @@ abstract class AppLocalizations {
   /// **'του ΟΣΕΘ'**
   String get cityThessalonikiAgencyOf;
 
+  /// No description provided for @cityThessalonikiAgencyThe.
+  ///
+  /// In el, this message translates to:
+  /// **'Ο ΟΣΕΘ'**
+  String get cityThessalonikiAgencyThe;
+
   /// No description provided for @cityThessalonikiIn.
   ///
   /// In el, this message translates to:
@@ -4788,6 +4818,12 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'του Αστικού ΚΤΕΛ'**
   String get cityCitybusAgencyOf;
+
+  /// No description provided for @cityCitybusAgencyThe.
+  ///
+  /// In el, this message translates to:
+  /// **'Το ΚΤΕΛ'**
+  String get cityCitybusAgencyThe;
 
   /// «in the city» of a citybus.gr city. Greek uses the stored Greek form, so this is only used in other languages: «in Patras»
   ///
