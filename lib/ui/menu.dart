@@ -1,6 +1,8 @@
 // The menu from the left (docs/DESIGN-home.md): every page that is not the map. Each opens over the
 // map with a back arrow. «Διαδρομή» is here too: the planner had its own tab before.
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:home_widget/home_widget.dart';
@@ -11,6 +13,8 @@ import '../core/city.dart';
 import '../background/widget.dart';
 import '../core/models.dart';
 import '../core/nearby.dart';
+import '../core/server_status.dart';
+import '../data/api.dart';
 import '../data/store.dart';
 import '../l10n/l10n.dart';
 import 'about.dart';
@@ -690,6 +694,14 @@ List<(String, String, IconData)> _links(AppLocalizations l) => [
 // The site's legal pages (athens-transit-map: staseis.gr).
 const termsUrl = 'https://staseis.gr/terms/', privacyUrl = 'https://staseis.gr/privacy/';
 
+String _gtfsPage(City city) => switch (city.id) {
+      'athens' => 'https://data.gov.gr/dataset/fb049bb1-aea6-4443-95fa-8b941dd6a057',
+      'thessaloniki' => 'https://data.gov.gr/dataset/42c9a7da-c86c-48b1-914c-f340e8bef00d',
+      _ => 'https://citybus.gr/',
+    };
+
+String _gtfsHost(City city) => city.id == 'athens' || city.id == 'thessaloniki' ? 'data.gov.gr' : 'citybus.gr';
+
 /// «Σχετικά»: the version, the feedback form (about.dart), «Τι νέο», links, the terms, the privacy policy and the
 /// open-source licenses. One scrolling column: the form keeps its draft while the user scrolls.
 class AboutScreen extends StatefulWidget {
@@ -702,11 +714,44 @@ class AboutScreen extends StatefulWidget {
 
 class _AboutScreenState extends State<AboutScreen> {
   final _info = PackageInfo.fromPlatform();
+  Api? _api;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final api = Deps.maybeOf(context)?.api;
+    if (!identical(_api, api)) {
+      _api?.serverStatus.removeListener(_onStatus);
+      _api = api;
+      api?.serverStatus.addListener(_onStatus);
+      if (api != null && api.serverStatus.value == null) unawaited(api.refreshStatus());
+    }
+  }
+
+  void _onStatus() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _api?.serverStatus.removeListener(_onStatus);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final t = context.tones;
     final l = context.l10n;
+    final api = _api;
+    final status = api?.serverStatus.value;
+    final expires = status?.gtfsExpires;
+    final expired = api != null && expires != null && gtfsExpired(expires, DateTime.fromMillisecondsSinceEpoch(api.nowMs, isUtc: true));
+    final city = api?.city ?? City.athens;
+    final agencyThe = switch (city.id) {
+      'athens' => l.cityAthensAgencyThe,
+      'thessaloniki' => l.cityThessalonikiAgencyThe,
+      _ => l.cityCitybusAgencyThe,
+    };
     Widget link(String label, String url, IconData icon) => ListTile(
           leading: Icon(icon),
           title: Text(label),
@@ -738,6 +783,30 @@ class _AboutScreenState extends State<AboutScreen> {
                 ),
               ]),
             ),
+            if (expired)
+              section(Container(
+                key: const ValueKey('gtfsExpiredNotice'),
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                decoration: BoxDecoration(
+                  color: t.late.withValues(alpha: .10),
+                  border: Border.all(color: t.late.withValues(alpha: .45)),
+                  borderRadius: BorderRadius.circular(Ds.rMd),
+                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(l.aboutExpiredTitle(cityAgency(city, l), expiryDayMonth(expires)), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 4),
+                  Text(l.aboutExpiredBody(agencyThe), style: TextStyle(fontSize: 13, height: 1.35, color: t.ink)),
+                  const SizedBox(height: 4),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      onPressed: () => launchUrl(Uri.parse(_gtfsPage(city)), mode: LaunchMode.externalApplication),
+                      style: TextButton.styleFrom(padding: EdgeInsets.zero, foregroundColor: t.accent),
+                      child: Text(l.aboutExpiredLink(_gtfsHost(city)), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                    ),
+                  ),
+                ]),
+              )),
             section(Material(
               color: t.card, // a Material, not a coloured box: «Τι στέλνεται» draws its ink on it
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: t.rule)),

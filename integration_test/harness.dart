@@ -83,6 +83,11 @@ class FakeNet extends http.BaseClient {
         return http.StreamedResponse(Stream.value(res.bodyBytes), res.statusCode, headers: res.headers, request: r);
       }
     }
+    // Every launch polls /v1/status for the GTFS expiry notice; scenarios add their own rule to change it.
+    if (r.url.path.endsWith('/v1/status')) {
+      final res = json({'ok': true, 'gtfs_version': 'e2e', 'gtfs_expires': '2099-12-31'});
+      return http.StreamedResponse(Stream.value(res.bodyBytes), res.statusCode, headers: res.headers, request: r);
+    }
     missing.add(url);
     return http.StreamedResponse(Stream.value(utf8.encode('{"error":"not_faked"}')), 404, headers: _json, request: r);
   }

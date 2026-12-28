@@ -27,6 +27,7 @@ import '../core/muni.dart';
 import '../core/names.dart' show greeklishToGreekQuery, loadGreeklishDict;
 import '../core/nearby.dart' show fold, nameMatches;
 import '../core/plan.dart';
+import '../core/server_status.dart';
 import '../core/train_marker.dart';
 import '../core/plan_retry.dart' show PlanTry;
 import '../core/rail.dart';
@@ -67,6 +68,7 @@ Future<Suburban> _parseSuburbanOff(String raw) => raw.length > 100 * 1024
     : Future.value(Suburban.fromJson(jsonDecode(raw) as Map<String, dynamic>));
 
 const staticTtlMs = 6 * 3600 * 1000;
+const statusPollEvery = Duration(seconds: 60); // the web's STATUS_EVERY_MS
 
 const metroUrl = 'https://bus.haroldpoi.dev/metro.json'; // metro, ISAP, tram: STASY GTFS + OSM tracks
 const statsBase =
@@ -569,6 +571,12 @@ class Api {
   final net = ValueNotifier<bool>(true);
   int _networkRecoveries = 0;
   int get networkRecoveries => _networkRecoveries;
+
+  // The last good answer of /v1/status (null before the first good one) and whether the last poll failed.
+  final serverStatus = ValueNotifier<ServerStatus?>(null);
+  final statusFailed = ValueNotifier<bool>(false);
+  Timer? _statusTimer;
+  bool _statusBusy = false;
 
   Future<dynamic> _get(
     String url, {
@@ -1803,6 +1811,33 @@ class Api {
 
   Future<Map<String, dynamic>> status() async =>
       (await _get('${city.api}/v1/status')) as Map<String, dynamic>;
+
+  /// Polls /v1/status at a bounded interval (60 s, as the web) while the app is in the foreground.
+  /// A failure keeps the last good status and never throws to the caller.
+  void startStatusPolling({Duration every = statusPollEvery}) {
+    _statusTimer?.cancel();
+    unawaited(refreshStatus());
+    _statusTimer = Timer.periodic(every, (_) => unawaited(refreshStatus()));
+  }
+
+  void stopStatusPolling() {
+    _statusTimer?.cancel();
+    _statusTimer = null;
+  }
+
+  Future<void> refreshStatus() async {
+    if (_statusBusy) return;
+    _statusBusy = true;
+    try {
+      final j = await status();
+      serverStatus.value = ServerStatus.fromJson(j);
+      statusFailed.value = false;
+    } catch (_) {
+      statusFailed.value = true;
+    } finally {
+      _statusBusy = false;
+    }
+  }
 }
 
 class _ScheduleEntry {

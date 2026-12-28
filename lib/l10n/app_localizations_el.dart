@@ -2136,6 +2136,21 @@ class AppLocalizationsEl extends AppLocalizations {
   String get aboutFeedbackAgain => 'Στείλε κι άλλο';
 
   @override
+  String aboutExpiredTitle(String agency, String date) {
+    return 'Το πρόγραμμα του $agency έληξε στις $date.';
+  }
+
+  @override
+  String aboutExpiredBody(String agencyThe) {
+    return '$agencyThe δεν έχει δημοσιεύσει ακόμα νέο πρόγραμμα δρομολογίων (GTFS), οπότε η εφαρμογή χρησιμοποιεί το τελευταίο. Οι θέσεις των οχημάτων είναι ζωντανές· οι καθυστερήσεις και τα δρομολόγια βγαίνουν από το παλιό πρόγραμμα, άρα είναι κατά προσέγγιση. Μόλις βγει νέο, η εφαρμογή το παίρνει αυτόματα.';
+  }
+
+  @override
+  String aboutExpiredLink(String host) {
+    return 'Το αρχείο στο $host';
+  }
+
+  @override
   String get aboutWhatsNew => 'Τι νέο';
 
   @override
@@ -3004,6 +3019,9 @@ class AppLocalizationsEl extends AppLocalizations {
   String get cityAthensAgency => 'ΟΑΣΑ';
 
   @override
+  String get cityAthensAgencyThe => 'Ο ΟΑΣΑ';
+
+  @override
   String get cityAthensIn => 'στην Αθήνα';
 
   @override
@@ -3013,10 +3031,16 @@ class AppLocalizationsEl extends AppLocalizations {
   String get cityThessalonikiAgency => 'ΟΣΕΘ';
 
   @override
+  String get cityThessalonikiAgencyThe => 'Ο ΟΣΕΘ';
+
+  @override
   String get cityThessalonikiIn => 'στη Θεσσαλονίκη';
 
   @override
   String get cityCitybusAgency => 'ΚΤΕΛ';
+
+  @override
+  String get cityCitybusAgencyThe => 'Το ΚΤΕΛ';
 
   @override
   String cityCitybusIn(String name) {

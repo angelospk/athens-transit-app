@@ -482,7 +482,9 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     final d = Deps.of(context);
     if (!identical(_api, d.api)) {
       _api?.net.removeListener(_onNet);
+      _api?.stopStatusPolling();
       _api = d.api..net.addListener(_onNet);
+      _api!.startStatusPolling(); // /v1/status for the GTFS expiry notice, polled every 60 s
       _store ??= d.store..addListener(_pack); // a new starred line or saved stop: saved the same day
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _pack();
@@ -498,6 +500,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     final up = _api!.net.value;
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     if (up && _down) Deps.of(context).disruptions?.sync();
+    if (up && _down) _api?.refreshStatus().ignore();
     if (up && _down && now - _lastNetPack > 300) {
       _lastNetPack = now;
       _pack();
@@ -523,6 +526,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _api?.net.removeListener(_onNet);
+    _api?.stopStatusPolling();
     _store?.removeListener(_pack);
     super.dispose();
   }
@@ -531,6 +535,11 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState s) {
     final d = Deps.of(context);
     d.live.pause(s != AppLifecycleState.resumed);
+    if (s == AppLifecycleState.resumed) {
+      _api?.startStatusPolling();
+    } else {
+      _api?.stopStatusPolling();
+    }
     if (s == AppLifecycleState.resumed) {
       _pack(); // a new day: the next 8 days of timetables
       _map(); // on Wi-Fi now, or a new tile set
