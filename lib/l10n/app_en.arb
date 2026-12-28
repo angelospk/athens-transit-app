@@ -1299,5 +1299,10 @@
   "stopLoadError": "Couldn’t load arrivals.",
   "welcomeLanguageLabel": "English",
   "welcomePermissionsHeader": "Permissions",
-  "welcomePermissionsSubtitle": "Both are optional. You can change them any time in your phone’s settings."
+  "welcomePermissionsSubtitle": "Both are optional. You can change them any time in your phone’s settings.",
+  "lineReliabilityLabel": "Didn’t run",
+  "lineReliabilityWeekdays": "weekdays",
+  "lineReliabilityWeekend": "weekends",
+  "lineReliabilityNote": "Last 28 complete days with the OASA daily timetable. It may only have been missing GPS.",
+  "lineReliabilityUnavailable": "Reliability is unavailable right now."
 }
