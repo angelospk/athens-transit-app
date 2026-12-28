@@ -68,7 +68,9 @@ Future<Suburban> _parseSuburbanOff(String raw) => raw.length > 100 * 1024
 
 const staticTtlMs = 6 * 3600 * 1000;
 
-const metroUrl = 'https://bus.haroldpoi.dev/metro.json'; // metro, ISAP, tram: STASY GTFS + OSM tracks
+// Shared with the web's BASE_URL assets on staseis.gr (the old bus.haroldpoi.dev alias only redirects there).
+const sharedStaticBase = 'https://staseis.gr';
+const metroUrl = '$sharedStaticBase/metro.json'; // metro, ISAP, tram: STASY GTFS + OSM tracks
 const statsBase =
     'https://raw.githubusercontent.com/angelospk/staseis-rt/stats/v1';
 // A folder per city on the stats branch (the web's STATS_DIRS): Athens in v1 itself, every other city in
@@ -77,7 +79,7 @@ String statsBaseOf(City c) =>
     c == City.athens ? statsBase : '$statsBase/${c.id}';
 const railUrl = 'https://railway.gov.gr/api/public'; // suburban rail boards (docs/research/rail-data.md)
 const municipalUrl = '$apiBase/v2/municipal'; // «Δημοτικά»: municipal routes and stops (OSM, ODbL)
-const muniTimesUrl = 'https://staseis.gr/municipal-times.json'; // the timetables the web checked, built with it
+const muniTimesUrl = '$sharedStaticBase/municipal-times.json'; // the timetables the web checked, built with it
 typedef MuniData = ({Municipal data, List<MuniCard> cards});
 
 const placesUrl = 'https://geocode.haroldpoi.dev/api'; // OSM geocoder: addresses, areas, shops, landmarks
