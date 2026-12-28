@@ -737,7 +737,7 @@
     }
   },
   "helpTilde": "«~» πριν από έναν χρόνο",
-  "helpTildeText": "Χωρίς σύνδεση: εκτίμηση από τα τελευταία δεδομένα. Διορθώνεται μόλις βρεθεί σήμα.",
+  "helpTildeText": "Περίπου: το λεωφορείο είναι ακόμη μακριά ή στην αφετηρία. Χωρίς σύνδεση: εκτίμηση από τα τελευταία δεδομένα. Διορθώνεται μόλις βρεθεί σήμα.",
   "lineSpeedTitle": "Ταχύτητα γραμμής",
   "lineSpeedDaysFailed": "Δεν φόρτωσαν τα στατιστικά των ημερών.",
   "lineSpeedNext2km": "Τα επόμενα 2 χλμ",
@@ -4669,5 +4669,11 @@
   "lineReliabilityWeekend": "Σαββατοκύριακα",
   "lineReliabilityNote": "{from}–{to} · {count, plural, =1{1 πλήρης μέρα} other{{count} πλήρεις μέρες}}. Μπορεί να έλειπε μόνο το GPS.",
   "@lineReliabilityNote": {"placeholders": {"from": {"type": "String"}, "to": {"type": "String"}, "count": {"type": "int"}}},
-  "lineReliabilityUnavailable": "Η αξιοπιστία δεν είναι διαθέσιμη τώρα."
+  "lineReliabilityUnavailable": "Η αξιοπιστία δεν είναι διαθέσιμη τώρα.",
+  "widgetsAtStart": "στην αφετηρία",
+  "etaRangeSpoken": "σε {low} έως {high} λεπτά",
+  "@etaRangeSpoken": {"placeholders": {"low": {"type": "int"}, "high": {"type": "int"}}},
+  "etaAboutSpoken": "{count, plural, =1{περίπου 1 λεπτό} other{περίπου {count} λεπτά}}",
+  "@etaAboutSpoken": {"placeholders": {"count": {"type": "int"}}},
+  "helpEtaRangeText": "Το 3–7′ σημαίνει ότι το λεωφορείο έρχεται συνήθως μέσα σε αυτά τα λεπτά: περίπου 8 στις 10 φορές, από μετρήσεις Δεκεμβρίου στην Αθήνα."
 }

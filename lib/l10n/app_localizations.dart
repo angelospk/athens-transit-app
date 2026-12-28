@@ -1463,7 +1463,7 @@ abstract class AppLocalizations {
   /// No description provided for @helpTildeText.
   ///
   /// In el, this message translates to:
-  /// **'Χωρίς σύνδεση: εκτίμηση από τα τελευταία δεδομένα. Διορθώνεται μόλις βρεθεί σήμα.'**
+  /// **'Περίπου: το λεωφορείο είναι ακόμη μακριά ή στην αφετηρία. Χωρίς σύνδεση: εκτίμηση από τα τελευταία δεδομένα. Διορθώνεται μόλις βρεθεί σήμα.'**
   String get helpTildeText;
 
   /// No description provided for @lineSpeedTitle.
@@ -6714,6 +6714,30 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Η αξιοπιστία δεν είναι διαθέσιμη τώρα.'**
   String get lineReliabilityUnavailable;
+
+  /// No description provided for @widgetsAtStart.
+  ///
+  /// In el, this message translates to:
+  /// **'στην αφετηρία'**
+  String get widgetsAtStart;
+
+  /// No description provided for @etaRangeSpoken.
+  ///
+  /// In el, this message translates to:
+  /// **'σε {low} έως {high} λεπτά'**
+  String etaRangeSpoken(int low, int high);
+
+  /// No description provided for @etaAboutSpoken.
+  ///
+  /// In el, this message translates to:
+  /// **'{count, plural, =1{περίπου 1 λεπτό} other{περίπου {count} λεπτά}}'**
+  String etaAboutSpoken(int count);
+
+  /// No description provided for @helpEtaRangeText.
+  ///
+  /// In el, this message translates to:
+  /// **'Το 3–7′ σημαίνει ότι το λεωφορείο έρχεται συνήθως μέσα σε αυτά τα λεπτά: περίπου 8 στις 10 φορές, από μετρήσεις Δεκεμβρίου στην Αθήνα.'**
+  String get helpEtaRangeText;
 }
 
 class _AppLocalizationsDelegate

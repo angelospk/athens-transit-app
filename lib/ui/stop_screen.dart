@@ -354,7 +354,10 @@ class _StopPanelState extends State<StopPanel>
         bool isStale(Arrival a) =>
             a.estimate ||
             !d.api.net.value ||
-            (a.positionAt > 0 && nowS - a.positionAt > freshGpsAgeS);
+            // The server's range is already wider for an older fix.
+            (a.lowS == null &&
+                a.positionAt > 0 &&
+                nowS - a.positionAt > freshGpsAgeS);
         Widget row((Arrival, List<Arrival>) g) => DecoratedBox(
           decoration: BoxDecoration(
             border: Border(bottom: BorderSide(color: t.rule)),
@@ -363,7 +366,8 @@ class _StopPanelState extends State<StopPanel>
             first: g.$1,
             then: g.$2,
             estimate: isStale(g.$1),
-            minutesOnly: true, // one number per row; delay, stops away and the next buses are on the bus card
+            range: true,
+            minutesOnly: true, // one time per row; delay, stops away and the next buses are on the bus card
             onTap: () =>
                 mapSel.value = BusSel(g.$1.line, g.$1.vehicleId, stop: stop),
             trailing: d.store.city.alerts

@@ -245,7 +245,7 @@
   "helpDelay": "Delay",
   "helpDelayText": "Compared with {agency}’s timetable for the trip the bus is running.",
   "helpTilde": "“~” before a time",
-  "helpTildeText": "Offline: an estimate from the latest data. It corrects itself once there is signal.",
+  "helpTildeText": "About: the bus is still far away or at its start. Offline: an estimate from the latest data. It corrects itself once there is signal.",
   "lineSpeedTitle": "Line speed",
   "lineSpeedDaysFailed": "The daily statistics didn’t load.",
   "lineSpeedNext2km": "The next 2 km",
@@ -1305,5 +1305,11 @@
   "lineReliabilityWeekend": "weekends",
   "lineReliabilityNote": "{from}–{to} · {count, plural, =1{1 full day} other{{count} full days}}. It may only have been missing GPS.",
   "@lineReliabilityNote": {"placeholders": {"from": {"type": "String"}, "to": {"type": "String"}, "count": {"type": "int"}}},
-  "lineReliabilityUnavailable": "Reliability is unavailable right now."
+  "lineReliabilityUnavailable": "Reliability is unavailable right now.",
+  "widgetsAtStart": "at the start",
+  "etaRangeSpoken": "in {low} to {high} minutes",
+  "@etaRangeSpoken": {"placeholders": {"low": {"type": "int"}, "high": {"type": "int"}}},
+  "etaAboutSpoken": "{count, plural, =1{about 1 minute} other{about {count} minutes}}",
+  "@etaAboutSpoken": {"placeholders": {"count": {"type": "int"}}},
+  "helpEtaRangeText": "3–7′ means the bus usually comes within those minutes: about 8 times in 10, from December measurements in Athens."
 }

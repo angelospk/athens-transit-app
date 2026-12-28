@@ -197,8 +197,9 @@ class Flip extends StatelessWidget {
 // departure board. «5′»: the prime at 70 % of the digits. «τώρα»: the word on the same plate, 17 (19 on a 28 plate).
 // Only the digits flip; the plate stays still.
 class BoardPlate extends StatelessWidget {
-  const BoardPlate(this.text, {super.key, this.size = 24});
+  const BoardPlate(this.text, {super.key, this.size = 24, this.spoken});
   final String text;
+  final String? spoken; // what a screen reader says for [text], when it is not read as written
   final double size;
 
   @override
@@ -217,7 +218,7 @@ class BoardPlate extends StatelessWidget {
     );
     final prime = !short && text.endsWith('′');
     return Semantics(
-      label: context.l10n.widgetsLive(text),
+      label: l.widgetsLive(spoken ?? text),
       excludeSemantics: true,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -260,6 +261,23 @@ enum EtaTier {
   scheduled,
 }
 
+/// How the stop card shows a live bus: its range, «περίπου» or, with neither, the one number of [mins]. From 3′
+/// to 10′ the server's range; further away, or still at its first stop, about so many minutes.
+({int? lowMin, int? highMin, int? about}) etaRange(Arrival a) {
+  const none = (lowMin: null, highMin: null, about: null);
+  if (a.atStop || a.etaS < 45) return none;
+  final shown = (a.etaS / 60).round();
+  final low = a.lowS, high = a.highS;
+  if (a.waiting) return (lowMin: null, highMin: null, about: shown);
+  if (low == null || high == null || shown < 3) return none;
+  if (shown > 10) return (lowMin: null, highMin: null, about: shown);
+  return (
+    lowMin: max(1, (low / 60).floor()),
+    highMin: (high / 60).ceil(),
+    about: null,
+  );
+}
+
 /// Formats an arrival display string from an optional `[lowMin, highMin]` range.
 /// When [lowMin] and [highMin] are both set, renders `low–high′` (or `~low′` / `low′` when equal).
 String formatEtaText(
@@ -291,8 +309,10 @@ class EtaText extends StatelessWidget {
     this.lowMin,
     this.highMin,
     this.big = false,
+    this.spoken,
   });
   final String text;
+  final String? spoken; // [BoardPlate.spoken], for a live time
   final bool live, big;
   final EtaTier? tier;
   final int? lowMin, highMin;
@@ -309,7 +329,7 @@ class EtaText extends StatelessWidget {
     final t = context.tones;
     final l = context.l10n;
     if (effectiveTier == EtaTier.live)
-      return BoardPlate(shown, size: big ? 28 : 24);
+      return BoardPlate(shown, size: big ? 28 : 24, spoken: spoken);
     final now = shown.endsWith(l.commonNow);
     final size = now ? (big ? 19.0 : 17.0) : (big ? 28.0 : 24.0);
     if (effectiveTier == EtaTier.scheduled) {
@@ -565,6 +585,7 @@ class ArrivalRow extends StatelessWidget {
     this.onTap,
     this.big = false,
     this.minutesOnly = false,
+    this.range = false,
   });
 
   final Arrival first;
@@ -575,6 +596,7 @@ class ArrivalRow extends StatelessWidget {
   final VoidCallback? onTap;
   final bool big;
   final bool minutesOnly; // the stop card: the line, where it goes, and the minutes; the rest is on the bus card
+  final bool range; // the stop card: the first bus as [etaRange] says
 
   @override
   Widget build(BuildContext context) {
@@ -589,11 +611,19 @@ class ArrivalRow extends StatelessWidget {
         ? EtaTier.estimate
         : EtaTier.live;
     final atStop = live && first.atStop;
-    final late = live && (first.delayS ?? 0) >= lateDelayThresholdS;
-    final far = live && !atStop && !late && left != null;
     final l = context.l10n;
+    final (:lowMin, :highMin, :about) = range && live
+        ? etaRange(first)
+        : (lowMin: null, highMin: null, about: null);
+    // Also with an older fix: a parked bus sends its position less often.
+    final atStart =
+        range && !timetable && !atStop && first.waiting && first.etaS >= 45;
+    final late = live && !atStart && (first.delayS ?? 0) >= lateDelayThresholdS;
+    final far = live && !atStop && !atStart && !late && left != null;
     final fact = timetable
         ? l.widgetsFromTimetable
+        : atStart
+        ? l.widgetsAtStart
         : estimate
         ? l.widgetsEstimate
         : late
@@ -620,7 +650,7 @@ class ArrivalRow extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  if (!minutesOnly || estimate) ...[
+                  if (!minutesOnly || estimate || atStart) ...[
                     const SizedBox(height: 3),
                     Row(
                       children: [
@@ -641,7 +671,7 @@ class ArrivalRow extends StatelessWidget {
                             style: Ds.note.copyWith(
                               color: late
                                   ? t.late
-                                  : live && !far && note != null
+                                  : live && !far && !atStart && note != null
                                   ? t.onTime
                                   : t.muted,
                             ),
@@ -657,9 +687,20 @@ class ArrivalRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 EtaText(
-                  atStop ? l.commonAtStop : '$tilde${mins(first.etaS)}',
+                  atStop
+                      ? l.commonAtStop
+                      : about != null
+                      ? '~${l.minutesShort(about)}'
+                      : '$tilde${mins(first.etaS)}',
                   tier: tier,
                   big: big,
+                  lowMin: lowMin,
+                  highMin: highMin,
+                  spoken: about != null
+                      ? l.etaAboutSpoken(about)
+                      : lowMin != null && highMin != null && lowMin < highMin
+                      ? l.etaRangeSpoken(lowMin, highMin)
+                      : null,
                 ),
                 // The next buses of the same line and way, muted under the first: also on the stop card, so a busy
                 // stop shows them on this one row.

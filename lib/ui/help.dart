@@ -73,10 +73,10 @@ Future<void> showMapHelp(BuildContext context) => showModalBottomSheet<void>(
     maxChildSize: .95,
     builder: (c, scroll) {
       final l = c.l10n;
-      final agency = cityAgency(
-        c.dependOnInheritedWidgetOfExactType<Deps>()?.store.city ?? City.athens,
-        l,
-      );
+      final city =
+          c.dependOnInheritedWidgetOfExactType<Deps>()?.store.city ??
+          City.athens;
+      final agency = cityAgency(city, l);
       return ListView(
         controller: scroll,
         padding: EdgeInsets.fromLTRB(
@@ -124,7 +124,13 @@ Future<void> showMapHelp(BuildContext context) => showModalBottomSheet<void>(
           ),
           const SizedBox(height: 8),
           _Para(l.helpPosition, l.helpPositionText(agency)),
-          _Para(l.helpEta, l.helpEtaText(agency)),
+          _Para(
+            l.helpEta,
+            // Only Athens has the measurements behind the range.
+            city == City.athens
+                ? '${l.helpEtaText(agency)}\n\n${l.helpEtaRangeText}'
+                : l.helpEtaText(agency),
+          ),
           _Para(l.helpDelay, l.helpDelayText(agency)),
           _Para(l.helpTilde, l.helpTildeText),
         ],

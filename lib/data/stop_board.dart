@@ -41,6 +41,9 @@ List<Arrival> mergeArrivals(List<Arrival> server, List<Arrival> local) {
               positionAt: s.positionAt,
               back: l.back,
               distanceM: s.distanceM ?? l.distanceM,
+              lowS: s.lowS,
+              highS: s.highS,
+              waiting: s.waiting,
             ),
     );
   }

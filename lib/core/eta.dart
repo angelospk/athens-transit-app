@@ -148,6 +148,9 @@ class Arrival {
   final int? stopIndex; // the index in the variant's stops this arrival is for (a loop lists its first stop twice)
   final int?
   distanceM; // server stop board: metres to the stop, for the «στη στάση» state
+  /// Seconds from now that 8 in 10 such buses arrive within, from the server's stop board; both or neither.
+  final int? lowS, highS;
+  final bool waiting; // server stop board: still at its first stop
   bool get atStop =>
       stopsLeft == 1 && distanceM != null && distanceM! <= _hereM;
   const Arrival({
@@ -163,6 +166,9 @@ class Arrival {
     this.back,
     this.stopIndex,
     this.distanceM,
+    this.lowS,
+    this.highS,
+    this.waiting = false,
   });
 }
 
