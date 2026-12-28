@@ -133,6 +133,31 @@ void main() {
     expect(s.gtfsLines, 1);
   });
 
+  test('mixed with no GTFS lines is not warned as expired', () {
+    final s = tripShare(
+      DayStats.fromJson(_day('mixed', [_line('040', 'oasa_daily')])),
+    )!;
+    expect(s.expired, isFalse);
+    expect(s.source, 'mixed');
+    expect(s.gtfsLines, 0);
+  });
+
+  test('citybus_timetable is not warned as an expired GTFS', () {
+    final s = tripShare(
+      DayStats.fromJson(
+        _day('citybus_timetable', [_line('040', 'citybus_timetable')]),
+      ),
+    )!;
+    expect(s.expired, isFalse);
+  });
+
+  test('worstOver does not count oasa_daily days as expired-GTFS days', () {
+    final day = DayStats.fromJson(
+      _day('oasa_daily', [_line('040', 'oasa_daily')]),
+    );
+    expect(worstOver([day]).expiredDays, 0);
+  });
+
   test('a valid GTFS feed is not warned about, whatever the source', () {
     final s = tripShare(
       DayStats.fromJson(_day('gtfs', [_line('040', 'gtfs')], expired: false)),

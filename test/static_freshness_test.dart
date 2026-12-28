@@ -30,79 +30,99 @@ class _FlakyCache extends MemoryCache {
   }
 }
 
-http.Response _json(Object body) =>
-    http.Response(jsonEncode(body), 200, headers: {'content-type': 'application/json; charset=utf-8'});
+http.Response _json(Object body) => http.Response(
+  jsonEncode(body),
+  200,
+  headers: {'content-type': 'application/json; charset=utf-8'},
+);
 
 Map<String, Object?> _trips(String v, String stop) => {
-      'v': v,
-      's': [
-        [stop, 37.98, 23.73],
-      ],
-      'l': <String, Object>{},
-    };
+  'v': v,
+  's': [
+    [stop, 37.98, 23.73],
+  ],
+  'l': <String, Object>{},
+};
 
 Map<String, Object?> _lines(String v, String id) => {
-      'gtfs_version': v,
-      'lines': [
-        {'id': id, 'name': id},
-      ],
-    };
+  'gtfs_version': v,
+  'lines': [
+    {'id': id, 'name': id},
+  ],
+};
 
 Map<String, Object?> _lineStatic(String headsign) => {
-      'id': '040',
-      'variants': {
-        'v': {'headsign': headsign, 'direction': 0, 'shape': [], 'stops': []},
-      },
-      'stops': <String, Object>{},
-    };
+  'id': '040',
+  'variants': {
+    'v': {'headsign': headsign, 'direction': 0, 'shape': [], 'stops': []},
+  },
+  'stops': <String, Object>{},
+};
 
 void main() {
-  test('new GTFS version: stale disk trips and lines are bypassed and refreshed', () async {
-    final cache = MemoryCache();
-    await cache.write('trips', _trips('old', 'OLD STOP'));
-    await cache.write('lines', _lines('old', '001'));
-    final asked = <String>[];
-    final api = Api(
-      cache: cache,
-      client: MockClient((r) async {
-        asked.add(r.url.path);
-        if (r.url.path == '/v1/status') return _json({'ok': true, 'gtfs_version': 'new'});
-        if (r.url.path == '/trips.json') return _json(_trips('new', 'NEW STOP'));
-        if (r.url.path.endsWith('/lines.json')) return _json(_lines('new', '002'));
-        return http.Response('no', 404);
-      }),
-    );
-    final trips = await api.trips();
-    expect(trips.v, 'new');
-    expect(trips.s.single.$1, 'NEW STOP');
-    expect((await api.lines()).single.id, '002');
-    expect(asked.where((p) => p == '/trips.json'), hasLength(1));
-    expect(asked.where((p) => p.endsWith('/lines.json')), hasLength(1));
-    expect((await cache.read('trips') as Map)['v'], 'new');
-    expect((await cache.read('lines') as Map)['gtfs_version'], 'new');
-    expect((await api.trips()).s.single.$1, 'NEW STOP', reason: 'the session memory holds the fresh answer');
-  });
+  test(
+    'new GTFS version: stale disk trips and lines are bypassed and refreshed',
+    () async {
+      final cache = MemoryCache();
+      await cache.write('trips', _trips('old', 'OLD STOP'));
+      await cache.write('lines', _lines('old', '001'));
+      final asked = <String>[];
+      final api = Api(
+        cache: cache,
+        client: MockClient((r) async {
+          asked.add(r.url.path);
+          if (r.url.path == '/v1/status')
+            return _json({'ok': true, 'gtfs_version': 'new'});
+          if (r.url.path == '/trips.json')
+            return _json(_trips('new', 'NEW STOP'));
+          if (r.url.path.endsWith('/lines.json'))
+            return _json(_lines('new', '002'));
+          return http.Response('no', 404);
+        }),
+      );
+      final trips = await api.trips();
+      expect(trips.v, 'new');
+      expect(trips.s.single.$1, 'NEW STOP');
+      expect((await api.lines()).single.id, '002');
+      expect(asked.where((p) => p == '/trips.json'), hasLength(1));
+      expect(asked.where((p) => p.endsWith('/lines.json')), hasLength(1));
+      expect((await cache.read('trips') as Map)['v'], 'new');
+      expect((await cache.read('lines') as Map)['gtfs_version'], 'new');
+      expect(
+        (await api.trips()).s.single.$1,
+        'NEW STOP',
+        reason: 'the session memory holds the fresh answer',
+      );
+    },
+  );
 
-  test('same GTFS version: the disk copy is served without re-downloading', () async {
-    final cache = MemoryCache();
-    await cache.write('trips', _trips('same', 'OLD STOP'));
-    var tripsAsked = 0;
-    final api = Api(
-      cache: cache,
-      client: MockClient((r) async {
-        if (r.url.path == '/v1/status') return _json({'ok': true, 'gtfs_version': 'same'});
-        if (r.url.path == '/trips.json') {
-          tripsAsked++;
-          return _json(_trips('same', 'REFRESHED STOP'));
-        }
-        return http.Response('no', 404);
-      }),
-    );
-    final got = await api.trips();
-    expect(got.s.single.$1, 'OLD STOP');
-    await Future<void>.delayed(Duration.zero);
-    expect(tripsAsked, 0);
-  });
+  test(
+    'same GTFS version: the disk copy is served without re-downloading',
+    () async {
+      final cache = MemoryCache();
+      const now = 1000000;
+      await cache.write('trips', _trips('same', 'OLD STOP'));
+      await cache.writeMeta('trips', {'fetchedAt': now});
+      var tripsAsked = 0;
+      final api = Api(
+        cache: cache,
+        clockMs: () => now,
+        client: MockClient((r) async {
+          if (r.url.path == '/v1/status')
+            return _json({'ok': true, 'gtfs_version': 'same'});
+          if (r.url.path == '/trips.json') {
+            tripsAsked++;
+            return _json(_trips('same', 'REFRESHED STOP'));
+          }
+          return http.Response('no', 404);
+        }),
+      );
+      final got = await api.trips();
+      expect(got.s.single.$1, 'OLD STOP');
+      await Future<void>.delayed(Duration.zero);
+      expect(tripsAsked, 0);
+    },
+  );
 
   test('unknown GTFS version: the disk copy is served before the background refresh finishes', () async {
     final cache = MemoryCache();
@@ -142,40 +162,51 @@ void main() {
     expect(api.net.value, isFalse);
   });
 
-  test('a new GTFS whose static fetch fails falls back to the saved copy', () async {
-    final cache = MemoryCache();
-    await cache.write('trips', _trips('old', 'SAVED STOP'));
-    final api = Api(
-      cache: cache,
-      client: MockClient((r) async {
-        if (r.url.path == '/v1/status') return _json({'ok': true, 'gtfs_version': 'new'});
-        throw const SocketException('offline');
-      }),
-    );
-    expect((await api.trips()).v, 'old');
-  });
+  test(
+    'a new GTFS whose static fetch fails falls back to the saved copy',
+    () async {
+      final cache = MemoryCache();
+      await cache.write('trips', _trips('old', 'SAVED STOP'));
+      final api = Api(
+        cache: cache,
+        client: MockClient((r) async {
+          if (r.url.path == '/v1/status')
+            return _json({'ok': true, 'gtfs_version': 'new'});
+          throw const SocketException('offline');
+        }),
+      );
+      expect((await api.trips()).v, 'old');
+    },
+  );
 
-  test('a stale line static is refreshed when the GTFS version changes', () async {
-    final cache = MemoryCache();
-    await cache.write('line_040', _lineStatic('OLD'));
-    final api = Api(
-      cache: cache,
-      client: MockClient((r) async {
-        if (r.url.path == '/v1/status') return _json({'ok': true, 'gtfs_version': 'new'});
-        if (r.url.path.endsWith('/lines/040.json')) return _json(_lineStatic('NEW'));
-        return http.Response('no', 404);
-      }),
-    );
-    expect((await api.lineStatic('040')).variants['v']!.headsign, 'NEW');
-  });
+  test(
+    'a stale line static is refreshed when the GTFS version changes',
+    () async {
+      final cache = MemoryCache();
+      await cache.write('line_040', _lineStatic('OLD'));
+      final api = Api(
+        cache: cache,
+        client: MockClient((r) async {
+          if (r.url.path == '/v1/status')
+            return _json({'ok': true, 'gtfs_version': 'new'});
+          if (r.url.path.endsWith('/lines/040.json'))
+            return _json(_lineStatic('NEW'));
+          return http.Response('no', 404);
+        }),
+      );
+      expect((await api.lineStatic('040')).variants['v']!.headsign, 'NEW');
+    },
+  );
 
   test('the offline pack save records the GTFS version: next session refreshes on a new GTFS', () async {
     final cache = MemoryCache();
     final first = Api(
       cache: cache,
       client: MockClient((r) async {
-        if (r.url.path.endsWith('/lines.json')) return _json(_lines('old', '040'));
-        if (r.url.path.endsWith('/lines/040.json')) return _json(_lineStatic('OLD'));
+        if (r.url.path.endsWith('/lines.json'))
+          return _json(_lines('old', '040'));
+        if (r.url.path.endsWith('/lines/040.json'))
+          return _json(_lineStatic('OLD'));
         return http.Response('no', 404);
       }),
     );
@@ -186,8 +217,10 @@ void main() {
     final second = Api(
       cache: cache,
       client: MockClient((r) async {
-        if (r.url.path == '/v1/status') return _json({'ok': true, 'gtfs_version': 'new'});
-        if (r.url.path.endsWith('/lines/040.json')) return _json(_lineStatic('NEW'));
+        if (r.url.path == '/v1/status')
+          return _json({'ok': true, 'gtfs_version': 'new'});
+        if (r.url.path.endsWith('/lines/040.json'))
+          return _json(_lineStatic('NEW'));
         return http.Response('no', 404);
       }),
     );
@@ -200,17 +233,24 @@ void main() {
     final api = Api(
       cache: cache,
       client: MockClient((r) async {
-        if (r.url.path == '/trips.json') return _json(_trips('new', 'FRESH STOP'));
+        if (r.url.path == '/trips.json')
+          return _json(_trips('new', 'FRESH STOP'));
         return http.Response('no', 404);
       }),
     );
     await api.freshTrips();
-    expect((await api.trips()).v, 'new', reason: 'the fresh index replaces the session memo');
+    expect(
+      (await api.trips()).v,
+      'new',
+      reason: 'the fresh index replaces the session memo',
+    );
     final next = Api(
       cache: cache,
       client: MockClient((r) async {
-        if (r.url.path == '/v1/status') return _json({'ok': true, 'gtfs_version': 'new'});
-        if (r.url.path == '/trips.json') return http.Response('no', 500); // the saved copy is fresh
+        if (r.url.path == '/v1/status')
+          return _json({'ok': true, 'gtfs_version': 'new'});
+        if (r.url.path == '/trips.json')
+          return http.Response('no', 500); // the saved copy is fresh
         return http.Response('no', 404);
       }),
     );
@@ -224,8 +264,12 @@ void main() {
     final first = Api(
       cache: cache,
       client: MockClient((r) async {
-        if (r.url.path.endsWith('/lines.json')) return _json(_lines('old', '040'));
-        if (r.url.path == '/metro.json') return _json({'stations': ['OLD']});
+        if (r.url.path.endsWith('/lines.json'))
+          return _json(_lines('old', '040'));
+        if (r.url.path == '/metro.json')
+          return _json({
+            'stations': ['OLD'],
+          });
         return http.Response('no', 404);
       }),
     );
@@ -235,8 +279,12 @@ void main() {
     final second = Api(
       cache: cache,
       client: MockClient((r) async {
-        if (r.url.path == '/v1/status') return _json({'ok': true, 'gtfs_version': 'new'});
-        if (r.url.path == '/metro.json') return _json({'stations': ['NEW']});
+        if (r.url.path == '/v1/status')
+          return _json({'ok': true, 'gtfs_version': 'new'});
+        if (r.url.path == '/metro.json')
+          return _json({
+            'stations': ['NEW'],
+          });
         return http.Response('no', 404);
       }),
     );
@@ -253,8 +301,10 @@ void main() {
       cache: cache,
       client: MockClient((r) async {
         asked.add(r.url.toString());
-        if (r.url.path == '/pat/v1/status') return _json({'ok': true, 'gtfs_version': 'patras-new'});
-        if (r.url.path == '/trips-patras.json') return _json(_trips('patras-new', 'NEW PATRAS'));
+        if (r.url.path == '/pat/v1/status')
+          return _json({'ok': true, 'gtfs_version': 'patras-new'});
+        if (r.url.path == '/trips-patras.json')
+          return _json(_trips('patras-new', 'NEW PATRAS'));
         return http.Response('no', 404);
       }),
     );
@@ -264,43 +314,53 @@ void main() {
     expect((await cache.read('trips') as Map)['v'], 'athens');
     expect((await cache.read('patras_trips') as Map)['v'], 'patras-new');
   });
-  test('offline: a remembered GTFS version does not trigger a foreground fetch', () async {
-    final cache = MemoryCache();
-    await cache.write('trips', _trips('old', 'SAVED STOP'));
-    final api = Api(
-      cache: cache,
-      client: MockClient((r) async {
-        if (r.url.path.endsWith('/lines.json')) return _json(_lines('new', '040'));
-        if (r.url.path == '/trips.json') return Completer<http.Response>().future;
-        return http.Response('no', 404);
-      }),
-    );
-    await api.lines(); // learns the new version this session
-    api.net.value = false; // and then the connection drops
-    final ix = await api.trips().timeout(const Duration(milliseconds: 200));
-    expect(ix.v, 'old');
-    expect(ix.s.single.$1, 'SAVED STOP');
-  });
+  test(
+    'offline: a remembered GTFS version does not trigger a foreground fetch',
+    () async {
+      final cache = MemoryCache();
+      await cache.write('trips', _trips('old', 'SAVED STOP'));
+      final api = Api(
+        cache: cache,
+        client: MockClient((r) async {
+          if (r.url.path.endsWith('/lines.json'))
+            return _json(_lines('new', '040'));
+          if (r.url.path == '/trips.json')
+            return Completer<http.Response>().future;
+          return http.Response('no', 404);
+        }),
+      );
+      await api.lines(); // learns the new version this session
+      api.net.value = false; // and then the connection drops
+      final ix = await api.trips().timeout(const Duration(milliseconds: 200));
+      expect(ix.v, 'old');
+      expect(ix.s.single.$1, 'SAVED STOP');
+    },
+  );
 
-  test('a newer version from freshTrips wins over a slower status reply', () async {
-    final cache = MemoryCache();
-    await cache.write('lines', _lines('old', '001'));
-    final status = Completer<http.Response>();
-    final api = Api(
-      cache: cache,
-      client: MockClient((r) async {
-        if (r.url.path == '/v1/status') return status.future;
-        if (r.url.path == '/trips.json') return _json(_trips('new', 'NEW STOP'));
-        if (r.url.path.endsWith('/lines.json')) return _json(_lines('new', '002'));
-        return http.Response('no', 404);
-      }),
-    );
-    final lines = api.lines();
-    await Future<void>.delayed(Duration.zero);
-    await api.freshTrips();
-    status.complete(_json({'ok': true, 'gtfs_version': 'old'}));
-    expect((await lines).single.id, '002');
-  });
+  test(
+    'a newer version from freshTrips wins over a slower status reply',
+    () async {
+      final cache = MemoryCache();
+      await cache.write('lines', _lines('old', '001'));
+      final status = Completer<http.Response>();
+      final api = Api(
+        cache: cache,
+        client: MockClient((r) async {
+          if (r.url.path == '/v1/status') return status.future;
+          if (r.url.path == '/trips.json')
+            return _json(_trips('new', 'NEW STOP'));
+          if (r.url.path.endsWith('/lines.json'))
+            return _json(_lines('new', '002'));
+          return http.Response('no', 404);
+        }),
+      );
+      final lines = api.lines();
+      await Future<void>.delayed(Duration.zero);
+      await api.freshTrips();
+      status.complete(_json({'ok': true, 'gtfs_version': 'old'}));
+      expect((await lines).single.id, '002');
+    },
+  );
 
   test('an unversioned line static saved while a newer version arrives keeps its fetched version', () async {
     final cache = MemoryCache();
@@ -308,9 +368,11 @@ void main() {
     final first = Api(
       cache: cache,
       client: MockClient((r) async {
-        if (r.url.path.endsWith('/lines.json')) return _json(_lines('old', '040'));
+        if (r.url.path.endsWith('/lines.json'))
+          return _json(_lines('old', '040'));
         if (r.url.path.endsWith('/lines/040.json')) return lineReply.future;
-        if (r.url.path == '/trips.json') return _json(_trips('new', 'NEW STOP'));
+        if (r.url.path == '/trips.json')
+          return _json(_trips('new', 'NEW STOP'));
         return http.Response('no', 404);
       }),
     );
@@ -325,37 +387,44 @@ void main() {
     final next = Api(
       cache: cache,
       client: MockClient((r) async {
-        if (r.url.path == '/v1/status') return _json({'ok': true, 'gtfs_version': 'new'});
-        if (r.url.path.endsWith('/lines/040.json')) return _json(_lineStatic('NEW'));
+        if (r.url.path == '/v1/status')
+          return _json({'ok': true, 'gtfs_version': 'new'});
+        if (r.url.path.endsWith('/lines/040.json'))
+          return _json(_lineStatic('NEW'));
         return http.Response('no', 404);
       }),
     );
     expect((await next.lineStatic('040')).variants['v']!.headsign, 'NEW');
   });
 
-  test('a failed version-marker write does not discard a fresh live fetch', () async {
-    final cache = _FlakyCache((k) => k.startsWith('gtfsver_'));
-    await cache.write('trips', _trips('old', 'OLD STOP'));
-    final api = Api(
-      cache: cache,
-      client: MockClient((r) async {
-        if (r.url.path == '/v1/status') return _json({'ok': true, 'gtfs_version': 'new'});
-        if (r.url.path == '/trips.json') return _json(_trips('new', 'FRESH'));
-        return http.Response('no', 404);
-      }),
-    );
-    expect((await api.trips()).s.single.$1, 'FRESH');
-    final fresh = Api(
-      cache: cache,
-      client: MockClient((r) async {
-        if (r.url.path == '/trips.json') return _json(_trips('new2', 'FRESH2'));
-        return http.Response('no', 404);
-      }),
-    );
-    final ix = await fresh.freshTrips();
-    expect(ix.s.single.$1, 'FRESH2');
-    expect((await fresh.trips()).s.single.$1, 'FRESH2');
-  });
+  test(
+    'a failed version-marker write does not discard a fresh live fetch',
+    () async {
+      final cache = _FlakyCache((k) => k.startsWith('gtfsver_'));
+      await cache.write('trips', _trips('old', 'OLD STOP'));
+      final api = Api(
+        cache: cache,
+        client: MockClient((r) async {
+          if (r.url.path == '/v1/status')
+            return _json({'ok': true, 'gtfs_version': 'new'});
+          if (r.url.path == '/trips.json') return _json(_trips('new', 'FRESH'));
+          return http.Response('no', 404);
+        }),
+      );
+      expect((await api.trips()).s.single.$1, 'FRESH');
+      final fresh = Api(
+        cache: cache,
+        client: MockClient((r) async {
+          if (r.url.path == '/trips.json')
+            return _json(_trips('new2', 'FRESH2'));
+          return http.Response('no', 404);
+        }),
+      );
+      final ix = await fresh.freshTrips();
+      expect(ix.s.single.$1, 'FRESH2');
+      expect((await fresh.trips()).s.single.$1, 'FRESH2');
+    },
+  );
 
   test('a failed cache write does not discard a fresh static fetch; the offline pack still sees it', () async {
     final cache = _FlakyCache((k) => k == 'trips' || k == 'line_040');
@@ -370,11 +439,14 @@ void main() {
     final pack = Api(
       cache: cache,
       client: MockClient((r) async {
-        if (r.url.path.endsWith('/lines/040.json')) return _json(_lineStatic('OLD'));
+        if (r.url.path.endsWith('/lines/040.json'))
+          return _json(_lineStatic('OLD'));
         return http.Response('no', 404);
       }),
     );
-    await expectLater(pack.saveLineStatic('040'), throwsA(isA<FileSystemException>()));
+    await expectLater(
+      pack.saveLineStatic('040'),
+      throwsA(isA<FileSystemException>()),
+    );
   });
-
 }

@@ -1,5 +1,6 @@
 // #141: the app reads /v1/status and shows the GTFS expiry state on the existing About surface,
 // matching the web's notice when the published timetable day is past (Athens time).
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:athens_transit/core/server_status.dart';
@@ -162,39 +163,136 @@ void main() {
     expect(expiryDayMonth('2026-11-30'), '30/11');
   });
 
+  test('a failed poll keeps the last good status', () async {
+    var fail = false;
+    final api = Api(
+      cache: MemoryCache(),
+      client: MockClient((r) async {
+        if (r.url.path.endsWith('/v1/status')) {
+          if (fail) {
+            throw http.ClientException('offline', r.url);
+          }
+          return _statusResponse({
+            'ok': true,
+            'gtfs_version': '2026-11-18',
+            'gtfs_expires': '2026-11-30',
+          });
+        }
+        return http.Response('', 404, headers: _jsonHeaders);
+      }),
+    );
+    await api.refreshStatus();
+    expect(api.serverStatus.value?.ok, isTrue);
+    expect(api.serverStatus.value?.gtfsVersion, '2026-11-18');
+    expect(api.serverStatus.value?.gtfsExpires, '2026-11-30');
+
+    fail = true;
+    await api.refreshStatus();
+    expect(api.serverStatus.value?.gtfsExpires, '2026-11-30');
+    expect(api.serverStatus.value?.ok, isTrue);
+  });
+
   test(
-    'a failed poll keeps the last good status and marks the failure',
+    'static revalidation and the status poll share one status flight',
     () async {
-      var fail = false;
+      final cache = MemoryCache();
+      var now = 1000000;
+      await cache.write('lines', {
+        'gtfs_version': 'old',
+        'lines': [
+          {'id': '001', 'name': '001'},
+        ],
+      });
+      await cache.writeMeta('lines', {'fetchedAt': now});
+      final status = Completer<http.Response>();
+      var statusHits = 0, linesHits = 0;
       final api = Api(
-        cache: MemoryCache(),
+        cache: cache,
+        clockMs: () => now,
         client: MockClient((r) async {
-          if (r.url.path.endsWith('/v1/status')) {
-            if (fail) {
-              throw http.ClientException('offline', r.url);
-            }
+          if (r.url.path == '/v1/status') {
+            statusHits++;
+            return status.future;
+          }
+          if (r.url.path.endsWith('/lines.json')) {
+            linesHits++;
             return _statusResponse({
-              'ok': true,
-              'gtfs_version': '2026-11-18',
-              'gtfs_expires': '2026-11-30',
+              'gtfs_version': 'new',
+              'lines': [
+                {'id': '002', 'name': '002'},
+              ],
             });
           }
           return http.Response('', 404, headers: _jsonHeaders);
         }),
       );
-      await api.refreshStatus();
-      expect(api.serverStatus.value?.ok, isTrue);
-      expect(api.serverStatus.value?.gtfsVersion, '2026-11-18');
+      now += staticTtlMs + 1;
+      final lines = api.lines();
+      await Future<void>.delayed(Duration.zero);
+      final poll = api.refreshStatus();
+      await Future<void>.delayed(Duration.zero);
+      status.complete(
+        _statusResponse({
+          'ok': true,
+          'gtfs_version': 'new',
+          'gtfs_expires': '2026-11-30',
+        }),
+      );
+      expect((await lines).single.id, '002');
+      await poll;
+      expect(statusHits, 1);
+      expect(linesHits, 1);
+      expect(api.serverStatus.value?.gtfsVersion, 'new');
       expect(api.serverStatus.value?.gtfsExpires, '2026-11-30');
-      expect(api.statusFailed.value, isFalse);
-
-      fail = true;
-      await api.refreshStatus();
-      expect(api.statusFailed.value, isTrue);
-      expect(api.serverStatus.value?.gtfsExpires, '2026-11-30');
-      expect(api.serverStatus.value?.ok, isTrue);
     },
   );
+
+  test('a status poll feeds the static GTFS version and freshness', () async {
+    final cache = MemoryCache();
+    var now = 1000000;
+    await cache.write('line_040', {
+      'id': '040',
+      'variants': {
+        'v': {'headsign': 'OLD', 'direction': 0, 'shape': [], 'stops': []},
+      },
+      'stops': <String, Object>{},
+    });
+    await cache.writeMeta('line_040', {'fetchedAt': now});
+    var statusHits = 0;
+    final api = Api(
+      cache: cache,
+      clockMs: () => now,
+      client: MockClient((r) async {
+        if (r.url.path == '/v1/status') {
+          statusHits++;
+          return _statusResponse({
+            'ok': true,
+            'gtfs_version': 'new',
+            'gtfs_expires': '2027-06-10',
+          });
+        }
+        if (r.url.path.endsWith('/lines/040.json')) {
+          return _statusResponse({
+            'id': '040',
+            'variants': {
+              'v': {
+                'headsign': 'NEW',
+                'direction': 0,
+                'shape': [],
+                'stops': [],
+              },
+            },
+            'stops': <String, Object>{},
+          });
+        }
+        return http.Response('', 404, headers: _jsonHeaders);
+      }),
+    );
+    now += staticTtlMs + 1;
+    await api.refreshStatus();
+    expect((await api.lineStatic('040')).variants['v']!.headsign, 'NEW');
+    expect(statusHits, 1);
+  });
 
   testWidgets('status is polled every 60 s and stops when polling stops', (
     t,

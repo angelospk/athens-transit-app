@@ -67,6 +67,18 @@ class TripStats {
   final String? scheduleSource;
   final int planned, run, partial, missed, unmeasured;
   final List<TripLine> byLine;
+
+  /// The day used only a daily schedule or citybus timetables, or a mixed day with no GTFS lines:
+  /// its expired-GTFS warning must not be shown.
+  bool get expiredAgainstGtfs {
+    if (!gtfsExpired) return false;
+    final source = scheduleSource ?? 'gtfs';
+    if (source == 'oasa_daily' || source == 'citybus_timetable') return false;
+    if (source == 'mixed') {
+      return byLine.any((l) => (l.scheduleSource ?? 'gtfs') == 'gtfs');
+    }
+    return true;
+  }
 }
 
 /// How late a line's runs of the daily schedule left their first stop on one day (docs/API.md "Start delays").
@@ -219,7 +231,7 @@ TripShare? tripShare(DayStats d, {int n = 5}) {
     share: t.run / measured,
     run: t.run,
     measured: measured,
-    expired: t.gtfsExpired && source != 'oasa_daily',
+    expired: t.expiredAgainstGtfs,
     source: source,
     gtfsLines: gtfsLines,
     gtfs: t.gtfs,
@@ -376,7 +388,7 @@ WorstOver worstOver(List<DayStats> days, {int n = 5}) {
   var expired = 0;
   for (final d in days) {
     final t = d.trips;
-    if (t != null && t.gtfsExpired) expired++;
+    if (t != null && t.expiredAgainstGtfs) expired++;
     for (final l in t?.byLine ?? const <TripLine>[]) {
       if (l.run + l.partial == 0) continue;
       missed[l.line] = (missed[l.line] ?? 0) + l.missed;

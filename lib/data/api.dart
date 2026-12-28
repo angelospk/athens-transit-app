@@ -574,11 +574,9 @@ class Api {
   int _networkRecoveries = 0;
   int get networkRecoveries => _networkRecoveries;
 
-  // The last good answer of /v1/status (null before the first good one) and whether the last poll failed.
+  // The last good answer of /v1/status (null before the first good one).
   final serverStatus = ValueNotifier<ServerStatus?>(null);
-  final statusFailed = ValueNotifier<bool>(false);
   Timer? _statusTimer;
-  bool _statusBusy = false;
 
   Future<dynamic> _get(
     String url, {
@@ -633,10 +631,12 @@ class Api {
   // lines.json / trips.json this session); a saved copy under another version is bypassed online and kept as
   // the offline fallback. Offline, or when the version cannot be read, the saved copy is served at once and
   // refreshed behind with ETag/If-None-Match once past [staticTtlMs].
-  Future<String?>? _gtfsFlight;
   String? _gtfsVersion;
   int? _gtfsCheckedAt; // when _gtfsVersion was last confirmed by /v1/status
   int _gtfsGen = 0; // bumped by fresh payloads, which stay authoritative over a slower status reply
+  Future<void>? _statusFlight;
+  int _statusRetryAt =
+      0; // static revalidation backs off after a failed status request
 
   static String? _payloadVersion(Object? j) {
     if (j is! Map) return null;
@@ -660,30 +660,35 @@ class Api {
       final at = _gtfsCheckedAt;
       if (at != null && _clockMs() - at < staticTtlMs) return v;
     }
-    final flight = _gtfsFlight ??= () async {
+    if (_clockMs() < _statusRetryAt) return _gtfsVersion;
+    await _statusOnce().timeout(const Duration(seconds: 2), onTimeout: () {});
+    return _gtfsVersion;
+  }
+
+  /// One /v1/status request at a time, shared by the 60 s poll and static GTFS revalidation.
+  /// A good answer updates both the status surface and the static GTFS version/freshness; a failure
+  /// keeps the last good status and briefly backs off static revalidation.
+  Future<void> _statusOnce() async {
+    final flight = _statusFlight ??= () async {
       final gen = _gtfsGen;
       try {
-        final j = await _get(
-          '${city.api}/v1/status',
-          timeout: const Duration(seconds: 2),
-        );
+        final j = (await _get('${city.api}/v1/status')) as Map<String, dynamic>;
+        _statusRetryAt = 0;
+        serverStatus.value = ServerStatus.fromJson(j);
         final v = _payloadVersion(j);
-        if (v == null) return _gtfsVersion;
-        if (_gtfsVersion != null && _gtfsGen != gen) {
-          return _gtfsVersion; // a fresh payload seen meanwhile stays authoritative
+        if (v != null && _gtfsGen == gen) {
+          _gtfsVersion = v;
+          _gtfsCheckedAt = _clockMs();
+          _gtfsGen++;
         }
-        _gtfsVersion = v;
-        _gtfsCheckedAt = _clockMs();
-        _gtfsGen++;
-        return v;
       } catch (_) {
-        return _gtfsVersion;
+        _statusRetryAt = _clockMs() + 30 * 1000;
       }
     }();
     try {
-      return await flight;
+      await flight;
     } finally {
-      if (identical(_gtfsFlight, flight)) _gtfsFlight = null;
+      if (identical(_statusFlight, flight)) _statusFlight = null;
     }
   }
 
@@ -739,7 +744,7 @@ class Api {
       final hasFetchedAt = fetchedAt is num;
       final fresh =
           hasFetchedAt && _clockMs() - fetchedAt.toInt() < staticTtlMs;
-      final stale = hasFetchedAt && !fresh;
+      final stale = !fresh;
       final current = await _currentGtfs(revalidate: stale);
       if (current != null && savedV != current) {
         // A new GTFS: never use the previous deploy's copy online; offline still falls back to it.
@@ -749,7 +754,7 @@ class Api {
           return saved;
         }
       }
-      if (stale || (!hasFetchedAt && (current == null || savedV != current))) {
+      if (stale && net.value) {
         _refreshStatic(
           key,
           k,
@@ -811,6 +816,10 @@ class Api {
     }
     _memo.remove(key);
     _memoAt.remove(key);
+    if (key == 'municipal' || key == 'muni_times') {
+      _memo.remove('muni');
+      _memoAt.remove('muni');
+    }
     if (key.startsWith('stop_code_')) {
       _memo.remove('stopCode_${key.substring(10)}');
       _memoAt.remove('stopCode_${key.substring(10)}');
@@ -823,15 +832,16 @@ class Api {
   Future<T> _once<T>(String key, Future<T> Function() make, {int? ttlMs}) {
     if (ttlMs != null && _memo.containsKey(key)) {
       final at = _memoAt[key];
-      if (at == null || _clockMs() - at >= ttlMs) {
+      if (at != null && _clockMs() - at >= ttlMs) {
         _memo.remove(key);
         _memoAt.remove(key);
       }
     }
     final f = (_memo[key] ??= make()) as Future<T>;
-    _memoAt.putIfAbsent(key, _clockMs);
     f.then(
-      (_) {},
+      (_) {
+        if (identical(_memo[key], f)) _memoAt[key] = _clockMs();
+      },
       onError: (_) {
         if (identical(_memo[key], f)) {
           _memo.remove(key);
@@ -1866,17 +1876,7 @@ class Api {
   }
 
   Future<void> refreshStatus() async {
-    if (_statusBusy) return;
-    _statusBusy = true;
-    try {
-      final j = await status();
-      serverStatus.value = ServerStatus.fromJson(j);
-      statusFailed.value = false;
-    } catch (_) {
-      statusFailed.value = true;
-    } finally {
-      _statusBusy = false;
-    }
+    await _statusOnce();
   }
 }
 
