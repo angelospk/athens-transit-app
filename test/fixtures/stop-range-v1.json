@@ -1,0 +1,23 @@
+{
+  "stop": {"id": "590023", "name": "ΣΤ. ΑΡΓΥΡΟΥΠΟΛΗ", "lat": 37.90289, "lon": 23.74566, "code": "1234"},
+  "lines": ["171", "124"],
+  "updated_at": 1798322400,
+  "warming": false,
+  "arrivals": [
+    {"line": "171", "headsign": "ΒΑΡΚΙΖΑ", "variant": "3897", "vehicle": "V1", "eta_s": 300, "at": 1798322700,
+     "delay_s": 0, "position_at": 1798322360, "source": "live", "trip_id": "T1", "scheduled": 1798322700,
+     "stops_away": 4, "distance_m": 1200, "at_low": 1798322595, "at_high": 1798322852},
+    {"line": "124", "headsign": "ΣΤ. ΑΡΓΥΡΟΥΠΟΛΗ", "variant": "4470", "vehicle": "V2", "eta_s": 600, "at": 1798323000,
+     "delay_s": 0, "position_at": 1798322300, "source": "live", "trip_id": "T2", "scheduled": 1798323000,
+     "stops_away": 8, "distance_m": 2600, "at_low": 1798322800, "at_high": 1798323240, "waiting": true},
+    {"line": "124", "headsign": "ΣΤ. ΑΡΓΥΡΟΥΠΟΛΗ", "variant": "4470", "vehicle": "", "eta_s": 900, "at": 1798323300,
+     "delay_s": 0, "position_at": 0, "source": "schedule", "trip_id": null, "scheduled": 1798323300,
+     "stops_away": null, "distance_m": null},
+    {"line": "171", "headsign": "ΒΑΡΚΙΖΑ", "variant": "3897", "vehicle": "V3", "eta_s": 480, "at": 1798322880,
+     "delay_s": 20, "position_at": 1798322390, "source": "live", "trip_id": "T3", "scheduled": 1798322860,
+     "stops_away": 3, "distance_m": 900},
+    {"line": "171", "headsign": "ΒΑΡΚΙΖΑ", "variant": "3897", "vehicle": "V4", "eta_s": 240, "at": 1798322640,
+     "delay_s": 0, "position_at": 1798322400, "source": "live", "trip_id": "T4", "scheduled": 1798322640,
+     "stops_away": 2, "distance_m": 500, "at_low": 1798322660, "at_high": 1798322500}
+  ]
+}

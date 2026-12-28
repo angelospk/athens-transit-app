@@ -331,14 +331,22 @@ class ServerArrival {
     this.stopsAway,
     this.distanceM,
     this.tripId,
+    this.atLow,
+    this.atHigh,
+    this.waiting = false,
   });
   final String line, variant, headsign, vehicle, source;
   final int etaS, at, positionAt;
   final int? delayS, stopsAway, distanceM;
   final String? tripId;
 
+  /// The Unix seconds between which 8 in 10 such buses arrive ([atLow] <= [at] <= [atHigh]); both or neither.
+  final int? atLow, atHigh;
+  final bool waiting; // the bus has not left its first stop yet
+
   /// The app's arrival at server time [nowS] (seconds until [at], never past 0), or null for a timetable run
-  /// or an arrival more than 60 s past its time (matching the web's GONE_MS).
+  /// or an arrival more than 60 s past its time (matching the web's GONE_MS). An [estimate] (a saved board)
+  /// has no range and does not say the bus is still at its start.
   Arrival? toArrival(int nowS, {bool estimate = false}) {
     if (source == 'schedule') return null;
     final left = at - nowS;
@@ -354,6 +362,9 @@ class ServerArrival {
       positionAt: positionAt,
       estimate: estimate,
       distanceM: distanceM,
+      lowS: estimate || atLow == null ? null : atLow! - nowS,
+      highS: estimate || atHigh == null ? null : atHigh! - nowS,
+      waiting: waiting && !estimate,
     );
   }
 }
@@ -402,6 +413,10 @@ ServerStopBoard? parseServerStopBoard(Object? body) {
     final line = row['line'], at = integer(row['at']);
     if (line is! String || line.isEmpty || at == null) continue;
     final tripId = row['trip_id'];
+    final live = row['source'] != 'schedule';
+    final low = integer(row['at_low']), high = integer(row['at_high']);
+    final range =
+        live && low != null && high != null && low <= at && at <= high;
     arrivals.add(
       ServerArrival(
         line: line,
@@ -415,7 +430,10 @@ ServerStopBoard? parseServerStopBoard(Object? body) {
         stopsAway: integer(row['stops_away']),
         distanceM: integer(row['distance_m']),
         tripId: tripId is String && tripId.isNotEmpty ? tripId : null,
-        source: row['source'] == 'schedule' ? 'schedule' : 'live',
+        source: live ? 'live' : 'schedule',
+        atLow: range ? low : null,
+        atHigh: range ? high : null,
+        waiting: live && row['waiting'] == true,
       ),
     );
   }
@@ -860,6 +878,27 @@ class Api {
     if (j is! Map<String, dynamic> || !validDay(j, date)) return null;
     final d = DayStats.fromJson(_own(j) as Map<String, dynamic>);
     return complete(d, citybus: city.code != null) ? d : null;
+  }
+
+  ({int at, Future<Map<String, LineReliabilityData>> load})? _reliability;
+
+  /// Every Athens line's trips that were not seen, from the backend's central file (the web's
+  /// centralReliability): kept for an hour. Throws when it cannot be read; a failure is not kept.
+  Future<Map<String, LineReliabilityData>> reliability() {
+    final kept = _reliability;
+    if (kept != null && _monoMs() - kept.at < 3600 * 1000) return kept.load;
+    final load = _get(
+      '$statsBase/reliability.json',
+      timeout: const Duration(seconds: 10),
+    ).then(parseReliability);
+    _reliability = (at: _monoMs(), load: load);
+    load.then(
+      (_) {},
+      onError: (_) {
+        if (identical(_reliability?.load, load)) _reliability = null;
+      },
+    );
+    return load;
   }
 
   // The line card's quality pill (core/quality.dart): yesterday's day file, or the day before's while
