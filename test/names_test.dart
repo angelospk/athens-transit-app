@@ -28,6 +28,17 @@ void main() {
       expect(titleCase('ΑΣ ΠΑΜΕ'), 'Ας Παμε'); // a final sigma in a two-letter word
     });
 
+    test('line and place words from the web table get their accents back', () {
+      expect(titleCase('ΓΕΡΑΚΑΣ'), 'Γέρακας');
+      expect(titleCase('ΣΠΑΤΑ'), 'Σπάτα');
+      expect(titleCase('ΚΥΚΛΙΚΗ'), 'Κυκλική');
+    });
+
+    test('Heraklion names the line feed lacks keep their accents', () {
+      expect(titleCase('ΔΟΥΚΟΣ ΜΠΟΦΟΡ'), 'Δουκός Μποφόρ');
+      expect(titleCase('ΠΡΩΙ'), 'Πρωί');
+    });
+
     test('Athens names the word lists lack, spelled by hand', () {
       expect(titleCase('ΑΡΓΥΡΟΥΠΟΛΕΩΣ'), 'Αργυρουπόλεως');
       expect(titleCase('ΚΑΛΟΓΡΕΖΑΣ'), 'Καλογρέζας');
