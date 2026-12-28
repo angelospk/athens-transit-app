@@ -31,7 +31,8 @@ class StopArrivalSummary extends StatefulWidget {
   State<StopArrivalSummary> createState() => _StopArrivalSummaryState();
 }
 
-class _StopArrivalSummaryState extends State<StopArrivalSummary> with WidgetsBindingObserver, ActivePollMixin {
+class _StopArrivalSummaryState extends State<StopArrivalSummary>
+    with WidgetsBindingObserver, ActivePollMixin {
   StopBoard? _board;
   Timer? _timer;
   Timer? _tickTimer;
@@ -44,7 +45,10 @@ class _StopArrivalSummaryState extends State<StopArrivalSummary> with WidgetsBin
     });
     _tickTimer ??= Timer.periodic(const Duration(seconds: 15), (_) {
       final board = _board;
-      if (mounted && pollActive && board != null && (board.offline || board.server?.fromCache == true)) {
+      if (mounted &&
+          pollActive &&
+          board != null &&
+          (board.offline || board.server?.fromCache == true)) {
         setState(() {});
       }
     });
@@ -136,7 +140,9 @@ class _StopArrivalSummaryState extends State<StopArrivalSummary> with WidgetsBin
         final arrivals = board.displayArrivals;
         final nowS = d.live.nowS;
         bool isStale(Arrival a) =>
-            a.estimate || !d.api.net.value || (a.positionAt > 0 && nowS - a.positionAt > freshGpsAgeS);
+            a.estimate ||
+            !d.api.net.value ||
+            (a.positionAt > 0 && nowS - a.positionAt > freshGpsAgeS);
         final live = groupArrivals(arrivals);
         final planned = board.plannedAfter(arrivals).take(4).toList();
         final offlineLines = board.offlineLines;
@@ -162,7 +168,8 @@ class _StopArrivalSummaryState extends State<StopArrivalSummary> with WidgetsBin
           children: [
             if (board.offline || board.server?.fromCache == true)
               Text(
-                (!d.api.net.value || board.server?.fromCache == true) && board.dataAt != null
+                (!d.api.net.value || board.server?.fromCache == true) &&
+                        board.dataAt != null
                     ? netBarText(l, board.dataAt, d.live.nowS)
                     : l.widgetsOffline,
                 style: Ds.meta.copyWith(color: t.muted),
@@ -178,11 +185,16 @@ class _StopArrivalSummaryState extends State<StopArrivalSummary> with WidgetsBin
               for (final line in offlineLines)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Row(children: [
-                    LineButton(line, stop: stop),
-                    const SizedBox(width: 8),
-                    Text(l.stopArrivalsStale, style: Ds.meta.copyWith(color: t.muted)),
-                  ]),
+                  child: Row(
+                    children: [
+                      LineButton(line, stop: stop),
+                      const SizedBox(width: 8),
+                      Text(
+                        l.stopArrivalsStale,
+                        style: Ds.meta.copyWith(color: t.muted),
+                      ),
+                    ],
+                  ),
                 ),
             for (final p in planned)
               Padding(
@@ -206,16 +218,28 @@ class _StopArrivalSummaryState extends State<StopArrivalSummary> with WidgetsBin
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            EtaChip('~${mins(p.etas.first)}', tier: EtaTier.estimate),
+                            EtaChip(
+                              '~${mins(p.etas.first)}',
+                              tier: EtaTier.estimate,
+                            ),
                             const SizedBox(width: 6),
-                            EtaChip(clockIn(p.etas.first), tier: EtaTier.scheduled),
+                            EtaChip(
+                              clockIn(p.etas.first),
+                              tier: EtaTier.scheduled,
+                            ),
                           ],
                         ),
                         if (p.etas.length > 1)
                           Padding(
                             padding: const EdgeInsets.only(top: 2),
                             child: Text(
-                              l.widgetsThen(p.etas.skip(1).take(2).map((e) => '~${mins(e)}').join(', ')),
+                              l.widgetsThen(
+                                p.etas
+                                    .skip(1)
+                                    .take(2)
+                                    .map((e) => '~${mins(e)}')
+                                    .join(', '),
+                              ),
                               style: TextStyle(fontSize: 12, color: t.muted),
                             ),
                           ),
@@ -228,12 +252,17 @@ class _StopArrivalSummaryState extends State<StopArrivalSummary> with WidgetsBin
               !board.loaded
                   ? Padding(
                       padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: SkeletonBoard(rows: 2, label: l.stopArrivalsLoading),
+                      child: SkeletonBoard(
+                        rows: 2,
+                        label: l.stopArrivalsLoading,
+                      ),
                     )
                   : Padding(
                       padding: const EdgeInsets.symmetric(vertical: 6),
                       child: Text(
-                        board.hasLiveCoverage ? l.stopNoBus : l.stopArrivalsUnknown,
+                        board.hasLiveCoverage
+                            ? l.stopNoBus
+                            : l.stopArrivalsUnknown,
                         style: Ds.meta.copyWith(color: t.muted),
                       ),
                     ),

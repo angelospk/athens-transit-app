@@ -3,11 +3,13 @@ import 'models.dart';
 import 'motion.dart';
 import 'nearby.dart' show fold;
 
-const maxFixAgeS = 120; // an older position says nothing about where the bus is now
+const maxFixAgeS =
+    120; // an older position says nothing about where the bus is now
 const freshGpsAgeS = 90; // GPS fixes up to this age count as fresh live data
 const lateDelayThresholdS = 120; // >= 2 min late across arrival views
 const earlyDelayThresholdS = -60; // <= -1 min early across arrival views
-const _fallbackSpeed = 3.5; // m/s, as driveSeconds (athens-transit-map/src/lib/eta.ts)
+const _fallbackSpeed =
+    3.5; // m/s, as driveSeconds (athens-transit-map/src/lib/eta.ts)
 const _minSpeed = 1.0; // m/s: slower than this is a standstill, not a speed
 const _maxSpeed = 15.0; // m/s
 const _stepM = 200.0;
@@ -21,7 +23,12 @@ double _sane(double s) => s.clamp(_minSpeed, _maxSpeed).toDouble();
 /// nothing about which pass it is: null until the bus reaches another stop.
 int? stopsLeft(List<String> stops, int i, Vehicle v, int nowS) {
   final next = v.nextStopId;
-  if (next == null || next.isEmpty || !(nowS - v.positionAt <= maxFixAgeS) || i < 0 || i >= stops.length) return null;
+  if (next == null ||
+      next.isEmpty ||
+      !(nowS - v.positionAt <= maxFixAgeS) ||
+      i < 0 ||
+      i >= stops.length)
+    return null;
   final k = stops.indexOf(next);
   if (k < 0 || k > i || stops.indexOf(next, k + 1) >= 0) return null;
   return i - k + 1;
@@ -32,7 +39,11 @@ final _shapeRoutes = Expando<ShapeRoute>();
 double? _serverAlong(Variant variant, Vehicle v) {
   final along = v.alongM;
   if (along == null) return null;
-  final route = _shapeRoutes[variant] ??= ShapeRoute(shape: variant.shape, cum: cumulative(variant.shape), lengthM: variant.lengthM);
+  final route = _shapeRoutes[variant] ??= ShapeRoute(
+    shape: variant.shape,
+    cum: cumulative(variant.shape),
+    lengthM: variant.lengthM,
+  );
   return alongS(route, along, (v.lat, v.lon));
 }
 
@@ -85,7 +96,8 @@ bool pastByPosition(LineStatic st, Vehicle v, int stopIndex) {
   final along = _serverAlong(variant, v);
   if (along != null) return along - offs[stopIndex] > _passedM;
   final cands = projectCandidates(variant.shape, (v.lat, v.lon));
-  return cands.isNotEmpty && cands.every((c) => c.s - offs[stopIndex] > _passedM);
+  return cands.isNotEmpty &&
+      cands.every((c) => c.s - offs[stopIndex] > _passedM);
 }
 
 /// Seconds until [v] covers [metres] along its route (from a pre-projected [vehicleAlongM]), or null.
@@ -94,13 +106,16 @@ int? etaSecondsForMetres(double? m, Vehicle v, int nowS) {
   var d = m < 0 ? 0.0 : m;
 
   final steps = v.pathSpeeds;
-  final known = [for (final s in steps ?? const <double?>[]) if (s != null && s.isFinite) s];
+  final known = [
+    for (final s in steps ?? const <double?>[])
+      if (s != null && s.isFinite) s,
+  ];
   final speed = v.speed;
   final base = known.isNotEmpty
       ? _sane(known.reduce((a, b) => a + b) / known.length)
       : speed != null && speed.isFinite && speed > 0
-          ? _sane(speed)
-          : _fallbackSpeed;
+      ? _sane(speed)
+      : _fallbackSpeed;
   var t = 0.0;
   var i = 0;
   while (d > 0) {
@@ -128,10 +143,13 @@ class Arrival {
   final int? stopsLeft, delayS;
   final int positionAt;
   final bool estimate;
-  final String? back; // on a loop, the place the bus heads back to once past the turn
+  final String?
+  back; // on a loop, the place the bus heads back to once past the turn
   final int? stopIndex; // the index in the variant's stops this arrival is for (a loop lists its first stop twice)
-  final int? distanceM; // server stop board: metres to the stop, for the «στη στάση» state
-  bool get atStop => stopsLeft == 1 && distanceM != null && distanceM! <= _hereM;
+  final int?
+  distanceM; // server stop board: metres to the stop, for the «στη στάση» state
+  bool get atStop =>
+      stopsLeft == 1 && distanceM != null && distanceM! <= _hereM;
   const Arrival({
     required this.line,
     required this.variant,
@@ -149,7 +167,13 @@ class Arrival {
 }
 
 /// Live vehicles still before [stopId], soonest first.
-List<Arrival> arrivalsAt(String stopId, Map<String, LineStatic> statics, Map<String, LineLive> lives, int nowS, {bool estimate = false}) {
+List<Arrival> arrivalsAt(
+  String stopId,
+  Map<String, LineStatic> statics,
+  Map<String, LineLive> lives,
+  int nowS, {
+  bool estimate = false,
+}) {
   final out = <Arrival>[];
   for (final e in lives.entries) {
     final st = statics[e.key];
@@ -162,30 +186,38 @@ List<Arrival> arrivalsAt(String stopId, Map<String, LineStatic> statics, Map<Str
       final nextK = v.nextStopId == null ? 0 : stops.indexOf(v.nextStopId!);
       var i = stops.indexOf(stopId, nextK < 0 ? 0 : nextK);
       if (i < 0) continue;
-      final hits = [for (var k = i; k < stops.length; k++) if (stops[k] == stopId) k];
+      final hits = [
+        for (var k = i; k < stops.length; k++)
+          if (stops[k] == stopId) k,
+      ];
       if (hits.length > 1) {
         // A loop can list a stop twice: take the upcoming occurrence from the server's along_m.
         final along = _serverAlong(variant, v);
         final offs = st.offsetsFor(vid);
         if (along != null && hits.every((k) => k < offs.length)) {
-          i = hits.firstWhere((k) => offs[k] >= along - _passedM, orElse: () => hits.last);
+          i = hits.firstWhere(
+            (k) => offs[k] >= along - _passedM,
+            orElse: () => hits.last,
+          );
         }
       }
       final eta = etaSeconds(st, v, i, nowS);
       if (eta == null) continue;
-      out.add(Arrival(
-        line: e.key,
-        variant: vid,
-        headsign: variant.headsign,
-        vehicleId: v.id,
-        etaS: eta,
-        stopsLeft: stopsLeft(stops, i, v, nowS),
-        delayS: v.delayS,
-        positionAt: v.positionAt,
-        estimate: estimate,
-        back: st.returnsTo(vid, i),
-        stopIndex: i,
-      ));
+      out.add(
+        Arrival(
+          line: e.key,
+          variant: vid,
+          headsign: variant.headsign,
+          vehicleId: v.id,
+          etaS: eta,
+          stopsLeft: stopsLeft(stops, i, v, nowS),
+          delayS: v.delayS,
+          positionAt: v.positionAt,
+          estimate: estimate,
+          back: st.returnsTo(vid, i),
+          stopIndex: i,
+        ),
+      );
     }
   }
   out.sort((a, b) => a.etaS.compareTo(b.etaS));
@@ -222,8 +254,15 @@ final _dirSpaceRe = RegExp(r'\s+');
 final _dirWordRe = RegExp(r'[ .]');
 
 Map<String, dynamic>? directionFor(Map<String, dynamic> schedule, Variant v) {
-  final dirs = [for (final d in schedule['directions'] as List? ?? const []) d as Map<String, dynamic>];
-  String plain(String s) => fold(s).replaceAll(_dirBracketRe, ' ').replaceAll(_dirSpaceRe, ' ').trim();
+  final dirs = [
+    for (final d in schedule['directions'] as List? ?? const [])
+      d as Map<String, dynamic>,
+  ];
+  String plain(String s) =>
+      fold(s)
+          .replaceAll(_dirBracketRe, ' ')
+          .replaceAll(_dirSpaceRe, ' ')
+          .trim();
   String h(Map<String, dynamic> d) => plain('${d['headsign'] ?? ''}');
   Map<String, dynamic>? only(bool Function(String h) fits) {
     final hit = dirs.where((d) => h(d).isNotEmpty && fits(h(d))).toList();
@@ -234,24 +273,44 @@ Map<String, dynamic>? directionFor(Map<String, dynamic> schedule, Variant v) {
   final end = plain(parts.last), start = plain(parts.first);
   List<String> words(String s) => s.split(_dirWordRe);
   bool near(String x, String place) =>
-      place.isNotEmpty && (x.contains(place) || place.contains(x) || (words(place).last.length >= 4 && words(x).contains(words(place).last)));
-  final twoEnds = parts.length >= 2 && start != end; // a loop starts where it ends
+      place.isNotEmpty &&
+      (x.contains(place) ||
+          place.contains(x) ||
+          (words(place).last.length >= 4 &&
+              words(x).contains(words(place).last)));
+  final twoEnds =
+      parts.length >= 2 && start != end; // a loop starts where it ends
   bool isStart(String x) => twoEnds && (x.contains(start) || start.contains(x));
-  return (end.isEmpty ? null : only((x) => (x.contains(end) || end.contains(x)) && !isStart(x))) ??
-      only((x) => twoEnds && near(x, end) && !near(x, start)) ?? // the start shares the word: not it
+  return (end.isEmpty
+          ? null
+          : only((x) => (x.contains(end) || end.contains(x)) && !isStart(x))) ??
+      only(
+        (x) => twoEnds && near(x, end) && !near(x, start),
+      ) ?? // the start shares the word: not it
       only((x) => x == plain(v.headsign));
 }
 
 /// The departures ("HH:MM") of [directionFor].
 List<String>? departuresFor(Map<String, dynamic> schedule, Variant v) {
   final d = directionFor(schedule, v);
-  return d == null ? null : [for (final x in d['departures'] as List? ?? const []) '${(x as Map)['t'] ?? ''}'];
+  return d == null
+      ? null
+      : [
+          for (final x in d['departures'] as List? ?? const [])
+            '${(x as Map)['t'] ?? ''}',
+        ];
 }
 
 /// The last run of the day of the variant's timetable direction: its departure ("HH:MM", "24:40"
 /// after midnight) and when it passes stop [i] of [variantId], in seconds since today's Athens
 /// midnight (past 24 h after it). Same run time as [plannedEtas].
-({String t, int atStopS})? lastRun(Map<String, dynamic> schedule, LineStatic st, String variantId, int i, {double speedMps = 4.2}) {
+({String t, int atStopS})? lastRun(
+  Map<String, dynamic> schedule,
+  LineStatic st,
+  String variantId,
+  int i, {
+  double speedMps = 4.2,
+}) {
   if (schedule['expired'] == true) return null; // not today's timetable
   final v = st.variants[variantId];
   final deps = v == null ? null : departuresFor(schedule, v);
@@ -260,13 +319,17 @@ List<String>? departuresFor(Map<String, dynamic> schedule, Variant v) {
   ({String t, int s})? last;
   for (final t in deps) {
     final p = t.split(':');
-    final h = p.length >= 2 ? int.tryParse(p[0]) : null, m = p.length >= 2 ? int.tryParse(p[1]) : null;
+    final h = p.length >= 2 ? int.tryParse(p[0]) : null,
+        m = p.length >= 2 ? int.tryParse(p[1]) : null;
     if (h == null || m == null) continue;
     final s = h * 3600 + m * 60;
     if (last == null || s > last.s) last = (t: t, s: s);
   }
   if (last == null) return null;
-  return (t: last.t, atStopS: (last.s + (offs[i] - offs.first) / speedMps).round());
+  return (
+    t: last.t,
+    atStopS: (last.s + (offs[i] - offs.first) / speedMps).round(),
+  );
 }
 
 /// Runs of the variant's timetable direction that did not start (the server saw no bus leave for
@@ -274,8 +337,16 @@ List<String>? departuresFor(Map<String, dynamic> schedule, Variant v) {
 /// [nowWallS] (seconds since Athens midnight): their departure ("HH:MM"), the seconds until they
 /// would have been at the stop (negative: already) and that time at the stop ([atStop], "HH:MM", what the
 /// stop shows). Same run time as [plannedEtas].
-List<({String t, int etaS, String atStop})> missedRuns(Map<String, dynamic> schedule, LineStatic st, String variantId, int i, int nowWallS,
-    {double speedMps = 4.2, int pastS = 900, int horizonS = 1800}) {
+List<({String t, int etaS, String atStop})> missedRuns(
+  Map<String, dynamic> schedule,
+  LineStatic st,
+  String variantId,
+  int i,
+  int nowWallS, {
+  double speedMps = 4.2,
+  int pastS = 900,
+  int horizonS = 1800,
+}) {
   final v = st.variants[variantId];
   final dir = v == null ? null : directionFor(schedule, v);
   final offs = st.offsetsFor(variantId);
@@ -287,10 +358,16 @@ List<({String t, int etaS, String atStop})> missedRuns(Map<String, dynamic> sche
     if (m['seen'] != false) continue;
     final t = '${m['t'] ?? ''}';
     final p = t.split(':');
-    final h = p.length >= 2 ? int.tryParse(p[0]) : null, mm = p.length >= 2 ? int.tryParse(p[1]) : null;
+    final h = p.length >= 2 ? int.tryParse(p[0]) : null,
+        mm = p.length >= 2 ? int.tryParse(p[1]) : null;
     if (h == null || mm == null) continue;
     final eta = (h * 3600 + mm * 60 + run - nowWallS).round();
-    if (eta >= -pastS && eta <= horizonS) out.add((t: t, etaS: eta, atStop: wallClock(h * 3600 + mm * 60 + run.round())));
+    if (eta >= -pastS && eta <= horizonS)
+      out.add((
+        t: t,
+        etaS: eta,
+        atStop: wallClock(h * 3600 + mm * 60 + run.round()),
+      ));
   }
   return out;
 }
@@ -305,15 +382,25 @@ String wallClock(int s) {
 /// start ("HH:MM", GTFS style, "24:15" after midnight) not yet gone at [nowWallS] (seconds since Athens
 /// midnight), plus the distance to the stop at [speedMps]. Within [horizonS]; with [afterS], only runs
 /// more than 2′ after it (the last live bus of the direction covers its own run).
-List<int> plannedEtas(List<String> deps, LineStatic st, String variantId, int i, int nowWallS,
-    {int? afterS, double speedMps = 4.2, int horizonS = 3600, bool byStop = false}) {
+List<int> plannedEtas(
+  List<String> deps,
+  LineStatic st,
+  String variantId,
+  int i,
+  int nowWallS, {
+  int? afterS,
+  double speedMps = 4.2,
+  int horizonS = 3600,
+  bool byStop = false,
+}) {
   final offs = st.offsetsFor(variantId);
   if (i < 0 || i >= offs.length) return const [];
   final run = (offs[i] - offs.first) / speedMps;
   final out = <int>[];
   for (final t in deps) {
     final p = t.split(':');
-    final h = p.length >= 2 ? int.tryParse(p[0]) : null, m = p.length >= 2 ? int.tryParse(p[1]) : null;
+    final h = p.length >= 2 ? int.tryParse(p[0]) : null,
+        m = p.length >= 2 ? int.tryParse(p[1]) : null;
     if (h == null || m == null) continue;
     final dep = h * 3600 + m * 60;
     // Gone: a live bus or a run that did not start. [byStop] (a city whose buses send no position, app#61):

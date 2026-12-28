@@ -20,22 +20,32 @@ import 'motion_fx.dart' show motionOff;
 import 'stop_screen.dart' show StopRef;
 import 'theme.dart';
 
-export '../core/eta.dart' show earlyDelayThresholdS, freshGpsAgeS, lateDelayThresholdS;
+export '../core/eta.dart'
+    show earlyDelayThresholdS, freshGpsAgeS, lateDelayThresholdS;
 export '../core/names.dart' show titleCase, headsignTo;
 
 // The app's services, reachable from any screen.
 class Deps extends InheritedWidget {
-  const Deps({super.key, required this.store, required this.live, required this.api, this.disruptions, required super.child});
+  const Deps({
+    super.key,
+    required this.store,
+    required this.live,
+    required this.api,
+    this.disruptions,
+    required super.child,
+  });
 
   final AppStore store;
   final DisruptionPush? disruptions;
   final LiveHub live;
   final Api api;
 
-  static Deps of(BuildContext c) => c.dependOnInheritedWidgetOfExactType<Deps>()!;
+  static Deps of(BuildContext c) =>
+      c.dependOnInheritedWidgetOfExactType<Deps>()!;
 
   /// Null outside the app's tree (a screen tested alone).
-  static Deps? maybeOf(BuildContext c) => c.dependOnInheritedWidgetOfExactType<Deps>();
+  static Deps? maybeOf(BuildContext c) =>
+      c.dependOnInheritedWidgetOfExactType<Deps>();
 
   @override
   bool updateShouldNotify(Deps old) => old.api != api || old.live != live; // a city switch
@@ -43,12 +53,20 @@ class Deps extends InheritedWidget {
 
 /// The warning under a numbered-address result: unconfirmed house number or ambiguous match; null for a confirmed
 /// or ordinary place.
-String? addressWarning(BuildContext context, Api api, String query, Place p, {Pt? near}) {
+String? addressWarning(
+  BuildContext context,
+  Api api,
+  String query,
+  Place p, {
+  Pt? near,
+}) {
   if (!api.checkAddress(query, p, near: near)) return null;
   final tx = context.l10n;
   if (p.address == AddressCheck.ambiguous) return tx.addressAmbiguous;
   final number = p.number ?? api.numberInQuery(query);
-  return number == null ? tx.addressNumberUnknown : tx.addressNumberUnconfirmed(number);
+  return number == null
+      ? tx.addressNumberUnknown
+      : tx.addressNumberUnconfirmed(number);
 }
 
 /// The warning on a place card for an unconfirmed or ambiguous selection; null once a map pin is confirmed.
@@ -57,7 +75,9 @@ String? placeSelWarning(BuildContext context, PlaceSel p) {
   final tx = context.l10n;
   if (p.address == AddressCheck.ambiguous) return tx.addressAmbiguous;
   final number = p.number;
-  return number == null ? tx.addressNumberUnknown : tx.addressNumberUnconfirmed(number);
+  return number == null
+      ? tx.addressNumberUnknown
+      : tx.addressNumberUnconfirmed(number);
 }
 
 // Each line's operator colours (lines.json `color`, `text_color`) of the open city, as the web shows them. Empty
@@ -72,14 +92,19 @@ Future<void> loadLineColors(Api api) async {
     if (!identical(_colorsOf, api)) return; // another city opened meanwhile
     operatorColors.value = {
       for (final l in lines)
-        if (hexColor(l.color) case final bg?) l.id: LineColor(bg, hexColor(l.textColor) ?? Colors.white),
+        if (hexColor(l.color) case final bg?)
+          l.id: LineColor(bg, hexColor(l.textColor) ?? Colors.white),
     };
-  } catch (_) {/* badges stay neutral */}
+  } catch (_) {
+    /* badges stay neutral */
+  }
 }
 
 // "#1a56c4" → the colour; null for anything else.
 Color? hexColor(String s) {
-  final v = s.length == 7 && s.startsWith('#') ? int.tryParse(s.substring(1), radix: 16) : null;
+  final v = s.length == 7 && s.startsWith('#')
+      ? int.tryParse(s.substring(1), radix: 16)
+      : null;
   return v == null ? null : Color(0xFF000000 | v);
 }
 
@@ -96,7 +121,9 @@ LineColor badgeColor(BuildContext context, String line) {
 // other lines take their operator colour, neutral until the lines load.
 LineColor lineColor(AppStore store, String line) {
   final i = store.myLines.indexOf(line);
-  return i < 0 ? operatorColors.value[line] ?? _neutral : palette[i % palette.length];
+  return i < 0
+      ? operatorColors.value[line] ?? _neutral
+      : palette[i % palette.length];
 }
 
 // The shared line badge (docs/design-unify-2026-11.md in the web repo): min 44 × 30, radius 8, 14 / 800.
@@ -107,22 +134,32 @@ class LineBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
-        valueListenable: operatorColors,
-        builder: (context, _, _) {
-          final c = badgeColor(context, line);
-          return Container(
-            constraints: BoxConstraints(minWidth: big ? 50 : 44, minHeight: big ? 34 : 30),
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            decoration: BoxDecoration(color: c.bg, borderRadius: BorderRadius.circular(Ds.rSm)),
-            // Factors of 1: only as wide as its text, also where the width offered is larger (a ListTile's leading).
-            child: Center(
-              widthFactor: 1,
-              heightFactor: 1,
-              child: Text(line, textAlign: TextAlign.center, style: Ds.badge.copyWith(color: c.fg, fontSize: big ? 16 : 14)),
-            ),
-          );
-        },
+    valueListenable: operatorColors,
+    builder: (context, _, _) {
+      final c = badgeColor(context, line);
+      return Container(
+        constraints: BoxConstraints(
+          minWidth: big ? 50 : 44,
+          minHeight: big ? 34 : 30,
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(
+          color: c.bg,
+          borderRadius: BorderRadius.circular(Ds.rSm),
+        ),
+        // Factors of 1: only as wide as its text, also where the width offered is larger (a ListTile's leading).
+        child: Center(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: Text(
+            line,
+            textAlign: TextAlign.center,
+            style: Ds.badge.copyWith(color: c.fg, fontSize: big ? 16 : 14),
+          ),
+        ),
       );
+    },
+  );
 }
 
 // A number that changes in place (the minutes to the next bus): the old digits leave upward and the new ones
@@ -142,7 +179,13 @@ class Flip extends StatelessWidget {
         final entering = c.key == key;
         return FadeTransition(
           opacity: a,
-          child: SlideTransition(position: Tween(begin: Offset(0, entering ? .5 : -.5), end: Offset.zero).animate(a), child: c),
+          child: SlideTransition(
+            position: Tween(
+              begin: Offset(0, entering ? .5 : -.5),
+              end: Offset.zero,
+            ).animate(a),
+            child: c,
+          ),
         );
       },
       child: KeyedSubtree(key: key, child: child),
@@ -178,14 +221,26 @@ class BoardPlate extends StatelessWidget {
       excludeSemantics: true,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        decoration: BoxDecoration(color: t.plate, borderRadius: BorderRadius.circular(Ds.rXs), border: Border.all(color: t.plateEdge)),
+        decoration: BoxDecoration(
+          color: t.plate,
+          borderRadius: BorderRadius.circular(Ds.rXs),
+          border: Border.all(color: t.plateEdge),
+        ),
         child: Flip(
           value: text,
           child: prime
-              ? Text.rich(TextSpan(style: style, children: [
-                  TextSpan(text: text.substring(0, text.length - 1)),
-                  TextSpan(text: '′', style: TextStyle(fontSize: size * .7)),
-                ]))
+              ? Text.rich(
+                  TextSpan(
+                    style: style,
+                    children: [
+                      TextSpan(text: text.substring(0, text.length - 1)),
+                      TextSpan(
+                        text: '′',
+                        style: TextStyle(fontSize: size * .7),
+                      ),
+                    ],
+                  ),
+                )
               : Text(text, style: style),
         ),
       ),
@@ -197,15 +252,22 @@ class BoardPlate extends StatelessWidget {
 enum EtaTier {
   /// Fresh live vehicle GPS (`<= 90s`): amber digits on dark [BoardPlate].
   live,
+
   /// Projected, stale, offline, or uncertain range estimate: neutral outlined tabular chip.
   estimate,
+
   /// Timetable departure with no live vehicle fix: clock icon + `HH:MM`.
   scheduled,
 }
 
 /// Formats an arrival display string from an optional `[lowMin, highMin]` range.
 /// When [lowMin] and [highMin] are both set, renders `low–high′` (or `~low′` / `low′` when equal).
-String formatEtaText(String fallback, {EtaTier tier = EtaTier.live, int? lowMin, int? highMin}) {
+String formatEtaText(
+  String fallback, {
+  EtaTier tier = EtaTier.live,
+  int? lowMin,
+  int? highMin,
+}) {
   if (lowMin != null && highMin != null) {
     final lo = min(lowMin, highMin);
     final hi = max(lowMin, highMin);
@@ -221,7 +283,15 @@ String formatEtaText(String fallback, {EtaTier tier = EtaTier.live, int? lowMin,
 // - scheduled → clock icon + muted tabular `HH:MM`.
 // Row size 24, «τώρα» 17; [big] (a stop's first row) 28, «τώρα» 19.
 class EtaText extends StatelessWidget {
-  const EtaText(this.text, {super.key, this.live = false, this.tier, this.lowMin, this.highMin, this.big = false});
+  const EtaText(
+    this.text, {
+    super.key,
+    this.live = false,
+    this.tier,
+    this.lowMin,
+    this.highMin,
+    this.big = false,
+  });
   final String text;
   final bool live, big;
   final EtaTier? tier;
@@ -230,20 +300,29 @@ class EtaText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final effectiveTier = tier ?? (live ? EtaTier.live : EtaTier.estimate);
-    final shown = formatEtaText(text, tier: effectiveTier, lowMin: lowMin, highMin: highMin);
+    final shown = formatEtaText(
+      text,
+      tier: effectiveTier,
+      lowMin: lowMin,
+      highMin: highMin,
+    );
     final t = context.tones;
     final l = context.l10n;
-    if (effectiveTier == EtaTier.live) return BoardPlate(shown, size: big ? 28 : 24);
+    if (effectiveTier == EtaTier.live)
+      return BoardPlate(shown, size: big ? 28 : 24);
     final now = shown.endsWith(l.commonNow);
     final size = now ? (big ? 19.0 : 17.0) : (big ? 28.0 : 24.0);
     if (effectiveTier == EtaTier.scheduled) {
       return Semantics(
         label: l.etaScheduledSemantics(shown),
         excludeSemantics: true,
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.schedule, size: big ? 20 : 17, color: t.muted),
-          const SizedBox(width: 4),
-          Text(shown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.schedule, size: big ? 20 : 17, color: t.muted),
+            const SizedBox(width: 4),
+            Text(
+              shown,
               style: TextStyle(
                 fontSize: big ? 22 : 18,
                 height: 1.05,
@@ -251,8 +330,10 @@ class EtaText extends StatelessWidget {
                 letterSpacing: -0.3,
                 color: t.muted,
                 fontFeatures: Ds.tabular,
-              )),
-        ]),
+              ),
+            ),
+          ],
+        ),
       );
     }
     return Semantics(
@@ -265,15 +346,17 @@ class EtaText extends StatelessWidget {
           borderRadius: BorderRadius.circular(Ds.rXs),
           border: Border.all(color: t.outline),
         ),
-        child: Text(shown,
-            style: TextStyle(
-              fontSize: size,
-              height: 1.05,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.4,
-              color: t.muted,
-              fontFeatures: Ds.tabular,
-            )),
+        child: Text(
+          shown,
+          style: TextStyle(
+            fontSize: size,
+            height: 1.05,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.4,
+            color: t.muted,
+            fontFeatures: Ds.tabular,
+          ),
+        ),
       ),
     );
   }
@@ -284,7 +367,15 @@ class EtaText extends StatelessWidget {
 // - estimate → neutral outlined tabular chip (with optional low–high′ range);
 // - scheduled → clock icon + muted tabular `HH:MM`.
 class EtaChip extends StatelessWidget {
-  const EtaChip(this.text, {super.key, this.live = false, this.tier, this.lowMin, this.highMin, this.style});
+  const EtaChip(
+    this.text, {
+    super.key,
+    this.live = false,
+    this.tier,
+    this.lowMin,
+    this.highMin,
+    this.style,
+  });
   final String text;
   final bool live;
   final EtaTier? tier;
@@ -294,26 +385,37 @@ class EtaChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final effectiveTier = tier ?? (live ? EtaTier.live : EtaTier.estimate);
-    final shown = formatEtaText(text, tier: effectiveTier, lowMin: lowMin, highMin: highMin);
+    final shown = formatEtaText(
+      text,
+      tier: effectiveTier,
+      lowMin: lowMin,
+      highMin: highMin,
+    );
     final t = context.tones;
     final l = context.l10n;
     if (effectiveTier == EtaTier.scheduled) {
       return Semantics(
         label: l.etaScheduledSemantics(shown),
         excludeSemantics: true,
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.schedule, size: 14, color: style?.color ?? t.muted),
-          const SizedBox(width: 3),
-          Text(shown,
-              style: style ??
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.schedule, size: 14, color: style?.color ?? t.muted),
+            const SizedBox(width: 3),
+            Text(
+              shown,
+              style:
+                  style ??
                   TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
                     height: 1,
                     fontFeatures: Ds.tabular,
                     color: t.muted,
-                  )),
-        ]),
+                  ),
+            ),
+          ],
+        ),
       );
     }
     // Not live (estimate / range): neutral outlined tabular chip; motion is for live times only.
@@ -332,15 +434,18 @@ class EtaChip extends StatelessWidget {
           child: Center(
             widthFactor: 1,
             heightFactor: 1,
-            child: Text(shown,
-                style: style ??
-                    TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                      height: 1,
-                      fontFeatures: Ds.tabular,
-                      color: t.muted,
-                    )),
+            child: Text(
+              shown,
+              style:
+                  style ??
+                  TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    height: 1,
+                    fontFeatures: Ds.tabular,
+                    color: t.muted,
+                  ),
+            ),
           ),
         ),
       );
@@ -351,9 +456,29 @@ class EtaChip extends StatelessWidget {
       child: Container(
         constraints: const BoxConstraints(minHeight: 24),
         padding: const EdgeInsets.symmetric(horizontal: 9),
-        decoration: BoxDecoration(color: t.plate, borderRadius: BorderRadius.circular(Ds.rPill), border: Border.all(color: t.plateEdge)),
+        decoration: BoxDecoration(
+          color: t.plate,
+          borderRadius: BorderRadius.circular(Ds.rPill),
+          border: Border.all(color: t.plateEdge),
+        ),
         // heightFactor 1: 24 tall (more only for large text), never the full height of the row around it
-        child: Center(widthFactor: 1, heightFactor: 1, child: Flip(value: shown, child: Text(shown, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, height: 1, fontFeatures: Ds.tabular, color: t.amber)))),
+        child: Center(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: Flip(
+            value: shown,
+            child: Text(
+              shown,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+                height: 1,
+                fontFeatures: Ds.tabular,
+                color: t.amber,
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -361,17 +486,23 @@ class EtaChip extends StatelessWidget {
 
 // "23:08:14": the Athens clock at Unix time s, to the second.
 String clockAt(int s) {
-  final w = athensWall(DateTime.fromMillisecondsSinceEpoch(s * 1000, isUtc: true));
+  final w = athensWall(
+    DateTime.fromMillisecondsSinceEpoch(s * 1000, isUtc: true),
+  );
   String two(int n) => n.toString().padLeft(2, '0');
   return '${two(w.hour)}:${two(w.minute)}:${two(w.second)}';
 }
 
 // "14:32" the Athens clock of Unix time [s]; "3/12 14:32" when its Athens day is not [nowS]'s.
 String dataClock(int s, int nowS) {
-  final w = athensWall(DateTime.fromMillisecondsSinceEpoch(s * 1000, isUtc: true));
+  final w = athensWall(
+    DateTime.fromMillisecondsSinceEpoch(s * 1000, isUtc: true),
+  );
   String two(int n) => n.toString().padLeft(2, '0');
   final hm = '${two(w.hour)}:${two(w.minute)}';
-  final sameDay = athensDay(DateTime.fromMillisecondsSinceEpoch(s * 1000, isUtc: true)) == athensDay(DateTime.fromMillisecondsSinceEpoch(nowS * 1000, isUtc: true));
+  final sameDay =
+      athensDay(DateTime.fromMillisecondsSinceEpoch(s * 1000, isUtc: true)) ==
+      athensDay(DateTime.fromMillisecondsSinceEpoch(nowS * 1000, isUtc: true));
   return sameDay ? hm : '${w.day}/${w.month} $hm';
 }
 
@@ -379,14 +510,25 @@ String dataClock(int s, int nowS) {
 /// «δεδομένα χθες 22:10» from the day before; with no data at all, «Χωρίς δίκτυο · ενημέρωση μόλις επανέλθει».
 String netBarText(AppLocalizations l, int? dataAt, int nowS) {
   if (dataAt == null) return l.netDown;
-  final w = athensWall(DateTime.fromMillisecondsSinceEpoch(dataAt * 1000, isUtc: true));
-  final hm = '${w.hour.toString().padLeft(2, '0')}:${w.minute.toString().padLeft(2, '0')}';
-  final n = athensWall(DateTime.fromMillisecondsSinceEpoch(nowS * 1000, isUtc: true));
-  final dayGap = DateTime.utc(n.year, n.month, n.day).difference(DateTime.utc(w.year, w.month, w.day)).inDays;
+  final w = athensWall(
+    DateTime.fromMillisecondsSinceEpoch(dataAt * 1000, isUtc: true),
+  );
+  final hm =
+      '${w.hour.toString().padLeft(2, '0')}:${w.minute.toString().padLeft(2, '0')}';
+  final n = athensWall(
+    DateTime.fromMillisecondsSinceEpoch(nowS * 1000, isUtc: true),
+  );
+  final dayGap = DateTime.utc(
+    n.year,
+    n.month,
+    n.day,
+  ).difference(DateTime.utc(w.year, w.month, w.day)).inDays;
   if (dayGap == 1) return l.netDownData(l.netYesterday(hm));
   if (dayGap > 1) return l.netDownData(dataClock(dataAt, nowS));
   final age = nowS - dataAt;
-  return age < 120 ? l.netDownData(hm) : '${l.netDownData(hm)} · ${l.netDownAgo(ago(age))}';
+  return age < 120
+      ? l.netDownData(hm)
+      : '${l.netDownData(hm)} · ${l.netDownAgo(ago(age))}';
 }
 
 // "8″" under a minute, "4′" after.
@@ -399,8 +541,8 @@ String mins(int s) => l10n.countdown(s);
 String delayWords(int delayS) => delayS >= lateDelayThresholdS
     ? l10n.widgetsLate((delayS / 60).round())
     : delayS <= earlyDelayThresholdS
-        ? l10n.widgetsEarly((-delayS / 60).round())
-        : l10n.commonOnTime;
+    ? l10n.widgetsEarly((-delayS / 60).round())
+    : l10n.commonOnTime;
 
 // "αργεί 2′", "νωρίτερα 2′", "στην ώρα του", or null when unmatched.
 (String, Color)? delayNote(BuildContext c, int? delayS) {
@@ -413,7 +555,17 @@ String delayWords(int delayS) => delayS >= lateDelayThresholdS
 
 // One line at a stop: badge, headsign, note, the next arrival big and the one after.
 class ArrivalRow extends StatelessWidget {
-  const ArrivalRow({super.key, required this.first, this.then = const [], this.estimate = false, this.timetable = false, this.trailing, this.onTap, this.big = false, this.minutesOnly = false});
+  const ArrivalRow({
+    super.key,
+    required this.first,
+    this.then = const [],
+    this.estimate = false,
+    this.timetable = false,
+    this.trailing,
+    this.onTap,
+    this.big = false,
+    this.minutesOnly = false,
+  });
 
   final Arrival first;
   final List<Arrival> then;
@@ -434,8 +586,8 @@ class ArrivalRow extends StatelessWidget {
     final tier = timetable
         ? EtaTier.scheduled
         : estimate
-            ? EtaTier.estimate
-            : EtaTier.live;
+        ? EtaTier.estimate
+        : EtaTier.live;
     final atStop = live && first.atStop;
     final late = live && (first.delayS ?? 0) >= lateDelayThresholdS;
     final far = live && !atStop && !late && left != null;
@@ -445,46 +597,90 @@ class ArrivalRow extends StatelessWidget {
         : estimate
         ? l.widgetsEstimate
         : late
-            ? note!.$1
-            : far
-                ? l.widgetsStopsAway(left)
-                : note?.$1 ?? '';
+        ? note!.$1
+        : far
+        ? l.widgetsStopsAway(left)
+        : note?.$1 ?? '';
     final tilde = estimate ? '~' : '';
     return InkWell(
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 7),
-        child: Row(children: [
-          LineBadge(first.line, big: big),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('→ ${towards(first)}', style: Ds.bodyStrong, maxLines: 2, overflow: TextOverflow.ellipsis),
-              if (!minutesOnly || estimate) ...[
-                const SizedBox(height: 3),
-                Row(children: [
-                  if (far) ...[StopsDots(left, color: lineColor(Deps.of(context).store, first.line).bg), const SizedBox(width: 6)],
-                  Flexible(
-                    child: Text(fact,
-                        overflow: TextOverflow.ellipsis,
-                        style: Ds.note.copyWith(color: late ? t.late : live && !far && note != null ? t.onTime : t.muted)),
+        child: Row(
+          children: [
+            LineBadge(first.line, big: big),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '→ ${towards(first)}',
+                    style: Ds.bodyStrong,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                ]),
-              ],
-            ]),
-          ),
-          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            EtaText(atStop ? l.commonAtStop : '$tilde${mins(first.etaS)}', tier: tier, big: big),
-            // The next buses of the same line and way, muted under the first: also on the stop card, so a busy
-            // stop shows them on this one row.
-            if (then.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: Text(l.widgetsThen(then.take(2).map((a) => '$tilde${mins(a.etaS)}').join(', ')), style: TextStyle(fontSize: 12, color: t.muted)),
+                  if (!minutesOnly || estimate) ...[
+                    const SizedBox(height: 3),
+                    Row(
+                      children: [
+                        if (far) ...[
+                          StopsDots(
+                            left,
+                            color: lineColor(
+                              Deps.of(context).store,
+                              first.line,
+                            ).bg,
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                        Flexible(
+                          child: Text(
+                            fact,
+                            overflow: TextOverflow.ellipsis,
+                            style: Ds.note.copyWith(
+                              color: late
+                                  ? t.late
+                                  : live && !far && note != null
+                                  ? t.onTime
+                                  : t.muted,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
               ),
-          ]),
-          if (trailing != null) ...[const SizedBox(width: 10), trailing!],
-        ]),
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                EtaText(
+                  atStop ? l.commonAtStop : '$tilde${mins(first.etaS)}',
+                  tier: tier,
+                  big: big,
+                ),
+                // The next buses of the same line and way, muted under the first: also on the stop card, so a busy
+                // stop shows them on this one row.
+                if (then.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      l.widgetsThen(
+                        then
+                            .take(2)
+                            .map((a) => '$tilde${mins(a.etaS)}')
+                            .join(', '),
+                      ),
+                      style: TextStyle(fontSize: 12, color: t.muted),
+                    ),
+                  ),
+              ],
+            ),
+            if (trailing != null) ...[const SizedBox(width: 10), trailing!],
+          ],
+        ),
       ),
     );
   }
@@ -492,13 +688,25 @@ class ArrivalRow extends StatelessWidget {
 
 /// The rows of a stop card: the starred lines on top (all of them), then the others by arrival, up to
 /// [cap] rows in all unless [all]; [hidden] is how many «Όλες οι γραμμές» would add.
-({List<(Arrival, List<Arrival>)> mine, List<(Arrival, List<Arrival>)> others, int hidden}) stopRows(
-    List<(Arrival, List<Arrival>)> groups, Set<String> starred,
-    {bool all = false, int cap = 6}) {
+({
+  List<(Arrival, List<Arrival>)> mine,
+  List<(Arrival, List<Arrival>)> others,
+  int hidden,
+})
+stopRows(
+  List<(Arrival, List<Arrival>)> groups,
+  Set<String> starred, {
+  bool all = false,
+  int cap = 6,
+}) {
   final mine = groups.where((x) => starred.contains(x.$1.line)).toList();
   final rest = groups.where((x) => !starred.contains(x.$1.line)).toList();
   final room = all ? rest.length : (cap - mine.length).clamp(0, rest.length);
-  return (mine: mine, others: rest.take(room).toList(), hidden: rest.length - room);
+  return (
+    mine: mine,
+    others: rest.take(room).toList(),
+    hidden: rest.length - room,
+  );
 }
 
 // Groups arrivals by line and where they go (the headsign's end, case, accents and punctuation aside): first,
@@ -507,7 +715,9 @@ class ArrivalRow extends StatelessWidget {
 List<(Arrival, List<Arrival>)> groupArrivals(List<Arrival> all) {
   final by = <String, List<Arrival>>{};
   for (final a in all) {
-    (by['${a.line}|${_wayKey(headsignTo(a.headsign).to)}|${a.back == null ? '' : _wayKey(a.back!)}'] ??= []).add(a);
+    (by['${a.line}|${_wayKey(headsignTo(a.headsign).to)}|${a.back == null ? '' : _wayKey(a.back!)}'] ??=
+            [])
+        .add(a);
   }
   final out = [for (final g in by.values) (g.first, g.sublist(1))];
   out.sort((a, b) => a.$1.etaS.compareTo(b.$1.etaS));
@@ -518,7 +728,9 @@ final _notLetterRe = RegExp(r'[^\p{L}\p{N}]+', unicode: true);
 String _wayKey(String s) => fold(s).replaceAll(_notLetterRe, ' ').trim();
 
 // Where the bus goes: the headsign's last place (no brackets), or on a loop after the turn, the way back.
-String towards(Arrival a) => a.back == null ? titleCase(headsignTo(a.headsign).to) : l10n.widgetsReturn(titleCase(a.back!));
+String towards(Arrival a) => a.back == null
+    ? titleCase(headsignTo(a.headsign).to)
+    : l10n.widgetsReturn(titleCase(a.back!));
 
 // The bus (a dot in its line's colour), the stops in between, and your stop as a ring: "●··◯".
 class StopsDots extends StatelessWidget {
@@ -530,16 +742,26 @@ class StopsDots extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tones;
     final between = (left - 1).clamp(0, 3);
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      Dot(color, size: 8),
-      for (var i = 0; i < between; i++) Padding(padding: const EdgeInsets.only(left: 3), child: Dot(t.muted.withValues(alpha: .5), size: 5)),
-      Container(
-        width: 9,
-        height: 9,
-        margin: const EdgeInsets.only(left: 3),
-        decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: t.ink, width: 2)),
-      ),
-    ]);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Dot(color, size: 8),
+        for (var i = 0; i < between; i++)
+          Padding(
+            padding: const EdgeInsets.only(left: 3),
+            child: Dot(t.muted.withValues(alpha: .5), size: 5),
+          ),
+        Container(
+          width: 9,
+          height: 9,
+          margin: const EdgeInsets.only(left: 3),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: t.ink, width: 2),
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -548,15 +770,19 @@ class Dot extends StatelessWidget {
   final Color color;
   final double size;
   @override
-  Widget build(BuildContext context) =>
-      Container(width: size, height: size, decoration: BoxDecoration(color: color, shape: BoxShape.circle));
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+  );
 }
 
 // «τελ. ενημέρωση: 23:08:14» (the last fetch that worked; it changes with each automatic refresh; nothing
 // before the first one) or the offline note.
 class LiveNote extends StatelessWidget {
   const LiveNote({super.key, this.dataAt});
-  final int? dataAt; // optional override (e.g. a stop board's own cached timestamp)
+  final int?
+  dataAt; // optional override (e.g. a stop board's own cached timestamp)
   @override
   Widget build(BuildContext context) {
     final d = Deps.of(context);
@@ -568,13 +794,29 @@ class LiveNote extends StatelessWidget {
         final at = live.lastOkAt;
         final l = context.l10n;
         if (live.isOffline || !d.api.net.value) {
-          final ts = dataAt ?? live.dataAt; // the data's own time, not the fetch's
-          final when = ts == null ? '' : ' · ${l.widgetsLastData(dataClock(ts, live.nowS))}';
+          final ts =
+              dataAt ?? live.dataAt; // the data's own time, not the fetch's
+          final when = ts == null
+              ? ''
+              : ' · ${l.widgetsLastData(dataClock(ts, live.nowS))}';
           // No Flexible: the note often sits in a Row beside an Expanded, where its width is unbounded.
-          return Row(mainAxisSize: MainAxisSize.min, children: [Dot(t.late), const SizedBox(width: 6), Text('${l.widgetsOffline}$when', style: TextStyle(fontSize: 12, color: t.muted))]);
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Dot(t.late),
+              const SizedBox(width: 6),
+              Text(
+                '${l.widgetsOffline}$when',
+                style: TextStyle(fontSize: 12, color: t.muted),
+              ),
+            ],
+          );
         }
         if (at == null) return const SizedBox.shrink();
-        return Text(l.widgetsLastUpdate(clockAt(at)), style: TextStyle(fontSize: 12, color: t.muted));
+        return Text(
+          l.widgetsLastUpdate(clockAt(at)),
+          style: TextStyle(fontSize: 12, color: t.muted),
+        );
       },
     );
   }
@@ -585,13 +827,16 @@ class SheetHandle extends StatelessWidget {
   const SheetHandle({super.key});
   @override
   Widget build(BuildContext context) => Center(
-        child: Container(
-          width: 32,
-          height: 4,
-          margin: const EdgeInsets.only(top: 6, bottom: 6),
-          decoration: BoxDecoration(color: context.tones.muted.withValues(alpha: .4), borderRadius: BorderRadius.circular(2)),
-        ),
-      );
+    child: Container(
+      width: 32,
+      height: 4,
+      margin: const EdgeInsets.only(top: 6, bottom: 6),
+      decoration: BoxDecoration(
+        color: context.tones.muted.withValues(alpha: .4),
+        borderRadius: BorderRadius.circular(2),
+      ),
+    ),
+  );
 }
 
 // Closes what the map's sheet shows; the sheet goes back to the nearest stop.
@@ -599,13 +844,13 @@ class CloseSel extends StatelessWidget {
   const CloseSel({super.key});
   @override
   Widget build(BuildContext context) => IconButton(
-        tooltip: context.l10n.commonClose,
-        constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-        visualDensity: VisualDensity.compact,
-        padding: EdgeInsets.zero,
-        icon: const Icon(Icons.close),
-        onPressed: () => mapSel.value = null,
-      );
+    tooltip: context.l10n.commonClose,
+    constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+    visualDensity: VisualDensity.compact,
+    padding: EdgeInsets.zero,
+    icon: const Icon(Icons.close),
+    onPressed: () => mapSel.value = null,
+  );
 }
 
 // The sheet's compact back icon button, top left; the previous level's name is kept in its tooltip/semantics.
@@ -613,19 +858,19 @@ class BackSel extends StatelessWidget {
   const BackSel({super.key});
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
-        valueListenable: mapSel,
-        builder: (context, sel, _) => sel == null
-            ? const SizedBox.shrink()
-            : IconButton(
-                tooltip: backLabel(),
-                constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-                visualDensity: VisualDensity.compact,
-                padding: EdgeInsets.zero,
-                color: context.tones.ink,
-                onPressed: mapBack,
-                icon: const Icon(Icons.chevron_left, size: 26),
-              ),
-      );
+    valueListenable: mapSel,
+    builder: (context, sel, _) => sel == null
+        ? const SizedBox.shrink()
+        : IconButton(
+            tooltip: backLabel(),
+            constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            color: context.tones.ink,
+            onPressed: mapBack,
+            icon: const Icon(Icons.chevron_left, size: 26),
+          ),
+  );
 }
 
 // «Όλη η γραμμή» as a toggle: when on, opening a card frames the whole line on the map; stored in the store.
@@ -642,7 +887,9 @@ class AutoFrameButton extends StatelessWidget {
           key: const ValueKey('lineFitRoute'),
           tooltip: context.l10n.lineFitRoute,
           isSelected: on,
-          style: IconButton.styleFrom(foregroundColor: on ? Theme.of(context).colorScheme.primary : null),
+          style: IconButton.styleFrom(
+            foregroundColor: on ? Theme.of(context).colorScheme.primary : null,
+          ),
           constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
           visualDensity: VisualDensity.compact,
           padding: EdgeInsets.zero,
@@ -663,7 +910,8 @@ class LineButton extends StatelessWidget {
   const LineButton(this.line, {super.key, this.variants, this.stop});
   final String line;
   final Set<String>? variants;
-  final StopRef? stop; // the stop the bus was opened from: the line card's own stop
+  final StopRef?
+  stop; // the stop the bus was opened from: the line card's own stop
 
   @override
   Widget build(BuildContext context) {
@@ -675,13 +923,24 @@ class LineButton extends StatelessWidget {
         borderRadius: BorderRadius.circular(8),
         child: InkWell(
           borderRadius: BorderRadius.circular(8),
-          onTap: () => mapSel.value = LineSel(line, variants: variants, stop: stop),
+          onTap: () =>
+              mapSel.value = LineSel(line, variants: variants, stop: stop),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(8, 6, 2, 6),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Text(line, style: TextStyle(color: c.fg, fontSize: 17, fontWeight: FontWeight.w700)),
-              Icon(Icons.chevron_right, size: 18, color: c.fg),
-            ]),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  line,
+                  style: TextStyle(
+                    color: c.fg,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Icon(Icons.chevron_right, size: 18, color: c.fg),
+              ],
+            ),
           ),
         ),
       ),
@@ -718,10 +977,16 @@ class _SharedCompass {
   static void attach() {
     _refs++;
     if (_refs > 1) return;
-    _sub = phoneHeading().listen((h) {
-      final old = heading.value;
-      if (old == null || ((h - old + 540) % 360 - 180).abs() >= 3) heading.value = h;
-    }, onError: (_) {/* no compass: north up */});
+    _sub = phoneHeading().listen(
+      (h) {
+        final old = heading.value;
+        if (old == null || ((h - old + 540) % 360 - 180).abs() >= 3)
+          heading.value = h;
+      },
+      onError: (_) {
+        /* no compass: north up */
+      },
+    );
   }
 
   static void detach() {
@@ -747,7 +1012,8 @@ class _TowardRowState extends State<TowardRow> {
   @override
   void didUpdateWidget(TowardRow old) {
     super.didUpdateWidget(old);
-    if ((old.toward.bearing == null) != (widget.toward.bearing == null)) _sync();
+    if ((old.toward.bearing == null) != (widget.toward.bearing == null))
+      _sync();
   }
 
   void _sync() {
@@ -774,21 +1040,35 @@ class _TowardRowState extends State<TowardRow> {
   Widget build(BuildContext context) {
     final size = widget.size, t = context.tones;
     final style = TextStyle(fontSize: size, color: t.muted);
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      if (widget.toward.bearing case final b?) ...[
-        RepaintBoundary(
-          child: ValueListenableBuilder<double?>(
-            valueListenable: _SharedCompass.heading,
-            builder: (_, h, _) => Transform.rotate(
-              angle: (b - (h ?? 0)) * pi / 180,
-              child: Icon(Icons.north, size: size + 1, color: h == null ? t.muted : t.accent),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (widget.toward.bearing case final b?) ...[
+          RepaintBoundary(
+            child: ValueListenableBuilder<double?>(
+              valueListenable: _SharedCompass.heading,
+              builder: (_, h, _) => Transform.rotate(
+                angle: (b - (h ?? 0)) * pi / 180,
+                child: Icon(
+                  Icons.north,
+                  size: size + 1,
+                  color: h == null ? t.muted : t.accent,
+                ),
+              ),
             ),
           ),
+          const SizedBox(width: 3),
+        ],
+        Flexible(
+          child: Text(
+            towardText(widget.toward),
+            style: style,
+            maxLines: widget.maxLines,
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
-        const SizedBox(width: 3),
       ],
-      Flexible(child: Text(towardText(widget.toward), style: style, maxLines: widget.maxLines, overflow: TextOverflow.ellipsis)),
-    ]);
+    );
   }
 }
 
@@ -803,15 +1083,31 @@ class EstimateChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tones;
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      Icon(Icons.schedule, size: size - 1, color: t.muted),
-      const SizedBox(width: 4),
-      Flexible(child: Text(text, style: TextStyle(fontSize: size, fontWeight: FontWeight.w700, color: t.muted, fontFeatures: Ds.tabular))),
-      if (suffix case final s?) ...[
-        const SizedBox(width: 3),
-        Text(s, style: TextStyle(fontSize: size - 2.5, color: t.muted)),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.schedule, size: size - 1, color: t.muted),
+        const SizedBox(width: 4),
+        Flexible(
+          child: Text(
+            text,
+            style: TextStyle(
+              fontSize: size,
+              fontWeight: FontWeight.w700,
+              color: t.muted,
+              fontFeatures: Ds.tabular,
+            ),
+          ),
+        ),
+        if (suffix case final s?) ...[
+          const SizedBox(width: 3),
+          Text(
+            s,
+            style: TextStyle(fontSize: size - 2.5, color: t.muted),
+          ),
+        ],
       ],
-    ]);
+    );
   }
 }
 
@@ -825,26 +1121,47 @@ class CancelledChip extends StatelessWidget {
     final t = context.tones;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(color: t.problemBg, borderRadius: BorderRadius.circular(Ds.rPill)),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(Icons.cancel_outlined, size: 14, color: t.problemFg),
-        const SizedBox(width: 4),
-        Flexible(child: Text(text ?? context.l10n.mapCancelled, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: t.problemFg))),
-      ]),
+      decoration: BoxDecoration(
+        color: t.problemBg,
+        borderRadius: BorderRadius.circular(Ds.rPill),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.cancel_outlined, size: 14, color: t.problemFg),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              text ?? context.l10n.mapCancelled,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: t.problemFg,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
 
 /// Reusable skeleton bar with a subtle pulse animation that respects [motionOff].
 class SkeletonLine extends StatefulWidget {
-  const SkeletonLine({super.key, this.width = double.infinity, this.height = 14, this.radius = Ds.rXs});
+  const SkeletonLine({
+    super.key,
+    this.width = double.infinity,
+    this.height = 14,
+    this.radius = Ds.rXs,
+  });
   final double width, height, radius;
 
   @override
   State<SkeletonLine> createState() => _SkeletonLineState();
 }
 
-class _SkeletonLineState extends State<SkeletonLine> with SingleTickerProviderStateMixin {
+class _SkeletonLineState extends State<SkeletonLine>
+    with SingleTickerProviderStateMixin {
   AnimationController? _ctrl;
 
   @override
@@ -882,7 +1199,10 @@ class _SkeletonLineState extends State<SkeletonLine> with SingleTickerProviderSt
     if (ctrl == null) return box;
     return AnimatedBuilder(
       animation: ctrl,
-      builder: (_, child) => Opacity(opacity: 0.45 + 0.45 * Curves.easeInOut.transform(ctrl.value), child: child),
+      builder: (_, child) => Opacity(
+        opacity: 0.45 + 0.45 * Curves.easeInOut.transform(ctrl.value),
+        child: child,
+      ),
       child: box,
     );
   }
@@ -907,20 +1227,29 @@ class SkeletonBoard extends StatelessWidget {
           for (var i = 0; i < rows; i++)
             Container(
               padding: const EdgeInsets.symmetric(vertical: 10),
-              decoration: i < rows - 1 ? BoxDecoration(border: Border(bottom: BorderSide(color: t.rule))) : null,
-              child: Row(children: [
-                const SkeletonLine(width: 44, height: 30, radius: Ds.rSm),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    SkeletonLine(width: i.isEven ? 168 : 132, height: 14),
-                    const SizedBox(height: 6),
-                    SkeletonLine(width: i.isEven ? 96 : 112, height: 11),
-                  ]),
-                ),
-                const SizedBox(width: 12),
-                const SkeletonLine(width: 52, height: 28, radius: Ds.rXs),
-              ]),
+              decoration: i < rows - 1
+                  ? BoxDecoration(
+                      border: Border(bottom: BorderSide(color: t.rule)),
+                    )
+                  : null,
+              child: Row(
+                children: [
+                  const SkeletonLine(width: 44, height: 30, radius: Ds.rSm),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SkeletonLine(width: i.isEven ? 168 : 132, height: 14),
+                        const SizedBox(height: 6),
+                        SkeletonLine(width: i.isEven ? 96 : 112, height: 11),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  const SkeletonLine(width: 52, height: 28, radius: Ds.rXs),
+                ],
+              ),
             ),
         ],
       ),
