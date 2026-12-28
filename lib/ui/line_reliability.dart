@@ -22,7 +22,10 @@ class _LineReliabilityState extends State<LineReliability> {
     super.didChangeDependencies();
     final api = Deps.of(context).api;
     if (!api.city.stats) return;
-    _future ??= api.storedDays().then((days) => lineReliability(days, widget.line, citybus: api.city.code != null));
+    _future ??= api.storedDays().then(
+      (days) =>
+          lineReliability(days, widget.line, citybus: api.city.code != null),
+    );
   }
 
   @override
@@ -39,10 +42,12 @@ class _LineReliabilityState extends State<LineReliability> {
       future: _future,
       builder: (context, snap) {
         final data = snap.data;
-        if (data == null || (data.weekday == null && data.weekend == null)) return const SizedBox.shrink();
+        if (data == null || (data.weekday == null && data.weekend == null))
+          return const SizedBox.shrink();
         final t = context.tones;
         final l = context.l10n;
-        String pct(ReliabilityPart p) => '${(100 * p.missed / p.measured).round()}%';
+        String pct(ReliabilityPart p) =>
+            '${(100 * p.missed / p.measured).round()}%';
         String count(ReliabilityPart p) => '${p.missed}/${p.measured}';
         return Padding(
           padding: const EdgeInsets.only(top: 2, bottom: 4),
@@ -51,12 +56,30 @@ class _LineReliabilityState extends State<LineReliability> {
             runSpacing: 2,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text(l.lineReliabilityLabel, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: t.ink)),
-              if (data.weekday case final p?) Text('${l.lineReliabilityWeekdays} ${pct(p)} (${count(p)})', style: TextStyle(fontSize: 12, color: t.muted)),
-              if (data.weekend case final p?) Text('${l.lineReliabilityWeekend} ${pct(p)} (${count(p)})', style: TextStyle(fontSize: 12, color: t.muted)),
+              Text(
+                l.lineReliabilityLabel,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: t.ink,
+                ),
+              ),
+              if (data.weekday case final p?)
+                Text(
+                  '${l.lineReliabilityWeekdays} ${pct(p)} (${count(p)})',
+                  style: TextStyle(fontSize: 12, color: t.muted),
+                ),
+              if (data.weekend case final p?)
+                Text(
+                  '${l.lineReliabilityWeekend} ${pct(p)} (${count(p)})',
+                  style: TextStyle(fontSize: 12, color: t.muted),
+                ),
               SizedBox(
                 width: double.infinity,
-                child: Text(l.lineReliabilityNote, style: TextStyle(fontSize: 11, color: t.muted)),
+                child: Text(
+                  l.lineReliabilityNote,
+                  style: TextStyle(fontSize: 11, color: t.muted),
+                ),
               ),
             ],
           ),
