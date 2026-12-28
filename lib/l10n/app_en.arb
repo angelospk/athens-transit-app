@@ -1303,5 +1303,6 @@
   "lineReliabilityLabel": "Didn’t run",
   "lineReliabilityWeekdays": "weekdays",
   "lineReliabilityWeekend": "weekends",
-  "lineReliabilityNote": "Full days with the OASA daily timetable. It may only have been missing GPS."
+  "lineReliabilityNote": "Last 28 complete days with the OASA daily timetable. It may only have been missing GPS.",
+  "lineReliabilityUnavailable": "Reliability is unavailable right now."
 }

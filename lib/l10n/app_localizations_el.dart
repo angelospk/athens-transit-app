@@ -4247,5 +4247,9 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get lineReliabilityNote =>
-      'Πλήρεις μέρες με το ημερήσιο πρόγραμμα ΟΑΣΑ. Μπορεί να έλειπε μόνο το GPS.';
+      'Οι 28 τελευταίες πλήρεις μέρες με το ημερήσιο πρόγραμμα ΟΑΣΑ. Μπορεί να έλειπε μόνο το GPS.';
+
+  @override
+  String get lineReliabilityUnavailable =>
+      'Η αξιοπιστία δεν είναι διαθέσιμη τώρα.';
 }

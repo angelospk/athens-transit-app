@@ -6706,8 +6706,14 @@ abstract class AppLocalizations {
   /// No description provided for @lineReliabilityNote.
   ///
   /// In el, this message translates to:
-  /// **'Πλήρεις μέρες με το ημερήσιο πρόγραμμα ΟΑΣΑ. Μπορεί να έλειπε μόνο το GPS.'**
+  /// **'Οι 28 τελευταίες πλήρεις μέρες με το ημερήσιο πρόγραμμα ΟΑΣΑ. Μπορεί να έλειπε μόνο το GPS.'**
   String get lineReliabilityNote;
+
+  /// No description provided for @lineReliabilityUnavailable.
+  ///
+  /// In el, this message translates to:
+  /// **'Η αξιοπιστία δεν είναι διαθέσιμη τώρα.'**
+  String get lineReliabilityUnavailable;
 }
 
 class _AppLocalizationsDelegate

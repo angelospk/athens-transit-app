@@ -41,6 +41,12 @@ class _LineReliabilityState extends State<LineReliability> {
     return FutureBuilder<LineReliabilityData>(
       future: _future,
       builder: (context, snap) {
+        if (snap.hasError) {
+          return Text(
+            l.lineReliabilityUnavailable,
+            style: TextStyle(fontSize: 11, color: context.tones.muted),
+          );
+        }
         final data = snap.data;
         if (data == null || (data.weekday == null && data.weekend == null))
           return const SizedBox.shrink();

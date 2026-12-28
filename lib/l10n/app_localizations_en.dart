@@ -4242,5 +4242,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lineReliabilityNote =>
-      'Full days with the OASA daily timetable. It may only have been missing GPS.';
+      'Last 28 complete days with the OASA daily timetable. It may only have been missing GPS.';
+
+  @override
+  String get lineReliabilityUnavailable =>
+      'Reliability is unavailable right now.';
 }

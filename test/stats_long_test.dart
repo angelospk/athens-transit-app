@@ -372,14 +372,16 @@ void main() {
       bool expired = false,
       int totalMissed = 5,
       String source = 'oasa_daily',
+      int unmeasured = 0,
+      int run = 18,
     }) {
       final row = {
         'line': 'A',
         'planned': 20,
-        'run': 18,
+        'run': run,
         'partial': 0,
         'missed': missed,
-        'unmeasured': 0,
+        'unmeasured': unmeasured,
         'schedule_source': source,
       };
       return DayStats.fromJson({
@@ -420,6 +422,60 @@ void main() {
         [reliabilityDay('2026-10-08', missed: 1)],
         'A',
         minMeasured: 21,
+      );
+      expect(r.weekday, isNull);
+      expect(r.weekend, isNull);
+    });
+
+    test('ignores incomplete, non-daily, unmeasured and unseen line rows', () {
+      final incomplete = reliabilityDay('2026-10-08', missed: 1);
+      final incompleteJson =
+          _file(date: '2026-10-08', fixes: 1, first: t0, last: t24)
+            ..['hours'] = [
+              for (final h in incomplete.hours)
+                if (h.h != 10)
+                  {
+                    'h': h.h,
+                    'fixes': h.fixes,
+                    'vehicles': h.vehicles,
+                    'lines': h.lines,
+                    'dist_m': h.distM,
+                    'time_s': h.timeS,
+                  },
+            ];
+      final incompleteDay = DayStats.fromJson(incompleteJson);
+      final noSource = reliabilityDay('2026-10-09', missed: 1, source: 'gtfs');
+      final unmeasured = reliabilityDay('2026-10-10', missed: 1, unmeasured: 1);
+      final unseenJson = _file(
+        date: '2026-10-12',
+        fixes: 1,
+        first: t0,
+        last: t24,
+      );
+      unseenJson['trips'] = {
+        'gtfs': 'g',
+        'gtfs_expired': false,
+        'planned': 100,
+        'run': 95,
+        'partial': 0,
+        'missed': 5,
+        'unmeasured': 0,
+        'by_line': [
+          {
+            'line': 'A',
+            'planned': 20,
+            'run': 0,
+            'partial': 0,
+            'missed': 0,
+            'unmeasured': 0,
+            'schedule_source': 'oasa_daily',
+          },
+        ],
+      };
+      final r = lineReliability(
+        [incompleteDay, noSource, unmeasured, DayStats.fromJson(unseenJson)],
+        'A',
+        minMeasured: 1,
       );
       expect(r.weekday, isNull);
       expect(r.weekend, isNull);

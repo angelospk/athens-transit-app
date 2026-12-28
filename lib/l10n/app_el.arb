@@ -4667,5 +4667,6 @@
   "lineReliabilityLabel": "Δεν φάνηκε",
   "lineReliabilityWeekdays": "καθημερινές",
   "lineReliabilityWeekend": "Σαββατοκύριακα",
-  "lineReliabilityNote": "Πλήρεις μέρες με το ημερήσιο πρόγραμμα ΟΑΣΑ. Μπορεί να έλειπε μόνο το GPS."
+  "lineReliabilityNote": "Οι 28 τελευταίες πλήρεις μέρες με το ημερήσιο πρόγραμμα ΟΑΣΑ. Μπορεί να έλειπε μόνο το GPS.",
+  "lineReliabilityUnavailable": "Η αξιοπιστία δεν είναι διαθέσιμη τώρα."
 }
