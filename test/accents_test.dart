@@ -24,6 +24,17 @@ void main() {
       expect(titleCase('ΠΡΩΙ'), 'Πρωί');
     });
 
+    test('recorded Athens stop names keep their accents', () {
+      expect(
+        titleCase('ΤΕΡΜΑ ΑΠΟΒΙΒΑΣΗΣ ΑΜΠΕΛΟΚΗΠΟΙ'),
+        'Τέρμα Αποβίβασης Αμπελόκηποι',
+      );
+      expect(
+        titleCase('ΣΤ. ΠΑΝΟΡΜΟΥ (ΠΡΟΣ ΕΥΑΓΓΕΛΙΣΜΟ)'),
+        'Στ. Πανόρμου (Προς Ευαγγελισμό)',
+      );
+    });
+
     test('greeklish lookup finds a word added in the synced table', () {
       final words = (jsonDecode(
         File('assets/accents.json').readAsStringSync(),
