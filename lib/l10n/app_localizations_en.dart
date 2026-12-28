@@ -855,7 +855,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get helpTildeText =>
-      'Offline: an estimate from the latest data. It corrects itself once there is signal.';
+      'About: the bus is still far away or at its start. Offline: an estimate from the latest data. It corrects itself once there is signal.';
 
   @override
   String get lineSpeedTitle => 'Line speed';
@@ -4232,7 +4232,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Both are optional. You can change them any time in your phone’s settings.';
 
   @override
-  String get lineReliabilityLabel => 'Didn’t run';
+  String get lineReliabilityLabel => 'Not seen';
 
   @override
   String get lineReliabilityWeekdays => 'weekdays';
@@ -4241,10 +4241,40 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lineReliabilityWeekend => 'weekends';
 
   @override
-  String get lineReliabilityNote =>
-      'Last 28 complete days with the OASA daily timetable. It may only have been missing GPS.';
+  String lineReliabilityNote(String from, String to, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count full days',
+      one: '1 full day',
+    );
+    return '$from–$to · $_temp0. It may only have been missing GPS.';
+  }
 
   @override
   String get lineReliabilityUnavailable =>
       'Reliability is unavailable right now.';
+
+  @override
+  String get widgetsAtStart => 'at the start';
+
+  @override
+  String etaRangeSpoken(int low, int high) {
+    return 'in $low to $high minutes';
+  }
+
+  @override
+  String etaAboutSpoken(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'about $count minutes',
+      one: 'about 1 minute',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get helpEtaRangeText =>
+      '3–7′ means the bus usually comes within those minutes: about 8 times in 10, from December measurements in Athens.';
 }

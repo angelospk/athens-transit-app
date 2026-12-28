@@ -865,7 +865,7 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get helpTildeText =>
-      'Χωρίς σύνδεση: εκτίμηση από τα τελευταία δεδομένα. Διορθώνεται μόλις βρεθεί σήμα.';
+      'Περίπου: το λεωφορείο είναι ακόμη μακριά ή στην αφετηρία. Χωρίς σύνδεση: εκτίμηση από τα τελευταία δεδομένα. Διορθώνεται μόλις βρεθεί σήμα.';
 
   @override
   String get lineSpeedTitle => 'Ταχύτητα γραμμής';
@@ -4237,7 +4237,7 @@ class AppLocalizationsEl extends AppLocalizations {
       'Και οι δύο είναι προαιρετικές. Τις αλλάζεις όποτε θέλεις από τις ρυθμίσεις.';
 
   @override
-  String get lineReliabilityLabel => 'Δεν φάνηκε';
+  String get lineReliabilityLabel => 'Δεν φάνηκαν';
 
   @override
   String get lineReliabilityWeekdays => 'καθημερινές';
@@ -4246,10 +4246,40 @@ class AppLocalizationsEl extends AppLocalizations {
   String get lineReliabilityWeekend => 'Σαββατοκύριακα';
 
   @override
-  String get lineReliabilityNote =>
-      'Οι 28 τελευταίες πλήρεις μέρες με το ημερήσιο πρόγραμμα ΟΑΣΑ. Μπορεί να έλειπε μόνο το GPS.';
+  String lineReliabilityNote(String from, String to, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count πλήρεις μέρες',
+      one: '1 πλήρης μέρα',
+    );
+    return '$from–$to · $_temp0. Μπορεί να έλειπε μόνο το GPS.';
+  }
 
   @override
   String get lineReliabilityUnavailable =>
       'Η αξιοπιστία δεν είναι διαθέσιμη τώρα.';
+
+  @override
+  String get widgetsAtStart => 'στην αφετηρία';
+
+  @override
+  String etaRangeSpoken(int low, int high) {
+    return 'σε $low έως $high λεπτά';
+  }
+
+  @override
+  String etaAboutSpoken(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'περίπου $count λεπτά',
+      one: 'περίπου 1 λεπτό',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get helpEtaRangeText =>
+      'Το 3–7′ σημαίνει ότι το λεωφορείο έρχεται συνήθως μέσα σε αυτά τα λεπτά: περίπου 8 στις 10 φορές, από μετρήσεις Δεκεμβρίου στην Αθήνα.';
 }

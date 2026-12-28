@@ -399,15 +399,39 @@ void main() {
       });
     }
 
+    test('splits complete OASA days and ignores unreliable days', () {
+      final r = lineReliability(
+        [
+          reliabilityDay('2026-10-08', missed: 2), // weekday
+          reliabilityDay('2026-10-10', missed: 3), // weekend
+          reliabilityDay('2026-10-13', missed: 9, totalMissed: 30),
+        ],
+        'A',
+        minMeasured: 1,
+      );
+      expect(r.weekday, (missed: 2, measured: 20));
+      expect(r.weekend, (missed: 3, measured: 20));
+    });
+
     test(
-      'splits complete OASA days and ignores expired or unreliable days',
+      'an expired GTFS feed counts when the line has the OASA daily timetable',
       () {
         final r = lineReliability(
           [
-            reliabilityDay('2026-10-08', missed: 2), // weekday
-            reliabilityDay('2026-10-10', missed: 3), // weekend
-            reliabilityDay('2026-10-12', missed: 9, expired: true),
-            reliabilityDay('2026-10-13', missed: 9, totalMissed: 30),
+            reliabilityDay('2026-10-08', missed: 2, expired: true),
+            reliabilityDay('2026-10-10', missed: 3, expired: true),
+            reliabilityDay(
+              '2026-10-12',
+              missed: 9,
+              expired: true,
+              source: 'gtfs',
+            ),
+            reliabilityDay(
+              '2026-10-13',
+              missed: 9,
+              expired: true,
+              unmeasured: 1,
+            ),
           ],
           'A',
           minMeasured: 1,

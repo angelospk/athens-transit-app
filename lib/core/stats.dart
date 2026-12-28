@@ -261,37 +261,78 @@ bool isWeekend(String date) =>
     DateTime.parse('${date}T12:00:00Z').weekday >= DateTime.saturday;
 
 typedef ReliabilityPart = ({int missed, int measured});
+
+/// The days a figure covers («29/11–26/12 · 24 πλήρεις μέρες»): Athens dates, and how many of them counted.
+typedef ReliabilityWindow = ({String from, String to, int usedDays});
 typedef LineReliabilityData = ({
   ReliabilityPart? weekday,
   ReliabilityPart? weekend,
+  ReliabilityWindow? window,
 });
 
-/// Missed scheduled runs for one line over complete OASA daily files, split by weekday type.
-/// A day is ignored when the whole day's measurement is unreliable or its timetable is expired.
+/// The backend's `reliability.json` (Athens, version 1): each line's figures. Throws a [FormatException] for
+/// another version or city, or a broken file, so the caller counts from the day files instead.
+Map<String, LineReliabilityData> parseReliability(Object? body) {
+  Never bad() => throw const FormatException('reliability: unknown format');
+  bool count(Object? v) => v is int && v >= 0;
+  if (body is! Map || body['version'] != 1 || body['city'] != 'athens') bad();
+  final w = body['window'], lines = body['lines'];
+  if (w is! Map || lines is! List) bad();
+  final from = w['from'], to = w['to'], used = w['used_days'];
+  if (from is! String || !_isoDayRe.hasMatch(from)) bad();
+  if (to is! String || !_isoDayRe.hasMatch(to)) bad();
+  if (used is! int || used < 0) bad();
+  final window = (from: from, to: to, usedDays: used);
+  ReliabilityPart? part(Object? p) {
+    if (p == null) return null;
+    if (p is! Map || !count(p['missed']) || !count(p['measured'])) bad();
+    final missed = p['missed'] as int, measured = p['measured'] as int;
+    if (measured == 0 || missed > measured) bad();
+    return (missed: missed, measured: measured);
+  }
+
+  final out = <String, LineReliabilityData>{};
+  for (final l in lines) {
+    if (l is! Map) bad();
+    final id = l['line'];
+    if (id is! String) bad();
+    out[id] = (
+      weekday: part(l['weekday']),
+      weekend: part(l['weekend']),
+      window: window,
+    );
+  }
+  return out;
+}
+
+final _isoDayRe = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+
+/// Missed scheduled runs for one line over complete OASA daily files ([days] oldest first), split by weekday
+/// type: the same figures as the central file ([parseReliability]), counted on the phone.
+/// A day is ignored when the whole day's measurement is unreliable. An expired GTFS feed does not matter:
+/// a counted row was planned from the OASA daily timetable (schedule_source).
 LineReliabilityData lineReliability(
   List<DayStats> days,
   String line, {
   int minMeasured = 20,
   bool citybus = false,
 }) {
-  var wdMissed = 0, wdMeasured = 0, weMissed = 0, weMeasured = 0;
+  var wdMissed = 0, wdMeasured = 0, weMissed = 0, weMeasured = 0, used = 0;
   for (final day in days) {
     if (!complete(day, citybus: citybus)) continue;
     final trips = day.trips;
-    final row = trips?.byLine.where((x) => x.line == line).firstOrNull;
-    if (trips == null ||
-        trips.gtfsExpired ||
-        row == null ||
+    if (trips == null) continue;
+    final totalMeasured = trips.planned - trips.unmeasured;
+    if (totalMeasured <= 0 || trips.missed / totalMeasured > .25) continue;
+    if (trips.byLine.any((x) => x.scheduleSource == 'oasa_daily')) used++;
+    final row = trips.byLine.where((x) => x.line == line).firstOrNull;
+    if (row == null ||
         row.scheduleSource != 'oasa_daily' ||
         row.unmeasured > 0 ||
         row.run + row.partial <= 0)
       continue;
     final measured = row.planned - row.unmeasured;
-    final totalMeasured = trips.planned - trips.unmeasured;
-    if (measured <= 0 ||
-        totalMeasured <= 0 ||
-        trips.missed / totalMeasured > .25)
-      continue;
+    if (measured <= 0) continue;
     if (isWeekend(day.date)) {
       weMissed += row.missed;
       weMeasured += measured;
@@ -307,6 +348,9 @@ LineReliabilityData lineReliability(
     weekend: weMeasured >= minMeasured
         ? (missed: weMissed, measured: weMeasured)
         : null,
+    window: days.isEmpty
+        ? null
+        : (from: days.first.date, to: days.last.date, usedDays: used),
   );
 }
 

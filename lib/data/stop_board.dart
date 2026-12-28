@@ -17,28 +17,35 @@ import 'live.dart';
 /// Preserves local route metadata (`back`, `stopIndex`, `stopsLeft`, `headsign`, `variant`) when a
 /// server row matches the same `line|vehicleId`.
 List<Arrival> mergeArrivals(List<Arrival> server, List<Arrival> local) {
-  final localByKey = <String, Arrival>{for (final a in local) '${a.line}|${a.vehicleId}': a};
+  final localByKey = <String, Arrival>{
+    for (final a in local) '${a.line}|${a.vehicleId}': a,
+  };
   final seen = <String>{};
   final out = <Arrival>[];
   for (final s in server) {
     final key = '${s.line}|${s.vehicleId}';
     if (!seen.add(key)) continue;
     final l = localByKey[key];
-    out.add(l == null
-        ? s
-        : Arrival(
-            line: s.line,
-            vehicleId: s.vehicleId,
-            etaS: s.etaS,
-            stopsLeft: s.stopsLeft ?? l.stopsLeft,
-            delayS: s.delayS ?? l.delayS,
-            headsign: s.headsign.isNotEmpty ? s.headsign : l.headsign,
-            variant: s.variant.isNotEmpty ? s.variant : l.variant,
-            stopIndex: l.stopIndex,
-            positionAt: s.positionAt,
-            back: l.back,
-            distanceM: s.distanceM ?? l.distanceM,
-          ));
+    out.add(
+      l == null
+          ? s
+          : Arrival(
+              line: s.line,
+              vehicleId: s.vehicleId,
+              etaS: s.etaS,
+              stopsLeft: s.stopsLeft ?? l.stopsLeft,
+              delayS: s.delayS ?? l.delayS,
+              headsign: s.headsign.isNotEmpty ? s.headsign : l.headsign,
+              variant: s.variant.isNotEmpty ? s.variant : l.variant,
+              stopIndex: l.stopIndex,
+              positionAt: s.positionAt,
+              back: l.back,
+              distanceM: s.distanceM ?? l.distanceM,
+              lowS: s.lowS,
+              highS: s.highS,
+              waiting: s.waiting,
+            ),
+    );
   }
   for (final l in local) {
     if (seen.add('${l.line}|${l.vehicleId}')) out.add(l);
@@ -102,12 +109,15 @@ class StopBoard {
       notify();
     }
     final id = resolvedStopId ?? stopId;
-    final serverFuture = id != null ? hub.api.stopBoard(id) : Future<ServerStopBoard?>.value(null);
+    final serverFuture = id != null
+        ? hub.api.stopBoard(id)
+        : Future<ServerStopBoard?>.value(null);
     // Start independent tasks immediately; wait for server board before deciding on code & tile fan-out.
     final staticsFuture = hub.loadStatics(lines).then((_) => notify());
     final schedulesFuture = _loadSchedules(notify);
     server = await serverFuture;
-    final serverSettledOnline = hub.api.net.value && server != null && !server!.pending;
+    final serverSettledOnline =
+        hub.api.net.value && server != null && !server!.pending;
     if (server?.code case final c? when c.isNotEmpty && id != null) {
       code = c;
       _codeFor = id;
@@ -151,7 +161,10 @@ class StopBoard {
   /// Lines of this stop whose last live fetch failed and have no fresh server arrival.
   Set<String> get offlineLines {
     final liveServer = {for (final a in _serverArrivals(hub.nowS)) a.line};
-    return {for (final l in lines) if (hub.offline.contains(l) && !liveServer.contains(l)) l};
+    return {
+      for (final l in lines)
+        if (hub.offline.contains(l) && !liveServer.contains(l)) l,
+    };
   }
 
   List<Arrival> _serverArrivals(int nowS, {bool estimate = false}) {
@@ -269,7 +282,8 @@ class StopBoard {
 
   bool _hasLineCoverage(String line) {
     if (!hub.isLineLive(line) || !_hasPlatform(line)) return false;
-    final serverAt = !offline && server != null && !server!.pending && server!.updatedAt > 0
+    final serverAt =
+        !offline && server != null && !server!.pending && server!.updatedAt > 0
         ? server!.updatedAt
         : null;
     final at =
@@ -289,7 +303,9 @@ class StopBoard {
     final now = hub.nowS;
     final serverOffline = offline || (server?.fromCache ?? false);
     final serverRows = serverOffline
-        ? (includeEstimates ? _serverArrivals(now, estimate: true) : const <Arrival>[])
+        ? (includeEstimates
+              ? _serverArrivals(now, estimate: true)
+              : const <Arrival>[])
         : _serverArrivals(now);
     final out = <Arrival>[];
     for (final line in lines) {
