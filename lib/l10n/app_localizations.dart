@@ -4111,6 +4111,24 @@ abstract class AppLocalizations {
   /// **'Η σύγκριση γίνεται με το πρόγραμμα της {date}, γιατί νεότερο δεν έχει δημοσιευτεί. Μερικά δρομολόγια που λείπουν μπορεί να μην υπάρχουν πια.'**
   String statsExpired(String date);
 
+  /// No description provided for @statsPlanDaily.
+  ///
+  /// In el, this message translates to:
+  /// **'Η σύγκριση γίνεται με το ημερήσιο πρόγραμμα {agencyOf}.'**
+  String statsPlanDaily(String agencyOf);
+
+  /// No description provided for @statsCitybusPlan.
+  ///
+  /// In el, this message translates to:
+  /// **'Τα δρομολόγια μετρούν με το ωράριο του citybus.gr. Λεωφορείο χωρίς κωδικό δρομολογίου ταιριάζει σε δρομολόγιο περίπου 3 φορές στις 4, άρα κάποια δρομολόγια που έγιναν μετρούν σαν να μη φάνηκαν.'**
+  String get statsCitybusPlan;
+
+  /// No description provided for @statsExpiredMixed.
+  ///
+  /// In el, this message translates to:
+  /// **'Για {count, plural, =1{1 γραμμή} other{{count} γραμμές}} χωρίς ημερήσιο πρόγραμμα, η σύγκριση γίνεται με το ληγμένο επίσημο πρόγραμμα (GTFS), από την έκδοση {gtfs}.'**
+  String statsExpiredMixed(int count, String gtfs);
+
   /// No description provided for @statsUnseen.
   ///
   /// In el, this message translates to:
@@ -4723,6 +4741,12 @@ abstract class AppLocalizations {
   /// **'ΟΑΣΑ'**
   String get cityAthensAgency;
 
+  /// No description provided for @cityAthensAgencyOf.
+  ///
+  /// In el, this message translates to:
+  /// **'του ΟΑΣΑ'**
+  String get cityAthensAgencyOf;
+
   /// No description provided for @cityAthensIn.
   ///
   /// In el, this message translates to:
@@ -4741,6 +4765,12 @@ abstract class AppLocalizations {
   /// **'ΟΣΕΘ'**
   String get cityThessalonikiAgency;
 
+  /// No description provided for @cityThessalonikiAgencyOf.
+  ///
+  /// In el, this message translates to:
+  /// **'του ΟΣΕΘ'**
+  String get cityThessalonikiAgencyOf;
+
   /// No description provided for @cityThessalonikiIn.
   ///
   /// In el, this message translates to:
@@ -4752,6 +4782,12 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'ΚΤΕΛ'**
   String get cityCitybusAgency;
+
+  /// No description provided for @cityCitybusAgencyOf.
+  ///
+  /// In el, this message translates to:
+  /// **'του Αστικού ΚΤΕΛ'**
+  String get cityCitybusAgencyOf;
 
   /// «in the city» of a citybus.gr city. Greek uses the stored Greek form, so this is only used in other languages: «in Patras»
   ///

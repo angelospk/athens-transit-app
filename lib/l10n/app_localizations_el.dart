@@ -2581,6 +2581,26 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
+  String statsPlanDaily(String agencyOf) {
+    return 'Η σύγκριση γίνεται με το ημερήσιο πρόγραμμα $agencyOf.';
+  }
+
+  @override
+  String get statsCitybusPlan =>
+      'Τα δρομολόγια μετρούν με το ωράριο του citybus.gr. Λεωφορείο χωρίς κωδικό δρομολογίου ταιριάζει σε δρομολόγιο περίπου 3 φορές στις 4, άρα κάποια δρομολόγια που έγιναν μετρούν σαν να μη φάνηκαν.';
+
+  @override
+  String statsExpiredMixed(int count, String gtfs) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count γραμμές',
+      one: '1 γραμμή',
+    );
+    return 'Για $_temp0 χωρίς ημερήσιο πρόγραμμα, η σύγκριση γίνεται με το ληγμένο επίσημο πρόγραμμα (GTFS), από την έκδοση $gtfs.';
+  }
+
+  @override
   String statsUnseen(int count) {
     return '$count γραμμές χωρίς κανένα δρομολόγιο';
   }
@@ -3004,6 +3024,9 @@ class AppLocalizationsEl extends AppLocalizations {
   String get cityAthensAgency => 'ΟΑΣΑ';
 
   @override
+  String get cityAthensAgencyOf => 'του ΟΑΣΑ';
+
+  @override
   String get cityAthensIn => 'στην Αθήνα';
 
   @override
@@ -3013,10 +3036,16 @@ class AppLocalizationsEl extends AppLocalizations {
   String get cityThessalonikiAgency => 'ΟΣΕΘ';
 
   @override
+  String get cityThessalonikiAgencyOf => 'του ΟΣΕΘ';
+
+  @override
   String get cityThessalonikiIn => 'στη Θεσσαλονίκη';
 
   @override
   String get cityCitybusAgency => 'ΚΤΕΛ';
+
+  @override
+  String get cityCitybusAgencyOf => 'του Αστικού ΚΤΕΛ';
 
   @override
   String cityCitybusIn(String name) {

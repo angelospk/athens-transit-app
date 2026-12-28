@@ -2571,6 +2571,26 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String statsPlanDaily(String agencyOf) {
+    return 'Compared with the daily timetable $agencyOf.';
+  }
+
+  @override
+  String get statsCitybusPlan =>
+      'Trips count against the citybus.gr timetable. A bus without a run code matches a run about 3 times in 4, so some runs that happened count as unseen.';
+
+  @override
+  String statsExpiredMixed(int count, String gtfs) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count lines',
+      one: '1 line',
+    );
+    return 'For $_temp0 without a daily timetable, the comparison uses the expired official timetable (GTFS), from version $gtfs.';
+  }
+
+  @override
   String statsUnseen(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -3006,6 +3026,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cityAthensAgency => 'OASA';
 
   @override
+  String get cityAthensAgencyOf => 'of OASA';
+
+  @override
   String get cityAthensIn => 'in Athens';
 
   @override
@@ -3015,10 +3038,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cityThessalonikiAgency => 'OSETH';
 
   @override
+  String get cityThessalonikiAgencyOf => 'of OSETH';
+
+  @override
   String get cityThessalonikiIn => 'in Thessaloniki';
 
   @override
   String get cityCitybusAgency => 'KTEL';
+
+  @override
+  String get cityCitybusAgencyOf => 'of KTEL';
 
   @override
   String cityCitybusIn(String name) {

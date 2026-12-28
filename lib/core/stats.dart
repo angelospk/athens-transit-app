@@ -55,6 +55,7 @@ class TripStats {
   TripStats.fromJson(Map<String, dynamic> j)
     : gtfs = j['gtfs'] as String? ?? '',
       gtfsExpired = j['gtfs_expired'] == true,
+      scheduleSource = j['schedule_source'] as String?,
       planned = _i(j['planned']),
       run = _i(j['run']),
       partial = _i(j['partial']),
@@ -63,6 +64,7 @@ class TripStats {
       byLine = [for (final l in _list(j['by_line'])) TripLine.fromJson(l)];
   final String gtfs;
   final bool gtfsExpired;
+  final String? scheduleSource;
   final int planned, run, partial, missed, unmeasured;
   final List<TripLine> byLine;
 }
@@ -176,6 +178,8 @@ typedef TripShare = ({
   int run,
   int measured,
   bool expired,
+  String source,
+  int gtfsLines,
   String gtfs,
   List<Worst> worst,
   int unseen,
@@ -206,11 +210,18 @@ TripShare? tripShare(DayStats d, {int n = 5}) {
   final unseen = t.byLine
       .where((l) => l.planned > l.unmeasured && l.run + l.partial == 0)
       .length;
+  // The expired-GTFS warning holds only for the lines still planned from it.
+  final source = t.scheduleSource ?? 'gtfs';
+  final gtfsLines = source == 'oasa_daily'
+      ? 0
+      : t.byLine.where((l) => (l.scheduleSource ?? 'gtfs') == 'gtfs').length;
   return (
     share: t.run / measured,
     run: t.run,
     measured: measured,
-    expired: t.gtfsExpired,
+    expired: t.gtfsExpired && source != 'oasa_daily',
+    source: source,
+    gtfsLines: gtfsLines,
     gtfs: t.gtfs,
     worst: worst.take(n).toList(),
     unseen: unseen,

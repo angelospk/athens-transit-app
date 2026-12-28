@@ -2443,6 +2443,26 @@
       }
     }
   },
+  "statsPlanDaily": "Η σύγκριση γίνεται με το ημερήσιο πρόγραμμα {agencyOf}.",
+  "@statsPlanDaily": {
+    "placeholders": {
+      "agencyOf": {
+        "type": "String"
+      }
+    }
+  },
+  "statsCitybusPlan": "Τα δρομολόγια μετρούν με το ωράριο του citybus.gr. Λεωφορείο χωρίς κωδικό δρομολογίου ταιριάζει σε δρομολόγιο περίπου 3 φορές στις 4, άρα κάποια δρομολόγια που έγιναν μετρούν σαν να μη φάνηκαν.",
+  "statsExpiredMixed": "Για {count, plural, =1{1 γραμμή} other{{count} γραμμές}} χωρίς ημερήσιο πρόγραμμα, η σύγκριση γίνεται με το ληγμένο επίσημο πρόγραμμα (GTFS), από την έκδοση {gtfs}.",
+  "@statsExpiredMixed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "gtfs": {
+        "type": "String"
+      }
+    }
+  },
   "statsUnseen": "{count} γραμμές χωρίς κανένα δρομολόγιο",
   "@statsUnseen": {
     "placeholders": {
@@ -3070,17 +3090,20 @@
   "@cityAthensAgency": {
     "description": "The transit agency of Athens"
   },
+  "cityAthensAgencyOf": "του ΟΑΣΑ",
   "cityAthensIn": "στην Αθήνα",
   "cityThessalonikiName": "Θεσσαλονίκη",
   "cityThessalonikiAgency": "ΟΣΕΘ",
   "@cityThessalonikiAgency": {
     "description": "The transit agency of Thessaloniki"
   },
+  "cityThessalonikiAgencyOf": "του ΟΣΕΘ",
   "cityThessalonikiIn": "στη Θεσσαλονίκη",
   "cityCitybusAgency": "ΚΤΕΛ",
   "@cityCitybusAgency": {
     "description": "The transit agency of a citybus.gr city"
   },
+  "cityCitybusAgencyOf": "του Αστικού ΚΤΕΛ",
   "cityCitybusIn": "{name}",
   "@cityCitybusIn": {
     "description": "«in the city» of a citybus.gr city. Greek uses the stored Greek form, so this is only used in other languages: «in Patras»",
