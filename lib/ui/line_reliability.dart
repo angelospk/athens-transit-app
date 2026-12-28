@@ -41,17 +41,18 @@ class _LineReliabilityState extends State<LineReliability> {
     return FutureBuilder<LineReliabilityData>(
       future: _future,
       builder: (context, snap) {
+        final t = context.tones;
+        final l = context.l10n;
         if (snap.hasError) {
           return Text(
             l.lineReliabilityUnavailable,
-            style: TextStyle(fontSize: 11, color: context.tones.muted),
+            style: TextStyle(fontSize: 11, color: t.muted),
           );
         }
         final data = snap.data;
-        if (data == null || (data.weekday == null && data.weekend == null))
+        if (data == null || (data.weekday == null && data.weekend == null)) {
           return const SizedBox.shrink();
-        final t = context.tones;
-        final l = context.l10n;
+        }
         String pct(ReliabilityPart p) =>
             '${(100 * p.missed / p.measured).round()}%';
         String count(ReliabilityPart p) => '${p.missed}/${p.measured}';
