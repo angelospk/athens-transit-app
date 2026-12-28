@@ -71,9 +71,13 @@ batch has one issue.
    Run `track done` for each issue after merge and any required deployment evidence. Delete
    merged issue and batch branches.
 5. Greptile runs only by reservation. Check the source branch has the manual-only
-   Base configuration before opening. Follow the shared Στάσεις Greptile budget.
-   Never request a review or a low-score retry without a fresh reservation for
-   this PR and commit. If unavailable, use Astra and Gemini Helium instead.
+   Base configuration before opening. Check for automatic reviews first.
+   For a ready, substantive batch with green checks and no review, run
+   `~/.local/bin/greptile-budget reserve app <PR-number> <full-head-SHA>`.
+   Only exit 0 with a fresh `RESERVED` allows one immediate request on the same
+   head. For a single retry after fixes and green checks on a new head, append
+   `--retry-score <0|1|2>` using the verified initial score. Never reuse a grant.
+   If denied or unavailable, use Astra and Gemini Helium instead.
    Report the SHA actually reviewed and address all findings.
 6. If an issue fails before merge, fix it on the batch branch or drop its changes with a revert
    commit there and leave the issue `In progress` or `Blocked`; if it fails after merge, open a
