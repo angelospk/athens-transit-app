@@ -441,6 +441,39 @@ void main() {
       },
     );
 
+    test(
+      'ignores a malformed line row that missed more trips than it measured',
+      () {
+        final bad = reliabilityDay('2026-10-08', missed: 2);
+        final row = bad.trips!.byLine.first;
+        final json = {
+          'line': row.line,
+          'planned': 20,
+          'run': 1,
+          'partial': 5,
+          'missed': 25,
+          'unmeasured': 0,
+          'schedule_source': 'oasa_daily',
+        };
+        final day = DayStats.fromJson({
+          ..._file(date: '2026-10-08', fixes: 1, first: t0, last: t24),
+          'trips': {
+            'gtfs': 'g',
+            'gtfs_expired': false,
+            'planned': 100,
+            'run': 95,
+            'partial': 0,
+            'missed': 2,
+            'unmeasured': 0,
+            'by_line': [json],
+          },
+        });
+        final r = lineReliability([day], 'A', minMeasured: 1);
+        expect(r.weekday, isNull);
+        expect(r.weekend, isNull);
+      },
+    );
+
     test('requires the minimum measured trips for each side', () {
       final r = lineReliability(
         [reliabilityDay('2026-10-08', missed: 1)],

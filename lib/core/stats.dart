@@ -332,7 +332,7 @@ LineReliabilityData lineReliability(
         row.run + row.partial <= 0)
       continue;
     final measured = row.planned - row.unmeasured;
-    if (measured <= 0) continue;
+    if (measured <= 0 || row.missed > measured) continue;
     if (isWeekend(day.date)) {
       weMissed += row.missed;
       weMeasured += measured;
