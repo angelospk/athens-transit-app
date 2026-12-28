@@ -17,10 +17,7 @@ void main() {
       ..on(r'trips\.json$', (_) => json({'v': 'e2e', 's': [], 'l': {}}))
       ..on(r'/metro\.json$', (_) => json({'lines': [], 'stations': []}))
       ..on(r'/v2/municipal$', (_) => json({'routes': [], 'stops': {}}))
-      ..on(
-        r'municipal-times\.json$',
-        (_) => json({'v': 1, 'tables': []}),
-      )
+      ..on(r'municipal-times\.json$', (_) => json({'v': 1, 'tables': []}))
       ..on(
         r'api\.github\.com/repos/angelospk/athens-transit-app/releases',
         (_) => json([]),
