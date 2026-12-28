@@ -143,4 +143,14 @@ void main() {
     expect(find.text('Couldn’t load vehicles ·'), findsOneWidget);
     expect(find.text('Try again'), findsOneWidget);
   });
+
+  testWidgets('reset clears a visible bar', (t) async {
+    await _pumpBar(t);
+    mapLoadStatus.start();
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.text('Φορτώνουμε τα οχήματα…'), findsOneWidget);
+    mapLoadStatus.reset();
+    await t.pump();
+    expect(find.text('Φορτώνουμε τα οχήματα…'), findsNothing);
+  });
 }

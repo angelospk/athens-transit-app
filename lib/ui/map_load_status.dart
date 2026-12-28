@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 
 class MapLoadStatus extends ChangeNotifier {
   MapLoadStatus({this.delay = const Duration(milliseconds: 400)});
@@ -63,10 +64,18 @@ class MapLoadStatus extends ChangeNotifier {
 
   /// Clears the state for a new map (city switch, app start, or a test).
   void reset() {
+    final changed = _pending || _loading || _failed || _done || onRetry != null;
     _reveal?.cancel();
     _reveal = null;
     _pending = _loading = _failed = _done = false;
     onRetry = null;
+    if (!changed) return;
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      SchedulerBinding.instance.addPostFrameCallback((_) => notifyListeners());
+    } else {
+      notifyListeners();
+    }
   }
 
   @override

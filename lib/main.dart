@@ -912,12 +912,12 @@ class _NetBarState extends State<NetBar> {
                                 style: TextButton.styleFrom(
                                   foregroundColor: t.ground,
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 4,
+                                    horizontal: 8,
+                                    vertical: 4,
                                   ),
-                                  minimumSize: Size.zero,
+                                  minimumSize: const Size(44, 32),
                                   tapTargetSize:
                                       MaterialTapTargetSize.shrinkWrap,
-                                  visualDensity: VisualDensity.compact,
                                 ),
                                 child: Text(
                                   l.mapLoadRetry,

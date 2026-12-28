@@ -42,7 +42,7 @@ import '../core/rail.dart';
 import '../core/train_marker.dart';
 import '../core/stopfix.dart';
 import '../core/style_loads.dart';
-import '../data/api.dart' show MuniData, Place;
+import '../data/api.dart' show Api, MuniData, Place;
 import '../data/basemap.dart';
 import '../data/live.dart' show LiveHub;
 import '../data/locate.dart';
@@ -411,6 +411,9 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   final _extent = ValueNotifier<double>(0);
   AppStore? _store; // drawn again when they change (didChangeDependencies)
   LiveHub? _live;
+  Api? _api;
+  int _cityGen =
+      0; // bumped on a city change, so an old city's tile answer is ignored
   ActiveTrip? _trip; // the followed trip whose steps are listened to
   bool? _stopsShown; // the stops layer's visibility on the map now (hidden in trip focus mode); null: not set
   String _routesKey =
@@ -593,6 +596,10 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       _live?.removeListener(_onData);
       _live = d.live..addListener(_onData);
     }
+    if (!identical(_api, d.api)) {
+      _api = d.api;
+      _cityGen++;
+    }
   }
 
   void _onData() => _draw();
@@ -678,6 +685,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
 
   void _retryInitialLoad() {
     if (!mounted) return;
+    mapLoadStatus.start();
     _loadTiles(force: true).ignore();
   }
 
@@ -2099,6 +2107,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       return;
     }
     final api = Deps.of(context).api;
+    final gen = _cityGen;
     final zoom = m.cameraPosition?.zoom ?? 13;
     final z = zoom >= 13 ? 13 : 9;
     if (z != _z) _tiles.clear();
@@ -2124,7 +2133,10 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       for (final k in want)
         if (force || !_tiles.containsKey(k)) k,
     ];
-    if (missing.isNotEmpty && !mapLoadStatus.done && !mapLoadStatus.busy) {
+    if (missing.isNotEmpty &&
+        !mapLoadStatus.done &&
+        !mapLoadStatus.busy &&
+        !mapLoadStatus.showFailed) {
       mapLoadStatus.start();
     }
     var loaded = 0, failed = 0;
@@ -2134,16 +2146,19 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           final p = k.split('/').map(int.parse).toList();
           try {
             final t = await api.tile(p[0], p[1], p[2]);
+            if (!mounted || gen != _cityGen) return;
             if (_want.contains(k)) {
               _tiles[k] = t.vehicles;
               loaded++;
             }
           } catch (_) {
+            if (!mounted || gen != _cityGen) return;
             if (_want.contains(k)) failed++;
             /* kept until the next refresh */
           }
         }(),
     ]);
+    if (!mounted || gen != _cityGen) return;
     if (!mapLoadStatus.done) {
       if (loaded > 0) {
         mapLoadStatus.succeed();
