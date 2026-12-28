@@ -235,4 +235,32 @@ void main() {
     expect((await api.lineStatic('040')).variants['v']!.headsign, 'OLD');
     expect(statusAsked, 1);
   });
+
+  test('cache hits before the TTL do not postpone the refresh', () async {
+    final cache = MemoryCache();
+    var now = 1000000;
+    var version = 'old';
+    var statusAsked = 0;
+    final api = Api(
+      cache: cache,
+      clockMs: () => now,
+      client: MockClient((r) async {
+        if (r.url.path == '/v1/status') {
+          statusAsked++;
+          return _json({'ok': true, 'gtfs_version': version});
+        }
+        if (r.url.path.endsWith('/lines.json')) {
+          return _json(_lines(version, version == 'old' ? '001' : '002'));
+        }
+        return http.Response('no', 404);
+      }),
+    );
+    expect((await api.lines()).single.id, '001');
+    now += staticTtlMs - 3600 * 1000; // 5 hours: still cached
+    expect((await api.lines()).single.id, '001');
+    now += 3600 * 1000 + 1; // past 6 hours from the first fetch
+    version = 'new';
+    expect((await api.lines()).single.id, '002');
+    expect(statusAsked, 1);
+  });
 }

@@ -837,7 +837,10 @@ class Api {
         _memoAt.remove(key);
       }
     }
-    final f = (_memo[key] ??= make()) as Future<T>;
+    final old = _memo[key];
+    if (old != null) return old as Future<T>;
+    final f = make();
+    _memo[key] = f;
     f.then(
       (_) {
         if (identical(_memo[key], f)) _memoAt[key] = _clockMs();

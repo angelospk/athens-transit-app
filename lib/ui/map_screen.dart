@@ -685,8 +685,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
 
   void _retryInitialLoad() {
     if (!mounted) return;
-    mapLoadStatus.start();
-    _loadTiles(force: true).ignore();
+    _loadTiles(force: true, retry: true).ignore();
   }
 
   // Paused: the boarding check starts its minute again.
@@ -2085,7 +2084,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   static const _empty = {'type': 'FeatureCollection', 'features': <Object>[]};
 
   // Tile set of the view, padded by ~300 m and clamped to the box (contract rule 1).
-  Future<void> _loadTiles({bool force = false}) async {
+  Future<void> _loadTiles({bool force = false, bool retry = false}) async {
     final m = _map;
     if (m != null && !_styled && _retrySetup && mounted) {
       _retrySetup = false;
@@ -2103,6 +2102,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     if (!mounted) return;
     _visibleRegion = b;
     if (Deps.of(context).store.onlyMine) {
+      if (retry) mapLoadStatus.reset();
       _draw();
       return;
     }
@@ -2136,7 +2136,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     if (missing.isNotEmpty &&
         !mapLoadStatus.done &&
         !mapLoadStatus.busy &&
-        !mapLoadStatus.showFailed) {
+        (retry || !mapLoadStatus.showFailed)) {
       mapLoadStatus.start();
     }
     var loaded = 0, failed = 0;
@@ -3773,7 +3773,11 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       builder: (c, _) {
         void only(bool v) {
           store.setOnlyMine(v);
-          if (!v) _loadTiles(force: true);
+          if (v) {
+            mapLoadStatus.reset();
+          } else {
+            _loadTiles(force: true);
+          }
         }
 
         return SafeArea(
