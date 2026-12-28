@@ -267,7 +267,8 @@ typedef LineReliabilityData = ({
 });
 
 /// Missed scheduled runs for one line over complete OASA daily files, split by weekday type.
-/// A day is ignored when the whole day's measurement is unreliable or its timetable is expired.
+/// A day is ignored when the whole day's measurement is unreliable. An expired GTFS feed does not matter:
+/// a counted row was planned from the OASA daily timetable (schedule_source).
 LineReliabilityData lineReliability(
   List<DayStats> days,
   String line, {
@@ -280,7 +281,6 @@ LineReliabilityData lineReliability(
     final trips = day.trips;
     final row = trips?.byLine.where((x) => x.line == line).firstOrNull;
     if (trips == null ||
-        trips.gtfsExpired ||
         row == null ||
         row.scheduleSource != 'oasa_daily' ||
         row.unmeasured > 0 ||
