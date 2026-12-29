@@ -823,7 +823,12 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
         afterS: widget.nowS(),
         modes: api.city == store.city ? store.planModes : PlanMode.all,
       );
-      final itinerary = result.plan?.itineraries.firstOrNull;
+      final itinerary = result.plan == null
+          ? null
+          : rankPlans(
+              result.plan!.itineraries,
+              response: result.plan,
+            ).firstOrNull;
       if (!mounted || itinerary == null) {
         if (mounted)
           setState(() {
