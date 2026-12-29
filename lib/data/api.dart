@@ -1010,12 +1010,22 @@ class Api {
     Pt to, {
     int? afterS,
     bool last = false,
+    Set<PlanMode> modes = PlanMode.all,
   }) async {
     if (!city.plan) return (plan: null, status: 404);
     try {
       return (
         plan: parsePlan(
-          await _get(planUrl(city.api, from, to, afterS: afterS, last: last)),
+          await _get(
+            planUrl(
+              city.api,
+              from,
+              to,
+              afterS: afterS,
+              last: last,
+              modes: modes,
+            ),
+          ),
         ),
         status: 200,
       );

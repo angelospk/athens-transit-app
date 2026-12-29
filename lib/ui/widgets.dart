@@ -128,15 +128,16 @@ LineColor lineColor(AppStore store, String line) {
 
 // The shared line badge (docs/design-unify-2026-11.md in the web repo): min 44 × 30, radius 8, 14 / 800.
 class LineBadge extends StatelessWidget {
-  const LineBadge(this.line, {super.key, this.big = false});
+  const LineBadge(this.line, {super.key, this.big = false, this.quiet = false});
   final String line;
-  final bool big;
+  final bool big, quiet;
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
     valueListenable: operatorColors,
     builder: (context, _, _) {
       final c = badgeColor(context, line);
+      final t = context.tones;
       return Container(
         constraints: BoxConstraints(
           minWidth: big ? 50 : 44,
@@ -144,7 +145,8 @@ class LineBadge extends StatelessWidget {
         ),
         padding: const EdgeInsets.symmetric(horizontal: 8),
         decoration: BoxDecoration(
-          color: c.bg,
+          color: quiet ? null : c.bg,
+          border: quiet ? Border.all(color: t.rule) : null,
           borderRadius: BorderRadius.circular(Ds.rSm),
         ),
         // Factors of 1: only as wide as its text, also where the width offered is larger (a ListTile's leading).
@@ -154,7 +156,10 @@ class LineBadge extends StatelessWidget {
           child: Text(
             line,
             textAlign: TextAlign.center,
-            style: Ds.badge.copyWith(color: c.fg, fontSize: big ? 16 : 14),
+            style: Ds.badge.copyWith(
+              color: quiet ? t.ink : c.fg,
+              fontSize: big ? 16 : 14,
+            ),
           ),
         ),
       );

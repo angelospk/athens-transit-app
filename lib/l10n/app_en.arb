@@ -113,6 +113,8 @@
   "plannerNoBus": "No bus within 500 m of your start and destination, not even with one change. Try a nearby stop, the metro, the tram or suburban rail.",
   "plannerPickToBus": "Pick where you’re going. You’ll see buses with no change or one.",
   "plannerNoBusOnly": "No bus within 500 m of your start and destination, not even with one change. Try a nearby stop.",
+  "plannerModeBus": "Bus",
+  "plannerNoSelectedModes": "No routes found with these modes.",
   "plannerDirect": "No change",
   "plannerOneChange": "One change",
   "plannerTimeBreakdown": "Walk {walk}′ · Wait {wait}′ · Ride {ride}′",

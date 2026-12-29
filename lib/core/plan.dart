@@ -14,10 +14,45 @@ const _walkMps = 1.33; // the planner's walking speed (staseis-rt #216)
 
 double _r4(double x) => (x * 1e4).round() / 1e4;
 
-String planUrl(String base, Pt from, Pt to, {int? afterS, bool last = false}) {
+enum PlanMode {
+  bus,
+  metro,
+  tram,
+  suburban;
+
+  static const all = {bus, metro, tram, suburban};
+
+  static PlanMode forRide(String? mode) => switch (mode) {
+    'metro' => metro,
+    'tram' => tram,
+    'suburban' || 'rail' => suburban,
+    _ => bus,
+  };
+
+  static Set<PlanMode> fromSaved(Object? value) {
+    if (value is! List) return all;
+    final selected = {
+      for (final mode in values)
+        if (value.contains(mode.name)) mode,
+    };
+    return selected.isEmpty ? all : selected;
+  }
+}
+
+String planUrl(
+  String base,
+  Pt from,
+  Pt to, {
+  int? afterS,
+  bool last = false,
+  Set<PlanMode> modes = PlanMode.all,
+}) {
   String point(Pt p) => '${_r4(p.$1)},${_r4(p.$2)}';
   final after = afterS == null ? '' : '&after=${(afterS ~/ 60) * 60}';
-  return '$base/v2/plan?from=${point(from)}&to=${point(to)}&n=5$after${last ? '&last=true' : ''}';
+  final restricted = modes.isEmpty || modes.length == PlanMode.values.length
+      ? ''
+      : '&modes=${PlanMode.values.where(modes.contains).map((m) => m.name).join(',')}';
+  return '$base/v2/plan?from=${point(from)}&to=${point(to)}&n=5$after${last ? '&last=true' : ''}$restricted';
 }
 
 class PlanLeg {
@@ -26,7 +61,8 @@ class PlanLeg {
   final String? source;
   final bool missed;
   bool get live => source == 'live';
-  final List<String> altLines; // co-serving alternative line IDs on the same corridor
+  final List<String>
+  altLines; // co-serving alternative line IDs on the same corridor
   final int departAt, arriveAt;
   final int? hops, distanceM;
   final String? fromStop, toStop; // null: the trip's own start or end
@@ -175,6 +211,25 @@ class PlanResponse {
   String? lineTextColor(String id) => _lineString(id, 'text_color');
   String? lineMode(String id) => _lineString(id, 'mode');
 
+  /// Older planner servers ignore the query filter, so enforce it on their response too.
+  PlanResponse withModes(Set<PlanMode> modes) {
+    if (modes.length == PlanMode.values.length || modes.isEmpty) return this;
+    return PlanResponse(
+      lines: lines,
+      stops: stops,
+      walkOnlyS: walkOnlyS,
+      itineraries: [
+        for (final it in itineraries)
+          if (it.rides.every(
+            (leg) => modes.contains(
+              PlanMode.forRide(leg.mode ?? lineMode(leg.line ?? '')),
+            ),
+          ))
+            it,
+      ],
+    );
+  }
+
   String stopName(String id) {
     final n = stops[id]?['name'];
     return n is String && n.isNotEmpty ? n : id;
@@ -216,7 +271,8 @@ PlanLeg? _leg(Object? j) {
   final altLines = <String>[
     if (rawAlt is List)
       for (final e in rawAlt)
-        if (e is String && e.isNotEmpty && e != primaryLine && altSeen.add(e)) e,
+        if (e is String && e.isNotEmpty && e != primaryLine && altSeen.add(e))
+          e,
   ];
   return PlanLeg(
     kind: kind as String,
@@ -449,7 +505,9 @@ List<RouteStep> planSteps(
         for (final alt in l.altLines)
           if (alt.isNotEmpty && alt != id)
             if (r.lineLabel(alt) case final altLabel
-                when altLabel.isNotEmpty && altLabel != label && altSeen.add(altLabel))
+                when altLabel.isNotEmpty &&
+                    altLabel != label &&
+                    altSeen.add(altLabel))
               altLabel,
       ];
       final mode = l.mode ?? r.lineMode(id);
@@ -606,7 +664,8 @@ const planTransferPenaltyMin = 8.0;
 const planShortFirstLegPenaltyMin = 10.0;
 const planMinTransferSavingMin = 8.0;
 
-int _planTransfers(Itinerary it) => max(it.transfers, max(0, it.rides.length - 1));
+int _planTransfers(Itinerary it) =>
+    max(it.transfers, max(0, it.rides.length - 1));
 
 const planCorridorDurationTolS = 300;
 const planCorridorStopDistM = 100.0;
@@ -627,7 +686,11 @@ bool _isShortNonRailFirstLeg(Itinerary it, PlanResponse? response) {
 
 /// Rider Score (lower is better): duration in minutes plus transfer penalty (+8′ each)
 /// and a short (≤2-stop) non-rail first-leg penalty (+10′) when a direct option exists.
-double planRiderScore(Itinerary it, {required bool hasDirect, PlanResponse? response}) {
+double planRiderScore(
+  Itinerary it, {
+  required bool hasDirect,
+  PlanResponse? response,
+}) {
   final transfers = _planTransfers(it);
   var score = _planDurationMin(it) + transfers * planTransferPenaltyMin;
   if (hasDirect && transfers > 0 && _isShortNonRailFirstLeg(it, response)) {
@@ -645,7 +708,8 @@ bool _sameCorridorStop(PlanLeg a, PlanLeg b, {required bool board}) {
 bool _sameCorridor(Itinerary a, Itinerary b, PlanResponse? response) {
   if (_planTransfers(a) != _planTransfers(b)) return false;
   if ((a.departAt - b.departAt).abs() > 900) return false;
-  if ((_planDurationS(a) - _planDurationS(b)).abs() > planCorridorDurationTolS) {
+  if ((_planDurationS(a) - _planDurationS(b)).abs() >
+      planCorridorDurationTolS) {
     return false;
   }
   final aRides = a.rides;
@@ -691,10 +755,7 @@ Itinerary _mergeCorridorGroup(List<Itinerary> group) {
     for (var k = 0; k < pRides.length; k++) {
       final primaryLine = pRides[k].line;
       final ol = oRides[k];
-      final candidates = [
-        if (ol.line != null) ol.line!,
-        ...ol.altLines,
-      ];
+      final candidates = [if (ol.line != null) ol.line!, ...ol.altLines];
       for (final id in candidates) {
         if (id.isNotEmpty && id != primaryLine && seenByRide[k].add(id)) {
           mergedByRide[k].add(id);
@@ -738,25 +799,32 @@ Itinerary _mergeCorridorGroup(List<Itinerary> group) {
   );
 }
 
-List<({Itinerary it, int idx, bool demoted, double score, int transfers})> _scorePlans(
-  List<Itinerary> plans, {
-  PlanResponse? response,
-}) {
+List<({Itinerary it, int idx, bool demoted, double score, int transfers})>
+_scorePlans(List<Itinerary> plans, {PlanResponse? response}) {
   final directs = [
     for (final it in plans)
       if (_planTransfers(it) == 0) it,
   ];
   final hasDirect = directs.isNotEmpty;
-  final bestDirectMin = hasDirect ? directs.map(_planDurationMin).reduce(min) : 0.0;
+  final bestDirectMin = hasDirect
+      ? directs.map(_planDurationMin).reduce(min)
+      : 0.0;
   // The clock starts at the earliest departure: waiting for a later option is cost too.
-  final firstDepartAt = plans.isEmpty ? 0 : plans.map((it) => it.departAt).reduce(min);
+  final firstDepartAt = plans.isEmpty
+      ? 0
+      : plans.map((it) => it.departAt).reduce(min);
   final ranked = [
     for (final (idx, it) in plans.indexed)
       (
         it: it,
         idx: idx,
-        demoted: hasDirect && _planTransfers(it) > 0 && (bestDirectMin - _planDurationMin(it)) < planMinTransferSavingMin,
-        score: planRiderScore(it, hasDirect: hasDirect, response: response) + (it.departAt - firstDepartAt) / 60.0,
+        demoted:
+            hasDirect &&
+            _planTransfers(it) > 0 &&
+            (bestDirectMin - _planDurationMin(it)) < planMinTransferSavingMin,
+        score:
+            planRiderScore(it, hasDirect: hasDirect, response: response) +
+            (it.departAt - firstDepartAt) / 60.0,
         transfers: _planTransfers(it),
       ),
   ];
@@ -778,7 +846,10 @@ List<({Itinerary it, int idx, bool demoted, double score, int transfers})> _scor
 /// within ±5 min, and at least one differing ride leg line ID).
 /// Keeps the best-scoring itinerary as primary and merges differing line IDs into [PlanLeg.altLines]
 /// (deduplicated, excluding primary `leg.line`). Preserves any backend-provided `alt_lines`.
-List<Itinerary> groupCorridorPlans(List<Itinerary> plans, {PlanResponse? response}) {
+List<Itinerary> groupCorridorPlans(
+  List<Itinerary> plans, {
+  PlanResponse? response,
+}) {
   if (plans.length <= 1) return List<Itinerary>.of(plans);
   final scored = _scorePlans(plans, response: response);
   final groups = <({int firstIdx, List<Itinerary> members})>[];
@@ -839,7 +910,12 @@ class TripDraw {
   final List<Pt> points;
   final PlanVehicle? firstVehicle;
   final List<TripLegMeta> legs;
-  const TripDraw(this.geo, this.points, {this.firstVehicle, this.legs = const []});
+  const TripDraw(
+    this.geo,
+    this.points, {
+    this.firstVehicle,
+    this.legs = const [],
+  });
 }
 
 /// Finds the [TripDraw.geo] feature index corresponding to a route [step], or null when none matches.
@@ -851,7 +927,8 @@ int? tripLegForStep(TripDraw? draw, RouteStep step) {
   for (final leg in draw.legs) {
     if (leg.kind != wantKind) continue;
     if (wantKind == 'ride') {
-      final lineOk = step.line != null &&
+      final lineOk =
+          step.line != null &&
           leg.line != null &&
           (leg.line == step.line || leg.line!.endsWith(':${step.line}'));
       var dist = 0.0;
@@ -893,7 +970,10 @@ int? tripLegForStep(TripDraw? draw, RouteStep step) {
 
 /// Returns [geo] unchanged when [activeFeatureIndex] is null, or a copy where the active LineString
 /// is emphasized and non-selected LineStrings are dimmed.
-Map<String, Object> applyPreviewLegHighlight(Map<String, Object> geo, int? activeFeatureIndex) {
+Map<String, Object> applyPreviewLegHighlight(
+  Map<String, Object> geo,
+  int? activeFeatureIndex,
+) {
   if (activeFeatureIndex == null) return geo;
   final raw = geo['features'];
   if (raw is! List) return geo;
@@ -916,7 +996,8 @@ Map<String, Object> applyPreviewLegHighlight(Map<String, Object> geo, int? activ
     }
     out.add({
       for (final e in item.entries)
-        if (e.key is String && e.key != 'properties') e.key as String: e.value as Object,
+        if (e.key is String && e.key != 'properties')
+          e.key as String: e.value as Object,
       'properties': props,
     });
   }
@@ -945,7 +1026,13 @@ TripDraw planDraw(
     if (l.kind == 'walk' && l.distanceM == 0) continue;
     final shape = l.shape.length >= 2 ? l.shape : [l.fromAt, l.toAt];
     points.addAll(shape);
-    meta.add((featureIndex: features.length, kind: l.kind, line: l.line, fromAt: l.fromAt, toAt: l.toAt));
+    meta.add((
+      featureIndex: features.length,
+      kind: l.kind,
+      line: l.line,
+      fromAt: l.fromAt,
+      toAt: l.toAt,
+    ));
     features.add({
       'type': 'Feature',
       'properties': {
