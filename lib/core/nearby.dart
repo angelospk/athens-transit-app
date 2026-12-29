@@ -1,4 +1,7 @@
 import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../l10n/l10n.dart';
 import 'geo.dart';
@@ -447,11 +450,18 @@ final _afBeforeConsonant = RegExp(r'([ae])f(?=[^aeiouy\s])');
 final _doubled = RegExp(r'(\p{L})\1+', unicode: true);
 final _keys = <String, String>{};
 
-/// The Greeklish key of [s] (see above); cached, the cache is cleared above 50 000 entries.
-String greeklish(String s) {
-  final cached = _keys[s];
-  if (cached != null) return cached;
-  final k = fold(s)
+@visibleForTesting
+int debugGreeklishComputeCount = 0;
+
+@visibleForTesting
+void debugClearGreeklishCache() => _keys.clear();
+
+String _greeklishFromFolded(String f) {
+  assert(() {
+    debugGreeklishComputeCount++;
+    return true;
+  }());
+  return f
       .replaceAllMapped(
         _greekDiphthong,
         (m) => '${_greek[m[0]![0]]}u',
@@ -464,6 +474,13 @@ String greeklish(String s) {
       ) // «efkarpia» = «eukarpia»
       .replaceAllMapped(_latinRe, (m) => _latin[m[0]!]!)
       .replaceAllMapped(_doubled, (m) => m[1]!);
+}
+
+/// The Greeklish key of [s] (see above); cached, the cache is cleared above 50 000 entries.
+String greeklish(String s) {
+  final cached = _keys[s];
+  if (cached != null) return cached;
+  final k = _greeklishFromFolded(fold(s));
   if (_keys.length > 50000) _keys.clear();
   _keys[s] = k;
   return k;
@@ -570,6 +587,16 @@ class _StopMeta {
   late final List<List<String>> words = [
     for (final f in folded) _words(f),
   ]; // built on first use (stopHits)
+  late final List<String> greeklishNames = _buildGreeklishNames();
+
+  List<String> _buildGreeklishNames() {
+    final seen = <String, String>{};
+    return [
+      for (final f in folded)
+        seen.putIfAbsent(f, () => _greeklishFromFolded(f)),
+    ];
+  }
+
   _StopMeta(this.byName, this.byId, this.folded, this.adj, this.passes);
 }
 
@@ -1092,8 +1119,9 @@ List<int> stopHits(
     }
   } else {
     final qs = greeklishKeys(query);
-    for (var i = 0; i < ix.s.length; i++) {
-      final name = greeklish(ix.s[i].$1);
+    final gnames = meta.greeklishNames;
+    for (var i = 0; i < gnames.length; i++) {
+      final name = gnames[i];
       var best = 99;
       for (final k in qs) {
         final idx = name.indexOf(k);
@@ -1129,22 +1157,32 @@ List<int> stopHits(
   }
 
   void orderBucket(List<int> bucket) {
-    if (bucket.length < 2 || (near == null && fdir.isEmpty)) return;
-    final orig = {for (final (idx, k) in bucket.indexed) k: idx};
-    bucket.sort((a, b) {
-      if (fdir.isNotEmpty) {
-        final da = matchesDir(a), db = matchesDir(b);
-        if (da != db) return da ? -1 : 1;
+    final n = bucket.length;
+    if (n < 2 || (near == null && fdir.isEmpty)) return;
+    final dir = fdir.isNotEmpty
+        ? [for (var i = 0; i < n; i++) matchesDir(bucket[i])]
+        : null;
+    Float64List? dist;
+    if (near != null) {
+      dist = Float64List(n);
+      for (var i = 0; i < n; i++) {
+        final s = ix.s[bucket[i]];
+        dist[i] = distM(near, (s.$2, s.$3));
       }
-      if (near != null) {
-        final sa = ix.s[a], sb = ix.s[b];
-        final da = distM(near, (sa.$2, sa.$3));
-        final db = distM(near, (sb.$2, sb.$3));
-        final c = da.compareTo(db);
-        if (c != 0) return c;
-      }
-      return orig[a]!.compareTo(orig[b]!);
-    });
+    }
+    final order = List<int>.generate(n, (i) => i)
+      ..sort((i, j) {
+        if (dir != null && dir[i] != dir[j]) return dir[i] ? -1 : 1;
+        if (dist != null) {
+          final c = dist[i].compareTo(dist[j]);
+          if (c != 0) return c;
+        }
+        return i.compareTo(j);
+      });
+    final snapshot = List<int>.of(bucket);
+    for (var i = 0; i < n; i++) {
+      bucket[i] = snapshot[order[i]];
+    }
   }
 
   // If the user typed only a direction (e.g. `προς πειραιά`), also include stops pointing toward it.
@@ -1168,15 +1206,11 @@ List<int> stopHits(
     }
   }
 
-  orderBucket(b0);
-  orderBucket(b2);
-  orderBucket(b4);
-  orderBucket(b6);
-  orderBucket(fuzzy);
-
   final out = <int>[];
   final taken = <int>{};
   void takeFrom(List<int> bucket) {
+    if (bucket.isEmpty || out.length >= max) return;
+    orderBucket(bucket);
     for (final i in bucket) {
       if (out.length >= max) return;
       if (taken.contains(i)) continue;
