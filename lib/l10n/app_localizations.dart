@@ -686,6 +686,12 @@ abstract class AppLocalizations {
   /// **'Η θέση μου'**
   String get plannerMyLocation;
 
+  /// No description provided for @plannerClear.
+  ///
+  /// In el, this message translates to:
+  /// **'Καθαρισμός'**
+  String get plannerClear;
+
   /// No description provided for @plannerFrom.
   ///
   /// In el, this message translates to:

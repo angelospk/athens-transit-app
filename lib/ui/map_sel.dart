@@ -389,7 +389,19 @@ void showPlanner({PlanEnd? from, PlanEnd? to, bool keepTrip = false}) {
   if (!keepTrip && activeTrip.value != null) stopTripFocus(); // a new trip to plan: the followed one leaves the map
   _toMap(keepTrip: keepTrip); // first: a planner already open closes, and leaves the request to the new one
   planRequest.value = (from: from, to: to);
-  openPage(l10n.plannerTitle, const PlannerScreen());
+  openPlannerPage(const PlannerScreen());
+}
+
+void openPlannerPage(PlannerScreen planner, {Object? restored}) {
+  navKey.currentState?.push(MaterialPageRoute<void>(
+    settings: RouteSettings(name: l10n.plannerTitle, arguments: restored == null ? null : _Reopened(restored)),
+    builder: (_) => planner,
+  ));
+}
+
+void clearTripPreview() {
+  tripDraw.value = activeTrip.value?.draw;
+  tripPreviewLeg.value = null;
 }
 
 /// Opens s on the map's sheet. From a page: back from s reopens the pages it closed.

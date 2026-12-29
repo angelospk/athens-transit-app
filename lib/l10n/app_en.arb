@@ -98,6 +98,7 @@
   "mapNoLineSelected": "No line selected. Pick one from the map button (drag the panel down).",
   "plannerTitle": "Directions",
   "plannerMyLocation": "My location",
+  "plannerClear": "Clear",
   "plannerFrom": "From",
   "plannerTo": "To",
   "plannerWhereAreYou": "Where are you?",
