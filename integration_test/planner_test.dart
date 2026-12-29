@@ -3,6 +3,7 @@
 // beside «Επόμενες διαδρομές» puts the same trips on one time axis; a tap picks a bar, «Βήματα» opens it,
 // where the station's own minutes are steps: down to the platform, the change inside, the way out.
 import 'package:athens_transit/ui/map_sel.dart';
+import 'package:athens_transit/ui/plan_rows.dart';
 import 'package:athens_transit/ui/route_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -229,27 +230,32 @@ void main() {
         expect(find.text('Δες την'), findsNothing);
         await idle(t, const Duration(seconds: 1));
         await t.binding.handlePopRoute();
+        await waitGone(t, find.byType(RouteScreen));
         await waitFor(t, find.text('από Κηφισιά'));
 
         // 7C: the M1 trip ranks first, ahead of the timetable-only 550 trip.
+        Finder inTimeline(String text) => find.descendant(
+          of: find.byType(PlanTimeline),
+          matching: find.text(text),
+        );
         await t.tap(find.byKey(const ValueKey('planView')));
-        await waitFor(t, find.text('Πάτα μια μπάρα για να διαλέξεις.'));
-        expect(find.text('αλλαγή Ομόνοια άνετα'), findsNothing);
-        expect(find.text('Οριακά'), findsWidgets);
-        expect(find.text('Κατέβα: Ομόνοια'), findsOneWidget);
+        await waitFor(t, inTimeline('Πάτα μια μπάρα για να διαλέξεις.'));
+        expect(inTimeline('αλλαγή Ομόνοια άνετα'), findsNothing);
+        expect(inTimeline('Οριακά'), findsOneWidget);
+        expect(inTimeline('Κατέβα: Ομόνοια'), findsOneWidget);
         await t.tap(find.byKey(const ValueKey('bar-1')));
-        await waitGone(t, find.text('Κατέβα: Ομόνοια'));
+        await waitGone(t, inTimeline('Κατέβα: Ομόνοια'));
         await t.tap(find.byKey(const ValueKey('bar-0')));
-        await waitFor(t, find.text('Κατέβα: Ομόνοια'));
+        await waitFor(t, inTimeline('Κατέβα: Ομόνοια'));
         expect(
-          find.text('Οριακά'),
+          inTimeline('Οριακά'),
           findsOneWidget,
         ); // only the tight bar's badge remains
         await idle(t, const Duration(seconds: 1));
 
         // Its steps: down to the platform, the change inside the station, the way out with OSM metro exit,
         // a Google Maps walking button, and the sticky «Ακολούθησε τη διαδρομή» CTA.
-        await t.tap(find.text('Βήματα'));
+        await t.tap(inTimeline('Βήματα'));
         await waitFor(t, find.text('Στην αποβάθρα · σταθμός Κηφισιά'));
         expect(
           find.text('Προλαβαίνεις · φτάνεις 3′ πριν την αλλαγή'),
