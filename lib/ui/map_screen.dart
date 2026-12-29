@@ -8,7 +8,6 @@
 
 import 'dart:async';
 import 'dart:io' show Platform;
-import 'dart:isolate';
 import 'dart:math';
 import 'dart:ui' show ImageFilter;
 import 'dart:ui' as ui show ImageByteFormat, MaskFilter, PictureRecorder;
@@ -1412,7 +1411,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       final s = st.stops[id];
       pts.add(s != null ? (s.lat, s.lon) : (pts.isNotEmpty ? pts.last : shape.first));
     }
-    Isolate.run(() => stopOffsets(shape, pts)).then((offs) {
+    stopOffsetsOff(shape, pts).then((offs) {
       st.setOffsets(variant, offs);
       _shapes[va] = ShapeRoute(shape: va.shape, cum: cumulative(va.shape), lengthM: va.lengthM, stopS: offs);
     }).whenComplete(() => _pendingOffsets.remove(key));
