@@ -79,7 +79,9 @@ Feedback row is a pointer refreshed at each poll. Keep complete rows together
 when sorting. Only edit F:J. Use plain text. Leave A:E and K to the worker.
 
 * Triage lists new ordinary submissions. In agent mode the worker writes
-  `queued` and the agent pipeline below starts a private T3 investigation. A
+  `queued` with status `review` and waits for explicit human approval before
+  launching any coding agent. To approve a vetted report for autonomous
+  investigation, put `investigate <ID>` in F (leaving G:J empty). A
   normalized exact text match suggests a possible duplicate. Check the
   original and search GitHub before approving. To link several reports to an
   existing issue, paste its full URL into J for each row. Closed issues show
@@ -128,10 +130,12 @@ one private T3 thread per poll (at most two active investigations).
   without an approved issue and questions from the thread stop in
   `needs_decision` with a private notification. The thread never receives an
   automatic answer to a question.
-* The agent writes only Triage rows it owns and new `review`/`queued` rows. It
-  does not echo archived rows, rows with human fields, legacy topic rows or
-  rows with unknown statuses; `feedback_inbox.py` owns those rows. This keeps
-  the Apps Script update batch valid and never overwrites human fields.
+* The agent writes only Triage rows it owns and explicitly approved
+  (`investigate <ID>`) `review` rows. It does not auto-dispatch unapproved
+  `review`/`queued` rows, and does not echo archived rows, rows with other
+  human fields, legacy topic rows or rows with unknown statuses;
+  `feedback_inbox.py` owns those rows. This keeps the Apps Script update batch
+  valid and never overwrites human fields.
   Repeated Triage IDs block launches for that ID. A duplicate suggestion must
   contain exactly `Possible duplicate <key>`. It cannot trigger failover.
   The inbox pass refreshes Last checked. The agent skips unchanged writes.
@@ -162,17 +166,22 @@ one private T3 thread per poll (at most two active investigations).
   before another provider action, and an unmanaged launch intent keeps its
   active slot until reconciled. Do not remove these files without checking T3.
 
-T3 threads run with the host account's normal access. The prompt and isolated
-worktree enforce review discipline, but they are not an operating-system
-sandbox. Keep private feedback limited to the selected cloud providers and
-review any PR before merging.
+T3 threads run inside an ephemeral container (`docker` or `podman`, configured
+via `FEEDBACK_SANDBOX_RUNTIME`, `FEEDBACK_SANDBOX_IMAGE`, and
+`FEEDBACK_SANDBOX_NETWORK`, defaulting to `--network none`, `--read-only`,
+`--cap-drop=ALL`, and `--security-opt=no-new-privileges:true`) with read-write
+access limited to the target git worktree and without `INBOX_KEY`, `INBOX_URL`,
+host `gh`, or SSH credentials. Untrusted feedback is sanitized and wrapped in a
+per-run random delimiter. Keep private feedback limited to the selected cloud
+providers and review any PR before merging.
 
 The queues contain IDs, decisions and pointers, not copies of raw submissions.
 Rows removed by the form's retention policy stop syncing. When agent mode is
 off, `FEEDBACK_AGENT` counts only `1`, `true` or `yes` as enabled, and the
-legacy cloud topic classifier sends feedback over stdin and runs the DeepSeek
-fallback from an empty temporary working directory. The mini PC needs
+topic classifier uses only tool-less text APIs (Gemini HTTP API and local
+Ollama `qwen2.5:7b`), never CLI coding agents. The mini PC needs
 the map checkout and its GPS audit, Bun, local Ollama with qwen2.5:7b for the
-legacy classifier fallback, T3 with Codex/OpenCode/Antigravity providers, and
-gh access to issues and project 3. GitHub Actions only runs synthetic checks.
-The previous CSV sync script remains available for offline diagnostics.
+legacy classifier fallback, container runtime for T3 with Codex/OpenCode/Antigravity
+providers, and gh access to issues and project 3. GitHub Actions only runs
+synthetic checks. The previous CSV sync script remains available for offline
+diagnostics.
