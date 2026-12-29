@@ -1,3 +1,4 @@
+import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -160,6 +161,10 @@ List<_Step> _frontier(List<_Step> xs) {
   kept.sort();
   return [for (final i in kept) xs[i]];
 }
+
+/// [stopOffsets] off the UI isolate. Top-level, so the closure captures only the two lists.
+Future<List<double>> stopOffsetsOff(List<Pt> shape, List<Pt> stops) =>
+    Isolate.run(() => stopOffsets(shape, stops));
 
 /// s of each stop, chosen for the whole run: the placement of all the stops whose sum of offsets from
 /// the shape is smallest, kept in order along the shape (a small step back is GPS noise). A stop may be
