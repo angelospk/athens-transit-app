@@ -28,6 +28,17 @@ jobs:
           channel: stable
           cache: true
       - run: GITHUB_BASE_SHA="${{ github.event.pull_request.base.sha || github.sha }}" tool/ci_checks.sh
+
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
       # Release, not debug: the build that users get, with R8.
       - run: flutter build apk --release --no-pub
       - uses: ./.github/actions/release-smoke
