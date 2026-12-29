@@ -26,7 +26,12 @@ import 'trip_focus.dart' show openWalk;
 import 'widgets.dart';
 
 class StationPanel extends StatefulWidget {
-  const StationPanel({super.key, required this.sel, required this.ix, required this.scroll});
+  const StationPanel({
+    super.key,
+    required this.sel,
+    required this.ix,
+    required this.scroll,
+  });
   final StationSel sel;
   final TripIndex? ix;
   final ScrollController scroll;
@@ -35,10 +40,12 @@ class StationPanel extends StatefulWidget {
   State<StationPanel> createState() => _StationPanelState();
 }
 
-class _StationPanelState extends State<StationPanel> with WidgetsBindingObserver, ActivePollMixin {
+class _StationPanelState extends State<StationPanel>
+    with WidgetsBindingObserver, ActivePollMixin {
   List<RailDeparture>? _trains;
   Suburban? _sub;
-  Map<String, dynamic>? _metro; // the backend's answer; null: not loaded or not served
+  Map<String, dynamic>?
+  _metro; // the backend's answer; null: not loaded or not served
   bool _failed = false, _loaded = false;
   Timer? _timer;
   MetroExits? _exits = cachedMetroExits; // the stations' exits (offline asset); null: not read yet
@@ -112,7 +119,9 @@ class _StationPanelState extends State<StationPanel> with WidgetsBindingObserver
     final rail = sel.railId != null;
     final ix = widget.ix;
     final trip = sel.fromTrip && !_fullStation; // only what the trip needs here
-    final stops = ix == null || trip ? const <NearbyStop>[] : nearbyStops(ix, sel.at, radiusM: 400, max: 4);
+    final stops = ix == null || trip
+        ? const <NearbyStop>[]
+        : nearbyPlatforms(ix, sel.at, radiusM: 400, max: 4);
     return ListView(
       controller: widget.scroll,
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
@@ -126,10 +135,22 @@ class _StationPanelState extends State<StationPanel> with WidgetsBindingObserver
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    rail ? context.l10n.stationRail : context.l10n.stationMetroTram,
-                    style: TextStyle(fontSize: 13, color: t.muted, fontWeight: FontWeight.w500),
+                    rail
+                        ? context.l10n.stationRail
+                        : context.l10n.stationMetroTram,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: t.muted,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
-                  Text(titleCase(sel.name), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+                  Text(
+                    titleCase(sel.name),
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -142,7 +163,13 @@ class _StationPanelState extends State<StationPanel> with WidgetsBindingObserver
             child: Wrap(
               spacing: 6,
               runSpacing: 4,
-              children: [for (final l in sel.lines) Chip(label: Text(rail ? (_sub?.corridors[l]?.name ?? l) : l), visualDensity: VisualDensity.compact)],
+              children: [
+                for (final l in sel.lines)
+                  Chip(
+                    label: Text(rail ? (_sub?.corridors[l]?.name ?? l) : l),
+                    visualDensity: VisualDensity.compact,
+                  ),
+              ],
             ),
           ),
         if (sel.fromTrip) _tripBanner(t),
@@ -152,13 +179,18 @@ class _StationPanelState extends State<StationPanel> with WidgetsBindingObserver
             child: Center(child: CircularProgressIndicator()),
           ),
         if (_loaded && _failed) _note(t, context.l10n.stationDeparturesFailed),
-        if (_loaded && !_failed) ...(rail ? _trainRows(t, trip: trip) : _metroRows(t, trip: trip)),
+        if (_loaded && !_failed)
+          ...(rail ? _trainRows(t, trip: trip) : _metroRows(t, trip: trip)),
         if (!rail && !trip) ..._exitRows(t),
         if (stops.isNotEmpty) ...[
           const SizedBox(height: 12),
           Text(
             context.l10n.stationBusStopsNear,
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: t.muted),
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: t.muted,
+            ),
           ),
           for (final s in stops)
             ListTile(
@@ -166,9 +198,24 @@ class _StationPanelState extends State<StationPanel> with WidgetsBindingObserver
               dense: true,
               leading: const Icon(Icons.directions_bus_outlined),
               title: Text(titleCase(s.name)),
-              subtitle: Text(context.l10n.mapStopDistLines(s.distM.round(), s.lines.take(8).join(', ')), maxLines: 1, overflow: TextOverflow.ellipsis),
+              subtitle: Text(
+                context.l10n.mapStopDistLines(
+                  s.distM.round(),
+                  s.lines.take(8).join(', '),
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () => mapSel.value = StopSel(StopRef(name: s.name, lat: s.lat, lon: s.lon, lines: linesAt(ix!, s.name, s.lat, s.lon, stopId: s.stopId), stopId: s.stopId)),
+              onTap: () => mapSel.value = StopSel(
+                StopRef(
+                  name: s.name,
+                  lat: s.lat,
+                  lon: s.lon,
+                  lines: linesAt(ix!, s.name, s.lat, s.lon, stopId: s.stopId),
+                  stopId: s.stopId,
+                ),
+              ),
             ),
         ],
       ],
@@ -181,74 +228,123 @@ class _StationPanelState extends State<StationPanel> with WidgetsBindingObserver
     final sel = widget.sel;
     final l = context.l10n;
     final rail = sel.railId != null;
-    final line = sel.focusLine == null ? null : rail ? (_sub?.corridors[sel.focusLine]?.name ?? sel.focusLine!) : sel.focusLine!;
+    final line = sel.focusLine == null
+        ? null
+        : rail
+        ? (_sub?.corridors[sel.focusLine]?.name ?? sel.focusLine!)
+        : sel.focusLine!;
     final title = line == null
         ? l.stationTripTitle
         : sel.focusToward == null || sel.focusToward!.isEmpty
-            ? l.stationTripLine(line)
-            : l.stationTripLineToward(line, titleCase(sel.focusToward!));
+        ? l.stationTripLine(line)
+        : l.stationTripLineToward(line, titleCase(sel.focusToward!));
     return Container(
       key: const ValueKey('stationTripBanner'),
       margin: const EdgeInsets.only(top: 4, bottom: 8),
       padding: const EdgeInsets.fromLTRB(12, 10, 4, 4),
-      decoration: BoxDecoration(color: t.accentSoft, borderRadius: BorderRadius.circular(Ds.rMd)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Icon(Icons.route, size: 18, color: t.accent),
-          const SizedBox(width: 8),
-          Expanded(child: Text(title, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: t.ink))),
-        ]),
-        if (sel.focusExit case final exit?)
-          Row(key: const ValueKey('stationTripExit'), children: [
-            Icon(Icons.exit_to_app, size: 18, color: t.muted),
-            const SizedBox(width: 8),
-            Expanded(child: Text(l.stationTripGate(exit), maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: t.ink))),
-            if (sel.focusExitAt case final at?)
-              IconButton(
-                key: const ValueKey('stationTripExitWalk'),
-                tooltip: l.routeWalkMapsTip,
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.directions_walk),
-                onPressed: () => openWalk(at),
+      decoration: BoxDecoration(
+        color: t.accentSoft,
+        borderRadius: BorderRadius.circular(Ds.rMd),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.route, size: 18, color: t.accent),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    color: t.ink,
+                  ),
+                ),
               ),
-          ])
-        else
-          const SizedBox(height: 4),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton(
-            key: const ValueKey('stationTripShowAll'),
-            style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 4)),
-            onPressed: () => setState(() => _fullStation = !_fullStation),
-            child: Text(_fullStation ? l.stationTripShowLess : l.stationTripShowAll),
+            ],
           ),
-        ),
-      ]),
+          if (sel.focusExit case final exit?)
+            Row(
+              key: const ValueKey('stationTripExit'),
+              children: [
+                Icon(Icons.exit_to_app, size: 18, color: t.muted),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    l.stationTripGate(exit),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 14, color: t.ink),
+                  ),
+                ),
+                if (sel.focusExitAt case final at?)
+                  IconButton(
+                    key: const ValueKey('stationTripExitWalk'),
+                    tooltip: l.routeWalkMapsTip,
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.directions_walk),
+                    onPressed: () => openWalk(at),
+                  ),
+              ],
+            )
+          else
+            const SizedBox(height: 4),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              key: const ValueKey('stationTripShowAll'),
+              style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+              ),
+              onPressed: () => setState(() => _fullStation = !_fullStation),
+              child: Text(
+                _fullStation ? l.stationTripShowLess : l.stationTripShowAll,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
   // The station's named exits: four, «Όλες (N)» for the rest; a lift's icon; Google Maps walking to each.
   List<Widget> _exitRows(Tones t) {
     final sel = widget.sel;
-    if (sel.lines.isNotEmpty && sel.lines.every((l) => l.startsWith('T'))) return const []; // a tram stop
-    final all = _exits?.namedExitsOf(sel.name, at: sel.at) ?? const <MetroExit>[];
+    if (sel.lines.isNotEmpty && sel.lines.every((l) => l.startsWith('T')))
+      return const []; // a tram stop
+    final all =
+        _exits?.namedExitsOf(sel.name, at: sel.at) ?? const <MetroExit>[];
     if (all.isEmpty) return const [];
     final l = context.l10n;
     final shown = _allExits || all.length <= 4 ? all : all.take(4).toList();
     return [
       const SizedBox(height: 12),
-      Row(children: [
-        Expanded(
-          child: Text(l.stationExits, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: t.muted)),
-        ),
-        if (all.length > 4)
-          TextButton(
-            key: const ValueKey('stationExitsAll'),
-            style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-            onPressed: () => setState(() => _allExits = !_allExits),
-            child: Text(_allExits ? l.stationExitsFewer : l.stationExitsAll(all.length)),
+      Row(
+        children: [
+          Expanded(
+            child: Text(
+              l.stationExits,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: t.muted,
+              ),
+            ),
           ),
-      ]),
+          if (all.length > 4)
+            TextButton(
+              key: const ValueKey('stationExitsAll'),
+              style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+              onPressed: () => setState(() => _allExits = !_allExits),
+              child: Text(
+                _allExits ? l.stationExitsFewer : l.stationExitsAll(all.length),
+              ),
+            ),
+        ],
+      ),
       for (final e in shown)
         ListTile(
           key: ValueKey('stationExit:${e.name}'),
@@ -256,16 +352,22 @@ class _StationPanelState extends State<StationPanel> with WidgetsBindingObserver
           dense: true,
           leading: Icon(Icons.exit_to_app, color: t.muted),
           title: Text(e.name!, maxLines: 2, overflow: TextOverflow.ellipsis),
-          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-            if (e.wheelchair)
-              Tooltip(message: l.stationExitElevator, child: Icon(Icons.accessible, size: 20, color: t.muted)),
-            IconButton(
-              tooltip: l.routeWalkMapsTip,
-              visualDensity: VisualDensity.compact,
-              icon: const Icon(Icons.directions_walk),
-              onPressed: () => openWalk(e.at),
-            ),
-          ]),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (e.wheelchair)
+                Tooltip(
+                  message: l.stationExitElevator,
+                  child: Icon(Icons.accessible, size: 20, color: t.muted),
+                ),
+              IconButton(
+                tooltip: l.routeWalkMapsTip,
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.directions_walk),
+                onPressed: () => openWalk(e.at),
+              ),
+            ],
+          ),
         ),
     ];
   }
@@ -279,7 +381,11 @@ class _StationPanelState extends State<StationPanel> with WidgetsBindingObserver
   List<Widget> _trainRows(Tones t, {bool trip = false}) {
     final now = DateTime.now().toUtc();
     final all = (_trains ?? const <RailDeparture>[])
-        .where((d) => d.status != 'completed' && d.expected.isAfter(now.subtract(const Duration(minutes: 1))))
+        .where(
+          (d) =>
+              d.status != 'completed' &&
+              d.expected.isAfter(now.subtract(const Duration(minutes: 1))),
+        )
         .toList();
     if (all.isEmpty) return [_note(t, context.l10n.stationNoTrain)];
     final sub = _sub;
@@ -304,14 +410,22 @@ class _StationPanelState extends State<StationPanel> with WidgetsBindingObserver
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
-                          color: d.cancelled ? t.muted : ((d.delayMin ?? 0) >= 3 ? t.late : null),
-                          decoration: d.cancelled ? TextDecoration.lineThrough : null,
+                          color: d.cancelled
+                              ? t.muted
+                              : ((d.delayMin ?? 0) >= 3 ? t.late : null),
+                          decoration: d.cancelled
+                              ? TextDecoration.lineThrough
+                              : null,
                         ),
                       ),
                       if ((d.delayMin ?? 0) > 0 && !d.cancelled)
                         Text(
                           _hm(d.scheduled),
-                          style: TextStyle(fontSize: 12, color: t.muted, decoration: TextDecoration.lineThrough),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: t.muted,
+                            decoration: TextDecoration.lineThrough,
+                          ),
                         ),
                     ],
                   ),
@@ -324,26 +438,46 @@ class _StationPanelState extends State<StationPanel> with WidgetsBindingObserver
                         _towards(sub, d),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                       if (d.cancelled)
                         Padding(
                           padding: const EdgeInsets.only(top: 2),
-                          child: Row(children: [
-                            const CancelledChip(),
-                            if (d.train.isNotEmpty) ...[
-                              const SizedBox(width: 6),
-                              Flexible(child: Text(context.l10n.stationTrain(d.train), style: TextStyle(fontSize: 13, color: t.muted))),
+                          child: Row(
+                            children: [
+                              const CancelledChip(),
+                              if (d.train.isNotEmpty) ...[
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: Text(
+                                    context.l10n.stationTrain(d.train),
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: t.muted,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ],
-                          ]),
+                          ),
                         )
                       else
                         Text(
                           [
-                            if (d.train.isNotEmpty) context.l10n.stationTrain(d.train),
-                            if ((d.delayMin ?? 0) > 0) context.l10n.stationDelay(d.delayMin!) else context.l10n.commonOnTime,
+                            if (d.train.isNotEmpty)
+                              context.l10n.stationTrain(d.train),
+                            if ((d.delayMin ?? 0) > 0)
+                              context.l10n.stationDelay(d.delayMin!)
+                            else
+                              context.l10n.commonOnTime,
                           ].join(' · '),
-                          style: TextStyle(fontSize: 13, color: (d.delayMin ?? 0) >= 3 ? t.late : t.muted),
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: (d.delayMin ?? 0) >= 3 ? t.late : t.muted,
+                          ),
                         ),
                     ],
                   ),
@@ -351,8 +485,17 @@ class _StationPanelState extends State<StationPanel> with WidgetsBindingObserver
                 if (d.platform != null && d.platform!.isNotEmpty)
                   Column(
                     children: [
-                      Text(context.l10n.stationLine, style: TextStyle(fontSize: 11, color: t.muted)),
-                      Text(d.platform!, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                      Text(
+                        context.l10n.stationLine,
+                        style: TextStyle(fontSize: 11, color: t.muted),
+                      ),
+                      Text(
+                        d.platform!,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ],
                   ),
               ],
@@ -377,12 +520,18 @@ class _StationPanelState extends State<StationPanel> with WidgetsBindingObserver
     final id = sel.railId!;
     final toward = sel.focusToward;
     if (toward != null && toward.isNotEmpty) {
-      final way = [for (final d in all) if (sub.towards(id, d.next).any((e) => fold(e) == fold(toward))) d];
+      final way = [
+        for (final d in all)
+          if (sub.towards(id, d.next).any((e) => fold(e) == fold(toward))) d,
+      ];
       if (way.isNotEmpty) return way;
     }
     final c = sub.corridors[sel.focusLine];
     if (c != null) {
-      final on = [for (final d in all) if (c.stations.contains(sub.byName(d.next)?.id)) d];
+      final on = [
+        for (final d in all)
+          if (c.stations.contains(sub.byName(d.next)?.id)) d,
+      ];
       if (on.isNotEmpty) return on;
     }
     return all;
@@ -390,7 +539,9 @@ class _StationPanelState extends State<StationPanel> with WidgetsBindingObserver
 
   String _towards(Suburban? sub, RailDeparture d) {
     final ends = sub?.towards(widget.sel.railId!, d.next) ?? const <String>{};
-    return ends.isNotEmpty ? context.l10n.stationToward(ends.map(titleCase).join(' / ')) : context.l10n.stationNextStop(titleCase(d.next));
+    return ends.isNotEmpty
+        ? context.l10n.stationToward(ends.map(titleCase).join(' / '))
+        : context.l10n.stationNextStop(titleCase(d.next));
   }
 
   // Metro/tram: the backend's timetable rows (line, headsign, minutes), or why there are none.
@@ -400,7 +551,10 @@ class _StationPanelState extends State<StationPanel> with WidgetsBindingObserver
     final lines = widget.sel.lines;
     final all = [
       for (final d in j['departures'] as List? ?? const [])
-        if (d is Map<String, dynamic> && (lines.isEmpty || lines.any((l) => sameRailLine('${d['line'] ?? ''}', l)))) d,
+        if (d is Map<String, dynamic> &&
+            (lines.isEmpty ||
+                lines.any((l) => sameRailLine('${d['line'] ?? ''}', l))))
+          d,
     ];
     if (all.isEmpty) return [_note(t, context.l10n.stationNoDeparture)];
     final deps = trip ? _tripDepartures(all) : all;
@@ -415,17 +569,28 @@ class _StationPanelState extends State<StationPanel> with WidgetsBindingObserver
             child: Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(color: _color(d['route_color'] as String?) ?? t.ink, borderRadius: BorderRadius.circular(6)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _color(d['route_color'] as String?) ?? t.ink,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
                   child: Text(
                     '${d['line'] ?? ''}',
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    context.l10n.stationToward(titleCase('${d['headsign'] ?? ''}')),
+                    context.l10n.stationToward(
+                      titleCase('${d['headsign'] ?? ''}'),
+                    ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 15),
@@ -435,11 +600,30 @@ class _StationPanelState extends State<StationPanel> with WidgetsBindingObserver
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     // An hour or more away (the morning's first train): the clock alone, not 250′ (#7).
-                    if (departureClock(((d['in_s'] as num?) ?? 0).toInt(), d['t'] as String?) case final far?)
-                      Text(far, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700))
+                    if (departureClock(
+                          ((d['in_s'] as num?) ?? 0).toInt(),
+                          d['t'] as String?,
+                        )
+                        case final far?)
+                      Text(
+                        far,
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      )
                     else ...[
-                      Text(mins(((d['in_s'] as num?) ?? 0).toInt()), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-                      Text(gtfsClock('${d['t'] ?? ''}'), style: TextStyle(fontSize: 12, color: t.muted)),
+                      Text(
+                        mins(((d['in_s'] as num?) ?? 0).toInt()),
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        gtfsClock('${d['t'] ?? ''}'),
+                        style: TextStyle(fontSize: 12, color: t.muted),
+                      ),
                     ],
                   ],
                 ),
@@ -450,7 +634,9 @@ class _StationPanelState extends State<StationPanel> with WidgetsBindingObserver
       Padding(
         padding: const EdgeInsets.only(top: 6),
         child: Text(
-          j['indicative'] == true ? context.l10n.stationIndicative : context.l10n.stationSchedule,
+          j['indicative'] == true
+              ? context.l10n.stationIndicative
+              : context.l10n.stationSchedule,
           style: TextStyle(fontSize: 12, color: t.muted),
         ),
       ),
@@ -461,10 +647,16 @@ class _StationPanelState extends State<StationPanel> with WidgetsBindingObserver
   List<Map<String, dynamic>> _tripDepartures(List<Map<String, dynamic>> all) {
     final line = widget.sel.focusLine, toward = widget.sel.focusToward;
     if (line == null || line.isEmpty) return all;
-    final on = [for (final d in all) if (sameRailLine('${d['line'] ?? ''}', line)) d];
+    final on = [
+      for (final d in all)
+        if (sameRailLine('${d['line'] ?? ''}', line)) d,
+    ];
     if (on.isEmpty) return all;
     if (toward != null && toward.isNotEmpty) {
-      final way = [for (final d in on) if (fold('${d['headsign'] ?? ''}') == fold(toward)) d];
+      final way = [
+        for (final d in on)
+          if (fold('${d['headsign'] ?? ''}') == fold(toward)) d,
+      ];
       if (way.isNotEmpty) return way;
     }
     return on;
