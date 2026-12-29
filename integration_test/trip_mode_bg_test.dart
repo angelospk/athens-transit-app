@@ -9,6 +9,7 @@ import 'package:athens_transit/core/trip_run.dart';
 import 'package:athens_transit/l10n/l10n.dart';
 import 'package:athens_transit/ui/map_sel.dart';
 import 'package:athens_transit/ui/plan_rows.dart' show PlanRow;
+import 'package:athens_transit/ui/widgets.dart' show Deps;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -111,9 +112,9 @@ void main() {
         await idle(t, const Duration(seconds: 1));
       }
 
+      final store = Deps.of(navKey.currentContext!).store;
+      store.setLiveDefault(false);
       await plan();
-      await t.tap(find.text(l.alertLiveLockScreen));
-      await idle(t, const Duration(milliseconds: 400));
       await t.tap(find.byKey(const ValueKey('routeFollowTripBtn')));
       await waitFor(t, find.byKey(const ValueKey('tripFocusCard')));
       await TripBg.resumed();
@@ -124,6 +125,7 @@ void main() {
       expect(ops.calls, isEmpty);
       await t.tap(find.byKey(const ValueKey('tripStopBtn')));
       await waitFor(t, find.text('Κοντά σου'));
+      store.setLiveDefault(true);
       await plan();
 
       // «Ακολούθησε τη διαδρομή»: trip focus mode, and the trip saved for the background with its line offline.
