@@ -244,7 +244,8 @@ TripDraw? _lineTripDraw(
         return step.shape;
       }
       return [
-        for (final i in stops.getRange(a, b + 1)) (ix.s[i].$2, ix.s[i].$3),
+        for (final i in stops.getRange(a, b + 1))
+          if (i >= 0 && i < ix.s.length) (ix.s[i].$2, ix.s[i].$3),
       ];
     },
   );
@@ -1405,9 +1406,10 @@ class _StepExitLineState extends State<StepExitLine> {
       to: widget.to,
     );
     if (got == null) {
+      if (!widget.directions) return const SizedBox.shrink();
       final step = widget.steps[widget.index];
       final point = step.toAt ?? step.fromAt;
-      return widget.directions && point != null
+      return point != null
           ? TextButton.icon(
               onPressed: () => openWalk(point),
               icon: const Icon(Icons.open_in_new, size: 16),

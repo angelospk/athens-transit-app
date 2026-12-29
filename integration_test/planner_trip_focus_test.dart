@@ -151,7 +151,21 @@ void main() {
         ], null);
         expect(trains.map((feature) => feature['id']), contains('gps|1222'));
         tapFeature('gps|1222', 'train-disc');
-        await waitFor(t, find.textContaining('Αεροδρόμιο · GPS'));
+        final trainCard = find.byKey(const ValueKey('trainMarkerCard'));
+        await waitFor(t, trainCard.hitTestable());
+        expect(
+          find.descendant(
+            of: trainCard,
+            matching: find.textContaining('Αεροδρόμιο'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: trainCard, matching: find.textContaining('GPS')),
+          findsOneWidget,
+        );
+        navKey.currentState!.pop();
+        await waitGone(t, trainCard);
         tapFeature('v|040|44548', 'veh-bus');
         await waitFor(t, find.byType(VehiclePanel).hitTestable());
         expect(activeTrip.value, isNotNull);

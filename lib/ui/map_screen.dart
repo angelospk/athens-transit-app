@@ -3154,23 +3154,35 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       final source = train.gps
           ? 'GPS · ${ago(age)}'
           : context.l10n.eveningTimetable;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              '${train.line} → ${titleCase(train.destination)} · $source',
+      final title = train.destination.isEmpty
+          ? train.line
+          : '${train.line} → ${titleCase(train.destination)}';
+      unawaited(
+        showModalBottomSheet<void>(
+          context: context,
+          showDragHandle: true,
+          builder: (context) => SafeArea(
+            top: false,
+            child: ListTile(
+              key: const ValueKey('trainMarkerCard'),
+              leading: Icon(
+                train.mode == TrainMode.tram
+                    ? Icons.tram_outlined
+                    : Icons.train_outlined,
+              ),
+              title: Text(title),
+              subtitle: Text(source),
             ),
           ),
-        );
+        ),
+      );
       return;
     }
     if (id.startsWith('trip-leg|') && tripDraw.value != null) {
       if (activeTrip.value == null) {
         _hoveredTripLeg = null;
         final leg = int.tryParse(id.substring('trip-leg|'.length));
-        if (leg != null)
-          tripPreviewLeg.value = tripPreviewLeg.value == leg ? null : leg;
+        if (leg != null) tripPreviewLeg.value = leg;
       }
     } else if (id.startsWith('hs|')) {
       _showSegment(id);
