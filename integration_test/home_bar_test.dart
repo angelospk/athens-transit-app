@@ -19,11 +19,14 @@ final _grip = find.byKey(const ValueKey('sheetGrip'));
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('the home bar folds and opens the sheet; a line hides it', (t) async {
+  testWidgets('the home bar folds and opens the sheet; a line hides it', (
+    t,
+  ) async {
     await startApp(t, athens(), () async {
       await waitFor(t, find.byType(HomeBar));
       final mapH = t.getSize(find.byType(MapLibreMap)).height;
-      double sheetH() => t.getBottomLeft(find.byType(MapLibreMap)).dy - t.getTopLeft(_grip).dy;
+      double sheetH() =>
+          t.getBottomLeft(find.byType(MapLibreMap)).dy - t.getTopLeft(_grip).dy;
       Future<void> settle() => idle(t, const Duration(milliseconds: 900));
 
       // Folded: the bar alone over the map, centred above the safe area; the capsule under the search field.
@@ -33,7 +36,19 @@ void main() {
       final w = t.view.physicalSize.width / t.view.devicePixelRatio;
       expect(bar.width, 300);
       expect(bar.center.dx, closeTo(w / 2, 1));
-      expect(t.getSize(find.byType(MapControls)), const Size(50, 98));
+      final lock = find.byKey(const ValueKey('mapAutoFrameBtn'));
+      expect(lock.hitTestable(), findsOneWidget);
+      final store = Deps.of(t.element(lock)).store;
+      final trigger = mapFrameTrigger.value;
+      expect(store.autoFrame, isFalse);
+      await t.tap(lock);
+      await beat(t);
+      expect(store.autoFrame, isTrue);
+      expect(mapFrameTrigger.value, trigger);
+      await t.tap(lock);
+      await beat(t);
+      expect(store.autoFrame, isFalse);
+      expect(t.getSize(find.byType(MapControls)), const Size(50, 147));
       expect(t.getTopRight(find.byType(MapControls)).dx, closeTo(w - 16, 1));
       await beat(t);
 
@@ -43,7 +58,10 @@ void main() {
       expect(homeOpen.value, isTrue);
       expect(sheetH(), closeTo(mapH * .5, 4));
       expect(find.byKey(const ValueKey('homeCollapseBtn')), findsOneWidget);
-      expect(find.byKey(const ValueKey('mapLocateBtn')).hitTestable(), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('mapLocateBtn')).hitTestable(),
+        findsOneWidget,
+      );
       await beat(t);
 
       // «Αγαπημένα»: the other list at the same height; a tap on it again folds.
@@ -68,10 +86,16 @@ void main() {
       // «Κοντά σου» open, then a line from the search: the bar hides under the line's sheet.
       await t.tap(_near);
       await settle();
-      await openLine(t, '040');
+      final search = find.byType(EditableText).last;
+      await t.tap(search);
+      await t.pump(const Duration(milliseconds: 500));
+      await beat(t);
+      await t.enterText(search, '040');
+      await idle(t, const Duration(seconds: 2));
       await t.tap(find.text('Πειραιάς - Σύνταγμα').first);
       await waitFor(t, find.text('→ Σύνταγμα'));
       await settle();
+      expect(find.byKey(const ValueKey('lineFitRoute')), findsNothing);
       expect(find.byType(HomeBar), findsNothing);
       expect(sheetH(), closeTo(mapH * .5, 4));
       await beat(t);

@@ -372,7 +372,6 @@ class _LinePanelState extends State<LinePanel>
                         ),
                       ),
                     ),
-                    const AutoFrameButton(),
                     IconButton.filledTonal(
                       tooltip: mine
                           ? context.l10n.lineRemoveMine

@@ -2759,9 +2759,6 @@ class AppLocalizationsEl extends AppLocalizations {
   String get lineAddMine => 'Στις γραμμές μου';
 
   @override
-  String get lineFitRoute => 'Όλη η γραμμή';
-
-  @override
   String get lineMaxMine =>
       'Ως 5 γραμμές. Βγάλε μία από τις γραμμές σου πρώτα.';
 
@@ -3269,6 +3266,14 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get mapCompassOff => 'Σταμάτα την πυξίδα';
+
+  @override
+  String get mapAutoFrameOn =>
+      'Αυτόματο ζουμ: ενεργό — πάτα για να το κλείσεις';
+
+  @override
+  String get mapAutoFrameOff =>
+      'Αυτόματο ζουμ: κλειστό — πάτα για να το ανοίξεις';
 
   @override
   String lineStopsCount(int n) {
