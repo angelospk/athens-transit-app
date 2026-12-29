@@ -75,7 +75,8 @@ class _LinePanelState extends State<LinePanel>
   Object? _historyFor;
   Object? _historyApi;
   Pt? _me; // the user, when location is already allowed: the nearest stop and the walk
-  ServerStopBoard? _riderBoard; // the rider stop's server board (range, waiting), else lineLive
+  ServerStopBoard?
+  _riderBoard; // the rider stop's server board (range, waiting), else lineLive
   String? _riderBoardStop;
 
   void _startTimer() {
@@ -880,14 +881,16 @@ class _LinePanelState extends State<LinePanel>
             (a, b) => a.etaS.compareTo(b.etaS),
           ));
     final board = mark < 0 ? null : _riderBoard;
-    final serverArrivals = board == null
-        ? <Arrival>[]
-        : [
-            for (final row in board.arrivals)
-              if (row.line == widget.line &&
-                  (row.variant.isEmpty || dir.contains(row.variant)))
-                ?row.toArrival(now, estimate: board.fromCache),
-          ]..sort((a, b) => a.etaS.compareTo(b.etaS));
+    final serverArrivals =
+        board == null
+              ? <Arrival>[]
+              : [
+                  for (final row in board.arrivals)
+                    if (row.line == widget.line &&
+                        (row.variant.isEmpty || dir.contains(row.variant)))
+                      ?row.toArrival(now, estimate: board.fromCache),
+                ]
+          ..sort((a, b) => a.etaS.compareTo(b.etaS));
     final arrivals = mark < 0
         ? <Arrival>[]
         : mergeArrivals(serverArrivals, localArrivals);

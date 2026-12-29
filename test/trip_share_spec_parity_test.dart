@@ -22,12 +22,15 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const Pt _a = (37.975512, 23.735549), _b = (37.9842, 23.7287), _c = (38.0734, 23.8082);
+const Pt _a = (37.975512, 23.735549),
+    _b = (37.9842, 23.7287),
+    _c = (38.0734, 23.8082);
 final PlanEnd _from = (label: 'Σύνταγμα', pts: const [_a]);
 final PlanEnd _to = (label: 'Κηφισιά', pts: const [_c]);
 const _ix = TripIndex(v: '', s: [], l: {}, ids: []);
 
-int _epoch(int h, int m) => DateTime.utc(2026, 12, 18, h, m).millisecondsSinceEpoch ~/ 1000;
+int _epoch(int h, int m) =>
+    DateTime.utc(2026, 12, 18, h, m).millisecondsSinceEpoch ~/ 1000;
 
 final _depart = DateTime.utc(2026, 12, 18, 6, 2); // 08:02 Athens (EET)
 final _arrive = DateTime.utc(2026, 12, 18, 6, 37); // 08:37 Athens
@@ -68,7 +71,13 @@ final _itinerary = Itinerary(
   transfers: 1,
   walkM: 250,
   legs: [
-    PlanLeg(kind: 'walk', departAt: _epoch(6, 2), arriveAt: _epoch(6, 5), fromAt: _a, toAt: _a),
+    PlanLeg(
+      kind: 'walk',
+      departAt: _epoch(6, 2),
+      arriveAt: _epoch(6, 5),
+      fromAt: _a,
+      toAt: _a,
+    ),
     PlanLeg(
       kind: 'ride',
       line: 'oasa:040',
@@ -82,7 +91,13 @@ final _itinerary = Itinerary(
       fromAt: _a,
       toAt: _b,
     ),
-    PlanLeg(kind: 'walk', departAt: _epoch(6, 18), arriveAt: _epoch(6, 20), fromAt: _b, toAt: _b),
+    PlanLeg(
+      kind: 'walk',
+      departAt: _epoch(6, 18),
+      arriveAt: _epoch(6, 20),
+      fromAt: _b,
+      toAt: _b,
+    ),
     PlanLeg(
       kind: 'ride',
       line: 'stasy:M1',
@@ -96,7 +111,13 @@ final _itinerary = Itinerary(
       fromAt: _b,
       toAt: _c,
     ),
-    PlanLeg(kind: 'walk', departAt: _epoch(6, 40), arriveAt: _epoch(6, 42), fromAt: _c, toAt: _c),
+    PlanLeg(
+      kind: 'walk',
+      departAt: _epoch(6, 40),
+      arriveAt: _epoch(6, 42),
+      fromAt: _c,
+      toAt: _c,
+    ),
   ],
 );
 
@@ -168,23 +189,26 @@ Future<Map<String, Object?>> _share(
 }
 
 void main() {
-  testWidgets('the trip share payload carries the trip link and each ride departure', (t) async {
-    final trip = await _share(t);
-    final url = trip['url'];
-    expect(url, isA<String>(), reason: 'web 0962857 sends the trip link');
-    final u = Uri.parse(url as String);
-    expect(u.scheme, 'https');
-    expect(u.host, 'staseis.gr');
-    expect(u.pathSegments, ['athens']);
-    expect(u.queryParameters, {
-      'from': '37.97551,23.73555',
-      'fn': 'Σύνταγμα',
-      'to': '38.0734,23.8082',
-      'tn': 'Κηφισιά',
-    });
-    final rides = trip['rides'] as List;
-    expect([for (final r in rides) (r as Map)['at']], ['08:12', '08:20']);
-  });
+  testWidgets(
+    'the trip share payload carries the trip link and each ride departure',
+    (t) async {
+      final trip = await _share(t);
+      final url = trip['url'];
+      expect(url, isA<String>(), reason: 'web 0962857 sends the trip link');
+      final u = Uri.parse(url as String);
+      expect(u.scheme, 'https');
+      expect(u.host, 'staseis.gr');
+      expect(u.pathSegments, ['athens']);
+      expect(u.queryParameters, {
+        'from': '37.97551,23.73555',
+        'fn': 'Σύνταγμα',
+        'to': '38.0734,23.8082',
+        'tn': 'Κηφισιά',
+      });
+      final rides = trip['rides'] as List;
+      expect([for (final r in rides) (r as Map)['at']], ['08:12', '08:20']);
+    },
+  );
 
   testWidgets('the trip link uses the open city', (t) async {
     final trip = await _share(t, city: City.thessaloniki);

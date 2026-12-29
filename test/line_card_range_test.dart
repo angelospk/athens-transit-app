@@ -39,7 +39,12 @@ final _line = {
   },
 };
 
-Map<String, Object?> _row({required int etaS, int? lowS, int? highS, bool waiting = false}) => {
+Map<String, Object?> _row({
+  required int etaS,
+  int? lowS,
+  int? highS,
+  bool waiting = false,
+}) => {
   'line': '171',
   'headsign': 'ΒΑΡΚΙΖΑ',
   'variant': '3897',
@@ -59,7 +64,13 @@ Map<String, Object?> _row({required int etaS, int? lowS, int? highS, bool waitin
 };
 
 Map<String, Object?> _board(Map<String, Object?> row) => {
-  'stop': {'id': _stopId, 'name': 'ΣΤ. ΑΡΓΥΡΟΥΠΟΛΗ', 'lat': 37.90289, 'lon': 23.74566, 'code': '1234'},
+  'stop': {
+    'id': _stopId,
+    'name': 'ΣΤ. ΑΡΓΥΡΟΥΠΟΛΗ',
+    'lat': 37.90289,
+    'lon': 23.74566,
+    'code': '1234',
+  },
   'lines': ['171'],
   'updated_at': _nowS,
   'warming': false,
@@ -68,12 +79,18 @@ Map<String, Object?> _board(Map<String, Object?> row) => {
 
 Future<void> _settle(WidgetTester t, bool Function() done) async {
   for (var i = 0; i < 80 && !done(); i++) {
-    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await t.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
     await t.pump();
   }
 }
 
-Future<void> _pump(WidgetTester t, {required Map<String, Object?> board, City city = City.athens}) async {
+Future<void> _pump(
+  WidgetTester t, {
+  required Map<String, Object?> board,
+  City city = City.athens,
+}) async {
   debugLocale = greek;
   t.view.physicalSize = const Size(1080, 3000);
   t.view.devicePixelRatio = 2.5;
@@ -87,32 +104,55 @@ Future<void> _pump(WidgetTester t, {required Map<String, Object?> board, City ci
       return http.Response(
         jsonEncode({
           'lines': [
-            {'id': '171', 'name': 'ΑΡΓΥΡΟΥΠΟΛΗ - ΒΑΡΚΙΖΑ', 'color': '#153ce0', 'text_color': '#ffffff', 'kind': 'bus'},
+            {
+              'id': '171',
+              'name': 'ΑΡΓΥΡΟΥΠΟΛΗ - ΒΑΡΚΙΖΑ',
+              'color': '#153ce0',
+              'text_color': '#ffffff',
+              'kind': 'bus',
+            },
           ],
         }),
         200,
         headers: json,
       );
     }
-    if (path.endsWith('/lines/171.json')) return http.Response(jsonEncode(_line), 200, headers: json);
+    if (path.endsWith('/lines/171.json'))
+      return http.Response(jsonEncode(_line), 200, headers: json);
     if (path == '/v1/lines/171') {
       return http.Response(
-        jsonEncode({'line': 'oasa:171', 'updated_at': _nowS, 'next_update_at': _nowS + 30, 'vehicles': []}),
+        jsonEncode({
+          'line': 'oasa:171',
+          'updated_at': _nowS,
+          'next_update_at': _nowS + 30,
+          'vehicles': [],
+        }),
         200,
         headers: json,
       );
     }
-    if (path == '/v1/stops/$_stopId') return http.Response(jsonEncode(board), 200, headers: json);
+    if (path == '/v1/stops/$_stopId')
+      return http.Response(jsonEncode(board), 200, headers: json);
     if (path.endsWith('/quality')) {
       return http.Response(
-        jsonEncode({'line': 'oasa:171', 'vehicles': [], 'segments': <Object>[], 'sources': <Object>[]}),
+        jsonEncode({
+          'line': 'oasa:171',
+          'vehicles': [],
+          'segments': <Object>[],
+          'sources': <Object>[],
+        }),
         200,
         headers: json,
       );
     }
     return http.Response('', 404);
   });
-  final api = Api(client: client, cache: MemoryCache(), city: city, clockMs: () => _nowS * 1000);
+  final api = Api(
+    client: client,
+    cache: MemoryCache(),
+    city: city,
+    clockMs: () => _nowS * 1000,
+  );
   final live = LiveHub(api, clockMs: () => _nowS * 1000);
   addTearDown(live.dispose);
   final store = AppStore(prefs, city: city);
@@ -131,7 +171,13 @@ Future<void> _pump(WidgetTester t, {required Map<String, Object?> board, City ci
           body: LinePanel(
             line: '171',
             variants: const {'3897'},
-            from: const StopRef(name: 'ΣΤ. ΑΡΓΥΡΟΥΠΟΛΗ', lat: 37.90289, lon: 23.74566, lines: ['171'], stopId: _stopId),
+            from: const StopRef(
+              name: 'ΣΤ. ΑΡΓΥΡΟΥΠΟΛΗ',
+              lat: 37.90289,
+              lon: 23.74566,
+              lines: ['171'],
+              stopId: _stopId,
+            ),
             scroll: ScrollController(),
           ),
         ),
@@ -147,7 +193,9 @@ void main() {
     debugLocale = null;
   });
 
-  testWidgets('the rider stop shows the measured range and its spoken label', (t) async {
+  testWidgets('the rider stop shows the measured range and its spoken label', (
+    t,
+  ) async {
     final semantics = t.ensureSemantics();
     try {
       await _pump(t, board: _board(_row(etaS: 300, lowS: 200, highS: 415)));
@@ -159,28 +207,43 @@ void main() {
     }
   });
 
-  testWidgets('a bus waiting at its first stop says ~12′ and «στην αφετηρία», spoken', (t) async {
-    final semantics = t.ensureSemantics();
-    try {
-      await _pump(t, board: _board(_row(etaS: 720, lowS: 600, highS: 900, waiting: true)));
-      await _settle(t, () => find.text('στην αφετηρία').evaluate().isNotEmpty);
-      expect(find.text('~12′'), findsOneWidget);
-      expect(find.text('στην αφετηρία'), findsOneWidget);
-      expect(find.bySemanticsLabel(RegExp('περίπου 12 λεπτά')), findsOneWidget);
-    } finally {
-      semantics.dispose();
-    }
-  });
+  testWidgets(
+    'a bus waiting at its first stop says ~12′ and «στην αφετηρία», spoken',
+    (t) async {
+      final semantics = t.ensureSemantics();
+      try {
+        await _pump(
+          t,
+          board: _board(_row(etaS: 720, lowS: 600, highS: 900, waiting: true)),
+        );
+        await _settle(
+          t,
+          () => find.text('στην αφετηρία').evaluate().isNotEmpty,
+        );
+        expect(find.text('~12′'), findsOneWidget);
+        expect(find.text('στην αφετηρία'), findsOneWidget);
+        expect(
+          find.bySemanticsLabel(RegExp('περίπου 12 λεπτά')),
+          findsOneWidget,
+        );
+      } finally {
+        semantics.dispose();
+      }
+    },
+  );
 
-  testWidgets('outside Athens the range fields are ignored and the plain minute stays', (t) async {
-    await _pump(
-      t,
-      city: City.thessaloniki,
-      board: _board(_row(etaS: 300, lowS: 200, highS: 415, waiting: true)),
-    );
-    await _settle(t, () => find.text('5′').evaluate().isNotEmpty);
-    expect(find.text('5′'), findsOneWidget);
-    expect(find.text('3–7′'), findsNothing);
-    expect(find.text('στην αφετηρία'), findsNothing);
-  });
+  testWidgets(
+    'outside Athens the range fields are ignored and the plain minute stays',
+    (t) async {
+      await _pump(
+        t,
+        city: City.thessaloniki,
+        board: _board(_row(etaS: 300, lowS: 200, highS: 415, waiting: true)),
+      );
+      await _settle(t, () => find.text('5′').evaluate().isNotEmpty);
+      expect(find.text('5′'), findsOneWidget);
+      expect(find.text('3–7′'), findsNothing);
+      expect(find.text('στην αφετηρία'), findsNothing);
+    },
+  );
 }
