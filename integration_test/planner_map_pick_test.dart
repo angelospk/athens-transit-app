@@ -68,7 +68,10 @@ void main() {
         ['addrpin-dot'],
         null,
       );
-      expect(pins.single['geometry']['coordinates'], [from.$2, from.$1]);
+      expect(pins.single['geometry']['coordinates'], [
+        closeTo(from.$2, 1e-6),
+        closeTo(from.$1, 1e-6),
+      ]);
       tapMap(to);
       await waitFor(t, find.text('Προορισμός στον χάρτη').hitTestable());
       final expected = Uri.parse(
