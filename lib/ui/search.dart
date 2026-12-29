@@ -571,30 +571,33 @@ class _SearchFieldState extends State<SearchField> {
     }
     if (stations.length > 1) {
       final me = widget.me;
-      stations.sort((a, b) {
-        if (modeHint != null) {
-          final am = a.mode.name == modeHint ? 0 : 1;
-          final bm = b.mode.name == modeHint ? 0 : 1;
-          if (am != bm) return am.compareTo(bm);
-        }
-        if (dir != null && dir.isNotEmpty) {
-          final ad =
-              nameMatches(a.name, dir) ||
-                  (a.displayName != null && nameMatches(a.displayName!, dir))
-              ? 0
-              : 1;
-          final bd =
-              nameMatches(b.name, dir) ||
-                  (b.displayName != null && nameMatches(b.displayName!, dir))
-              ? 0
-              : 1;
-          if (ad != bd) return ad.compareTo(bd);
-        }
-        if (me != null) {
-          return distM(me, (a.lat, a.lon)).compareTo(distM(me, (b.lat, b.lon)));
-        }
-        return 0;
-      });
+      final hasDir = dir != null && dir.isNotEmpty;
+      if (modeHint != null || hasDir || me != null) {
+        final ranked =
+            [
+              for (final st in stations)
+                (
+                  st: st,
+                  mode: modeHint != null && st.mode.name == modeHint ? 0 : 1,
+                  dir:
+                      hasDir &&
+                          (nameMatches(st.name, dir) ||
+                              (st.displayName != null &&
+                                  nameMatches(st.displayName!, dir)))
+                      ? 0
+                      : 1,
+                  dist: me != null ? distM(me, (st.lat, st.lon)) : 0.0,
+                ),
+            ]..sort((a, b) {
+              if (modeHint != null && a.mode != b.mode) {
+                return a.mode.compareTo(b.mode);
+              }
+              if (hasDir && a.dir != b.dir) return a.dir.compareTo(b.dir);
+              if (me != null) return a.dist.compareTo(b.dist);
+              return 0;
+            });
+        stations = [for (final r in ranked) r.st];
+      }
     }
 
     final stops =
