@@ -15,9 +15,12 @@ runs:
         sudo udevadm control --reload-rules
         sudo udevadm trigger --name-match=kvm
     - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+      env: # not in the script text: a tag name must not run as shell code
+        APK: ${{ inputs.apk }}
+        PKG: ${{ inputs.package }}
       with:
         api-level: 34
         arch: x86_64
         target: google_apis
         disable-animations: true
-        script: tool/release_smoke.sh "${{ inputs.apk }}" "${{ inputs.package }}"
+        script: tool/release_smoke.sh "$APK" "$PKG"
