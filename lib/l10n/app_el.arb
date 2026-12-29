@@ -3307,6 +3307,14 @@
   "@mapCompassOff": {
     "description": "Map button tooltip while the map follows the compass."
   },
+  "mapAutoFrameOn": "Αυτόματο ζουμ: ενεργό — πάτα για να το κλείσεις",
+  "@mapAutoFrameOn": {
+    "description": "Map lock toggle tooltip when auto-zoom is enabled."
+  },
+  "mapAutoFrameOff": "Αυτόματο ζουμ: κλειστό — πάτα για να το ανοίξεις",
+  "@mapAutoFrameOff": {
+    "description": "Map lock toggle tooltip when auto-zoom is disabled."
+  },
   "lineStopsCount": "Στάσεις · {n}",
   "@lineStopsCount": {
     "description": "Heading of a line's stop list with their number.",

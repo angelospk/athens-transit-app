@@ -3218,6 +3218,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mapCompassOff => 'Stop the compass';
 
   @override
+  String get mapAutoFrameOn => 'Auto-zoom: on — tap to turn off';
+
+  @override
+  String get mapAutoFrameOff => 'Auto-zoom: off — tap to turn on';
+
+  @override
   String lineStopsCount(int n) {
     return 'Stops · $n';
   }

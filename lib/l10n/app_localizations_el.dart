@@ -3216,6 +3216,14 @@ class AppLocalizationsEl extends AppLocalizations {
   String get mapCompassOff => 'Σταμάτα την πυξίδα';
 
   @override
+  String get mapAutoFrameOn =>
+      'Αυτόματο ζουμ: ενεργό — πάτα για να το κλείσεις';
+
+  @override
+  String get mapAutoFrameOff =>
+      'Αυτόματο ζουμ: κλειστό — πάτα για να το ανοίξεις';
+
+  @override
   String lineStopsCount(int n) {
     return 'Στάσεις · $n';
   }

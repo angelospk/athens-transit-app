@@ -5077,6 +5077,18 @@ abstract class AppLocalizations {
   /// **'Σταμάτα την πυξίδα'**
   String get mapCompassOff;
 
+  /// Map lock toggle tooltip when auto-zoom is enabled.
+  ///
+  /// In el, this message translates to:
+  /// **'Αυτόματο ζουμ: ενεργό — πάτα για να το κλείσεις'**
+  String get mapAutoFrameOn;
+
+  /// Map lock toggle tooltip when auto-zoom is disabled.
+  ///
+  /// In el, this message translates to:
+  /// **'Αυτόματο ζουμ: κλειστό — πάτα για να το ανοίξεις'**
+  String get mapAutoFrameOff;
+
   /// Heading of a line's stop list with their number.
   ///
   /// In el, this message translates to:

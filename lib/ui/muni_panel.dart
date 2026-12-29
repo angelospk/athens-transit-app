@@ -23,12 +23,22 @@ class MuniBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        constraints: const BoxConstraints(minWidth: 48),
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-        decoration: BoxDecoration(color: _muniColor, borderRadius: BorderRadius.circular(8)),
-        child: Text(ref ?? context.l10n.muniBadge,
-            textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15)),
-      );
+    constraints: const BoxConstraints(minWidth: 48),
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+    decoration: BoxDecoration(
+      color: _muniColor,
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Text(
+      ref ?? context.l10n.muniBadge,
+      textAlign: TextAlign.center,
+      style: const TextStyle(
+        color: Colors.white,
+        fontWeight: FontWeight.w700,
+        fontSize: 15,
+      ),
+    ),
+  );
 }
 
 /// «08:50 · 10:50 από Πολύδροσο», «≈ 08:40 · 09:00» for a frequency.
@@ -37,10 +47,10 @@ String muniTimesText(({String? at, bool approx, List<String> times}) d) =>
 
 /// The next departures of a card's timetable lines, now in Athens; with two refs each row names its own.
 List<String> muniNextRows(MuniCard c, MuniClock clock, {int n = 3}) => [
-      for (final l in c.lines)
-        for (final d in nextByStop(l, clock, n: n))
-          '${c.lines.length > 1 && l.ref != null ? '${l.ref}: ' : ''}${muniTimesText(d)}',
-    ];
+  for (final l in c.lines)
+    for (final d in nextByStop(l, clock, n: n))
+      '${c.lines.length > 1 && l.ref != null ? '${l.ref}: ' : ''}${muniTimesText(d)}',
+];
 
 String _date(String ymd) => ymd.split('-').reversed.map(int.parse).join('/');
 
@@ -55,9 +65,13 @@ mixin _MuniLoad<T extends StatefulWidget> on State<T> {
     super.didChangeDependencies();
     if (_tick != null) return;
     _tick = Timer.periodic(const Duration(seconds: 30), (_) => setState(() {}));
-    Deps.of(context).api.muni().then((m) => muni = m, onError: (_) => null).whenComplete(() {
-      if (mounted) setState(() => loaded = true);
-    }).ignore();
+    Deps.of(context).api
+        .muni()
+        .then((m) => muni = m, onError: (_) => null)
+        .whenComplete(() {
+          if (mounted) setState(() => loaded = true);
+        })
+        .ignore();
   }
 
   @override
@@ -69,39 +83,52 @@ mixin _MuniLoad<T extends StatefulWidget> on State<T> {
   MuniClock get clock => muniClock(DateTime.now().toUtc());
 }
 
-// Back, optional fit-route action, and close on one row; the title under them at full width.
-Widget _head(BuildContext context, String kind, Widget title, {Widget? action}) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        const BackSel(),
-        const Spacer(),
-        ?action,
-        const CloseSel(),
-      ]),
-      Text(kind, style: TextStyle(fontSize: 13, color: context.tones.muted, fontWeight: FontWeight.w500)),
-      const SizedBox(height: 4),
-      title,
-    ]);
+// Back and close on one row; the title under them at full width.
+Widget _head(BuildContext context, String kind, Widget title) => Column(
+  crossAxisAlignment: CrossAxisAlignment.start,
+  children: [
+    const Row(children: [BackSel(), Spacer(), CloseSel()]),
+    Text(
+      kind,
+      style: TextStyle(
+        fontSize: 13,
+        color: context.tones.muted,
+        fontWeight: FontWeight.w500,
+      ),
+    ),
+    const SizedBox(height: 4),
+    title,
+  ],
+);
 
 Widget _scheduled(BuildContext context) => Padding(
-      padding: const EdgeInsets.only(top: 6, bottom: 4),
-      child: Row(children: [
-        Icon(Icons.schedule, size: 16, color: context.tones.muted),
-        const SizedBox(width: 6),
-        Text(context.l10n.muniScheduled, style: TextStyle(fontSize: 13, color: context.tones.muted)),
-      ]),
-    );
+  padding: const EdgeInsets.only(top: 6, bottom: 4),
+  child: Row(
+    children: [
+      Icon(Icons.schedule, size: 16, color: context.tones.muted),
+      const SizedBox(width: 6),
+      Text(
+        context.l10n.muniScheduled,
+        style: TextStyle(fontSize: 13, color: context.tones.muted),
+      ),
+    ],
+  ),
+);
 
-Widget _note(BuildContext context, String text) =>
-    Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Text(text, style: TextStyle(fontSize: 13, color: context.tones.muted)));
+Widget _note(BuildContext context, String text) => Padding(
+  padding: const EdgeInsets.symmetric(vertical: 6),
+  child: Text(text, style: TextStyle(fontSize: 13, color: context.tones.muted)),
+);
 
 Widget _link(String label, String url) => Align(
-      alignment: Alignment.centerLeft,
-      child: TextButton(
-        style: TextButton.styleFrom(padding: EdgeInsets.zero),
-        onPressed: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
-        child: Text('$label ›'),
-      ),
-    );
+  alignment: Alignment.centerLeft,
+  child: TextButton(
+    style: TextButton.styleFrom(padding: EdgeInsets.zero),
+    onPressed: () =>
+        launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
+    child: Text('$label ›'),
+  ),
+);
 
 class MuniPanel extends StatefulWidget {
   const MuniPanel({super.key, required this.card, required this.scroll});
@@ -127,12 +154,21 @@ class _MuniPanelState extends State<MuniPanel> with _MuniLoad {
         _head(
           context,
           context.l10n.muniLine(c.municipality),
-          Row(children: [
-            MuniBadge(c.ref),
-            const SizedBox(width: 10),
-            Expanded(child: Text(c.name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600))),
-          ]),
-          action: const AutoFrameButton(),
+          Row(
+            children: [
+              MuniBadge(c.ref),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  c.name,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
         _scheduled(context),
         if (table == null) ...[
@@ -140,28 +176,51 @@ class _MuniPanelState extends State<MuniPanel> with _MuniLoad {
           if (page != null) _link(context.l10n.muniTimetableLink, page),
         ] else ...[
           const SizedBox(height: 8),
-          Text(context.l10n.muniNextDepartures, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+          Text(
+            context.l10n.muniNextDepartures,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+          ),
           const SizedBox(height: 4),
           if (rows.isEmpty) _note(context, context.l10n.muniNoMoreToday),
           for (final r in rows)
-            Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(r, style: const TextStyle(fontSize: 16))),
-          if (rows.any((r) => r.contains('≈'))) _note(context, context.l10n.muniApproxNote),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Text(r, style: const TextStyle(fontSize: 16)),
+            ),
+          if (rows.any((r) => r.contains('≈')))
+            _note(context, context.l10n.muniApproxNote),
           for (final l in c.lines)
             if (l.note != null) _note(context, l.note!),
           const SizedBox(height: 8),
-          _note(context, context.l10n.muniTimetableChecked(table.municipality, _date(table.checked))),
-          if (isWebLink(table.source)) _link(context.l10n.muniPageLink, table.source),
+          _note(
+            context,
+            context.l10n.muniTimetableChecked(
+              table.municipality,
+              _date(table.checked),
+            ),
+          ),
+          if (isWebLink(table.source))
+            _link(context.l10n.muniPageLink, table.source),
         ],
         const SizedBox(height: 8),
-        Text(context.l10n.muniRouteSource(muni?.data.attribution ?? '© OpenStreetMap contributors (ODbL)'),
-            style: TextStyle(fontSize: 11, color: context.tones.muted)),
+        Text(
+          context.l10n.muniRouteSource(
+            muni?.data.attribution ?? '© OpenStreetMap contributors (ODbL)',
+          ),
+          style: TextStyle(fontSize: 11, color: context.tones.muted),
+        ),
       ],
     );
   }
 }
 
 class MuniStopPanel extends StatefulWidget {
-  const MuniStopPanel({super.key, required this.id, required this.stop, required this.scroll});
+  const MuniStopPanel({
+    super.key,
+    required this.id,
+    required this.stop,
+    required this.scroll,
+  });
   final String id;
   final MuniStop stop;
   final ScrollController scroll;
@@ -173,7 +232,9 @@ class MuniStopPanel extends StatefulWidget {
 class _MuniStopPanelState extends State<MuniStopPanel> with _MuniLoad {
   @override
   Widget build(BuildContext context) {
-    final cards = muni == null ? const <MuniCard>[] : cardsAtStop(muni!.cards, widget.id);
+    final cards = muni == null
+        ? const <MuniCard>[]
+        : cardsAtStop(muni!.cards, widget.id);
     final now = clock;
     return ListView(
       controller: widget.scroll,
@@ -183,11 +244,17 @@ class _MuniStopPanelState extends State<MuniStopPanel> with _MuniLoad {
         _head(
           context,
           context.l10n.muniStopKicker,
-          Text(widget.stop.name ?? context.l10n.mapSelStop, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+          Text(
+            widget.stop.name ?? context.l10n.mapSelStop,
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+          ),
         ),
         _scheduled(context),
         if (!loaded)
-          const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator()))
+          const Padding(
+            padding: EdgeInsets.all(20),
+            child: Center(child: CircularProgressIndicator()),
+          )
         else if (cards.isEmpty)
           _note(context, context.l10n.muniLinesFailed)
         else ...[
@@ -199,7 +266,10 @@ class _MuniStopPanelState extends State<MuniStopPanel> with _MuniLoad {
               subtitle: Text(
                 c.table == null
                     ? context.l10n.muniNoCheckedTimetable
-                    : switch (muniNextRows(c, now, n: 2)) { [] => context.l10n.muniNoMoreTodayShort, final rows => rows.join('\n') },
+                    : switch (muniNextRows(c, now, n: 2)) {
+                        [] => context.l10n.muniNoMoreTodayShort,
+                        final rows => rows.join('\n'),
+                      },
               ),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => mapSel.value = MuniSel(c),

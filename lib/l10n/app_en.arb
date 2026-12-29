@@ -947,6 +947,8 @@
   "mapNorthUp": "North up",
   "mapCompassOn": "Turn the map with the compass",
   "mapCompassOff": "Stop the compass",
+  "mapAutoFrameOn": "Auto-zoom: on — tap to turn off",
+  "mapAutoFrameOff": "Auto-zoom: off — tap to turn on",
   "lineStopsCount": "Stops · {n}",
   "lineStopsAll": "Show all",
   "lineStopsFewer": "Fewer",
