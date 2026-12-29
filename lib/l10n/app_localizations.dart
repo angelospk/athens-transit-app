@@ -1196,6 +1196,30 @@ abstract class AppLocalizations {
   /// **'Κανένα τρένο στις επόμενες ώρες.'**
   String get stationNoTrain;
 
+  /// No description provided for @railExactTitle.
+  ///
+  /// In el, this message translates to:
+  /// **'Να έρθει η ειδοποίηση στην ώρα της;'**
+  String get railExactTitle;
+
+  /// No description provided for @railExactBody.
+  ///
+  /// In el, this message translates to:
+  /// **'Ενεργοποίησε την άδεια «Ξυπνητήρια και υπενθυμίσεις» στις ρυθμίσεις του Android για να έρθει η ειδοποίηση στην ώρα της.'**
+  String get railExactBody;
+
+  /// No description provided for @railInexact.
+  ///
+  /// In el, this message translates to:
+  /// **'Χωρίς άδεια για ακριβείς ειδοποιήσεις, η ειδοποίηση μπορεί να καθυστερήσει.'**
+  String get railInexact;
+
+  /// No description provided for @railSnapshot.
+  ///
+  /// In el, this message translates to:
+  /// **'Η ειδοποίηση βασίζεται στην ώρα που βλέπεις εδώ. Δεν αλλάζει αν το δρομολόγιο καθυστερήσει.'**
+  String get railSnapshot;
+
   /// No description provided for @railBefore.
   ///
   /// In el, this message translates to:

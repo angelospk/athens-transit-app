@@ -86,6 +86,52 @@ List<MethodCall> _notifications(WidgetTester t) {
 }
 
 void main() {
+  test('midnight polling jitter preserves the scheduled service day', () {
+    for (final second in [-3, 3]) {
+      final at = DateTime.utc(2026, 12, 29, 22, 0, second);
+      expect(railServiceDay('00:00', at), '2026-12-30');
+      expect(railServiceDay('24:00', at), '2026-12-29');
+      expect(railServiceDay('23:59', at), '2026-12-29');
+    }
+  });
+
+  test('corrupt persisted rail entries are ignored', () async {
+    SharedPreferences.setMockInitialValues({});
+    final p = await SharedPreferences.getInstance();
+    const key = 'railNote.v1.T6';
+    await p.setString(key, 'invalid');
+    expect(AlertService.railNote(p, 'T6', DateTime.now()), isNull);
+    for (final entry in <List<String>>[
+      [],
+      ['1'],
+      ['5001', 'bad'],
+      ['bad', '9999999999999'],
+      ['4242', '9999999999999'],
+    ]) {
+      await p.setStringList(key, entry);
+      expect(AlertService.railNote(p, 'T6', DateTime.now()), isNull);
+    }
+  });
+
+  testWidgets(
+    'a failed Android acknowledgement still clears payload, bell and notification',
+    (t) async {
+      final calls = _notifications(t);
+      SharedPreferences.setMockInitialValues({
+        'railNote.v1.T6': ['5001', '9999999999999'],
+        'timenote_v1.5001': 'payload',
+      });
+      final p = await SharedPreferences.getInstance();
+      await expectLater(
+        AlertService.clearRail(p, 'T6', 5001, (_) async => false),
+        throwsStateError,
+      );
+      expect(p.containsKey('timenote_v1.5001'), isFalse);
+      expect(p.containsKey('railNote.v1.T6'), isFalse);
+      expect(calls.last.method, 'cancel');
+    },
+  );
+
   testWidgets(
     'a metro arrival arms once, expires at the lead time and cancels by id',
     (t) async {

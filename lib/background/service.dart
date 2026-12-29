@@ -395,6 +395,7 @@ class AlertService {
   static Future<bool> ensurePermissions(
     BuildContext context, {
     bool weekly = false,
+    bool rail = false,
   }) async {
     final p = await askNotifications();
     final android = _notes
@@ -403,15 +404,20 @@ class AlertService {
         >();
     // Exact alarms open a settings page, not a question: say why first, and let the user skip it (the
     // rule still starts, maybe some minutes late).
-    if (weekly &&
+    if (p &&
+        (weekly || rail) &&
         android != null &&
         await android.canScheduleExactNotifications() == false &&
         context.mounted) {
       final go = await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
-          title: Text(c.l10n.serviceExactAlarmTitle),
-          content: Text(c.l10n.serviceExactAlarmBody),
+          title: Text(
+            rail ? c.l10n.railExactTitle : c.l10n.serviceExactAlarmTitle,
+          ),
+          content: Text(
+            rail ? c.l10n.railExactBody : c.l10n.serviceExactAlarmBody,
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(c, false),
@@ -619,10 +625,21 @@ class AlertService {
   // when the board refreshes so a delayed train can still be cancelled.
   static const _railPrefix = 'railNote.v1.';
   static int? railNote(SharedPreferences prefs, String key, DateTime now) {
-    final entry = prefs.getStringList('$_railPrefix$key');
-    if (entry == null || int.parse(entry.last) <= now.millisecondsSinceEpoch)
+    final entry = prefs.get('$_railPrefix$key');
+    if (entry is! List ||
+        entry.length != 2 ||
+        entry.first is! String ||
+        entry.last is! String)
       return null;
-    return int.parse(entry.first);
+    final id = int.tryParse(entry.first as String);
+    final expires = int.tryParse(entry.last as String);
+    if (id == null ||
+        id < _noteAlarmBase ||
+        id >= _noteAlarmBase + 100000 ||
+        expires == null ||
+        expires <= now.millisecondsSinceEpoch)
+      return null;
+    return id;
   }
 
   static Future<void> armRail(
@@ -655,13 +672,36 @@ class AlertService {
 
   static Future<void> cancelRail(String key, int id) async {
     final prefs = await SharedPreferences.getInstance();
-    if (Platform.isAndroid) {
-      if (!await AndroidAlarmManager.cancel(id))
-        throw StateError('Could not cancel rail reminder');
-      await prefs.remove('$_notePrefix$id');
+    await clearRail(
+      prefs,
+      key,
+      id,
+      Platform.isAndroid ? AndroidAlarmManager.cancel : null,
+    );
+  }
+
+  @visibleForTesting
+  static Future<void> clearRail(
+    SharedPreferences prefs,
+    String key,
+    int id,
+    Future<bool> Function(int)? cancelAlarm,
+  ) async {
+    // AlarmService returns success even for a missing PendingIntent. A false
+    // acknowledgement is an error, but removing the payload disarms noteFired.
+    try {
+      if (cancelAlarm != null && !await cancelAlarm(id)) {
+        throw StateError('Could not confirm rail alarm cancellation');
+      }
+    } finally {
+      if (cancelAlarm != null) await prefs.remove('$_notePrefix$id');
+      try {
+        await _notes.cancel(id: id);
+      } finally {
+        if (cancelAlarm != null) await prefs.remove('$_railPrefix$key');
+      }
+      if (cancelAlarm == null) await prefs.remove('$_railPrefix$key');
     }
-    await _notes.cancel(id: id);
-    await prefs.remove('$_railPrefix$key');
   }
 
   static Future<bool> _noteAt(

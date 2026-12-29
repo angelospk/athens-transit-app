@@ -26,6 +26,24 @@ import 'theme.dart';
 import 'trip_focus.dart' show openWalk;
 import 'widgets.dart';
 
+// Infer the GTFS service day from the nearest occurrence of the scheduled
+// clock. A few seconds of network jitter must not move midnight to another day.
+String railServiceDay(String clock, DateTime estimate) {
+  final parts = clock.split(':');
+  final hour = int.tryParse(parts.first);
+  final minute = parts.length > 1 ? int.tryParse(parts[1]) : null;
+  if (hour == null || minute == null) return athensDay(estimate);
+  final wall = athensWall(estimate);
+  final scheduled = DateTime.utc(wall.year, wall.month, wall.day, hour, minute);
+  final days = (wall.difference(scheduled).inSeconds / Duration.secondsPerDay)
+      .round();
+  return DateTime.utc(
+    wall.year,
+    wall.month,
+    wall.day + days,
+  ).toIso8601String().substring(0, 10);
+}
+
 class StationPanel extends StatefulWidget {
   const StationPanel({
     super.key,
@@ -106,6 +124,8 @@ class _StationPanelState extends State<StationPanel>
                           child: Text(l.railCancel),
                         )
                       else ...[
+                        Text(l.railSnapshot),
+                        const SizedBox(height: 12),
                         Text(l.railBefore),
                         Wrap(
                           spacing: 8,
@@ -131,7 +151,7 @@ class _StationPanelState extends State<StationPanel>
                   await AlertService.cancelRail(key, armed);
                 } else if (!await AlertService.ensurePermissions(
                   context,
-                  weekly: true,
+                  rail: true,
                 )) {
                   messenger.showSnackBar(
                     SnackBar(content: Text(l.commonNoNotificationPermission)),
@@ -145,7 +165,7 @@ class _StationPanelState extends State<StationPanel>
                   );
                   if (!await AlertService.exactAllowed())
                     messenger.showSnackBar(
-                      SnackBar(content: Text(l.alertWeeklyInexact)),
+                      SnackBar(content: Text(l.railInexact)),
                     );
                 }
               } catch (_) {
@@ -741,7 +761,7 @@ class _StationPanelState extends State<StationPanel>
                 ),
                 if (d['in_s'] case final num seconds)
                   _bell(
-                    '${widget.sel.name}|${d['line']}|${d['headsign']}|${d['t']}|${athensDay(_boardAt.add(Duration(seconds: seconds.toInt())))}',
+                    '${widget.sel.name}|${d['line']}|${d['headsign']}|${d['t']}|${railServiceDay('${d['t']}', _boardAt.add(Duration(seconds: seconds.toInt())))}',
                     "${d['line']} ${titleCase('${d['headsign'] ?? ''}')}",
                     _boardAt.add(Duration(seconds: seconds.toInt())),
                   ),

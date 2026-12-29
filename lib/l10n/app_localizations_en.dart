@@ -686,6 +686,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stationNoTrain => 'No trains in the next few hours.';
 
   @override
+  String get railExactTitle => 'Notify me on time?';
+
+  @override
+  String get railExactBody =>
+      'Allow “Alarms & reminders” in Android settings to receive this alert on time.';
+
+  @override
+  String get railInexact => 'Without exact alarms, this alert may arrive late.';
+
+  @override
+  String get railSnapshot =>
+      'The alert uses the estimate shown here. It won’t adjust for later delays.';
+
+  @override
   String get railBefore => 'Remind me before the estimated arrival';
 
   @override

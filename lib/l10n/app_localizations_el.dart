@@ -696,6 +696,21 @@ class AppLocalizationsEl extends AppLocalizations {
   String get stationNoTrain => 'Κανένα τρένο στις επόμενες ώρες.';
 
   @override
+  String get railExactTitle => 'Να έρθει η ειδοποίηση στην ώρα της;';
+
+  @override
+  String get railExactBody =>
+      'Ενεργοποίησε την άδεια «Ξυπνητήρια και υπενθυμίσεις» στις ρυθμίσεις του Android για να έρθει η ειδοποίηση στην ώρα της.';
+
+  @override
+  String get railInexact =>
+      'Χωρίς άδεια για ακριβείς ειδοποιήσεις, η ειδοποίηση μπορεί να καθυστερήσει.';
+
+  @override
+  String get railSnapshot =>
+      'Η ειδοποίηση βασίζεται στην ώρα που βλέπεις εδώ. Δεν αλλάζει αν το δρομολόγιο καθυστερήσει.';
+
+  @override
   String get railBefore => 'Ειδοποίηση πριν από την εκτιμώμενη άφιξη';
 
   @override
