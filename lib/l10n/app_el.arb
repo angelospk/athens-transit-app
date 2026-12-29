@@ -238,6 +238,7 @@
     "description": "The trip planner page title, also the back label to it"
   },
   "plannerMyLocation": "Η θέση μου",
+  "plannerClear": "Καθαρισμός",
   "stopPlanTo": "Πώς πάω εκεί",
   "stopPlanFrom": "Ταξίδι από εδώ",
   "plannerPickOnMap": "Διάλεξε στον χάρτη",

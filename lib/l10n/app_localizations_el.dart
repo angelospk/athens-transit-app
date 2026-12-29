@@ -358,6 +358,9 @@ class AppLocalizationsEl extends AppLocalizations {
   String get plannerMyLocation => 'Η θέση μου';
 
   @override
+  String get plannerClear => 'Καθαρισμός';
+
+  @override
   String get stopPlanTo => 'Πώς πάω εκεί';
 
   @override

@@ -206,6 +206,7 @@ typedef _PlaceSources = ({
 class _PlannerScreenState extends State<PlannerScreen> {
   _End? _from, _to;
   bool _locating = false, _metro = true, _failed = false;
+  bool _autoLocate = true;
   DateTime? _at; // UTC instant; null: now
   bool get _inAthens => Deps.of(context).api.city == City.athens;
   Set<PlanMode> get _modes =>
@@ -270,6 +271,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
         _to = s.to;
         _at = s.at;
         _metro = s.metro;
+        _autoLocate = false;
       }
       _init();
     }
@@ -329,20 +331,36 @@ class _PlannerScreenState extends State<PlannerScreen> {
         /* no suburban suggestion */
       }
     }
-    if (mounted && _from == null && reopenedState(context) == null && !_locating) _here();
+    if (mounted && _from == null && _autoLocate && !_locating) unawaited(_here());
   }
 
   // At start: the position only if location is already allowed; the map asks for it, with a reason.
   Future<void> _here() async {
+    if (!_autoLocate) return;
     setState(() => _locating = true);
     final p = await knownPosition();
-    if (!mounted) return;
+    if (!mounted || !_autoLocate) return;
     setState(() {
       _locating = false;
       if (_from == null && p != null && Deps.of(context).api.city.containsPlace(p)) {
         _from = (label: context.l10n.plannerMyLocation, pts: [p]);
       }
     });
+  }
+
+  void _clear() {
+    setState(() {
+      _from = _to = null;
+      _at = null;
+      _autoLocate = _locating = false;
+      _timedKey = _planKey = null;
+      _timed = null;
+      _scheduledPlan = _livePlan = null;
+      _boardsInFlight = null;
+      _planBusy = false;
+      _planSeq++;
+    });
+    clearTripPreview();
   }
 
   Future<void> _pick(bool from) async {
@@ -393,7 +411,8 @@ class _PlannerScreenState extends State<PlannerScreen> {
         .city
         .rail; // a city with metro data (Athens)
     keepPageState(context, (from: from, to: to, at: _at, metro: _metro));
-    return SafeArea(
+    final body = SafeArea(
+      top: false,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 110),
         children: [
@@ -516,6 +535,16 @@ class _PlannerScreenState extends State<PlannerScreen> {
             ),
         ],
       ),
+    );
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(context.l10n.plannerTitle),
+        actions: [
+          if (from != null || to != null)
+            TextButton(onPressed: _clear, child: Text(context.l10n.plannerClear)),
+        ],
+      ),
+      body: body,
     );
   }
 

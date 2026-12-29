@@ -329,9 +329,9 @@ Object? reopenedState(BuildContext context) =>
     switch (ModalRoute.of(context)?.settings.arguments) { _Reopened(:final state) => state, _ => null };
 
 /// A page over the map, with its title and a back arrow. The title also names it for «‹ Πίσω».
-Future<void> openPage(String title, Widget body, {Object? restored}) =>
+Future<void> openPage(String title, Widget body) =>
     navKey.currentState?.push(MaterialPageRoute<void>(
-      settings: RouteSettings(name: title, arguments: restored == null ? null : _Reopened(restored)),
+      settings: RouteSettings(name: title),
       // The Android navigation bar (3 buttons or gestures) and the iPhone home indicator lie over the page's foot.
       builder: (_) => Scaffold(appBar: AppBar(title: Text(title)), body: SafeArea(top: false, child: body)),
     )) ??
@@ -404,7 +404,7 @@ bool finishPlannerMapPick([Pt? at]) {
   final pick = plannerMapPick.value;
   if (pick == null) return false;
   plannerMapPick.value = null;
-  openPage(l10n.plannerTitle, PlannerScreen(stopLines: pick.stopLines), restored: pick.restore(at));
+  openPlannerPage(PlannerScreen(stopLines: pick.stopLines), restored: pick.restore(at));
   return true;
 }
 
@@ -412,7 +412,19 @@ void showPlanner({PlanEnd? from, PlanEnd? to, bool keepTrip = false, Map<PlanEnd
   if (!keepTrip && activeTrip.value != null) stopTripFocus(); // a new trip to plan: the followed one leaves the map
   _toMap(keepTrip: keepTrip); // first: a planner already open closes, and leaves the request to the new one
   planRequest.value = (from: from, to: to);
-  openPage(l10n.plannerTitle, PlannerScreen(stopLines: stopLines));
+  openPlannerPage(PlannerScreen(stopLines: stopLines));
+}
+
+void openPlannerPage(PlannerScreen planner, {Object? restored}) {
+  navKey.currentState?.push(MaterialPageRoute<void>(
+    settings: RouteSettings(name: l10n.plannerTitle, arguments: restored == null ? null : _Reopened(restored)),
+    builder: (_) => planner,
+  ));
+}
+
+void clearTripPreview() {
+  tripDraw.value = activeTrip.value?.draw;
+  tripPreviewLeg.value = null;
 }
 
 /// Opens s on the map's sheet. From a page: back from s reopens the pages it closed.

@@ -349,6 +349,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get plannerMyLocation => 'My location';
 
   @override
+  String get plannerClear => 'Clear';
+
+  @override
   String get stopPlanTo => 'Get directions here';
 
   @override
