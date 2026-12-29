@@ -120,6 +120,7 @@ FakeNet _volos() => FakeNet()
   ..on(r'/vol/v1/lines/[12]/schedule', (_) => json({}, 404))
   ..on(r'/vol/v1/lines/[12]$', (r) => json({'line': r.url.pathSegments.last, 'updated_at': nowS(), 'next_update_at': nowS() + 30, 'vehicles': []}))
   ..on(r'/vol/v1/vehicles/tiles/\d+/\d+/\d+$', (_) => json({'updated_at': nowS(), 'next_update_at': nowS() + 30, 'vehicles': []}))
+  ..on(r'/vol/v2/stops/vol%3A[12]$', (_) => json({'arrivals': []}))
   ..on(r'/vol/v2/plan\?', (_) => json(_plan()));
 
 void main() {
