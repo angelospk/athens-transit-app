@@ -140,7 +140,6 @@ Future<void> _pump(WidgetTester t, {City city = City.athens}) async {
 Future<Map<String, Object?>> _share(
   WidgetTester t, {
   City city = City.athens,
-  String? Function(String city)? checkCity,
 }) async {
   debugLocale = greek;
   addTearDown(() => debugLocale = null);
