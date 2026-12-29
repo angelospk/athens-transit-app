@@ -26,6 +26,7 @@ fi
 flutter analyze --no-fatal-infos --fatal-warnings lib test integration_test
 flutter test --no-pub
 python3 tool/check_assets.py
+python3 tool/check_workflow_pins.py
 
 # Keep the generated integration fixture deterministic without needing an emulator.
 tmp_a="$(mktemp)"
