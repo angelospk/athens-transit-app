@@ -473,7 +473,7 @@ class RouteScreen extends StatelessWidget {
             top: false,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-              child: _RouteActionBar(
+              child: TripRouteActions(
                 enabled: !unavailable && reading?.asked != false,
                 steps: steps,
                 from: from,
@@ -698,16 +698,17 @@ class RouteScreen extends StatelessWidget {
 /// Single compact bottom action bar for a planned trip:
 /// primary «Ξεκίνα στις {time} · Ακολούθησε» (or «Ακολούθησε τη διαδρομή»), compact reminder toggle
 /// (timed trips), and compact Telegram bot share icon button.
-class _RouteActionBar extends StatefulWidget {
-  const _RouteActionBar({
-    required this.enabled,
+class TripRouteActions extends StatefulWidget {
+  const TripRouteActions({
+    super.key,
+    this.enabled = true,
     required this.steps,
     required this.from,
     required this.to,
     required this.timed,
     required this.total,
-    required this.live,
-    required this.onStart,
+    this.live = true,
+    this.onStart,
     this.itinerary,
   });
 
@@ -718,13 +719,13 @@ class _RouteActionBar extends StatefulWidget {
   final Itinerary? itinerary;
   final int total;
   final bool live;
-  final ValueChanged<bool> onStart;
+  final ValueChanged<bool>? onStart;
 
   @override
-  State<_RouteActionBar> createState() => _RouteActionBarState();
+  State<TripRouteActions> createState() => _TripRouteActionsState();
 }
 
-class _RouteActionBarState extends State<_RouteActionBar> {
+class _TripRouteActionsState extends State<TripRouteActions> {
   bool _remindOn = false, _busy = false;
 
   int get _now =>
@@ -751,7 +752,7 @@ class _RouteActionBarState extends State<_RouteActionBar> {
   }
 
   @override
-  void didUpdateWidget(_RouteActionBar oldWidget) {
+  void didUpdateWidget(TripRouteActions oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.timed?.depart != widget.timed?.depart ||
         oldWidget.from.label != widget.from.label ||
@@ -875,6 +876,28 @@ class _RouteActionBarState extends State<_RouteActionBar> {
                     : l.routeStartReminderArmed(time)
               : l.routeStartReminder
         : l.routeStartReminder;
+    final start = widget.onStart;
+    if (start == null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (at != null && time != null)
+            SwitchListTile(
+              key: const ValueKey('routeStartReminder'),
+              title: Text(l.routeStartReminder),
+              subtitle: armed ? Text(reminderTip) : null,
+              value: armed,
+              onChanged: _busy || past ? null : _toggleRemind,
+            ),
+          ListTile(
+            key: const ValueKey('routeShareTelegram'),
+            leading: const Icon(Icons.send_outlined),
+            title: Text(l.routeShareTelegram),
+            onTap: _busy ? null : _share,
+          ),
+        ],
+      );
+    }
     return Row(
       children: [
         Expanded(
@@ -883,7 +906,7 @@ class _RouteActionBarState extends State<_RouteActionBar> {
             style: FilledButton.styleFrom(
               minimumSize: const Size.fromHeight(48),
             ),
-            onPressed: widget.enabled ? () => widget.onStart(background) : null,
+            onPressed: widget.enabled ? () => start(background) : null,
             icon: const Icon(Icons.navigation, size: 20),
             label: Text(
               primaryLabel,

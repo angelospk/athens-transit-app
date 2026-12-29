@@ -42,7 +42,7 @@ void main() {
       await idle(t, const Duration(seconds: 1));
       debugPrint('TRACE focus ${screenText()}');
       for (var k = 0; k < 2; k++) {
-        await t.tap(find.byKey(const ValueKey('tripAllStepsBtn')));
+        await openTripAllSteps(t);
         await t.pumpAndSettle();
         final advance = find.byKey(const ValueKey('tripAdvanceBtn'));
         await t.ensureVisible(advance);

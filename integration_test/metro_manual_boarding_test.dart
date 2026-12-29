@@ -85,14 +85,14 @@ void main() {
           await t.tap(finder);
         }
 
-        await tap(find.text('Δες το επόμενο'));
+        await tap(find.byKey(const ValueKey('tripNextStep')));
         await waitFor(t, find.text('Βήμα 2 από 5'));
         expect(trip.run.leg, 0);
         expect(progress, findsNothing);
         await tap(find.byKey(const ValueKey('tripPreviewBack')));
         await tap(find.text('Έφτασα'));
         await waitFor(t, find.text('Είμαι στην αποβάθρα'));
-        await tap(find.byKey(const ValueKey('tripAllStepsBtn')));
+        await openTripAllSteps(t);
         await tap(find.descendant(
           of: find.byKey(const ValueKey('tripStep1')),
           matching: find.text('Είμαι στην αποβάθρα'),

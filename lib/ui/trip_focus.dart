@@ -36,7 +36,12 @@ import 'map_sel.dart' show PlanEnd, showPlanner, startTripFocus, activeTrip;
 import 'plan_rows.dart' show planClock;
 import 'evening_home.dart' show showEveningBackup;
 import 'route_screen.dart'
-    show StepExitLine, routeStepTitle, tripLine, walkToStation;
+    show
+        StepExitLine,
+        TripRouteActions,
+        routeStepTitle,
+        tripLine,
+        walkToStation;
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -928,6 +933,84 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
       _browseLeg ??
       (widget.trip.arrived ? widget.trip.steps.length : widget.trip.run.leg);
 
+  Future<void> _more() async {
+    final trip = widget.trip;
+    final deps = Deps.maybeOf(context);
+    final l = context.l10n;
+    final action = await showModalBottomSheet<_TripOption>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (context) => SafeArea(
+        top: false,
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.only(bottom: 12),
+          children: [
+            if (!trip.arrived && _browseLeg == null && deps != null)
+              ValueListenableBuilder<bool>(
+                valueListenable: deps.api.net,
+                builder: (context, online, _) => ListTile(
+                  key: const ValueKey('tripRerouteFromHereBtn'),
+                  leading: const Icon(Icons.alt_route),
+                  title: Text(l.tripReroute),
+                  enabled: online && _lastFix != null && !_rerouteBusy,
+                  onTap: () => Navigator.pop(context, _TripOption.reroute),
+                ),
+              ),
+            ListTile(
+              key: const ValueKey('tripAllStepsBtn'),
+              leading: const Icon(Icons.list_alt_outlined),
+              title: Text(l.tripAllSteps),
+              onTap: () => Navigator.pop(context, _TripOption.steps),
+            ),
+            TripRouteActions(
+              steps: trip.steps,
+              from: trip.from,
+              to: trip.to,
+              timed: (
+                depart: DateTime.fromMillisecondsSinceEpoch(
+                  trip.plan.departAt * 1000,
+                ),
+                arrive: DateTime.fromMillisecondsSinceEpoch(
+                  trip.plan.arriveAt * 1000,
+                ),
+              ),
+              itinerary: trip.plan,
+              total: (trip.plan.durationS / 60).round(),
+            ),
+            if (!trip.arrived)
+              StatefulBuilder(
+                builder: (context, update) => CheckboxListTile(
+                  key: const ValueKey('tripAlightAlerts'),
+                  controlAffinity: ListTileControlAffinity.leading,
+                  title: Text(l.tripAlightAlerts),
+                  value: !trip.alightMuted,
+                  onChanged: (v) {
+                    update(() {
+                      trip.alightMuted = v != true;
+                      trip.alertsChangedAt =
+                          DateTime.now().microsecondsSinceEpoch;
+                    });
+                    unawaited(tripSync?.call(trip, nudge: true));
+                  },
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || !identical(widget.trip, trip)) return;
+    switch (action) {
+      case _TripOption.steps:
+        _allSteps();
+      case _TripOption.reroute:
+        if (_lastFix case final at?) await _reroute(at, automatic: false);
+      case null:
+        break;
+    }
+  }
+
   /// Look at step [k] (the step now: back to following it) and pan the map there.
   void _browse(int k) {
     final trip = widget.trip;
@@ -1289,10 +1372,9 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
         ? shown
         : null;
     final viewed = _viewed;
-    final previewButtonStyle = TextButton.styleFrom(
+    final previewButtonStyle = IconButton.styleFrom(
       foregroundColor: fg,
       disabledForegroundColor: fg.withValues(alpha: .3),
-      padding: const EdgeInsets.symmetric(horizontal: 6),
     );
     final Widget mark = s == null
         ? Icon(Icons.check_circle, color: fg, size: 28)
@@ -1359,7 +1441,20 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
                       ),
                     ),
                   ),
-                const SizedBox(width: 8),
+                IconButton(
+                  key: const ValueKey('tripPrevStep'),
+                  tooltip: l.tripPrevStep,
+                  style: previewButtonStyle,
+                  onPressed: viewed > 0 ? () => _browse(_viewed - 1) : null,
+                  icon: const Icon(Icons.chevron_left, size: 20),
+                ),
+                IconButton(
+                  key: const ValueKey('tripNextStep'),
+                  tooltip: l.tripNextStep,
+                  style: previewButtonStyle,
+                  onPressed: viewed + 1 < n ? () => _browse(_viewed + 1) : null,
+                  icon: const Icon(Icons.chevron_right, size: 20),
+                ),
               ],
             ),
             Padding(
@@ -1424,32 +1519,6 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
                   ],
                 ),
               ),
-            if (!trip.arrived)
-              Material(
-                color: Colors.transparent,
-                child: CheckboxListTile(
-                  key: const ValueKey('tripAlightAlerts'),
-                  contentPadding: EdgeInsets.zero,
-                  dense: true,
-                  controlAffinity: ListTileControlAffinity.leading,
-                  activeColor: fg,
-                  checkColor: bg,
-                  side: BorderSide(color: sub),
-                  title: Text(
-                    l.tripAlightAlerts,
-                    style: TextStyle(color: fg, fontSize: 13),
-                  ),
-                  value: !trip.alightMuted,
-                  onChanged: (v) {
-                    setState(() {
-                      trip.alightMuted = v != true;
-                      trip.alertsChangedAt =
-                          DateTime.now().microsecondsSinceEpoch;
-                    });
-                    unawaited(tripSync?.call(trip, nudge: true));
-                  },
-                ),
-              ),
             if (!preview && _rerouteStatus != null)
               Padding(
                 padding: const EdgeInsets.only(top: 4, right: 8),
@@ -1468,26 +1537,6 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
                       ),
                   ],
                 ),
-              ),
-            if (!preview && !trip.arrived && s != null && deps != null)
-              ValueListenableBuilder<bool>(
-                valueListenable: deps.api.net,
-                builder: (context, online, _) {
-                  final canReroute =
-                      online && _lastFix != null && !_rerouteBusy;
-                  return TextButton.icon(
-                    key: const ValueKey('tripRerouteFromHereBtn'),
-                    style: TextButton.styleFrom(
-                      foregroundColor: fg,
-                      minimumSize: const Size(0, 44),
-                    ),
-                    onPressed: canReroute
-                        ? () => _reroute(_lastFix!, automatic: false)
-                        : null,
-                    icon: const Icon(Icons.alt_route),
-                    label: Text(l.tripReroute),
-                  );
-                },
               ),
             if (!preview &&
                 run.missed &&
@@ -1610,37 +1659,6 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
                 ),
               ),
             ],
-            // The other steps, while the trip runs on.
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Flexible(
-                    child: TextButton.icon(
-                      key: const ValueKey('tripPrevStep'),
-                      style: previewButtonStyle,
-                      onPressed: viewed > 0 ? () => _browse(_viewed - 1) : null,
-                      icon: const Icon(Icons.chevron_left, size: 18),
-                      label: Text(l.tripPrevStep),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  Flexible(
-                    child: TextButton.icon(
-                      key: const ValueKey('tripNextStep'),
-                      style: previewButtonStyle,
-                      onPressed: viewed + 1 < n
-                          ? () => _browse(_viewed + 1)
-                          : null,
-                      icon: const Icon(Icons.chevron_right, size: 18),
-                      iconAlignment: IconAlignment.end,
-                      label: Text(l.tripNextStep),
-                    ),
-                  ),
-                ],
-              ),
-            ),
           ],
         ),
       ),
@@ -1733,13 +1751,13 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
               Expanded(
                 flex: 5,
                 child: OutlinedButton(
-                  key: const ValueKey('tripAllStepsBtn'),
+                  key: const ValueKey('tripMoreBtn'),
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                   ),
-                  onPressed: _allSteps,
+                  onPressed: _more,
                   child: Text(
-                    l.tripAllSteps,
+                    l.tripMore,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -1776,6 +1794,8 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
     );
   }
 }
+
+enum _TripOption { reroute, steps }
 
 /// A straight-line distance as shown: to 10 m under 100 m, else to 50 m.
 int roundWalkM(double m) =>

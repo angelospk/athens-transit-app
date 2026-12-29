@@ -2,6 +2,8 @@
 // where the bus goes, long names under the title), the moments' text, the next bus live or from the stored
 // timetable (a missed bus offline too), and the app's side: start, sync with «Επόμενο», the card's tap, stop.
 import 'dart:async';
+
+import 'trip_focus_test.dart' show openTripAllSteps;
 import 'dart:convert';
 import 'dart:isolate';
 import 'dart:io';
@@ -801,7 +803,7 @@ void main() {
         ),
       );
       await t.pump();
-      await t.tap(find.byKey(const ValueKey('tripAllStepsBtn')));
+      await openTripAllSteps(t);
         await t.pumpAndSettle();
         await t.tap(find.byKey(const ValueKey('tripAdvanceBtn')));
       await t.pump();

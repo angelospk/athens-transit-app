@@ -5782,7 +5782,7 @@ abstract class AppLocalizations {
   /// No description provided for @tripReroute.
   ///
   /// In el, this message translates to:
-  /// **'Αναπροσαρμογή'**
+  /// **'Νέα διαδρομή από εδώ'**
   String get tripReroute;
 
   /// No description provided for @tripRerouteSearching.
@@ -5868,6 +5868,12 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Όλα τα βήματα'**
   String get tripAllSteps;
+
+  /// No description provided for @tripMore.
+  ///
+  /// In el, this message translates to:
+  /// **'Περισσότερα'**
+  String get tripMore;
 
   /// Trip focus bar: ends trip focus mode.
   ///

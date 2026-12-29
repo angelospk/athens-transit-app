@@ -4003,7 +4003,7 @@
     }
   },
   "tripReplan": "Βρες νέα διαδρομή",
-  "tripReroute": "Αναπροσαρμογή",
+  "tripReroute": "Νέα διαδρομή από εδώ",
   "tripRerouteSearching": "Εκτός διαδρομής · αναζήτηση νέας διαδρομής…",
   "tripRerouteReady": "Νέα διαδρομή από τη θέση σου",
   "tripRerouteUndo": "Αναίρεση",
@@ -4070,6 +4070,7 @@
     "description": "Trip focus card: the countdown at zero."
   },
   "tripAllSteps": "Όλα τα βήματα",
+  "tripMore": "Περισσότερα",
   "@tripAllSteps": {
     "description": "Trip focus bar: opens the list of the trip's steps."
   },
