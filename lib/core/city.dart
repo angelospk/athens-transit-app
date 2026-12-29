@@ -11,7 +11,7 @@ import 'nearby.dart' show fold;
 // `--dart-define=API_BASE=http://127.0.0.1:18095` points a debug build at a local backend (QA).
 const apiBase = String.fromEnvironment('API_BASE', defaultValue: 'https://transit.haroldpoi.dev');
 const staticBase = 'https://angelospk.github.io/staseis-rt/static/v1';
-const tripsUrl = 'https://bus.haroldpoi.dev/trips.json';
+const tripsUrl = 'https://staseis.gr/trips.json';
 /// One backend serves every citybus.gr city, one path per city code.
 const citybusApi = 'https://staseis-rt.haroldpoi.dev';
 
