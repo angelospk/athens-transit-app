@@ -933,7 +933,12 @@ class Api {
       }
     }
     if (j is! Map<String, dynamic> || !validDay(j, date)) return null;
-    final d = DayStats.fromJson(_own(j) as Map<String, dynamic>);
+    final DayStats d;
+    try {
+      d = DayStats.fromJson(_own(j) as Map<String, dynamic>);
+    } on TypeError {
+      return null; // a field validDay does not check has the wrong shape
+    }
     return complete(d, citybus: city.code != null) ? d : null;
   }
 
