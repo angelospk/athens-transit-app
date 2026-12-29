@@ -686,6 +686,36 @@ abstract class AppLocalizations {
   /// **'Η θέση μου'**
   String get plannerMyLocation;
 
+  /// No description provided for @plannerPickOnMap.
+  ///
+  /// In el, this message translates to:
+  /// **'Διάλεξε στον χάρτη'**
+  String get plannerPickOnMap;
+
+  /// No description provided for @plannerTapOrigin.
+  ///
+  /// In el, this message translates to:
+  /// **'Πάτα στον χάρτη την αφετηρία'**
+  String get plannerTapOrigin;
+
+  /// No description provided for @plannerTapDestination.
+  ///
+  /// In el, this message translates to:
+  /// **'Πάτα στον χάρτη τον προορισμό'**
+  String get plannerTapDestination;
+
+  /// No description provided for @plannerMapOrigin.
+  ///
+  /// In el, this message translates to:
+  /// **'Αφετηρία στον χάρτη'**
+  String get plannerMapOrigin;
+
+  /// No description provided for @plannerMapDestination.
+  ///
+  /// In el, this message translates to:
+  /// **'Προορισμός στον χάρτη'**
+  String get plannerMapDestination;
+
   /// No description provided for @plannerFrom.
   ///
   /// In el, this message translates to:

@@ -328,7 +328,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
         /* no suburban suggestion */
       }
     }
-    if (mounted && _from == null) _here();
+    if (mounted && _from == null && reopenedState(context) == null && !_locating) _here();
   }
 
   // At start: the position only if location is already allowed; the map asks for it, with a reason.
@@ -338,13 +338,14 @@ class _PlannerScreenState extends State<PlannerScreen> {
     if (!mounted) return;
     setState(() {
       _locating = false;
-      if (p != null && Deps.of(context).api.city.containsPlace(p))
+      if (_from == null && p != null && Deps.of(context).api.city.containsPlace(p)) {
         _from = (label: context.l10n.plannerMyLocation, pts: [p]);
+      }
     });
   }
 
   Future<void> _pick(bool from) async {
-    final got = await showModalBottomSheet<_End>(
+    final got = await showModalBottomSheet<Object>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true, // with the keyboard up the sheet reached under the status bar and the island
@@ -360,7 +361,25 @@ class _PlannerScreenState extends State<PlannerScreen> {
       ),
     );
     if (got == null || !mounted) return;
-    setState(() => from ? _from = got : _to = got);
+    if (got == _PickOnMap.option) {
+      _pickOnMap(from);
+    } else if (got case final _End end) {
+      setState(() => from ? _from = end : _to = end);
+    }
+  }
+
+  void _pickOnMap(bool from) {
+    final a = _from, b = _to, at = _at, metro = _metro;
+    final tx = context.l10n;
+    final label = from ? tx.plannerMapOrigin : tx.plannerMapDestination;
+    startPlannerMapPick((
+      from: from,
+      other: (from ? b : a)?.pts.firstOrNull,
+      restore: (pt) {
+        final end = pt == null ? null : (label: label, pts: [pt]);
+        return (from: from ? end ?? a : a, to: from ? b : end ?? b, at: at, metro: metro);
+      },
+    ));
   }
 
   @override
@@ -424,6 +443,12 @@ class _PlannerScreenState extends State<PlannerScreen> {
             spacing: 8,
             runSpacing: 6,
             children: [
+              if (from == null || to == null)
+                ActionChip(
+                  avatar: const Icon(Icons.map_outlined, size: 18),
+                  label: Text(context.l10n.plannerPickOnMap),
+                  onPressed: () => _pickOnMap(from == null),
+                ),
               ChoiceChip(
                 label: Text(context.l10n.plannerNow),
                 selected: _at == null,
@@ -1503,6 +1528,8 @@ Future<SavedPlace?> askPlace(
 
 String get _nearMe => l10n.plannerNearMeApprox;
 
+enum _PickOnMap { option }
+
 class _PlacePicker extends StatefulWidget {
   const _PlacePicker({
     required this.ix,
@@ -1764,6 +1791,12 @@ class _PlacePickerState extends State<_PlacePicker> {
                         context.l10n.plannerPlacePrivacy,
                         style: TextStyle(fontSize: 13, color: t.muted),
                       ),
+                    ),
+                  if (!widget.home)
+                    ListTile(
+                      leading: const Icon(Icons.map_outlined),
+                      title: Text(context.l10n.plannerPickOnMap),
+                      onTap: () => Navigator.pop(context, _PickOnMap.option),
                     ),
                   ListTile(
                     leading: const Icon(Icons.my_location),

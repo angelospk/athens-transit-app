@@ -358,6 +358,21 @@ class AppLocalizationsEl extends AppLocalizations {
   String get plannerMyLocation => 'Η θέση μου';
 
   @override
+  String get plannerPickOnMap => 'Διάλεξε στον χάρτη';
+
+  @override
+  String get plannerTapOrigin => 'Πάτα στον χάρτη την αφετηρία';
+
+  @override
+  String get plannerTapDestination => 'Πάτα στον χάρτη τον προορισμό';
+
+  @override
+  String get plannerMapOrigin => 'Αφετηρία στον χάρτη';
+
+  @override
+  String get plannerMapDestination => 'Προορισμός στον χάρτη';
+
+  @override
   String get plannerFrom => 'Από';
 
   @override
