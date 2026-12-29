@@ -87,7 +87,7 @@ const _searchDp = 72.0;
 // 16 from the sides.
 const _tabsW = 300.0, _tabsDp = 76.0, _tabsOpenDp = 66.0, _tabsGap = 12.0;
 
-// The map buttons' capsule: 50 × 98 for two buttons, 48 more for north up, 12 under the search field (its foot 56
+// The map buttons' capsule: 50 × 147 for three buttons, 48 more for north up, 12 under the search field (its foot 56
 // under the status bar).
 const _capW = 50.0, _capDp = 147.0, _northDp = 48.0, _capTop = 68.0;
 

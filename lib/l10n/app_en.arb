@@ -733,7 +733,6 @@
   "widgetsLineTooltip": "Line {line}",
   "lineRemoveMine": "Remove from my lines",
   "lineAddMine": "Add to my lines",
-  "lineFitRoute": "Show full route",
   "lineMaxMine": "Up to 5 lines. Remove one of your lines first.",
   "lineNow": "Now",
   "lineTimetable": "Timetable",

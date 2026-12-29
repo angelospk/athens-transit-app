@@ -2606,10 +2606,6 @@
   },
   "lineRemoveMine": "Βγάλε από τις γραμμές μου",
   "lineAddMine": "Στις γραμμές μου",
-  "lineFitRoute": "Όλη η γραμμή",
-  "@lineFitRoute": {
-    "description": "Line card header button: zooms the map to show the whole route."
-  },
   "lineMaxMine": "Ως 5 γραμμές. Βγάλε μία από τις γραμμές σου πρώτα.",
   "lineNow": "Τώρα",
   "@lineNow": {

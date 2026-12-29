@@ -2704,9 +2704,6 @@ class AppLocalizationsEl extends AppLocalizations {
   String get lineAddMine => 'Στις γραμμές μου';
 
   @override
-  String get lineFitRoute => 'Όλη η γραμμή';
-
-  @override
   String get lineMaxMine =>
       'Ως 5 γραμμές. Βγάλε μία από τις γραμμές σου πρώτα.';
 
