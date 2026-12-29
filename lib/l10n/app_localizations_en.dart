@@ -349,6 +349,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get plannerMyLocation => 'My location';
 
   @override
+  String get plannerPickOnMap => 'Choose on map';
+
+  @override
+  String get plannerTapOrigin => 'Tap your starting point on the map';
+
+  @override
+  String get plannerTapDestination => 'Tap your destination on the map';
+
+  @override
+  String get plannerMapOrigin => 'Start on map';
+
+  @override
+  String get plannerMapDestination => 'Destination on map';
+
+  @override
   String get plannerFrom => 'From';
 
   @override

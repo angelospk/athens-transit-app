@@ -529,6 +529,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     _trip = activeTrip.value?..currentLegIndex.addListener(_onLeg);
     stopFix.addListener(_onFix);
     addressPin.addListener(_onAddrPin);
+    plannerMapPick.addListener(_onPlannerMapPick);
     WidgetsBinding.instance.addObserver(this);
     knownPosition(anywhere: true).then((p) {
       if (!mounted) return;
@@ -673,6 +674,8 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     stopFix.value = null;
     addressPin.removeListener(_onAddrPin);
     addressPin.value = null;
+    plannerMapPick.removeListener(_onPlannerMapPick);
+    plannerMapPick.value = null;
     WidgetsBinding.instance.removeObserver(this);
     _refresh?.cancel();
     _glide?.cancel();
@@ -750,16 +753,17 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       );
     }
     _addrWas = a;
+    final at = plannerMapPick.value?.other ?? a?.at;
     _map?.setGeoJsonSource('addrpin', {
       'type': 'FeatureCollection',
       'features': [
-        if (a != null)
+        if (at != null)
           {
             'type': 'Feature',
             'properties': <String, Object>{},
             'geometry': {
               'type': 'Point',
-              'coordinates': [a.at.$2, a.at.$1],
+              'coordinates': [at.$2, at.$1],
             },
           },
       ],
@@ -768,6 +772,13 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       setState(() {});
       _draw();
     }
+  }
+
+  void _onPlannerMapPick() {
+    if (plannerMapPick.value?.other case final other?) {
+      _focus(other.$1, other.$2, 15, 0);
+    }
+    _onAddrPin();
   }
 
   bool _addrTap(LatLng at) {
@@ -3101,7 +3112,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     String layer,
     Annotation? annotation,
   ) {
-    if (_addrTap(at) || _fixTap(at)) return;
+    if (finishPlannerMapPick((at.latitude, at.longitude)) || _addrTap(at) || _fixTap(at)) return;
     if (activeTrip.value != null)
       return; // trip focus mode: no sheet to open anything in
     if (_visibleTrains[id] case final train?) {
@@ -3235,11 +3246,12 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     _styleFor = style;
     final start = _me != null && _inCity(_me!) ? _me! : d.api.city.centre;
     final sel = mapSel.value;
+    final pick = plannerMapPick.value;
     final trip = activeTrip.value; // trip focus mode: the map, the trip's card and bar; no sheet, search or buttons
     // Back closes the menu, the search, pops one sheet level, then folds an open home tab; only from there it leaves
     // the app. A followed trip is left first.
     return ListenableBuilder(
-      listenable: Listenable.merge([homeOpen, searchOpen, activeTrip]),
+      listenable: Listenable.merge([homeOpen, searchOpen, activeTrip, plannerMapPick]),
       builder: (context, child) => PopScope(
         canPop: atHome() && !searchOpen.value,
         onPopInvokedWithResult: (popped, _) {
@@ -3321,7 +3333,8 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                         },
                         // Feature taps go to _tap. An empty-map tap closes an open card first; only on the bare map does it drop a pin.
                         onMapClick: (_, at) {
-                          if (_addrTap(at) ||
+                          if (finishPlannerMapPick((at.latitude, at.longitude)) ||
+                              _addrTap(at) ||
                               _fixTap(at) ||
                               activeTrip.value != null)
                             return;
@@ -3334,7 +3347,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                     ),
                   ),
                   // Direct Trip Planner pill opposite MapControls so riders can plan a trip in one tap.
-                  if (trip == null &&
+                  if (pick == null && trip == null &&
                       sel == null &&
                       stopFix.value == null &&
                       !searchOpen.value &&
@@ -3394,7 +3407,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                     ),
                   // Layers and «πού είμαι» in one capsule under the search field; it fades out where the sheet would cover
                   // it. Only it and the search follow a drag (_extent): the map is not rebuilt.
-                  if (trip == null)
+                  if (pick == null && trip == null)
                     Positioned(
                       right: Ds.gutter,
                       top: inset.top + _capTop,
@@ -3435,7 +3448,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                       ),
                     ),
                   // While fixing a stop, the sheet stays (hidden) and the fix bar sits at the bottom.
-                  if (stopFix.value case final f? when trip == null)
+                  if (stopFix.value case final f? when pick == null && trip == null)
                     Positioned(
                       left: 0,
                       right: 0,
@@ -3471,7 +3484,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                     valueListenable: _extent,
                     builder: (context, e, sheet) {
                       final hidden =
-                          stopFix.value != null ||
+                          pick != null || stopFix.value != null ||
                           trip != null ||
                           (folded && e <= peek + .03);
                       return Offstage(
@@ -3665,7 +3678,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                     ),
                   ),
                   // The home bar floats over the map and the open home sheet, as iOS Find My.
-                  if (showsHomeBar(
+                  if (pick == null && showsHomeBar(
                     sel,
                     trip: trip != null,
                     fixing: stopFix.value != null,
@@ -3677,7 +3690,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                       child: const Center(child: HomeBar()),
                     ),
                   // Last, so the search results lie over the map buttons and the sheet.
-                  if (stopFix.value == null && trip == null)
+                  if (pick == null && stopFix.value == null && trip == null)
                     if (searchOpen.value)
                       Positioned.fill(
                         child: GestureDetector(
@@ -3689,7 +3702,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                           ),
                         ),
                       ),
-                  if (stopFix.value == null && trip == null)
+                  if (pick == null && stopFix.value == null && trip == null)
                     ValueListenableBuilder<double>(
                       valueListenable: _extent,
                       builder: (context, extent, search) =>
@@ -3725,7 +3738,37 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                         ),
                       ),
                     ),
-                  if (trip != null)
+                  if (pick != null)
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: Material(
+                        color: t.ground,
+                        elevation: 8,
+                        borderRadius: const BorderRadius.vertical(top: Radius.circular(Ds.rXl)),
+                        child: SafeArea(
+                          top: false,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: Ds.gutter, vertical: 8),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(pick.from
+                                      ? context.l10n.plannerTapOrigin
+                                      : context.l10n.plannerTapDestination),
+                                ),
+                                TextButton(
+                                  onPressed: () => finishPlannerMapPick(),
+                                  child: Text(context.l10n.commonCancel),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (pick == null && trip != null)
                     Positioned.fill(
                       child: RepaintBoundary(
                         child: TripFocusOverlay(
