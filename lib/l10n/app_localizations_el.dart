@@ -3353,6 +3353,15 @@ class AppLocalizationsEl extends AppLocalizations {
   String get plannerScheduled => 'πρόγραμμα';
 
   @override
+  String get plannerLiveDeparture => 'ζωντανά';
+
+  @override
+  String get plannerLikelyMissed => 'Μάλλον χάνεται';
+
+  @override
+  String get plannerMissedDeparture => 'μάλλον χάνεται · ώρα κατ’ εκτίμηση';
+
+  @override
   String get plannerAsTimeline => 'Χρονογραμμή';
 
   @override

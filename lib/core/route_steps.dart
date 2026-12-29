@@ -37,6 +37,7 @@ class RouteStep {
   final int? departAt; // a ride of a timed trip: its planned departure (unix s)
   final String? fromStop, toStop; // a ride of a timed trip: the plan's stop ids ("proastiakos:<id>", "stasy:<id>")
   final String? run; // a ride of a timed trip: the plan's run ("proastiakos:run:<train>:<day>")
+  final bool liveDeparture, missedDeparture;
   final int late; // a followed ride: seconds its train runs late now (live board); [departAt] stays the plan's
   final bool cancelled; // a followed ride: the live board cancelled its train
   final bool exit; // a walk step: the way out of station [from] (a timed trip's planner counts it, #38)
@@ -69,6 +70,8 @@ class RouteStep {
     this.fromStop,
     this.toStop,
     this.run,
+    this.liveDeparture = false,
+    this.missedDeparture = false,
     this.late = 0,
     this.cancelled = false,
   });
@@ -101,6 +104,8 @@ class RouteStep {
     fromStop: fromStop,
     toStop: toStop,
     run: run,
+    liveDeparture: liveDeparture,
+    missedDeparture: missedDeparture,
     late: late,
     cancelled: cancelled,
   );
