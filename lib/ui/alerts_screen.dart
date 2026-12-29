@@ -44,9 +44,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
         if (snap.connectionState != ConnectionState.done) {
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-            children: [
-              SkeletonBoard(rows: 4, label: l.stopArrivalsLoading),
-            ],
+            children: [SkeletonBoard(rows: 4, label: l.stopArrivalsLoading)],
           );
         }
         if (snap.hasError) {
@@ -58,7 +56,11 @@ class _AlertsScreenState extends State<AlertsScreen> {
                 children: [
                   Icon(Icons.cloud_off_outlined, size: 36, color: t.muted),
                   const SizedBox(height: 12),
-                  Text(l.alertsError, textAlign: TextAlign.center, style: Ds.bodyStrong.copyWith(color: t.muted)),
+                  Text(
+                    l.alertsError,
+                    textAlign: TextAlign.center,
+                    style: Ds.bodyStrong.copyWith(color: t.muted),
+                  ),
                   const SizedBox(height: 14),
                   OutlinedButton.icon(
                     key: const ValueKey('alerts-retry'),
@@ -94,34 +96,51 @@ class _AlertsScreenState extends State<AlertsScreen> {
                 children: [
                   Icon(Icons.check_circle_outline, size: 36, color: t.onTime),
                   const SizedBox(height: 12),
-                  Text(l.alertsEmpty, textAlign: TextAlign.center, style: TextStyle(fontSize: 15, color: t.muted)),
+                  Text(
+                    l.alertsEmpty,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 15, color: t.muted),
+                  ),
                 ],
               ),
             ),
           );
         }
-        final yours = sorted.where((a) => a.affects(favLines: favLines, favStops: favStops)).toList();
-        final rest = sorted.where((a) => !a.affects(favLines: favLines, favStops: favStops)).toList();
+        final yours = sorted
+            .where((a) => a.affects(favLines: favLines, favStops: favStops))
+            .toList();
+        final rest = sorted
+            .where((a) => !a.affects(favLines: favLines, favStops: favStops))
+            .toList();
 
         Widget header(String text) => Padding(
-              padding: const EdgeInsets.fromLTRB(4, 12, 4, 8),
-              child: Text(text, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: t.muted)),
-            );
+          padding: const EdgeInsets.fromLTRB(4, 12, 4, 8),
+          child: Text(
+            text,
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
+              color: t.muted,
+            ),
+          ),
+        );
 
         Widget card(ServiceAlert a, {required bool mine}) => _AlertCard(
-              key: ValueKey('alert-${a.id}'),
-              alert: a,
-              mine: mine,
-              expanded: _expanded.contains(a.id),
-              onToggle: () => setState(() {
-                if (!_expanded.remove(a.id)) _expanded.add(a.id);
-              }),
-            );
+          key: ValueKey('alert-${a.id}'),
+          alert: a,
+          mine: mine,
+          expanded: _expanded.contains(a.id),
+          onToggle: () => setState(() {
+            if (!_expanded.remove(a.id)) _expanded.add(a.id);
+          }),
+        );
 
         return RefreshIndicator(
           onRefresh: () async {
             _reload();
-            await _future?.catchError((_) => (alerts: const <ServiceAlert>[], updatedAt: null));
+            await _future?.catchError(
+              (_) => (alerts: const <ServiceAlert>[], updatedAt: null),
+            );
           },
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -173,25 +192,39 @@ class _AlertCard extends StatelessWidget {
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: bg,
-              borderRadius: BorderRadius.circular(Ds.rPill),
-              border: Border.all(color: fg.withValues(alpha: 0.25)),
+        Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: bg,
+                borderRadius: BorderRadius.circular(Ds.rPill),
+                border: Border.all(color: fg.withValues(alpha: 0.25)),
+              ),
+              child: Text(
+                label,
+                style: Ds.note.copyWith(color: fg, fontSize: 11.5),
+              ),
             ),
-            child: Text(label, style: Ds.note.copyWith(color: fg, fontSize: 11.5)),
-          ),
-          if (dateText != null) ...[
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(dateText, maxLines: 1, overflow: TextOverflow.ellipsis, style: Ds.meta.copyWith(color: t.muted, fontSize: 12)),
+            if (dateText != null) ...[
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  dateText,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Ds.meta.copyWith(color: t.muted, fontSize: 12),
+                ),
+              ),
+            ] else
+              const Spacer(),
+            Icon(
+              expanded ? Icons.expand_less : Icons.expand_more,
+              size: 20,
+              color: t.muted,
             ),
-          ] else
-            const Spacer(),
-          Icon(expanded ? Icons.expand_less : Icons.expand_more, size: 20, color: t.muted),
-        ]),
+          ],
+        ),
         const SizedBox(height: 8),
         Text(
           alert.title,
@@ -205,11 +238,18 @@ class _AlertCard extends StatelessWidget {
             spacing: 6,
             runSpacing: 6,
             children: [
-              for (final line in lines.take(expanded ? lines.length : 5)) LineBadge(line),
+              for (final line in lines.take(expanded ? lines.length : 5))
+                LineBadge(line),
               if (!expanded && lines.length > 5)
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
-                  child: Text('+${lines.length - 5}', style: Ds.meta.copyWith(color: t.muted)),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 6,
+                    horizontal: 2,
+                  ),
+                  child: Text(
+                    '+${lines.length - 5}',
+                    style: Ds.meta.copyWith(color: t.muted),
+                  ),
                 ),
             ],
           ),
@@ -222,14 +262,19 @@ class _AlertCard extends StatelessWidget {
               child: TextButton.icon(
                 style: TextButton.styleFrom(
                   visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
                 ),
                 onPressed: () async {
                   try {
                     await launchUrl(uri, mode: LaunchMode.externalApplication);
                   } catch (_) {
                     if (context.mounted) {
-                      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(l.noticeOpenFailed)));
+                      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                        SnackBar(content: Text(l.noticeOpenFailed)),
+                      );
                     }
                   }
                 },
@@ -247,10 +292,14 @@ class _AlertCard extends StatelessWidget {
         color: t.card,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(Ds.rLg),
-          side: BorderSide(color: mine ? t.accent : t.rule, width: mine ? 1.5 : 1),
+          side: BorderSide(
+            color: mine ? t.accent : t.rule,
+            width: mine ? 1.5 : 1,
+          ),
         ),
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
+        child: AccessibleTap(
+          expanded: expanded,
           onTap: onToggle,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
@@ -274,7 +323,11 @@ class _AlertCard extends StatelessWidget {
     }
     if (a.from != null) return a.from!;
     if (a.until != null) return a.until!;
-    if (a.published > 0) return dataClock(a.published, DateTime.now().millisecondsSinceEpoch ~/ 1000);
+    if (a.published > 0)
+      return dataClock(
+        a.published,
+        DateTime.now().millisecondsSinceEpoch ~/ 1000,
+      );
     return null;
   }
 }

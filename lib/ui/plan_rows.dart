@@ -227,7 +227,7 @@ class PlanRow extends StatelessWidget {
       child: Material(
         color: quiet ? t.surface : t.card,
         borderRadius: BorderRadius.circular(Ds.rMd),
-        child: InkWell(
+        child: AccessibleTap(
           onTap: onTap,
           borderRadius: BorderRadius.circular(Ds.rMd),
           child: Padding(
@@ -648,96 +648,93 @@ class _PlanTimelineState extends State<PlanTimeline> {
                   ),
                 ),
                 for (var i = 0; i < its.length; i++)
-                  Semantics(
-                    button: true,
+                  AccessibleTap(
+                    key: ValueKey('bar-$i'),
                     selected: its[i] == on,
                     label:
                         '${planClock(its[i].departAt)} – ${planClock(its[i].arriveAt)}',
-                    child: InkWell(
-                      key: ValueKey('bar-$i'),
-                      borderRadius: BorderRadius.circular(10),
-                      onTap: () => setState(() => _picked = its[i].original),
-                      child: Container(
-                        margin: const EdgeInsets.only(top: 6),
-                        padding: const EdgeInsets.symmetric(vertical: 5),
-                        decoration: BoxDecoration(
-                          color: its[i] == on ? t.indicator : null,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Builder(
-                              builder: (context) {
-                                final left = x(its[i].departAt)
-                                    .clamp(0, max(0, w - 140))
-                                    .toDouble();
-                                final tight = planTightness(
-                                  its[i],
-                                  nowS: Deps.of(context).live.nowS,
-                                );
-                                return Padding(
-                                  padding: EdgeInsets.only(left: left),
-                                  child: SizedBox(
-                                    width: max(0, w - left),
-                                    child: Row(
-                                      children: [
-                                        Expanded(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: () => setState(() => _picked = its[i].original),
+                    child: Container(
+                      margin: const EdgeInsets.only(top: 6),
+                      padding: const EdgeInsets.symmetric(vertical: 5),
+                      decoration: BoxDecoration(
+                        color: its[i] == on ? t.indicator : null,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Builder(
+                            builder: (context) {
+                              final left = x(its[i].departAt)
+                                  .clamp(0, max(0, w - 140))
+                                  .toDouble();
+                              final tight = planTightness(
+                                its[i],
+                                nowS: Deps.of(context).live.nowS,
+                              );
+                              return Padding(
+                                padding: EdgeInsets.only(left: left),
+                                child: SizedBox(
+                                  width: max(0, w - left),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          '${planClock(its[i].departAt)} → ${planClock(its[i].arriveAt)} · ${(its[i].durationS / 60).round()}′',
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: its[i] == on
+                                                ? FontWeight.w700
+                                                : FontWeight.w500,
+                                            color: t.ink,
+                                            fontFeatures: Ds.tabular,
+                                          ),
+                                        ),
+                                      ),
+                                      if (tight != null)
+                                        Padding(
+                                          padding: const EdgeInsets.only(
+                                            left: 6,
+                                          ),
                                           child: Text(
-                                            '${planClock(its[i].departAt)} → ${planClock(its[i].arriveAt)} · ${(its[i].durationS / 60).round()}′',
-                                            overflow: TextOverflow.ellipsis,
+                                            tight.reason ==
+                                                    PlanTightReason.missed
+                                                ? l.plannerLikelyMissed
+                                                : l.plannerTight,
                                             style: TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: its[i] == on
-                                                  ? FontWeight.w700
-                                                  : FontWeight.w500,
-                                              color: t.ink,
-                                              fontFeatures: Ds.tabular,
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w700,
+                                              color: t.late,
                                             ),
                                           ),
                                         ),
-                                        if (tight != null)
-                                          Padding(
-                                            padding: const EdgeInsets.only(
-                                              left: 6,
-                                            ),
-                                            child: Text(
-                                              tight.reason ==
-                                                      PlanTightReason.missed
-                                                  ? l.plannerLikelyMissed
-                                                  : l.plannerTight,
-                                              style: TextStyle(
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w700,
-                                                color: t.late,
-                                              ),
-                                            ),
-                                          ),
-                                      ],
-                                    ),
+                                    ],
                                   ),
-                                );
-                              },
-                            ),
-                            const SizedBox(height: 3),
-                            SizedBox(
-                              height: 22,
-                              width: w,
-                              child: CustomPaint(
-                                painter: _BarPainter(
-                                  it: its[i],
-                                  r: widget.r,
-                                  t0: t0,
-                                  t1: t1,
-                                  ticks: ticks,
-                                  tones: t,
-                                  accent: t.accent,
-                                  suburban: l.commonSuburban,
                                 ),
+                              );
+                            },
+                          ),
+                          const SizedBox(height: 3),
+                          SizedBox(
+                            height: 22,
+                            width: w,
+                            child: CustomPaint(
+                              painter: _BarPainter(
+                                it: its[i],
+                                r: widget.r,
+                                t0: t0,
+                                t1: t1,
+                                ticks: ticks,
+                                tones: t,
+                                accent: t.accent,
+                                suburban: l.commonSuburban,
                               ),
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
                   ),

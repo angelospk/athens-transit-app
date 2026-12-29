@@ -322,7 +322,7 @@ class _StatsScreenState extends State<StatsScreen> {
         : days.sublist(days.length - _period);
     final w = worstOver(last);
     final l = context.l10n;
-    Widget row(String line, String text, String note) => InkWell(
+    Widget row(String line, String text, String note) => AccessibleTap(
       onTap: () {
         keepPageState(
           context,

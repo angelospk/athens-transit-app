@@ -1785,8 +1785,9 @@ class _StepTileState extends State<_StepTile> {
                     return Material(
                       color: focused ? t.indicator : Colors.transparent,
                       borderRadius: BorderRadius.circular(12),
-                      child: InkWell(
+                      child: AccessibleTap(
                         key: ValueKey('routeStepTap${widget.index}'),
+                        selected: focused,
                         borderRadius: BorderRadius.circular(12),
                         onTap: onTap,
                         onHover: (hover) {

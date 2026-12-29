@@ -330,6 +330,7 @@ class _StopPanelState extends State<StopPanel>
       city: d.store.city.id,
     );
     return IconButton(
+      isSelected: on,
       tooltip: on
           ? context.l10n.stopBellOn(a.line)
           : context.l10n.stopBellOff(a.line),
@@ -492,7 +493,7 @@ class _StopPanelState extends State<StopPanel>
             if (_across case final a?)
               Align(
                 alignment: Alignment.centerLeft,
-                child: InkWell(
+                child: AccessibleTap(
                   borderRadius: BorderRadius.circular(6),
                   onTap: () => mapSel.value = StopSel(
                     StopRef(
@@ -710,7 +711,7 @@ class _StopPanelState extends State<StopPanel>
               ),
               // One row per line and place: the next run's minutes and clock, the ones after it muted under it.
               for (final p in shownPlanned)
-                InkWell(
+                AccessibleTap(
                   onTap: () => mapSel.value = LineSel(p.line, stop: stop),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 6),

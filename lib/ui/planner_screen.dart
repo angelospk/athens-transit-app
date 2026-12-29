@@ -632,7 +632,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
     String value,
     VoidCallback onTap, {
     List<String>? lines,
-  }) => InkWell(
+  }) => AccessibleTap(
     onTap: onTap,
     borderRadius: BorderRadius.circular(20),
     child: Padding(
@@ -831,6 +831,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
                   IconButton(
                     key: const ValueKey('planView'),
                     visualDensity: VisualDensity.compact,
+                    isSelected: store.planTimeline,
                     tooltip: store.planTimeline
                         ? context.l10n.plannerAsList
                         : context.l10n.plannerAsTimeline,
@@ -1164,7 +1165,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
       color: t.surface,
       margin: const EdgeInsets.only(top: 8, bottom: 8),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      child: InkWell(
+      child: AccessibleTap(
         borderRadius: BorderRadius.circular(18),
         onTap: () => _open(
           comboSteps(
@@ -1237,7 +1238,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
       color: t.surface,
       margin: const EdgeInsets.only(bottom: 8),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      child: InkWell(
+      child: AccessibleTap(
         borderRadius: BorderRadius.circular(18),
         onTap: () =>
             _open(transferSteps(ix, c, from: _from!.pts, to: _to!.pts)),
@@ -1396,7 +1397,7 @@ class _DirectCardState extends State<_DirectCard> {
       color: t.surface,
       margin: const EdgeInsets.only(bottom: 8),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      child: InkWell(
+      child: AccessibleTap(
         borderRadius: BorderRadius.circular(18),
         onTap: widget.onOpen,
         child: Padding(

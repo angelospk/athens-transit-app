@@ -1115,7 +1115,8 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
                         key: ValueKey('tripStep$k'),
                         color: now ? t.indicator : Colors.transparent,
                         borderRadius: BorderRadius.circular(Ds.rMd),
-                        child: InkWell(
+                        child: AccessibleTap(
+                          selected: now,
                           borderRadius: BorderRadius.circular(Ds.rMd),
                           onTap: at == null
                               ? null
@@ -1698,67 +1699,77 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
 
     // A swipe across the card looks at the step after (to the left) or before (to the right). Looking at
     // another step, a pill under the card goes back to the step now.
-    final head = GestureDetector(
-      onHorizontalDragEnd: (d) {
-        final v = d.primaryVelocity ?? 0;
-        final k = _viewed;
-        if (v < -200 && k + 1 < n) _browse(k + 1);
-        if (v > 200 && k > 0) _browse(k - 1);
+    final head = CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): () {
+          if (_viewed > 0) _browse(_viewed - 1);
+        },
+        const SingleActivator(LogicalKeyboardKey.arrowRight): () {
+          if (_viewed + 1 < n) _browse(_viewed + 1);
+        },
       },
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          top,
-          ValueListenableBuilder<bool>(
-            valueListenable: trip.cameraFollowing,
-            builder: (context, following, _) =>
-                (preview || (!following && !trip.arrived))
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Material(
-                        color: t.accent,
-                        shape: const StadiumBorder(),
-                        elevation: 3,
-                        child: InkWell(
-                          key: const ValueKey('tripPreviewBack'),
-                          customBorder: const StadiumBorder(),
-                          onTap: _backToNow,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 8,
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.my_location,
-                                  size: 16,
-                                  color: t.onAccent,
-                                ),
-                                const SizedBox(width: 6),
-                                Flexible(
-                                  child: Text(
-                                    l.tripPreviewBack,
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w700,
-                                      color: t.onAccent,
+      child: GestureDetector(
+        onHorizontalDragEnd: (d) {
+          final v = d.primaryVelocity ?? 0;
+          final k = _viewed;
+          if (v < -200 && k + 1 < n) _browse(k + 1);
+          if (v > 200 && k > 0) _browse(k - 1);
+        },
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            top,
+            ValueListenableBuilder<bool>(
+              valueListenable: trip.cameraFollowing,
+              builder: (context, following, _) =>
+                  (preview || (!following && !trip.arrived))
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Material(
+                          color: t.accent,
+                          shape: const StadiumBorder(),
+                          elevation: 3,
+                          child: AccessibleTap(
+                            key: const ValueKey('tripPreviewBack'),
+                            customBorder: const StadiumBorder(),
+                            onTap: _backToNow,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 8,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.my_location,
+                                    size: 16,
+                                    color: t.onAccent,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Flexible(
+                                    child: Text(
+                                      l.tripPreviewBack,
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                        color: t.onAccent,
+                                      ),
                                     ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  )
-                : const SizedBox.shrink(),
-          ),
-        ],
+                    )
+                  : const SizedBox.shrink(),
+            ),
+          ],
+        ),
       ),
     );
 
