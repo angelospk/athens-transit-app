@@ -3022,6 +3022,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     final writeResult = write.then<bool>(
       (_) => true,
       onError: (Object e, StackTrace s) {
+        if (mounted && gen == _routesGen) _routesPending = null;
         if (mounted) {
           FlutterError.reportError(
             FlutterErrorDetails(
