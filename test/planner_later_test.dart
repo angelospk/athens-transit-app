@@ -1,12 +1,10 @@
 // Planner «Για αργότερα» (later) and distant same-name places (Koropi station vs Koropi area).
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:athens_transit/core/athens_time.dart';
 import 'package:athens_transit/core/places_index.dart';
 import 'package:athens_transit/data/api.dart';
-import 'package:athens_transit/data/cache.dart';
 import 'package:athens_transit/data/live.dart';
 import 'package:athens_transit/data/store.dart';
 import 'package:athens_transit/l10n/l10n.dart';
@@ -20,6 +18,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'memory_cache.dart';
 
 void main() {
   tearDown(() {
@@ -107,7 +107,7 @@ void main() {
       final store = AppStore(await SharedPreferences.getInstance());
       final api = Api(
         client: client,
-        cache: DiskCache(dir: Directory.systemTemp.createTempSync()),
+        cache: MemoryCache(),
       );
       await t.runAsync(loadPlacesIndex);
       await t.pumpWidget(

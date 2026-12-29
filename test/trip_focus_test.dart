@@ -285,13 +285,14 @@ void main() {
 
     testWidgets('preview is separate from the current step confirmation', (t) async {
       final trip = await pump(t, _busTrip);
+      final before = focused.length;
       final progress = find.byKey(const ValueKey('tripProgressBtn'));
       final next = find.byKey(const ValueKey('tripNextStep'));
       expect(progress.hitTestable(), findsOneWidget);
       await t.tap(next);
       await t.pump();
       expect((trip.run.leg, trip.run.phase), (0, TripPhase.walk));
-      expect(focused.last, _stopA);
+      expect(focused, hasLength(before));
       expect(find.text('Βήμα 2 από 3'), findsOneWidget);
       expect(progress, findsNothing);
       expect(find.byKey(const ValueKey('tripBoardBtn')), findsNothing);
