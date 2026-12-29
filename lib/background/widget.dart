@@ -52,6 +52,7 @@ Future<void> initWidgets() async {
 // «Διαγραφή όλων» bumps it; a push takes the number when it builds its payload and writes nothing if the number
 // moved on, so a push built before the delete cannot bring the data back after it.
 int _generation = 0;
+int _placeGeneration = 0;
 
 /// The number a producer takes before it asks for data (timetables, statics) and gives back to
 /// [pushHomeWidget] as `gen`: an answer that comes after «Διαγραφή όλων» is then dropped.
@@ -194,6 +195,7 @@ Future<void> pushWidget(
 Future<void> clearAllWidgets() {
   if (!_widgets) return Future.value();
   _generation++;
+  _placeGeneration++;
   return _serial(() async {
     // Each widget on its own: a failed redraw of one must not leave the other's data behind.
     for (final clear in [_clearStop, _clearPlace, if (_isAndroid) _clearHome]) {
@@ -209,7 +211,7 @@ Future<void> clearAllWidgets() {
 /// Clears only the saved-place widget after its place is deleted.
 Future<void> clearPlaceWidget() {
   if (!_widgets) return Future.value();
-  _generation++;
+  _placeGeneration++;
   return _serial(() async {
     try {
       await _clearPlace();
@@ -335,11 +337,11 @@ Future<void> pushPlaceWidget(
   int? now,
 }) async {
   if (!_widgets) return;
-  final gen = _generation;
+  final gen = _placeGeneration;
   final payload = placeWidgetPayload(place, rows, offline: offline, now: now);
   final snapshot = jsonEncode(payload);
   return _serial(() async {
-    if (gen != _generation || _lastPlaceWidgetSnapshot == snapshot) return;
+    if (gen != _placeGeneration || _lastPlaceWidgetSnapshot == snapshot) return;
     try {
       await HomeWidget.saveWidgetData('p_place', place.name);
       await HomeWidget.saveWidgetData('p_payload', snapshot);
@@ -463,6 +465,7 @@ Future<void> _refreshPlaceWidget(
 @visibleForTesting
 void resetWidgetCacheForTest() {
   _tail = Future.value();
+  _placeGeneration = 0;
   _placeRefreshTail = Future.value();
   _lastPush = 0;
   _lastWidgetTarget = null;

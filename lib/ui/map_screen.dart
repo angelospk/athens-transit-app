@@ -417,6 +417,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       0; // the newest route draw; an older one stops before writing
   String?
   _routesPending; // the key being drawn: the same draw is not started twice
+  Future<void> _routeWriteTail = Future.value();
   // Live quality (web v0.2.38): the lines whose levels are asked for (the open line, my lines), the slow segments drawn
   // as a halo under the open route (redrawn when the levels or the route change), and the words of each for a tap.
   String _qKey = '';
@@ -2805,7 +2806,30 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     } else {
       _followedAt = null;
     }
-    await _drawRoutes(m, store, sel, vehicles: vehicles, focusMode: studying);
+    // Route geometry may require a network request. Do not hold the redraw
+    // lock while waiting, because vehicle frames must keep moving.
+    unawaited(
+      _drawRoutes(
+        m,
+        store,
+        sel,
+        vehicles: vehicles,
+        focusMode: studying,
+      ).then<void>(
+        (_) {},
+        onError: (Object e, StackTrace s) {
+          if (mounted) {
+            FlutterError.reportError(
+              FlutterErrorDetails(
+                exception: e,
+                stack: s,
+                library: 'map routes',
+              ),
+            );
+          }
+        },
+      ),
+    );
     if (!mounted || studying != tripInFocus) return;
     await _drawPlaces(m, store, focusMode: studying);
     await _drawHalos(m, live);
@@ -2961,32 +2985,19 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     ];
     // A line opened on picked directions shows the others grey under them (UX v2 2D/2E).
     final others = sel is LineSel && sel.variants != null;
-    await m.setGeoJsonSource(
-      'routes',
-      mc != null
-          ? muniRoutesGeo(mc, muniHex)
-          : {
-              'type': 'FeatureCollection',
-              'features': lineRouteFeatures(drawn, others: others),
-            },
-    );
-    if (stale()) return;
-    _drawnStatics = statics;
-    _drawnOnly = mc != null ? {} : {for (final e in drawn) e.line: e.only};
-    _haloKey = ''; // the routes changed: the halos are cut again
+    final routeGeo = mc != null
+        ? muniRoutesGeo(mc, muniHex)
+        : {
+            'type': 'FeatureCollection',
+            'features': lineRouteFeatures(drawn, others: others),
+          };
     final one = sel is BusSel || sel is LineSel ? drawn.firstOrNull : null;
-    _routeSt = one?.st;
-    _muniStops = muniStops;
-    await m.setGeoJsonSource(
-      'route-stops',
-      mc != null && muniStops != null
-          ? muniStopsGeo(mc, muniStops, muniHex)
-          : one == null
-          ? _empty
-          : lineStopsGeo(one.st, one.color, variants: one.only),
-    );
-    if (stale()) return;
-    await m.setGeoJsonSource('picked', {
+    final stopsGeo = mc != null && muniStops != null
+        ? muniStopsGeo(mc, muniStops, muniHex)
+        : one == null
+        ? _empty
+        : lineStopsGeo(one.st, one.color, variants: one.only);
+    final pickedGeo = {
       'type': 'FeatureCollection',
       'features': [
         if (picked != null)
@@ -2999,7 +3010,37 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
             },
           },
       ],
+    };
+    final write = _routeWriteTail.then<void>((_) async {
+      if (stale()) return;
+      await m.setGeoJsonSource('routes', routeGeo);
+      if (stale()) return;
+      await m.setGeoJsonSource('route-stops', stopsGeo);
+      if (stale()) return;
+      await m.setGeoJsonSource('picked', pickedGeo);
     });
+    final writeResult = write.then<bool>(
+      (_) => true,
+      onError: (Object e, StackTrace s) {
+        if (mounted) {
+          FlutterError.reportError(
+            FlutterErrorDetails(
+              exception: e,
+              stack: s,
+              library: 'map route layers',
+            ),
+          );
+        }
+        return false;
+      },
+    );
+    _routeWriteTail = writeResult.then<void>((_) {});
+    if (!await writeResult || stale()) return;
+    _drawnStatics = statics;
+    _drawnOnly = mc != null ? {} : {for (final e in drawn) e.line: e.only};
+    _haloKey = ''; // the routes changed: the halos are cut again
+    _routeSt = one?.st;
+    _muniStops = muniStops;
     if (stale()) return;
     _routesPending = null;
     if (statics.length == want.length && (mc == null || muniStops != null))

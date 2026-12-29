@@ -209,4 +209,37 @@ void main() {
     expect(updates.last['ios'], 'PlaceHomeWidget');
     debugDefaultTargetPlatformOverride = null;
   });
+
+
+  test(
+    'clearing an empty place widget does not cancel stop widget refresh',
+    () async {
+      final saved = <String, Object?>{};
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(const MethodChannel('home_widget'), (call) async {
+            if (call.method == 'saveWidgetData') {
+              final args = call.arguments as Map<Object?, Object?>;
+              saved[args['id'] as String] = args['data'];
+            }
+            return true;
+          });
+      SharedPreferences.setMockInitialValues({});
+      final store = AppStore(await SharedPreferences.getInstance());
+      const fav = FavStop(
+        name: 'ΣΥΝΤΑΓΜΑ',
+        lat: 37.9755,
+        lon: 23.7348,
+        stopId: '400010',
+      );
+      store.addFav(fav);
+      store.setWidgetStop(fav);
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+
+      final stopPush = pushWidget(store, LiveHub(Api()), force: true);
+      await clearPlaceWidget();
+      await stopPush;
+
+      expect(saved['w_title'], 'Συνταγμα');
+    },
+  );
 }
