@@ -7025,18 +7025,6 @@ abstract class AppLocalizations {
     String latest,
     String ref,
   );
-
-  /// No description provided for @liveUpdatesPause.
-  ///
-  /// In el, this message translates to:
-  /// **'Παύση ζωντανών ενημερώσεων'**
-  String get liveUpdatesPause;
-
-  /// No description provided for @liveUpdatesResume.
-  ///
-  /// In el, this message translates to:
-  /// **'Συνέχιση ζωντανών ενημερώσεων'**
-  String get liveUpdatesResume;
 }
 
 class _AppLocalizationsDelegate

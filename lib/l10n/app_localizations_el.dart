@@ -4455,10 +4455,4 @@ class AppLocalizationsEl extends AppLocalizations {
   ) {
     return '$title: τελευταίες $count ημέρες, πιο πρόσφατη τιμή $latest, όριο αναφοράς $ref.';
   }
-
-  @override
-  String get liveUpdatesPause => 'Παύση ζωντανών ενημερώσεων';
-
-  @override
-  String get liveUpdatesResume => 'Συνέχιση ζωντανών ενημερώσεων';
 }

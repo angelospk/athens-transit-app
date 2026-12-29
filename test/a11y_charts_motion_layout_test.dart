@@ -9,9 +9,7 @@ import 'package:athens_transit/data/cache.dart';
 import 'package:athens_transit/data/live.dart';
 import 'package:athens_transit/data/store.dart';
 import 'package:athens_transit/l10n/l10n.dart';
-import 'package:athens_transit/ui/active_poll.dart';
 import 'package:athens_transit/ui/alert_sheet.dart';
-import 'package:athens_transit/ui/favs_screen.dart';
 import 'package:athens_transit/ui/help.dart';
 import 'package:athens_transit/ui/line_panel.dart';
 import 'package:athens_transit/ui/line_speed.dart';
@@ -133,35 +131,9 @@ Widget _app({
   return home;
 }
 
-class _PollProbe extends StatefulWidget {
-  const _PollProbe({required this.controller, required this.events});
-  final LiveUpdatePauseController controller;
-  final List<String> events;
-
-  @override
-  State<_PollProbe> createState() => _PollProbeState();
-}
-
-class _PollProbeState extends State<_PollProbe>
-    with WidgetsBindingObserver, ActivePollMixin {
-  @override
-  LiveUpdatePauseController get pauseController => widget.controller;
-
-  @override
-  void onPollPause() => widget.events.add('pause');
-
-  @override
-  void onPollResume() => widget.events.add('resume');
-
-  @override
-  Widget build(BuildContext context) =>
-      LiveUpdatePauseButton(controller: widget.controller);
-}
-
 void main() {
   tearDown(() {
     debugLocale = null;
-    liveUpdatePause.resume();
     homeOpen.value = false;
     homeTab.value = 0;
   });
@@ -485,14 +457,13 @@ void main() {
     },
   );
 
-  group('Requirement 3 & 4: Motion gating and Pause Live Updates control', () {
+  group('Requirement 3: Reduce Motion gating', () {
     test('shouldGlideFrame skips 100 ms vehiclesOnly frames when motionReduced is true and skips all when paused', () {
       expect(
         shouldGlideFrame(
           vehiclesOnly: true,
           motionReduced: false,
           paused: false,
-          liveUpdatesPaused: false,
           shown: true,
           busy: false,
           vehiclesShown: 5,
@@ -505,7 +476,6 @@ void main() {
           vehiclesOnly: true,
           motionReduced: true,
           paused: false,
-          liveUpdatesPaused: false,
           shown: true,
           busy: false,
           vehiclesShown: 5,
@@ -518,7 +488,6 @@ void main() {
           vehiclesOnly: false,
           motionReduced: true,
           paused: false,
-          liveUpdatesPaused: false,
           shown: true,
           busy: false,
           vehiclesShown: 5,
@@ -530,8 +499,7 @@ void main() {
         shouldGlideFrame(
           vehiclesOnly: false,
           motionReduced: false,
-          paused: false,
-          liveUpdatesPaused: true,
+          paused: true,
           shown: true,
           busy: false,
           vehiclesShown: 5,
@@ -540,120 +508,10 @@ void main() {
         isFalse,
       );
     });
-
-    testWidgets(
-      'LiveUpdatePauseButton toggles ActivePollMixin pause and resume callbacks',
-      (t) async {
-        final ctrl = LiveUpdatePauseController();
-        final events = <String>[];
-        await t.pumpWidget(
-          _app(
-            child: _PollProbe(controller: ctrl, events: events),
-          ),
-        );
-        await t.pumpAndSettle();
-
-        expect(ctrl.paused, isFalse);
-        expect(find.byTooltip('Pause live updates'), findsOneWidget);
-
-        await t.tap(find.byKey(const ValueKey('liveUpdatesPauseBtn')));
-        await t.pumpAndSettle();
-        expect(ctrl.paused, isTrue);
-        expect(events, ['pause']);
-        expect(find.byTooltip('Resume live updates'), findsOneWidget);
-
-        await t.tap(find.byKey(const ValueKey('liveUpdatesPauseBtn')));
-        await t.pumpAndSettle();
-        expect(ctrl.paused, isFalse);
-        expect(events, ['pause', 'resume']);
-        ctrl.dispose();
-      },
-    );
-
-    testWidgets(
-      'MapControls exposes optional Pause/Resume Live Updates button',
-      (t) async {
-        var toggled = 0;
-        await t.pumpWidget(
-          _app(
-            child: MapControls(
-              layersOn: false,
-              compass: false,
-              centred: false,
-              bearing: 0,
-              livePaused: false,
-              onToggleLivePause: () => toggled++,
-              onLayers: () {},
-              onLocate: () {},
-              onNorth: () {},
-            ),
-          ),
-        );
-        await t.pumpAndSettle();
-
-        expect(find.byKey(const ValueKey('mapLivePauseBtn')), findsOneWidget);
-        expect(find.byTooltip('Pause live updates'), findsOneWidget);
-        await t.tap(find.byKey(const ValueKey('mapLivePauseBtn')));
-        expect(toggled, 1);
-      },
-    );
-
-    testWidgets(
-      'FavsScreen, StopPanel, and LinePanel expose LiveUpdatePauseButton',
-      (t) async {
-        final client = MockClient((_) async => http.Response('', 503));
-        final (store, api, live) = await _deps(client);
-
-        await t.pumpWidget(
-          _app(store: store, api: api, live: live, child: const FavsScreen()),
-        );
-        await t.pump();
-        expect(
-          find.byKey(const ValueKey('liveUpdatesPauseBtn')),
-          findsOneWidget,
-        );
-
-        await t.pumpWidget(
-          _app(
-            store: store,
-            api: api,
-            live: live,
-            child: StopPanel(
-              stop: const StopRef(
-                name: 'ΣΥΝΤΑΓΜΑ',
-                lat: 37.97,
-                lon: 23.73,
-                lines: ['040'],
-              ),
-              scroll: ScrollController(),
-            ),
-          ),
-        );
-        await t.pump();
-        expect(
-          find.byKey(const ValueKey('liveUpdatesPauseBtn')),
-          findsOneWidget,
-        );
-
-        await t.pumpWidget(
-          _app(
-            store: store,
-            api: api,
-            live: live,
-            child: LinePanel(line: '040', scroll: ScrollController()),
-          ),
-        );
-        await t.pump();
-        expect(
-          find.byKey(const ValueKey('liveUpdatesPauseBtn')),
-          findsOneWidget,
-        );
-      },
-    );
   });
 
   group(
-    'Requirement 5: Fluid layout at 200% text scale on 320 dp viewport',
+    'Requirement 4: Fluid layout at 200% text scale on 320 dp viewport',
     () {
       testWidgets(
         'AlertSheet leave-now bar, JoinShape, HomeBar, and WalkPill have zero overflow at 2.0x on 320dp',

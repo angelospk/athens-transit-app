@@ -4771,7 +4771,5 @@
   "chartSummaryDailyHistory": "Ιστορικό {days} ημερών: από {min} έως {max} km/h.",
   "@chartSummaryDailyHistory": {"placeholders": {"days": {"type": "int"}, "min": {"type": "String"}, "max": {"type": "String"}}},
   "chartSummaryQuality7d": "{title}: τελευταίες {count} ημέρες, πιο πρόσφατη τιμή {latest}, όριο αναφοράς {ref}.",
-  "@chartSummaryQuality7d": {"placeholders": {"title": {"type": "String"}, "count": {"type": "int"}, "latest": {"type": "String"}, "ref": {"type": "String"}}},
-  "liveUpdatesPause": "Παύση ζωντανών ενημερώσεων",
-  "liveUpdatesResume": "Συνέχιση ζωντανών ενημερώσεων"
+  "@chartSummaryQuality7d": {"placeholders": {"title": {"type": "String"}, "count": {"type": "int"}, "latest": {"type": "String"}, "ref": {"type": "String"}}}
 }

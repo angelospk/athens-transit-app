@@ -366,8 +366,6 @@ class _LinePanelState extends State<LinePanel>
                         }),
                       ),
                     ),
-                    const SizedBox(width: 4),
-                    const LiveUpdatePauseButton(),
                   ],
                 ),
               ],

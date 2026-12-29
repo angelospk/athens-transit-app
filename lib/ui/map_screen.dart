@@ -49,7 +49,6 @@ import '../data/offline_map.dart' show prefetchCorridor;
 import '../data/stopfix_store.dart';
 import '../data/store.dart' hide Place;
 import '../l10n/l10n.dart';
-import 'active_poll.dart' show liveUpdatePause;
 import 'connection_indicator.dart';
 import 'go_home_card.dart';
 import 'help.dart';
@@ -98,19 +97,18 @@ bool showsHomeBar(MapSel? sel, {required bool trip, required bool fixing}) =>
 
 /// Returns true when the 100 ms `_glide` timer should run a frame. Intermediate 10 Hz frames
 /// ([vehiclesOnly]) are skipped when system Reduce Motion / Remove Animations is enabled
-/// ([motionReduced]), and all frames are skipped while the app is backgrounded ([paused]),
-/// the map is hidden (![shown]), or the user paused live updates ([liveUpdatesPaused]).
+/// ([motionReduced]), and all frames are skipped while the app is backgrounded ([paused]) or
+/// the map is hidden (![shown]).
 bool shouldGlideFrame({
   required bool vehiclesOnly,
   required bool motionReduced,
   required bool paused,
-  required bool liveUpdatesPaused,
   required bool shown,
   required bool busy,
   required int vehiclesShown,
   required int smoothMax,
 }) {
-  if (paused || liveUpdatesPaused || !shown) return false;
+  if (paused || !shown) return false;
   if (vehiclesOnly &&
       (motionReduced ||
           busy ||
@@ -498,7 +496,6 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         vehiclesOnly: vehiclesOnly,
         motionReduced: motionOff(context),
         paused: _paused,
-        liveUpdatesPaused: liveUpdatePause.paused,
         shown: mapShown(context),
         busy: _vehiclesBusy,
         vehiclesShown: _vehiclesShown,
@@ -515,14 +512,12 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       _draw(vehiclesOnly: true).whenComplete(() => _vehiclesBusy = false);
     });
     _refresh = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (!_paused && !liveUpdatePause.paused && mapShown(context)) {
-        _loadTiles(force: true);
-      }
+      if (!_paused && mapShown(context)) _loadTiles(force: true);
     });
-    _boardTimer = Timer.periodic(const Duration(seconds: 15), (_) {
-      if (!_paused && !liveUpdatePause.paused) _sampleBoard();
-    });
-    liveUpdatePause.addListener(_onLivePauseChanged);
+    _boardTimer = Timer.periodic(
+      const Duration(seconds: 15),
+      (_) => _sampleBoard(),
+    );
     Future.wait([cachedStyle(dark: true), cachedStyle(dark: false)])
         .then((styles) {
           if (!mounted) return;
@@ -714,21 +709,12 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     plannerMapPick.removeListener(_onPlannerMapPick);
     plannerMapPick.value = null;
     WidgetsBinding.instance.removeObserver(this);
-    liveUpdatePause.removeListener(_onLivePauseChanged);
     _refresh?.cancel();
     _glide?.cancel();
     _boardTimer?.cancel();
     _bearing.dispose();
     if (mapLoadStatus.onRetry == _retryCb) mapLoadStatus.onRetry = null;
     super.dispose();
-  }
-
-  void _onLivePauseChanged() {
-    if (!mounted) return;
-    if (!liveUpdatePause.paused && !_paused && mapShown(context)) {
-      _draw();
-      _loadTiles(force: true);
-    }
   }
 
   void _retryInitialLoad() {
@@ -3631,7 +3617,6 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                               inset.top +
                               _capTop +
                               _capDp +
-                              _northDp +
                               (north ? _northDp : 0) +
                               8;
                           final covered =
@@ -3643,21 +3628,16 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                               duration: MediaQuery.disableAnimationsOf(context)
                                   ? Duration.zero
                                   : const Duration(milliseconds: 150),
-                              child: ListenableBuilder(
-                                listenable: liveUpdatePause,
-                                builder: (context, _) => MapControls(
-                                  layersOn: d.store.onlyMine,
-                                  compass: _compass,
-                                  centred: _centred,
-                                  bearing: b,
-                                  livePaused: liveUpdatePause.paused,
-                                  onToggleLivePause: liveUpdatePause.toggle,
-                                  onLayers: () => _mapSheet(context, d.store),
-                                  onNorth: () => _map?.animateCamera(
-                                    CameraUpdate.bearingTo(0),
-                                  ),
-                                  onLocate: _locate,
+                              child: MapControls(
+                                layersOn: d.store.onlyMine,
+                                compass: _compass,
+                                centred: _centred,
+                                bearing: b,
+                                onLayers: () => _mapSheet(context, d.store),
+                                onNorth: () => _map?.animateCamera(
+                                  CameraUpdate.bearingTo(0),
                                 ),
+                                onLocate: _locate,
                               ),
                             ),
                           );
@@ -5142,45 +5122,33 @@ class MapControls extends StatelessWidget {
     required this.onLayers,
     required this.onLocate,
     required this.onNorth,
-    this.livePaused = false,
-    this.onToggleLivePause,
   });
-  final bool layersOn, compass, centred, livePaused;
+  final bool layersOn, compass, centred;
   final double bearing; // the map's rotation, degrees
   final VoidCallback onLayers, onLocate, onNorth;
-  final VoidCallback? onToggleLivePause;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tones;
     final l = context.l10n;
     final north = !compass && bearing > 2 && bearing < 358;
-    final hasPause = onToggleLivePause != null;
-    Widget button(
-      String key,
-      String tip,
-      Widget icon,
-      VoidCallback onTap, {
-      bool? toggled,
-    }) => Expanded(
-      child: SizedBox(
-        width: _capW,
-        child: Semantics(
-          toggled: toggled,
-          child: IconButton(
-            key: ValueKey(key),
-            tooltip: tip,
-            onPressed: onTap,
-            icon: icon,
+    Widget button(String key, String tip, Widget icon, VoidCallback onTap) =>
+        Expanded(
+          child: SizedBox(
+            width: _capW,
+            child: IconButton(
+              key: ValueKey(key),
+              tooltip: tip,
+              onPressed: onTap,
+              icon: icon,
+            ),
           ),
-        ),
-      ),
-    );
+        );
     Widget rule() =>
         Container(width: 30, height: 1, color: t.ink.withValues(alpha: .2));
     return SizedBox(
       width: _capW,
-      height: _capDp + (north ? _northDp : 0) + (hasPause ? _northDp : 0),
+      height: _capDp + (north ? _northDp : 0),
       child: _Glass(
         child: Column(
           children: [
@@ -5207,21 +5175,6 @@ class MapControls extends StatelessWidget {
               ),
               onLocate,
             ),
-            if (hasPause) ...[
-              rule(),
-              button(
-                'mapLivePauseBtn',
-                livePaused ? l.liveUpdatesResume : l.liveUpdatesPause,
-                Icon(
-                  livePaused
-                      ? Icons.play_circle_outline
-                      : Icons.pause_circle_outline,
-                  color: livePaused ? t.accent : t.ink,
-                ),
-                onToggleLivePause!,
-                toggled: livePaused,
-              ),
-            ],
             if (north) ...[
               rule(),
               button(

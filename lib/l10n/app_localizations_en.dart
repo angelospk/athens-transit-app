@@ -4450,10 +4450,4 @@ class AppLocalizationsEn extends AppLocalizations {
   ) {
     return '$title: last $count days, latest $latest, reference $ref.';
   }
-
-  @override
-  String get liveUpdatesPause => 'Pause live updates';
-
-  @override
-  String get liveUpdatesResume => 'Resume live updates';
 }
