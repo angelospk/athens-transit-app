@@ -98,6 +98,26 @@ void main() {
     },
   );
 
+  test('nearbyPlatforms limits the platform rows after splitting a group', () {
+    final x = ix(
+      [('ΑΓΟΡΑ', at(20, 0)), ('ΑΓΟΡΑ', at(20, 20)), ('ΑΓΟΡΑ', at(20, 40))],
+      {
+        '040': [
+          [0],
+        ],
+        '550': [
+          [1],
+        ],
+        '230': [
+          [2],
+        ],
+      },
+      ids: ['100', '101', '102'],
+    );
+    final got = nearbyPlatforms(x, me, max: 2);
+    expect(got.map((p) => p.stopId), ['100', '101']);
+  });
+
   test('without GTFS ids (old index) nearby places keep every stop row', () {
     final x = ix(
       [('Α', at(300, 0)), ('Β', at(100, 0)), ('Γ', at(500, 0))],

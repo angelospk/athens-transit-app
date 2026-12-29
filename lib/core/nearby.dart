@@ -225,7 +225,7 @@ List<NearbyStop> nearbyStops(
 
 /// The nearby [nearbyStops] groups expanded into one row per GTFS platform: each stop gets its own id,
 /// distance, lines and direction, nearest first. A stop without a GTFS id (an old index) keeps its row
-/// with a null id.
+/// with a null id. [max] limits the platform rows, not the merged groups before the split.
 List<NearbyStop> nearbyPlatforms(
   TripIndex ix,
   Pt p, {
@@ -235,7 +235,7 @@ List<NearbyStop> nearbyPlatforms(
   final perStop = _linesPerStop(ix);
   final seenIds = <String>{};
   final rows = <(int, NearbyStop)>[];
-  for (final g in nearbyStops(ix, p, radiusM: radiusM, max: max)) {
+  for (final g in nearbyStops(ix, p, radiusM: radiusM, max: ix.s.length)) {
     for (final k in g.stopIndexes) {
       final s = ix.s[k];
       final id = k < ix.ids.length && ix.ids[k].isNotEmpty ? ix.ids[k] : null;
@@ -262,7 +262,7 @@ List<NearbyStop> nearbyPlatforms(
     final c = a.$2.distM.compareTo(b.$2.distM);
     return c != 0 ? c : a.$1.compareTo(b.$1);
   });
-  return [for (final r in rows) r.$2];
+  return [for (final r in rows.take(max)) r.$2];
 }
 
 // The names a group of stops heads to: the backend's (trips.json `d`, as the stop card and the web show)

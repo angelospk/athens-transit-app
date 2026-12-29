@@ -217,4 +217,44 @@ void main() {
     expect(u.queryParameters['from'], '37.97551,23.73555');
     expect(u.queryParameters['to'], '38.0734,23.8082');
   });
+
+  testWidgets(
+    'the plain Telegram fallback carries the trip link and ride times',
+    (t) async {
+      debugLocale = greek;
+      addTearDown(() => debugLocale = null);
+      final prevLaunch = tripShareLauncher;
+      final prevReq = tripTelegramRequester;
+      final shared = <Uri>[];
+      tripTelegramRequester = (_, _) async => null;
+      tripShareLauncher = (url) async {
+        shared.add(url);
+        return true;
+      };
+      addTearDown(() {
+        tripShareLauncher = prevLaunch;
+        tripTelegramRequester = prevReq;
+      });
+      await _pump(t);
+      await t.pump();
+      await t.tap(find.byKey(const ValueKey('routeShareTelegram')));
+      await t.pumpAndSettle();
+      final link = shared.single;
+      expect(link.host, 't.me');
+      expect(link.path, '/share/url');
+      final tripUrl = Uri.parse(link.queryParameters['url']!);
+      expect(tripUrl.host, 'staseis.gr');
+      expect(tripUrl.pathSegments, ['athens']);
+      expect(tripUrl.queryParameters, {
+        'from': '37.97551,23.73555',
+        'fn': 'Σύνταγμα',
+        'to': '38.0734,23.8082',
+        'tn': 'Κηφισιά',
+      });
+      final text = link.queryParameters['text']!;
+      expect(text, contains('08:12 040 προς Ομόνοια: Σύνταγμα → Ομόνοια'));
+      expect(text, contains('08:20 Μετρό M1 προς Κηφισιά: Ομόνοια → Κηφισιά'));
+      await t.pumpWidget(const SizedBox.shrink());
+    },
+  );
 }

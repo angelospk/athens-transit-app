@@ -185,7 +185,7 @@ class _LinePanelState extends State<LinePanel>
 
   // The rider stop's board from /v1/stops/{id}: its measured range and waiting state, as the stop card
   // uses them. Fetched when _rail picks the stop, on each live refresh and when the stop changes; a
-  // warming/empty/failed board leaves the line's own live arrivals as the fallback.
+  // warming/empty/failed board clears old rows and leaves the line's own live arrivals as the fallback.
   void _syncRiderBoard(String? id) {
     if (_riderBoardStop == id) return;
     _riderBoardStop = id;
@@ -202,10 +202,18 @@ class _LinePanelState extends State<LinePanel>
     try {
       final board = await api.stopBoard(id);
       if (!mounted || id != _riderBoardStop || line != widget.line) return;
-      if (board == null || board.pending || board.arrivals.isEmpty) return;
+      if (board == null || board.pending || board.arrivals.isEmpty) {
+        if (_riderBoard != null) setState(() => _riderBoard = null);
+        return;
+      }
       if (!identical(_riderBoard, board)) setState(() => _riderBoard = board);
     } catch (_) {
-      /* keep the line's own arrivals */
+      if (mounted &&
+          id == _riderBoardStop &&
+          line == widget.line &&
+          _riderBoard != null) {
+        setState(() => _riderBoard = null);
+      }
     }
   }
 
@@ -1130,7 +1138,7 @@ class _LinePanelState extends State<LinePanel>
                             padding: const EdgeInsets.only(left: 4),
                             child: () {
                               final fresh = isArrivalFresh(a);
-                              final range = athens
+                              final range = athens && fresh
                                   ? etaRange(a)
                                   : (lowMin: null, highMin: null, about: null);
                               final spoken = range.about != null
@@ -1158,6 +1166,8 @@ class _LinePanelState extends State<LinePanel>
                           ),
                         if (athens &&
                             arrivals.isNotEmpty &&
+                            isArrivalFresh(arrivals.first) &&
+                            !arrivals.first.atStop &&
                             arrivals.first.waiting &&
                             arrivals.first.etaS >= 45)
                           Padding(

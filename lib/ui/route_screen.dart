@@ -134,7 +134,18 @@ Map<String, Object?> buildTripShareSpec(
 }
 
 int? _rideDepartAt(RouteStep s, PlanLeg? leg) {
-  final at = (leg != null && leg.departAt > 0) ? leg.departAt : s.departAt;
+  if (leg != null && leg.departAt > 0) {
+    final line = leg.line;
+    final bare = line == null ? null : line.split(':').last;
+    if (bare == null ||
+        bare.isEmpty ||
+        s.line == null ||
+        s.line!.isEmpty ||
+        bare == s.line) {
+      return leg.departAt;
+    }
+  }
+  final at = s.departAt;
   return at != null && at > 0 ? at : null;
 }
 
@@ -797,14 +808,6 @@ class _RouteActionBarState extends State<_RouteActionBar> {
     if (_busy) return;
     final l = context.l10n, key = _key;
     final city = Deps.maybeOf(context)?.store.city.id ?? 'athens';
-    final text = routeShareText(
-      l,
-      widget.steps,
-      widget.from,
-      widget.to,
-      total: widget.total,
-      timed: widget.timed,
-    );
     final spec = buildTripShareSpec(
       widget.steps,
       widget.from,
@@ -814,15 +817,28 @@ class _RouteActionBarState extends State<_RouteActionBar> {
       city: city,
       itinerary: widget.itinerary,
     );
+    final text = routeShareText(
+      l,
+      widget.steps,
+      widget.from,
+      widget.to,
+      total: widget.total,
+      timed: widget.timed,
+      spec: spec,
+    );
     setState(() => _busy = true);
     var opened = false;
     var usedBot = false;
     try {
       final token = await tripTelegramRequester(spec, city);
       usedBot = token != null && _tgTripToken.hasMatch(token);
+      final url = spec['url'];
       final uri = usedBot
           ? Uri.https('t.me', '/$_tgBotName', {'start': token})
-          : Uri.https('t.me', '/share/url', {'text': text});
+          : Uri.https('t.me', '/share/url', {
+              if (url is String && url.isNotEmpty) 'url': url,
+              'text': text,
+            });
       opened = await tripShareLauncher(uri);
     } catch (_) {
       /* no Telegram on this device */
@@ -950,7 +966,8 @@ String routeStepTitle(
   };
 }
 
-/// The trip as a message to share (Telegram): ends, time and changes, and each ride's line, direction and stops.
+/// The trip as a message to share (Telegram): ends, time and changes, and each ride's line, direction and stops;
+/// [spec] adds each ride's departure time when the trip has one.
 String routeShareText(
   AppLocalizations l,
   List<RouteStep> steps,
@@ -958,8 +975,15 @@ String routeShareText(
   PlanEnd to, {
   int? total,
   ({DateTime depart, DateTime arrive})? timed,
+  Map<String, Object?>? spec,
 }) {
   final rides = steps.where((s) => s.kind != StepKind.walk).toList();
+  final specRides =
+      (spec?['rides'] as List?)
+          ?.whereType<Map>()
+          .cast<Map<String, Object?>>()
+          .toList() ??
+      const <Map<String, Object?>>[];
   final changes = max(0, rides.length - 1);
   final parts = <String>[
     l.routeShareHeader(titleCase(from.label), titleCase(to.label)),
@@ -971,7 +995,8 @@ String routeShareText(
       l.plannerChanges(changes),
     ].join(' · '),
   ];
-  for (final s in rides) {
+  for (var i = 0; i < rides.length; i++) {
+    final s = rides[i];
     final line = s.kind == StepKind.metro
         ? '${s.suburban
               ? l.commonSuburban
@@ -979,13 +1004,11 @@ String routeShareText(
               ? l.commonTram
               : l.commonMetro} ${stepLineName(s)}'
         : '${s.line}';
+    final at = i < specRides.length && specRides[i]['line'] == (s.line ?? '')
+        ? specRides[i]['at'] as String?
+        : null;
     parts.add(
-      l.routeShareRide(
-        line,
-        titleCase(s.toward ?? s.to),
-        titleCase(s.from),
-        titleCase(s.to),
-      ),
+      '${at == null ? '' : '$at '}${l.routeShareRide(line, titleCase(s.toward ?? s.to), titleCase(s.from), titleCase(s.to))}',
     );
   }
   return parts.join('\n');
