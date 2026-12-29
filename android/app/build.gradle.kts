@@ -67,6 +67,21 @@ android {
     }
 }
 
+// Flutter generates GeneratedPluginRegistrant.java (git-ignored) in `flutter pub get`. When the file is
+// missing, the build passes but no plugin registers and the app crashes at launch (1.1.5+11, +12).
+tasks.matching { it.name == "minifyReleaseWithR8" }.configureEach {
+    doLast {
+        val registrant = "Lio/flutter/plugins/GeneratedPluginRegistrant;"
+        val dex = outputs.files.asFileTree.filter { it.extension == "dex" }
+        if (dex.none { registrant in it.readText(Charsets.ISO_8859_1) }) {
+            throw GradleException(
+                "GeneratedPluginRegistrant is not in the release build: the app would crash at launch. " +
+                    "Run `flutter pub get`, check that GeneratedPluginRegistrant.java exists, and build again.",
+            )
+        }
+    }
+}
+
 kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17

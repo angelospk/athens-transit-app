@@ -28,4 +28,9 @@ jobs:
           channel: stable
           cache: true
       - run: GITHUB_BASE_SHA="${{ github.event.pull_request.base.sha || github.sha }}" tool/ci_checks.sh
-      - run: flutter build apk --debug --no-pub
+      # Release, not debug: the build that users get, with R8.
+      - run: flutter build apk --release --no-pub
+      - uses: ./.github/actions/release-smoke
+        with:
+          apk: build/app/outputs/flutter-apk/app-release.apk
+          package: gr.staseis.app
