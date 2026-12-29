@@ -3,7 +3,6 @@
 // minutes at the stop before the bus. Creates a one-off rule (or a weekly one) that the background
 // service watches.
 
-
 import 'package:flutter/material.dart';
 
 import '../background/ios_push.dart' show PushStatus;
@@ -27,44 +26,85 @@ const lateAlertMin = 5; // "Πες μου και αν αργεί": a delay of th
 
 /// The snackbar after a new alert. [push] is iOS's: where the push server stands on the rule after the sync
 /// (null: Android, or nothing to say).
-String alertMessage(AppLocalizations s, {required bool ok, PushStatus? push, required bool weekly, required bool exact, required bool leave, required String line}) =>
-    !ok
-        ? s.commonNoNotificationPermission
-        : push == PushStatus.pending
-            ? s.alertPushPending
-            : push == PushStatus.refused
-                ? s.alertPushRefused
-                : weekly
-                    ? '${s.alertWeeklySet}${exact ? '' : ' ${s.alertWeeklyInexact}'}'
-                    : leave
-                        ? s.alertLeaveSet(line)
-                        : s.alertSet(line);
+String alertMessage(
+  AppLocalizations s, {
+  required bool ok,
+  PushStatus? push,
+  required bool weekly,
+  required bool exact,
+  required bool leave,
+  required String line,
+}) => !ok
+    ? s.commonNoNotificationPermission
+    : push == PushStatus.pending
+    ? s.alertPushPending
+    : push == PushStatus.refused
+    ? s.alertPushRefused
+    : weekly
+    ? '${s.alertWeeklySet}${exact ? '' : ' ${s.alertWeeklyInexact}'}'
+    : leave
+    ? s.alertLeaveSet(line)
+    : s.alertSet(line);
 
-Future<void> showAlertSheet(BuildContext context, {required StopRef stop, required Arrival arrival, bool leave = false}) async {
+Future<void> showAlertSheet(
+  BuildContext context, {
+  required StopRef stop,
+  required Arrival arrival,
+  bool leave = false,
+}) async {
   final d = Deps.of(context);
-  final st = d.live.statics[arrival.line] ?? await d.api.lineStatic(arrival.line);
+  final st =
+      d.live.statics[arrival.line] ?? await d.api.lineStatic(arrival.line);
   final variant = st.variants[arrival.variant];
   if (variant == null || !context.mounted) return;
-  final ids = stopIdsNear(st, stop.name, stop.lat, stop.lon, stopId: stop.stopId).toSet();
+  final ids = stopIdsNear(
+    st,
+    stop.name,
+    stop.lat,
+    stop.lon,
+    stopId: stop.stopId,
+  ).toSet();
   // The arrival knows its own pass (a loop lists its first stop twice): the first match of the id would bind the other.
   final own = arrival.stopIndex;
-  final i = own != null && own >= 0 && own < variant.stops.length && ids.contains(variant.stops[own]) ? own : variant.stops.indexWhere(ids.contains);
+  final i =
+      own != null &&
+          own >= 0 &&
+          own < variant.stops.length &&
+          ids.contains(variant.stops[own])
+      ? own
+      : variant.stops.indexWhere(ids.contains);
   if (i < 0) return;
   await showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
-    builder: (_) => AlertSheet(stop: stop, line: arrival.line, variantId: arrival.variant, st: st, stopIndex: i, etaS: arrival.etaS, leave: leave),
+    builder: (_) => AlertSheet(
+      stop: stop,
+      line: arrival.line,
+      variantId: arrival.variant,
+      st: st,
+      stopIndex: i,
+      etaS: arrival.etaS,
+      leave: leave,
+    ),
   );
 }
 
 /// "HH:MM" of [s] seconds after an Athens midnight (past 24:00 too).
-String dayClock(int s) => '${(s ~/ 3600 % 24).toString().padLeft(2, '0')}:${(s % 3600 ~/ 60).toString().padLeft(2, '0')}';
+String dayClock(int s) =>
+    '${(s ~/ 3600 % 24).toString().padLeft(2, '0')}:${(s % 3600 ~/ 60).toString().padLeft(2, '0')}';
 
 /// «Ειδοποίησέ με για το τελευταίο» (screen 24): a notification [beforeMin] minutes before the last run
 /// of today's timetable passes stop [i] of [variantId]. Returns whether it is set and what to tell the user.
-Future<({bool ok, String msg})> remindLast(BuildContext context,
-    {required String line, required LineStatic st, required String variantId, required int i, required String stopName, int beforeMin = 15}) async {
+Future<({bool ok, String msg})> remindLast(
+  BuildContext context, {
+  required String line,
+  required LineStatic st,
+  required String variantId,
+  required int i,
+  required String stopName,
+  int beforeMin = 15,
+}) async {
   final d = Deps.of(context);
   final s = context.l10n;
   final now = DateTime.now().toUtc();
@@ -83,13 +123,22 @@ Future<({bool ok, String msg})> remindLast(BuildContext context,
     await AlertService.noteAt(
       fire,
       s.alertLastNoteTitle(line),
-      s.alertLastNoteBody(titleCase(stopName), dayClock(r.atStopS), gtfsClock(r.t)),
+      s.alertLastNoteBody(
+        titleCase(stopName),
+        dayClock(r.atStopS),
+        gtfsClock(r.t),
+      ),
     );
     // A weekday only when the last run is more than a day away (see lastRunDayLabel).
     final clock = dayClock(r.atStopS);
     final msg = lastRunDayLabel(now, at) == null
         ? s.alertLastSet(beforeMin, line, clock)
-        : s.alertLastSetDay(beforeMin, line, _onWeekday(s, athensWall(at).weekday), clock);
+        : s.alertLastSetDay(
+            beforeMin,
+            line,
+            _onWeekday(s, athensWall(at).weekday),
+            clock,
+          );
     return (ok: true, msg: msg);
   } catch (_) {
     return no(s.alertScheduleOffline);
@@ -97,17 +146,26 @@ Future<({bool ok, String msg})> remindLast(BuildContext context,
 }
 
 String _onWeekday(AppLocalizations s, int weekday) => switch (weekday) {
-      DateTime.monday => s.alertOnMonday,
-      DateTime.tuesday => s.alertOnTuesday,
-      DateTime.wednesday => s.alertOnWednesday,
-      DateTime.thursday => s.alertOnThursday,
-      DateTime.friday => s.alertOnFriday,
-      DateTime.saturday => s.alertOnSaturday,
-      _ => s.alertOnSunday,
-    };
+  DateTime.monday => s.alertOnMonday,
+  DateTime.tuesday => s.alertOnTuesday,
+  DateTime.wednesday => s.alertOnWednesday,
+  DateTime.thursday => s.alertOnThursday,
+  DateTime.friday => s.alertOnFriday,
+  DateTime.saturday => s.alertOnSaturday,
+  _ => s.alertOnSunday,
+};
 
 class AlertSheet extends StatefulWidget {
-  const AlertSheet({super.key, required this.stop, required this.line, required this.variantId, required this.st, required this.stopIndex, this.etaS, this.leave = false});
+  const AlertSheet({
+    super.key,
+    required this.stop,
+    required this.line,
+    required this.variantId,
+    required this.st,
+    required this.stopIndex,
+    this.etaS,
+    this.leave = false,
+  });
   final StopRef stop;
   final String line, variantId;
   final LineStatic st;
@@ -136,13 +194,17 @@ class _AlertSheetState extends State<AlertSheet> {
     if (!mounted) return;
     setState(() {
       locating = false;
-      walk = p == null ? null : walkMinutes(distM(p, (widget.stop.lat, widget.stop.lon)));
+      walk = p == null
+          ? null
+          : walkMinutes(distM(p, (widget.stop.lat, widget.stop.lon)));
     });
     if (p == null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.alertNoLocation)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(context.l10n.alertNoLocation)));
       setState(() => walk = Deps.of(context).store.walkMin.clamp(1, 60));
     }
   }
+
   late bool live = Deps.of(context).store.liveDefault;
 
   Variant get v => widget.st.variants[widget.variantId]!;
@@ -158,7 +220,8 @@ class _AlertSheetState extends State<AlertSheet> {
     final offs = widget.st.offsetsFor(widget.variantId);
     final back = n * 60 * 4.2;
     for (var k = i - 1; k >= 0; k--) {
-      if (offs[i] - offs[k] >= back) return (widget.st.stops[v.stops[k]]?.name ?? '', i - k);
+      if (offs[i] - offs[k] >= back)
+        return (widget.st.stops[v.stops[k]]?.name ?? '', i - k);
     }
     return null;
   }
@@ -209,18 +272,36 @@ class _AlertSheetState extends State<AlertSheet> {
     final rule = _rule(weekly: weekly);
     d.store.putRule(rule);
     await AlertService.sync(d.store);
-    final push = ok ? await AlertService.pushStatus(rule.id) : null; // iOS: the server may not have the alert yet
+    final push = ok
+        ? await AlertService.pushStatus(rule.id)
+        : null; // iOS: the server may not have the alert yet
     if (!mounted) return;
-    final msg = alertMessage(context.l10n, ok: ok, push: push, weekly: weekly, exact: exact, leave: leave, line: widget.line);
+    final msg = alertMessage(
+      context.l10n,
+      ok: ok,
+      push: push,
+      weekly: weekly,
+      exact: exact,
+      leave: leave,
+      line: widget.line,
+    );
     Navigator.pop(context);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
   Future<void> _last() async {
-    if (_saving) return; // an alert is being saved: this sheet closes when it is done
+    if (_saving)
+      return; // an alert is being saved: this sheet closes when it is done
     final messenger = ScaffoldMessenger.of(context);
     final nav = Navigator.of(context);
-    final r = await remindLast(context, line: widget.line, st: widget.st, variantId: widget.variantId, i: widget.stopIndex, stopName: widget.stop.name);
+    final r = await remindLast(
+      context,
+      line: widget.line,
+      st: widget.st,
+      variantId: widget.variantId,
+      i: widget.stopIndex,
+      stopName: widget.stop.name,
+    );
     if (mounted) nav.pop();
     messenger.showSnackBar(SnackBar(content: Text(r.msg)));
   }
@@ -234,79 +315,178 @@ class _AlertSheetState extends State<AlertSheet> {
         const SizedBox(height: 16),
         Container(
           padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(color: t.surface, borderRadius: BorderRadius.circular(14)),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(s.alertWalkQuestion, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 4),
-            Text(s.alertWalkExplain,
-                style: TextStyle(fontSize: 13.5, height: 1.35, color: t.muted)),
-            const SizedBox(height: 10),
-            FilledButton.tonalIcon(
-              onPressed: locating ? null : _locate,
-              icon: const Icon(Icons.my_location),
-              label: Text(locating ? s.commonLocating : s.alertUseMyLocation),
-            ),
-          ]),
+          decoration: BoxDecoration(
+            color: t.surface,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                s.alertWalkQuestion,
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                s.alertWalkExplain,
+                style: TextStyle(fontSize: 13.5, height: 1.35, color: t.muted),
+              ),
+              const SizedBox(height: 10),
+              FilledButton.tonalIcon(
+                onPressed: locating ? null : _locate,
+                icon: const Icon(Icons.my_location),
+                label: Text(locating ? s.commonLocating : s.alertUseMyLocation),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 8),
       ];
     }
     final eta = widget.etaS;
     final inMin = eta == null ? null : leaveInMinutes(eta, w, margin);
-    final wait = eta == null ? null : (eta / 60).floor() - w - (inMin ?? 0).clamp(0, 999);
+    final wait = eta == null
+        ? null
+        : (eta / 60).floor() - w - (inMin ?? 0).clamp(0, 999);
     return [
       const SizedBox(height: 16),
       if (inMin != null)
-        Text(inMin <= 0 ? s.alertLeaveNow : s.alertLeaveIn(inMin), style: const TextStyle(fontSize: 40, fontWeight: FontWeight.w700, height: 1.05)),
+        Text(
+          inMin <= 0 ? s.alertLeaveNow : s.alertLeaveIn(inMin),
+          style: const TextStyle(
+            fontSize: 40,
+            fontWeight: FontWeight.w700,
+            height: 1.05,
+          ),
+        ),
       Text(
         [
           if (inMin != null && inMin > 0) s.alertAtClock(clockIn(inMin * 60)),
           s.alertWalkTo(w, titleCase(widget.stop.name)),
           if (inMin != null && inMin < 0) s.alertTooLate,
         ].join(' · '),
-        style: TextStyle(fontSize: 14, color: inMin != null && inMin < 0 ? t.late : t.muted),
+        style: TextStyle(
+          fontSize: 14,
+          color: inMin != null && inMin < 0 ? t.late : t.muted,
+        ),
       ),
       if (inMin != null) ...[
         const SizedBox(height: 10),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(12),
-          child: SizedBox(
-            height: 36,
-            child: Row(children: [
-              if (inMin > 0) Expanded(flex: inMin, child: _bar(t.surface, t.ink, s.alertBarNow(inMin))),
-              Expanded(flex: w, child: _bar(t.indicator, t.ink, s.alertBarWalk(w))),
-              if ((wait ?? 0) > 0) Expanded(flex: wait!, child: _bar(lineColor(Deps.of(context).store, widget.line).bg, lineColor(Deps.of(context).store, widget.line).fg, s.alertBarWait(wait))),
-            ]),
-          ),
+        Builder(
+          builder: (context) {
+            final segments = [
+              if (inMin > 0) (inMin, t.surface, t.ink, s.alertBarNow(inMin)),
+              (w, t.indicator, t.ink, s.alertBarWalk(w)),
+              if ((wait ?? 0) > 0)
+                (
+                  wait!,
+                  lineColor(Deps.of(context).store, widget.line).bg,
+                  lineColor(Deps.of(context).store, widget.line).fg,
+                  s.alertBarWait(wait),
+                ),
+            ];
+            final scaled = MediaQuery.textScalerOf(context).scale(12.5) > 16;
+            if (scaled) {
+              return Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final seg in segments)
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: _bar(seg.$2, seg.$3, seg.$4),
+                    ),
+                ],
+              );
+            }
+            return ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 36),
+                child: IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final seg in segments)
+                        Expanded(
+                          flex: seg.$1,
+                          child: _bar(seg.$2, seg.$3, seg.$4),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
         ),
       ],
       const SizedBox(height: 14),
-      Text(s.alertBeAtStop, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.muted)),
+      Text(
+        s.alertBeAtStop,
+        style: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: t.muted,
+        ),
+      ),
       const SizedBox(height: 6),
-      Row(children: [
-        for (final m in const [1, 3, 5, 10])
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 3),
-              child: ChoiceChip(label: Center(child: Text(s.alertMarginBefore(m))), selected: margin == m, onSelected: (_) => setState(() => margin = m)),
+      Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          for (final m in const [1, 3, 5, 10])
+            ChoiceChip(
+              label: Text(s.alertMarginBefore(m)),
+              selected: margin == m,
+              onSelected: (_) => setState(() => margin = m),
             ),
+        ],
+      ),
+      Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(s.alertWalk, style: TextStyle(fontSize: 13, color: t.muted)),
+          IconButton(
+            tooltip: s.commonLess,
+            onPressed: w > 1 ? () => setState(() => walk = w - 1) : null,
+            icon: const Icon(Icons.remove),
           ),
-      ]),
-      Row(children: [
-        Text(s.alertWalk, style: TextStyle(fontSize: 13, color: t.muted)),
-        IconButton(tooltip: s.commonLess, onPressed: w > 1 ? () => setState(() => walk = w - 1) : null, icon: const Icon(Icons.remove)),
-        Text('$w′', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-        IconButton(tooltip: s.commonMore, onPressed: w < 60 ? () => setState(() => walk = w + 1) : null, icon: const Icon(Icons.add)),
-      ]),
-      Text(s.alertLeaveLateHint, style: TextStyle(fontSize: 13, color: t.muted)),
+          Text(
+            '$w′',
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          ),
+          IconButton(
+            tooltip: s.commonMore,
+            onPressed: w < 60 ? () => setState(() => walk = w + 1) : null,
+            icon: const Icon(Icons.add),
+          ),
+        ],
+      ),
+      Text(
+        s.alertLeaveLateHint,
+        style: TextStyle(fontSize: 13, color: t.muted),
+      ),
     ];
   }
 
-  Widget _bar(Color bg, Color fg, String s) => Container(
-        color: bg,
-        alignment: Alignment.center,
-        child: Text(s, maxLines: 1, overflow: TextOverflow.clip, softWrap: false, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: fg)),
-      );
+  Widget _bar(Color bg, Color fg, String s) => ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: 36),
+    child: Container(
+      color: bg,
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      child: Text(
+        s,
+        textAlign: TextAlign.center,
+        softWrap: true,
+        style: TextStyle(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w600,
+          color: fg,
+        ),
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -314,155 +494,273 @@ class _AlertSheetState extends State<AlertSheet> {
     final s = context.l10n;
     final mean = meaning;
     final unit = mode == AlertMode.minutes ? '′' : '';
-    final under = mode == AlertMode.minutes ? s.alertBeforeArrives : s.alertStopsBefore(n);
+    final under = mode == AlertMode.minutes
+        ? s.alertBeforeArrives
+        : s.alertStopsBefore(n);
     // The options unfold below the button: the sheet scrolls when they no longer fit.
     return SingleChildScrollView(
       child: Padding(
-      padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.of(context).viewInsets.bottom + MediaQuery.paddingOf(context).bottom),
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          LineBadge(widget.line),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(s.alertTitle(titleCase(widget.stop.name)), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
-              Text(s.alertToward(titleCase(v.headsign)), style: TextStyle(fontSize: 13, color: t.muted)),
-            ]),
-          ),
-        ]),
-        if (leave) ..._leave(t) else ...[
-        const SizedBox(height: 16),
-        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          IconButton.filledTonal(tooltip: s.commonLess, onPressed: n > 1 ? () => setState(() => n--) : null, icon: const Icon(Icons.remove)),
-          const SizedBox(width: 24),
-          SizedBox(
-            width: 140,
-            child: Column(children: [
-              Text('$n$unit', style: const TextStyle(fontSize: 52, fontWeight: FontWeight.w700, height: 1, fontFeatures: [FontFeature.tabularFigures()])),
-              Text(under, style: TextStyle(fontSize: 14, color: t.muted)),
-            ]),
-          ),
-          const SizedBox(width: 24),
-          IconButton.filledTonal(
-              tooltip: s.commonMore, onPressed: n < (mode == AlertMode.minutes ? 30 : 10) ? () => setState(() => n++) : null, icon: const Icon(Icons.add)),
-        ]),
-        const SizedBox(height: 12),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(color: t.surface, borderRadius: BorderRadius.circular(14)),
-          child: mean == null
-              ? Text(s.alertNearStart, style: TextStyle(fontSize: 14, height: 1.35))
-              : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(s.alertMeansNow, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: t.muted)),
-                  const SizedBox(height: 6),
-                  Row(children: [
-                    StopsDots(mean.$2, color: lineColor(Deps.of(context).store, widget.line).bg),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text.rich(TextSpan(children: [
-                        TextSpan(text: s.alertWhenAt),
-                        TextSpan(text: titleCase(mean.$1), style: const TextStyle(fontWeight: FontWeight.w700)),
-                        TextSpan(text: s.alertWhenAtTail(mean.$2)),
-                      ])),
-                    ),
-                  ]),
-                  const SizedBox(height: 6),
-                  Text(s.alertTimeUpdates, style: TextStyle(fontSize: 13, color: t.muted)),
-                ]),
+        padding: EdgeInsets.fromLTRB(
+          20,
+          0,
+          20,
+          20 +
+              MediaQuery.of(context).viewInsets.bottom +
+              MediaQuery.paddingOf(context).bottom,
         ),
-        ],
-        const SizedBox(height: 12),
-        SizedBox(
-          width: double.infinity,
-          height: 52,
-          child: FilledButton(
-            onPressed: leave && walk == null ? null : () => _create(weekly: false),
-            child: Text(leave ? s.alertLeaveButton : mode == AlertMode.minutes ? s.alertNotifyMinutes(n) : s.alertNotifyStops(n),
-                style: const TextStyle(fontSize: 16)),
-          ),
-        ),
-        if (!leave) ...[
-          const SizedBox(height: 6),
-          Center(
-            child: Text(
-              s.alertOneOffExpiryNote,
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12.5, color: t.muted),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                LineBadge(widget.line),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        s.alertTitle(titleCase(widget.stop.name)),
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        s.alertToward(titleCase(v.headsign)),
+                        style: TextStyle(fontSize: 13, color: t.muted),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-          ),
-        ],
-        // The live card on the lock screen, in sight under the button: Android's card, iPhone's Live Activity
-        // from the push server (#37).
-        SwitchListTile(
-          key: const ValueKey('alertLive'),
-          contentPadding: EdgeInsets.zero,
-          title: Text(s.alertLiveLockScreen),
-          subtitle: Text(live ? s.alertLiveLockScreenSub : s.alertNotificationOnly),
-          value: live,
-          onChanged: (x) => setState(() => live = x),
-        ),
-        // One default above; the modes, «αν αργεί», weekly and the last run fold here.
-        Theme(
-          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-          child: ExpansionTile(
-            initiallyExpanded: widget.leave,
-            tilePadding: EdgeInsets.zero,
-            title: Text(s.alertMoreOptions, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-            children: [
-        const SizedBox(height: 4),
-        SizedBox(
-          width: double.infinity,
-          child: SegmentedButton<int>(
-            showSelectedIcon: false,
-            segments: [
-              ButtonSegment(value: 0, label: Text(s.alertModeMinutes)),
-              ButtonSegment(value: 1, label: Text(s.alertModeStops)),
-              ButtonSegment(value: 2, label: Text(s.alertModeLeave)),
+            if (leave)
+              ..._leave(t)
+            else ...[
+              const SizedBox(height: 16),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  IconButton.filledTonal(
+                    tooltip: s.commonLess,
+                    onPressed: n > 1 ? () => setState(() => n--) : null,
+                    icon: const Icon(Icons.remove),
+                  ),
+                  const SizedBox(width: 24),
+                  SizedBox(
+                    width: 140,
+                    child: Column(
+                      children: [
+                        Text(
+                          '$n$unit',
+                          style: const TextStyle(
+                            fontSize: 52,
+                            fontWeight: FontWeight.w700,
+                            height: 1,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                        Text(
+                          under,
+                          style: TextStyle(fontSize: 14, color: t.muted),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 24),
+                  IconButton.filledTonal(
+                    tooltip: s.commonMore,
+                    onPressed: n < (mode == AlertMode.minutes ? 30 : 10)
+                        ? () => setState(() => n++)
+                        : null,
+                    icon: const Icon(Icons.add),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: t.surface,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: mean == null
+                    ? Text(
+                        s.alertNearStart,
+                        style: TextStyle(fontSize: 14, height: 1.35),
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            s.alertMeansNow,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: t.muted,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              StopsDots(
+                                mean.$2,
+                                color: lineColor(
+                                  Deps.of(context).store,
+                                  widget.line,
+                                ).bg,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text.rich(
+                                  TextSpan(
+                                    children: [
+                                      TextSpan(text: s.alertWhenAt),
+                                      TextSpan(
+                                        text: titleCase(mean.$1),
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      TextSpan(
+                                        text: s.alertWhenAtTail(mean.$2),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            s.alertTimeUpdates,
+                            style: TextStyle(fontSize: 13, color: t.muted),
+                          ),
+                        ],
+                      ),
+              ),
             ],
-            selected: {leave ? 2 : mode.index},
-            onSelectionChanged: (s) => setState(() {
-              leave = s.first == 2;
-              if (leave) return;
-              mode = AlertMode.values[s.first];
-              n = mode == AlertMode.minutes ? 5 : 3;
-            }),
-          ),
-        ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(s.alertEveryBus),
-          subtitle: Text(s.alertEveryBusSub),
-          value: everyBus,
-          onChanged: (x) => setState(() => everyBus = x),
-        ),
-        // citybus.gr buses send no delay (delay_s is null): a late alert would never fire.
-        if (!Deps.of(context).store.city.citybus)
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(s.alertLateToo),
-            subtitle: Text(s.alertLateTooSub(lateAlertMin)),
-            value: late,
-            onChanged: (x) => setState(() => late = x),
-          ),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.repeat),
-          title: Text(s.alertWeekdays, style: TextStyle(fontWeight: FontWeight.w600)),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: leave && walk == null ? null : () => _create(weekly: true),
-        ),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.nightlight_outlined),
-          title: Text(s.alertLastOfDay, style: TextStyle(fontWeight: FontWeight.w600)),
-          subtitle: Text(s.alertLastOfDaySub),
-          onTap: _last,
-        ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: FilledButton(
+                onPressed: leave && walk == null
+                    ? null
+                    : () => _create(weekly: false),
+                child: Text(
+                  leave
+                      ? s.alertLeaveButton
+                      : mode == AlertMode.minutes
+                      ? s.alertNotifyMinutes(n)
+                      : s.alertNotifyStops(n),
+                  style: const TextStyle(fontSize: 16),
+                ),
+              ),
+            ),
+            if (!leave) ...[
+              const SizedBox(height: 6),
+              Center(
+                child: Text(
+                  s.alertOneOffExpiryNote,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 12.5, color: t.muted),
+                ),
+              ),
             ],
-          ),
+            // The live card on the lock screen, in sight under the button: Android's card, iPhone's Live Activity
+            // from the push server (#37).
+            SwitchListTile(
+              key: const ValueKey('alertLive'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(s.alertLiveLockScreen),
+              subtitle: Text(
+                live ? s.alertLiveLockScreenSub : s.alertNotificationOnly,
+              ),
+              value: live,
+              onChanged: (x) => setState(() => live = x),
+            ),
+            // One default above; the modes, «αν αργεί», weekly and the last run fold here.
+            Theme(
+              data: Theme.of(context)
+                  .copyWith(dividerColor: Colors.transparent),
+              child: ExpansionTile(
+                initiallyExpanded: widget.leave,
+                tilePadding: EdgeInsets.zero,
+                title: Text(
+                  s.alertMoreOptions,
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                ),
+                children: [
+                  const SizedBox(height: 4),
+                  SizedBox(
+                    width: double.infinity,
+                    child: SegmentedButton<int>(
+                      showSelectedIcon: false,
+                      segments: [
+                        ButtonSegment(
+                          value: 0,
+                          label: Text(s.alertModeMinutes),
+                        ),
+                        ButtonSegment(value: 1, label: Text(s.alertModeStops)),
+                        ButtonSegment(value: 2, label: Text(s.alertModeLeave)),
+                      ],
+                      selected: {leave ? 2 : mode.index},
+                      onSelectionChanged: (s) => setState(() {
+                        leave = s.first == 2;
+                        if (leave) return;
+                        mode = AlertMode.values[s.first];
+                        n = mode == AlertMode.minutes ? 5 : 3;
+                      }),
+                    ),
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(s.alertEveryBus),
+                    subtitle: Text(s.alertEveryBusSub),
+                    value: everyBus,
+                    onChanged: (x) => setState(() => everyBus = x),
+                  ),
+                  // citybus.gr buses send no delay (delay_s is null): a late alert would never fire.
+                  if (!Deps.of(context).store.city.citybus)
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(s.alertLateToo),
+                      subtitle: Text(s.alertLateTooSub(lateAlertMin)),
+                      value: late,
+                      onChanged: (x) => setState(() => late = x),
+                    ),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.repeat),
+                    title: Text(
+                      s.alertWeekdays,
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: leave && walk == null
+                        ? null
+                        : () => _create(weekly: true),
+                  ),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.nightlight_outlined),
+                    title: Text(
+                      s.alertLastOfDay,
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: Text(s.alertLastOfDaySub),
+                    onTap: _last,
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
-      ]),
-    ));
+      ),
+    );
   }
 }

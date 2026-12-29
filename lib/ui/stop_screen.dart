@@ -449,6 +449,7 @@ class _StopPanelState extends State<StopPanel>
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                 ),
+                const LiveUpdatePauseButton(),
                 IconButton.filledTonal(
                   tooltip: fav == null ? tx.stopSave : tx.stopSaved,
                   isSelected: fav != null,
