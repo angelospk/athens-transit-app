@@ -27,7 +27,7 @@ import '../core/models.dart';
 import '../core/near_home.dart' show departureClock;
 import '../core/nearby.dart';
 import '../core/geo.dart' show distM;
-import '../core/plan.dart' show Itinerary, PlanResponse, PlanTightReason, TripDraw, planChangeWait, planSteps, planTightness, tripLegForStep;
+import '../core/plan.dart' show Itinerary, PlanLeg, PlanResponse, PlanTightReason, TripDraw, planChangeWait, planSteps, planTightness, tripLegForStep;
 import '../core/rail.dart';
 import '../core/rail_live.dart';
 import '../core/route_steps.dart';
@@ -83,8 +83,11 @@ Map<String, Object?> buildTripShareSpec(
   PlanEnd to, {
   required int total,
   ({DateTime depart, DateTime arrive})? timed,
+  String city = 'athens',
+  Itinerary? itinerary,
 }) {
   final rides = steps.where((s) => s.kind != StepKind.walk).toList();
+  final planRides = itinerary?.rides ?? const <PlanLeg>[];
   final depart = timed?.depart ?? DateTime.now();
   final arrive = timed?.arrive ?? depart.add(Duration(minutes: total));
   return {
@@ -94,16 +97,45 @@ Map<String, Object?> buildTripShareSpec(
     'arrive': RouteScreen.hm(arrive),
     'mins': total,
     'transfers': max(0, rides.length - 1),
+    if (from.pts.isNotEmpty && to.pts.isNotEmpty) 'url': _tripShareUrl(city, from, to),
     'rides': [
-      for (final s in rides)
+      for (var i = 0; i < rides.length; i++)
         {
-          'line': s.line ?? '',
-          'from': titleCase(s.from),
-          'to': titleCase(s.to),
-          'headsign': titleCase(s.toward ?? s.to),
+          'line': rides[i].line ?? '',
+          'from': titleCase(rides[i].from),
+          'to': titleCase(rides[i].to),
+          'headsign': titleCase(rides[i].toward ?? rides[i].to),
+          if (_rideDepartAt(rides[i], i < planRides.length ? planRides[i] : null) case final at?)
+            'at': RouteScreen.hm(DateTime.fromMillisecondsSinceEpoch(at * 1000, isUtc: true)),
         },
     ],
   };
+}
+
+int? _rideDepartAt(RouteStep s, PlanLeg? leg) {
+  final at = (leg != null && leg.departAt > 0) ? leg.departAt : s.departAt;
+  return at != null && at > 0 ? at : null;
+}
+
+/// The trip as a staseis.gr link (web tripUrl.ts / TripPlanner.tripSpec): the city's page with both ends.
+String _tripShareUrl(String city, PlanEnd from, PlanEnd to) {
+  String coord(double x) => ((x * 1e5).round() / 1e5).toString();
+  String point(Pt p) => '${coord(p.$1)},${coord(p.$2)}';
+  String label(String s) {
+    final t = titleCase(s);
+    return t.length > 80 ? t.substring(0, 80) : t;
+  }
+  return Uri(
+    scheme: 'https',
+    host: 'staseis.gr',
+    path: '/$city',
+    queryParameters: {
+      'from': point(from.pts.first),
+      'fn': label(from.label),
+      'to': point(to.pts.first),
+      'tn': label(to.label),
+    },
+  ).toString();
 }
 
 void openRoute(BuildContext context,
@@ -312,6 +344,7 @@ class RouteScreen extends StatelessWidget {
               from: from,
               to: to,
               timed: tm,
+              itinerary: itinerary,
               total: total,
               live: live,
               onStart: (background) {
@@ -472,12 +505,14 @@ class _RouteActionBar extends StatefulWidget {
     required this.total,
     required this.live,
     required this.onStart,
+    this.itinerary,
   });
 
   final bool enabled;
   final List<RouteStep> steps;
   final PlanEnd from, to;
   final ({DateTime depart, DateTime arrive})? timed;
+  final Itinerary? itinerary;
   final int total;
   final bool live;
   final ValueChanged<bool> onStart;
@@ -557,7 +592,8 @@ class _RouteActionBarState extends State<_RouteActionBar> {
     final l = context.l10n, key = _key;
     final city = Deps.maybeOf(context)?.store.city.id ?? 'athens';
     final text = routeShareText(l, widget.steps, widget.from, widget.to, total: widget.total, timed: widget.timed);
-    final spec = buildTripShareSpec(widget.steps, widget.from, widget.to, total: widget.total, timed: widget.timed);
+    final spec = buildTripShareSpec(widget.steps, widget.from, widget.to,
+        total: widget.total, timed: widget.timed, city: city, itinerary: widget.itinerary);
     setState(() => _busy = true);
     var opened = false;
     var usedBot = false;
