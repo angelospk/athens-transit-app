@@ -416,6 +416,24 @@ abstract class AppLocalizations {
   /// **'Φόρτωση στάσεων…'**
   String get mapLoadingStops;
 
+  /// No description provided for @mapLoadingVehicles.
+  ///
+  /// In el, this message translates to:
+  /// **'Φορτώνουμε τα οχήματα…'**
+  String get mapLoadingVehicles;
+
+  /// No description provided for @mapLoadFailed.
+  ///
+  /// In el, this message translates to:
+  /// **'Δεν φορτώθηκαν τα οχήματα ·'**
+  String get mapLoadFailed;
+
+  /// No description provided for @mapLoadRetry.
+  ///
+  /// In el, this message translates to:
+  /// **'Ξανά'**
+  String get mapLoadRetry;
+
   /// No description provided for @mapNoStopWithin.
   ///
   /// In el, this message translates to:
@@ -1463,7 +1481,7 @@ abstract class AppLocalizations {
   /// No description provided for @helpTildeText.
   ///
   /// In el, this message translates to:
-  /// **'Χωρίς σύνδεση: εκτίμηση από τα τελευταία δεδομένα. Διορθώνεται μόλις βρεθεί σήμα.'**
+  /// **'Περίπου: το λεωφορείο είναι ακόμη μακριά ή στην αφετηρία. Χωρίς σύνδεση: εκτίμηση από τα τελευταία δεδομένα. Διορθώνεται μόλις βρεθεί σήμα.'**
   String get helpTildeText;
 
   /// No description provided for @lineSpeedTitle.
@@ -3433,6 +3451,24 @@ abstract class AppLocalizations {
   /// **'Στείλε κι άλλο'**
   String get aboutFeedbackAgain;
 
+  /// The published GTFS timetable is past its last day.
+  ///
+  /// In el, this message translates to:
+  /// **'Το πρόγραμμα του {agency} έληξε στις {date}.'**
+  String aboutExpiredTitle(String agency, String date);
+
+  /// What an expired GTFS timetable means for what the rider sees.
+  ///
+  /// In el, this message translates to:
+  /// **'{agencyThe} δεν έχει δημοσιεύσει ακόμα νέο πρόγραμμα δρομολογίων (GTFS), οπότε η εφαρμογή χρησιμοποιεί το τελευταίο. Οι θέσεις των οχημάτων είναι ζωντανές· οι καθυστερήσεις και τα δρομολόγια βγαίνουν από το παλιό πρόγραμμα, άρα είναι κατά προσέγγιση. Μόλις βγει νέο, η εφαρμογή το παίρνει αυτόματα.'**
+  String aboutExpiredBody(String agencyThe);
+
+  /// Link to the operator's GTFS page.
+  ///
+  /// In el, this message translates to:
+  /// **'Το αρχείο στο {host}'**
+  String aboutExpiredLink(String host);
+
   /// No description provided for @aboutWhatsNew.
   ///
   /// In el, this message translates to:
@@ -4111,6 +4147,24 @@ abstract class AppLocalizations {
   /// **'Η σύγκριση γίνεται με το πρόγραμμα της {date}, γιατί νεότερο δεν έχει δημοσιευτεί. Μερικά δρομολόγια που λείπουν μπορεί να μην υπάρχουν πια.'**
   String statsExpired(String date);
 
+  /// No description provided for @statsPlanDaily.
+  ///
+  /// In el, this message translates to:
+  /// **'Η σύγκριση γίνεται με το ημερήσιο πρόγραμμα {agencyOf}.'**
+  String statsPlanDaily(String agencyOf);
+
+  /// No description provided for @statsCitybusPlan.
+  ///
+  /// In el, this message translates to:
+  /// **'Τα δρομολόγια μετρούν με το ωράριο του citybus.gr. Λεωφορείο χωρίς κωδικό δρομολογίου ταιριάζει σε δρομολόγιο περίπου 3 φορές στις 4, άρα κάποια δρομολόγια που έγιναν μετρούν σαν να μη φάνηκαν.'**
+  String get statsCitybusPlan;
+
+  /// No description provided for @statsExpiredMixed.
+  ///
+  /// In el, this message translates to:
+  /// **'Για {count, plural, =1{1 γραμμή} other{{count} γραμμές}} χωρίς ημερήσιο πρόγραμμα, η σύγκριση γίνεται με το ληγμένο επίσημο πρόγραμμα (GTFS), από την έκδοση {gtfs}.'**
+  String statsExpiredMixed(int count, String gtfs);
+
   /// No description provided for @statsUnseen.
   ///
   /// In el, this message translates to:
@@ -4723,6 +4777,18 @@ abstract class AppLocalizations {
   /// **'ΟΑΣΑ'**
   String get cityAthensAgency;
 
+  /// No description provided for @cityAthensAgencyOf.
+  ///
+  /// In el, this message translates to:
+  /// **'του ΟΑΣΑ'**
+  String get cityAthensAgencyOf;
+
+  /// No description provided for @cityAthensAgencyThe.
+  ///
+  /// In el, this message translates to:
+  /// **'Ο ΟΑΣΑ'**
+  String get cityAthensAgencyThe;
+
   /// No description provided for @cityAthensIn.
   ///
   /// In el, this message translates to:
@@ -4741,6 +4807,18 @@ abstract class AppLocalizations {
   /// **'ΟΣΕΘ'**
   String get cityThessalonikiAgency;
 
+  /// No description provided for @cityThessalonikiAgencyOf.
+  ///
+  /// In el, this message translates to:
+  /// **'του ΟΣΕΘ'**
+  String get cityThessalonikiAgencyOf;
+
+  /// No description provided for @cityThessalonikiAgencyThe.
+  ///
+  /// In el, this message translates to:
+  /// **'Ο ΟΣΕΘ'**
+  String get cityThessalonikiAgencyThe;
+
   /// No description provided for @cityThessalonikiIn.
   ///
   /// In el, this message translates to:
@@ -4752,6 +4830,18 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'ΚΤΕΛ'**
   String get cityCitybusAgency;
+
+  /// No description provided for @cityCitybusAgencyOf.
+  ///
+  /// In el, this message translates to:
+  /// **'του Αστικού ΚΤΕΛ'**
+  String get cityCitybusAgencyOf;
+
+  /// No description provided for @cityCitybusAgencyThe.
+  ///
+  /// In el, this message translates to:
+  /// **'Το ΚΤΕΛ'**
+  String get cityCitybusAgencyThe;
 
   /// «in the city» of a citybus.gr city. Greek uses the stored Greek form, so this is only used in other languages: «in Patras»
   ///
@@ -6694,7 +6784,7 @@ abstract class AppLocalizations {
   /// No description provided for @lineReliabilityLabel.
   ///
   /// In el, this message translates to:
-  /// **'Δεν φάνηκε'**
+  /// **'Δεν φάνηκαν'**
   String get lineReliabilityLabel;
 
   /// No description provided for @lineReliabilityWeekdays.
@@ -6712,14 +6802,38 @@ abstract class AppLocalizations {
   /// No description provided for @lineReliabilityNote.
   ///
   /// In el, this message translates to:
-  /// **'Οι 28 τελευταίες πλήρεις μέρες με το ημερήσιο πρόγραμμα ΟΑΣΑ. Μπορεί να έλειπε μόνο το GPS.'**
-  String get lineReliabilityNote;
+  /// **'{from}–{to} · {count, plural, =1{1 πλήρης μέρα} other{{count} πλήρεις μέρες}}. Μπορεί να έλειπε μόνο το GPS.'**
+  String lineReliabilityNote(String from, String to, int count);
 
   /// No description provided for @lineReliabilityUnavailable.
   ///
   /// In el, this message translates to:
   /// **'Η αξιοπιστία δεν είναι διαθέσιμη τώρα.'**
   String get lineReliabilityUnavailable;
+
+  /// No description provided for @widgetsAtStart.
+  ///
+  /// In el, this message translates to:
+  /// **'στην αφετηρία'**
+  String get widgetsAtStart;
+
+  /// No description provided for @etaRangeSpoken.
+  ///
+  /// In el, this message translates to:
+  /// **'σε {low} έως {high} λεπτά'**
+  String etaRangeSpoken(int low, int high);
+
+  /// No description provided for @etaAboutSpoken.
+  ///
+  /// In el, this message translates to:
+  /// **'{count, plural, =1{περίπου 1 λεπτό} other{περίπου {count} λεπτά}}'**
+  String etaAboutSpoken(int count);
+
+  /// No description provided for @helpEtaRangeText.
+  ///
+  /// In el, this message translates to:
+  /// **'Το 3–7′ σημαίνει ότι το λεωφορείο έρχεται συνήθως μέσα σε αυτά τα λεπτά: περίπου 8 στις 10 φορές, από μετρήσεις Δεκεμβρίου στην Αθήνα.'**
+  String get helpEtaRangeText;
 }
 
 class _AppLocalizationsDelegate

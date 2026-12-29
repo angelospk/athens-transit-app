@@ -28,4 +28,21 @@ jobs:
           channel: stable
           cache: true
       - run: GITHUB_BASE_SHA="${{ github.event.pull_request.base.sha || github.sha }}" tool/ci_checks.sh
-      - run: flutter build apk --debug --no-pub
+
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      # Release, not debug: the build that users get. Without --no-pub: flutter must write
+      # GeneratedPluginRegistrant.java again without the dev-only plugins.
+      - run: flutter build apk --release
+      - uses: ./.github/actions/release-smoke
+        with:
+          apk: build/app/outputs/flutter-apk/app-release.apk
+          package: gr.staseis.app

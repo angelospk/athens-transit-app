@@ -99,6 +99,9 @@
   "mapUseMyLocation": "Χρήση της θέσης μου",
   "mapOrSearch": "Ή γράψε μια στάση ή γραμμή στην αναζήτηση.",
   "mapLoadingStops": "Φόρτωση στάσεων…",
+  "mapLoadingVehicles": "Φορτώνουμε τα οχήματα…",
+  "mapLoadFailed": "Δεν φορτώθηκαν τα οχήματα ·",
+  "mapLoadRetry": "Ξανά",
   "mapNoStopWithin": "Καμία στάση σε 2,5 χλμ.",
   "mapDragForMore": "σύρε για περισσότερες στάσεις",
   "mapNoSavedStops": "Καμία αποθηκευμένη στάση ακόμη. Άνοιξε μια στάση και πάτα το αστέρι.",
@@ -737,7 +740,7 @@
     }
   },
   "helpTilde": "«~» πριν από έναν χρόνο",
-  "helpTildeText": "Χωρίς σύνδεση: εκτίμηση από τα τελευταία δεδομένα. Διορθώνεται μόλις βρεθεί σήμα.",
+  "helpTildeText": "Περίπου: το λεωφορείο είναι ακόμη μακριά ή στην αφετηρία. Χωρίς σύνδεση: εκτίμηση από τα τελευταία δεδομένα. Διορθώνεται μόλις βρεθεί σήμα.",
   "lineSpeedTitle": "Ταχύτητα γραμμής",
   "lineSpeedDaysFailed": "Δεν φόρτωσαν τα στατιστικά των ημερών.",
   "lineSpeedNext2km": "Τα επόμενα 2 χλμ",
@@ -2069,6 +2072,36 @@
   "aboutFeedbackFollowAsk": "Θες να μαθαίνεις τα νέα της εφαρμογής;",
   "aboutFeedbackFollow": "Ακολούθησε το @twiceuponatimes",
   "aboutFeedbackAgain": "Στείλε κι άλλο",
+  "aboutExpiredTitle": "Το πρόγραμμα του {agency} έληξε στις {date}.",
+  "@aboutExpiredTitle": {
+    "description": "The published GTFS timetable is past its last day.",
+    "placeholders": {
+      "agency": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "aboutExpiredBody": "{agencyThe} δεν έχει δημοσιεύσει ακόμα νέο πρόγραμμα δρομολογίων (GTFS), οπότε η εφαρμογή χρησιμοποιεί το τελευταίο. Οι θέσεις των οχημάτων είναι ζωντανές· οι καθυστερήσεις και τα δρομολόγια βγαίνουν από το παλιό πρόγραμμα, άρα είναι κατά προσέγγιση. Μόλις βγει νέο, η εφαρμογή το παίρνει αυτόματα.",
+  "@aboutExpiredBody": {
+    "description": "What an expired GTFS timetable means for what the rider sees.",
+    "placeholders": {
+      "agencyThe": {
+        "type": "String"
+      }
+    }
+  },
+  "aboutExpiredLink": "Το αρχείο στο {host}",
+  "@aboutExpiredLink": {
+    "description": "Link to the operator's GTFS page.",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
   "aboutWhatsNew": "Τι νέο",
   "aboutWhatsNewLoading": "Φόρτωση…",
   "aboutWhatsNewFailed": "Δεν φορτώθηκαν.",
@@ -2439,6 +2472,26 @@
     "description": "date: d/m/yyyy.",
     "placeholders": {
       "date": {
+        "type": "String"
+      }
+    }
+  },
+  "statsPlanDaily": "Η σύγκριση γίνεται με το ημερήσιο πρόγραμμα {agencyOf}.",
+  "@statsPlanDaily": {
+    "placeholders": {
+      "agencyOf": {
+        "type": "String"
+      }
+    }
+  },
+  "statsCitybusPlan": "Τα δρομολόγια μετρούν με το ωράριο του citybus.gr. Λεωφορείο χωρίς κωδικό δρομολογίου ταιριάζει σε δρομολόγιο περίπου 3 φορές στις 4, άρα κάποια δρομολόγια που έγιναν μετρούν σαν να μη φάνηκαν.",
+  "statsExpiredMixed": "Για {count, plural, =1{1 γραμμή} other{{count} γραμμές}} χωρίς ημερήσιο πρόγραμμα, η σύγκριση γίνεται με το ληγμένο επίσημο πρόγραμμα (GTFS), από την έκδοση {gtfs}.",
+  "@statsExpiredMixed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "gtfs": {
         "type": "String"
       }
     }
@@ -3070,17 +3123,23 @@
   "@cityAthensAgency": {
     "description": "The transit agency of Athens"
   },
+  "cityAthensAgencyOf": "του ΟΑΣΑ",
+  "cityAthensAgencyThe": "Ο ΟΑΣΑ",
   "cityAthensIn": "στην Αθήνα",
   "cityThessalonikiName": "Θεσσαλονίκη",
   "cityThessalonikiAgency": "ΟΣΕΘ",
   "@cityThessalonikiAgency": {
     "description": "The transit agency of Thessaloniki"
   },
+  "cityThessalonikiAgencyOf": "του ΟΣΕΘ",
+  "cityThessalonikiAgencyThe": "Ο ΟΣΕΘ",
   "cityThessalonikiIn": "στη Θεσσαλονίκη",
   "cityCitybusAgency": "ΚΤΕΛ",
   "@cityCitybusAgency": {
     "description": "The transit agency of a citybus.gr city"
   },
+  "cityCitybusAgencyOf": "του Αστικού ΚΤΕΛ",
+  "cityCitybusAgencyThe": "Το ΚΤΕΛ",
   "cityCitybusIn": "{name}",
   "@cityCitybusIn": {
     "description": "«in the city» of a citybus.gr city. Greek uses the stored Greek form, so this is only used in other languages: «in Patras»",
@@ -4665,9 +4724,16 @@
   "welcomeLanguageLabel": "Ελληνικά",
   "welcomePermissionsHeader": "Άδειες",
   "welcomePermissionsSubtitle": "Και οι δύο είναι προαιρετικές. Τις αλλάζεις όποτε θέλεις από τις ρυθμίσεις.",
-  "lineReliabilityLabel": "Δεν φάνηκε",
+  "lineReliabilityLabel": "Δεν φάνηκαν",
   "lineReliabilityWeekdays": "καθημερινές",
   "lineReliabilityWeekend": "Σαββατοκύριακα",
-  "lineReliabilityNote": "Οι 28 τελευταίες πλήρεις μέρες με το ημερήσιο πρόγραμμα ΟΑΣΑ. Μπορεί να έλειπε μόνο το GPS.",
-  "lineReliabilityUnavailable": "Η αξιοπιστία δεν είναι διαθέσιμη τώρα."
+  "lineReliabilityNote": "{from}–{to} · {count, plural, =1{1 πλήρης μέρα} other{{count} πλήρεις μέρες}}. Μπορεί να έλειπε μόνο το GPS.",
+  "@lineReliabilityNote": {"placeholders": {"from": {"type": "String"}, "to": {"type": "String"}, "count": {"type": "int"}}},
+  "lineReliabilityUnavailable": "Η αξιοπιστία δεν είναι διαθέσιμη τώρα.",
+  "widgetsAtStart": "στην αφετηρία",
+  "etaRangeSpoken": "σε {low} έως {high} λεπτά",
+  "@etaRangeSpoken": {"placeholders": {"low": {"type": "int"}, "high": {"type": "int"}}},
+  "etaAboutSpoken": "{count, plural, =1{περίπου 1 λεπτό} other{περίπου {count} λεπτά}}",
+  "@etaAboutSpoken": {"placeholders": {"count": {"type": "int"}}},
+  "helpEtaRangeText": "Το 3–7′ σημαίνει ότι το λεωφορείο έρχεται συνήθως μέσα σε αυτά τα λεπτά: περίπου 8 στις 10 φορές, από μετρήσεις Δεκεμβρίου στην Αθήνα."
 }

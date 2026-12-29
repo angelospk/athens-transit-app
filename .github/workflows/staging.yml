@@ -61,6 +61,11 @@ jobs:
           apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
           "$apksigner" verify --print-certs out/*.apk | grep -q "SHA-256 digest: $CERT_SHA256" || { echo "wrong signer"; exit 1; }
 
+      - uses: ./.github/actions/release-smoke
+        with:
+          apk: out/staseis-${{ env.TAG }}.apk
+          package: gr.staseis.app.dev
+
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}

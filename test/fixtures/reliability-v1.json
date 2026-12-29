@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "city": "athens",
+  "generated_at": 1798420000,
+  "timezone": "Europe/Athens",
+  "window": {"from": "2026-11-29", "to": "2026-12-26", "listed_days": 28, "used_days": 24},
+  "min_measured": 20,
+  "days": [
+    {"date": "2026-12-08", "day_type": "weekday", "valid": false, "reasons": ["no_trips"]},
+    {"date": "2026-12-16", "day_type": "weekday", "valid": false, "reasons": ["missed_over_25pct"]},
+    {"date": "2026-12-25", "day_type": "weekday", "valid": false, "reasons": ["missed_over_25pct"]}
+  ],
+  "lines": [
+    {"line": "040", "weekday": {"days": 18, "planned": 1240, "measured": 1240, "missed": 87},
+      "weekend": {"days": 6, "planned": 300, "measured": 300, "missed": 31}, "bands": null},
+    {"line": "608", "weekday": {"days": 18, "planned": 900, "measured": 900, "missed": 45},
+      "weekend": null, "bands": null},
+    {"line": "909", "weekday": null, "weekend": null, "bands": null}
+  ]
+}

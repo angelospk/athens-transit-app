@@ -89,6 +89,11 @@ jobs:
           (cd out && sha256sum *.apk > SHA256SUMS.txt)
           (cd out && sha256sum *.aab >> SHA256SUMS.txt)
 
+      - uses: ./.github/actions/release-smoke
+        with:
+          apk: out/athens-transit-${{ github.ref_name }}-universal.apk
+          package: gr.staseis.app
+
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
