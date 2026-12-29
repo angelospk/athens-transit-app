@@ -39,8 +39,9 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get --enforce-lockfile
-      # Release, not debug: the build that users get, with R8.
-      - run: flutter build apk --release --no-pub
+      # Release, not debug: the build that users get. Without --no-pub: flutter must write
+      # GeneratedPluginRegistrant.java again without the dev-only plugins.
+      - run: flutter build apk --release
       - uses: ./.github/actions/release-smoke
         with:
           apk: build/app/outputs/flutter-apk/app-release.apk
