@@ -14,33 +14,52 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _stop = StopRef(name: 'ΣΧΟΛΗ', lat: 38, lon: 23.7, lines: ['12']);
-const Pt _home = (35.3300, 25.1300), _stopA = (35.3310, 25.1310), _stopB = (35.3400, 25.1400), _end = (35.3410, 25.1420);
+const Pt _home = (35.3300, 25.1300),
+    _stopA = (35.3310, 25.1310),
+    _stopB = (35.3400, 25.1400),
+    _end = (35.3410, 25.1420);
 final PlanEnd _from = (label: 'Σπίτι', pts: const [_home]);
 final PlanEnd _to = (label: 'Πλατεία', pts: const [_end]);
 
 // Walk to the stop, the 12, walk to the end.
 const _busTrip = [
   RouteStep(kind: StepKind.walk, from: '', to: 'ΑΡΧΗ', toAt: _stopA, min: 4),
-  RouteStep(kind: StepKind.bus, line: '12', from: 'ΑΡΧΗ', to: 'ΤΕΛΟΣ', fromAt: _stopA, toAt: _stopB, stops: 6, min: 12, wait: 3),
+  RouteStep(
+    kind: StepKind.bus,
+    line: '12',
+    from: 'ΑΡΧΗ',
+    to: 'ΤΕΛΟΣ',
+    fromAt: _stopA,
+    toAt: _stopB,
+    stops: 6,
+    min: 12,
+    wait: 3,
+  ),
   RouteStep(kind: StepKind.walk, from: 'ΤΕΛΟΣ', to: '', fromAt: _stopB, min: 3),
 ];
-
-// Walk to the station, the metro, walk to the end: no bus to show.
-const _metroTrip = [
-  RouteStep(kind: StepKind.walk, from: '', to: 'ΣΤΑΘΜΟΣ', toAt: _stopA, min: 4),
-  RouteStep(kind: StepKind.metro, line: 'M1', from: 'ΣΤΑΘΜΟΣ', to: 'ΑΛΛΟΣ', fromAt: _stopA, toAt: _stopB, min: 10),
-  RouteStep(kind: StepKind.walk, from: 'ΑΛΛΟΣ', to: '', fromAt: _stopB, min: 3),
-];
-
-Vehicle _bus(String id, String line) => Vehicle(id: id, line: line, lat: 35.33, lon: 25.13, positionAt: 0);
 
 // Line 12 of Heraklion: three starts (variants a, b, c).
 final _line12 = LineStatic(
   id: '12',
   variants: {
-    'a': const Variant(headsign: 'Α', direction: 0, shape: [(35.0, 25.0), (35.1, 25.1)], stops: []),
-    'b': const Variant(headsign: 'Β', direction: 0, shape: [(35.2, 25.2), (35.3, 25.3)], stops: []),
-    'c': const Variant(headsign: 'Γ', direction: 1, shape: [(35.4, 25.4), (35.5, 25.5)], stops: []),
+    'a': const Variant(
+      headsign: 'Α',
+      direction: 0,
+      shape: [(35.0, 25.0), (35.1, 25.1)],
+      stops: [],
+    ),
+    'b': const Variant(
+      headsign: 'Β',
+      direction: 0,
+      shape: [(35.2, 25.2), (35.3, 25.3)],
+      stops: [],
+    ),
+    'c': const Variant(
+      headsign: 'Γ',
+      direction: 1,
+      shape: [(35.4, 25.4), (35.5, 25.5)],
+      stops: [],
+    ),
   },
   stops: const {},
 );
@@ -57,13 +76,27 @@ void main() {
   });
 
   group('sheetExtentFor', () {
-    test('stops and stations open at a balanced height keeping the map visible', () {
-      expect(sheetExtentFor(const StopSel(_stop)), .54);
-      expect(sheetExtentFor(const StationSel('Σύνταγμα', (37.97, 23.73))), .54);
-    });
+    test(
+      'stops and stations open at a balanced height keeping the map visible',
+      () {
+        expect(sheetExtentFor(const StopSel(_stop)), .54);
+        expect(
+          sheetExtentFor(const StationSel('Σύνταγμα', (37.97, 23.73))),
+          .54,
+        );
+      },
+    );
 
     test('lines, buses and places keep the map in view', () {
-      const card = MuniCard(id: 'm1', ref: '1', name: 'Δημοτική', municipality: 'Ηράκλειο', routes: [], table: null, lines: []);
+      const card = MuniCard(
+        id: 'm1',
+        ref: '1',
+        name: 'Δημοτική',
+        municipality: 'Ηράκλειο',
+        routes: [],
+        table: null,
+        lines: [],
+      );
       expect(sheetExtentFor(const LineSel('12')), .5);
       expect(sheetExtentFor(const LineSel('12', variants: {'a'})), .5);
       expect(sheetExtentFor(const MuniSel(card)), .5);
@@ -103,8 +136,12 @@ void main() {
 
   group('lineRouteFeatures (2D/2E)', () {
     test('picked directions: the others first, thin and grey, then the picked ones bold in the line colour', () {
-      final f = lineRouteFeatures([(line: '12', color: '#E2231A', st: _line12, only: {'b'})], others: true);
-      final props = [for (final x in f) x['properties']! as Map<String, Object>];
+      final f = lineRouteFeatures([
+        (line: '12', color: '#E2231A', st: _line12, only: {'b'}),
+      ], others: true);
+      final props = [
+        for (final x in f) x['properties']! as Map<String, Object>,
+      ];
       expect([for (final p in props) p['variant']], ['a', 'c', 'b']);
       for (final p in props.take(2)) {
         expect(p['color'], mutedRouteHex);
@@ -122,26 +159,54 @@ void main() {
       ]);
     });
 
-    test('every direction, or no grey asked: only the line colour, as before', () {
-      final all = lineRouteFeatures([(line: '12', color: '#E2231A', st: _line12, only: null)], others: true);
-      expect(all, hasLength(3));
-      expect(all.every((x) => (x['properties']! as Map)['color'] == '#E2231A' && !(x['properties']! as Map).containsKey('w')), isTrue);
-      final bus = lineRouteFeatures([(line: '12', color: '#E2231A', st: _line12, only: {'a'})]);
-      expect([for (final x in bus) (x['properties']! as Map)['variant']], ['a']);
-    });
+    test(
+      'every direction, or no grey asked: only the line colour, as before',
+      () {
+        final all = lineRouteFeatures([
+          (line: '12', color: '#E2231A', st: _line12, only: null),
+        ], others: true);
+        expect(all, hasLength(3));
+        expect(
+          all.every(
+            (x) =>
+                (x['properties']! as Map)['color'] == '#E2231A' &&
+                !(x['properties']! as Map).containsKey('w'),
+          ),
+          isTrue,
+        );
+        final bus = lineRouteFeatures([
+          (line: '12', color: '#E2231A', st: _line12, only: {'a'}),
+        ]);
+        expect(
+          [for (final x in bus) (x['properties']! as Map)['variant']],
+          ['a'],
+        );
+      },
+    );
 
     test('every direction picked: nothing grey', () {
-      final f = lineRouteFeatures([(line: '12', color: '#E2231A', st: _line12, only: {'a', 'b', 'c'})], others: true);
-      expect(f.any((x) => (x['properties']! as Map).containsKey('muted')), isFalse);
+      final f = lineRouteFeatures([
+        (line: '12', color: '#E2231A', st: _line12, only: {'a', 'b', 'c'}),
+      ], others: true);
+      expect(
+        f.any((x) => (x['properties']! as Map).containsKey('muted')),
+        isFalse,
+      );
     });
   });
 
   group('map-first: the sheet folds to a thin bar', () {
     test('the bar is its handle and one row, above the navigation bar, far below the home sheet', () {
       expect(collapsedExtent(800, 0), closeTo(76 / 800, 1e-9));
-      expect(collapsedExtent(800, 48), closeTo(124 / 800, 1e-9)); // 3-button bar: still a thin bar
+      expect(
+        collapsedExtent(800, 48),
+        closeTo(124 / 800, 1e-9),
+      ); // 3-button bar: still a thin bar
       expect(collapsedExtent(800, 48), lessThan(sheetExtentFor(null) - .2));
-      expect(collapsedExtent(300, 48), closeTo(.33, 1e-9)); // a tiny map: below the home sheet all the same
+      expect(
+        collapsedExtent(300, 48),
+        closeTo(.33, 1e-9),
+      ); // a tiny map: below the home sheet all the same
     });
 
     test('a tap on the handle: folded → its place, its place → all of it, all of it → folded', () {
@@ -176,11 +241,14 @@ void main() {
       expect(screenOffset((38, 23.7), 15, 0, (38.001, 23.7)).dy, lessThan(0));
     });
 
-    test('a turned map: with east up, a point east of the centre is above it', () {
-      final o = screenOffset((38, 23.7), 15, 90, (38, 23.701));
-      expect(o.dx, closeTo(0, 1e-6));
-      expect(o.dy, lessThan(-10));
-    });
+    test(
+      'a turned map: with east up, a point east of the centre is above it',
+      () {
+        final o = screenOffset((38, 23.7), 15, 90, (38, 23.701));
+        expect(o.dx, closeTo(0, 1e-6));
+        expect(o.dy, lessThan(-10));
+      },
+    );
 
     test('centreFor puts the point where it was asked, at any bearing', () {
       for (final b in [0.0, 37.0, 90.0, 200.0]) {
@@ -195,20 +263,51 @@ void main() {
     test('a line opened on picked directions frames those directions, not every one', () {
       expect(lineFramePts(_line12, {'b'}), [(35.2, 25.2), (35.3, 25.3)]);
       expect(lineFramePts(_line12, null), hasLength(6));
-      expect(lineFramePts(_line12, {'zz'}), hasLength(6)); // a direction the static no longer has: the whole line
+      expect(
+        lineFramePts(_line12, {'zz'}),
+        hasLength(6),
+      ); // a direction the static no longer has: the whole line
     });
   });
 
   group('rail layers while a bus or a line is in focus', () {
     test('home and a stop: the user\'s choice', () {
-      expect(railLayers(null, city: true, metro: true, tram: false, rail: true), (true, false, true));
-      expect(railLayers(const StopSel(_stop), city: true, metro: true, tram: true, rail: true), (true, true, true));
+      expect(
+        railLayers(null, city: true, metro: true, tram: false, rail: true),
+        (true, false, true),
+      );
+      expect(
+        railLayers(
+          const StopSel(_stop),
+          city: true,
+          metro: true,
+          tram: true,
+          rail: true,
+        ),
+        (true, true, true),
+      );
     });
 
     test('a bus, a line or a municipal line: station dots stay visible while rail tracks step aside', () {
-      const card = MuniCard(id: 'm1', ref: '1', name: 'Δημοτική', municipality: 'Ηράκλειο', routes: [], table: null, lines: []);
-      for (final sel in <MapSel>[const BusSel('12', 'v1'), const LineSel('12'), const MuniSel(card)]) {
-        expect(railLayers(sel, city: true, metro: true, tram: true, rail: true), (true, true, true), reason: '$sel');
+      const card = MuniCard(
+        id: 'm1',
+        ref: '1',
+        name: 'Δημοτική',
+        municipality: 'Ηράκλειο',
+        routes: [],
+        table: null,
+        lines: [],
+      );
+      for (final sel in <MapSel>[
+        const BusSel('12', 'v1'),
+        const LineSel('12'),
+        const MuniSel(card),
+      ]) {
+        expect(
+          railLayers(sel, city: true, metro: true, tram: true, rail: true),
+          (true, true, true),
+          reason: '$sel',
+        );
         expect(railTracksVisible(sel, tracks: true), isFalse, reason: '$sel');
       }
       expect(railTracksVisible(null, tracks: true), isTrue);
@@ -223,41 +322,39 @@ void main() {
       store.dispose();
     });
 
-    test('empty-map tap dismisses open card instead of dropping a nearby pin', () {
-      mapSel.value = const StopSel(_stop);
-      expect(handleEmptyMapTap(), isTrue);
-      expect(mapSel.value, isNull);
-      expect(handleEmptyMapTap(), isFalse);
-    });
+    test(
+      'empty-map tap dismisses open card instead of dropping a nearby pin',
+      () {
+        mapSel.value = const StopSel(_stop);
+        expect(handleEmptyMapTap(), isTrue);
+        expect(mapSel.value, isNull);
+        expect(handleEmptyMapTap(), isFalse);
+      },
+    );
 
     test('a city without rail: never', () {
-      expect(railLayers(null, city: false, metro: true, tram: true, rail: true), (false, false, false));
+      expect(
+        railLayers(null, city: false, metro: true, tram: true, rail: true),
+        (false, false, false),
+      );
     });
   });
 
   group('trip focus mode', () {
-    test('only the buses of the line to ride show', () {
-      final trip = ActiveTrip(from: _from, to: _to, steps: _busTrip, nowS: 1000);
-      expect(trip.activeBusLine, '12');
-      expect(vehicleShownInTrip(_bus('1', '12'), trip), isTrue);
-      expect(vehicleShownInTrip(_bus('2', '31'), trip), isFalse);
-      expect(vehicleShownInTrip(const Vehicle(id: '3', lat: 35.33, lon: 25.13, positionAt: 0), trip), isFalse);
-    });
-
-    test('a trip by metro shows no bus', () {
-      final trip = ActiveTrip(from: _from, to: _to, steps: _metroTrip, nowS: 1000);
-      expect(trip.activeBusLine, isNull);
-      expect(vehicleShownInTrip(_bus('1', '12'), trip), isFalse);
-      expect(vehicleShownInTrip(_bus('2', 'M1'), trip), isFalse);
-    });
-
     test('the trip\'s places: start, get on, get off, end, each once', () {
-      final trip = ActiveTrip(from: _from, to: _to, steps: _busTrip, nowS: 1000);
+      final trip = ActiveTrip(
+        from: _from,
+        to: _to,
+        steps: _busTrip,
+        nowS: 1000,
+      );
       expect(tripStopPts(trip), [_home, _stopA, _stopB, _end]);
     });
 
     test('while a trip is followed the map is not home, and back leaves trip focus mode, not the app', () {
-      startTripFocus(ActiveTrip(from: _from, to: _to, steps: _busTrip, nowS: 1000));
+      startTripFocus(
+        ActiveTrip(from: _from, to: _to, steps: _busTrip, nowS: 1000),
+      );
       expect(activeTrip.value, isNotNull);
       expect(mapSel.value, isNull);
       expect(atHome(), isFalse);
@@ -267,38 +364,55 @@ void main() {
       expect(atHome(), isTrue);
     });
 
-    test('back with a selection open during a trip leaves the trip first', () {
-      startTripFocus(ActiveTrip(from: _from, to: _to, steps: _busTrip, nowS: 1000));
+    test('back closes an inspected card before leaving a followed trip', () {
+      startTripFocus(
+        ActiveTrip(from: _from, to: _to, steps: _busTrip, nowS: 1000),
+      );
       mapSel.value = const StopSel(_stop);
+      phoneBack(null);
+      expect(mapSel.value, isNull);
+      expect(activeTrip.value, isNotNull);
       phoneBack(null);
       expect(activeTrip.value, isNull);
     });
 
-    testWidgets('hardware back during activeTrip shows Undo SnackBar that restores the trip', (t) async {
-      debugLocale = greek;
-      addTearDown(() => debugLocale = null);
-      final scaffoldKey = GlobalKey<ScaffoldState>();
-      await t.pumpWidget(MaterialApp(
-        locale: greek,
-        supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        home: Scaffold(key: scaffoldKey, body: const SizedBox.shrink()),
-      ));
-      final trip = ActiveTrip(from: _from, to: _to, steps: _busTrip, nowS: 1000);
-      startTripFocus(trip);
-      phoneBack(scaffoldKey.currentState);
-      await t.pumpAndSettle();
-      expect(activeTrip.value, isNull);
-      expect(find.text('Η διαδρομή σταμάτησε'), findsOneWidget);
-      expect(find.text('Αναίρεση'), findsOneWidget);
-      await t.tap(find.text('Αναίρεση'));
-      await t.pumpAndSettle();
-      expect(identical(activeTrip.value, trip), isTrue);
-      stopTripFocus();
-    });
+    testWidgets(
+      'hardware back during activeTrip shows Undo SnackBar that restores the trip',
+      (t) async {
+        debugLocale = greek;
+        addTearDown(() => debugLocale = null);
+        final scaffoldKey = GlobalKey<ScaffoldState>();
+        await t.pumpWidget(
+          MaterialApp(
+            locale: greek,
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: Scaffold(key: scaffoldKey, body: const SizedBox.shrink()),
+          ),
+        );
+        final trip = ActiveTrip(
+          from: _from,
+          to: _to,
+          steps: _busTrip,
+          nowS: 1000,
+        );
+        startTripFocus(trip);
+        phoneBack(scaffoldKey.currentState);
+        await t.pumpAndSettle();
+        expect(activeTrip.value, isNull);
+        expect(find.text('Η διαδρομή σταμάτησε'), findsOneWidget);
+        expect(find.text('Αναίρεση'), findsOneWidget);
+        await t.tap(find.text('Αναίρεση'));
+        await t.pumpAndSettle();
+        expect(identical(activeTrip.value, trip), isTrue);
+        stopTripFocus();
+      },
+    );
 
     test('planning a new trip leaves the followed one', () {
-      startTripFocus(ActiveTrip(from: _from, to: _to, steps: _busTrip, nowS: 1000));
+      startTripFocus(
+        ActiveTrip(from: _from, to: _to, steps: _busTrip, nowS: 1000),
+      );
       showPlanner(to: (label: 'Αλλού', pts: const [_end]));
       expect(activeTrip.value, isNull);
       expect(planRequest.value?.to?.label, 'Αλλού');

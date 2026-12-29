@@ -18,7 +18,11 @@ const _points = [_a, _b, _c];
 
 Map<String, dynamic> _ride(int from, int to, int dep, int arr, String line) => {
   'kind': 'ride',
-  'from': {'stop': 'vol:${from + 1}', 'lat': _points[from].$1, 'lon': _points[from].$2},
+  'from': {
+    'stop': 'vol:${from + 1}',
+    'lat': _points[from].$1,
+    'lon': _points[from].$2,
+  },
   'to': {'stop': 'vol:${to + 1}', 'lat': _points[to].$1, 'lon': _points[to].$2},
   'depart_at': dep,
   'arrive_at': arr,
@@ -43,10 +47,12 @@ Map<String, dynamic> _plan() {
     'walk_only': null,
     'sources': [],
     'lines': {
-      for (final l in ['1', '2']) 'vol:$l': {'id': 'vol:$l', 'label': l, 'mode': 'bus'},
+      for (final l in ['1', '2'])
+        'vol:$l': {'id': 'vol:$l', 'label': l, 'mode': 'bus'},
     },
     'stops': {
-      for (var i = 0; i < _names.length; i++) 'vol:${i + 1}': {'id': 'vol:${i + 1}', 'name': _names[i]},
+      for (var i = 0; i < _names.length; i++)
+        'vol:${i + 1}': {'id': 'vol:${i + 1}', 'name': _names[i]},
     },
     'itineraries': [
       {
@@ -63,7 +69,10 @@ Map<String, dynamic> _plan() {
         'duration_s': 840,
         'transfers': 1,
         'walk_m': 0,
-        'legs': [_ride(0, 1, n + 60, n + 360, '1'), _ride(1, 2, n + 540, n + 900, '2')],
+        'legs': [
+          _ride(0, 1, n + 60, n + 360, '1'),
+          _ride(1, 2, n + 540, n + 900, '2'),
+        ],
       },
     ],
   };
@@ -76,7 +85,8 @@ FakeNet _volos() => FakeNet()
     (_) => json({
       'v': 'e2e',
       's': [
-        for (var i = 0; i < _names.length; i++) [_names[i], _points[i].$1, _points[i].$2],
+        for (var i = 0; i < _names.length; i++)
+          [_names[i], _points[i].$1, _points[i].$2],
       ],
       'ids': ['1', '2', '3'],
       'l': {
@@ -103,7 +113,12 @@ FakeNet _volos() => FakeNet()
     return json({
       'id': l,
       'stops': {
-        for (var i = 0; i < _names.length; i++) '${i + 1}': {'name': _names[i], 'lat': _points[i].$1, 'lon': _points[i].$2},
+        for (var i = 0; i < _names.length; i++)
+          '${i + 1}': {
+            'name': _names[i],
+            'lat': _points[i].$1,
+            'lon': _points[i].$2,
+          },
       },
       'variants': {
         'v$l': {
@@ -118,90 +133,136 @@ FakeNet _volos() => FakeNet()
     });
   })
   ..on(r'/vol/v1/lines/[12]/schedule', (_) => json({}, 404))
-  ..on(r'/vol/v1/lines/[12]$', (r) => json({'line': r.url.pathSegments.last, 'updated_at': nowS(), 'next_update_at': nowS() + 30, 'vehicles': []}))
-  ..on(r'/vol/v1/vehicles/tiles/\d+/\d+/\d+$', (_) => json({'updated_at': nowS(), 'next_update_at': nowS() + 30, 'vehicles': []}))
+  ..on(
+    r'/vol/v1/lines/[12]$',
+    (r) => json({
+      'line': r.url.pathSegments.last,
+      'updated_at': nowS(),
+      'next_update_at': nowS() + 30,
+      'vehicles': [],
+    }),
+  )
+  ..on(
+    r'/vol/v1/vehicles/tiles/\d+/\d+/\d+$',
+    (_) => json({
+      'updated_at': nowS(),
+      'next_update_at': nowS() + 30,
+      'vehicles': [],
+    }),
+  )
+  ..on(r'/vol/v2/stops/vol%3A[12]$', (_) => json({'arrivals': []}))
   ..on(r'/vol/v2/plan\?', (_) => json(_plan()));
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('Volos direct and transfer plans follow through to arrival offline', (t) async {
-    final net = _volos();
-    await startApp(t, net, () async {
-      final ops = RecordingTripOps();
-      TripBg.attach(ops, city: () => 'volos');
-      addTearDown(TripBg.detach);
-      final l = lookupAppLocalizations(greek);
-      final card = find.byKey(const ValueKey('tripFocusCard'));
-      final allSteps = find.byKey(const ValueKey('tripAllStepsBtn')).hitTestable();
-      final sheet = find.byType(BottomSheet);
-      final sheetScroll = find.descendant(of: sheet, matching: find.byType(Scrollable));
-      final advance = find.byKey(const ValueKey('tripAdvanceBtn'));
-      for (final chosen in [0, 1]) {
-        net.offline = (_) => false;
-        showPlanner(from: (label: 'Δημαρχείο', pts: [_a]), to: (label: 'Τέρμα', pts: [_c]));
-        await waitFor(t, find.byType(PlanRow));
-        expect(find.byType(PlanRow), findsNWidgets(2));
-        final row = find.byType(PlanRow).at(chosen);
-        await t.ensureVisible(row);
-        await t.tap(row);
-        await waitFor(t, find.byKey(const ValueKey('routeFollowTripBtn')));
-        expect(find.textContaining('Κατέβα:'), findsWidgets);
-        expect(find.textContaining('Έξοδος:'), findsNothing, reason: 'buses have no metro exit');
-        await t.tap(find.byKey(const ValueKey('routeFollowTripBtn')));
-        await waitFor(t, card);
-        final trip = activeTrip.value!;
-        expect(trip.steps.where((s) => s.line != null).map((s) => s.line), chosen == 0 ? ['1'] : ['1', '2']);
+  testWidgets(
+    'Volos direct and transfer plans follow through to arrival offline',
+    (t) async {
+      final net = _volos();
+      await startApp(t, net, () async {
+        final ops = RecordingTripOps();
+        TripBg.attach(ops, city: () => 'volos');
+        addTearDown(TripBg.detach);
+        final l = lookupAppLocalizations(greek);
+        final card = find.byKey(const ValueKey('tripFocusCard'));
+        final sheet = find.byType(BottomSheet);
+        final sheetScroll = find.descendant(
+          of: sheet,
+          matching: find.byType(Scrollable),
+        );
+        final advance = find.byKey(const ValueKey('tripAdvanceBtn'));
+        for (final chosen in [0, 1]) {
+          net.offline = (_) => false;
+          showPlanner(
+            from: (label: 'Δημαρχείο', pts: [_a]),
+            to: (label: 'Τέρμα', pts: [_c]),
+          );
+          await waitFor(t, find.byType(PlanRow));
+          expect(find.byType(PlanRow), findsNWidgets(2));
+          final row = find.byType(PlanRow).at(chosen);
+          await t.ensureVisible(row);
+          await t.tap(row);
+          await waitFor(t, find.byKey(const ValueKey('routeFollowTripBtn')));
+          expect(find.textContaining('Κατέβα:'), findsWidgets);
+          expect(
+            find.textContaining('Έξοδος:'),
+            findsNothing,
+            reason: 'buses have no metro exit',
+          );
+          await t.tap(find.byKey(const ValueKey('routeFollowTripBtn')));
+          await waitFor(t, card);
+          final trip = activeTrip.value!;
+          expect(
+            trip.steps.where((s) => s.line != null).map((s) => s.line),
+            chosen == 0 ? ['1'] : ['1', '2'],
+          );
+          await TripBg.pending;
+          expect(ops.lines, contains('1'));
+          net.offline = (_) => true;
+          expect((trip.run.leg, trip.run.phase), (0, TripPhase.wait));
+          if (chosen == 1) {
+            // Foreground ticks reload the saved run, even while the rider stays put.
+            final initial = trip.run.toJson();
+            final next = find
+                .byKey(const ValueKey('tripNextStep'))
+                .hitTestable();
+            final back = find
+                .byKey(const ValueKey('tripPreviewBack'))
+                .hitTestable();
+            await waitFor(t, next);
+            await t.tap(next);
+            await waitFor(t, back);
+            expect(find.text(l.tripStepOf(2, 2)), findsOneWidget);
+            expect(
+              trip.run.toJson(),
+              initial,
+              reason: 'preview leaves the active run unchanged',
+            );
+            final saved = await readSavedTrip();
+            expect(saved?.id, trip.id);
+            expect(
+              saved?.run.toJson(),
+              initial,
+              reason: 'preview leaves the saved run unchanged',
+            );
+            await t.tap(back);
+            await waitGone(t, find.byKey(const ValueKey('tripPreviewBack')));
+            expect(find.text(l.tripStepOf(1, 2)), findsOneWidget);
+          }
+          // Manual confirmation is available when GPS or live vehicles are unavailable.
+          final stages = [
+            (0, TripPhase.ride),
+            if (chosen == 1) ...[(1, TripPhase.wait), (1, TripPhase.ride)],
+            (chosen, TripPhase.arrived),
+          ];
+          for (final stage in stages) {
+            await openTripAllSteps(t);
+            await t.pumpAndSettle();
+            await t.scrollUntilVisible(advance, 120, scrollable: sheetScroll);
+            final visibleAdvance = advance.hitTestable();
+            await waitFor(t, visibleAdvance);
+            await t.tap(visibleAdvance);
+            await waitGone(t, sheet);
+            await waitFor(t, switch (stage.$2) {
+              TripPhase.ride => find.byKey(const ValueKey('tripProgressBtn')),
+              TripPhase.wait => find.byKey(const ValueKey('tripBoardBtn')),
+              TripPhase.arrived => find.text(l.tripArrived),
+              TripPhase.walk => throw StateError(
+                'The Volos fixture contains only bus legs',
+              ),
+            });
+            expect((trip.run.leg, trip.run.phase), stage);
+          }
+          expect(trip.arrived, isTrue);
+          debugPrint(
+            'TRACE Volos option=$chosen arrived=${trip.arrived} lines=${trip.steps.map((s) => s.line).toList()}',
+          );
+          await t.tap(find.byKey(const ValueKey('tripStopBtn')));
+          await waitGone(t, card);
+        }
         await TripBg.pending;
-        expect(ops.lines, contains('1'));
-        net.offline = (_) => true;
-        expect((trip.run.leg, trip.run.phase), (0, TripPhase.wait));
-        if (chosen == 1) {
-          // Foreground ticks reload the saved run, even while the rider stays put.
-          final initial = trip.run.toJson();
-          final next = find.byKey(const ValueKey('tripNextStep')).hitTestable();
-          final back = find.byKey(const ValueKey('tripPreviewBack')).hitTestable();
-          await waitFor(t, next);
-          await t.tap(next);
-          await waitFor(t, back);
-          expect(find.text(l.tripStepOf(2, 2)), findsOneWidget);
-          expect(trip.run.toJson(), initial, reason: 'preview leaves the active run unchanged');
-          final saved = await readSavedTrip();
-          expect(saved?.id, trip.id);
-          expect(saved?.run.toJson(), initial, reason: 'preview leaves the saved run unchanged');
-          await t.tap(back);
-          await waitGone(t, find.byKey(const ValueKey('tripPreviewBack')));
-          expect(find.text(l.tripStepOf(1, 2)), findsOneWidget);
-        }
-        // Manual confirmation is available when GPS or live vehicles are unavailable.
-        final stages = [
-          (0, TripPhase.ride),
-          if (chosen == 1) ...[(1, TripPhase.wait), (1, TripPhase.ride)],
-          (chosen, TripPhase.arrived),
-        ];
-        for (final stage in stages) {
-          await waitFor(t, allSteps);
-          await t.tap(allSteps);
-          await t.pumpAndSettle();
-          await t.scrollUntilVisible(advance, 120, scrollable: sheetScroll);
-          final visibleAdvance = advance.hitTestable();
-          await waitFor(t, visibleAdvance);
-          await t.tap(visibleAdvance);
-          await waitGone(t, sheet);
-          await waitFor(t, switch (stage.$2) {
-            TripPhase.ride => find.byKey(const ValueKey('tripProgressBtn')),
-            TripPhase.wait => find.byKey(const ValueKey('tripBoardBtn')),
-            TripPhase.arrived => find.text(l.tripArrived),
-            TripPhase.walk => throw StateError('The Volos fixture contains only bus legs'),
-          });
-          expect((trip.run.leg, trip.run.phase), stage);
-        }
-        expect(trip.arrived, isTrue);
-        debugPrint('TRACE Volos option=$chosen arrived=${trip.arrived} lines=${trip.steps.map((s) => s.line).toList()}');
-        await t.tap(find.byKey(const ValueKey('tripStopBtn')));
-        await waitGone(t, card);
-      }
-      await TripBg.pending;
-      expect(net.missing, isEmpty);
-    }, city: City.volos);
-  });
+        expect(net.missing, isEmpty);
+      }, city: City.volos);
+    },
+  );
 }

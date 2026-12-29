@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import '../background/service.dart' show AlertService;
 import '../core/city.dart';
 import '../core/eta.dart';
+import '../core/geo.dart';
 import '../core/nearby.dart';
 import '../core/rules.dart';
 import '../core/stop_arrivals.dart';
@@ -46,6 +47,50 @@ class StopPanel extends StatefulWidget {
 
   @override
   State<StopPanel> createState() => _StopPanelState();
+}
+
+/// Trip actions shared by the bus, station and municipal stop cards.
+class StopPlannerActions extends StatelessWidget {
+  const StopPlannerActions({
+    super.key,
+    required this.name,
+    required this.at,
+    required this.lines,
+  });
+
+  final String name;
+  final Pt at;
+  final List<String> lines;
+
+  void _plan({required bool from}) {
+    final end = (label: titleCase(name), pts: [at]);
+    mapSel.value = null;
+    showPlanner(
+      from: from ? end : null,
+      to: from ? null : end,
+      stopLines: {end: lines},
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!Deps.of(context).store.city.plan) return const SizedBox.shrink();
+    return Wrap(
+      spacing: 8,
+      children: [
+        TextButton.icon(
+          onPressed: () => _plan(from: false),
+          icon: const Icon(Icons.directions_outlined, size: 18),
+          label: Text(context.l10n.stopPlanTo),
+        ),
+        TextButton.icon(
+          onPressed: () => _plan(from: true),
+          icon: const Icon(Icons.trip_origin, size: 18),
+          label: Text(context.l10n.stopPlanFrom),
+        ),
+      ],
+    );
+  }
 }
 
 /// The timetable bell's note (a city whose buses send no position): asks for the notification permission,
@@ -416,6 +461,11 @@ class _StopPanelState extends State<StopPanel>
                 ),
                 const CloseSel(),
               ],
+            ),
+            StopPlannerActions(
+              name: stop.name,
+              at: (stop.lat, stop.lon),
+              lines: stop.lines,
             ),
             // Home/work and which way the buses leave here (as the web); no line count (UX v2, 3A).
             if ([

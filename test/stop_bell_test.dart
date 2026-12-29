@@ -25,97 +25,157 @@ import 'memory_cache.dart';
 
 const _nowS = 1791187852;
 
-Future<AppStore> _pump(WidgetTester t, {City city = City.athens, bool withAlert = false, bool across = false}) async {
+Future<AppStore> _pump(
+  WidgetTester t, {
+  City city = City.athens,
+  bool withAlert = false,
+  bool across = false,
+}) async {
   debugLocale = greek;
   SharedPreferences.setMockInitialValues({});
-  final st = LineStatic.fromJson(jsonDecode(File('test/fixtures/lines-040.json').readAsStringSync()) as Map<String, dynamic>);
-  final live = LineLive.fromJson(jsonDecode(File('test/fixtures/line-040.json').readAsStringSync()) as Map<String, dynamic>);
+  final st = LineStatic.fromJson(
+    jsonDecode(File('test/fixtures/lines-040.json').readAsStringSync())
+        as Map<String, dynamic>,
+  );
+  final live = LineLive.fromJson(
+    jsonDecode(File('test/fixtures/line-040.json').readAsStringSync())
+        as Map<String, dynamic>,
+  );
   // A stop a bus of the fixture goes to.
-  final id = st.variants.values.expand((v) => v.stops).firstWhere((s) => arrivalsAt(s, {'040': st}, {'040': live}, _nowS).isNotEmpty);
+  final id = st.variants.values
+      .expand((v) => v.stops)
+      .firstWhere(
+        (s) => arrivalsAt(s, {'040': st}, {'040': live}, _nowS).isNotEmpty,
+      );
   final info = st.stops[id]!;
   final prefs = await SharedPreferences.getInstance();
   // [across]: a stop index where this stop has a twin across the road (as test/across_stop_test.dart, moved here).
   final trips = across ? _twinIndex(info.name, info.lat, info.lon) : null;
   final api = Api(
     city: city,
-    client: MockClient((r) async => trips != null && r.url.path.endsWith('trips.json')
-        ? http.Response.bytes(utf8.encode(jsonEncode(trips)), 200, headers: {'content-type': 'application/json'})
-        : http.Response('', 503)),
+    client: MockClient(
+      (r) async => trips != null && r.url.path.endsWith('trips.json')
+          ? http.Response.bytes(
+              utf8.encode(jsonEncode(trips)),
+              200,
+              headers: {'content-type': 'application/json'},
+            )
+          : http.Response('', 503),
+    ),
     cache: MemoryCache(),
   );
   final store = AppStore(prefs, city: city)..toggleMyLine('040');
   if (withAlert) {
     final a = arrivalsAt(id, {'040': st}, {'040': live}, _nowS).first;
-    store.putRule(Rule(
-      id: 'r1', line: '040', variant: a.variant, stopIndex: st.variants[a.variant]!.stops.indexOf(id), stopId: id, stopName: info.name,
-      mode: AlertMode.minutes, n: 5, days: 0, startMin: 0, endMin: 0, untilS: _nowS + 3600, city: city.id,
-    ));
+    store.putRule(
+      Rule(
+        id: 'r1',
+        line: '040',
+        variant: a.variant,
+        stopIndex: st.variants[a.variant]!.stops.indexOf(id),
+        stopId: id,
+        stopName: info.name,
+        mode: AlertMode.minutes,
+        n: 5,
+        days: 0,
+        startMin: 0,
+        endMin: 0,
+        untilS: _nowS + 3600,
+        city: city.id,
+      ),
+    );
   }
   final hub = LiveHub(api, clockMs: () => _nowS * 1000)
     ..statics['040'] = st
     ..lives['040'] = live;
   await t.binding.setSurfaceSize(const Size(400, 900));
   addTearDown(() => t.binding.setSurfaceSize(null));
-  await t.pumpWidget(Deps(
-    store: store,
-    live: hub,
-    api: api,
-    child: MaterialApp(
-      theme: buildTheme(Brightness.light),
-      locale: greek,
-      supportedLocales: AppLocalizations.supportedLocales,
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      home: Scaffold(body: StopPanel(stop: StopRef(name: info.name, lat: info.lat, lon: info.lon, lines: const ['040']), scroll: ScrollController())),
+  await t.pumpWidget(
+    Deps(
+      store: store,
+      live: hub,
+      api: api,
+      child: MaterialApp(
+        theme: buildTheme(Brightness.light),
+        locale: greek,
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: Scaffold(
+          body: StopPanel(
+            stop: StopRef(
+              name: info.name,
+              lat: info.lat,
+              lon: info.lon,
+              lines: const ['040'],
+            ),
+            scroll: ScrollController(),
+          ),
+        ),
+      ),
     ),
-  ));
+  );
   await t.pump();
   return store;
 }
 
 // A loop line L: out past [name], round at ΑΥΛΑΚΙ, back past ΑΠΕΝΑΝΤΙ on the other side of the road (~58 m).
 Map<String, Object?> _twinIndex(String name, double lat, double lon) => {
-      'v': 't',
-      's': [
-        ['ΑΦΕΤΗΡΙΑ', lat - 0.0005, lon - 0.005],
-        [name, lat, lon],
-        ['ΑΥΛΑΚΙ', lat - 0.0005, lon + 0.015],
-        ['ΑΠΕΝΑΝΤΙ', lat - 0.0005, lon + 0.0002],
-        ['ΕΠΟΜΕΝΗ', lat, lon + 0.001],
-      ],
-      'l': {
-        'L': {'v': [0, 1, 4, 2, 3, 0]},
-      },
-    };
+  'v': 't',
+  's': [
+    ['ΑΦΕΤΗΡΙΑ', lat - 0.0005, lon - 0.005],
+    [name, lat, lon],
+    ['ΑΥΛΑΚΙ', lat - 0.0005, lon + 0.015],
+    ['ΑΠΕΝΑΝΤΙ', lat - 0.0005, lon + 0.0002],
+    ['ΕΠΟΜΕΝΗ', lat, lon + 0.001],
+  ],
+  'l': {
+    'L': {
+      'v': [0, 1, 4, 2, 3, 0],
+    },
+  },
+};
 
 void main() {
   tearDown(() => debugLocale = null);
 
-  // UX v2 (3A, Harold 2026-12-10): no «Πώς πάω εκεί» / «Ταξίδι από εδώ», no «N γραμμές»; the stop across the
-  // road is a link of its own under the name, so it squeezes neither the name nor «προς …».
-  testWidgets('header: no route buttons, no line count, the stop across the road on its own row', (t) async {
-    await _pump(t, across: true);
-    expect(find.text('Πώς πάω εκεί'), findsNothing);
-    expect(find.text('Ταξίδι από εδώ'), findsNothing);
-    expect(find.text('1 γραμμή'), findsNothing);
-    final link = find.text('Αντίθετη κατεύθυνση · 58 μ.');
-    expect(link, findsOneWidget);
-    final name = find.byType(Text).first; // the stop's name
-    expect(t.getTopLeft(link).dy, greaterThan(t.getBottomLeft(name).dy - 1)); // under the name, not beside it
-    expect(t.getTopLeft(link).dy, lessThan(t.getTopLeft(find.byIcon(Icons.notifications_outlined)).dy)); // above the rows
-  });
+  testWidgets(
+    'header shows trip actions and keeps the opposite stop on its own row',
+    (t) async {
+      await _pump(t, across: true);
+      expect(find.text('Πώς πάω εκεί'), findsOneWidget);
+      expect(find.text('Ταξίδι από εδώ'), findsOneWidget);
+      expect(find.text('1 γραμμή'), findsNothing);
+      final link = find.text('Αντίθετη κατεύθυνση · 58 μ.');
+      expect(link, findsOneWidget);
+      final name = find.byType(Text).first; // the stop's name
+      expect(
+        t.getTopLeft(link).dy,
+        greaterThan(t.getBottomLeft(name).dy - 1),
+      ); // under the name, not beside it
+      expect(
+        t.getTopLeft(link).dy,
+        lessThan(t.getTopLeft(find.byIcon(Icons.notifications_outlined)).dy),
+      ); // above the rows
+    },
+  );
 
-  testWidgets('no alert: an outlined bell button on the row; it opens the alert sheet of the line here', (t) async {
-    await _pump(t);
-    expect(find.byIcon(Icons.notifications_outlined), findsOneWidget);
-    expect(find.byIcon(Icons.notifications_active), findsNothing);
-    expect(find.byTooltip('Ειδοποίησέ με για το 040'), findsOneWidget);
-    await t.tap(find.byIcon(Icons.notifications_outlined));
-    await t.pumpAndSettle();
-    expect(find.byType(AlertSheet), findsOneWidget);
-    expect(t.widget<AlertSheet>(find.byType(AlertSheet)).line, '040');
-  });
+  testWidgets(
+    'no alert: an outlined bell button on the row; it opens the alert sheet of the line here',
+    (t) async {
+      await _pump(t);
+      expect(find.byIcon(Icons.notifications_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.notifications_active), findsNothing);
+      expect(find.byTooltip('Ειδοποίησέ με για το 040'), findsOneWidget);
+      await t.tap(find.byIcon(Icons.notifications_outlined));
+      await t.pumpAndSettle();
+      expect(find.byType(AlertSheet), findsOneWidget);
+      expect(t.widget<AlertSheet>(find.byType(AlertSheet)).line, '040');
+    },
+  );
 
-  testWidgets('with an alert set: the bell is filled, and still a button', (t) async {
+  testWidgets('with an alert set: the bell is filled, and still a button', (
+    t,
+  ) async {
     await _pump(t, withAlert: true);
     expect(find.byIcon(Icons.notifications_active), findsOneWidget);
     expect(find.byIcon(Icons.notifications_outlined), findsNothing);
@@ -125,7 +185,9 @@ void main() {
     expect(find.byType(AlertSheet), findsOneWidget);
   });
 
-  testWidgets('a timetable-only city (no vehicles, no alerts): no bell', (t) async {
+  testWidgets('a timetable-only city (no vehicles, no alerts): no bell', (
+    t,
+  ) async {
     await _pump(t, city: City.drama);
     expect(find.byIcon(Icons.notifications_outlined), findsNothing);
     expect(find.byIcon(Icons.notifications_active), findsNothing);

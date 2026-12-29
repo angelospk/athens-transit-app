@@ -217,6 +217,16 @@ Future<void> waitGone(
   throw TestFailure('still shown after ${timeout.inSeconds}s: $finder');
 }
 
+Future<void> openTripAllSteps(WidgetTester t) async {
+  final more = find.byKey(const ValueKey('tripMoreBtn')).hitTestable();
+  await waitFor(t, more);
+  await t.tap(more);
+  final steps = find.byKey(const ValueKey('tripAllStepsBtn')).hitTestable();
+  await waitFor(t, steps);
+  await t.tap(steps);
+  await waitFor(t, find.byKey(const ValueKey('tripStep0')).hitTestable());
+}
+
 Future<void> waitUntil(
   WidgetTester t,
   bool Function() ready,

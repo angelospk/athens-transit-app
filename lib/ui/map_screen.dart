@@ -263,13 +263,6 @@ StopRef routeStopRef(LineStatic st, String stopId, TripIndex? ix) {
   );
 }
 
-/// Trip focus mode: the map shows only the buses of the line ridden now or next; none while the next ride is a
-/// train, or the trip is over.
-bool vehicleShownInTrip(Vehicle v, ActiveTrip trip) {
-  final line = trip.activeBusLine;
-  return line != null && v.line == line;
-}
-
 /// Where a followed trip starts, gets on, changes, gets off and ends: each place once, in order.
 List<Pt> tripStopPts(ActiveTrip trip) {
   final out = <Pt>[];
@@ -414,7 +407,6 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   int _cityGen =
       0; // bumped on a city change, so an old city's tile answer is ignored
   ActiveTrip? _trip; // the followed trip whose steps are listened to
-  bool? _stopsShown; // the stops layer's visibility on the map now (hidden in trip focus mode); null: not set
   String _routesKey =
       ''; // what the route layers show now: redrawn only when it changes
   String _placesKey = ''; // what the saved-places layer shows now: redrawn only when places/theme/trip change
@@ -523,12 +515,14 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         if (mounted && mapSel.value != null) _onSel();
       });
     }
-    tripDraw.addListener(_drawTrip);
+    tripDraw.addListener(_onTripDraw);
+    tripEnds.addListener(_drawTrip);
     tripPreviewLeg.addListener(_drawTrip);
     activeTrip.addListener(_onActiveTrip);
     _trip = activeTrip.value?..currentLegIndex.addListener(_onLeg);
     stopFix.addListener(_onFix);
     addressPin.addListener(_onAddrPin);
+    plannerMapPick.addListener(_onPlannerMapPick);
     WidgetsBinding.instance.addObserver(this);
     knownPosition(anywhere: true).then((p) {
       if (!mounted) return;
@@ -603,7 +597,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
 
   void _onData() => _draw();
 
-  // Trip focus mode starts or ends: the map shows the trip alone, or everything again.
+  // Follow mode keeps the city's markers on the map and steps into the trip's corridor once.
   void _onActiveTrip() {
     final t = activeTrip.value;
     if (identical(t, _trip)) return;
@@ -618,7 +612,10 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     _drawTrip();
     _draw();
     if (t != null) {
-      _fitTripFocus(t);
+      if (!_tripFramed && _map != null) {
+        _tripFramed = true;
+        _fitTripFocus(t);
+      }
       final points = t.draw?.points ?? tripStopPts(t);
       unawaited(
         prefetchCorridor(
@@ -662,7 +659,8 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     mapFrameTrigger.removeListener(_onFrameTrigger);
     homeOpen.removeListener(_onHome);
     homeTab.removeListener(_clearPin);
-    tripDraw.removeListener(_drawTrip);
+    tripDraw.removeListener(_onTripDraw);
+    tripEnds.removeListener(_drawTrip);
     tripPreviewLeg.removeListener(_drawTrip);
     activeTrip.removeListener(_onActiveTrip);
     _trip?.currentLegIndex.removeListener(_onLeg);
@@ -673,6 +671,8 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     stopFix.value = null;
     addressPin.removeListener(_onAddrPin);
     addressPin.value = null;
+    plannerMapPick.removeListener(_onPlannerMapPick);
+    plannerMapPick.value = null;
     WidgetsBinding.instance.removeObserver(this);
     _refresh?.cancel();
     _glide?.cancel();
@@ -750,16 +750,17 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       );
     }
     _addrWas = a;
+    final at = plannerMapPick.value?.other ?? a?.at;
     _map?.setGeoJsonSource('addrpin', {
       'type': 'FeatureCollection',
       'features': [
-        if (a != null)
+        if (at != null)
           {
             'type': 'Feature',
             'properties': <String, Object>{},
             'geometry': {
               'type': 'Point',
-              'coordinates': [a.at.$2, a.at.$1],
+              'coordinates': [at.$2, at.$1],
             },
           },
       ],
@@ -768,6 +769,13 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       setState(() {});
       _draw();
     }
+  }
+
+  void _onPlannerMapPick() {
+    if (plannerMapPick.value?.other case final other?) {
+      _focus(other.$1, other.$2, 15, 0);
+    }
+    _onAddrPin();
   }
 
   bool _addrTap(LatLng at) {
@@ -786,7 +794,6 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   Future<void> _loadPlannedVehicle() async {
     final draw = tripDraw.value;
     final tracked = draw?.firstVehicle;
-    final selection = mapSel.value;
     if (tracked == null || _plannedVehicleBusy || !mapShown(context)) return;
     final now = DateTime.now().millisecondsSinceEpoch;
     if (_askedVehicleDraw == draw && now - _plannedVehicleAsked < 20000) return;
@@ -801,20 +808,21 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       if (vehicle != null || first) {
         _plannedVehicle = vehicle;
       }
-      if (first &&
-          vehicle != null &&
-          draw != null &&
-          identical(mapSel.value, selection) &&
-          selection is PlaceSel) {
-        _fitPts([
-          ...draw.points,
-          (vehicle.lat, vehicle.lon),
-        ], extent: viewExtent(sheetExtentFor(selection), _collapsed));
-      }
       _draw();
     } finally {
       _plannedVehicleBusy = false;
     }
+  }
+
+  bool _tripFramed = false;
+  int? _hoveredTripLeg;
+  bool _checkingTripLeg = false;
+
+  void _onTripDraw() {
+    if (!tripInFocus) _tripFramed = false;
+    _hoveredTripLeg = null;
+    _drawTrip();
+    unawaited(_draw());
   }
 
   void _drawTrip() {
@@ -824,12 +832,16 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       'trip-plan',
       draw == null
           ? _empty
-          : applyPreviewLegHighlight(draw.geo, tripPreviewLeg.value),
+          : applyPreviewLegHighlight(
+              draw.geo,
+              _hoveredTripLeg ?? tripPreviewLeg.value,
+            ),
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(_loadPlannedVehicle());
     });
     final trip = activeTrip.value;
+    final ends = tripEnds.value;
     _map?.setGeoJsonSource('trip-stops', {
       'type': 'FeatureCollection',
       'features': [
@@ -838,6 +850,16 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
             {
               'type': 'Feature',
               'properties': <String, Object>{},
+              'geometry': {
+                'type': 'Point',
+                'coordinates': [p.$2, p.$1],
+              },
+            },
+        for (final (label, point) in [('A', ends?.from), ('B', ends?.to)])
+          if (point case final p?)
+            {
+              'type': 'Feature',
+              'properties': {'end': label},
               'geometry': {
                 'type': 'Point',
                 'coordinates': [p.$2, p.$1],
@@ -950,6 +972,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     bool fromMap = false,
     bool force = false,
   }) {
+    if (tripInFocus && fromMap && !force) return;
     if (!shouldFrameSelection(
       fromMap: fromMap,
       force: force,
@@ -977,7 +1000,10 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       case PlaceSel(:final at):
         // The end of a trip shown whole (the route screen's map button): the trip is framed, not the place.
         if (tripDraw.value case final d?) {
-          _fitPts(d.points, extent: ext);
+          if (!_tripFramed && _map != null) {
+            _tripFramed = true;
+            _fitPts(d.points, extent: ext);
+          }
         } else {
           _focus(at.$1, at.$2, 16, ext);
         }
@@ -1141,8 +1167,6 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     _routesPending = null;
     _routesGen++;
     _rail = null;
-    _stopsShown =
-        null; // a new style shows its stops: trip focus mode hides them again
     if (!mounted) return;
     final showTracks = Deps.of(context).store.showTracks;
     final walkColor = dark ? '#B8C4D4' : '#4A5568';
@@ -1568,6 +1592,19 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           'pin',
         ],
         enableInteraction: false,
+      ),
+    );
+    await add(
+      'trip-plan-hit',
+      () => m.addLineLayer(
+        'trip-plan',
+        'trip-plan-hit',
+        const LineLayerProperties(lineWidth: 18, lineOpacity: .01),
+        filter: const [
+          '==',
+          ['geometry-type'],
+          'LineString',
+        ],
       ),
     );
     // Trip focus mode: where the followed trip starts, gets on, changes, gets off and ends (tripStopPts).
@@ -2025,6 +2062,26 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         ),
         filter: ['has', 'age'],
         minzoom: 13,
+        enableInteraction: false,
+      ),
+    );
+    await add(
+      'trip-end',
+      () => m.addSymbolLayer(
+        'trip-stops',
+        'trip-end',
+        const SymbolLayerProperties(
+          textField: ['get', 'end'],
+          textFont: ['Noto Sans Bold'],
+          textSize: 13,
+          textColor: '#1A1C1E',
+          textHaloColor: '#FFFFFF',
+          textHaloWidth: 2,
+          textAnchor: 'bottom',
+          textOffset: [0, -.5],
+          textAllowOverlap: true,
+        ),
+        filter: const ['has', 'end'],
         enableInteraction: false,
       ),
     );
@@ -2581,9 +2638,9 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     if (m == null || !_styled || !mounted) return;
     final store = Deps.of(context).store;
     final live = Deps.of(context).live;
-    final trip = activeTrip
-        .value; // trip focus mode: the trip alone, with the bus to ride
-    final sel = trip == null ? mapSel.value : null;
+    final trip = activeTrip.value;
+    final studying = tripInFocus;
+    final sel = studying ? null : mapSel.value;
     final nowS = live.api.nowMs / 1000;
     final now = live.nowS;
     final features = <Object>[];
@@ -2609,10 +2666,8 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     for (final v in vehicles) {
       final line = v.line ?? '';
       if (offline && now - v.positionAt > offlineHorizonS) continue;
-      if (trip != null && !vehicleShownInTrip(v, trip)) continue;
       final on =
           identical(v, tracked) ||
-          trip != null ||
           switch (sel) {
             BusSel(line: final l, :final vehicleId) =>
               l == line && vehicleId == v.id,
@@ -2697,7 +2752,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         'features': features,
       });
     }
-    if (vehiclesOnly) return;
+    if (vehiclesOnly || studying != tripInFocus) return;
     if (followBus.value && sel is BusSel) {
       final v = vehicles
           .where((x) => x.id == sel.vehicleId && x.line == sel.line)
@@ -2720,21 +2775,10 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     } else {
       _followedAt = null;
     }
-    await _drawRoutes(
-      m,
-      store,
-      sel,
-      vehicles: vehicles,
-      focusMode: trip != null,
-    );
-    await _drawPlaces(m, store, focusMode: trip != null);
+    await _drawRoutes(m, store, sel, vehicles: vehicles, focusMode: studying);
+    if (!mounted || studying != tripInFocus) return;
+    await _drawPlaces(m, store, focusMode: studying);
     await _drawHalos(m, live);
-    if (_stopsShown != (trip == null)) {
-      final show = _stopsShown = trip == null;
-      for (final id in ['stop-sign', 'stop-hit']) {
-        await m.setLayerVisibility(id, show);
-      }
-    }
     // Metro, tram and rail station dots stay visible & tappable; only tracks step aside while a bus/line is open.
     final rail = railLayers(
       sel,
@@ -2743,13 +2787,9 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       tram: store.showTram,
       rail: store.showRail,
     );
-    final tracks = railTracksVisible(sel, tracks: store.showTracks);
-    await _drawTrains(
-      m,
-      rail,
-      tracks && trip == null && stopFix.value == null,
-      nowS,
-    );
+    final trains = railTracksVisible(sel, tracks: store.showTracks);
+    final tracks = trains && !studying;
+    await _drawTrains(m, rail, trains && stopFix.value == null, nowS);
     if ((rail.$1, rail.$2, rail.$3, tracks) != _rail) {
       _rail = (rail.$1, rail.$2, rail.$3, tracks);
       for (final id in ['rail-track', 'rail-station', 'rail-name']) {
@@ -2785,7 +2825,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
 
   // The routes of what is open: one bus's direction, every direction of a line, or with "only my lines"
   // every visible line of mine; and the stop that is open.
-  // In trip focus mode ([focusMode]) none: the trip is drawn alone.
+  // A studied trip uses its own geometry in trip-plan.
   Future<void> _drawRoutes(
     MapLibreMapController m,
     AppStore store,
@@ -3018,7 +3058,8 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         },
       });
     }
-    if (!mounted || !identical(_map, m) || !_styled) return;
+    if (!mounted || !identical(_map, m) || !_styled || focusMode != tripInFocus)
+      return;
     _drawnPlaces = inCity;
     await m.setGeoJsonSource('saved-places', {
       'type': 'FeatureCollection',
@@ -3101,9 +3142,10 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     String layer,
     Annotation? annotation,
   ) {
-    if (_addrTap(at) || _fixTap(at)) return;
-    if (activeTrip.value != null)
-      return; // trip focus mode: no sheet to open anything in
+    if (finishPlannerMapPick((at.latitude, at.longitude)) ||
+        _addrTap(at) ||
+        _fixTap(at))
+      return;
     if (_visibleTrains[id] case final train?) {
       final age = max(
         0,
@@ -3112,18 +3154,37 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       final source = train.gps
           ? 'GPS · ${ago(age)}'
           : context.l10n.eveningTimetable;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              '${train.line} → ${titleCase(train.destination)} · $source',
+      final title = train.destination.isEmpty
+          ? train.line
+          : '${train.line} → ${titleCase(train.destination)}';
+      unawaited(
+        showModalBottomSheet<void>(
+          context: context,
+          showDragHandle: true,
+          builder: (context) => SafeArea(
+            top: false,
+            child: ListTile(
+              key: const ValueKey('trainMarkerCard'),
+              leading: Icon(
+                train.mode == TrainMode.tram
+                    ? Icons.tram_outlined
+                    : Icons.train_outlined,
+              ),
+              title: Text(title),
+              subtitle: Text(source),
             ),
           ),
-        );
+        ),
+      );
       return;
     }
-    if (id.startsWith('hs|')) {
+    if (id.startsWith('trip-leg|') && tripDraw.value != null) {
+      if (activeTrip.value == null) {
+        _hoveredTripLeg = null;
+        final leg = int.tryParse(id.substring('trip-leg|'.length));
+        if (leg != null) tripPreviewLeg.value = leg;
+      }
+    } else if (id.startsWith('hs|')) {
       _showSegment(id);
     } else if (id.startsWith('sp|')) {
       final name = id.substring(3);
@@ -3223,6 +3284,39 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _hoverTrip(Point<double> point, LatLng _) async {
+    final map = _map, draw = tripDraw.value;
+    if (map == null ||
+        draw == null ||
+        activeTrip.value != null ||
+        plannerMapPick.value != null ||
+        !_styled ||
+        _checkingTripLeg) {
+      return;
+    }
+    _checkingTripLeg = true;
+    try {
+      final features = await map.queryRenderedFeatures(point, const [
+        'trip-plan-hit',
+      ], null);
+      if (!mounted || !identical(map, _map) || !identical(draw, tripDraw.value))
+        return;
+      final hit = features.firstOrNull;
+      final id = hit is Map ? hit['id'] : null;
+      final leg = id is String && id.startsWith('trip-leg|')
+          ? int.tryParse(id.substring('trip-leg|'.length))
+          : null;
+      if (leg != _hoveredTripLeg) {
+        _hoveredTripLeg = leg;
+        _drawTrip();
+      }
+    } catch (_) {
+      // The style can be replaced while MapLibre resolves a hover.
+    } finally {
+      _checkingTripLeg = false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = Deps.of(context);
@@ -3235,11 +3329,17 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     _styleFor = style;
     final start = _me != null && _inCity(_me!) ? _me! : d.api.city.centre;
     final sel = mapSel.value;
+    final pick = plannerMapPick.value;
     final trip = activeTrip.value; // trip focus mode: the map, the trip's card and bar; no sheet, search or buttons
     // Back closes the menu, the search, pops one sheet level, then folds an open home tab; only from there it leaves
     // the app. A followed trip is left first.
     return ListenableBuilder(
-      listenable: Listenable.merge([homeOpen, searchOpen, activeTrip]),
+      listenable: Listenable.merge([
+        homeOpen,
+        searchOpen,
+        activeTrip,
+        plannerMapPick,
+      ]),
       builder: (context, child) => PopScope(
         canPop: atHome() && !searchOpen.value,
         onPopInvokedWithResult: (popped, _) {
@@ -3314,6 +3414,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                         onMapCreated: (c) {
                           _map = c;
                           c.onFeatureTapped.add(_tap);
+                          c.onMapMouseMove.add(_hoverTrip);
                           if (_pendingInitialFrame && mapSel.value != null) {
                             _pendingInitialFrame = false;
                             _frame(mapSel.value, force: true); // an opt-in selection made before the map existed
@@ -3321,11 +3422,15 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                         },
                         // Feature taps go to _tap. An empty-map tap closes an open card first; only on the bare map does it drop a pin.
                         onMapClick: (_, at) {
-                          if (_addrTap(at) ||
-                              _fixTap(at) ||
-                              activeTrip.value != null)
+                          if (finishPlannerMapPick((
+                                at.latitude,
+                                at.longitude,
+                              )) ||
+                              _addrTap(at) ||
+                              _fixTap(at))
                             return;
                           if (handleEmptyMapTap()) return;
+                          if (tripInFocus) return;
                           _pinNearby((at.latitude, at.longitude));
                         },
                         onStyleLoadedCallback: _onStyle,
@@ -3334,7 +3439,8 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                     ),
                   ),
                   // Direct Trip Planner pill opposite MapControls so riders can plan a trip in one tap.
-                  if (trip == null &&
+                  if (pick == null &&
+                      trip == null &&
                       sel == null &&
                       stopFix.value == null &&
                       !searchOpen.value &&
@@ -3394,7 +3500,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                     ),
                   // Layers and «πού είμαι» in one capsule under the search field; it fades out where the sheet would cover
                   // it. Only it and the search follow a drag (_extent): the map is not rebuilt.
-                  if (trip == null)
+                  if (pick == null && trip == null)
                     Positioned(
                       right: Ds.gutter,
                       top: inset.top + _capTop,
@@ -3435,7 +3541,8 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                       ),
                     ),
                   // While fixing a stop, the sheet stays (hidden) and the fix bar sits at the bottom.
-                  if (stopFix.value case final f? when trip == null)
+                  if (stopFix.value case final f?
+                      when pick == null && trip == null)
                     Positioned(
                       left: 0,
                       right: 0,
@@ -3471,8 +3578,9 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                     valueListenable: _extent,
                     builder: (context, e, sheet) {
                       final hidden =
+                          pick != null ||
                           stopFix.value != null ||
-                          trip != null ||
+                          (trip != null && sel == null) ||
                           (folded && e <= peek + .03);
                       return Offstage(
                         offstage: hidden,
@@ -3665,11 +3773,12 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                     ),
                   ),
                   // The home bar floats over the map and the open home sheet, as iOS Find My.
-                  if (showsHomeBar(
-                    sel,
-                    trip: trip != null,
-                    fixing: stopFix.value != null,
-                  ))
+                  if (pick == null &&
+                      showsHomeBar(
+                        sel,
+                        trip: trip != null,
+                        fixing: stopFix.value != null,
+                      ))
                     Positioned(
                       left: 0,
                       right: 0,
@@ -3677,7 +3786,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                       child: const Center(child: HomeBar()),
                     ),
                   // Last, so the search results lie over the map buttons and the sheet.
-                  if (stopFix.value == null && trip == null)
+                  if (pick == null && stopFix.value == null && trip == null)
                     if (searchOpen.value)
                       Positioned.fill(
                         child: GestureDetector(
@@ -3689,7 +3798,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                           ),
                         ),
                       ),
-                  if (stopFix.value == null && trip == null)
+                  if (pick == null && stopFix.value == null && trip == null)
                     ValueListenableBuilder<double>(
                       valueListenable: _extent,
                       builder: (context, extent, search) =>
@@ -3725,19 +3834,59 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                         ),
                       ),
                     ),
-                  if (trip != null)
+                  if (pick != null)
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: Material(
+                        color: t.ground,
+                        elevation: 8,
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(Ds.rXl),
+                        ),
+                        child: SafeArea(
+                          top: false,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: Ds.gutter,
+                              vertical: 8,
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    pick.from
+                                        ? context.l10n.plannerTapOrigin
+                                        : context.l10n.plannerTapDestination,
+                                  ),
+                                ),
+                                TextButton(
+                                  onPressed: () => finishPlannerMapPick(),
+                                  child: Text(context.l10n.commonCancel),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (pick == null && trip != null)
                     Positioned.fill(
                       child: RepaintBoundary(
-                        child: TripFocusOverlay(
-                          key: ObjectKey(trip),
-                          trip: trip,
-                          ix: _ix,
-                          onFocusPoint: _focusTripPoint,
-                          onFitTrip: () => _fitTripFocus(trip),
-                          onStop: stopTripFocus,
-                          mapVehicles: (line) =>
-                              _vehicles(Deps.of(context).store)
-                                  .where((v) => v.line == line),
+                        child: Offstage(
+                          offstage: sel != null,
+                          child: TripFocusOverlay(
+                            key: ObjectKey(trip),
+                            trip: trip,
+                            ix: _ix,
+                            onFocusPoint: _focusTripPoint,
+                            onFitTrip: () => _fitTripFocus(trip),
+                            onStop: stopTripFocus,
+                            mapVehicles: (line) =>
+                                _vehicles(Deps.of(context).store)
+                                    .where((v) => v.line == line),
+                          ),
                         ),
                       ),
                     ),

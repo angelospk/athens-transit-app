@@ -349,6 +349,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get plannerMyLocation => 'My location';
 
   @override
+  String get plannerClear => 'Clear';
+
+  @override
+  String get stopPlanTo => 'Get directions here';
+
+  @override
+  String get stopPlanFrom => 'Start a trip here';
+
+  @override
+  String get plannerPickOnMap => 'Choose on map';
+
+  @override
+  String get plannerTapOrigin => 'Tap your starting point on the map';
+
+  @override
+  String get plannerTapDestination => 'Tap your destination on the map';
+
+  @override
+  String get plannerMapOrigin => 'Start on map';
+
+  @override
+  String get plannerMapDestination => 'Destination on map';
+
+  @override
   String get plannerFrom => 'From';
 
   @override
@@ -400,6 +424,12 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get plannerNoBusOnly =>
       'No bus within 500 m of your start and destination, not even with one change. Try a nearby stop.';
+
+  @override
+  String get plannerModeBus => 'Bus';
+
+  @override
+  String get plannerNoSelectedModes => 'No routes found with these modes.';
 
   @override
   String get plannerDirect => 'No change';
@@ -3355,6 +3385,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get plannerScheduled => 'timetable';
 
   @override
+  String get plannerLiveDeparture => 'live';
+
+  @override
+  String get plannerLikelyMissed => 'Likely missed';
+
+  @override
+  String get plannerMissedDeparture => 'likely missed · estimated time';
+
+  @override
   String get plannerAsTimeline => 'Timeline';
 
   @override
@@ -3392,6 +3431,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get routeShowOnMap => 'Show the trip on the map';
+
+  @override
+  String get routeStepOnMap => 'Open on map';
 
   @override
   String get routeShareTelegram => 'Send it to Telegram';
@@ -3684,7 +3726,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tripReplan => 'Find a new route';
 
   @override
-  String get tripReroute => 'Reroute';
+  String get tripReroute => 'New route from here';
 
   @override
   String get tripRerouteSearching => 'Off route · searching for a new route…';
@@ -3738,6 +3780,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tripAllSteps => 'All steps';
+
+  @override
+  String get tripMore => 'More';
 
   @override
   String get tripStopBtn => 'Stop';

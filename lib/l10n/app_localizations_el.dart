@@ -358,6 +358,30 @@ class AppLocalizationsEl extends AppLocalizations {
   String get plannerMyLocation => 'Η θέση μου';
 
   @override
+  String get plannerClear => 'Καθαρισμός';
+
+  @override
+  String get stopPlanTo => 'Πώς πάω εκεί';
+
+  @override
+  String get stopPlanFrom => 'Ταξίδι από εδώ';
+
+  @override
+  String get plannerPickOnMap => 'Διάλεξε στον χάρτη';
+
+  @override
+  String get plannerTapOrigin => 'Πάτα στον χάρτη την αφετηρία';
+
+  @override
+  String get plannerTapDestination => 'Πάτα στον χάρτη τον προορισμό';
+
+  @override
+  String get plannerMapOrigin => 'Αφετηρία στον χάρτη';
+
+  @override
+  String get plannerMapDestination => 'Προορισμός στον χάρτη';
+
+  @override
   String get plannerFrom => 'Από';
 
   @override
@@ -409,6 +433,12 @@ class AppLocalizationsEl extends AppLocalizations {
   @override
   String get plannerNoBusOnly =>
       'Δεν βρέθηκε λεωφορείο σε 500 μ. από την αφετηρία και τον προορισμό σου, ούτε με μία αλλαγή. Δοκίμασε μια κοντινή στάση.';
+
+  @override
+  String get plannerModeBus => 'Λεωφορείο';
+
+  @override
+  String get plannerNoSelectedModes => 'Δεν βρέθηκε διαδρομή με αυτά τα μέσα.';
 
   @override
   String get plannerDirect => 'Χωρίς αλλαγή';
@@ -3353,6 +3383,15 @@ class AppLocalizationsEl extends AppLocalizations {
   String get plannerScheduled => 'πρόγραμμα';
 
   @override
+  String get plannerLiveDeparture => 'ζωντανά';
+
+  @override
+  String get plannerLikelyMissed => 'Μάλλον χάνεται';
+
+  @override
+  String get plannerMissedDeparture => 'μάλλον χάνεται · ώρα κατ’ εκτίμηση';
+
+  @override
   String get plannerAsTimeline => 'Χρονογραμμή';
 
   @override
@@ -3390,6 +3429,9 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get routeShowOnMap => 'Δες τη διαδρομή στον χάρτη';
+
+  @override
+  String get routeStepOnMap => 'Άνοιξε στον χάρτη';
 
   @override
   String get routeShareTelegram => 'Στείλε το στο Telegram';
@@ -3682,7 +3724,7 @@ class AppLocalizationsEl extends AppLocalizations {
   String get tripReplan => 'Βρες νέα διαδρομή';
 
   @override
-  String get tripReroute => 'Αναπροσαρμογή';
+  String get tripReroute => 'Νέα διαδρομή από εδώ';
 
   @override
   String get tripRerouteSearching =>
@@ -3737,6 +3779,9 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get tripAllSteps => 'Όλα τα βήματα';
+
+  @override
+  String get tripMore => 'Περισσότερα';
 
   @override
   String get tripStopBtn => 'Σταμάτα';

@@ -686,6 +686,54 @@ abstract class AppLocalizations {
   /// **'Η θέση μου'**
   String get plannerMyLocation;
 
+  /// No description provided for @plannerClear.
+  ///
+  /// In el, this message translates to:
+  /// **'Καθαρισμός'**
+  String get plannerClear;
+
+  /// No description provided for @stopPlanTo.
+  ///
+  /// In el, this message translates to:
+  /// **'Πώς πάω εκεί'**
+  String get stopPlanTo;
+
+  /// No description provided for @stopPlanFrom.
+  ///
+  /// In el, this message translates to:
+  /// **'Ταξίδι από εδώ'**
+  String get stopPlanFrom;
+
+  /// No description provided for @plannerPickOnMap.
+  ///
+  /// In el, this message translates to:
+  /// **'Διάλεξε στον χάρτη'**
+  String get plannerPickOnMap;
+
+  /// No description provided for @plannerTapOrigin.
+  ///
+  /// In el, this message translates to:
+  /// **'Πάτα στον χάρτη την αφετηρία'**
+  String get plannerTapOrigin;
+
+  /// No description provided for @plannerTapDestination.
+  ///
+  /// In el, this message translates to:
+  /// **'Πάτα στον χάρτη τον προορισμό'**
+  String get plannerTapDestination;
+
+  /// No description provided for @plannerMapOrigin.
+  ///
+  /// In el, this message translates to:
+  /// **'Αφετηρία στον χάρτη'**
+  String get plannerMapOrigin;
+
+  /// No description provided for @plannerMapDestination.
+  ///
+  /// In el, this message translates to:
+  /// **'Προορισμός στον χάρτη'**
+  String get plannerMapDestination;
+
   /// No description provided for @plannerFrom.
   ///
   /// In el, this message translates to:
@@ -775,6 +823,18 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Δεν βρέθηκε λεωφορείο σε 500 μ. από την αφετηρία και τον προορισμό σου, ούτε με μία αλλαγή. Δοκίμασε μια κοντινή στάση.'**
   String get plannerNoBusOnly;
+
+  /// No description provided for @plannerModeBus.
+  ///
+  /// In el, this message translates to:
+  /// **'Λεωφορείο'**
+  String get plannerModeBus;
+
+  /// No description provided for @plannerNoSelectedModes.
+  ///
+  /// In el, this message translates to:
+  /// **'Δεν βρέθηκε διαδρομή με αυτά τα μέσα.'**
+  String get plannerNoSelectedModes;
 
   /// No description provided for @plannerDirect.
   ///
@@ -5281,11 +5341,29 @@ abstract class AppLocalizations {
   /// **'αλλαγή {stop} οριακά'**
   String plannerChangeTightAt(String stop);
 
-  /// Planner: a time from the timetable, not live (screen reader)
+  /// Planner: a departure from the timetable
   ///
   /// In el, this message translates to:
   /// **'πρόγραμμα'**
   String get plannerScheduled;
+
+  /// No description provided for @plannerLiveDeparture.
+  ///
+  /// In el, this message translates to:
+  /// **'ζωντανά'**
+  String get plannerLiveDeparture;
+
+  /// No description provided for @plannerLikelyMissed.
+  ///
+  /// In el, this message translates to:
+  /// **'Μάλλον χάνεται'**
+  String get plannerLikelyMissed;
+
+  /// No description provided for @plannerMissedDeparture.
+  ///
+  /// In el, this message translates to:
+  /// **'μάλλον χάνεται · ώρα κατ’ εκτίμηση'**
+  String get plannerMissedDeparture;
 
   /// Planner (UX v2 7C): show the trips on one time axis
   ///
@@ -5340,6 +5418,12 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Δες τη διαδρομή στον χάρτη'**
   String get routeShowOnMap;
+
+  /// No description provided for @routeStepOnMap.
+  ///
+  /// In el, this message translates to:
+  /// **'Άνοιξε στον χάρτη'**
+  String get routeStepOnMap;
 
   /// Route screen: shares the trip as a Telegram message.
   ///
@@ -5782,7 +5866,7 @@ abstract class AppLocalizations {
   /// No description provided for @tripReroute.
   ///
   /// In el, this message translates to:
-  /// **'Αναπροσαρμογή'**
+  /// **'Νέα διαδρομή από εδώ'**
   String get tripReroute;
 
   /// No description provided for @tripRerouteSearching.
@@ -5868,6 +5952,12 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Όλα τα βήματα'**
   String get tripAllSteps;
+
+  /// No description provided for @tripMore.
+  ///
+  /// In el, this message translates to:
+  /// **'Περισσότερα'**
+  String get tripMore;
 
   /// Trip focus bar: ends trip focus mode.
   ///

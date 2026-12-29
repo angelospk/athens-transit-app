@@ -3,6 +3,7 @@ import 'dart:math' show Point;
 
 import 'package:athens_transit/ui/map_screen.dart';
 import 'package:athens_transit/ui/widgets.dart';
+import 'package:flutter/foundation.dart' show ValueKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
@@ -115,9 +116,15 @@ void main() {
             null,
           );
         }
-        await waitFor(
-          t,
-          find.textContaining('M1 → Πειραιάς · βάσει προγράμματος'),
+        final card = find.byKey(const ValueKey('trainMarkerCard'));
+        await waitFor(t, card.hitTestable());
+        expect(
+          find.descendant(of: card, matching: find.text('M1 → Πειραιάς')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: card, matching: find.text('βάσει προγράμματος')),
+          findsOneWidget,
         );
         store.setRail(metro: false);
         expect(

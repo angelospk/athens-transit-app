@@ -35,6 +35,7 @@ import '../core/plan.dart'
         PlanTightReason,
         TripDraw,
         planChangeWait,
+        planDraw,
         planSteps,
         planTightness,
         tripLegForStep;
@@ -187,27 +188,76 @@ void openRoute(
   Itinerary? alternative,
   VoidCallback? onAlternative,
   bool evening = false,
+  bool replace = false,
 }) {
-  // A preview opened during trip focus leaves the followed route on the map.
-  if (activeTrip.value == null) tripDraw.value = draw;
-  Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      settings: RouteSettings(name: context.l10n.plannerTitle),
-      builder: (_) => RouteScreen(
-        ix: ix,
-        steps: steps,
-        from: from,
-        to: to,
-        live: live,
-        stations: stations,
-        timed: timed,
-        draw: draw,
-        itinerary: itinerary,
-        planResponse: planResponse,
-        alternative: alternative,
-        onAlternative: onAlternative,
-        evening: evening,
-      ),
+  final routeDraw = draw ?? _lineTripDraw(context, ix, steps, from, to);
+  if (activeTrip.value == null) previewTrip(routeDraw, from, to);
+  final navigator = Navigator.of(context);
+  final route = MaterialPageRoute<void>(
+    settings: RouteSettings(name: context.l10n.plannerTitle),
+    builder: (_) => RouteScreen(
+      ix: ix,
+      steps: steps,
+      from: from,
+      to: to,
+      live: live,
+      stations: stations,
+      timed: timed,
+      draw: routeDraw,
+      itinerary: itinerary,
+      planResponse: planResponse,
+      alternative: alternative,
+      onAlternative: onAlternative,
+      evening: evening,
+    ),
+  );
+  if (replace) {
+    navigator.pushReplacement(route);
+  } else {
+    navigator.push(route);
+  }
+}
+
+TripDraw? _lineTripDraw(
+  BuildContext context,
+  TripIndex ix,
+  List<RouteStep> steps,
+  PlanEnd from,
+  PlanEnd to,
+) {
+  if (steps.isEmpty || from.pts.isEmpty || to.pts.isEmpty) return null;
+  final itinerary = stepItinerary(
+    steps,
+    from: from,
+    to: to,
+    startS: 0,
+    shapeFor: (step) {
+      final stops = ix.l[step.line]?[step.variant];
+      final a = step.i, b = step.j;
+      if (step.shape.isNotEmpty ||
+          stops == null ||
+          a == null ||
+          b == null ||
+          a < 0 ||
+          a >= b ||
+          b >= stops.length) {
+        return step.shape;
+      }
+      return [
+        for (final i in stops.getRange(a, b + 1))
+          if (i >= 0 && i < ix.s.length) (ix.s[i].$2, ix.s[i].$3),
+      ];
+    },
+  );
+  return planDraw(
+    itinerary,
+    PlanResponse(
+      itineraries: [itinerary],
+      lines: {
+        for (final step in steps)
+          if (step.line case final line? when step.kind != StepKind.walk)
+            line: {'color': hex(rideColor(context, step))},
+      },
     ),
   );
 }
@@ -247,6 +297,7 @@ class RouteScreen extends StatelessWidget {
   // The map with the step's stop, station or place open; back from there reopens the planner and this trip.
   // A station's step opens the station for this trip (its line, way, entrance or exit), never a bus stop.
   Future<void> _show(BuildContext context, int k) async {
+    if (steps[k].exit) return;
     final ride = stationRide(steps, k);
     Suburban? sub;
     var exits = cachedMetroExits;
@@ -271,9 +322,9 @@ class RouteScreen extends StatelessWidget {
       exits: exits,
       sub: sub,
     );
-    if (sel != null) {
-      if (activeTrip.value != null) tripDraw.value = draw;
-      showOnMap(sel);
+    if (sel != null && context.mounted) {
+      if (activeTrip.value != null) previewTrip(draw, from, to);
+      showOnMap(sel, frame: false, keepTripPreview: true);
     }
   }
 
@@ -412,7 +463,7 @@ class RouteScreen extends StatelessWidget {
           legIndex: tripLegForStep(draw, s),
           reading: reading,
           toStation: walkToStation(steps, k),
-          onMap: () => _show(context, k),
+          onMap: s.exit ? null : () => _show(context, k),
           board: boardOfStep(ix, steps, k),
           below:
               s.entry ||
@@ -426,6 +477,7 @@ class RouteScreen extends StatelessWidget {
                   index: k,
                   from: from,
                   to: to,
+                  directions: s.exit,
                 )
               : null,
           clock: unavailable
@@ -473,7 +525,7 @@ class RouteScreen extends StatelessWidget {
             top: false,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-              child: _RouteActionBar(
+              child: TripRouteActions(
                 enabled: !unavailable && reading?.asked != false,
                 steps: steps,
                 from: from,
@@ -585,10 +637,14 @@ class RouteScreen extends StatelessWidget {
                     final buttons = [
                       if (draw != null && to.pts.isNotEmpty)
                         OutlinedButton.icon(
-                          onPressed: () => showTripOnMap(
-                            draw!,
-                            PlaceSel(titleCase(to.label), to.pts.first),
-                          ),
+                          onPressed: () {
+                            if (activeTrip.value != null)
+                              previewTrip(draw, from, to);
+                            showTripOnMap(
+                              draw!,
+                              PlaceSel(titleCase(to.label), to.pts.first),
+                            );
+                          },
                           icon: const Icon(Icons.map_outlined, size: 18),
                           label: Text(context.l10n.routeShowOnMap),
                         ),
@@ -698,16 +754,17 @@ class RouteScreen extends StatelessWidget {
 /// Single compact bottom action bar for a planned trip:
 /// primary «Ξεκίνα στις {time} · Ακολούθησε» (or «Ακολούθησε τη διαδρομή»), compact reminder toggle
 /// (timed trips), and compact Telegram bot share icon button.
-class _RouteActionBar extends StatefulWidget {
-  const _RouteActionBar({
-    required this.enabled,
+class TripRouteActions extends StatefulWidget {
+  const TripRouteActions({
+    super.key,
+    this.enabled = true,
     required this.steps,
     required this.from,
     required this.to,
     required this.timed,
     required this.total,
-    required this.live,
-    required this.onStart,
+    this.live = true,
+    this.onStart,
     this.itinerary,
   });
 
@@ -718,13 +775,13 @@ class _RouteActionBar extends StatefulWidget {
   final Itinerary? itinerary;
   final int total;
   final bool live;
-  final ValueChanged<bool> onStart;
+  final ValueChanged<bool>? onStart;
 
   @override
-  State<_RouteActionBar> createState() => _RouteActionBarState();
+  State<TripRouteActions> createState() => _TripRouteActionsState();
 }
 
-class _RouteActionBarState extends State<_RouteActionBar> {
+class _TripRouteActionsState extends State<TripRouteActions> {
   bool _remindOn = false, _busy = false;
 
   int get _now =>
@@ -751,7 +808,7 @@ class _RouteActionBarState extends State<_RouteActionBar> {
   }
 
   @override
-  void didUpdateWidget(_RouteActionBar oldWidget) {
+  void didUpdateWidget(TripRouteActions oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.timed?.depart != widget.timed?.depart ||
         oldWidget.from.label != widget.from.label ||
@@ -875,6 +932,28 @@ class _RouteActionBarState extends State<_RouteActionBar> {
                     : l.routeStartReminderArmed(time)
               : l.routeStartReminder
         : l.routeStartReminder;
+    final start = widget.onStart;
+    if (start == null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (at != null && time != null)
+            SwitchListTile(
+              key: const ValueKey('routeStartReminder'),
+              title: Text(l.routeStartReminder),
+              subtitle: armed ? Text(reminderTip) : null,
+              value: armed,
+              onChanged: _busy || past ? null : _toggleRemind,
+            ),
+          ListTile(
+            key: const ValueKey('routeShareTelegram'),
+            leading: const Icon(Icons.send_outlined),
+            title: Text(l.routeShareTelegram),
+            onTap: _busy ? null : _share,
+          ),
+        ],
+      );
+    }
     return Row(
       children: [
         Expanded(
@@ -883,7 +962,7 @@ class _RouteActionBarState extends State<_RouteActionBar> {
             style: FilledButton.styleFrom(
               minimumSize: const Size.fromHeight(48),
             ),
-            onPressed: widget.enabled ? () => widget.onStart(background) : null,
+            onPressed: widget.enabled ? () => start(background) : null,
             icon: const Icon(Icons.navigation, size: 20),
             label: Text(
               primaryLabel,
@@ -1031,17 +1110,14 @@ bool walkToStation(List<RouteStep> steps, int k) =>
     (steps[k + 1].kind == StepKind.metro || steps[k + 1].entry);
 
 /// The train a station's step belongs to: the step itself, the train after the way in, a change or the street
-/// walk to the station, the train before the way out. Null: a bus, or a walk that ends at no station.
+/// walk to the station. Null for bus, exit and ordinary walking steps.
 RouteStep? stationRide(List<RouteStep> steps, int k) {
   if (k < 0 || k >= steps.length) return null;
   final s = steps[k];
   RouteStep? train(RouteStep? x) => x?.kind == StepKind.metro ? x : null;
   if (s.kind == StepKind.metro) return s;
   if (s.kind == StepKind.bus) return null;
-  if (s.exit)
-    return train(
-      steps.take(k).where((x) => x.kind != StepKind.walk).lastOrNull,
-    );
+  if (s.exit) return null;
   if (s.entry || s.change || walkToStation(steps, k))
     return train(
       steps.skip(k + 1).where((x) => x.kind != StepKind.walk).firstOrNull,
@@ -1049,7 +1125,7 @@ RouteStep? stationRide(List<RouteStep> steps, int k) {
   return null;
 }
 
-/// What a tap on step [k] opens on the map. A station's step (a train, the way in, a change, the way out, the
+/// What a step's map action opens. A station's step (a train, the way in, a change, the
 /// street walk to it) opens that station for the trip ([StationSel.fromTrip]): its line and way, the entrance or
 /// exit of the step; a Προαστιακός station by its railway.gov.gr id ([sub]) for its live board. A bus step opens
 /// its stop, a walk to a bus its stop, and the walk to the trip's end the place itself. Null: nothing to show.
@@ -1065,9 +1141,9 @@ MapSel? routeStepSel(
 }) {
   if (k < 0 || k >= steps.length) return null;
   final s = steps[k];
+  if (s.exit) return null;
   final ride = stationRide(steps, k);
   if (ride != null) {
-    final out = s.exit; // the way out: the station where the train ends
     final atStation =
         s.kind == StepKind.walk &&
         !s.entry &&
@@ -1080,11 +1156,10 @@ MapSel? routeStepSel(
         : s.from.isNotEmpty
         ? s.from
         : ride.from;
-    final at =
-        (atStation ? s.toAt : s.fromAt) ?? (out ? ride.toAt : ride.fromAt);
+    final at = (atStation ? s.toAt : s.fromAt) ?? ride.fromAt;
     if (at == null) return null;
     // The step that names an entrance or exit: this one, or the way in after the walk, or before the train.
-    final exitStep = s.entry || s.exit
+    final exitStep = s.entry
         ? k
         : atStation && k + 1 < steps.length && steps[k + 1].entry
         ? k + 1
@@ -1094,29 +1169,22 @@ MapSel? routeStepSel(
     final e = exitStep == null
         ? null
         : stepExit(exits, steps, exitStep, from: from, to: to)?.exit;
-    final toward = out ? null : ride.toward;
+    final toward = ride.toward;
     if (ride.suburban && sub != null) {
-      final st = railStationFor(
-        sub,
-        stopId: out ? ride.toStop : ride.fromStop,
-        name: name,
-        at: at,
-      );
+      final st = railStationFor(sub, stopId: ride.fromStop, name: name, at: at);
       if (st != null) {
-        final other = out
-            ? null
-            : railStationFor(
-                sub,
-                stopId: ride.toStop,
-                name: ride.to,
-                at: ride.toAt,
-              );
+        final other = railStationFor(
+          sub,
+          stopId: ride.toStop,
+          name: ride.to,
+          at: ride.toAt,
+        );
         return StationSel(
           st.name,
           (st.lat, st.lon),
           lines: st.corridors.toSet().toList(),
           railId: st.id,
-          focusLine: out ? null : railCorridorOf(sub, st, other),
+          focusLine: railCorridorOf(sub, st, other),
           focusToward: toward,
           focusExit: e?.name,
           focusExitAt: e?.at,
@@ -1141,7 +1209,7 @@ MapSel? routeStepSel(
       at,
       lines:
           known?.lines ?? [if (ride.line case final l? when !ride.suburban) l],
-      focusLine: out ? null : ride.line,
+      focusLine: ride.line,
       focusToward: toward,
       focusExit: e?.name,
       focusExitAt: e?.at,
@@ -1190,10 +1258,10 @@ MapSel? routeStepSel(
 /// a ride boarding at that same stop (one dropdown per stop). Null for stations and the walk to the trip's end.
 StepBoard? boardOfStep(TripIndex ix, List<RouteStep> steps, int k) {
   if (k < 0 || k >= steps.length) return null;
-  // A station's step (a train, the way in, a change, the way out, the street walk to it) opens the station
-  // on the map, even when a bus follows the way out: its card carries the STASY board, not a stop's.
+  // Stations have their own card. The way out has no board.
   if (stationRide(steps, k) != null) return null;
   final s = steps[k];
+  if (s.exit) return null;
   final walk = s.kind == StepKind.walk;
   // Avoid double stop dropdowns: only the ride step owns the dropdown when the walk ends at its boarding stop.
   if (walk && k + 1 < steps.length) {
@@ -1302,12 +1370,14 @@ class StepExitLine extends StatefulWidget {
     required this.to,
     this.color,
     this.top = 4,
+    this.directions = false,
   });
   final List<RouteStep> steps;
   final int index;
   final PlanEnd from, to;
   final Color? color; // the text's; the theme's muted when null
   final double top;
+  final bool directions;
 
   @override
   State<StepExitLine> createState() => _StepExitLineState();
@@ -1335,7 +1405,18 @@ class _StepExitLineState extends State<StepExitLine> {
       from: widget.from,
       to: widget.to,
     );
-    if (got == null) return const SizedBox.shrink();
+    if (got == null) {
+      if (!widget.directions) return const SizedBox.shrink();
+      final step = widget.steps[widget.index];
+      final point = step.toAt ?? step.fromAt;
+      return point != null
+          ? TextButton.icon(
+              onPressed: () => openWalk(point),
+              icon: const Icon(Icons.open_in_new, size: 16),
+              label: Text(context.l10n.routeWalkMaps),
+            )
+          : const SizedBox.shrink();
+    }
     final c = widget.color ?? context.tones.muted;
     final l = context.l10n;
     final name = got.exit.name!;
@@ -1364,6 +1445,12 @@ class _StepExitLineState extends State<StepExitLine> {
               child: Icon(Icons.accessible, size: 16, color: c),
             ),
           ],
+          if (widget.directions)
+            IconButton(
+              tooltip: l.routeWalkMapsTip,
+              onPressed: () => openWalk(got.exit.at),
+              icon: const Icon(Icons.open_in_new, size: 18),
+            ),
         ],
       ),
     );
@@ -1418,7 +1505,7 @@ class _StepTile extends StatefulWidget {
   final bool timed; // the backend's times: a change waits a known time, not «a train every few minutes»
   final bool toStation; // the walk ends at a metro or tram station
   final int reachMin;
-  final VoidCallback onMap;
+  final VoidCallback? onMap;
   final StepBoard? board; // the stop whose board this step opens in place; null: the step opens on the map
 
   @override
@@ -1477,11 +1564,18 @@ class _StepTileState extends State<_StepTile> {
           widget.change
               ? context.l10n.routeChangeWait(s.wait)
               : context.l10n.routeStopWait(s.wait),
+        if (widget.timed)
+          s.missedDeparture
+              ? context.l10n.plannerMissedDeparture
+              : s.liveDeparture
+              ? context.l10n.plannerLiveDeparture
+              : context.l10n.plannerScheduled,
       ],
       StepKind.metro => [
         if (s.to.isNotEmpty) context.l10n.routeGetOff(titleCase(s.to)),
         if (!widget.timed) context.l10n.routeTrainEvery(s.wait),
         if (widget.timed && s.stops > 0) context.l10n.stopsCount(s.stops),
+        if (s.missedDeparture) context.l10n.plannerMissedDeparture,
         if (widget.timed && widget.reading?.train == null && s.wait > 0)
           widget.change
               ? context.l10n.routeChangeWait(s.wait)
@@ -1634,12 +1728,9 @@ class _StepTileState extends State<_StepTile> {
                         : tripPreviewLeg.value);
             }
           }
-        : s.fromAt == null && s.toAt == null
-        ? (widget.legIndex == null ? null : () => selectLeg(toggle: true))
-        : () {
-            selectLeg(toggle: false);
-            widget.onMap();
-          };
+        : widget.legIndex == null
+        ? null
+        : () => selectLeg(toggle: true);
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1698,12 +1789,40 @@ class _StepTileState extends State<_StepTile> {
                         key: ValueKey('routeStepTap${widget.index}'),
                         borderRadius: BorderRadius.circular(12),
                         onTap: onTap,
+                        onHover: (hover) {
+                          if (widget.legIndex == null || _open) return;
+                          if (hover ||
+                              tripPreviewLeg.value == widget.legIndex) {
+                            tripPreviewLeg.value = hover
+                                ? widget.legIndex
+                                : null;
+                          }
+                        },
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(6, 10, 6, 12),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              head,
+                              if (board == null && widget.onMap != null)
+                                Row(
+                                  children: [
+                                    Expanded(child: head),
+                                    IconButton(
+                                      key: ValueKey(
+                                        'routeStepMap${widget.index}',
+                                      ),
+                                      tooltip: context.l10n.routeStepOnMap,
+                                      onPressed: widget.onMap,
+                                      visualDensity: VisualDensity.compact,
+                                      icon: const Icon(
+                                        Icons.map_outlined,
+                                        size: 18,
+                                      ),
+                                    ),
+                                  ],
+                                )
+                              else
+                                head,
                               ?widget.below,
                               for (final l in lines)
                                 Text(
@@ -1850,7 +1969,7 @@ class _StepTileState extends State<_StepTile> {
                     lon: board.at.$2,
                     lines: board.lines,
                     stopId: board.stopId,
-                    onCard: widget.onMap,
+                    onCard: widget.onMap!,
                   ),
               ],
             ),

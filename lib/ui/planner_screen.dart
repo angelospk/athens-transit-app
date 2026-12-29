@@ -14,6 +14,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../core/eta.dart';
+import '../core/city.dart';
 import '../core/map_geo.dart' show isTram;
 import '../core/geo.dart';
 import '../core/leave.dart';
@@ -21,6 +22,7 @@ import '../core/models.dart';
 import '../core/nearby.dart';
 import '../core/places_index.dart';
 import '../core/plan.dart';
+import '../core/plan_live.dart';
 import '../core/plan_retry.dart';
 import '../core/rail.dart' show Suburban;
 import '../core/route_steps.dart';
@@ -36,7 +38,8 @@ import 'map_sel.dart';
 import 'plan_rows.dart';
 import 'ride.dart';
 import 'route_screen.dart';
-import 'search.dart' show PlaceTitle, matchSavedPlaces, savedPlaceTitle, savedPlacesInCity;
+import 'search.dart'
+    show PlaceTitle, matchSavedPlaces, savedPlaceTitle, savedPlacesInCity;
 import 'stop_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -45,11 +48,14 @@ import 'widgets.dart';
 typedef _End = ({String label, List<Pt> pts});
 
 /// The next occurrence of a clock time in Athens, or explicitly tomorrow.
-DateTime laterDeparture(TimeOfDay at, DateTime nowUtc, {
+DateTime laterDeparture(
+  TimeOfDay at,
+  DateTime nowUtc, {
   bool tomorrow = false,
 }) {
   final w = athensWall(nowUtc);
-  if (!tomorrow && at.hour == w.hour && at.minute == w.minute) return nowUtc.toUtc();
+  if (!tomorrow && at.hour == w.hour && at.minute == w.minute)
+    return nowUtc.toUtc();
   var wall = DateTime.utc(w.year, w.month, w.day, at.hour, at.minute);
   if (tomorrow ||
       wall.isBefore(DateTime.utc(w.year, w.month, w.day, w.hour, w.minute))) {
@@ -59,7 +65,11 @@ DateTime laterDeparture(TimeOfDay at, DateTime nowUtc, {
 }
 
 /// Confirming the current minute means Now, so endpoint selection cannot expire it.
-DateTime? departureChoice(TimeOfDay at, DateTime nowUtc, {bool tomorrow = false}) {
+DateTime? departureChoice(
+  TimeOfDay at,
+  DateTime nowUtc, {
+  bool tomorrow = false,
+}) {
   final w = athensWall(nowUtc);
   if (!tomorrow && at.hour == w.hour && at.minute == w.minute) return null;
   return laterDeparture(at, nowUtc, tomorrow: tomorrow);
@@ -111,7 +121,7 @@ class _DeparturePickerState extends State<_DeparturePicker> {
   @override
   Widget build(BuildContext context) {
     final w = athensWall(DateTime.now().toUtc());
-    final passed = _time.hour * 60 + _time.minute <w.hour * 60 + w.minute;
+    final passed = _time.hour * 60 + _time.minute < w.hour * 60 + w.minute;
     final tomorrow = _tomorrow || passed;
     return AlertDialog(
       title: Text(context.l10n.plannerLater),
@@ -150,8 +160,9 @@ class _DeparturePickerState extends State<_DeparturePicker> {
                   data: MediaQuery.of(context)
                       .copyWith(alwaysUse24HourFormat: true),
                   child: child!,
-                ));
-  if (got != null && mounted) setState(() => _time = got);
+                ),
+              );
+              if (got != null && mounted) setState(() => _time = got);
             },
           ),
         ],
@@ -162,10 +173,13 @@ class _DeparturePickerState extends State<_DeparturePicker> {
           child: Text(context.l10n.commonCancel),
         ),
         TextButton(
-          onPressed: () => Navigator.pop(
-            context,
-            (at: departureChoice(_time, DateTime.now().toUtc(), tomorrow: tomorrow)),
-          ),
+          onPressed: () => Navigator.pop(context, (
+            at: departureChoice(
+              _time,
+              DateTime.now().toUtc(),
+              tomorrow: tomorrow,
+            ),
+          )),
           child: Text(MaterialLocalizations.of(context).okButtonLabel),
         ),
       ],
@@ -174,7 +188,8 @@ class _DeparturePickerState extends State<_DeparturePicker> {
 }
 
 class PlannerScreen extends StatefulWidget {
-  const PlannerScreen({super.key});
+  const PlannerScreen({super.key, this.stopLines = const {}});
+  final Map<PlanEnd, List<String>> stopLines;
 
   @override
   State<PlannerScreen> createState() => _PlannerScreenState();
@@ -191,7 +206,13 @@ typedef _PlaceSources = ({
 class _PlannerScreenState extends State<PlannerScreen> {
   _End? _from, _to;
   bool _locating = false, _metro = true, _failed = false;
+  bool _autoLocate = true;
+  bool _initialized = false;
   DateTime? _at; // UTC instant; null: now
+  bool get _inAthens => Deps.of(context).api.city == City.athens;
+  Set<PlanMode> get _modes =>
+      _inAthens ? Deps.of(context).store.planModes : PlanMode.all;
+  bool get _restricted => _modes.length != PlanMode.values.length;
   final _placeSources = ValueNotifier<_PlaceSources>((
     stops: null,
     metro: const [],
@@ -201,16 +222,21 @@ class _PlannerScreenState extends State<PlannerScreen> {
   List<tp.MetroStation> get _stations => _placeSources.value.metro;
   Suburban? get _sub => _placeSources.value.suburban;
   Set<String>? _known;
-  List<tp.MetroStation> _railSt = []; // the same as the offline planner takes them
+  List<tp.MetroStation> _railSt =
+      []; // the same as the offline planner takes them
 
-  Timer? _tick; // «Now»: the timed trips leave; a rebuild each minute drops the gone ones and re-asks
+  Timer? _tick;
 
   @override
   void initState() {
     super.initState();
     planRequest.addListener(_request);
-    _tick = Timer.periodic(const Duration(minutes: 1), (_) {
-      if (mounted) setState(() {});
+    _tick = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
+      setState(
+        () {},
+      ); // drop departed trips and advance the timetable request window
+      unawaited(_refreshBoards());
     });
   }
 
@@ -240,12 +266,14 @@ class _PlannerScreenState extends State<PlannerScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_ix == null) {
+    if (!_initialized) {
+      _initialized = true;
       if (reopenedState(context) case final _Shown s) {
         _from = s.from;
         _to = s.to;
         _at = s.at;
         _metro = s.metro;
+        _autoLocate = false;
       }
       _init();
     }
@@ -305,22 +333,43 @@ class _PlannerScreenState extends State<PlannerScreen> {
         /* no suburban suggestion */
       }
     }
-    if (mounted && _from == null) _here();
+    if (mounted && _from == null && _autoLocate && !_locating)
+      unawaited(_here());
   }
 
   // At start: the position only if location is already allowed; the map asks for it, with a reason.
   Future<void> _here() async {
+    if (!_autoLocate) return;
     setState(() => _locating = true);
     final p = await knownPosition();
-    if (!mounted) return;
+    if (!mounted || !_autoLocate) return;
     setState(() {
       _locating = false;
-      if (p != null && Deps.of(context).api.city.containsPlace(p)) _from = (label: context.l10n.plannerMyLocation, pts: [p]);
+      if (_from == null &&
+          p != null &&
+          Deps.of(context).api.city.containsPlace(p)) {
+        _from = (label: context.l10n.plannerMyLocation, pts: [p]);
+      }
     });
   }
 
+  void _clear() {
+    setState(() {
+      _from = _to = null;
+      _at = null;
+      _autoLocate = _locating = false;
+      _timedKey = _planKey = null;
+      _timed = null;
+      _scheduledPlan = _livePlan = null;
+      _boardsInFlight = null;
+      _planBusy = false;
+      _planSeq++;
+    });
+    clearTripPreview();
+  }
+
   Future<void> _pick(bool from) async {
-    final got = await showModalBottomSheet<_End>(
+    final got = await showModalBottomSheet<Object>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true, // with the keyboard up the sheet reached under the status bar and the island
@@ -336,29 +385,77 @@ class _PlannerScreenState extends State<PlannerScreen> {
       ),
     );
     if (got == null || !mounted) return;
-    setState(() => from ? _from = got : _to = got);
+    if (got == _PickOnMap.option) {
+      _pickOnMap(from);
+    } else if (got case final _End end) {
+      setState(() => from ? _from = end : _to = end);
+    }
+  }
+
+  void _pickOnMap(bool from) {
+    final a = _from, b = _to, at = _at, metro = _metro;
+    final tx = context.l10n;
+    final label = from ? tx.plannerMapOrigin : tx.plannerMapDestination;
+    startPlannerMapPick((
+      from: from,
+      other: (from ? b : a)?.pts.firstOrNull,
+      stopLines: widget.stopLines,
+      restore: (pt) {
+        final end = pt == null ? null : (label: label, pts: [pt]);
+        return (
+          from: from ? end ?? a : a,
+          to: from ? b : end ?? b,
+          at: at,
+          metro: metro,
+        );
+      },
+    ));
   }
 
   @override
   Widget build(BuildContext context) {
     final t = context.tones;
     final from = _from, to = _to, ix = _ix;
-    final rail = Deps.of(context).api.city.rail; // a city with metro data (Athens)
+    final rail = Deps.of(context)
+        .api
+        .city
+        .rail; // a city with metro data (Athens)
     keepPageState(context, (from: from, to: to, at: _at, metro: _metro));
-    return SafeArea(
+    final body = SafeArea(
+      top: false,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 110),
         children: [
           Container(
-            decoration: BoxDecoration(color: t.surface, borderRadius: BorderRadius.circular(20)),
+            decoration: BoxDecoration(
+              color: t.surface,
+              borderRadius: BorderRadius.circular(20),
+            ),
             child: Row(
               children: [
                 Expanded(
                   child: Column(
                     children: [
-                      _endTile(t, Icons.trip_origin, context.l10n.plannerFrom, from?.label ?? (_locating ? context.l10n.commonLocating : context.l10n.plannerWhereAreYou), () => _pick(true)),
+                      _endTile(
+                        t,
+                        Icons.trip_origin,
+                        context.l10n.plannerFrom,
+                        from?.label ??
+                            (_locating
+                                ? context.l10n.commonLocating
+                                : context.l10n.plannerWhereAreYou),
+                        () => _pick(true),
+                        lines: widget.stopLines[from],
+                      ),
                       Divider(height: 1, indent: 52, color: t.rule),
-                      _endTile(t, Icons.place, context.l10n.plannerTo, to?.label ?? context.l10n.plannerWhereTo, () => _pick(false)),
+                      _endTile(
+                        t,
+                        Icons.place,
+                        context.l10n.plannerTo,
+                        to?.label ?? context.l10n.plannerWhereTo,
+                        () => _pick(false),
+                        lines: widget.stopLines[to],
+                      ),
                     ],
                   ),
                 ),
@@ -379,20 +476,37 @@ class _PlannerScreenState extends State<PlannerScreen> {
             spacing: 8,
             runSpacing: 6,
             children: [
-              ChoiceChip(label: Text(context.l10n.plannerNow), selected: _at == null, onSelected: (_) => setState(() => _at = null)),
+              if (from == null || to == null)
+                ActionChip(
+                  avatar: const Icon(Icons.map_outlined, size: 18),
+                  label: Text(context.l10n.plannerPickOnMap),
+                  onPressed: () => _pickOnMap(from == null),
+                ),
+              ChoiceChip(
+                label: Text(context.l10n.plannerNow),
+                selected: _at == null,
+                onSelected: (_) => setState(() => _at = null),
+              ),
               ChoiceChip(
                 avatar: const Icon(Icons.schedule, size: 18),
-                label: Text(_at == null ? context.l10n.plannerLater : _departureLabel(context, _at!)),
+                label: Text(
+                  _at == null
+                      ? context.l10n.plannerLater
+                      : _departureLabel(context, _at!),
+                ),
                 selected: _at != null,
                 onSelected: (_) async {
-                  final got = await showDialog<_DepartureChoice>(context: context,
-                    builder: (_) => _DeparturePicker(initial: _at));
+                  final got = await showDialog<_DepartureChoice>(
+                    context: context,
+                    builder: (_) => _DeparturePicker(initial: _at),
+                  );
                   if (got != null && mounted) setState(() => _at = got.at);
                 },
               ),
-              if (rail) _metroChip(ix, from, to),
+              if (rail && !_restricted) _metroChip(ix, from, to),
             ],
           ),
+          if (_inAthens) _modeChips(),
           const SizedBox(height: 8),
           if (ix == null && !_failed)
             const Padding(
@@ -404,12 +518,19 @@ class _PlannerScreenState extends State<PlannerScreen> {
               padding: const EdgeInsets.all(16),
               child: Column(
                 children: [
-                  Text(context.l10n.plannerLinesFailed, style: TextStyle(color: t.muted)),
-                  TextButton(onPressed: _init, child: Text(context.l10n.commonRetry)),
+                  Text(
+                    context.l10n.plannerLinesFailed,
+                    style: TextStyle(color: t.muted),
+                  ),
+                  TextButton(
+                    onPressed: _init,
+                    child: Text(context.l10n.commonRetry),
+                  ),
                 ],
               ),
             ),
-          if (ix != null && from != null && to != null) ..._results(t, ix, from, to),
+          if (ix != null && from != null && to != null)
+            ..._results(t, ix, from, to),
           if (ix != null && (from == null || to == null))
             Padding(
               padding: const EdgeInsets.all(16),
@@ -425,6 +546,45 @@ class _PlannerScreenState extends State<PlannerScreen> {
         ],
       ),
     );
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(context.l10n.plannerTitle),
+        actions: [
+          if (from != null || to != null)
+            TextButton(
+              onPressed: _clear,
+              child: Text(context.l10n.plannerClear),
+            ),
+        ],
+      ),
+      body: body,
+    );
+  }
+
+  Widget _modeChips() {
+    final selected = _modes;
+    final l = context.l10n;
+    return Wrap(
+      spacing: 8,
+      children: [
+        for (final (mode, label) in [
+          (PlanMode.bus, l.plannerModeBus),
+          (PlanMode.metro, l.commonMetro),
+          (PlanMode.tram, l.commonTram),
+          (PlanMode.suburban, l.commonSuburban),
+        ])
+          FilterChip(
+            key: ValueKey('plannerMode-${mode.name}'),
+            label: Text(label),
+            selected: selected.contains(mode),
+            onSelected: selected.length == 1 && selected.contains(mode)
+                ? null
+                : (_) => setState(
+                    () => Deps.of(context).store.togglePlanMode(mode),
+                  ),
+          ),
+      ],
+    );
   }
 
   // While the backend's timed trips show, «Με μετρό» changes nothing (they hold the metro already): no chip.
@@ -437,22 +597,42 @@ class _PlannerScreenState extends State<PlannerScreen> {
       showCheckmark: false,
       onSelected: (v) => setState(() => _metro = v),
     );
-    final f = ix != null && from != null && to != null ? _timedFor(from, to) : null;
+    final f = ix != null && from != null && to != null
+        ? _timedFor(from, to)
+        : null;
     if (f == null) return chip;
     return FutureBuilder<PlanResponse?>(
       future: f,
-      builder: (context, snap) => snap.connectionState == ConnectionState.done && _upcoming(snap.data).isNotEmpty ? const SizedBox.shrink() : chip,
+      builder: (context, snap) =>
+          snap.connectionState == ConnectionState.done &&
+              _upcoming(snap.data).isNotEmpty
+          ? const SizedBox.shrink()
+          : chip,
     );
   }
 
   // The timed trips still to leave (one gone a minute ago still shows), ranked by Rider Score.
   List<Itinerary> _upcoming(PlanResponse? r) {
-    final nowS = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final list = [for (final it in r?.itineraries ?? const <Itinerary>[]) if (it.departAt > nowS - 60) it];
-    return rankPlans(list, response: r);
+    final nowS = Deps.of(context).live.nowS;
+    final list = [
+      for (final it in r?.itineraries ?? const <Itinerary>[])
+        if (it.departAt > nowS - 60) it,
+    ];
+    return rankPlans(
+      list,
+      response: r,
+      extraMinutes: _at == null ? (it) => livePlanPenalty(it, r) : null,
+    );
   }
 
-  Widget _endTile(Tones t, IconData icon, String label, String value, VoidCallback onTap) => InkWell(
+  Widget _endTile(
+    Tones t,
+    IconData icon,
+    String label,
+    String value,
+    VoidCallback onTap, {
+    List<String>? lines,
+  }) => InkWell(
     onTap: onTap,
     borderRadius: BorderRadius.circular(20),
     child: Padding(
@@ -470,8 +650,18 @@ class _PlannerScreenState extends State<PlannerScreen> {
                   value,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
+                if (lines != null && lines.isNotEmpty)
+                  Text(
+                    lines.join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, color: t.muted),
+                  ),
               ],
             ),
           ),
@@ -485,112 +675,216 @@ class _PlannerScreenState extends State<PlannerScreen> {
   Future<PlanResponse?>? _timed;
   int _planSeq = 0; // the request being waited for: an older one (same ends asked again) stops
   bool _planBusy = false; // the planner did not answer: asking again in 30 s (core/plan_retry.dart)
+  PlanResponse? _scheduledPlan, _livePlan;
+  int? _boardsInFlight;
 
-  static Pt _centre(List<Pt> pts) =>
-      (pts.map((p) => p.$1).reduce((a, b) => a + b) / pts.length, pts.map((p) => p.$2).reduce((a, b) => a + b) / pts.length);
+  Future<PlanResponse> _withLiveBoards(api.Api api, PlanResponse plan) async {
+    final boards = Map.fromEntries(
+      await Future.wait([
+        for (final stop in planBoardStops(plan).take(16))
+          api
+              .plannerArrivals(stop)
+              .then((arrivals) => MapEntry(stop, arrivals)),
+      ]),
+    );
+    return boards.isEmpty ? plan : adjustPlanToLive(plan, boards, api.nowS);
+  }
+
+  Future<void> _refreshBoards() async {
+    final plan = _scheduledPlan;
+    final seq = _planSeq;
+    if (_at != null ||
+        plan == null ||
+        _boardsInFlight == seq ||
+        _from == null ||
+        _to == null ||
+        _timedFor(_from!, _to!) == null ||
+        seq != _planSeq)
+      return;
+    _boardsInFlight = seq;
+    final updated = await _withLiveBoards(Deps.of(context).api, plan);
+    if (_boardsInFlight == seq) _boardsInFlight = null;
+    if (mounted && seq == _planSeq) setState(() => _livePlan = updated);
+  }
+
+  static Pt _centre(List<Pt> pts) => (
+    pts.map((p) => p.$1).reduce((a, b) => a + b) / pts.length,
+    pts.map((p) => p.$2).reduce((a, b) => a + b) / pts.length,
+  );
 
   Future<PlanResponse?>? _timedFor(_End from, _End to) {
     // «Now» asks again every 5 minutes (the trips leave, a failed request gets another go); a set time once.
     final nowS = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final key = (from, to, _at, _at == null ? nowS ~/ 300 : nowS > _at!.millisecondsSinceEpoch ~/ 1000);
+    final modes = _modes;
+    final key = (
+      from,
+      to,
+      modes,
+      _at,
+      _at == null ? nowS ~/ 300 : nowS > _at!.millisecondsSinceEpoch ~/ 1000,
+    );
     if (key == _timedKey) return _timed;
     _timedKey = key;
     final seq = ++_planSeq; // a request still waiting for another key stops (also when this one asks nothing)
+    _scheduledPlan = _livePlan = null;
     int? after;
     if (_at case final at?) {
-      after =at.millisecondsSinceEpoch ~/ 1000;
+      after = at.millisecondsSinceEpoch ~/ 1000;
       if (after < nowS) return _timed = null;
     }
     // Privacy (staseis.gr/privacy: the exact position never leaves the phone): both ends go as the middle of
     // their ~250 m grid cell (approxPoint, as a saved place), so «my location» is never sent exactly.
-    final api = Deps.of(context).api, a = approxPoint(_centre(from.pts)), b = approxPoint(_centre(to.pts));
+    final api = Deps.of(context).api,
+        a = approxPoint(_centre(from.pts)),
+        b = approxPoint(_centre(to.pts));
     _planBusy = false;
     // A busy planner or no network: asked again (the web does), the screen says so meanwhile. A newer key
     // (other ends, the 5-minute refresh) or a closed screen drops the old request.
-    return _timed = planRetrying(
-      () => api.planTry(a, b, afterS: after),
-      onBusy: (busy) {
-        if (mounted && seq == _planSeq && busy != _planBusy) setState(() => _planBusy = busy);
-      },
-      cancelled: () => !mounted || seq != _planSeq,
-    );
+    return _timed =
+        planRetrying(
+          () => api.planTry(a, b, afterS: after, modes: modes),
+          onBusy: (busy) {
+            if (mounted && seq == _planSeq && busy != _planBusy)
+              setState(() => _planBusy = busy);
+          },
+          cancelled: () => !mounted || seq != _planSeq,
+        ).then((raw) async {
+          final plan = raw?.withModes(modes);
+          if (!mounted || seq != _planSeq || plan == null || after != null)
+            return plan;
+          final updated = await _withLiveBoards(api, plan);
+          if (mounted && seq == _planSeq) _scheduledPlan = plan;
+          return updated;
+        });
   }
 
   // «Επόμενες διαδρομές»: each trip as «14:05 → 14:42 · 37′», its lines in order, the changes and the walk.
   // Under them the estimates (`rest`), given the timed trips shown (none: no timed trips came). With trips, as
   // the web, the metro estimate goes (the trips hold the metro already) and the rest follow as «Άλλες διαδρομές».
-  Widget _timedTrips(Tones t, TripIndex ix, _End from, _End to, List<Widget> Function(PlanResponse? r, List<Itinerary> its) rest) {
+  Widget _timedTrips(
+    Tones t,
+    TripIndex ix,
+    _End from,
+    _End to,
+    List<Widget> Function(PlanResponse? r, List<Itinerary> its) rest,
+  ) {
     final f = _timedFor(from, to);
     if (f == null) {
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (_at != null)
-          Padding(
-            key: const ValueKey('plannerLaterPassed'),
-            padding: const EdgeInsets.fromLTRB(4, 10, 4, 4),
-            child: Text(context.l10n.plannerLaterPassed, style: TextStyle(fontSize: 13, color: t.muted))),
-      ]);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_at != null)
+            Padding(
+              key: const ValueKey('plannerLaterPassed'),
+              padding: const EdgeInsets.fromLTRB(4, 10, 4, 4),
+              child: Text(
+                context.l10n.plannerLaterPassed,
+                style: TextStyle(fontSize: 13, color: t.muted),
+              ),
+            ),
+        ],
+      );
     }
     return FutureBuilder<PlanResponse?>(
       future: f,
       builder: (context, snap) {
-        final r = snap.data;
+        final r = _livePlan ?? snap.data;
         final its = _upcoming(r);
         if (snap.connectionState != ConnectionState.done) {
-          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Row(children: [
-                const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
-                const SizedBox(width: 10),
-                Text(_planBusy ? context.l10n.plannerTimedBusy : context.l10n.plannerTimedLoading, style: TextStyle(fontSize: 13, color: t.muted)),
-              ]),
-            ),
-            ...rest(null, const []),
-          ]);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Row(
+                  children: [
+                    const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      _planBusy
+                          ? context.l10n.plannerTimedBusy
+                          : context.l10n.plannerTimedLoading,
+                      style: TextStyle(fontSize: 13, color: t.muted),
+                    ),
+                  ],
+                ),
+              ),
+              ...rest(null, const []),
+            ],
+          );
         }
         final timed = r != null && its.isNotEmpty;
         final store = Deps.of(context).store;
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (timed) ...[
-            // UX v2 7A rows by default; a quiet button beside the heading switches to the 7C timeline (and back),
-            // remembered as the setting «Διαδρομές».
-            Row(children: [
-              Expanded(child: _head(t, context.l10n.plannerTimed)),
-              IconButton(
-                key: const ValueKey('planView'),
-                visualDensity: VisualDensity.compact,
-                tooltip: store.planTimeline ? context.l10n.plannerAsList : context.l10n.plannerAsTimeline,
-                icon: Icon(store.planTimeline ? Icons.view_agenda_outlined : Icons.view_timeline_outlined, size: 20, color: t.muted),
-                onPressed: () => setState(() => store.setPlanTimeline(!store.planTimeline)),
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (timed) ...[
+              // UX v2 7A rows by default; a quiet button beside the heading switches to the 7C timeline (and back),
+              // remembered as the setting «Διαδρομές».
+              Row(
+                children: [
+                  Expanded(child: _head(t, context.l10n.plannerTimed)),
+                  IconButton(
+                    key: const ValueKey('planView'),
+                    visualDensity: VisualDensity.compact,
+                    tooltip: store.planTimeline
+                        ? context.l10n.plannerAsList
+                        : context.l10n.plannerAsTimeline,
+                    icon: Icon(
+                      store.planTimeline
+                          ? Icons.view_agenda_outlined
+                          : Icons.view_timeline_outlined,
+                      size: 20,
+                      color: t.muted,
+                    ),
+                    onPressed: () => setState(
+                      () => store.setPlanTimeline(!store.planTimeline),
+                    ),
+                  ),
+                ],
               ),
-            ]),
-            if (store.planTimeline)
-              PlanTimeline(its: its, r: r, onOpen: (it) => _openTimed(ix, r, it))
-            else
-              for (var i = 0; i < its.length; i++)
-                PlanRow(
-                  key: ObjectKey(its[i]),
-                  it: its[i],
+              if (store.planTimeline)
+                PlanTimeline(
+                  its: its,
                   r: r,
-                  ix: ix,
-                  now: _at == null,
-                  best: its.length > 1 && i == 0,
-                  onTap: () => _openTimed(ix, r, its[i]),
-                ),
+                  onOpen: (it) => _openTimed(ix, r, it),
+                )
+              else
+                for (var i = 0; i < its.length; i++)
+                  PlanRow(
+                    key: ObjectKey(its[i].original),
+                    it: its[i],
+                    r: r,
+                    ix: ix,
+                    now: _at == null,
+                    best: its.length > 1 && i == 0,
+                    onTap: () => _openTimed(ix, r, its[i]),
+                  ),
+            ],
+            ...timed ? rest(r, its) : rest(null, const []),
           ],
-          ...timed ? rest(r, its) : rest(null, const []),
-        ]);
+        );
       },
     );
   }
 
-  void _openTimed(TripIndex ix, PlanResponse r, Itinerary it) {
+  void _openTimed(
+    TripIndex ix,
+    PlanResponse r,
+    Itinerary it, {
+    bool replace = false,
+  }) {
     final from = _from, to = _to;
     if (from == null || to == null) return;
     final steps = planSteps(it, r, ix);
     if (steps.isEmpty) return;
     final nowS = Deps.of(context).live.nowS;
-    String tripKey(Itinerary row) => '${row.departAt}|${row.rides.map((ride) => ride.line ?? '').join('|')}';
+    String tripKey(Itinerary row) =>
+        '${row.departAt}|${row.rides.map((ride) => ride.line ?? '').join('|')}';
     final alternative = planTightness(it, nowS: nowS) == null
         ? null
         : planAlternative(
@@ -601,18 +895,27 @@ class _PlannerScreenState extends State<PlannerScreen> {
             mins: (row) => (row.durationS / 60).round(),
             tight: (row) => planTightness(row, nowS: nowS) != null,
           );
-    openRoute(context, ix: ix, steps: steps, from: from, to: to, live: _at == null, stations: _stations,
-        draw: planDraw(it, r),
-        itinerary: it,
-        planResponse: r,
-        alternative: alternative,
-        onAlternative: alternative == null
-            ? null
-            : () {
-                Navigator.of(context).pop();
-                _openTimed(ix, r, alternative);
-              },
-        timed: (depart: DateTime.fromMillisecondsSinceEpoch(it.departAt * 1000), arrive: DateTime.fromMillisecondsSinceEpoch(it.arriveAt * 1000)));
+    openRoute(
+      context,
+      ix: ix,
+      steps: steps,
+      from: from,
+      to: to,
+      live: _at == null,
+      stations: _stations,
+      draw: planDraw(it, r),
+      itinerary: it,
+      planResponse: r,
+      alternative: alternative,
+      replace: replace,
+      onAlternative: alternative == null
+          ? null
+          : () => _openTimed(ix, r, alternative, replace: true),
+      timed: (
+        depart: DateTime.fromMillisecondsSinceEpoch(it.departAt * 1000),
+        arrive: DateTime.fromMillisecondsSinceEpoch(it.arriveAt * 1000),
+      ),
+    );
   }
 
   // The planning runs once per question, not on every rebuild (the live cards rebuild often).
@@ -620,23 +923,62 @@ class _PlannerScreenState extends State<PlannerScreen> {
   late _Plan _plan;
 
   _Plan _planFor(TripIndex ix, _End from, _End to) {
-    final key = (ix, from, to, _metro, _known, _stations, _railSt);
+    final modes = _modes;
+    final key = (ix, from, to, modes, _metro, _known, _stations, _railSt);
     if (key == _planKey) return _plan;
-    final direct = tp.findTrips(ix, from.pts, to.pts, tp.walkM, _known).take(5).toList();
-    final changes = direct.length >= 3 ? const <tp.TripTransfer>[] : tp.findTransfers(ix, from.pts, to.pts, tp.walkM, _known);
-    final metro = _metro && _stations.isNotEmpty ? tp.metroDirect(_stations, from.pts, to.pts, 900) : null;
-    final combo = _metro && metro == null && _stations.isNotEmpty ? tp.busMetro(ix, _stations, from.pts, to.pts, known: _known) : null;
+    final bus = modes.contains(PlanMode.bus);
+    final showRail = _restricted || _metro;
+    final stations = <tp.MetroStation>[];
+    if (showRail) {
+      for (final s in _stations) {
+        final lines = s.lines
+            .where(
+              (line) =>
+                  modes.contains(isTram(line) ? PlanMode.tram : PlanMode.metro),
+            )
+            .toList();
+        if (lines.isNotEmpty)
+          stations.add((name: s.name, lat: s.lat, lon: s.lon, lines: lines));
+      }
+    }
+    final direct = bus
+        ? tp.findTrips(ix, from.pts, to.pts, tp.walkM, _known).take(5).toList()
+        : const <tp.TripLine>[];
+    final changes = !bus || direct.length >= 3
+        ? const <tp.TripTransfer>[]
+        : tp.findTransfers(ix, from.pts, to.pts, tp.walkM, _known);
+    final metro = stations.isNotEmpty
+        ? tp.metroDirect(stations, from.pts, to.pts, 900)
+        : null;
+    final combo = bus && metro == null && stations.isNotEmpty
+        ? tp.busMetro(ix, stations, from.pts, to.pts, known: _known)
+        : null;
     final sub = _sub;
-    final rail = _metro && sub != null ? tp.suburbanDirect(sub, from.pts, to.pts, 900) : null;
+    final showSuburban =
+        showRail && modes.contains(PlanMode.suburban) && sub != null;
+    final rail = showSuburban
+        ? tp.suburbanDirect(sub, from.pts, to.pts, 900)
+        : null;
     // A bus and the train only where neither the metro nor a train alone goes.
-    final railCombo = _metro && sub != null && rail == null && metro == null && combo == null
+    final railCombo =
+        bus && showSuburban && rail == null && metro == null && combo == null
         ? tp.busSuburban(ix, sub, from.pts, to.pts, known: _known)
         : null;
     _planKey = key;
-    return _plan = (direct: direct, changes: changes, metro: metro, combo: combo, rail: rail, railCombo: railCombo);
+    return _plan = (
+      direct: direct,
+      changes: changes,
+      metro: metro,
+      combo: combo,
+      rail: rail,
+      railCombo: railCombo,
+    );
   }
 
-  static Iterable<String> _rideLabelCombos(List<PlanLeg> rides, PlanResponse plan) {
+  static Iterable<String> _rideLabelCombos(
+    List<PlanLeg> rides,
+    PlanResponse plan,
+  ) {
     if (rides.isEmpty) return const [];
     var combos = <String>[''];
     for (final l in rides) {
@@ -648,15 +990,18 @@ class _PlannerScreenState extends State<PlannerScreen> {
       };
       combos = [
         for (final prefix in combos)
-          for (final label in labels)
-            prefix.isEmpty ? label : '$prefix|$label',
+          for (final label in labels) prefix.isEmpty ? label : '$prefix|$label',
       ];
     }
     return combos;
   }
 
   List<Widget> _results(Tones t, TripIndex ix, _End from, _End to) {
-    final (:direct, :changes, :metro, :combo, :rail, :railCombo) = _planFor(ix, from, to);
+    final (:direct, :changes, :metro, :combo, :rail, :railCombo) = _planFor(
+      ix,
+      from,
+      to,
+    );
     final now = _at == null;
     return [
       _timedTrips(t, ix, from, to, (plan, its) {
@@ -667,14 +1012,33 @@ class _PlannerScreenState extends State<PlannerScreen> {
           if (plan != null)
             for (final it in its) ..._rideLabelCombos(it.rides, plan),
         };
-        final lines = [for (final d in direct) if (!timedRides.contains(d.line)) d];
-        final changed = [for (final c in changes) if (!timedRides.contains(c.legs.map((l) => l.line).join('|'))) c];
-        if (lines.isEmpty && changed.isEmpty && (timed || (metro == null && combo == null && rail == null && railCombo == null))) {
+        final lines = [
+          for (final d in direct)
+            if (!timedRides.contains(d.line)) d,
+        ];
+        final changed = [
+          for (final c in changes)
+            if (!timedRides.contains(c.legs.map((l) => l.line).join('|'))) c,
+        ];
+        if (lines.isEmpty &&
+            changed.isEmpty &&
+            (timed ||
+                (metro == null &&
+                    combo == null &&
+                    rail == null &&
+                    railCombo == null))) {
           return [
             if (!timed)
               Padding(
                 padding: const EdgeInsets.all(16),
-                child: Text(Deps.of(context).api.city.rail ? context.l10n.plannerNoBus : context.l10n.plannerNoBusOnly, style: TextStyle(color: t.muted)),
+                child: Text(
+                  _restricted
+                      ? context.l10n.plannerNoSelectedModes
+                      : Deps.of(context).api.city.rail
+                      ? context.l10n.plannerNoBus
+                      : context.l10n.plannerNoBusOnly,
+                  style: TextStyle(color: t.muted),
+                ),
               ),
           ];
         }
@@ -682,7 +1046,8 @@ class _PlannerScreenState extends State<PlannerScreen> {
           if (!timed && metro != null) _metroCard(t, metro),
           if (!timed && rail != null) _metroCard(t, rail, suburban: true),
           if (!timed && combo != null) _comboCard(t, ix, combo),
-          if (!timed && railCombo != null) _comboCard(t, ix, railCombo, suburban: true),
+          if (!timed && railCombo != null)
+            _comboCard(t, ix, railCombo, suburban: true),
           if (timed)
             _head(t, context.l10n.plannerOtherRoutes)
           else if (lines.isNotEmpty)
@@ -694,14 +1059,18 @@ class _PlannerScreenState extends State<PlannerScreen> {
               trip: r,
               from: from.pts,
               live: now,
-              onOpen: () => _open(directSteps(ix, r, from: from.pts, to: to.pts)),
+              onOpen: () =>
+                  _open(directSteps(ix, r, from: from.pts, to: to.pts)),
             ),
-          if (!timed && changed.isNotEmpty) _head(t, context.l10n.plannerOneChange),
+          if (!timed && changed.isNotEmpty)
+            _head(t, context.l10n.plannerOneChange),
           for (final c in changed) _changeCard(t, ix, c),
           Padding(
             padding: const EdgeInsets.only(top: 12),
             child: Text(
-              now ? context.l10n.plannerTimesLive : context.l10n.plannerTimesLater,
+              now
+                  ? context.l10n.plannerTimesLive
+                  : context.l10n.plannerTimesLater,
               style: TextStyle(fontSize: 12, color: t.muted),
             ),
           ),
@@ -714,22 +1083,50 @@ class _PlannerScreenState extends State<PlannerScreen> {
     padding: const EdgeInsets.fromLTRB(4, 14, 4, 6),
     child: Text(
       s,
-      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: t.muted),
+      style: TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w700,
+        color: t.muted,
+      ),
     ),
   );
 
   // A metro, tram or (with [suburban]) Προαστιακός line between the two ends, as the timetable estimates it.
-  Widget _metroCard(Tones t, ({String line, String from, String to, double walk}) m, {bool suburban = false}) => Card(
+  Widget _metroCard(
+    Tones t,
+    ({String line, String from, String to, double walk}) m, {
+    bool suburban = false,
+  }) => Card(
     key: suburban ? const ValueKey('plannerRailCard') : null,
     elevation: 0,
     color: t.surface,
     margin: const EdgeInsets.only(top: 8),
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
     child: ListTile(
-      leading: Icon(suburban ? Icons.train_outlined : m.line.startsWith('T') ? Icons.tram_outlined : Icons.subway_outlined),
-      title: Text('${_railName(m.line, suburban)}: ${titleCase(m.from)} → ${titleCase(m.to)}'),
-      subtitle: Text(suburban ? context.l10n.plannerRailWalk(walkMinutes(m.walk)) : context.l10n.plannerMetroWalk(walkMinutes(m.walk))),
-      onTap: () => _open(metroSteps(suburban ? _railSt : _stations, m, from: _from!.pts, to: _to!.pts, suburban: suburban)),
+      leading: Icon(
+        suburban
+            ? Icons.train_outlined
+            : m.line.startsWith('T')
+            ? Icons.tram_outlined
+            : Icons.subway_outlined,
+      ),
+      title: Text(
+        '${_railName(m.line, suburban)}: ${titleCase(m.from)} → ${titleCase(m.to)}',
+      ),
+      subtitle: Text(
+        suburban
+            ? context.l10n.plannerRailWalk(walkMinutes(m.walk))
+            : context.l10n.plannerMetroWalk(walkMinutes(m.walk)),
+      ),
+      onTap: () => _open(
+        metroSteps(
+          suburban ? _railSt : _stations,
+          m,
+          from: _from!.pts,
+          to: _to!.pts,
+          suburban: suburban,
+        ),
+      ),
     ),
   );
 
@@ -741,7 +1138,15 @@ class _PlannerScreenState extends State<PlannerScreen> {
   void _open(List<RouteStep> steps) {
     final ix = _ix, from = _from, to = _to;
     if (steps.isEmpty || ix == null || from == null || to == null) return;
-    openRoute(context, ix: ix, steps: steps, from: from, to: to, live: _at == null, stations: _stations);
+    openRoute(
+      context,
+      ix: ix,
+      steps: steps,
+      from: from,
+      to: to,
+      live: _at == null,
+      stations: _stations,
+    );
   }
 
   // A bus and the metro (or with [suburban] the Προαστιακός): the bus leg as on the other cards, then (or before
@@ -749,9 +1154,11 @@ class _PlannerScreenState extends State<PlannerScreen> {
   Widget _comboCard(Tones t, TripIndex ix, _Combo c, {bool suburban = false}) {
     final v = c.bus.variants.first;
     final board = ix.s[v.from];
-    final metro = '${_railName(c.metroLine, suburban)}: ${titleCase(c.station)} → ${titleCase(c.metroTo)}';
+    final metro =
+        '${_railName(c.metroLine, suburban)}: ${titleCase(c.station)} → ${titleCase(c.metroTo)}';
     final train = suburban ? Icons.train_outlined : Icons.subway_outlined;
-    final bus = '${c.bus.line}: ${titleCase(board.$1)} → ${titleCase(ix.s[v.to].$1)}';
+    final bus =
+        '${c.bus.line}: ${titleCase(board.$1)} → ${titleCase(ix.s[v.to].$1)}';
     return Card(
       elevation: 0,
       color: t.surface,
@@ -759,22 +1166,64 @@ class _PlannerScreenState extends State<PlannerScreen> {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
-        onTap: () => _open(comboSteps(ix, suburban ? _railSt : _stations, c, from: _from!.pts, to: _to!.pts, suburban: suburban)),
+        onTap: () => _open(
+          comboSteps(
+            ix,
+            suburban ? _railSt : _stations,
+            c,
+            from: _from!.pts,
+            to: _to!.pts,
+            suburban: suburban,
+          ),
+        ),
         child: Padding(
           padding: const EdgeInsets.all(14),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Icon(c.busFirst ? Icons.directions_bus_outlined : train, size: 20, color: t.muted),
-              Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: Icon(Icons.arrow_forward, size: 16, color: t.muted)),
-              Icon(c.busFirst ? train : Icons.directions_bus_outlined, size: 20, color: t.muted),
-              const Spacer(),
-              Text('~${c.min.round()}′', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-            ]),
-            const SizedBox(height: 6),
-            Text(c.busFirst ? bus : metro, style: const TextStyle(fontSize: 15)),
-            Text(c.busFirst ? metro : bus, style: const TextStyle(fontSize: 15)),
-            Text(suburban ? context.l10n.plannerRailWait(suburbanWaitMin) : context.l10n.plannerMetroWait, style: TextStyle(fontSize: 12, color: t.muted)),
-          ]),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    c.busFirst ? Icons.directions_bus_outlined : train,
+                    size: 20,
+                    color: t.muted,
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Icon(Icons.arrow_forward, size: 16, color: t.muted),
+                  ),
+                  Icon(
+                    c.busFirst ? train : Icons.directions_bus_outlined,
+                    size: 20,
+                    color: t.muted,
+                  ),
+                  const Spacer(),
+                  Text(
+                    '~${c.min.round()}′',
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                c.busFirst ? bus : metro,
+                style: const TextStyle(fontSize: 15),
+              ),
+              Text(
+                c.busFirst ? metro : bus,
+                style: const TextStyle(fontSize: 15),
+              ),
+              Text(
+                suburban
+                    ? context.l10n.plannerRailWait(suburbanWaitMin)
+                    : context.l10n.plannerMetroWait,
+                style: TextStyle(fontSize: 12, color: t.muted),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -790,7 +1239,8 @@ class _PlannerScreenState extends State<PlannerScreen> {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
-        onTap: () => _open(transferSteps(ix, c, from: _from!.pts, to: _to!.pts)),
+        onTap: () =>
+            _open(transferSteps(ix, c, from: _from!.pts, to: _to!.pts)),
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(
@@ -805,7 +1255,13 @@ class _PlannerScreenState extends State<PlannerScreen> {
                   ),
                   LineBadge(b.line),
                   const Spacer(),
-                  Text('~${c.min.round()}′', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                  Text(
+                    '~${c.min.round()}′',
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 6),
@@ -823,7 +1279,14 @@ class _PlannerScreenState extends State<PlannerScreen> {
 
 // One line with no change: walk, ride and, leaving now, the next bus at the stop to board (live).
 class _DirectCard extends StatefulWidget {
-  const _DirectCard({super.key, required this.ix, required this.trip, required this.from, required this.live, required this.onOpen});
+  const _DirectCard({
+    super.key,
+    required this.ix,
+    required this.trip,
+    required this.from,
+    required this.live,
+    required this.onOpen,
+  });
   final TripIndex ix;
   final tp.TripLine trip;
   final List<Pt> from;
@@ -841,10 +1304,13 @@ class _DirectCardState extends State<_DirectCard> {
   Timer? _timer;
   int _gen = 0; // a reply for an earlier trip or start is dropped
 
-  (String, double, double) get _board => widget.ix.s[widget.trip.variants.first.from];
+  (String, double, double) get _board =>
+      widget.ix.s[widget.trip.variants.first.from];
   String? get _boardStopId {
     final k = widget.trip.variants.first.from;
-    return k >= 0 && k < widget.ix.ids.length && widget.ix.ids[k].isNotEmpty ? widget.ix.ids[k] : null;
+    return k >= 0 && k < widget.ix.ids.length && widget.ix.ids[k].isNotEmpty
+        ? widget.ix.ids[k]
+        : null;
   }
 
   @override
@@ -856,7 +1322,10 @@ class _DirectCardState extends State<_DirectCard> {
   @override
   void didUpdateWidget(_DirectCard old) {
     super.didUpdateWidget(old);
-    final same = old.live == widget.live && identical(old.from, widget.from) && old.trip.variants.first.id == widget.trip.variants.first.id;
+    final same =
+        old.live == widget.live &&
+        identical(old.from, widget.from) &&
+        old.trip.variants.first.id == widget.trip.variants.first.id;
     if (same) return;
     _timer?.cancel();
     _timer = null;
@@ -882,7 +1351,13 @@ class _DirectCardState extends State<_DirectCard> {
     final live = Deps.of(context).live;
     final gen = _gen;
     try {
-      final got = await nextArrivalsAt(live, widget.trip.line, widget.trip.variants.first.id, _board, stopId: _boardStopId);
+      final got = await nextArrivalsAt(
+        live,
+        widget.trip.line,
+        widget.trip.variants.first.id,
+        _board,
+        stopId: _boardStopId,
+      );
       if (mounted && gen == _gen) {
         setState(() {
           _arrivals = got;
@@ -891,7 +1366,8 @@ class _DirectCardState extends State<_DirectCard> {
         });
       }
     } catch (_) {
-      if (mounted && gen == _gen) setState(() => _asked = true); // no live: the estimate stays
+      if (mounted && gen == _gen)
+        setState(() => _asked = true); // no live: the estimate stays
     }
   }
 
@@ -902,9 +1378,13 @@ class _DirectCardState extends State<_DirectCard> {
     final (name, lat, lon) = _board;
     final off = widget.ix.s[v.to];
     final walk = walkMinutes(v.walk);
-    final toStop = walkMinutes(widget.from.map((p) => distM(p, (lat, lon))).reduce(min));
+    final toStop = walkMinutes(
+      widget.from.map((p) => distM(p, (lat, lon))).reduce(min),
+    );
     // The first bus there is still time to walk to, its ETA aged since it was read.
-    final age = _arrivals.isEmpty ? 0 : max(0, Deps.of(context).live.nowS - _at);
+    final age = _arrivals.isEmpty
+        ? 0
+        : max(0, Deps.of(context).live.nowS - _at);
     final readings = _arrivals.map((a) => (a: a, eta: a.etaS - age)).toList();
     final next = readings.where((x) => x.eta >= toStop * 60).firstOrNull;
     final missed = justMissedRun(readings, reachS: toStop * 60);
@@ -929,24 +1409,47 @@ class _DirectCardState extends State<_DirectCard> {
                   LineBadge(r.line, big: true),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Text(context.l10n.plannerStopsWalk(v.stops, walk), style: TextStyle(fontSize: 13, color: t.muted)),
+                    child: Text(
+                      context.l10n.plannerStopsWalk(v.stops, walk),
+                      style: TextStyle(fontSize: 13, color: t.muted),
+                    ),
                   ),
-                  Text('~${total.round()}′', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                  Text(
+                    '~${total.round()}′',
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 6),
-              Text(context.l10n.plannerBoard(titleCase(name)), style: const TextStyle(fontSize: 15)),
-              Text(context.l10n.routeGetOff(titleCase(off.$1)), style: TextStyle(fontSize: 13, color: t.muted)),
+              Text(
+                context.l10n.plannerBoard(titleCase(name)),
+                style: const TextStyle(fontSize: 15),
+              ),
+              Text(
+                context.l10n.routeGetOff(titleCase(off.$1)),
+                style: TextStyle(fontSize: 13, color: t.muted),
+              ),
               if (widget.live) ...[
                 const SizedBox(height: 6),
                 if (missed != null)
                   Text(
                     context.l10n.routeJustMissed(mins(missed.eta), toStop),
-                    style: TextStyle(fontSize: 13, color: t.late, fontWeight: FontWeight.w600),
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: t.late,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 if (next == null)
                   Text(
-                    _asked ? (_arrivals.isEmpty ? context.l10n.routeNoBusNear : context.l10n.routeCantCatch) : '',
+                    _asked
+                        ? (_arrivals.isEmpty
+                              ? context.l10n.routeNoBusNear
+                              : context.l10n.routeCantCatch)
+                        : '',
                     style: TextStyle(fontSize: 13, color: t.muted),
                   )
                 else
@@ -961,7 +1464,11 @@ class _DirectCardState extends State<_DirectCard> {
                               : leave <= 0
                               ? ' · ${context.l10n.routeLeaveNow}'
                               : ' · ${context.l10n.routeLeaveIn(leave)}'}',
-                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: leave != null && leave <= 0 ? t.late : null),
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: leave != null && leave <= 0 ? t.late : null,
+                          ),
                         ),
                       ),
                     ],
@@ -973,11 +1480,26 @@ class _DirectCardState extends State<_DirectCard> {
                   children: [
                     if (next != null)
                       TextButton.icon(
-                        icon: const Icon(Icons.notifications_active_outlined, size: 18),
+                        icon: const Icon(
+                          Icons.notifications_active_outlined,
+                          size: 18,
+                        ),
                         label: Text(context.l10n.routeLeaveInTime),
                         onPressed: () => showAlertSheet(
                           context,
-                          stop: StopRef(name: name, lat: lat, lon: lon, lines: linesAt(widget.ix, name, lat, lon, stopId: _boardStopId), stopId: _boardStopId),
+                          stop: StopRef(
+                            name: name,
+                            lat: lat,
+                            lon: lon,
+                            lines: linesAt(
+                              widget.ix,
+                              name,
+                              lat,
+                              lon,
+                              stopId: _boardStopId,
+                            ),
+                            stopId: _boardStopId,
+                          ),
                           arrival: next.a,
                           leave: true,
                         ),
@@ -985,7 +1507,12 @@ class _DirectCardState extends State<_DirectCard> {
                     TextButton.icon(
                       icon: const Icon(Icons.flag_outlined, size: 18),
                       label: Text(context.l10n.routeWhereGetOff),
-                      onPressed: () => rideFromHere(context, line: r.line, variant: v.id, alight: off.$1),
+                      onPressed: () => rideFromHere(
+                        context,
+                        line: r.line,
+                        variant: v.id,
+                        alight: off.$1,
+                      ),
                     ),
                   ],
                 ),
@@ -1002,38 +1529,73 @@ class _DirectCardState extends State<_DirectCard> {
 /// «Πού είναι το σπίτι σου;»: an address or an area, or a point near the user's position snapped to a
 /// grid (approxPoint). Saves it in the store as the place [name] of «Μέρη» and returns it; null when
 /// the user backs out.
-Future<SavedPlace?> askHome(BuildContext context) => askPlace(context, homeName);
+Future<SavedPlace?> askHome(BuildContext context) =>
+    askPlace(context, homeName);
 
-Future<SavedPlace?> askPlace(BuildContext context, String name, {String? emoji}) async {
+Future<SavedPlace?> askPlace(
+  BuildContext context,
+  String name, {
+  String? emoji,
+}) async {
   final d = Deps.of(context);
   TripIndex? ix;
   try {
     ix = await d.api.trips();
-  } catch (_) {/* offline: the address search still has the cached places */}
+  } catch (_) {
+    /* offline: the address search still has the cached places */
+  }
   if (!context.mounted) return null;
   final got = await showModalBottomSheet<_End>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true, // with the keyboard up the sheet reached under the status bar and the island
     showDragHandle: true,
-    builder: (_) => _PlacePicker(ix: ix, stations: const [], from: false, home: true, name: name),
+    builder: (_) => _PlacePicker(
+      ix: ix,
+      stations: const [],
+      from: false,
+      home: true,
+      name: name,
+    ),
   );
   if (got == null || got.pts.isEmpty) return null;
   final approx = got.label == _nearMe;
   final lat = got.pts.map((p) => p.$1).reduce((a, b) => a + b) / got.pts.length;
   final lon = got.pts.map((p) => p.$2).reduce((a, b) => a + b) / got.pts.length;
   // A point near home is named after the nearest stop, so «Σπίτι · κοντά σε Υμηττό» still reads later.
-  final near = approx && ix != null ? nearbyStops(ix, (lat, lon), radiusM: 600, max: 1).firstOrNull : null;
-  final label = !approx ? got.label : near == null ? l10n.plannerNearMyLocation : l10n.plannerNearStop(titleCase(near.name));
-  final h = SavedPlace(name: name, label: label, lat: lat, lon: lon, approx: approx, emoji: emoji ?? d.store.placeNamed(name)?.emoji);
+  final near = approx && ix != null
+      ? nearbyStops(ix, (lat, lon), radiusM: 600, max: 1).firstOrNull
+      : null;
+  final label = !approx
+      ? got.label
+      : near == null
+      ? l10n.plannerNearMyLocation
+      : l10n.plannerNearStop(titleCase(near.name));
+  final h = SavedPlace(
+    name: name,
+    label: label,
+    lat: lat,
+    lon: lon,
+    approx: approx,
+    emoji: emoji ?? d.store.placeNamed(name)?.emoji,
+  );
   d.store.putPlace(h);
   return h;
 }
 
 String get _nearMe => l10n.plannerNearMeApprox;
 
+enum _PickOnMap { option }
+
 class _PlacePicker extends StatefulWidget {
-  const _PlacePicker({required this.ix, required this.stations, this.sub, required this.from, this.home = false, this.name = homeName});
+  const _PlacePicker({
+    required this.ix,
+    required this.stations,
+    this.sub,
+    required this.from,
+    this.home = false,
+    this.name = homeName,
+  });
   final TripIndex? ix;
   final List<tp.MetroStation> stations;
   final Suburban? sub; // the Προαστιακός stations, Athens only
@@ -1048,14 +1610,16 @@ class _PlacePicker extends StatefulWidget {
 class _PlacePickerState extends State<_PlacePicker> {
   final _c = TextEditingController();
   List<tp.Place> _all = [], _hits = [];
-  List<api.Place> _osm = []; // the gazetteer's and Tachyon's places, in one list (mergePlaces)
+  List<api.Place> _osm =
+      []; // the gazetteer's and Tachyon's places, in one list (mergePlaces)
   List<api.Place> _remote = []; // Tachyon's places for the query as typed: cached, or still matching from an earlier one
   Timer? _wait;
   int _asked = 0;
   api.Api? _api;
   Pt? _position;
   bool _offline = false;
-  bool _searching = false; // Tachyon's answer for the query as typed still on the way
+  bool _searching =
+      false; // Tachyon's answer for the query as typed still on the way
   String? _error; // refusal for an unconfirmed or ambiguous address: choose a point on the map
 
   @override
@@ -1063,7 +1627,8 @@ class _PlacePickerState extends State<_PlacePicker> {
     super.initState();
     if (placesIndex == null) {
       loadPlacesIndex().then((_) {
-        if (mounted && _c.text.trim().length >= 2) setState(() => _osm = _merged(_c.text.trim()));
+        if (mounted && _c.text.trim().length >= 2)
+          setState(() => _osm = _merged(_c.text.trim()));
       }).ignore();
     }
   }
@@ -1142,14 +1707,26 @@ class _PlacePickerState extends State<_PlacePicker> {
     final addresses = _api?.numberedPlaces(q, near: _position);
     if (addresses != null) return addresses.take(5).toList();
     bool fresh(api.Place p) {
-      if (!Deps.of(context).api.city.containsPlace((p.lat, p.lon))) return false;
+      if (!Deps.of(context).api.city.containsPlace((p.lat, p.lon)))
+        return false;
       final name = fold(p.name);
       for (final h in _hits) {
-        if (fold(h.label) == name && h.pts.any((pt) => distM(pt, (p.lat, p.lon)) < 400)) return false;
+        if (fold(h.label) == name &&
+            h.pts.any((pt) => distM(pt, (p.lat, p.lon)) < 400))
+          return false;
       }
       return true;
     }
-    return api.mergePlaces(searchLocalPlaces(Deps.of(context).api.city.id, q, max: 20).where(fresh).toList(), _remote.where(fresh).toList(), max: 5);
+
+    return api.mergePlaces(
+      searchLocalPlaces(
+        Deps.of(context).api.city.id,
+        q,
+        max: 20,
+      ).where(fresh).toList(),
+      _remote.where(fresh).toList(),
+      max: 5,
+    );
   }
 
   @override
@@ -1170,7 +1747,13 @@ class _PlacePickerState extends State<_PlacePicker> {
       _hits = query.length < 2 ? [] : tp.searchPlaces(_all, q, 6);
       _remote = query.isEmpty
           ? []
-          : net.cachedPlaces(query, near: _position) ?? [for (final p in _remote) if (nameMatches(p.name, query) || nameMatches(p.detail, query)) p];
+          : net.cachedPlaces(query, near: _position) ??
+                [
+                  for (final p in _remote)
+                    if (nameMatches(p.name, query) ||
+                        nameMatches(p.detail, query))
+                      p,
+                ];
       _osm = query.length < 2 ? [] : _merged(query);
       _searching = query.length >= 2;
       _offline = false;
@@ -1190,7 +1773,10 @@ class _PlacePickerState extends State<_PlacePicker> {
         } catch (_) {
           // Offline: the network's own places and the gazetteer still work; nothing more is coming.
           if (mounted && n == _asked && identical(_api, net)) {
-            setState(() { _searching = false; _offline = true; });
+            setState(() {
+              _searching = false;
+              _offline = true;
+            });
           }
         }
       });
@@ -1205,7 +1791,10 @@ class _PlacePickerState extends State<_PlacePicker> {
     final net = _api!;
     final q = _c.text.trim();
     final saved = [
-      for (final p in (q.isEmpty ? savedPlacesInCity(store) : matchSavedPlaces(store, q, l)))
+      for (final p
+          in (q.isEmpty
+              ? savedPlacesInCity(store)
+              : matchSavedPlaces(store, q, l)))
         if (!widget.home || p.name != widget.name) p,
     ];
     return Padding(
@@ -1224,40 +1813,71 @@ class _PlacePickerState extends State<_PlacePicker> {
                   prefixIcon: const Icon(Icons.search),
                   hintText:
                       "${widget.home
-                          ? context.l10n.plannerPlaceHint(widget.name == homeName ? context.l10n.commonHome : widget.name == workName ? context.l10n.commonWork : widget.name)
-                      : widget.from
+                          ? context.l10n.plannerPlaceHint(widget.name == homeName
+                                ? context.l10n.commonHome
+                                : widget.name == workName
+                                ? context.l10n.commonWork
+                                : widget.name)
+                          : widget.from
                           ? context.l10n.plannerFromHint
                           : context.l10n.plannerToHint} · ${Deps.of(context).api.city.localName}",
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(28)),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(28),
+                  ),
                 ),
               ),
             ),
             if (_error case final error?)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                child: Text(error, key: const ValueKey('plannerPickerError'), style: TextStyle(fontSize: 13, color: t.late)),
+                child: Text(
+                  error,
+                  key: const ValueKey('plannerPickerError'),
+                  style: TextStyle(fontSize: 13, color: t.late),
+                ),
               ),
             Expanded(
               child: ListView(
-                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag, // a scroll shows the rest of the list
+                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior
+                    .onDrag, // a scroll shows the rest of the list
                 children: [
                   if (widget.home)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-                      child: Text(context.l10n.plannerPlacePrivacy, style: TextStyle(fontSize: 13, color: t.muted)),
+                      child: Text(
+                        context.l10n.plannerPlacePrivacy,
+                        style: TextStyle(fontSize: 13, color: t.muted),
+                      ),
+                    ),
+                  if (!widget.home)
+                    ListTile(
+                      leading: const Icon(Icons.map_outlined),
+                      title: Text(context.l10n.plannerPickOnMap),
+                      onTap: () => Navigator.pop(context, _PickOnMap.option),
                     ),
                   ListTile(
                     leading: const Icon(Icons.my_location),
-                    title: Text(widget.home ? _nearMe : context.l10n.plannerMyLocation),
+                    title: Text(
+                      widget.home ? _nearMe : context.l10n.plannerMyLocation,
+                    ),
                     onTap: () async {
                       final p = await myPosition();
                       if (!context.mounted) return;
-                      if (p == null || !Deps.of(context).api.city.containsPlace(p)) {
-                        ScaffoldMessenger.of(context)
-                            .showSnackBar(SnackBar(content: Text(context.l10n.plannerNoLocation)));
+                      if (p == null ||
+                          !Deps.of(context).api.city.containsPlace(p)) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(context.l10n.plannerNoLocation),
+                          ),
+                        );
                         return;
                       }
-                      Navigator.pop(context, widget.home ? (label: _nearMe, pts: [approxPoint(p)]) : (label: context.l10n.plannerMyLocation, pts: [p]));
+                      Navigator.pop(
+                        context,
+                        widget.home
+                            ? (label: _nearMe, pts: [approxPoint(p)])
+                            : (label: context.l10n.plannerMyLocation, pts: [p]),
+                      );
                     },
                   ),
                   for (final p in saved)
@@ -1266,12 +1886,23 @@ class _PlacePickerState extends State<_PlacePicker> {
                       leading: SizedBox(
                         width: 32,
                         height: 32,
-                        child: Center(child: Text(p.displayEmoji, style: const TextStyle(fontSize: 20))),
+                        child: Center(
+                          child: Text(
+                            p.displayEmoji,
+                            style: const TextStyle(fontSize: 20),
+                          ),
+                        ),
                       ),
                       title: q.isEmpty
                           ? Text(savedPlaceTitle(p, l))
                           : PlaceTitle(savedPlaceTitle(p, l), query: _c.text),
-                      subtitle: p.label.isEmpty ? null : Text(p.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      subtitle: p.label.isEmpty
+                          ? null
+                          : Text(
+                              p.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                       onTap: () => Navigator.pop(context, (
                         label: savedPlaceTitle(p, l),
                         pts: [(p.lat, p.lon)],
@@ -1291,7 +1922,7 @@ class _PlacePickerState extends State<_PlacePicker> {
                         label: titleCase(station.name),
                         pts: [(station.lat, station.lon)],
                       )),
-                  ),
+                    ),
                   for (final p in _hits)
                     ListTile(
                       leading: Icon(switch (p.kind) {
@@ -1303,46 +1934,100 @@ class _PlacePickerState extends State<_PlacePicker> {
                       title: Text(titleCase(p.label)),
                       subtitle: p.hint == null && p.lines.isEmpty
                           ? null
-                          : Text(p.hint ?? p.lines.take(8).join(', '), maxLines: 1, overflow: TextOverflow.ellipsis),
-                      onTap: () => Navigator.pop(context, (label: titleCase(p.label), pts: p.pts)),
+                          : Text(
+                              p.hint ?? p.lines.take(8).join(', '),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                      onTap: () => Navigator.pop(context, (
+                        label: titleCase(p.label),
+                        pts: p.pts,
+                      )),
                     ),
                   for (final p in _osm)
                     ListTile(
                       leading: const Icon(Icons.place_outlined),
                       title: PlaceTitle(p.name, query: _c.text),
                       subtitle: () {
-                        final warning = addressWarning(context, net, _c.text, p, near: _position);
-                        if (warning != null) return Text([warning, if (p.detail.isNotEmpty) p.detail].join('\n'));
-                        return p.detail.isEmpty ? null : Text(p.detail, maxLines: 1, overflow: TextOverflow.ellipsis);
+                        final warning = addressWarning(
+                          context,
+                          net,
+                          _c.text,
+                          p,
+                          near: _position,
+                        );
+                        if (warning != null)
+                          return Text(
+                            [
+                              warning,
+                              if (p.detail.isNotEmpty) p.detail,
+                            ].join('\n'),
+                          );
+                        return p.detail.isEmpty
+                            ? null
+                            : Text(
+                                p.detail,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              );
                       }(),
                       // The name into the field, to go on typing from it (a street, then its number).
                       trailing: IconButton(
                         tooltip: context.l10n.searchComplete,
                         icon: Icon(Icons.north_west, size: 20, color: t.muted),
                         onPressed: () {
-                          _c.value = TextEditingValue(text: p.name, selection: TextSelection.collapsed(offset: p.name.length));
+                          _c.value = TextEditingValue(
+                            text: p.name,
+                            selection: TextSelection.collapsed(
+                              offset: p.name.length,
+                            ),
+                          );
                           _search(p.name);
                         },
                       ),
                       onTap: () {
-                        final warning = addressWarning(context, net, _c.text, p, near: _position);
+                        final warning = addressWarning(
+                          context,
+                          net,
+                          _c.text,
+                          p,
+                          near: _position,
+                        );
                         if (warning != null) {
-                          setState(() => _error = context.l10n.addressPlannerChoose(warning));
+                          setState(
+                            () => _error = context.l10n.addressPlannerChoose(
+                              warning,
+                            ),
+                          );
                           return;
                         }
-                        Navigator.pop(context, (label: p.name, pts: [(p.lat, p.lon)]));
+                        Navigator.pop(context, (
+                          label: p.name,
+                          pts: [(p.lat, p.lon)],
+                        ));
                       },
                     ),
                   if (_offline)
                     Padding(
                       padding: const EdgeInsets.all(16),
-                      child: Text(context.l10n.searchLocalOffline, style: TextStyle(color: t.muted)),
+                      child: Text(
+                        context.l10n.searchLocalOffline,
+                        style: TextStyle(color: t.muted),
+                      ),
                     ),
-                  if (_c.text.trim().length >= 2 && saved.isEmpty && _hits.isEmpty && _osm.isEmpty)
+                  if (_c.text.trim().length >= 2 &&
+                      saved.isEmpty &&
+                      _hits.isEmpty &&
+                      _osm.isEmpty)
                     Padding(
                       padding: const EdgeInsets.all(16),
-                      child: Text(_searching ? context.l10n.commonSearching : '${Deps.of(context).api.city.localName} · ${context.l10n.plannerPlaceNotFound}',
-                          key: const ValueKey('plannerPickerEmpty'), style: TextStyle(color: t.muted)),
+                      child: Text(
+                        _searching
+                            ? context.l10n.commonSearching
+                            : '${Deps.of(context).api.city.localName} · ${context.l10n.plannerPlaceNotFound}',
+                        key: const ValueKey('plannerPickerEmpty'),
+                        style: TextStyle(color: t.muted),
+                      ),
                     ),
                 ],
               ),
@@ -1354,12 +2039,20 @@ class _PlacePickerState extends State<_PlacePicker> {
   }
 }
 
-typedef _Combo = ({tp.TripLine bus, String station, String metroLine, String metroTo, bool busFirst, double min});
+typedef _Combo = ({
+  tp.TripLine bus,
+  String station,
+  String metroLine,
+  String metroTo,
+  bool busFirst,
+  double min,
+});
 typedef _Plan = ({
   List<tp.TripLine> direct,
   List<tp.TripTransfer> changes,
   ({String line, String from, String to, double walk})? metro,
   _Combo? combo,
-  ({String line, String from, String to, double walk})? rail, // the Προαστιακός alone (offline estimate)
+  ({String line, String from, String to, double walk})?
+  rail, // the Προαστιακός alone (offline estimate)
   _Combo? railCombo, // a bus and the Προαστιακός
 });

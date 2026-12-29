@@ -20,7 +20,7 @@ import '../l10n/l10n.dart';
 import 'about.dart';
 import 'alerts_screen.dart';
 import 'map_sel.dart';
-import 'planner_screen.dart';
+import 'planner_screen.dart' show askPlace;
 import 'rules_screen.dart';
 import 'search.dart' show openSearchAfterCitySwitch;
 import 'settings_screen.dart';
@@ -112,12 +112,10 @@ class AppMenu extends StatelessWidget {
             // The same rows in every city, in the same order (UX v2, Harold 2026-12-10). What the backend lacks there is
             // a City flag: the planner (plan), stop alerts and statistics (city.alerts, city.stats); widgets need live
             // arrivals. Service updates read `/v2/alerts`.
-            item(
-              Icons.directions,
-              l.menuPlanner,
-              () => go(l.menuPlanner, const PlannerScreen()),
-              missing: city.plan ? null : l.menuMissingPlanner,
-            ),
+            item(Icons.directions, l.menuPlanner, () {
+              Scaffold.of(context).closeDrawer();
+              showPlanner();
+            }, missing: city.plan ? null : l.menuMissingPlanner),
             item(
               Icons.format_list_bulleted,
               l.menuLines,
