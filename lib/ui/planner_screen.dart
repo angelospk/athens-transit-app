@@ -188,7 +188,8 @@ class _DeparturePickerState extends State<_DeparturePicker> {
 }
 
 class PlannerScreen extends StatefulWidget {
-  const PlannerScreen({super.key});
+  const PlannerScreen({super.key, this.stopLines = const {}});
+  final Map<PlanEnd, List<String>> stopLines;
 
   @override
   State<PlannerScreen> createState() => _PlannerScreenState();
@@ -375,6 +376,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
     startPlannerMapPick((
       from: from,
       other: (from ? b : a)?.pts.firstOrNull,
+      stopLines: widget.stopLines,
       restore: (pt) {
         final end = pt == null ? null : (label: label, pts: [pt]);
         return (from: from ? end ?? a : a, to: from ? b : end ?? b, at: at, metro: metro);
@@ -414,6 +416,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
                                 ? context.l10n.commonLocating
                                 : context.l10n.plannerWhereAreYou),
                         () => _pick(true),
+                        lines: widget.stopLines[from],
                       ),
                       Divider(height: 1, indent: 52, color: t.rule),
                       _endTile(
@@ -422,6 +425,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
                         context.l10n.plannerTo,
                         to?.label ?? context.l10n.plannerWhereTo,
                         () => _pick(false),
+                        lines: widget.stopLines[to],
                       ),
                     ],
                   ),
@@ -584,8 +588,9 @@ class _PlannerScreenState extends State<PlannerScreen> {
     IconData icon,
     String label,
     String value,
-    VoidCallback onTap,
-  ) => InkWell(
+    VoidCallback onTap, {
+    List<String>? lines,
+  }) => InkWell(
     onTap: onTap,
     borderRadius: BorderRadius.circular(20),
     child: Padding(
@@ -608,6 +613,8 @@ class _PlannerScreenState extends State<PlannerScreen> {
                     fontWeight: FontWeight.w500,
                   ),
                 ),
+                if (lines != null && lines.isNotEmpty)
+                  Text(lines.join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: t.muted)),
               ],
             ),
           ),

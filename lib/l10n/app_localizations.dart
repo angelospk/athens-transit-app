@@ -686,6 +686,18 @@ abstract class AppLocalizations {
   /// **'Η θέση μου'**
   String get plannerMyLocation;
 
+  /// No description provided for @stopPlanTo.
+  ///
+  /// In el, this message translates to:
+  /// **'Πώς πάω εκεί'**
+  String get stopPlanTo;
+
+  /// No description provided for @stopPlanFrom.
+  ///
+  /// In el, this message translates to:
+  /// **'Ταξίδι από εδώ'**
+  String get stopPlanFrom;
+
   /// No description provided for @plannerPickOnMap.
   ///
   /// In el, this message translates to:

@@ -238,6 +238,8 @@
     "description": "The trip planner page title, also the back label to it"
   },
   "plannerMyLocation": "Η θέση μου",
+  "stopPlanTo": "Πώς πάω εκεί",
+  "stopPlanFrom": "Ταξίδι από εδώ",
   "plannerPickOnMap": "Διάλεξε στον χάρτη",
   "plannerTapOrigin": "Πάτα στον χάρτη την αφετηρία",
   "plannerTapDestination": "Πάτα στον χάρτη τον προορισμό",

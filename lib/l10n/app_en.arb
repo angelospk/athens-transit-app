@@ -98,6 +98,8 @@
   "mapNoLineSelected": "No line selected. Pick one from the map button (drag the panel down).",
   "plannerTitle": "Directions",
   "plannerMyLocation": "My location",
+  "stopPlanTo": "Get directions here",
+  "stopPlanFrom": "Start a trip here",
   "plannerPickOnMap": "Choose on map",
   "plannerTapOrigin": "Tap your starting point on the map",
   "plannerTapDestination": "Tap your destination on the map",

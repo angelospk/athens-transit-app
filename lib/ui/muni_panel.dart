@@ -11,6 +11,7 @@ import '../core/muni.dart';
 import '../data/api.dart';
 import '../l10n/l10n.dart';
 import 'map_sel.dart';
+import 'stop_screen.dart' show StopPlannerActions;
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -184,6 +185,11 @@ class _MuniStopPanelState extends State<MuniStopPanel> with _MuniLoad {
           context,
           context.l10n.muniStopKicker,
           Text(widget.stop.name ?? context.l10n.mapSelStop, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+        ),
+        StopPlannerActions(
+          name: widget.stop.name ?? context.l10n.mapSelStop,
+          at: (widget.stop.lat, widget.stop.lon),
+          lines: [for (final card in cards) card.ref ?? card.name],
         ),
         _scheduled(context),
         if (!loaded)
