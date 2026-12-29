@@ -686,6 +686,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stationNoTrain => 'No trains in the next few hours.';
 
   @override
+  String get railBefore => 'Remind me before the estimated arrival';
+
+  @override
+  String get railCancel => 'Cancel arrival alert';
+
+  @override
+  String get railFailure => 'Couldn’t update the arrival alert. Try again.';
+
+  @override
   String stationTrain(String train) {
     return 'Train $train';
   }

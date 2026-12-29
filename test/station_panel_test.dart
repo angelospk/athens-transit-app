@@ -1,6 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:athens_transit/background/service.dart';
+import 'package:athens_transit/core/city.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:athens_transit/data/api.dart';
 import 'package:athens_transit/data/cache.dart';
 import 'package:athens_transit/data/live.dart';
@@ -17,96 +21,250 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 Future<void> settle(WidgetTester t) async {
   for (var i = 0; i < 20; i++) {
-    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+    await t.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 30)),
+    );
     await t.pump();
   }
 }
 
-Future<void> open(WidgetTester t, StationSel sel, http.Client client) async {
+Future<void> open(
+  WidgetTester t,
+  StationSel sel,
+  http.Client client, {
+  City city = City.athens,
+}) async {
   SharedPreferences.setMockInitialValues({});
   final prefs = await SharedPreferences.getInstance();
-  final api = Api(client: client, cache: DiskCache(dir: Directory.systemTemp.createTempSync()));
-  await t.pumpWidget(Deps(
-    store: AppStore(prefs),
-    live: LiveHub(api),
-    api: api,
-    child: MaterialApp(
-      theme: buildTheme(Brightness.light),
-      home: Scaffold(body: StationPanel(sel: sel, ix: null, scroll: ScrollController())),
+  final api = Api(
+    client: client,
+    cache: DiskCache(dir: Directory.systemTemp.createTempSync()),
+  );
+  await t.pumpWidget(
+    Deps(
+      store: AppStore(prefs, city: city),
+      live: LiveHub(api),
+      api: api,
+      child: MaterialApp(
+        theme: buildTheme(Brightness.light),
+        home: Scaffold(
+          body: StationPanel(sel: sel, ix: null, scroll: ScrollController()),
+        ),
+      ),
     ),
-  ));
+  );
   await settle(t);
 }
 
+/// The notification calls the app made, in order.
+List<MethodCall> _notifications(WidgetTester t) {
+  AndroidFlutterLocalNotificationsPlugin.registerWith();
+  final calls = <MethodCall>[];
+  final messenger = t.binding.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(
+    const MethodChannel('dexterous.com/flutter/local_notifications'),
+    (call) async {
+      calls.add(call);
+      return null;
+    },
+  );
+  messenger.setMockMethodCallHandler(
+    const MethodChannel('flutter_foreground_task/methods'),
+    (call) async => 0, // the notification permission, granted
+  );
+  addTearDown(() {
+    messenger.setMockMethodCallHandler(
+      const MethodChannel('dexterous.com/flutter/local_notifications'),
+      null,
+    );
+    messenger.setMockMethodCallHandler(
+      const MethodChannel('flutter_foreground_task/methods'),
+      null,
+    );
+  });
+  return calls;
+}
+
 void main() {
-  testWidgets('a suburban station lists its trains: the end of the line, delay, the timetable time', (t) async {
-    final at = DateTime.now().toUtc().add(const Duration(minutes: 10));
-    final client = MockClient((r) async {
-      expect(r.url.host, 'railway.gov.gr');
-      return http.Response(
+  testWidgets(
+    'a metro arrival arms once, expires at the lead time and cancels by id',
+    (t) async {
+      final calls = _notifications(t);
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final now = DateTime.now().toUtc();
+      final at = now.add(const Duration(minutes: 4));
+      await AlertService.armRail('M2', at, 'Station', 'M2');
+      await AlertService.armRail('M2', at, 'Station', 'M2');
+      final id = AlertService.railNote(prefs, 'M2', now)!;
+      expect(AlertService.railNote(prefs, 'M2', at), isNull);
+      final scheduled = calls.singleWhere((c) => c.method == 'zonedSchedule');
+      expect(scheduled.arguments['id'], id);
+      expect(
+        scheduled.arguments['scheduledDateTime'],
+        startsWith(at.toIso8601String().substring(0, 19)),
+      );
+      await AlertService.cancelRail('M2', id);
+      expect(calls.last.method, 'cancel');
+      expect(AlertService.railNote(prefs, 'M2', now), isNull);
+    },
+  );
+
+  testWidgets(
+    'a suburban station lists its trains: the end of the line, delay, the timetable time',
+    (t) async {
+      final at = DateTime.now().toUtc().add(const Duration(minutes: 10));
+      final client = MockClient((r) async {
+        expect(r.url.host, 'railway.gov.gr');
+        return http.Response(
           jsonEncode({
             'departures': [
               {
                 'trainNumber': '1200',
                 'to': 'Άγιοι Ανάργυροι',
                 'scheduledTime': at.toIso8601String(),
-                'actualTime': at.add(const Duration(minutes: 5)).toIso8601String(),
+                'actualTime': at
+                    .add(const Duration(minutes: 5))
+                    .toIso8601String(),
                 'status': 'delayed',
                 'delay': 5,
                 'platform': '3',
-              }
-            ]
+              },
+            ],
           }),
           200,
-          headers: {'content-type': 'application/json; charset=utf-8'});
-    });
-    // Αθήνα (Λαρίσης), railway.gov.gr id from assets/suburban.json.
-    await open(t, const StationSel('Αθήνα', (38.0, 23.72), lines: ['PIRAIR'], railId: '6928c3c150ab5bc72b39d076'), client);
-    expect(find.textContaining('προς '), findsOneWidget);
-    expect(find.textContaining('επόμενη στάση Άγιοι'), findsNothing);
-    expect(find.textContaining('+5′ καθυστέρηση'), findsOneWidget);
-    expect(find.text('3'), findsOneWidget); // the platform
-  });
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      });
+      // Αθήνα (Λαρίσης), railway.gov.gr id from assets/suburban.json.
+      await open(
+        t,
+        const StationSel(
+          'Αθήνα',
+          (38.0, 23.72),
+          lines: ['PIRAIR'],
+          railId: '6928c3c150ab5bc72b39d076',
+        ),
+        client,
+      );
+      expect(find.textContaining('προς '), findsOneWidget);
+      expect(find.textContaining('επόμενη στάση Άγιοι'), findsNothing);
+      expect(find.textContaining('+5′ καθυστέρηση'), findsOneWidget);
+      expect(find.text('3'), findsOneWidget); // the platform
+      expect(find.byIcon(Icons.notifications_none), findsOneWidget);
+    },
+  );
 
-  testWidgets('a metro station without the backend says so instead of an empty list', (t) async {
-    final client = MockClient((r) async => http.Response('{"error":"warming_up"}', 503));
-    await open(t, const StationSel('ΣΥΝΤΑΓΜΑ', (37.975, 23.735), lines: ['M2', 'M3']), client);
-    expect(find.textContaining('δεν είναι ακόμη διαθέσιμα'), findsOneWidget);
-  });
+  testWidgets(
+    'a metro station without the backend says so instead of an empty list',
+    (t) async {
+      final client = MockClient(
+        (r) async => http.Response('{"error":"warming_up"}', 503),
+      );
+      await open(
+        t,
+        const StationSel('ΣΥΝΤΑΓΜΑ', (37.975, 23.735), lines: ['M2', 'M3']),
+        client,
+      );
+      expect(find.textContaining('δεν είναι ακόμη διαθέσιμα'), findsOneWidget);
+    },
+  );
 
-  testWidgets('same-name tram and metro stops show only the tapped station lines', (t) async {
-    final client = MockClient((r) async => http.Response.bytes(
-          utf8.encode(jsonEncode({
-            'stop': 'ΚΕΝΤΡΟ',
-            'indicative': false,
-            'departures': [
-              {'line': 'M3', 'headsign': 'ΑΕΡΟΔΡΟΜΙΟ', 't': '10:05', 'in_s': 300, 'route_color': '#0072bc'},
-              {'line': 'T6', 'headsign': 'ΠΙΚΡΟΔΑΦΝΗ', 't': '10:07', 'in_s': 420, 'route_color': '#f39200'},
-            ],
-          })),
+  testWidgets(
+    'same-name tram and metro stops show only the tapped station lines',
+    (t) async {
+      final client = MockClient(
+        (r) async => http.Response.bytes(
+          utf8.encode(
+            jsonEncode({
+              'stop': 'ΚΕΝΤΡΟ',
+              'indicative': false,
+              'departures': [
+                {
+                  'line': 'M3',
+                  'headsign': 'ΑΕΡΟΔΡΟΜΙΟ',
+                  't': '10:05',
+                  'in_s': 300,
+                  'route_color': '#0072bc',
+                },
+                {
+                  'line': 'T6',
+                  'headsign': 'ΠΙΚΡΟΔΑΦΝΗ',
+                  't': '10:07',
+                  'in_s': 420,
+                  'route_color': '#f39200',
+                },
+              ],
+            }),
+          ),
           200,
           headers: {'content-type': 'application/json; charset=utf-8'},
-        ));
-    await open(t, const StationSel('Κέντρο', (37.94, 23.71), lines: ['T6']), client);
-    expect(find.textContaining('Πικροδαφνη'), findsOneWidget);
-    expect(find.textContaining('Αεροδρομιο'), findsNothing);
-    expect(find.text('M3'), findsNothing);
-  });
+        ),
+      );
+      await open(
+        t,
+        const StationSel('Κέντρο', (37.94, 23.71), lines: ['T6']),
+        client,
+      );
+      expect(find.textContaining('Πικροδαφνη'), findsOneWidget);
+      expect(find.textContaining('Αεροδρομιο'), findsNothing);
+      expect(find.text('M3'), findsNothing);
+      final calls = _notifications(t);
+      await t.tap(find.byIcon(Icons.notifications_none));
+      await t.pumpAndSettle();
+      expect(find.byKey(const ValueKey('railLead5')), findsOneWidget);
+      expect(find.byKey(const ValueKey('railLead10')), findsNothing);
+      await t.tap(find.byKey(const ValueKey('railLead5')));
+      await t.pumpAndSettle();
+      expect(calls.where((c) => c.method == 'zonedSchedule'), hasLength(1));
+      await t.tap(find.byIcon(Icons.notifications_active));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('cancelRailAlert')));
+      await t.pumpAndSettle();
+      expect(find.byIcon(Icons.notifications_none), findsOneWidget);
+      await t.pumpWidget(const SizedBox.shrink());
+      await open(
+        t,
+        const StationSel('Κέντρο', (37.94, 23.71), lines: ['T6']),
+        client,
+        city: City.thessaloniki,
+      );
+      expect(find.byIcon(Icons.notifications_none), findsNothing);
+    },
+  );
 
-  testWidgets('same-name stop with only another station\'s lines shows no departures', (t) async {
-    final client = MockClient((r) async => http.Response.bytes(
-          utf8.encode(jsonEncode({
-            'stop': 'ΚΕΝΤΡΟ',
-            'indicative': false,
-            'departures': [
-              {'line': 'M3', 'headsign': 'ΑΕΡΟΔΡΟΜΙΟ', 't': '10:05', 'in_s': 300, 'route_color': '#0072bc'},
-            ],
-          })),
+  testWidgets(
+    'same-name stop with only another station\'s lines shows no departures',
+    (t) async {
+      final client = MockClient(
+        (r) async => http.Response.bytes(
+          utf8.encode(
+            jsonEncode({
+              'stop': 'ΚΕΝΤΡΟ',
+              'indicative': false,
+              'departures': [
+                {
+                  'line': 'M3',
+                  'headsign': 'ΑΕΡΟΔΡΟΜΙΟ',
+                  't': '10:05',
+                  'in_s': 300,
+                  'route_color': '#0072bc',
+                },
+              ],
+            }),
+          ),
           200,
           headers: {'content-type': 'application/json; charset=utf-8'},
-        ));
-    await open(t, const StationSel('Κέντρο', (37.94, 23.71), lines: ['T6']), client);
-    expect(find.textContaining('Αεροδρομιο'), findsNothing);
-    expect(find.text('M3'), findsNothing);
-  });
+        ),
+      );
+      await open(
+        t,
+        const StationSel('Κέντρο', (37.94, 23.71), lines: ['T6']),
+        client,
+      );
+      expect(find.textContaining('Αεροδρομιο'), findsNothing);
+      expect(find.text('M3'), findsNothing);
+      expect(find.byIcon(Icons.notifications_none), findsNothing);
+    },
+  );
 }

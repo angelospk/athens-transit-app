@@ -606,6 +606,9 @@
   "stationDeparturesFailed": "Δεν φόρτωσαν οι αναχωρήσεις. Νέα προσπάθεια σε λίγο.",
   "stationBusStopsNear": "Στάσεις λεωφορείων κοντά",
   "stationNoTrain": "Κανένα τρένο στις επόμενες ώρες.",
+  "railBefore": "Ειδοποίηση πριν από την εκτιμώμενη άφιξη",
+  "railCancel": "Ακύρωση ειδοποίησης άφιξης",
+  "railFailure": "Δεν έγινε η αλλαγή στην ειδοποίηση άφιξης. Δοκίμασε ξανά.",
   "stationTrain": "Τρένο {train}",
   "@stationTrain": {
     "placeholders": {

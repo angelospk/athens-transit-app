@@ -696,6 +696,16 @@ class AppLocalizationsEl extends AppLocalizations {
   String get stationNoTrain => 'Κανένα τρένο στις επόμενες ώρες.';
 
   @override
+  String get railBefore => 'Ειδοποίηση πριν από την εκτιμώμενη άφιξη';
+
+  @override
+  String get railCancel => 'Ακύρωση ειδοποίησης άφιξης';
+
+  @override
+  String get railFailure =>
+      'Δεν έγινε η αλλαγή στην ειδοποίηση άφιξης. Δοκίμασε ξανά.';
+
+  @override
   String stationTrain(String train) {
     return 'Τρένο $train';
   }

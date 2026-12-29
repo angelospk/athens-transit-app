@@ -1196,6 +1196,24 @@ abstract class AppLocalizations {
   /// **'Κανένα τρένο στις επόμενες ώρες.'**
   String get stationNoTrain;
 
+  /// No description provided for @railBefore.
+  ///
+  /// In el, this message translates to:
+  /// **'Ειδοποίηση πριν από την εκτιμώμενη άφιξη'**
+  String get railBefore;
+
+  /// No description provided for @railCancel.
+  ///
+  /// In el, this message translates to:
+  /// **'Ακύρωση ειδοποίησης άφιξης'**
+  String get railCancel;
+
+  /// No description provided for @railFailure.
+  ///
+  /// In el, this message translates to:
+  /// **'Δεν έγινε η αλλαγή στην ειδοποίηση άφιξης. Δοκίμασε ξανά.'**
+  String get railFailure;
+
   /// No description provided for @stationTrain.
   ///
   /// In el, this message translates to:
