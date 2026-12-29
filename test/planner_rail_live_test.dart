@@ -13,7 +13,6 @@ import 'package:athens_transit/core/rail_live.dart';
 import 'package:athens_transit/core/route_steps.dart';
 import 'package:athens_transit/core/trip.dart';
 import 'package:athens_transit/data/api.dart' show Api;
-import 'package:athens_transit/data/cache.dart';
 import 'package:athens_transit/data/live.dart';
 import 'package:athens_transit/data/store.dart' show AppStore;
 import 'package:athens_transit/l10n/l10n.dart';
@@ -29,6 +28,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'memory_cache.dart';
 
 final _sub = Suburban.fromJson(jsonDecode(File('assets/suburban.json').readAsStringSync()) as Map<String, dynamic>);
 
@@ -135,7 +136,7 @@ Future<void> _pump(WidgetTester t, Widget child, http.Client client, {bool scrol
   debugLocale = greek;
   SharedPreferences.setMockInitialValues({});
   final store = AppStore(await SharedPreferences.getInstance());
-  final api = Api(client: client, cache: DiskCache(dir: Directory.systemTemp.createTempSync()));
+  final api = Api(client: client, cache: MemoryCache());
   t.view.physicalSize = const Size(1080, 2400);
   t.view.devicePixelRatio = 2.75;
   addTearDown(t.view.reset);
@@ -375,7 +376,7 @@ void main() {
       );
     }
 
-    testWidgets('a Προαστιακός step: the planned train live, its delay, when to leave; a tap opens its board', (t) async {
+    testWidgets('a Προαστιακός step shows live timing and explicitly opens its station board', (t) async {
       final n = _now();
       final r = _plan(n);
       await _pump(t, screen(r, 0), _net(n), scroll: false);
@@ -386,7 +387,13 @@ void main() {
 
       mapSel.value = null;
       expect(find.textContaining('PIRAIR'), findsNothing); // the corridor by its name, never its code
-      await t.tap(find.text('Προαστιακός Πειραιάς – Αεροδρόμιο: Αθήνα → Αεροδρόμιο'));
+      final step = find.ancestor(
+        of: find.text('Προαστιακός Πειραιάς – Αεροδρόμιο: Αθήνα → Αεροδρόμιο'),
+        matching: find.byType(InkWell),
+      ).first;
+      final card = find.descendant(of: step, matching: find.byTooltip('Άνοιξε στον χάρτη'));
+      await t.ensureVisible(card);
+      await t.tap(card);
       await _settle(t);
       final sel = mapSel.value;
       expect(sel, isA<StationSel>());

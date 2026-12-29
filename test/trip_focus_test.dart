@@ -366,6 +366,7 @@ void main() {
 
     testWidgets('The preview buttons look at the other steps while the trip runs on; the pill goes back to the step now', (t) async {
       final trip = await pump(t, _metroTrip);
+      final before = focused.length;
       expect(find.text('Βήμα 1 από 5'), findsOneWidget);
       expect(find.text('Περπάτα ως τον σταθμό Κηφισιά'), findsOneWidget);
       expect(find.byKey(const ValueKey('tripPreviewBack')), findsNothing);
@@ -377,7 +378,7 @@ void main() {
       expect(find.text('Στην αποβάθρα · σταθμός Κηφισιά'), findsOneWidget);
       expect(find.byKey(const ValueKey('tripPreviewBack')), findsOneWidget);
       expect(find.text('Προεπισκόπηση · Επιστροφή στο τρέχον'), findsOneWidget);
-      expect(focused, isEmpty);
+      expect(focused, hasLength(before));
       expect((trip.run.leg, trip.currentLegIndex.value), (0, 0)); // the trip itself did not move
 
       await t.tap(find.byKey(const ValueKey('tripNextStep')));
@@ -391,12 +392,12 @@ void main() {
       expect(find.text('Βήμα 5 από 5'), findsOneWidget);
       expect(find.byKey(const ValueKey('tripWalkMapsBtn')), findsOneWidget); // a street walk: Google Maps to its end
       expect(t.widget<IconButton>(find.byKey(const ValueKey('tripNextStep'))).onPressed, isNull); // the last step
-      expect(focused, isEmpty);
+      expect(focused, hasLength(before));
 
       await t.tap(find.byKey(const ValueKey('tripPrevStep')));
       await t.pump();
       expect(find.text('Βήμα 4 από 5'), findsOneWidget);
-      expect(focused, isEmpty);
+      expect(focused, hasLength(before));
 
       await t.tap(find.byKey(const ValueKey('tripPreviewBack')));
       await t.pump();

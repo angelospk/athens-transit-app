@@ -815,9 +815,12 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   }
 
   bool _tripFramed = false;
+  int? _hoveredTripLeg;
+  bool _checkingTripLeg = false;
 
   void _onTripDraw() {
     if (!tripInFocus) _tripFramed = false;
+    _hoveredTripLeg = null;
     _drawTrip();
     unawaited(_draw());
   }
@@ -829,7 +832,10 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       'trip-plan',
       draw == null
           ? _empty
-          : applyPreviewLegHighlight(draw.geo, tripPreviewLeg.value),
+          : applyPreviewLegHighlight(
+              draw.geo,
+              _hoveredTripLeg ?? tripPreviewLeg.value,
+            ),
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(_loadPlannedVehicle());
@@ -1593,7 +1599,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       () => m.addLineLayer(
         'trip-plan',
         'trip-plan-hit',
-        const LineLayerProperties(lineWidth: 18, lineOpacity: 0),
+        const LineLayerProperties(lineWidth: 18, lineOpacity: .01),
         filter: const [
           '==',
           ['geometry-type'],
@@ -2746,7 +2752,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         'features': features,
       });
     }
-    if (vehiclesOnly) return;
+    if (vehiclesOnly || studying != tripInFocus) return;
     if (followBus.value && sel is BusSel) {
       final v = vehicles
           .where((x) => x.id == sel.vehicleId && x.line == sel.line)
@@ -2770,6 +2776,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       _followedAt = null;
     }
     await _drawRoutes(m, store, sel, vehicles: vehicles, focusMode: studying);
+    if (!mounted || studying != tripInFocus) return;
     await _drawPlaces(m, store, focusMode: studying);
     await _drawHalos(m, live);
     // Metro, tram and rail station dots stay visible & tappable; only tracks step aside while a bus/line is open.
@@ -3051,7 +3058,8 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         },
       });
     }
-    if (!mounted || !identical(_map, m) || !_styled) return;
+    if (!mounted || !identical(_map, m) || !_styled || focusMode != tripInFocus)
+      return;
     _drawnPlaces = inCity;
     await m.setGeoJsonSource('saved-places', {
       'type': 'FeatureCollection',
@@ -3159,6 +3167,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     }
     if (id.startsWith('trip-leg|') && tripDraw.value != null) {
       if (activeTrip.value == null) {
+        _hoveredTripLeg = null;
         final leg = int.tryParse(id.substring('trip-leg|'.length));
         if (leg != null)
           tripPreviewLeg.value = tripPreviewLeg.value == leg ? null : leg;
@@ -3263,6 +3272,39 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _hoverTrip(Point<double> point, LatLng _) async {
+    final map = _map, draw = tripDraw.value;
+    if (map == null ||
+        draw == null ||
+        activeTrip.value != null ||
+        plannerMapPick.value != null ||
+        !_styled ||
+        _checkingTripLeg) {
+      return;
+    }
+    _checkingTripLeg = true;
+    try {
+      final features = await map.queryRenderedFeatures(point, const [
+        'trip-plan-hit',
+      ], null);
+      if (!mounted || !identical(map, _map) || !identical(draw, tripDraw.value))
+        return;
+      final hit = features.firstOrNull;
+      final id = hit is Map ? hit['id'] : null;
+      final leg = id is String && id.startsWith('trip-leg|')
+          ? int.tryParse(id.substring('trip-leg|'.length))
+          : null;
+      if (leg != _hoveredTripLeg) {
+        _hoveredTripLeg = leg;
+        _drawTrip();
+      }
+    } catch (_) {
+      // The style can be replaced while MapLibre resolves a hover.
+    } finally {
+      _checkingTripLeg = false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = Deps.of(context);
@@ -3360,6 +3402,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                         onMapCreated: (c) {
                           _map = c;
                           c.onFeatureTapped.add(_tap);
+                          c.onMapMouseMove.add(_hoverTrip);
                           if (_pendingInitialFrame && mapSel.value != null) {
                             _pendingInitialFrame = false;
                             _frame(mapSel.value, force: true); // an opt-in selection made before the map existed

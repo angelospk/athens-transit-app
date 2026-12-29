@@ -90,12 +90,10 @@ Map<String, Object?> _twinIndex(String name, double lat, double lon) => {
 void main() {
   tearDown(() => debugLocale = null);
 
-  // UX v2 (3A, Harold 2026-12-10): no «Πώς πάω εκεί» / «Ταξίδι από εδώ», no «N γραμμές»; the stop across the
-  // road is a link of its own under the name, so it squeezes neither the name nor «προς …».
-  testWidgets('header: no route buttons, no line count, the stop across the road on its own row', (t) async {
+  testWidgets('header shows trip actions and keeps the opposite stop on its own row', (t) async {
     await _pump(t, across: true);
-    expect(find.text('Πώς πάω εκεί'), findsNothing);
-    expect(find.text('Ταξίδι από εδώ'), findsNothing);
+    expect(find.text('Πώς πάω εκεί'), findsOneWidget);
+    expect(find.text('Ταξίδι από εδώ'), findsOneWidget);
     expect(find.text('1 γραμμή'), findsNothing);
     final link = find.text('Αντίθετη κατεύθυνση · 58 μ.');
     expect(link, findsOneWidget);

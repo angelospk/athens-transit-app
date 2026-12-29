@@ -207,6 +207,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
   _End? _from, _to;
   bool _locating = false, _metro = true, _failed = false;
   bool _autoLocate = true;
+  bool _initialized = false;
   DateTime? _at; // UTC instant; null: now
   bool get _inAthens => Deps.of(context).api.city == City.athens;
   Set<PlanMode> get _modes =>
@@ -265,7 +266,8 @@ class _PlannerScreenState extends State<PlannerScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_ix == null) {
+    if (!_initialized) {
+      _initialized = true;
       if (reopenedState(context) case final _Shown s) {
         _from = s.from;
         _to = s.to;

@@ -507,7 +507,10 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
     _offRoute.stageChanged(widget.nowS());
     setState(() {
       _now = widget.nowS();
-      if (widget.trip.arrived) _browseLeg = null;
+      if (widget.trip.arrived && _browseLeg != null) {
+        _browseLeg = null;
+        tripPreviewLeg.value = null;
+      }
     });
     final deps = Deps.maybeOf(context);
     final offline = deps != null && !deps.api.net.value;
@@ -720,6 +723,7 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
       if (!mounted || !identical(widget.trip, trip)) return;
       if (_browseLeg == trip.run.leg && !trip.arrived) {
         _browseLeg = null;
+        tripPreviewLeg.value = null;
         trip.cameraFollowing.value = true;
       }
       for (final key in fired) {
@@ -944,6 +948,7 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (context) => SafeArea(
         top: false,
         child: ListView(
@@ -1068,6 +1073,7 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
                   onTap: () {
                     Navigator.of(ctx).pop();
                     setState(() => _browseLeg = null);
+                    tripPreviewLeg.value = null;
                     widget.onFitTrip();
                   },
                 ),

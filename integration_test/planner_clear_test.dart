@@ -44,11 +44,17 @@ void main() {
       await t.tap(find.text('Αργότερα').hitTestable());
       await waitFor(t, find.byType(AlertDialog));
       await t.tap(find.text('Αύριο').hitTestable());
+      await t.pump();
       final ok = MaterialLocalizations.of(t.element(find.byType(AlertDialog)))
           .okButtonLabel;
       await t.tap(find.text(ok).hitTestable());
       await waitGone(t, find.byType(AlertDialog));
-      expect(find.text('Αργότερα'), findsNothing);
+      await waitFor(t, find.textContaining('Αύριο '));
+      await waitUntil(
+        t,
+        () => net.asked.any((url) => url.contains('&after=')),
+        'the pending later plan',
+      );
       tripDraw.value = const TripDraw({
         'type': 'FeatureCollection',
         'features': [],
@@ -57,7 +63,7 @@ void main() {
       await t.tap(clear);
       await waitGone(t, clear);
       release.complete();
-      await beat(t);
+      await t.pump(const Duration(milliseconds: 300));
       expect(tripDraw.value, isNull);
       expect(tripPreviewLeg.value, isNull);
       expect(find.text('Αργότερα'), findsOneWidget);

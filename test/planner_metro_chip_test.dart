@@ -1,8 +1,6 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:athens_transit/data/api.dart';
-import 'package:athens_transit/data/cache.dart';
 import 'package:athens_transit/data/live.dart';
 import 'package:athens_transit/data/store.dart';
 import 'package:athens_transit/ui/map_sel.dart';
@@ -14,6 +12,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'memory_cache.dart';
 
 // «Μετρό, τραμ, προαστιακός» changes nothing while the backend's timed trips show (they hold the metro already): no chip then.
 // With no timed trips (the planner fails) the chip stays: the metro estimate is still shown.
@@ -50,7 +50,7 @@ Future<void> _planner(WidgetTester tester, {required bool timedTrips}) async {
       if (u.endsWith('metro.json')) return http.Response(jsonEncode({'stations': []}), 200);
       return http.Response('', 404);
     }),
-    cache: DiskCache(dir: Directory.systemTemp.createTempSync()),
+    cache: MemoryCache(),
   );
   planRequest.value = (
     from: (label: 'Α', pts: [(37.97, 23.72)]),

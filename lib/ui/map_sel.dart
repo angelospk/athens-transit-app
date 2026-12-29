@@ -419,6 +419,7 @@ bool finishPlannerMapPick([Pt? at]) {
 }
 
 void showPlanner({PlanEnd? from, PlanEnd? to, bool keepTrip = false, Map<PlanEnd, List<String>> stopLines = const {}}) {
+  plannerMapPick.value = null;
   if (!keepTrip && activeTrip.value != null) stopTripFocus(); // a new trip to plan: the followed one leaves the map
   _toMap(keepTrip: keepTrip); // first: a planner already open closes, and leaves the request to the new one
   planRequest.value = (from: from, to: to);
@@ -433,11 +434,15 @@ void openPlannerPage(PlannerScreen planner, {Object? restored}) {
 }
 
 /// Opens s on the map's sheet. From a page: back from s reopens the pages it closed.
-void showOnMap(MapSel s, {bool frame = true}) {
+void showOnMap(MapSel s, {bool frame = true, bool keepTripPreview = false}) {
   if (activeTrip.value != null) {
-    final prev = activeTrip.value;
-    activeTrip.value = null; // a tapped notification or jump to a stop/bus leaves focus mode
-    unawaited(clearWatchTrip(city: prev?.city ?? ''));
+    if (keepTripPreview) {
+      final prev = activeTrip.value;
+      activeTrip.value = null;
+      unawaited(clearWatchTrip(city: prev?.city ?? ''));
+    } else {
+      stopTripFocus();
+    }
   }
   final pages = pageLog.pages;
   _toMap(keepTrip: true); // a trip on the map stays: back reopens its route screen
@@ -454,7 +459,7 @@ void showOnMap(MapSel s, {bool frame = true}) {
 /// from there reopens the route screen.
 void showTripOnMap(TripDraw d, MapSel at) {
   tripDraw.value = d;
-  showOnMap(at);
+  showOnMap(at, keepTripPreview: true);
 }
 
 /// The saved stops, full page (the evening notification: its last-bus card is there).

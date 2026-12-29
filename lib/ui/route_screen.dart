@@ -323,7 +323,7 @@ class RouteScreen extends StatelessWidget {
     );
     if (sel != null && context.mounted) {
       if (activeTrip.value != null) previewTrip(draw, from, to);
-      showOnMap(sel, frame: false);
+      showOnMap(sel, frame: false, keepTripPreview: true);
     }
   }
 
@@ -636,10 +636,14 @@ class RouteScreen extends StatelessWidget {
                     final buttons = [
                       if (draw != null && to.pts.isNotEmpty)
                         OutlinedButton.icon(
-                          onPressed: () => showTripOnMap(
-                            draw!,
-                            PlaceSel(titleCase(to.label), to.pts.first),
-                          ),
+                          onPressed: () {
+                            if (activeTrip.value != null)
+                              previewTrip(draw, from, to);
+                            showTripOnMap(
+                              draw!,
+                              PlaceSel(titleCase(to.label), to.pts.first),
+                            );
+                          },
                           icon: const Icon(Icons.map_outlined, size: 18),
                           label: Text(context.l10n.routeShowOnMap),
                         ),
@@ -1400,7 +1404,17 @@ class _StepExitLineState extends State<StepExitLine> {
       from: widget.from,
       to: widget.to,
     );
-    if (got == null) return const SizedBox.shrink();
+    if (got == null) {
+      final step = widget.steps[widget.index];
+      final point = step.toAt ?? step.fromAt;
+      return widget.directions && point != null
+          ? TextButton.icon(
+              onPressed: () => openWalk(point),
+              icon: const Icon(Icons.open_in_new, size: 16),
+              label: Text(context.l10n.routeWalkMaps),
+            )
+          : const SizedBox.shrink();
+    }
     final c = widget.color ?? context.tones.muted;
     final l = context.l10n;
     final name = got.exit.name!;
@@ -1787,7 +1801,26 @@ class _StepTileState extends State<_StepTile> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              head,
+                              if (board == null && widget.onMap != null)
+                                Row(
+                                  children: [
+                                    Expanded(child: head),
+                                    IconButton(
+                                      key: ValueKey(
+                                        'routeStepMap${widget.index}',
+                                      ),
+                                      tooltip: context.l10n.routeStepOnMap,
+                                      onPressed: widget.onMap,
+                                      visualDensity: VisualDensity.compact,
+                                      icon: const Icon(
+                                        Icons.map_outlined,
+                                        size: 18,
+                                      ),
+                                    ),
+                                  ],
+                                )
+                              else
+                                head,
                               ?widget.below,
                               for (final l in lines)
                                 Text(
@@ -1796,16 +1829,6 @@ class _StepTileState extends State<_StepTile> {
                                     fontSize: 14,
                                     color: t.muted,
                                   ),
-                                ),
-                              if (board == null && widget.onMap != null)
-                                TextButton.icon(
-                                  key: ValueKey('routeStepMap${widget.index}'),
-                                  onPressed: widget.onMap,
-                                  icon: const Icon(
-                                    Icons.map_outlined,
-                                    size: 16,
-                                  ),
-                                  label: Text(context.l10n.routeStepOnMap),
                                 ),
                               if (street && (metres != null || b != null))
                                 Padding(

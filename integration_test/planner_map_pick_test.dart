@@ -1,7 +1,9 @@
+import 'dart:io';
 import 'dart:math';
 
 import 'package:athens_transit/core/plan.dart';
 import 'package:athens_transit/data/store.dart' show approxPoint;
+import 'package:athens_transit/ui/map_screen.dart';
 import 'package:athens_transit/ui/map_sel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -55,6 +57,18 @@ void main() {
         t,
         find.text('Πάτα στον χάρτη τον προορισμό').hitTestable(),
       );
+      final mapState = t.state<MapScreenState>(find.byType(MapScreen));
+      await waitUntil(t, () => mapState.visibleRail != null, 'the map style');
+      await idle(t, const Duration(milliseconds: 700));
+      final bounds =
+          Offset.zero &
+          (t.getSize(map) * (Platform.isAndroid ? t.view.devicePixelRatio : 1));
+      final pins = await mapState.controller!.queryRenderedFeaturesInRect(
+        bounds,
+        ['addrpin-dot'],
+        null,
+      );
+      expect(pins.single['geometry']['coordinates'], [from.$2, from.$1]);
       tapMap(to);
       await waitFor(t, find.text('Προορισμός στον χάρτη').hitTestable());
       final expected = Uri.parse(
