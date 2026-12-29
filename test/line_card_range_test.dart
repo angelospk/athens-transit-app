@@ -149,21 +149,27 @@ void main() {
 
   testWidgets('the rider stop shows the measured range and its spoken label', (t) async {
     final semantics = t.ensureSemantics();
-    addTearDown(semantics.dispose);
-    await _pump(t, board: _board(_row(etaS: 300, lowS: 200, highS: 415)));
-    await _settle(t, () => find.text('3–7′').evaluate().isNotEmpty);
-    expect(find.text('3–7′'), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp('σε 3 έως 7 λεπτά')), findsOneWidget);
+    try {
+      await _pump(t, board: _board(_row(etaS: 300, lowS: 200, highS: 415)));
+      await _settle(t, () => find.text('3–7′').evaluate().isNotEmpty);
+      expect(find.text('3–7′'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('σε 3 έως 7 λεπτά')), findsOneWidget);
+    } finally {
+      semantics.dispose();
+    }
   });
 
   testWidgets('a bus waiting at its first stop says ~12′ and «στην αφετηρία», spoken', (t) async {
     final semantics = t.ensureSemantics();
-    addTearDown(semantics.dispose);
-    await _pump(t, board: _board(_row(etaS: 720, lowS: 600, highS: 900, waiting: true)));
-    await _settle(t, () => find.text('στην αφετηρία').evaluate().isNotEmpty);
-    expect(find.text('~12′'), findsOneWidget);
-    expect(find.text('στην αφετηρία'), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp('περίπου 12 λεπτά')), findsOneWidget);
+    try {
+      await _pump(t, board: _board(_row(etaS: 720, lowS: 600, highS: 900, waiting: true)));
+      await _settle(t, () => find.text('στην αφετηρία').evaluate().isNotEmpty);
+      expect(find.text('~12′'), findsOneWidget);
+      expect(find.text('στην αφετηρία'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('περίπου 12 λεπτά')), findsOneWidget);
+    } finally {
+      semantics.dispose();
+    }
   });
 
   testWidgets('outside Athens the range fields are ignored and the plain minute stays', (t) async {

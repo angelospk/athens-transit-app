@@ -27,8 +27,10 @@ import '../core/nearby.dart';
 import '../core/routes.dart';
 import '../core/rules.dart' show hasAlert;
 import '../core/stop_window.dart';
+import '../data/api.dart';
 import '../data/live.dart';
 import '../data/locate.dart';
+import '../data/stop_board.dart';
 import '../l10n/l10n.dart';
 import 'active_poll.dart';
 import 'alert_sheet.dart';
@@ -73,6 +75,8 @@ class _LinePanelState extends State<LinePanel>
   Object? _historyFor;
   Object? _historyApi;
   Pt? _me; // the user, when location is already allowed: the nearest stop and the walk
+  ServerStopBoard? _riderBoard; // the rider stop's server board (range, waiting), else lineLive
+  String? _riderBoardStop;
 
   void _startTimer() {
     if (!pollActive) return;
@@ -108,7 +112,10 @@ class _LinePanelState extends State<LinePanel>
     if (st == null) _load();
     if (_me == null) {
       knownPosition().then((p) {
-        if (mounted && p != null) setState(() => _me = p);
+        if (mounted && p != null) {
+          setState(() => _me = p);
+          unawaited(_loadRiderBoard());
+        }
       });
     }
   }
@@ -123,12 +130,16 @@ class _LinePanelState extends State<LinePanel>
       live = null;
       name = '';
       _loadError = false;
+      _riderBoard = null;
+      _riderBoardStop = null;
       _sched = _timetable
           ? Deps.of(context).api.lineSchedule(widget.line)
           : null;
       _history = null;
       _historyFor = null;
       _load();
+    } else if (old.variants != widget.variants || old.from != widget.from) {
+      unawaited(_loadRiderBoard());
     }
   }
 
@@ -164,6 +175,7 @@ class _LinePanelState extends State<LinePanel>
     d.live.loadQuality([
       line,
     ]); // the levels of its buses (the hub asks a line at most every 10 s)
+    unawaited(_loadRiderBoard());
     if (d.store.myLines.contains(line))
       return; // one of my lines: the hub polls it
     try {
@@ -172,6 +184,120 @@ class _LinePanelState extends State<LinePanel>
       if (mounted && line == widget.line) setState(() => live = l);
     } catch (_) {
       /* kept until the next poll */
+    }
+  }
+
+  // The rider stop's rail as _directions picks it, so the stop and its board can be resolved outside build.
+  ({List<String> order, Set<String> dir})? _railSelection(LineStatic s) {
+    final groups = directionGroups(s);
+    final picked = widget.variants;
+    if (groups.length > 2) {
+      final every = lineRoutes(s, s.variants.keys);
+      if (every.length > _drawMax) {
+        final r = picked == null
+            ? null
+            : every.where((r) => setEquals(r.variants, picked)).firstOrNull;
+        return r == null ? null : (order: r.stops, dir: r.variants);
+      }
+    }
+    var on = picked == null
+        ? null
+        : groups.where((g) => g.variants.any(picked.contains)).firstOrNull;
+    final two = groups.length == 2;
+    if (groups.length == 1) on = groups.first;
+    if (two && on == null) {
+      final from = widget.from;
+      final at = from == null
+          ? const <String>{}
+          : stopIdsNear(
+              s,
+              from.name,
+              from.lat,
+              from.lon,
+              stopId: from.stopId,
+            ).toSet();
+      on =
+          groups
+              .where(
+                (g) => g.variants.any(
+                  (v) => s.variants[v]!.stops.any(at.contains),
+                ),
+              )
+              .firstOrNull ??
+          groups.first;
+    }
+    if (on == null) return null;
+    final routes = lineRoutes(s, on.variants, terminus: on.to);
+    final starts = manyStarts(s, routes);
+    final route = starts && picked != null
+        ? routes.where((r) => setEquals(r.variants, picked)).firstOrNull
+        : null;
+    final main = on.variants.reduce(
+      (a, b) =>
+          s.variants[a]!.stops.length >= s.variants[b]!.stops.length ? a : b,
+    );
+    return (
+      order: route?.stops ?? s.variants[main]!.stops,
+      dir: route?.variants ?? on.variants,
+    );
+  }
+
+  // The rider stop's board from /v1/stops/{id}: its measured range and waiting state, as the stop card
+  // uses them. Fetched on load, on each live refresh and when the rider stop changes; a null/absent stop,
+  // or a warming/empty/failed board, leaves the line's own live arrivals as the fallback.
+  Future<void> _loadRiderBoard() async {
+    if (!mounted) return;
+    final s = st;
+    final sel = s == null ? null : _railSelection(s);
+    String? id;
+    if (s != null && sel != null) {
+      final f = widget.from;
+      final fromIds = f == null
+          ? const <String>{}
+          : stopIdsNear(
+              s,
+              f.name,
+              f.lat,
+              f.lon,
+              stopId: f.stopId,
+            ).toSet();
+      final me = lineStopFor(s, sel.dir, fromIds: fromIds, pos: _me);
+      final meStop = me == null ? null : s.stops[me.id];
+      if (me != null && meStop != null) {
+        final markIds = stopIdsNear(
+          s,
+          meStop.name,
+          meStop.lat,
+          meStop.lon,
+          stopId: me.id,
+        ).toSet();
+        if (sel.order.indexWhere(markIds.contains) >= 0) id = me.id;
+      }
+    }
+    if (id == null) {
+      if (_riderBoard != null || _riderBoardStop != null) {
+        setState(() {
+          _riderBoard = null;
+          _riderBoardStop = null;
+        });
+      }
+      return;
+    }
+    if (_riderBoardStop != id) {
+      setState(() {
+        _riderBoard = null;
+        _riderBoardStop = id;
+      });
+    }
+    final api = Deps.of(context).api;
+    final line = widget.line;
+    try {
+      final board = await api.stopBoard(id);
+      if (!mounted || id != _riderBoardStop || line != widget.line) return;
+      if (board == null || board.pending || board.arrivals.isEmpty) return;
+      if (!identical(_riderBoard, board)) setState(() => _riderBoard = board);
+    } catch (_) {
+      /* keep the line's own arrivals */
     }
   }
 
@@ -837,7 +963,7 @@ class _LinePanelState extends State<LinePanel>
     final note = heldNote(held, DateTime.now().millisecondsSinceEpoch, tx);
     final rail = _railColor(t);
     // The rider's stop: this line's next buses there (as the stop card counts them), for the plates and the bell.
-    final arrivals = lineLive == null || mark < 0
+    final localArrivals = lineLive == null || mark < 0
         ? <Arrival>[]
         : ([
             for (final id in markIds)
@@ -845,8 +971,21 @@ class _LinePanelState extends State<LinePanel>
           ].where((a) => dir.contains(a.variant)).toList()..sort(
             (a, b) => a.etaS.compareTo(b.etaS),
           ));
+    final board = mark < 0 ? null : _riderBoard;
+    final serverArrivals = board == null
+        ? <Arrival>[]
+        : [
+            for (final row in board.arrivals)
+              if (row.line == widget.line &&
+                  (row.variant.isEmpty || dir.contains(row.variant)))
+                ?row.toArrival(now, estimate: board.fromCache),
+          ]..sort((a, b) => a.etaS.compareTo(b.etaS));
+    final arrivals = mark < 0
+        ? <Arrival>[]
+        : mergeArrivals(serverArrivals, localArrivals);
     final seen = <String>{};
     arrivals.retainWhere((a) => seen.add(a.vehicleId));
+    final athens = d.store.city.id == 'athens';
     final ref = me == null || meStop == null
         ? null
         : (f != null && yours
@@ -1080,11 +1219,42 @@ class _LinePanelState extends State<LinePanel>
                             padding: const EdgeInsets.only(left: 4),
                             child: () {
                               final fresh = isArrivalFresh(a);
+                              final range = athens
+                                  ? etaRange(a)
+                                  : (lowMin: null, highMin: null, about: null);
+                              final spoken = range.about != null
+                                  ? tx.etaAboutSpoken(range.about!)
+                                  : range.lowMin != null &&
+                                        range.highMin != null &&
+                                        range.lowMin! < range.highMin!
+                                  ? tx.etaRangeSpoken(
+                                      range.lowMin!,
+                                      range.highMin!,
+                                    )
+                                  : null;
                               return EtaChip(
-                                fresh ? mins(a.etaS) : '~${mins(a.etaS)}',
+                                range.about != null
+                                    ? '~${tx.minutesShort(range.about!)}'
+                                    : fresh
+                                    ? mins(a.etaS)
+                                    : '~${mins(a.etaS)}',
                                 tier: fresh ? EtaTier.live : EtaTier.estimate,
+                                lowMin: range.lowMin,
+                                highMin: range.highMin,
+                                spoken: spoken,
                               );
                             }(),
+                          ),
+                        if (athens &&
+                            arrivals
+                                .take(2)
+                                .any((a) => a.waiting && a.etaS >= 45))
+                          Padding(
+                            padding: const EdgeInsets.only(left: 4),
+                            child: Text(
+                              tx.widgetsAtStart,
+                              style: TextStyle(fontSize: 12, color: t.muted),
+                            ),
                           ),
                         if (d.store.city.alerts &&
                             arrivals.isNotEmpty &&

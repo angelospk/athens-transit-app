@@ -395,8 +395,10 @@ class EtaChip extends StatelessWidget {
     this.lowMin,
     this.highMin,
     this.style,
+    this.spoken,
   });
   final String text;
+  final String? spoken; // [BoardPlate.spoken], for a live or estimated time
   final bool live;
   final EtaTier? tier;
   final int? lowMin, highMin;
@@ -441,7 +443,7 @@ class EtaChip extends StatelessWidget {
     // Not live (estimate / range): neutral outlined tabular chip; motion is for live times only.
     if (effectiveTier == EtaTier.estimate) {
       return Semantics(
-        label: l.etaEstimateSemantics(shown),
+        label: l.etaEstimateSemantics(spoken ?? shown),
         excludeSemantics: true,
         child: Container(
           constraints: const BoxConstraints(minHeight: 24),
@@ -471,7 +473,7 @@ class EtaChip extends StatelessWidget {
       );
     }
     return Semantics(
-      label: l.widgetsLive(shown),
+      label: l.widgetsLive(spoken ?? shown),
       excludeSemantics: true,
       child: Container(
         constraints: const BoxConstraints(minHeight: 24),
