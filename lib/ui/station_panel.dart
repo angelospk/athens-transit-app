@@ -173,6 +173,7 @@ class _StationPanelState extends State<StationPanel>
             ),
           ),
         if (sel.fromTrip) _tripBanner(t),
+        if (!trip) StopPlannerActions(name: sel.name, at: sel.at, lines: sel.lines),
         if (!_loaded)
           const Padding(
             padding: EdgeInsets.all(20),

@@ -385,11 +385,11 @@ ActiveTrip? stopTripFocus() {
 typedef PlanEnd = ({String label, List<Pt> pts});
 final planRequest = ValueNotifier<({PlanEnd? from, PlanEnd? to})?>(null);
 
-void showPlanner({PlanEnd? from, PlanEnd? to, bool keepTrip = false}) {
+void showPlanner({PlanEnd? from, PlanEnd? to, bool keepTrip = false, Map<PlanEnd, List<String>> stopLines = const {}}) {
   if (!keepTrip && activeTrip.value != null) stopTripFocus(); // a new trip to plan: the followed one leaves the map
   _toMap(keepTrip: keepTrip); // first: a planner already open closes, and leaves the request to the new one
   planRequest.value = (from: from, to: to);
-  openPage(l10n.plannerTitle, const PlannerScreen());
+  openPage(l10n.plannerTitle, PlannerScreen(stopLines: stopLines));
 }
 
 /// Opens s on the map's sheet. From a page: back from s reopens the pages it closed.

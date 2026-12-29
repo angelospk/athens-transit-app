@@ -39,6 +39,29 @@ Future<void> open(WidgetTester t, StationSel sel, http.Client client) async {
 }
 
 void main() {
+  for (final from in [false, true]) {
+    testWidgets('station card sets the trip ${from ? "origin" : "destination"}', (t) async {
+      const sel = StationSel('Σύνταγμα', (37.9756, 23.7356), lines: ['M2', 'M3']);
+      addTearDown(() {
+        planRequest.value = null;
+        mapSel.value = null;
+      });
+      mapSel.value = sel;
+      await open(
+        t,
+        sel,
+        MockClient((_) async => http.Response('{}', 404)),
+      );
+      await t.tap(find.text(from ? 'Ταξίδι από εδώ' : 'Πώς πάω εκεί'));
+      expect(mapSel.value, isNull);
+      final request = planRequest.value!;
+      final end = from ? request.from : request.to;
+      expect(end?.label, 'Σύνταγμα');
+      expect(end?.pts, [sel.at]);
+      expect(from ? request.to : request.from, isNull);
+    });
+  }
+
   testWidgets('a suburban station lists its trains: the end of the line, delay, the timetable time', (t) async {
     final at = DateTime.now().toUtc().add(const Duration(minutes: 10));
     final client = MockClient((r) async {
