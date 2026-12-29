@@ -12,6 +12,7 @@ import '../core/geo.dart';
 import '../core/marker.dart';
 import '../core/rules.dart';
 import '../core/nearby.dart';
+import '../core/plan.dart' show PlanMode;
 import '../l10n/l10n.dart' show appLocaleOverride;
 
 const maxLines = 5; // the contract's per-client cap on watched lines
@@ -24,7 +25,14 @@ City cityOf(SharedPreferences p) => City.byId(p.getString(cityKey));
 enum Place { home, work }
 
 class FavStop {
-  const FavStop({required this.name, required this.lat, required this.lon, this.place, this.lines = const [], this.stopId});
+  const FavStop({
+    required this.name,
+    required this.lat,
+    required this.lon,
+    this.place,
+    this.lines = const [],
+    this.stopId,
+  });
 
   final String name;
   final double lat, lon;
@@ -32,65 +40,123 @@ class FavStop {
   final List<String> lines; // the lines the user cares about here
   final String? stopId; // the platform's GTFS id, when known
 
-  FavStop copyWith({Place? place, bool clearPlace = false, List<String>? lines, String? stopId}) =>
-      FavStop(name: name, lat: lat, lon: lon, place: clearPlace ? null : place ?? this.place, lines: lines ?? this.lines, stopId: stopId ?? this.stopId);
+  FavStop copyWith({
+    Place? place,
+    bool clearPlace = false,
+    List<String>? lines,
+    String? stopId,
+  }) => FavStop(
+    name: name,
+    lat: lat,
+    lon: lon,
+    place: clearPlace ? null : place ?? this.place,
+    lines: lines ?? this.lines,
+    stopId: stopId ?? this.stopId,
+  );
 
   String get key => '$legacyKey${stopId == null ? '' : '|$stopId'}';
-  String get legacyKey => '$name|${lat.toStringAsFixed(4)}|${lon.toStringAsFixed(4)}';
+  String get legacyKey =>
+      '$name|${lat.toStringAsFixed(4)}|${lon.toStringAsFixed(4)}';
 
-  Map<String, dynamic> toJson() => {'name': name, 'lat': lat, 'lon': lon, 'place': place?.name, 'lines': lines, 'stopId': stopId};
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'lat': lat,
+    'lon': lon,
+    'place': place?.name,
+    'lines': lines,
+    'stopId': stopId,
+  };
   factory FavStop.fromJson(Map<String, dynamic> j) => FavStop(
-        name: j['name'] as String,
-        lat: (j['lat'] as num).toDouble(),
-        lon: (j['lon'] as num).toDouble(),
-        place: Place.values.where((p) => p.name == j['place']).firstOrNull,
-        lines: [for (final l in j['lines'] as List? ?? const []) l as String],
-        stopId: j['stopId'] as String?,
-      );
+    name: j['name'] as String,
+    lat: (j['lat'] as num).toDouble(),
+    lon: (j['lon'] as num).toDouble(),
+    place: Place.values.where((p) => p.name == j['place']).firstOrNull,
+    lines: [for (final l in j['lines'] as List? ?? const []) l as String],
+    stopId: j['stopId'] as String?,
+  );
 }
 
 const homeName = 'Σπίτι', workName = 'Δουλειά';
 
 /// Curated emojis offered for saved places («Μέρη»).
-const placeEmojis = ['🏠', '💼', '🎓', '🏋️', '❤️', '☕', '🏥', '🛍️', '✈️', '📍'];
+const placeEmojis = [
+  '🏠',
+  '💼',
+  '🎓',
+  '🏋️',
+  '❤️',
+  '☕',
+  '🏥',
+  '🛍️',
+  '✈️',
+  '📍',
+];
 
 /// A place of «Μέρη» (Σπίτι, Δουλειά, or any name): an address, an area, or a point snapped to a
 /// ~250 m grid ([approx]), so nobody has to give the exact address. It stays on the phone.
 class SavedPlace {
-  const SavedPlace({this.name = homeName, required this.label, required this.lat, required this.lon, this.approx = false, this.emoji});
+  const SavedPlace({
+    this.name = homeName,
+    required this.label,
+    required this.lat,
+    required this.lon,
+    this.approx = false,
+    this.emoji,
+  });
   final String name, label;
   final double lat, lon;
   final bool approx;
   final String? emoji;
 
-  String get defaultEmoji => name == homeName ? '🏠' : name == workName ? '💼' : '📍';
-  String get displayEmoji => (emoji != null && emoji!.isNotEmpty) ? emoji! : defaultEmoji;
+  String get defaultEmoji => name == homeName
+      ? '🏠'
+      : name == workName
+      ? '💼'
+      : '📍';
+  String get displayEmoji =>
+      (emoji != null && emoji!.isNotEmpty) ? emoji! : defaultEmoji;
 
-  SavedPlace named(String n) => SavedPlace(name: n, label: label, lat: lat, lon: lon, approx: approx, emoji: emoji);
-  SavedPlace withEmoji(String? e) => SavedPlace(name: name, label: label, lat: lat, lon: lon, approx: approx, emoji: e);
+  SavedPlace named(String n) => SavedPlace(
+    name: n,
+    label: label,
+    lat: lat,
+    lon: lon,
+    approx: approx,
+    emoji: emoji,
+  );
+  SavedPlace withEmoji(String? e) => SavedPlace(
+    name: name,
+    label: label,
+    lat: lat,
+    lon: lon,
+    approx: approx,
+    emoji: e,
+  );
 
   Map<String, dynamic> toJson() => {
-        'name': name,
-        'label': label,
-        'lat': lat,
-        'lon': lon,
-        if (approx) 'approx': true,
-        if (emoji != null && emoji!.isNotEmpty) 'emoji': emoji,
-      };
+    'name': name,
+    'label': label,
+    'lat': lat,
+    'lon': lon,
+    if (approx) 'approx': true,
+    if (emoji != null && emoji!.isNotEmpty) 'emoji': emoji,
+  };
   factory SavedPlace.fromJson(Map<String, dynamic> j) => SavedPlace(
-      name: j['name'] as String? ?? homeName,
-      label: j['label'] as String,
-      lat: (j['lat'] as num).toDouble(),
-      lon: (j['lon'] as num).toDouble(),
-      approx: j['approx'] == true,
-      emoji: j['emoji'] as String?);
+    name: j['name'] as String? ?? homeName,
+    label: j['label'] as String,
+    lat: (j['lat'] as num).toDouble(),
+    lon: (j['lon'] as num).toDouble(),
+    approx: j['approx'] == true,
+    emoji: j['emoji'] as String?,
+  );
 }
 
 const _grid = .0025; // degrees: ~280 m north-south, ~220 m east-west in Athens
 
 /// A point near [p], the same for every point in its grid cell (the cell's middle).
 Pt approxPoint(Pt p) {
-  double snap(double x) => double.parse((((x / _grid).floor() + .5) * _grid).toStringAsFixed(5));
+  double snap(double x) =>
+      double.parse((((x / _grid).floor() + .5) * _grid).toStringAsFixed(5));
   return (snap(p.$1), snap(p.$2));
 }
 
@@ -98,7 +164,10 @@ Pt approxPoint(Pt p) {
 String? savedLocaleCode(SharedPreferences p) {
   try {
     final j = jsonDecode(p.getString(stateKey) ?? '{}');
-    return switch (j is Map ? j['locale'] : null) { final String c when c == 'el' || c == 'en' => c, _ => null };
+    return switch (j is Map ? j['locale'] : null) {
+      final String c when c == 'el' || c == 'en' => c,
+      _ => null,
+    };
   } catch (_) {
     return null;
   }
@@ -113,12 +182,19 @@ void useSavedLocale(SharedPreferences p) {
 class AppStore extends ChangeNotifier {
   AppStore(this._prefs, {City city = City.athens}) {
     _city = city;
-    _cities[City.athens.id] = (favs: [], myLines: [], hidden: {}, onlyMine: false);
+    _cities[City.athens.id] = (
+      favs: [],
+      myLines: [],
+      hidden: {},
+      onlyMine: false,
+    );
     final raw = _prefs.getString(stateKey);
     if (raw != null) {
       try {
         _load(jsonDecode(raw) as Map<String, dynamic>);
-      } catch (_) {/* an unreadable state starts fresh */}
+      } catch (_) {
+        /* an unreadable state starts fresh */
+      }
     }
     appLocaleOverride = locale;
   }
@@ -132,12 +208,23 @@ class AppStore extends ChangeNotifier {
   City _city = City.athens;
   // Every city's own stops and lines: the current city's are the fields, the rest stay here
   // ('athens' is also the top level of the blob, which the alert service and the widget read).
-  final Map<String, ({List<FavStop> favs, List<String> myLines, Set<String> hidden, bool onlyMine})> _cities = {};
+  final Map<
+    String,
+    ({
+      List<FavStop> favs,
+      List<String> myLines,
+      Set<String> hidden,
+      bool onlyMine,
+    })
+  >
+  _cities = {};
 
   final Map<String, String> _widgetStops = {};
 
   /// One explicit widget stop per city; deleting it falls back to the first saved stop.
-  FavStop? get widgetStop => favs.where((f) => f.key == _widgetStops[city.id]).firstOrNull ?? favs.firstOrNull;
+  FavStop? get widgetStop =>
+      favs.where((f) => f.key == _widgetStops[city.id]).firstOrNull ??
+      favs.firstOrNull;
 
   void setWidgetStop(FavStop stop) {
     if (!favs.any((f) => f.key == stop.key)) return;
@@ -155,26 +242,39 @@ class AppStore extends ChangeNotifier {
   List<Rule> rules = [];
   int walkMin = 4; // to the home stop, for "when to leave"
   bool showMetro = true, showTram = true, showRail = true; // stations by mode
-  bool showTracks = false; // background rail lines; selected routes remain visible
+  bool showTracks =
+      false; // background rail lines; selected routes remain visible
   bool autoFrame = false; // «Όλη η γραμμή» toggle: opening a card frames the whole line on the map
-  Others others = Others.dim; // the other buses stay subtly visible while one is open
-  bool onlyFresh = false, onlyOnTime = false, showAges = false; // the map's filters and age labels
+  Others others =
+      Others.dim; // the other buses stay subtly visible while one is open
+  bool onlyFresh = false,
+      onlyOnTime = false,
+      showAges = false; // the map's filters and age labels
   bool liveDefault = true; // a new alert starts with its live card on
-  bool offlineMap = true; // the city's map kept on the phone, downloaded on Wi-Fi (#59)
-  bool planTimeline = false; // the planner's trips as a timeline (UX v2 7C), not rows (7A)
-  bool lastBusNudge = true; // Friday and Saturday evening: «το τελευταίο προς το σπίτι»
+  bool offlineMap =
+      true; // the city's map kept on the phone, downloaded on Wi-Fi (#59)
+  bool planTimeline =
+      false; // the planner's trips as a timeline (UX v2 7C), not rows (7A)
+  Set<PlanMode> _planModes = PlanMode.all;
+  Set<PlanMode> get planModes => _planModes;
+  bool lastBusNudge =
+      true; // Friday and Saturday evening: «το τελευταίο προς το σπίτι»
 
   void _load(Map<String, dynamic> j) {
     _widgetStops.clear();
     final widgetStops = j['widgetStops'];
     if (widgetStops is Map) {
       for (final e in widgetStops.entries) {
-        if (e.key is String && e.value is String) _widgetStops[e.key as String] = e.value as String;
+        if (e.key is String && e.value is String)
+          _widgetStops[e.key as String] = e.value as String;
       }
     }
     // Athens is the top level ('favs', 'myLines', 'hidden', 'onlyMine'); the other cities are in 'cities'.
     _cities[City.athens.id] = (
-      favs: [for (final f in j['favs'] as List? ?? const []) FavStop.fromJson(f as Map<String, dynamic>)],
+      favs: [
+        for (final f in j['favs'] as List? ?? const [])
+          FavStop.fromJson(f as Map<String, dynamic>),
+      ],
       myLines: [for (final l in j['myLines'] as List? ?? const []) l as String],
       hidden: {for (final l in j['hidden'] as List? ?? const []) l as String},
       onlyMine: j['onlyMine'] == true,
@@ -185,28 +285,47 @@ class AppStore extends ChangeNotifier {
         final c = e.value;
         if (c is! Map<String, dynamic>) continue;
         _cities[e.key] = (
-          favs: [for (final f in c['favs'] as List? ?? const []) FavStop.fromJson(f as Map<String, dynamic>)],
-          myLines: [for (final l in c['myLines'] as List? ?? const []) l as String],
-          hidden: {for (final l in c['hidden'] as List? ?? const []) l as String},
+          favs: [
+            for (final f in c['favs'] as List? ?? const [])
+              FavStop.fromJson(f as Map<String, dynamic>),
+          ],
+          myLines: [
+            for (final l in c['myLines'] as List? ?? const []) l as String,
+          ],
+          hidden: {
+            for (final l in c['hidden'] as List? ?? const []) l as String,
+          },
           onlyMine: c['onlyMine'] == true,
         );
       }
     }
     _showCity(city.id);
     places = [
-      for (final p in j['places'] as List? ?? [?j['home']]) SavedPlace.fromJson(p as Map<String, dynamic>), // 'home': before «Μέρη»
+      for (final p in j['places'] as List? ?? [?j['home']])
+        SavedPlace.fromJson(p as Map<String, dynamic>), // 'home': before «Μέρη»
     ];
-    theme = ThemeMode.values.where((t) => t.name == j['theme']).firstOrNull ?? ThemeMode.system;
-    localeCode = switch (j['locale']) { final String c when c == 'el' || c == 'en' => c, _ => null };
-    rules = [for (final r in j['rules'] as List? ?? const []) Rule.fromJson(r as Map<String, dynamic>)];
+    theme =
+        ThemeMode.values.where((t) => t.name == j['theme']).firstOrNull ??
+        ThemeMode.system;
+    localeCode = switch (j['locale']) {
+      final String c when c == 'el' || c == 'en' => c,
+      _ => null,
+    };
+    rules = [
+      for (final r in j['rules'] as List? ?? const [])
+        Rule.fromJson(r as Map<String, dynamic>),
+    ];
     walkMin = j['walkMin'] as int? ?? 4;
     planTimeline = j['planTimeline'] == true;
+    _planModes = Set.unmodifiable(PlanMode.fromSaved(j['planModes']));
     showMetro = j['showMetro'] != false;
     showTram = j['showTram'] != false;
     showRail = j['showRail'] != false;
     showTracks = j['showTracks'] == true;
     autoFrame = j['autoFrame'] == true;
-    others = Others.values.where((o) => o.name == j['others']).firstOrNull ?? Others.dim;
+    others =
+        Others.values.where((o) => o.name == j['others']).firstOrNull ??
+        Others.dim;
     onlyFresh = j['onlyFresh'] == true;
     onlyOnTime = j['onlyOnTime'] == true;
     showAges = j['showAges'] == true;
@@ -225,11 +344,18 @@ class AppStore extends ChangeNotifier {
   }
 
   /// Athens's stops, whatever city is on screen (the last-bus alarm is Athens-only).
-  List<FavStop> get athensFavs => _city == City.athens ? favs : _cities[City.athens.id]!.favs;
+  List<FavStop> get athensFavs =>
+      _city == City.athens ? favs : _cities[City.athens.id]!.favs;
 
-  List<String> get athensMyLines => _city == City.athens ? myLines : _cities[City.athens.id]!.myLines;
+  List<String> get athensMyLines =>
+      _city == City.athens ? myLines : _cities[City.athens.id]!.myLines;
 
-  void _keepCity() => _cities[_city.id] = (favs: favs, myLines: myLines, hidden: hiddenLines, onlyMine: onlyMine);
+  void _keepCity() => _cities[_city.id] = (
+    favs: favs,
+    myLines: myLines,
+    hidden: hiddenLines,
+    onlyMine: onlyMine,
+  );
 
   Map<String, dynamic> toJson() {
     _keepCity();
@@ -257,6 +383,10 @@ class AppStore extends ChangeNotifier {
       'rules': [for (final r in rules) r.toJson()],
       'walkMin': walkMin,
       'planTimeline': planTimeline,
+      'planModes': [
+        for (final mode in PlanMode.values)
+          if (planModes.contains(mode)) mode.name,
+      ],
       'lastBusNudge': lastBusNudge,
       'showMetro': showMetro,
       'showTram': showTram,
@@ -304,21 +434,26 @@ class AppStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  bool isFav(String name, double lat, double lon, {String? stopId}) => favNear(name, lat, lon, stopId: stopId) != null;
+  bool isFav(String name, double lat, double lon, {String? stopId}) =>
+      favNear(name, lat, lon, stopId: stopId) != null;
 
   FavStop? favNear(String name, double lat, double lon, {String? stopId}) {
     final k = FavStop(name: name, lat: lat, lon: lon, stopId: stopId).key;
     final legacy = FavStop(name: name, lat: lat, lon: lon).key;
-    return favs.where((f) => f.key == k).firstOrNull ?? (k == legacy ? null : favs.where((f) => f.key == legacy).firstOrNull);
+    return favs.where((f) => f.key == k).firstOrNull ??
+        (k == legacy ? null : favs.where((f) => f.key == legacy).firstOrNull);
   }
 
-  SavedPlace? placeNamed(String name) => places.where((p) => p.name == name).firstOrNull;
+  SavedPlace? placeNamed(String name) =>
+      places.where((p) => p.name == name).firstOrNull;
   SavedPlace? get home => placeNamed(homeName);
   SavedPlace? get work => placeNamed(workName);
 
   /// Adds a place, or replaces the one of the same name where it is.
   Future<bool> putPlace(SavedPlace p) {
-    places = places.any((x) => x.name == p.name) ? [for (final x in places) x.name == p.name ? p : x] : [...places, p];
+    places = places.any((x) => x.name == p.name)
+        ? [for (final x in places) x.name == p.name ? p : x]
+        : [...places, p];
     return _save();
   }
 
@@ -327,7 +462,8 @@ class AppStore extends ChangeNotifier {
     _save();
   }
 
-  void setHome(SavedPlace? h) => h == null ? removePlace(homeName) : putPlace(h.named(homeName));
+  void setHome(SavedPlace? h) =>
+      h == null ? removePlace(homeName) : putPlace(h.named(homeName));
 
   /// Where «Σπίτι» is: the place, or else the saved stop marked «Σπίτι» (before places existed).
   Pt? get homePt => _placePt(home, Place.home);
@@ -360,7 +496,14 @@ class AppStore extends ChangeNotifier {
   }
 
   void updateFav(FavStop f) {
-    favs = [for (final x in favs) x.key == f.key ? f : (f.place != null && x.place == f.place ? x.copyWith(clearPlace: true) : x)];
+    favs = [
+      for (final x in favs)
+        x.key == f.key
+            ? f
+            : (f.place != null && x.place == f.place
+                  ? x.copyWith(clearPlace: true)
+                  : x),
+    ];
     for (final l in f.lines) {
       _addLine(l);
     }
@@ -368,15 +511,20 @@ class AppStore extends ChangeNotifier {
   }
 
   void _addLine(String l) {
-    if (!myLines.contains(l) && myLines.length < maxLines) myLines = sortLines([...myLines, l]);
+    if (!myLines.contains(l) && myLines.length < maxLines)
+      myLines = sortLines([...myLines, l]);
   }
 
   // false when the cap is reached
   bool toggleMyLine(String l) {
     if (myLines.contains(l)) {
       myLines = myLines.where((x) => x != l).toList();
-      favs = [for (final f in favs) f.copyWith(lines: f.lines.where((x) => x != l).toList())];
-      if (myLines.isEmpty) onlyMine = false; // the map hides its switch without lines
+      favs = [
+        for (final f in favs)
+          f.copyWith(lines: f.lines.where((x) => x != l).toList()),
+      ];
+      if (myLines.isEmpty)
+        onlyMine = false; // the map hides its switch without lines
     } else {
       if (myLines.length >= maxLines) return false;
       _addLine(l);
@@ -386,7 +534,9 @@ class AppStore extends ChangeNotifier {
   }
 
   void toggleHidden(String l) {
-    hiddenLines = hiddenLines.contains(l) ? ({...hiddenLines}..remove(l)) : {...hiddenLines, l};
+    hiddenLines = hiddenLines.contains(l)
+        ? ({...hiddenLines}..remove(l))
+        : {...hiddenLines, l};
     _save();
   }
 
@@ -458,8 +608,18 @@ class AppStore extends ChangeNotifier {
     _save();
   }
 
+  void togglePlanMode(PlanMode mode) {
+    final selected = {..._planModes};
+    if (!selected.add(mode)) selected.remove(mode);
+    if (selected.isEmpty) return;
+    _planModes = Set.unmodifiable(selected);
+    _save();
+  }
+
   void putRule(Rule r) {
-    rules = rules.any((x) => x.id == r.id) ? [for (final x in rules) x.id == r.id ? r : x] : [...rules, r];
+    rules = rules.any((x) => x.id == r.id)
+        ? [for (final x in rules) x.id == r.id ? r : x]
+        : [...rules, r];
     _save();
   }
 
@@ -471,9 +631,14 @@ class AppStore extends ChangeNotifier {
   // Morning (before 15:00, Athens) the home stop comes first, afternoon the work stop.
   List<FavStop> favsByTime(DateTime utc) {
     final first = athensWall(utc).hour < 15 ? Place.home : Place.work;
-    int rank(FavStop f) => f.place == first ? 0 : f.place == null ? 1 : 2;
+    int rank(FavStop f) => f.place == first
+        ? 0
+        : f.place == null
+        ? 1
+        : 2;
     return [...favs]..sort((a, b) => rank(a).compareTo(rank(b)));
   }
 }
 
-double distTo(FavStop f, double lat, double lon) => distM((f.lat, f.lon), (lat, lon));
+double distTo(FavStop f, double lat, double lon) =>
+    distM((f.lat, f.lon), (lat, lon));

@@ -37,11 +37,13 @@ Widget _singleRideChip(
   BuildContext context,
   PlanResponse r,
   String lineId,
-  String? legMode,
-) {
+  String? legMode, {
+  bool quiet = false,
+}) {
   final t = context.tones;
   final mode = legMode ?? r.lineMode(lineId) ?? 'bus';
-  if (mode == 'bus' || mode == 'trolley') return LineBadge(r.lineLabel(lineId));
+  if (mode == 'bus' || mode == 'trolley')
+    return LineBadge(r.lineLabel(lineId), quiet: quiet);
   final bg = _hex(r.lineColor(lineId)) ?? t.card,
       fg = _hex(r.lineTextColor(lineId)) ?? t.ink;
   return Container(
@@ -82,22 +84,34 @@ Widget _singleRideChip(
 /// A train's line reads as the rider knows it: a Προαστιακός corridor by its name («Πειραιάς – Αεροδρόμιο»), cut
 /// short with an ellipsis where the row is narrow, never its code.
 /// When [PlanLeg.altLines] is non-empty, shows up to 3 compact badges side-by-side (primary + up to 2 alternatives).
-Widget planRideChip(BuildContext context, PlanResponse r, PlanLeg l) {
+Widget planRideChip(
+  BuildContext context,
+  PlanResponse r,
+  PlanLeg l, {
+  bool quiet = false,
+}) {
   final primary = l.line ?? '';
   final alts = [
     for (final a in l.altLines)
       if (a.isNotEmpty && a != primary) a,
   ].toSet().toList();
-  if (alts.isEmpty) return _singleRideChip(context, r, primary, l.mode);
+  if (alts.isEmpty)
+    return _singleRideChip(context, r, primary, l.mode, quiet: quiet);
   final t = context.tones;
   return Wrap(
     spacing: 4,
     runSpacing: 4,
     crossAxisAlignment: WrapCrossAlignment.center,
     children: [
-      _singleRideChip(context, r, primary, l.mode),
+      _singleRideChip(context, r, primary, l.mode, quiet: quiet),
       for (final alt in alts.take(2))
-        _singleRideChip(context, r, alt, r.lineMode(alt) ?? l.mode),
+        _singleRideChip(
+          context,
+          r,
+          alt,
+          r.lineMode(alt) ?? l.mode,
+          quiet: quiet,
+        ),
       if (alts.length > 2)
         Text(
           '+${alts.length - 2}',
@@ -202,122 +216,114 @@ class PlanRow extends StatelessWidget {
         ),
       ],
     );
-    return Card(
-      elevation: 0,
-      color: t.surface,
-      margin: const EdgeInsets.only(bottom: 8),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '${planClock(it.departAt)} – ${planClock(it.arriveAt + shift)}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 17,
+    final firstBus = rides
+        .where(
+          (ride) =>
+              PlanMode.forRide(ride.mode ?? r.lineMode(ride.line ?? '')) ==
+              PlanMode.bus,
+        )
+        .firstOrNull;
+    final quiet = firstBus != null && !firstBus.live;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Material(
+        color: quiet ? t.surface : t.card,
+        borderRadius: BorderRadius.circular(Ds.rMd),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(Ds.rMd),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      '${planClock(it.departAt)} – ${planClock(it.arriveAt + shift)} · ${((it.durationS + shift) / 60).round()}′',
+                      style: TextStyle(
+                        fontSize: 15,
                         fontWeight: FontWeight.w700,
+                        color: quiet ? t.muted : t.ink,
                         fontFeatures: Ds.tabular,
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    '${((it.durationS + shift) / 60).round()}′',
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      fontFeatures: Ds.tabular,
-                    ),
-                  ),
-                  if (best && tight == null) ...[
-                    const SizedBox(width: 8),
-                    _bestBadge(context),
+                    if (best && tight == null) _bestBadge(context),
+                    if (tight != null) _tightBadge(context, tight),
                   ],
-                  if (tight != null) ...[
-                    const SizedBox(width: 8),
-                    _tightBadge(context, tight),
-                  ],
-                ],
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 4,
-                runSpacing: 4,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  if (ends.first > 0) walk(ends.first),
-                  for (var k = 0; k < rides.length; k++) ...[
-                    if (k > 0 || ends.first > 0)
-                      Icon(Icons.chevron_right, size: 16, color: t.muted),
-                    planRideChip(context, r, rides[k]),
-                  ],
-                  if (ends.last > 0) ...[
-                    Icon(Icons.chevron_right, size: 16, color: t.muted),
-                    walk(ends.last),
-                  ],
-                ],
-              ),
-              if (rides.any(
-                (ride) =>
-                    ride.altLines.any((a) => a.isNotEmpty && a != ride.line),
-              )) ...[
-                const SizedBox(height: 4),
-                Text(
-                  l.plannerFirstToArrive,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w500,
-                    color: t.muted,
-                  ),
                 ),
-              ],
-              if (first != null) ...[
-                const SizedBox(height: 8),
-                if (reading?.tooEarly == true)
-                  Text(
-                    l.routeTrainTooEarly,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  )
-                else
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 2,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      _FirstRide(it: it, r: r, now: now, train: reading?.train),
-                      if (first.fromStop != null)
-                        Text(
-                          l.plannerFromStop(
-                            titleCase(r.stopName(first.fromStop!)),
-                          ),
-                          style: TextStyle(fontSize: 13.5, color: t.ink),
-                        ),
-                      if (change case (final w, final c)) ...[
-                        Text('·', style: TextStyle(color: t.muted)),
-                        Text(
-                          w,
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w600,
-                            color: c,
-                          ),
-                        ),
-                      ],
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: 4,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (ends.first > 0) walk(ends.first),
+                    for (var k = 0; k < rides.length; k++) ...[
+                      if (k > 0 || ends.first > 0)
+                        Icon(Icons.chevron_right, size: 16, color: t.muted),
+                      planRideChip(
+                        context,
+                        r,
+                        rides[k],
+                        quiet: quiet && !rides[k].live,
+                      ),
                     ],
+                    if (ends.last > 0) ...[
+                      Icon(Icons.chevron_right, size: 16, color: t.muted),
+                      walk(ends.last),
+                    ],
+                    if (first != null)
+                      if (reading?.tooEarly == true)
+                        Text(
+                          l.routeTrainTooEarly,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                        )
+                      else ...[
+                        _FirstRide(
+                          it: it,
+                          r: r,
+                          now: now,
+                          train: reading?.train,
+                        ),
+                        if (first.fromStop != null)
+                          Text(
+                            l.plannerFromStop(
+                              titleCase(r.stopName(first.fromStop!)),
+                            ),
+                            style: TextStyle(fontSize: 13, color: t.muted),
+                          ),
+                        if (change case (final words, final color))
+                          Text(
+                            words,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: color,
+                            ),
+                          ),
+                      ],
+                  ],
+                ),
+                if (rides.any(
+                  (ride) =>
+                      ride.altLines.any((a) => a.isNotEmpty && a != ride.line),
+                ))
+                  Text(
+                    l.plannerFirstToArrive,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w500,
+                      color: t.muted,
+                    ),
                   ),
               ],
-            ],
+            ),
           ),
         ),
       ),

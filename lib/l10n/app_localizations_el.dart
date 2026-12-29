@@ -411,6 +411,12 @@ class AppLocalizationsEl extends AppLocalizations {
       'Δεν βρέθηκε λεωφορείο σε 500 μ. από την αφετηρία και τον προορισμό σου, ούτε με μία αλλαγή. Δοκίμασε μια κοντινή στάση.';
 
   @override
+  String get plannerModeBus => 'Λεωφορείο';
+
+  @override
+  String get plannerNoSelectedModes => 'Δεν βρέθηκε διαδρομή με αυτά τα μέσα.';
+
+  @override
   String get plannerDirect => 'Χωρίς αλλαγή';
 
   @override

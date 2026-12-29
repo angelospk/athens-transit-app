@@ -402,6 +402,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'No bus within 500 m of your start and destination, not even with one change. Try a nearby stop.';
 
   @override
+  String get plannerModeBus => 'Bus';
+
+  @override
+  String get plannerNoSelectedModes => 'No routes found with these modes.';
+
+  @override
   String get plannerDirect => 'No change';
 
   @override

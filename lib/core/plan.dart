@@ -14,10 +14,45 @@ const _walkMps = 1.33; // the planner's walking speed (staseis-rt #216)
 
 double _r4(double x) => (x * 1e4).round() / 1e4;
 
-String planUrl(String base, Pt from, Pt to, {int? afterS, bool last = false}) {
+enum PlanMode {
+  bus,
+  metro,
+  tram,
+  suburban;
+
+  static const all = {bus, metro, tram, suburban};
+
+  static PlanMode forRide(String? mode) => switch (mode) {
+    'metro' => metro,
+    'tram' => tram,
+    'suburban' || 'rail' => suburban,
+    _ => bus,
+  };
+
+  static Set<PlanMode> fromSaved(Object? value) {
+    if (value is! List) return all;
+    final selected = {
+      for (final mode in values)
+        if (value.contains(mode.name)) mode,
+    };
+    return selected.isEmpty ? all : selected;
+  }
+}
+
+String planUrl(
+  String base,
+  Pt from,
+  Pt to, {
+  int? afterS,
+  bool last = false,
+  Set<PlanMode> modes = PlanMode.all,
+}) {
   String point(Pt p) => '${_r4(p.$1)},${_r4(p.$2)}';
   final after = afterS == null ? '' : '&after=${(afterS ~/ 60) * 60}';
-  return '$base/v2/plan?from=${point(from)}&to=${point(to)}&n=5$after${last ? '&last=true' : ''}';
+  final restricted = modes.isEmpty || modes.length == PlanMode.values.length
+      ? ''
+      : '&modes=${PlanMode.values.where(modes.contains).map((m) => m.name).join(',')}';
+  return '$base/v2/plan?from=${point(from)}&to=${point(to)}&n=5$after${last ? '&last=true' : ''}$restricted';
 }
 
 class PlanLeg {
@@ -210,6 +245,25 @@ class PlanResponse {
   String? lineColor(String id) => _lineString(id, 'color');
   String? lineTextColor(String id) => _lineString(id, 'text_color');
   String? lineMode(String id) => _lineString(id, 'mode');
+
+  /// Older planner servers ignore the query filter, so enforce it on their response too.
+  PlanResponse withModes(Set<PlanMode> modes) {
+    if (modes.length == PlanMode.values.length || modes.isEmpty) return this;
+    return PlanResponse(
+      lines: lines,
+      stops: stops,
+      walkOnlyS: walkOnlyS,
+      itineraries: [
+        for (final it in itineraries)
+          if (it.rides.every(
+            (leg) => modes.contains(
+              PlanMode.forRide(leg.mode ?? lineMode(leg.line ?? '')),
+            ),
+          ))
+            it,
+      ],
+    );
+  }
 
   String stopName(String id) {
     final n = stops[id]?['name'];

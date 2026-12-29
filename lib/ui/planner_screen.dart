@@ -14,6 +14,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../core/eta.dart';
+import '../core/city.dart';
 import '../core/map_geo.dart' show isTram;
 import '../core/geo.dart';
 import '../core/leave.dart';
@@ -205,6 +206,10 @@ class _PlannerScreenState extends State<PlannerScreen> {
   _End? _from, _to;
   bool _locating = false, _metro = true, _failed = false;
   DateTime? _at; // UTC instant; null: now
+  bool get _inAthens => Deps.of(context).api.city == City.athens;
+  Set<PlanMode> get _modes =>
+      _inAthens ? Deps.of(context).store.planModes : PlanMode.all;
+  bool get _restricted => _modes.length != PlanMode.values.length;
   final _placeSources = ValueNotifier<_PlaceSources>((
     stops: null,
     metro: const [],
@@ -440,9 +445,10 @@ class _PlannerScreenState extends State<PlannerScreen> {
                   if (got != null && mounted) setState(() => _at = got.at);
                 },
               ),
-              if (rail) _metroChip(ix, from, to),
+              if (rail && !_restricted) _metroChip(ix, from, to),
             ],
           ),
+          if (_inAthens) _modeChips(),
           const SizedBox(height: 8),
           if (ix == null && !_failed)
             const Padding(
@@ -481,6 +487,32 @@ class _PlannerScreenState extends State<PlannerScreen> {
             ),
         ],
       ),
+    );
+  }
+
+  Widget _modeChips() {
+    final selected = _modes;
+    final l = context.l10n;
+    return Wrap(
+      spacing: 8,
+      children: [
+        for (final (mode, label) in [
+          (PlanMode.bus, l.plannerModeBus),
+          (PlanMode.metro, l.commonMetro),
+          (PlanMode.tram, l.commonTram),
+          (PlanMode.suburban, l.commonSuburban),
+        ])
+          FilterChip(
+            key: ValueKey('plannerMode-${mode.name}'),
+            label: Text(label),
+            selected: selected.contains(mode),
+            onSelected: selected.length == 1 && selected.contains(mode)
+                ? null
+                : (_) => setState(
+                    () => Deps.of(context).store.togglePlanMode(mode),
+                  ),
+          ),
+      ],
     );
   }
 
@@ -604,9 +636,11 @@ class _PlannerScreenState extends State<PlannerScreen> {
   Future<PlanResponse?>? _timedFor(_End from, _End to) {
     // «Now» asks again every 5 minutes (the trips leave, a failed request gets another go); a set time once.
     final nowS = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final modes = _modes;
     final key = (
       from,
       to,
+      modes,
       _at,
       _at == null ? nowS ~/ 300 : nowS > _at!.millisecondsSinceEpoch ~/ 1000,
     );
@@ -629,13 +663,14 @@ class _PlannerScreenState extends State<PlannerScreen> {
     // (other ends, the 5-minute refresh) or a closed screen drops the old request.
     return _timed =
         planRetrying(
-          () => api.planTry(a, b, afterS: after),
+          () => api.planTry(a, b, afterS: after, modes: modes),
           onBusy: (busy) {
             if (mounted && seq == _planSeq && busy != _planBusy)
               setState(() => _planBusy = busy);
           },
           cancelled: () => !mounted || seq != _planSeq,
-        ).then((plan) async {
+        ).then((raw) async {
+          final plan = raw?.withModes(modes);
           if (!mounted || seq != _planSeq || plan == null || after != null)
             return plan;
           final updated = await _withLiveBoards(api, plan);
@@ -806,28 +841,45 @@ class _PlannerScreenState extends State<PlannerScreen> {
   late _Plan _plan;
 
   _Plan _planFor(TripIndex ix, _End from, _End to) {
-    final key = (ix, from, to, _metro, _known, _stations, _railSt);
+    final modes = _modes;
+    final key = (ix, from, to, modes, _metro, _known, _stations, _railSt);
     if (key == _planKey) return _plan;
-    final direct = tp
-        .findTrips(ix, from.pts, to.pts, tp.walkM, _known)
-        .take(5)
-        .toList();
-    final changes = direct.length >= 3
+    final bus = modes.contains(PlanMode.bus);
+    final showRail = _restricted || _metro;
+    final stations = <tp.MetroStation>[];
+    if (showRail) {
+      for (final s in _stations) {
+        final lines = s.lines
+            .where(
+              (line) =>
+                  modes.contains(isTram(line) ? PlanMode.tram : PlanMode.metro),
+            )
+            .toList();
+        if (lines.isNotEmpty)
+          stations.add((name: s.name, lat: s.lat, lon: s.lon, lines: lines));
+      }
+    }
+    final direct = bus
+        ? tp.findTrips(ix, from.pts, to.pts, tp.walkM, _known).take(5).toList()
+        : const <tp.TripLine>[];
+    final changes = !bus || direct.length >= 3
         ? const <tp.TripTransfer>[]
         : tp.findTransfers(ix, from.pts, to.pts, tp.walkM, _known);
-    final metro = _metro && _stations.isNotEmpty
-        ? tp.metroDirect(_stations, from.pts, to.pts, 900)
+    final metro = stations.isNotEmpty
+        ? tp.metroDirect(stations, from.pts, to.pts, 900)
         : null;
-    final combo = _metro && metro == null && _stations.isNotEmpty
-        ? tp.busMetro(ix, _stations, from.pts, to.pts, known: _known)
+    final combo = bus && metro == null && stations.isNotEmpty
+        ? tp.busMetro(ix, stations, from.pts, to.pts, known: _known)
         : null;
     final sub = _sub;
-    final rail = _metro && sub != null
+    final showSuburban =
+        showRail && modes.contains(PlanMode.suburban) && sub != null;
+    final rail = showSuburban
         ? tp.suburbanDirect(sub, from.pts, to.pts, 900)
         : null;
     // A bus and the train only where neither the metro nor a train alone goes.
     final railCombo =
-        _metro && sub != null && rail == null && metro == null && combo == null
+        bus && showSuburban && rail == null && metro == null && combo == null
         ? tp.busSuburban(ix, sub, from.pts, to.pts, known: _known)
         : null;
     _planKey = key;
@@ -898,7 +950,9 @@ class _PlannerScreenState extends State<PlannerScreen> {
               Padding(
                 padding: const EdgeInsets.all(16),
                 child: Text(
-                  Deps.of(context).api.city.rail
+                  _restricted
+                      ? context.l10n.plannerNoSelectedModes
+                      : Deps.of(context).api.city.rail
                       ? context.l10n.plannerNoBus
                       : context.l10n.plannerNoBusOnly,
                   style: TextStyle(color: t.muted),
