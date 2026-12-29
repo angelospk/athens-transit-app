@@ -11,13 +11,16 @@ import 'store.dart';
 
 const packDays = 8;
 const maxRecentOfflineLines = 10;
+const offlinePackConcurrency = 6;
 
 /// Recently visited lines (and lines serving recently visited stops) from search history.
 List<String> _recentLines(AppStore s) {
   final out = <String>[];
   final seen = <String>{};
   void add(String line) {
-    if (line.isNotEmpty && seen.add(line) && out.length < maxRecentOfflineLines) {
+    if (line.isNotEmpty &&
+        seen.add(line) &&
+        out.length < maxRecentOfflineLines) {
       out.add(line);
     }
   }
@@ -43,18 +46,20 @@ List<String> _recentLines(AppStore s) {
       }
       if (out.length >= maxRecentOfflineLines) break;
     }
-  } catch (_) {/* ignore unreadable history */}
+  } catch (_) {
+    /* ignore unreadable history */
+  }
   return out;
 }
 
 /// The lines to keep: starred, on saved stops, in alerts, and recently visited lines/stops.
 Set<String> offlineLines(AppStore s) => {
-      ...s.myLines,
-      for (final f in s.favs) ...f.lines,
-      for (final r in s.rules)
-        if (r.city == s.city.id) r.line,
-      ..._recentLines(s),
-    };
+  ...s.myLines,
+  for (final f in s.favs) ...f.lines,
+  for (final r in s.rules)
+    if (r.city == s.city.id) r.line,
+  ..._recentLines(s),
+};
 
 bool _busy = false;
 int _epoch = 0; // «Διαγραφή όλων» moves it on: a run in progress stops before its next line
@@ -64,10 +69,16 @@ void cancelOfflinePack() {
   _epoch++;
   _pending = null;
 }
-({Api api, Set<String> lines, String cityId})? _pending; // asked while one ran: the latest, run after it
+
+({Api api, Set<String> lines, String cityId})?
+_pending; // asked while one ran: the latest, run after it
 
 /// Saves [lines] for offline use. false: nothing to do (done today for these lines) or no network.
-Future<bool> prefetchOffline(Api api, Set<String> lines, {required String cityId}) async {
+Future<bool> prefetchOffline(
+  Api api,
+  Set<String> lines, {
+  required String cityId,
+}) async {
   if (_busy) {
     _pending = (api: api, lines: lines, cityId: cityId);
     return false;
@@ -85,39 +96,85 @@ Future<bool> prefetchOffline(Api api, Set<String> lines, {required String cityId
 }
 
 Future<bool> _prefetch(Api api, Set<String> lines, String cityId) async {
+  final epoch = _epoch;
   final w = athensWall(DateTime.now().toUtc());
   final today = athensDay(DateTime.now().toUtc());
   // Days gone by: their timetables are no use.
-  for (final k in await api.savedKeys('sched_')) {
-    final d = k.substring(k.length - 10);
-    if (d.compareTo(today) < 0) await api.removeSaved(k);
+  final expired = [
+    for (final k in await api.savedKeys('sched_'))
+      if (k.length >= 10 && k.substring(k.length - 10).compareTo(today) < 0) k,
+  ];
+  for (var start = 0; start < expired.length; start += offlinePackConcurrency) {
+    if (epoch != _epoch) return false;
+    await Future.wait(
+      expired.skip(start).take(offlinePackConcurrency).map(api.removeSaved),
+    );
   }
+  if (epoch != _epoch) return false;
   if (lines.isEmpty) return false;
   final mark = await api.readSaved('offline_pack');
-  final done = mark is Map && mark['day'] == today && mark['city'] == cityId ? {...(mark['lines'] as List? ?? const []).cast<String>()} : <String>{};
+  final done = mark is Map && mark['day'] == today && mark['city'] == cityId
+      ? {...(mark['lines'] as List? ?? const []).cast<String>()}
+      : <String>{};
   final todo = lines.difference(done);
   if (todo.isEmpty) return false;
   // Calendar days from the Athens date (not 24-hour steps, which skip a day across a clock change).
   // A citybus.gr city's backend answers today's timetable whatever `?date=` asks (app#61): today only.
-  final days = [for (var i = 0; i < (api.city.citybus ? 1 : packDays); i++) athensDay(DateTime.utc(w.year, w.month, w.day + i, 12))];
+  final days = [
+    for (var i = 0; i < (api.city.citybus ? 1 : packDays); i++)
+      athensDay(DateTime.utc(w.year, w.month, w.day + i, 12)),
+  ];
   try {
     await api.trips(); // the stop index: every stop and its lines
   } catch (_) {
     return false; // no network: the next start tries again
   }
-  final ok = <String>{};
-  final epoch = _epoch;
-  for (final l in todo) {
-    if (epoch != _epoch) return false;
-    try {
-      await api.saveLineStatic(l);
-      for (final d in days) {
-        await api.lineSchedule(l, date: d);
-      }
-      ok.add(l);
-    } catch (_) {/* this line next time */}
-  }
   if (epoch != _epoch) return false;
-  await api.writeSaved('offline_pack', {'day': today, 'city': cityId, 'lines': [...done, ...ok]});
+
+  final tasks = <({String line, String? date})>[
+    for (final l in todo) ...[
+      (line: l, date: null),
+      for (final d in days) (line: l, date: d),
+    ],
+  ];
+  final remaining = <String, int>{for (final l in todo) l: 1 + days.length};
+  final failed = <String>{};
+  final ok = <String>{};
+  var next = 0;
+
+  Future<void> worker() async {
+    while (next < tasks.length) {
+      if (epoch != _epoch) return;
+      final task = tasks[next++];
+      if (failed.contains(task.line)) continue;
+      try {
+        if (task.date case final d?) {
+          await api.lineSchedule(task.line, date: d);
+        } else {
+          await api.saveLineStatic(task.line);
+        }
+        if (epoch != _epoch) return;
+        if (!failed.contains(task.line)) {
+          final left = remaining[task.line]! - 1;
+          remaining[task.line] = left;
+          if (left == 0) ok.add(task.line);
+        }
+      } catch (_) {
+        failed.add(task.line); // this line next time
+      }
+    }
+  }
+
+  final workers = tasks.length < offlinePackConcurrency
+      ? tasks.length
+      : offlinePackConcurrency;
+  await Future.wait([for (var i = 0; i < workers; i++) worker()]);
+
+  if (epoch != _epoch) return false;
+  await api.writeSaved('offline_pack', {
+    'day': today,
+    'city': cityId,
+    'lines': [...done, ...ok],
+  });
   return ok.isNotEmpty;
 }
