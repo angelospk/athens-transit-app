@@ -134,6 +134,8 @@ Map<String, Object?> buildTripShareSpec(
 }
 
 int? _rideDepartAt(RouteStep s, PlanLeg? leg) {
+  final current = s.departAt;
+  if (current != null && current > 0) return current;
   if (leg != null && leg.departAt > 0) {
     final line = leg.line;
     final bare = line == null ? null : line.split(':').last;
@@ -145,8 +147,7 @@ int? _rideDepartAt(RouteStep s, PlanLeg? leg) {
       return leg.departAt;
     }
   }
-  final at = s.departAt;
-  return at != null && at > 0 ? at : null;
+  return null;
 }
 
 /// The trip as a staseis.gr link (web tripUrl.ts / TripPlanner.tripSpec): the city's page with both ends.

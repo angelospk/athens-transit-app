@@ -121,7 +121,11 @@ final _itinerary = Itinerary(
   ],
 );
 
-Future<void> _pump(WidgetTester t, {City city = City.athens}) async {
+Future<void> _pump(
+  WidgetTester t, {
+  City city = City.athens,
+  List<RouteStep>? steps,
+}) async {
   SharedPreferences.setMockInitialValues({});
   final store = AppStore(await SharedPreferences.getInstance(), city: city);
   final api = Api(
@@ -146,7 +150,7 @@ Future<void> _pump(WidgetTester t, {City city = City.athens}) async {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         home: RouteScreen(
           ix: _ix,
-          steps: _steps,
+          steps: steps ?? _steps,
           from: _from,
           to: _to,
           live: false,
@@ -161,6 +165,7 @@ Future<void> _pump(WidgetTester t, {City city = City.athens}) async {
 Future<Map<String, Object?>> _share(
   WidgetTester t, {
   City city = City.athens,
+  List<RouteStep>? steps,
 }) async {
   debugLocale = greek;
   addTearDown(() => debugLocale = null);
@@ -178,7 +183,7 @@ Future<Map<String, Object?>> _share(
     tripShareLauncher = prevLaunch;
     tripTelegramRequester = prevReq;
   });
-  await _pump(t, city: city);
+  await _pump(t, city: city, steps: steps);
   await t.pump();
   await t.tap(find.byKey(const ValueKey('routeShareTelegram')));
   await t.pumpAndSettle();
@@ -209,6 +214,29 @@ void main() {
       expect([for (final r in rides) (r as Map)['at']], ['08:12', '08:20']);
     },
   );
+
+  testWidgets('a delayed train shares its current step departure', (t) async {
+    final steps = [
+      _steps.first,
+      RouteStep(
+        kind: StepKind.bus,
+        line: '040',
+        from: 'Σύνταγμα',
+        to: 'Ομόνοια',
+        toward: 'Ομόνοια',
+        fromAt: _a,
+        toAt: _b,
+        stops: 2,
+        min: 6,
+        departAt: _epoch(6, 18),
+      ),
+      _steps[2],
+      _steps[3],
+    ];
+    final trip = await _share(t, steps: steps);
+    final rides = (trip['rides'] as List).cast<Map<String, Object?>>();
+    expect(rides.first['at'], '08:18');
+  });
 
   testWidgets('the trip link uses the open city', (t) async {
     final trip = await _share(t, city: City.thessaloniki);

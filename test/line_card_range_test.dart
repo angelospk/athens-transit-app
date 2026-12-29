@@ -90,6 +90,7 @@ Future<void> _pump(
   WidgetTester t, {
   required Map<String, Object?> board,
   City city = City.athens,
+  bool cachedBoard = false,
 }) async {
   debugLocale = greek;
   t.view.physicalSize = const Size(1080, 3000);
@@ -97,6 +98,8 @@ Future<void> _pump(
   addTearDown(t.view.reset);
   SharedPreferences.setMockInitialValues({});
   final prefs = await SharedPreferences.getInstance();
+  final cache = MemoryCache();
+  if (cachedBoard) await cache.write('stop_$_stopId', board);
   final client = MockClient((r) async {
     const json = {'content-type': 'application/json; charset=utf-8'};
     final path = r.url.path;
@@ -132,7 +135,9 @@ Future<void> _pump(
       );
     }
     if (path == '/v1/stops/$_stopId')
-      return http.Response(jsonEncode(board), 200, headers: json);
+      return cachedBoard
+          ? http.Response('', 503, headers: json)
+          : http.Response(jsonEncode(board), 200, headers: json);
     if (path.endsWith('/quality')) {
       return http.Response(
         jsonEncode({
@@ -149,7 +154,7 @@ Future<void> _pump(
   });
   final api = Api(
     client: client,
-    cache: MemoryCache(),
+    cache: cache,
     city: city,
     clockMs: () => _nowS * 1000,
   );
@@ -246,4 +251,22 @@ void main() {
       expect(find.text('στην αφετηρία'), findsNothing);
     },
   );
+
+  testWidgets('a cached board does not replace the current line arrivals', (
+    t,
+  ) async {
+    await _pump(
+      t,
+      cachedBoard: true,
+      board: _board(_row(etaS: 300, lowS: 200, highS: 415, waiting: true)),
+    );
+    await _settle(t, () => find.text('ΣΤ. ΑΡΓΥΡΟΥΠΟΛΗ').evaluate().isNotEmpty);
+    await t.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await t.pump();
+    expect(find.text('~5′'), findsNothing);
+    expect(find.text('3–7′'), findsNothing);
+    expect(find.text('στην αφετηρία'), findsNothing);
+  });
 }
