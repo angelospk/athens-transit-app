@@ -234,12 +234,15 @@ void main() {
     await _dispose(t);
   });
 
-  testWidgets('the walk to a boarding stop does not open a duplicate board; it jumps to the stop card', (t) async {
+  testWidgets('the boarding walk previews the leg and offers a separate stop-card action', (t) async {
     var now = _now;
     await _mount(t, () => now, []);
     await t.tap(find.byKey(const ValueKey('routeStepTap0')));
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('routeInlineBoard')), findsNothing, reason: 'no double dropdown on walk step');
+    expect(mapSel.value, isNull);
+    await t.tap(find.byKey(const ValueKey('routeStepMap0')));
+    await t.pumpAndSettle();
     expect(mapSel.value, isA<StopSel>());
     expect((mapSel.value! as StopSel).stop.stopId, _stopId);
     await _dispose(t);

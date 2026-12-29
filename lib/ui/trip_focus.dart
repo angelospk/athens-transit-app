@@ -460,7 +460,7 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
   bool _busy = false;
   bool _changingStage = false;
   Pt? _cameraAt;
-  int? _cameraLeg;
+  late int _cameraLeg = widget.trip.run.leg;
   Pt? _lastFix;
   final _offRoute = OffRouteTracker();
   bool _rerouteBusy = false;
@@ -490,6 +490,8 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
       old.trip.stageChanges.removeListener(_onStageChanged);
       widget.trip.stageChanges.addListener(_onStageChanged);
       _browseLeg = null;
+      _cameraLeg = widget.trip.run.leg;
+      _cameraAt = null;
       _offRoute.stageChanged(widget.nowS());
       _tick();
     }
@@ -757,11 +759,15 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
         }
       }
       if (trip.cameraFollowing.value && _browseLeg == null && !trip.arrived) {
+        final legChanged = _cameraLeg != trip.run.leg;
         final target =
-            me ?? (trip.activeStep == null ? null : _at(trip.activeStep!));
+            me ??
+            (legChanged && trip.activeStep != null
+                ? _at(trip.activeStep!)
+                : null);
         if (target != null &&
             (_cameraAt == null ||
-                _cameraLeg != trip.run.leg ||
+                legChanged ||
                 distM(_cameraAt!, target) > 80)) {
           _cameraAt = target;
           _cameraLeg = trip.run.leg;
@@ -926,7 +932,11 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
     trip.cameraFollowing.value = true;
     tripPreviewLeg.value = null;
     if (trip.activeStep case final step?) {
-      if (_at(step) case final at?) widget.onFocusPoint(at);
+      if (_at(step) case final at?) {
+        _cameraLeg = trip.run.leg;
+        _cameraAt = at;
+        widget.onFocusPoint(at);
+      }
     }
     setState(() {
       _now = widget.nowS();
@@ -1039,8 +1049,11 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
     trip.cameraFollowing.value = true;
     _cameraAt = null;
     if (!trip.arrived) {
-      if ((_lastFix ?? _at(trip.steps[trip.run.leg])) case final at?)
+      if ((_lastFix ?? _at(trip.steps[trip.run.leg])) case final at?) {
+        _cameraLeg = trip.run.leg;
+        _cameraAt = at;
         widget.onFocusPoint(at);
+      }
     }
   }
 
