@@ -1389,6 +1389,8 @@ class _AccessibleTapState extends State<AccessibleTap> {
       toggled: widget.toggled,
       expanded: widget.expanded,
       excludeSemantics: widget.excludeSemantics,
+      onTap: widget.onTap,
+      onLongPress: widget.onLongPress,
       child: DecoratedBox(
         position: DecorationPosition.foreground,
         decoration: showRing
@@ -1402,6 +1404,7 @@ class _AccessibleTapState extends State<AccessibleTap> {
           customBorder: widget.customBorder,
           focusNode: widget.focusNode,
           autofocus: widget.autofocus,
+          excludeFromSemantics: true,
           onFocusChange: (f) {
             if (_focused != f && mounted) setState(() => _focused = f);
           },

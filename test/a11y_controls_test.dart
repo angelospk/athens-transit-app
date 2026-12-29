@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
-import 'dart:ui' show Tristate;
+import 'dart:ui' show SemanticsAction, Tristate;
 
 import 'package:athens_transit/data/api.dart';
 import 'package:athens_transit/data/cache.dart';
@@ -134,6 +134,7 @@ void main() {
         final focus = FocusNode();
         addTearDown(focus.dispose);
         var tapped = 0;
+        var longPressed = 0;
 
         await t.pumpWidget(
           _app(
@@ -147,6 +148,7 @@ void main() {
                 label: 'Direction A',
                 excludeSemantics: true,
                 onTap: () => tapped++,
+                onLongPress: () => longPressed++,
                 child: const Padding(
                   padding: EdgeInsets.all(12),
                   child: Text('Ignored inner text'),
@@ -162,6 +164,20 @@ void main() {
         expect(node.flagsCollection.isSelected, Tristate.isTrue);
         expect(node.flagsCollection.isExpanded, Tristate.isFalse);
         expect(node.flagsCollection.isToggled, Tristate.isTrue);
+        expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+        expect(
+          node.getSemanticsData().hasAction(SemanticsAction.longPress),
+          isTrue,
+        );
+
+        // Screen-reader semantics actions invoke onTap/onLongPress even when excludeSemantics is true.
+        final owner = t.binding.pipelineOwner.semanticsOwner!;
+        owner.performAction(node.id, SemanticsAction.tap);
+        await t.pump();
+        expect(tapped, 1);
+        owner.performAction(node.id, SemanticsAction.longPress);
+        await t.pump();
+        expect(longPressed, 1);
 
         // Focus via keyboard strategy shows a visible 2px accent border.
         FocusManager.instance.highlightStrategy =
@@ -198,7 +214,53 @@ void main() {
         expect(touchBox.decoration, const BoxDecoration());
 
         await t.tap(find.byKey(const ValueKey('testTap')));
+        expect(tapped, 2);
+        sem.dispose();
+      },
+    );
+
+    testWidgets(
+      'AccessibleTap exposes tap/longPress semantics without duplicating child nodes when excludeSemantics is false',
+      (t) async {
+        final sem = t.ensureSemantics();
+        var tapped = 0;
+        var longPressed = 0;
+
+        await t.pumpWidget(
+          _app(
+            child: Center(
+              child: AccessibleTap(
+                key: const ValueKey('testTapIncluded'),
+                onTap: () => tapped++,
+                onLongPress: () => longPressed++,
+                child: const Padding(
+                  padding: EdgeInsets.all(12),
+                  child: Text('Visible child text'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        final node = t.getSemantics(
+          find.byKey(const ValueKey('testTapIncluded')),
+        );
+        expect(node.label, 'Visible child text');
+        expect(node.flagsCollection.isButton, isTrue);
+        expect(node.childrenCount, 0);
+        expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+        expect(
+          node.getSemanticsData().hasAction(SemanticsAction.longPress),
+          isTrue,
+        );
+
+        final owner = t.binding.pipelineOwner.semanticsOwner!;
+        owner.performAction(node.id, SemanticsAction.tap);
+        await t.pump();
         expect(tapped, 1);
+        owner.performAction(node.id, SemanticsAction.longPress);
+        await t.pump();
+        expect(longPressed, 1);
         sem.dispose();
       },
     );
@@ -287,6 +349,7 @@ void main() {
         expect(emojiBtn, findsOneWidget);
         final node = t.getSemantics(emojiBtn);
         expect(node.flagsCollection.isButton, isTrue);
+        expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
         expect(node.label, 'Place icon: Home');
         expect(node.label.contains('🏠'), isFalse);
         sem.dispose();
