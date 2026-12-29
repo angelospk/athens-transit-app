@@ -23,6 +23,9 @@ String planUrl(String base, Pt from, Pt to, {int? afterS, bool last = false}) {
 class PlanLeg {
   final String kind; // 'walk' or 'ride'
   final String? line, mode, headsign, run;
+  final String? source;
+  final bool missed;
+  bool get live => source == 'live';
   final List<String> altLines; // co-serving alternative line IDs on the same corridor
   final int departAt, arriveAt;
   final int? hops, distanceM;
@@ -35,6 +38,8 @@ class PlanLeg {
     this.mode,
     this.headsign,
     this.run,
+    this.source,
+    this.missed = false,
     this.altLines = const [],
     required this.departAt,
     required this.arriveAt,
@@ -53,6 +58,8 @@ class PlanLeg {
     mode: mode,
     headsign: headsign,
     run: run,
+    source: source,
+    missed: missed,
     altLines: next,
     departAt: departAt,
     arriveAt: arriveAt,
@@ -217,6 +224,8 @@ PlanLeg? _leg(Object? j) {
     mode: _str(j['mode']),
     headsign: _str(j['headsign']),
     run: _str(j['run']),
+    source: _str(j['source']),
+    missed: j['missed'] == true,
     altLines: altLines.isEmpty ? const [] : altLines,
     departAt: _int(j['depart_at']) ?? 0,
     arriveAt: _int(j['arrive_at']) ?? 0,
@@ -512,6 +521,7 @@ bool changeTight(int slackS) => slackS < 180;
 
 /// Why a trip is tight, kept separate from UI/localization so list and detail can share the same decision.
 enum PlanTightReason {
+  missed,
   leaveNow,
   leaveInOne,
   changeNow,
@@ -555,6 +565,9 @@ int? planChangeWait(Itinerary it) {
 /// Returns the shared trip-level tightness decision, or null for a comfortable trip.
 /// [nowS] uses the same Unix-second clock as itinerary timestamps.
 PlanTightness? planTightness(Itinerary it, {required int nowS}) {
+  if (it.legs.any((leg) => leg.missed)) {
+    return const PlanTightness(PlanTightReason.missed, 0);
+  }
   final leaveIn = max(0, (it.departAt - nowS) ~/ 60);
   if (leaveIn <= 1) {
     return PlanTightness(

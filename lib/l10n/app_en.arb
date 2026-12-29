@@ -961,6 +961,7 @@
   "plannerChangeEasy": "easy change",
   "plannerChangeTight": "tight change",
   "plannerTight": "Tight",
+  "plannerTightMissed": "Tight: you may miss the connection",
   "plannerOnTime": "You can make it",
   "plannerOnTimeChange": "You can make it · {min}′ before the change",
   "plannerAlternative": "More comfortable option: {depart} → {arrive} · {mins}′",

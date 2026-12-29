@@ -5119,6 +5119,12 @@ abstract class AppLocalizations {
   /// **'Οριακά'**
   String get plannerTight;
 
+  /// No description provided for @plannerTightMissed.
+  ///
+  /// In el, this message translates to:
+  /// **'Οριακά: η ανταπόκριση μάλλον χάνεται'**
+  String get plannerTightMissed;
+
   /// No description provided for @plannerOnTime.
   ///
   /// In el, this message translates to:

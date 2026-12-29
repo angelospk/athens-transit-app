@@ -3365,6 +3365,7 @@
   },
   "plannerChangeTight": "αλλαγή οριακά",
   "plannerTight": "Οριακά",
+  "plannerTightMissed": "Οριακά: η ανταπόκριση μάλλον χάνεται",
   "plannerOnTime": "Προλαβαίνεις",
   "plannerOnTimeChange": "Προλαβαίνεις · φτάνεις {min}′ πριν την αλλαγή",
   "@plannerOnTimeChange": {

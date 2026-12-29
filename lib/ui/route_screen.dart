@@ -216,6 +216,7 @@ class RouteScreen extends StatelessWidget {
     final tight = itinerary == null ? null : planTightness(itinerary!, nowS: Deps.of(context).live.nowS);
     final changeWaitS = itinerary == null ? null : planChangeWait(itinerary!);
     final tightReason = tight == null ? null : switch (tight.reason) {
+      PlanTightReason.missed => l.plannerTightMissed,
       PlanTightReason.leaveNow => l.plannerTightLeaveNow,
       PlanTightReason.leaveInOne => l.plannerTightLeaveIn(tight.minutes),
       PlanTightReason.changeNow => l.plannerTightChangeNow,

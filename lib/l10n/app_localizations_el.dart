@@ -3240,6 +3240,9 @@ class AppLocalizationsEl extends AppLocalizations {
   String get plannerTight => 'Οριακά';
 
   @override
+  String get plannerTightMissed => 'Οριακά: η ανταπόκριση μάλλον χάνεται';
+
+  @override
   String get plannerOnTime => 'Προλαβαίνεις';
 
   @override

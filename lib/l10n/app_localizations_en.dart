@@ -3242,6 +3242,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get plannerTight => 'Tight';
 
   @override
+  String get plannerTightMissed => 'Tight: you may miss the connection';
+
+  @override
   String get plannerOnTime => 'You can make it';
 
   @override

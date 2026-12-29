@@ -104,6 +104,20 @@ void main() {
     expect(parsePlan([1]), isNull);
   });
 
+  test('keeps live and missed leg markers and warns about a missed connection', () {
+    final raw = body();
+    final first = (raw['itineraries'] as List).first as Map<String, dynamic>;
+    final legs = first['legs'] as List;
+    (legs[1] as Map<String, dynamic>)
+      ..['source'] = 'live'
+      ..['missed'] = true;
+    final it = parsePlan(raw)!.itineraries.single;
+    expect(it.legs[1].source, 'live');
+    expect(it.legs[1].live, isTrue);
+    expect(it.legs[1].missed, isTrue);
+    expect(planTightness(it, nowS: 0), const PlanTightness(PlanTightReason.missed, 0));
+  });
+
   test('the Sunday 21:00 Ελληνικό to Βούλα replay accounts for every second', () {
     final raw = jsonDecode(File('test/fixtures/elliniko-voula-sunday.json').readAsStringSync());
     final options = parsePlan(raw)!.itineraries;
