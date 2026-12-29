@@ -166,14 +166,12 @@ one private T3 thread per poll (at most two active investigations).
   before another provider action, and an unmanaged launch intent keeps its
   active slot until reconciled. Do not remove these files without checking T3.
 
-T3 threads run inside an ephemeral container (`docker` or `podman`, configured
-via `FEEDBACK_SANDBOX_RUNTIME`, `FEEDBACK_SANDBOX_IMAGE`, and
-`FEEDBACK_SANDBOX_NETWORK`, defaulting to `--network none`, `--read-only`,
-`--cap-drop=ALL`, and `--security-opt=no-new-privileges:true`) with read-write
-access limited to the target git worktree and without `INBOX_KEY`, `INBOX_URL`,
-host `gh`, or SSH credentials. Untrusted feedback is sanitized and wrapped in a
-per-run random delimiter. Keep private feedback limited to the selected cloud
-providers and review any PR before merging.
+T3 threads run with the host account's normal access. The prompt, isolated
+worktree, scrubbed child-process environment (`INBOX_KEY`, `INBOX_URL`, and
+host `gh`/SSH environment variables stripped), and per-run random feedback
+delimiters enforce review discipline and reduce secret exposure, but they are
+not an operating-system sandbox. Keep private feedback limited to the selected
+cloud providers and review any PR before merging.
 
 The queues contain IDs, decisions and pointers, not copies of raw submissions.
 Rows removed by the form's retention policy stop syncing. When agent mode is
@@ -181,7 +179,6 @@ off, `FEEDBACK_AGENT` counts only `1`, `true` or `yes` as enabled, and the
 topic classifier uses only tool-less text APIs (Gemini HTTP API and local
 Ollama `qwen2.5:7b`), never CLI coding agents. The mini PC needs
 the map checkout and its GPS audit, Bun, local Ollama with qwen2.5:7b for the
-legacy classifier fallback, container runtime for T3 with Codex/OpenCode/Antigravity
-providers, and gh access to issues and project 3. GitHub Actions only runs
-synthetic checks. The previous CSV sync script remains available for offline
-diagnostics.
+legacy classifier fallback, T3 with Codex/OpenCode/Antigravity providers, and
+gh access to issues and project 3. GitHub Actions only runs synthetic checks.
+The previous CSV sync script remains available for offline diagnostics.

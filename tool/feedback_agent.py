@@ -43,19 +43,8 @@ AGENT_BLOCKED_ENV_VARS = frozenset({
     'INBOX_KEY', 'INBOX_URL', 'GH_TOKEN', 'GITHUB_TOKEN',
     'GH_ENTERPRISE_TOKEN', 'SSH_AUTH_SOCK', 'SSH_AGENT_PID', 'GIT_ASKPASS',
 })
-SANDBOX_RUNTIMES = ('docker', 'podman')
-DEFAULT_SANDBOX_IMAGE = 'staseis-feedback-agent:latest'
-DEFAULT_SANDBOX_NETWORK = 'none'
-SANDBOX_IMAGE_RE = re.compile(r'^[A-Za-z0-9._:/@-]+$')
-SANDBOX_NETWORK_RE = re.compile(r'^[A-Za-z0-9._-]+$')
 STATIC_DELIMITER_RE = re.compile(
     r'<<<\s*FEEDBACK[A-Za-z0-9_]*|FEEDBACK[A-Za-z0-9_]*\s*>>>', re.IGNORECASE)
-SENSITIVE_HOST_SUBPATHS = (
-    Path('.config/staseis-inbox'),
-    Path('.local/state/staseis-inbox'),
-    Path('.config/gh'),
-    Path('.ssh'),
-)
 
 PROMPT = """You are investigating one private feedback report for the Athens Transit app.
 Feedback key: {key}
@@ -116,61 +105,9 @@ def _build_prompt(key, branch, text, evidence=''):
         key=key, branch=branch, delimiter=delimiter, text=sanitized)
 
 
-def _infer_worktree(args, worktree=None):
-    if worktree is not None:
-        return Path(worktree)
-    if len(args) >= 3 and args[:2] == ['thread', 'start']:
-        return Path(args[2])
-    if '--project' in args:
-        idx = args.index('--project')
-        if idx + 1 < len(args):
-            return Path(args[idx + 1])
-    return ROOT
-
-
-def _validate_worktree(target):
-    resolved = Path(target).resolve()
-    home = Path.home().resolve()
-    if resolved == Path('/') or resolved == home:
-        raise ValueError(f'Unsafe sandbox worktree path: {resolved}')
-    for subpath in SENSITIVE_HOST_SUBPATHS:
-        sensitive = (home / subpath).resolve()
-        if resolved == sensitive or resolved in sensitive.parents or sensitive in resolved.parents:
-            raise ValueError(f'Sandbox worktree overlaps sensitive path: {sensitive}')
-    return resolved
-
-
-def _sandbox_command(args, worktree=None):
-    runtime = os.environ.get('FEEDBACK_SANDBOX_RUNTIME', 'docker').strip() or 'docker'
-    if runtime not in SANDBOX_RUNTIMES:
-        raise ValueError(f'Unsupported sandbox runtime: {runtime}')
-    image = os.environ.get('FEEDBACK_SANDBOX_IMAGE', DEFAULT_SANDBOX_IMAGE).strip() or DEFAULT_SANDBOX_IMAGE
-    if not SANDBOX_IMAGE_RE.fullmatch(image):
-        raise ValueError(f'Invalid sandbox image: {image}')
-    network = os.environ.get('FEEDBACK_SANDBOX_NETWORK', DEFAULT_SANDBOX_NETWORK).strip() or DEFAULT_SANDBOX_NETWORK
-    if not SANDBOX_NETWORK_RE.fullmatch(network):
-        raise ValueError(f'Invalid sandbox network: {network}')
-    target = _validate_worktree(_infer_worktree(args, worktree=worktree))
-    return [
-        runtime, 'run', '--rm', '-i',
-        '--network', network,
-        '--read-only',
-        '--cap-drop=ALL',
-        '--security-opt=no-new-privileges:true',
-        '--pids-limit=256',
-        '--tmpfs', '/tmp:rw,noexec,nosuid,size=256m',
-        '--volume', f'{target}:{target}:rw',
-        '--workdir', str(target),
-        '--env', 'HOME=/tmp',
-        image,
-        't3', *args,
-    ]
-
-
-def call_t3(args, stdin=None, worktree=None):
-    cmd = _sandbox_command(args, worktree=worktree)
+def call_t3(args, stdin=None):
     return subprocess.run(
-        cmd, input=stdin, text=True, capture_output=True, timeout=120,
+        ['t3', *args], input=stdin, text=True, capture_output=True, timeout=120,
         env=_sanitized_env(AGENT_BLOCKED_ENV_VARS))
 
 

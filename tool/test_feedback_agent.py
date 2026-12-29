@@ -2067,47 +2067,32 @@ class AgentTest(unittest.TestCase):
             self.assertNotIn(marker, after_close)
         self.assertNotEqual(delimiters[0], delimiters[1])
 
-    def test_call_t3_isolates_in_container_and_strips_secrets(self):
+    def test_call_t3_keeps_existing_runner_and_strips_secrets(self):
         secret_env = {
             'INBOX_KEY': 'secret-inbox-key',
             'INBOX_URL': 'https://script.google.com/macros/s/abc/exec',
             'GH_TOKEN': 'ghp_secret',
             'GITHUB_TOKEN': 'ghs_secret',
+            'GH_ENTERPRISE_TOKEN': 'ghe_secret',
             'SSH_AUTH_SOCK': '/tmp/ssh-agent.sock',
+            'SSH_AGENT_PID': '12345',
+            'GIT_ASKPASS': '/usr/bin/askpass',
             'PATH': os.environ.get('PATH', ''),
         }
-        with tempfile.TemporaryDirectory() as worktree, \
-                patch.dict(os.environ, secret_env, clear=True), \
+        with patch.dict(os.environ, secret_env, clear=True), \
                 patch.object(agent.subprocess, 'run', return_value=proc(0, '{}')) as run:
-            agent.call_t3(['thread', 'start', worktree, '-', '--json'], stdin='hello')
+            agent.call_t3(['thread', 'start', '/tmp/worktree', '-', '--json'], stdin='hello')
         cmd = run.call_args.args[0]
         env = run.call_args.kwargs['env']
-        resolved = str(Path(worktree).resolve())
-        self.assertEqual(cmd[:4], ['docker', 'run', '--rm', '-i'])
-        self.assertIn('--network', cmd)
-        self.assertEqual(cmd[cmd.index('--network') + 1], 'none')
-        self.assertIn('--read-only', cmd)
-        self.assertIn('--cap-drop=ALL', cmd)
-        self.assertIn('--security-opt=no-new-privileges:true', cmd)
-        self.assertEqual(cmd[cmd.index('--volume') + 1], f'{resolved}:{resolved}:rw')
-        self.assertEqual(cmd[cmd.index('--workdir') + 1], resolved)
-        self.assertEqual(cmd[-6:], ['t3', 'thread', 'start', worktree, '-', '--json'])
-        self.assertNotIn('staseis-inbox', ' '.join(cmd))
-        self.assertNotIn('.ssh', ' '.join(cmd))
-        self.assertNotIn('.config/gh', ' '.join(cmd))
-        for secret in ('INBOX_KEY', 'INBOX_URL', 'GH_TOKEN', 'GITHUB_TOKEN', 'SSH_AUTH_SOCK'):
+        self.assertEqual(cmd, ['t3', 'thread', 'start', '/tmp/worktree', '-', '--json'])
+        self.assertEqual(run.call_args.kwargs['input'], 'hello')
+        self.assertEqual(run.call_args.kwargs['timeout'], 120)
+        for secret in (
+            'INBOX_KEY', 'INBOX_URL', 'GH_TOKEN', 'GITHUB_TOKEN',
+            'GH_ENTERPRISE_TOKEN', 'SSH_AUTH_SOCK', 'SSH_AGENT_PID', 'GIT_ASKPASS',
+        ):
             self.assertNotIn(secret, env)
-
-        with patch.dict(os.environ, {'FEEDBACK_SANDBOX_RUNTIME': 'podman'}, clear=False):
-            cmd = agent._sandbox_command(['thread', 'show', 'thr-1'], worktree=worktree)
-            self.assertEqual(cmd[0], 'podman')
-
-        for bad_path in (Path.home(), Path('/'), Path.home() / '.config/staseis-inbox',
-                         Path.home() / '.local/state/staseis-inbox', Path.home() / '.config/gh',
-                         Path.home() / '.ssh'):
-            with self.subTest(bad_path=str(bad_path)):
-                with self.assertRaises(ValueError):
-                    agent._sandbox_command(['thread', 'show', 'thr-1'], worktree=bad_path)
+        self.assertEqual(env['PATH'], os.environ.get('PATH', ''))
 
     def test_child_processes_strip_inbox_secrets(self):
         secret_env = {
