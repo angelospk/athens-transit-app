@@ -78,7 +78,8 @@ DayStats? _parseStoredDay(Object? j, String date, String? cityCode) {
 }
 
 Future<DayStats?> _parseStoredDayOff(Object? j, String date, String? cityCode) {
-  if (j is Map && ((j['by_line'] as List?)?.length ?? 0) > 5) {
+  final byLine = j is Map ? j['by_line'] : null;
+  if (byLine is List && byLine.length > 5) {
     return Isolate.run(() => _parseStoredDay(j, date, cityCode));
   }
   return Future.value(_parseStoredDay(j, date, cityCode));

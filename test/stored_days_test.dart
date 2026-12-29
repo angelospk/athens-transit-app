@@ -277,6 +277,47 @@ void main() {
       expect(asked, isNot(contains(dates[10])));
     });
 
+    test(
+      'skips malformed day payloads where by_line is not a List and backfills',
+      () async {
+        final dates = _dateRange(DateTime.utc(2026, 10, 1), 10);
+        final badMapDay = dates[9];
+        final badStringDay = dates[7];
+        final cache = MemoryCache();
+
+        final api = Api(
+          cache: cache,
+          client: MockClient((r) async {
+            if (r.url.path.endsWith('/index.json')) {
+              return _jsonResponse({'version': 1, 'days': dates});
+            }
+            final date = RegExp(r'/days/(\d{4}-\d{2}-\d{2})\.json$')
+                .firstMatch(r.url.path)!
+                .group(1)!;
+            if (date == badMapDay) {
+              final j = _dayJson(athensBase, date)..['by_line'] = {'040': 1};
+              return _jsonResponse(j);
+            }
+            if (date == badStringDay) {
+              final j = _dayJson(athensBase, date)..['by_line'] = 'invalid';
+              return _jsonResponse(j);
+            }
+            return _jsonResponse(_dayJson(athensBase, date));
+          }),
+        );
+
+        final days = await api.storedDays(max: 5);
+        final expected = [
+          for (final d in dates.sublist(3, 10))
+            if (d != badMapDay && d != badStringDay) d,
+        ];
+        expect(expected, hasLength(5));
+        expect([for (final d in days) d.date], expected);
+        expect(await cache.read('stats_day_$badMapDay'), isNull);
+        expect(await cache.read('stats_day_$badStringDay'), isNull);
+      },
+    );
+
     test('preserves citybus prefix stripping, city-scoped disk keys, and citybus complete rules', () async {
       final patrasRaw = jsonDecode(
         File('test/fixtures/citybus_patras_day_2026-12-02.json')
