@@ -243,11 +243,19 @@ class PlanRow extends StatelessWidget {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
-                      '${planClock(it.departAt)} – ${planClock(it.arriveAt + shift)} · ${((it.durationS + shift) / 60).round()}′',
+                      '${planClock(it.departAt)} – ${planClock(it.arriveAt + shift)}',
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
                         color: quiet ? t.muted : t.ink,
+                        fontFeatures: Ds.tabular,
+                      ),
+                    ),
+                    Text(
+                      '${((it.durationS + shift) / 60).round()}′',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: t.muted,
                         fontFeatures: Ds.tabular,
                       ),
                     ),
