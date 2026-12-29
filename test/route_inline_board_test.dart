@@ -10,7 +10,7 @@ import 'package:athens_transit/data/api.dart';
 import 'package:athens_transit/data/live.dart';
 import 'package:athens_transit/data/store.dart';
 import 'package:athens_transit/l10n/l10n.dart';
-import 'package:athens_transit/ui/map_sel.dart' show PlanEnd, StationSel, StopSel, mapSel;
+import 'package:athens_transit/ui/map_sel.dart' show PlanEnd, StopSel, mapSel;
 import 'package:athens_transit/ui/route_screen.dart';
 import 'package:athens_transit/ui/theme.dart';
 import 'package:athens_transit/ui/widgets.dart';
@@ -258,30 +258,28 @@ void main() {
     expect(boardOfStep(_ix, _steps, 2), isNull, reason: 'the walk to the trip\'s end');
   });
 
-  test('the way out of a station keeps its station, even when a bus follows it', () {
+  test('the way out of a station has no card, even when a bus follows it', () {
     // A train, the way out, a street walk and a bus: the way out is still the station's step.
     expect(boardOfStep(_ix, _metroToBus, 0), isNull, reason: 'the ride');
     expect(boardOfStep(_ix, _metroToBus, 1), isNull, reason: 'the way out of the station');
     expect(boardOfStep(_ix, _metroToBus, 2), isNull, reason: 'walk ending at the next bus boarding stop has no duplicate board');
     expect(boardOfStep(_ix, _metroToBus, 3)?.stopId, _stopId, reason: 'the bus');
-    // Its tap opens the station on the map, as before.
-    final sel = routeStepSel(_metroToBus, 1, ix: _ix, from: _from, to: _to);
-    expect(sel, isA<StationSel>());
-    expect((sel! as StationSel).name, 'ΟΜΟΝΟΙΑ');
+    expect(routeStepSel(_metroToBus, 1, ix: _ix, from: _from, to: _to), isNull);
   });
 
-  testWidgets('the way out of a station with a bus after it opens the map, not a bus stop board', (t) async {
+  testWidgets('the way out stays on the trip steps without opening a board', (t) async {
     var now = _now;
     await _mount(t, () => now, [], steps: _metroToBus);
     const board = ValueKey('routeInlineBoard');
     await t.tap(find.byKey(const ValueKey('routeStepTap1')));
     await t.pumpAndSettle();
-    expect(find.byKey(board), findsNothing, reason: 'the station, not a stop\'s board');
-    expect(mapSel.value, isA<StationSel>(), reason: '«Έξοδος από τον σταθμό Ομόνοια» opens the station');
-    expect((mapSel.value! as StationSel).name, 'ΟΜΟΝΟΙΑ');
+    expect(find.byKey(board), findsNothing);
+    expect(mapSel.value, isNull);
     // The bus after it still opens its own stop's board in place.
     mapSel.value = null;
-    await t.tap(find.byKey(const ValueKey('routeStepTap3')));
+    final bus = find.byKey(const ValueKey('routeStepTap3'));
+    await t.ensureVisible(bus);
+    await t.tap(bus);
     await t.pumpAndSettle();
     expect(find.byKey(board), findsOneWidget);
     expect(find.descendant(of: find.byKey(board), matching: find.text('040')), findsOneWidget);

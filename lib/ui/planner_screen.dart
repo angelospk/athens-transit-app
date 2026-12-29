@@ -331,7 +331,8 @@ class _PlannerScreenState extends State<PlannerScreen> {
         /* no suburban suggestion */
       }
     }
-    if (mounted && _from == null && _autoLocate && !_locating) unawaited(_here());
+    if (mounted && _from == null && _autoLocate && !_locating)
+      unawaited(_here());
   }
 
   // At start: the position only if location is already allowed; the map asks for it, with a reason.
@@ -342,7 +343,9 @@ class _PlannerScreenState extends State<PlannerScreen> {
     if (!mounted || !_autoLocate) return;
     setState(() {
       _locating = false;
-      if (_from == null && p != null && Deps.of(context).api.city.containsPlace(p)) {
+      if (_from == null &&
+          p != null &&
+          Deps.of(context).api.city.containsPlace(p)) {
         _from = (label: context.l10n.plannerMyLocation, pts: [p]);
       }
     });
@@ -397,7 +400,12 @@ class _PlannerScreenState extends State<PlannerScreen> {
       stopLines: widget.stopLines,
       restore: (pt) {
         final end = pt == null ? null : (label: label, pts: [pt]);
-        return (from: from ? end ?? a : a, to: from ? b : end ?? b, at: at, metro: metro);
+        return (
+          from: from ? end ?? a : a,
+          to: from ? b : end ?? b,
+          at: at,
+          metro: metro,
+        );
       },
     ));
   }
@@ -541,7 +549,10 @@ class _PlannerScreenState extends State<PlannerScreen> {
         title: Text(context.l10n.plannerTitle),
         actions: [
           if (from != null || to != null)
-            TextButton(onPressed: _clear, child: Text(context.l10n.plannerClear)),
+            TextButton(
+              onPressed: _clear,
+              child: Text(context.l10n.plannerClear),
+            ),
         ],
       ),
       body: body,
@@ -643,7 +654,12 @@ class _PlannerScreenState extends State<PlannerScreen> {
                   ),
                 ),
                 if (lines != null && lines.isNotEmpty)
-                  Text(lines.join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: t.muted)),
+                  Text(
+                    lines.join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, color: t.muted),
+                  ),
               ],
             ),
           ),
@@ -854,7 +870,12 @@ class _PlannerScreenState extends State<PlannerScreen> {
     );
   }
 
-  void _openTimed(TripIndex ix, PlanResponse r, Itinerary it) {
+  void _openTimed(
+    TripIndex ix,
+    PlanResponse r,
+    Itinerary it, {
+    bool replace = false,
+  }) {
     final from = _from, to = _to;
     if (from == null || to == null) return;
     final steps = planSteps(it, r, ix);
@@ -884,12 +905,10 @@ class _PlannerScreenState extends State<PlannerScreen> {
       itinerary: it,
       planResponse: r,
       alternative: alternative,
+      replace: replace,
       onAlternative: alternative == null
           ? null
-          : () {
-              Navigator.of(context).pop();
-              _openTimed(ix, r, alternative);
-            },
+          : () => _openTimed(ix, r, alternative, replace: true),
       timed: (
         depart: DateTime.fromMillisecondsSinceEpoch(it.departAt * 1000),
         arrive: DateTime.fromMillisecondsSinceEpoch(it.arriveAt * 1000),

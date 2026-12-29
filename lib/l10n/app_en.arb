@@ -1032,6 +1032,7 @@
   "plannerWalkM": "{m} m on foot",
   "routeTimedNote": "Times from the timetable, not live.",
   "routeShowOnMap": "Show the trip on the map",
+  "routeStepOnMap": "Open on map",
   "routeShareTelegram": "Send it to Telegram",
   "routeTelegramNote": "The route and its departure time.",
   "routeTelegramOpened": "Telegram opened · Start at {time}",
