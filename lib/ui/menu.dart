@@ -20,7 +20,7 @@ import '../l10n/l10n.dart';
 import 'about.dart';
 import 'alerts_screen.dart';
 import 'map_sel.dart';
-import 'planner_screen.dart';
+import 'planner_screen.dart' show askPlace;
 import 'rules_screen.dart';
 import 'search.dart' show openSearchAfterCitySwitch;
 import 'settings_screen.dart';
@@ -115,7 +115,10 @@ class AppMenu extends StatelessWidget {
             item(
               Icons.directions,
               l.menuPlanner,
-              () => go(l.menuPlanner, const PlannerScreen()),
+              () {
+                Scaffold.of(context).closeDrawer();
+                showPlanner();
+              },
               missing: city.plan ? null : l.menuMissingPlanner,
             ),
             item(
