@@ -51,6 +51,56 @@ class Deps extends InheritedWidget {
   bool updateShouldNotify(Deps old) => old.api != api || old.live != live; // a city switch
 }
 
+/// Wraps a status message in a polite live region (`Semantics(liveRegion: true, container: true)`)
+/// so TalkBack and VoiceOver announce updates without moving focus (WCAG 2.2 SC 4.1.3).
+/// Interactive controls (such as Retry buttons) must remain outside [LiveStatus].
+class LiveStatus extends StatelessWidget {
+  const LiveStatus({super.key, required this.child, this.label});
+
+  final Widget child;
+  final String? label;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    container: true,
+    label: label,
+    excludeSemantics: label != null,
+    child: child,
+  );
+}
+
+/// Semantic heading (`Semantics(header: true)`) for screen and section titles so TalkBack and
+/// VoiceOver heading navigation can jump between sections (WCAG 2.2 SC 1.3.1).
+class SectionHeading extends StatelessWidget {
+  const SectionHeading(
+    this.text, {
+    super.key,
+    this.style = Ds.title,
+    this.maxLines,
+    this.overflow,
+    this.textAlign,
+  });
+
+  final String text;
+  final TextStyle? style;
+  final int? maxLines;
+  final TextOverflow? overflow;
+  final TextAlign? textAlign;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    header: true,
+    child: Text(
+      text,
+      style: style ?? Ds.title,
+      maxLines: maxLines,
+      overflow: overflow,
+      textAlign: textAlign,
+    ),
+  );
+}
+
 /// The warning under a numbered-address result: unconfirmed house number or ambiguous match; null for a confirmed
 /// or ordinary place.
 String? addressWarning(
@@ -535,7 +585,12 @@ String dataClock(int s, int nowS) {
 
 /// The bar at the bottom with no network (UX v2, 4A): «Χωρίς σύνδεση · δεδομένα 14:32», then «· πριν 15′» after 2′,
 /// «δεδομένα χθες 22:10» from the day before; with no data at all, «Χωρίς δίκτυο · ενημέρωση μόλις επανέλθει».
-String netBarText(AppLocalizations l, int? dataAt, int nowS) {
+String netBarText(
+  AppLocalizations l,
+  int? dataAt,
+  int nowS, {
+  bool includeAgo = true,
+}) {
   if (dataAt == null) return l.netDown;
   final w = athensWall(
     DateTime.fromMillisecondsSinceEpoch(dataAt * 1000, isUtc: true),
@@ -552,6 +607,7 @@ String netBarText(AppLocalizations l, int? dataAt, int nowS) {
   ).difference(DateTime.utc(w.year, w.month, w.day)).inDays;
   if (dayGap == 1) return l.netDownData(l.netYesterday(hm));
   if (dayGap > 1) return l.netDownData(dataClock(dataAt, nowS));
+  if (!includeAgo) return l.netDownData(hm);
   final age = nowS - dataAt;
   return age < 120
       ? l.netDownData(hm)

@@ -3,6 +3,7 @@
 // of day, and saved lines ("οι γραμμές μου").
 
 import 'add_stop_screen.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -42,62 +43,85 @@ class FavsScreen extends StatelessWidget {
         final favs = d.store.favsByTime(now);
         final morning = athensWall(now).hour < 15;
         final home = d.store.lastBusNudge && lastBusEvening(now)
-            ? d.store.favs.where((f) => f.place == Place.home && f.lines.isNotEmpty).firstOrNull
+            ? d.store.favs
+                  .where((f) => f.place == Place.home && f.lines.isNotEmpty)
+                  .firstOrNull
             : null;
-        final homeFav = d.store.favs.where((f) => f.place == Place.home).firstOrNull;
-        final workFav = d.store.favs.where((f) => f.place == Place.work).firstOrNull;
+        final homeFav = d.store.favs
+            .where((f) => f.place == Place.home)
+            .firstOrNull;
+        final workFav = d.store.favs
+            .where((f) => f.place == Place.work)
+            .firstOrNull;
         return Scaffold(
           floatingActionButton: FloatingActionButton.extended(
-            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AddStopScreen())),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const AddStopScreen()),
+            ),
             icon: const Icon(Icons.add),
             label: Text(s.favsAddStop),
           ),
           body: SafeArea(
-            child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 96), children: [
-              // Pinned Home & Work commute routines always stay at the top above regular favourites.
-              _section(t, s.favsRoutines),
-              _RoutineRow(
-                key: const ValueKey('routine-home'),
-                place: Place.home,
-                savedPlace: d.store.home,
-                favStop: homeFav,
-              ),
-              const SizedBox(height: 8),
-              _RoutineRow(
-                key: const ValueKey('routine-work'),
-                place: Place.work,
-                savedPlace: d.store.work,
-                favStop: workFav,
-              ),
-              // The time-of-day order only matters once a stop is marked «Σπίτι» or «Δουλειά».
-              if (d.store.favs.any((f) => f.place != null))
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 12, 8, 4),
-                  child: Row(children: [
-                    Icon(Icons.schedule, size: 15, color: t.onTime),
-                    const SizedBox(width: 6),
-                    Text(morning ? s.favsMorning : s.favsAfternoon, style: TextStyle(fontSize: 13, color: t.muted)),
-                  ]),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
+              children: [
+                // Pinned Home & Work commute routines always stay at the top above regular favourites.
+                _section(t, s.favsRoutines),
+                _RoutineRow(
+                  key: const ValueKey('routine-home'),
+                  place: Place.home,
+                  savedPlace: d.store.home,
+                  favStop: homeFav,
                 ),
-              if (home != null) ...[
-                const SizedBox(height: 10),
-                _LastHome(key: ValueKey('last-${home.key}'), fav: home),
+                const SizedBox(height: 8),
+                _RoutineRow(
+                  key: const ValueKey('routine-work'),
+                  place: Place.work,
+                  savedPlace: d.store.work,
+                  favStop: workFav,
+                ),
+                // The time-of-day order only matters once a stop is marked «Σπίτι» or «Δουλειά».
+                if (d.store.favs.any((f) => f.place != null))
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 12, 8, 4),
+                    child: Row(
+                      children: [
+                        Icon(Icons.schedule, size: 15, color: t.onTime),
+                        const SizedBox(width: 6),
+                        Text(
+                          morning ? s.favsMorning : s.favsAfternoon,
+                          style: TextStyle(fontSize: 13, color: t.muted),
+                        ),
+                      ],
+                    ),
+                  ),
+                if (home != null) ...[
+                  const SizedBox(height: 10),
+                  _LastHome(key: ValueKey('last-${home.key}'), fav: home),
+                ],
+                _section(t, s.favsStops),
+                if (favs.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 16,
+                    ),
+                    child: Text(s.favsEmpty, style: TextStyle(color: t.muted)),
+                  ),
+                for (final f in favs) _FavCard(key: ValueKey(f.key), fav: f),
+                _section(t, s.favsLines),
+                if (d.store.myLines.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
+                    child: Text(
+                      s.favsLinesEmpty,
+                      style: TextStyle(color: t.muted),
+                    ),
+                  ),
+                for (final l in d.store.myLines) _LineRow(line: l),
               ],
-              _section(t, s.favsStops),
-              if (favs.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
-                  child: Text(s.favsEmpty, style: TextStyle(color: t.muted)),
-                ),
-              for (final f in favs) _FavCard(key: ValueKey(f.key), fav: f),
-              _section(t, s.favsLines),
-              if (d.store.myLines.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
-                  child: Text(s.favsLinesEmpty, style: TextStyle(color: t.muted)),
-                ),
-              for (final l in d.store.myLines) _LineRow(line: l),
-            ]),
+            ),
           ),
         );
       },
@@ -105,9 +129,17 @@ class FavsScreen extends StatelessWidget {
   }
 
   Widget _section(Tones t, String s) => Padding(
-        padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
-        child: Text(s, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: t.muted, letterSpacing: .3)),
-      );
+    padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
+    child: SectionHeading(
+      s,
+      style: TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w700,
+        color: t.muted,
+        letterSpacing: .3,
+      ),
+    ),
+  );
 }
 
 /// Pinned Home or Work commute routine row showing the next useful option and an explicit
@@ -149,30 +181,38 @@ class _RoutineRow extends StatelessWidget {
       nextLive = board.arrivals.firstOrNull;
     }
 
-    final hasFreshLive = nextLive != null &&
+    final hasFreshLive =
+        nextLive != null &&
         !timetableOnly &&
         d.api.net.value &&
         !nextLive.estimate &&
-        (nextLive.positionAt == 0 || d.live.nowS - nextLive.positionAt <= freshGpsAgeS);
+        (nextLive.positionAt == 0 ||
+            d.live.nowS - nextLive.positionAt <= freshGpsAgeS);
     final isLive = favStop != null ? hasFreshLive : !timetableOnly;
 
     final subtitle = favStop != null
         ? (nextLive != null
-            ? '${nextLive.line} → ${towards(nextLive)} · ${titleCase(favStop!.name)}'
-            : titleCase(favStop!.name))
+              ? '${nextLive.line} → ${towards(nextLive)} · ${titleCase(favStop!.name)}'
+              : titleCase(favStop!.name))
         : (savedPlace != null ? savedPlace!.label : s.favsSetPlace);
 
     void onTap() {
       if (favStop != null) {
-        showOnMap(StopSel(StopRef(
-          name: favStop!.name,
-          lat: favStop!.lat,
-          lon: favStop!.lon,
-          lines: favStop!.lines,
-          stopId: favStop!.stopId,
-        )));
+        showOnMap(
+          StopSel(
+            StopRef(
+              name: favStop!.name,
+              lat: favStop!.lat,
+              lon: favStop!.lon,
+              lines: favStop!.lines,
+              stopId: favStop!.stopId,
+            ),
+          ),
+        );
       } else if (savedPlace != null && d.store.city.plan) {
-        showPlanner(to: (label: title, pts: [(savedPlace!.lat, savedPlace!.lon)]));
+        showPlanner(
+          to: (label: title, pts: [(savedPlace!.lat, savedPlace!.lon)]),
+        );
       } else {
         openPage(s.favsPlaces, const PlacesScreen());
       }
@@ -189,44 +229,60 @@ class _RoutineRow extends StatelessWidget {
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(14, 10, 12, 10),
-          child: Row(children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: favStop != null || savedPlace != null ? t.accentSoft : t.surface,
-                borderRadius: BorderRadius.circular(Ds.rMd),
-              ),
-              child: Icon(icon, size: 20, color: favStop != null || savedPlace != null ? t.accent : t.muted),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: Ds.bodyStrong),
-                const SizedBox(height: 1),
-                Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Ds.meta.copyWith(color: t.muted, fontSize: 12.5),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: favStop != null || savedPlace != null
+                      ? t.accentSoft
+                      : t.surface,
+                  borderRadius: BorderRadius.circular(Ds.rMd),
                 ),
-              ]),
-            ),
-            const SizedBox(width: 8),
-            if (favStop != null || savedPlace != null)
-              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                if (nextLive != null) ...[
-                  EtaChip(
-                    nextLive.atStop ? s.commonAtStop : mins(nextLive.etaS),
-                    tier: hasFreshLive ? EtaTier.live : EtaTier.estimate,
-                  ),
-                  const SizedBox(height: 3),
-                ],
-                _ConfidenceLabel(live: isLive),
-              ])
-            else
-              Icon(Icons.chevron_right, color: t.muted),
-          ]),
+                child: Icon(
+                  icon,
+                  size: 20,
+                  color: favStop != null || savedPlace != null
+                      ? t.accent
+                      : t.muted,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: Ds.bodyStrong),
+                    const SizedBox(height: 1),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Ds.meta.copyWith(color: t.muted, fontSize: 12.5),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              if (favStop != null || savedPlace != null)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    if (nextLive != null) ...[
+                      EtaChip(
+                        nextLive.atStop ? s.commonAtStop : mins(nextLive.etaS),
+                        tier: hasFreshLive ? EtaTier.live : EtaTier.estimate,
+                      ),
+                      const SizedBox(height: 3),
+                    ],
+                    _ConfidenceLabel(live: isLive),
+                  ],
+                )
+              else
+                Icon(Icons.chevron_right, color: t.muted),
+            ],
+          ),
         ),
       ),
     );
@@ -243,7 +299,9 @@ class _ConfidenceLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tones;
     final l = context.l10n;
-    final label = live ? l.favsLiveBadge : (timetableOnlyText ?? l.favsTimetableBadge);
+    final label = live
+        ? l.favsLiveBadge
+        : (timetableOnlyText ?? l.favsTimetableBadge);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
@@ -276,15 +334,27 @@ class _LastHome extends StatefulWidget {
 }
 
 class _LastHomeState extends State<_LastHome> {
-  late final Future<(LineStatic, ({String variant, int i, String t, int atStopS, String from}))?> _last = _load();
+  late final Future<
+    (LineStatic, ({String variant, int i, String t, int atStopS, String from}))?
+  >
+  _last = _load();
   bool _set = false;
 
-  Future<(LineStatic, ({String variant, int i, String t, int atStopS, String from}))?> _load() async {
+  Future<
+    (LineStatic, ({String variant, int i, String t, int atStopS, String from}))?
+  >
+  _load() async {
     final d = Deps.of(context);
     final f = widget.fav, line = f.lines.first;
     final st = d.live.statics[line] ?? await d.api.lineStatic(line);
     final sched = await d.api.lineSchedule(line);
-    final h = sched == null ? null : homeLast(sched, st, stopIdsNear(st, f.name, f.lat, f.lon, stopId: f.stopId));
+    final h = sched == null
+        ? null
+        : homeLast(
+            sched,
+            st,
+            stopIdsNear(st, f.name, f.lat, f.lon, stopId: f.stopId),
+          );
     return h == null ? null : (st, h);
   }
 
@@ -329,39 +399,70 @@ class _LastHomeState extends State<_LastHome> {
             borderRadius: BorderRadius.circular(Ds.rLg),
             border: Border.all(color: t.rule),
           ),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              const Icon(Icons.nightlight_outlined, size: 20),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(s.favsLastHome(line), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.nightlight_outlined, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      s.favsLastHome(line),
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  _ConfidenceLabel(
+                    live: isLive,
+                    timetableOnlyText: s.favsTimetableOnlyBadge,
+                  ),
+                ],
               ),
-              _ConfidenceLabel(
-                live: isLive,
-                timetableOnlyText: s.favsTimetableOnlyBadge,
+              const SizedBox(height: 6),
+              Text(
+                s.favsLastHomeBody(
+                  gtfsClock(h.t),
+                  titleCase(h.from),
+                  dayClock(h.atStopS),
+                  titleCase(f.name),
+                ),
+                style: TextStyle(fontSize: 14, color: t.muted),
               ),
-            ]),
-            const SizedBox(height: 6),
-            Text(
-              s.favsLastHomeBody(gtfsClock(h.t), titleCase(h.from), dayClock(h.atStopS), titleCase(f.name)),
-              style: TextStyle(fontSize: 14, color: t.muted),
-            ),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton.icon(
-                icon: Icon(_set ? Icons.check : Icons.notifications_active_outlined, size: 18),
-                label: Text(_set ? s.favsWillNotify : s.alertNotifyMinutes(30)),
-                onPressed: _set
-                    ? null
-                    : () async {
-                        final messenger = ScaffoldMessenger.of(context);
-                        final r = await remindLast(context, line: line, st: st, variantId: h.variant, i: h.i, stopName: f.name, beforeMin: 30);
-                        if (mounted) setState(() => _set = r.ok);
-                        messenger.showSnackBar(SnackBar(content: Text(r.msg)));
-                      },
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  icon: Icon(
+                    _set ? Icons.check : Icons.notifications_active_outlined,
+                    size: 18,
+                  ),
+                  label: Text(
+                    _set ? s.favsWillNotify : s.alertNotifyMinutes(30),
+                  ),
+                  onPressed: _set
+                      ? null
+                      : () async {
+                          final messenger = ScaffoldMessenger.of(context);
+                          final r = await remindLast(
+                            context,
+                            line: line,
+                            st: st,
+                            variantId: h.variant,
+                            i: h.i,
+                            stopName: f.name,
+                            beforeMin: 30,
+                          );
+                          if (mounted) setState(() => _set = r.ok);
+                          messenger.showSnackBar(
+                            SnackBar(content: Text(r.msg)),
+                          );
+                        },
+                ),
               ),
-            ),
-          ]),
+            ],
+          ),
         );
       },
     );
@@ -390,24 +491,47 @@ class _LineRow extends StatelessWidget {
         onTap: () => showOnMap(LineSel(line)),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
-          child: Row(children: [
-            LineBadge(line, big: true),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                FutureBuilder(
-                  future: d.api.lines(),
-                  builder: (context, snap) => Text(titleCase(snap.data?.where((l) => l.id == line).firstOrNull?.name ?? ''),
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+          child: Row(
+            children: [
+              LineBadge(line, big: true),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    FutureBuilder(
+                      future: d.api.lines(),
+                      builder: (context, snap) => Text(
+                        titleCase(
+                          snap.data
+                                  ?.where((l) => l.id == line)
+                                  .firstOrNull
+                                  ?.name ??
+                              '',
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      vs.isEmpty
+                          ? s.favsNoGpsBus
+                          : '${s.favsOnRoad(vs.length)} · ${late == 0 ? s.favsAllOnTime : s.favsLate(late)}',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: late == 0 ? t.muted : t.late,
+                      ),
+                    ),
+                  ],
                 ),
-                Text(
-                  vs.isEmpty ? s.favsNoGpsBus : '${s.favsOnRoad(vs.length)} · ${late == 0 ? s.favsAllOnTime : s.favsLate(late)}',
-                  style: TextStyle(fontSize: 13, color: late == 0 ? t.muted : t.late),
-                ),
-              ]),
-            ),
-            Icon(Icons.chevron_right, color: t.muted),
-          ]),
+              ),
+              Icon(Icons.chevron_right, color: t.muted),
+            ],
+          ),
         ),
       ),
     );
@@ -422,7 +546,8 @@ class _FavCard extends StatefulWidget {
   State<_FavCard> createState() => _FavCardState();
 }
 
-class _FavCardState extends State<_FavCard> with WidgetsBindingObserver, ActivePollMixin {
+class _FavCardState extends State<_FavCard>
+    with WidgetsBindingObserver, ActivePollMixin {
   List<String> _all = []; // every line at the stop
   Timer? _timer;
 
@@ -467,16 +592,35 @@ class _FavCardState extends State<_FavCard> with WidgetsBindingObserver, ActiveP
     final d = Deps.of(context);
     try {
       final ix = await d.api.trips();
-      if (_toward == null && mounted) setState(() => _toward = towardAt(ix, fav.name, fav.lat, fav.lon, stopId: fav.stopId));
-      if (_all.isEmpty) _all = linesAt(ix, fav.name, fav.lat, fav.lon, stopId: fav.stopId);
-    } catch (_) {/* offline: only the saved lines */}
+      if (_toward == null && mounted)
+        setState(
+          () => _toward = towardAt(
+            ix,
+            fav.name,
+            fav.lat,
+            fav.lon,
+            stopId: fav.stopId,
+          ),
+        );
+      if (_all.isEmpty)
+        _all = linesAt(ix, fav.name, fav.lat, fav.lon, stopId: fav.stopId);
+    } catch (_) {
+      /* offline: only the saved lines */
+    }
   }
 
   void _open() {
-    showOnMap(StopSel(StopRef(
-      name: fav.name, lat: fav.lat, lon: fav.lon,
-      lines: _all.isEmpty ? fav.lines : _all, stopId: fav.stopId,
-    )));
+    showOnMap(
+      StopSel(
+        StopRef(
+          name: fav.name,
+          lat: fav.lat,
+          lon: fav.lon,
+          lines: _all.isEmpty ? fav.lines : _all,
+          stopId: fav.stopId,
+        ),
+      ),
+    );
   }
 
   @override
@@ -484,49 +628,87 @@ class _FavCardState extends State<_FavCard> with WidgetsBindingObserver, ActiveP
     final d = Deps.of(context);
     final t = context.tones;
     final s = context.l10n;
-    final place = switch (fav.place) { Place.home => s.commonHome, Place.work => s.commonWork, null => null };
+    final place = switch (fav.place) {
+      Place.home => s.commonHome,
+      Place.work => s.commonWork,
+      null => null,
+    };
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.fromLTRB(16, 14, 8, 6),
       decoration: Ds.card(t),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        InkWell(
-          onTap: _open,
-          child: Row(children: [
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(titleCase(fav.name), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600)),
-                if (place != null) Text(place, style: TextStyle(fontSize: 13, color: t.muted)),
-                if (_toward case final w?) Padding(padding: const EdgeInsets.only(top: 2), child: TowardRow(w)),
-              ]),
-            ),
-            PopupMenuButton<String>(
-              tooltip: s.favsOptions,
-              onSelected: (v) => switch (v) {
-                'home' => d.store.updateFav(fav.copyWith(place: Place.home)),
-                'work' => d.store.updateFav(fav.copyWith(place: Place.work)),
-                'none' => d.store.updateFav(fav.copyWith(clearPlace: true)),
-                _ => d.store.removeFav(fav),
-              },
-              itemBuilder: (_) => [
-                PopupMenuItem(value: 'home', child: Text(s.favsIsHome)),
-                PopupMenuItem(value: 'work', child: Text(s.favsIsWork)),
-                PopupMenuItem(value: 'none', child: Text(s.favsNeither)),
-                PopupMenuItem(value: 'remove', child: Text(s.favsRemove)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          InkWell(
+            onTap: _open,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        titleCase(fav.name),
+                        style: const TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      if (place != null)
+                        Text(
+                          place,
+                          style: TextStyle(fontSize: 13, color: t.muted),
+                        ),
+                      if (_toward case final w?)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: TowardRow(w),
+                        ),
+                    ],
+                  ),
+                ),
+                PopupMenuButton<String>(
+                  tooltip: s.favsOptions,
+                  onSelected: (v) => switch (v) {
+                    'home' => d.store.updateFav(
+                      fav.copyWith(place: Place.home),
+                    ),
+                    'work' => d.store.updateFav(
+                      fav.copyWith(place: Place.work),
+                    ),
+                    'none' => d.store.updateFav(fav.copyWith(clearPlace: true)),
+                    _ => d.store.removeFav(fav),
+                  },
+                  itemBuilder: (_) => [
+                    PopupMenuItem(value: 'home', child: Text(s.favsIsHome)),
+                    PopupMenuItem(value: 'work', child: Text(s.favsIsWork)),
+                    PopupMenuItem(value: 'none', child: Text(s.favsNeither)),
+                    PopupMenuItem(value: 'remove', child: Text(s.favsRemove)),
+                  ],
+                ),
               ],
             ),
-          ]),
-        ),
-        StopArrivalSummary(
-          key: ValueKey('${fav.key}|${fav.lines.join(',')}'),
-          name: fav.name, lat: fav.lat, lon: fav.lon, lines: fav.lines, stopId: fav.stopId, knownLines: fav.lines,
-        ),
-        if (_all.length > fav.lines.length)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(onPressed: _open, child: Text(s.favsAllLines(_all.length))),
           ),
-      ]),
+          StopArrivalSummary(
+            key: ValueKey('${fav.key}|${fav.lines.join(',')}'),
+            name: fav.name,
+            lat: fav.lat,
+            lon: fav.lon,
+            lines: fav.lines,
+            stopId: fav.stopId,
+            knownLines: fav.lines,
+          ),
+          if (_all.length > fav.lines.length)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: _open,
+                child: Text(s.favsAllLines(_all.length)),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

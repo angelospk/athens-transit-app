@@ -167,7 +167,7 @@ class _StatsScreenState extends State<StatsScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
       children: [
-        Text(
+        SectionHeading(
           l.statsLastDays(days.length),
           style: Theme.of(context).textTheme.titleLarge,
         ),
@@ -361,7 +361,7 @@ class _StatsScreenState extends State<StatsScreen> {
         style: TextStyle(fontSize: 13, color: t.muted),
       ),
       const SizedBox(height: 8),
-      Text(
+      SectionHeading(
         l.statsMissedTitle,
         style: TextStyle(
           fontSize: 14,
@@ -383,7 +383,7 @@ class _StatsScreenState extends State<StatsScreen> {
           style: TextStyle(fontSize: 12, color: t.late),
         ),
       const SizedBox(height: 10),
-      Text(
+      SectionHeading(
         l.statsSlowest,
         style: TextStyle(
           fontSize: 14,
@@ -416,7 +416,7 @@ class _StatsScreenState extends State<StatsScreen> {
       ];
     String mins(double s) => '${s < 0 ? '−' : ''}${_kmh(l, s.abs() / 60)}'; // one decimal, as the speeds
     return [
-      Text(
+      SectionHeading(
         l.statsStartDelayTitle,
         style: TextStyle(
           fontSize: 14,
@@ -501,7 +501,10 @@ class _StatsScreenState extends State<StatsScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
       children: [
-        Text(_date(l, d.date), style: Theme.of(context).textTheme.titleLarge),
+        SectionHeading(
+          _date(l, d.date),
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
         const SizedBox(height: 12),
         Row(
           children: [
@@ -531,7 +534,7 @@ class _StatsScreenState extends State<StatsScreen> {
 
   Widget _title(String s) => Padding(
     padding: const EdgeInsets.only(top: 22, bottom: 8),
-    child: Text(
+    child: SectionHeading(
       s,
       style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
     ),
