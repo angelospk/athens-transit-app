@@ -1,5 +1,6 @@
 import 'package:athens_transit/ui/map_sel.dart';
 import 'package:athens_transit/ui/plan_rows.dart';
+import 'package:athens_transit/ui/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
@@ -103,6 +104,12 @@ void main() {
           find.descendant(of: rows.at(1), matching: find.text('πρόγραμμα')),
           findsOneWidget,
         );
+        LineBadge badge(String line) => t.widget<LineBadge>(
+          find.ancestor(of: find.text(line), matching: find.byType(LineBadge)),
+        );
+        expect(badge('550').quiet, isTrue);
+        expect(badge('022').quiet, isFalse);
+        expect(badge('025').quiet, isTrue);
         final missed = find.text('Μάλλον χάνεται');
         await t.scrollUntilVisible(missed, 160);
         await t.tap(missed);

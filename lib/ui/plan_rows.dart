@@ -216,14 +216,12 @@ class PlanRow extends StatelessWidget {
         ),
       ],
     );
-    final firstBus = rides
-        .where(
-          (ride) =>
-              PlanMode.forRide(ride.mode ?? r.lineMode(ride.line ?? '')) ==
-              PlanMode.bus,
-        )
-        .firstOrNull;
-    final quiet = firstBus != null && !firstBus.live;
+    bool isBus(PlanLeg ride) =>
+        PlanMode.forRide(ride.mode ?? r.lineMode(ride.line ?? '')) ==
+        PlanMode.bus;
+    bool quietRide(PlanLeg ride) => now && isBus(ride) && !ride.live;
+    final firstBus = rides.where(isBus).firstOrNull;
+    final quiet = firstBus != null && quietRide(firstBus);
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Material(
@@ -277,7 +275,7 @@ class PlanRow extends StatelessWidget {
                         context,
                         r,
                         rides[k],
-                        quiet: quiet && !rides[k].live,
+                        quiet: quietRide(rides[k]),
                       ),
                     ],
                     if (ends.last > 0) ...[

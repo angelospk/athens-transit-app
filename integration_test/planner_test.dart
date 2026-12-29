@@ -212,6 +212,14 @@ void main() {
         expect(find.byKey(const ValueKey('planTightBadge')), findsOneWidget);
         expect(find.text('αλλαγή άνετα'), findsNothing);
         expect(find.text('M1'), findsOneWidget);
+        final busRow = find.byWidgetPredicate(
+          (w) => w is PlanRow && w.it.rides.first.line == 'oasa:550',
+        );
+        final metroChip = find.descendant(
+          of: busRow,
+          matching: find.text('M2'),
+        );
+        expect(t.widget<Text>(metroChip).style?.color, const Color(0xFFFFFFFF));
         await idle(t, const Duration(seconds: 2));
 
         // A tight trip's detail: «Οριακά» with the reason, the best alternative and «Δες την».
