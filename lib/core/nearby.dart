@@ -166,6 +166,43 @@ List<NearbyStop> nearbyStops(TripIndex ix, Pt p, {double radiusM = 600, int max 
   ];
 }
 
+/// The nearby [nearbyStops] groups expanded into one row per GTFS platform: each stop gets its own id,
+/// distance, lines and direction, nearest first. A stop without a GTFS id (an old index) keeps its row
+/// with a null id.
+List<NearbyStop> nearbyPlatforms(TripIndex ix, Pt p, {double radiusM = 600, int max = 8}) {
+  final perStop = _linesPerStop(ix);
+  final seenIds = <String>{};
+  final rows = <(int, NearbyStop)>[];
+  for (final g in nearbyStops(ix, p, radiusM: radiusM, max: max)) {
+    for (final k in g.stopIndexes) {
+      final s = ix.s[k];
+      final id = k < ix.ids.length && ix.ids[k].isNotEmpty ? ix.ids[k] : null;
+      if (id != null && !seenIds.add(id)) continue;
+      final at = (s.$2, s.$3);
+      final d = distM(p, at);
+      rows.add((
+        rows.length,
+        NearbyStop(
+          name: s.$1,
+          lat: s.$2,
+          lon: s.$3,
+          distM: d,
+          stopIndexes: [k],
+          lines: sortLines(perStop[k]),
+          bearingDeg: bearingOrNull(p, at, d),
+          towards: _towardsOf(ix, [k]),
+          stopId: id,
+        ),
+      ));
+    }
+  }
+  rows.sort((a, b) {
+    final c = a.$2.distM.compareTo(b.$2.distM);
+    return c != 0 ? c : a.$1.compareTo(b.$1);
+  });
+  return [for (final r in rows) r.$2];
+}
+
 // The names a group of stops heads to: the backend's (trips.json `d`, as the stop card and the web show)
 // when it has them, else from the line variants (stopDirections).
 List<String> _towardsOf(TripIndex ix, List<int> members, {int max = 2}) {

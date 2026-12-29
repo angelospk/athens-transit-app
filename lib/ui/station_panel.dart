@@ -112,7 +112,7 @@ class _StationPanelState extends State<StationPanel> with WidgetsBindingObserver
     final rail = sel.railId != null;
     final ix = widget.ix;
     final trip = sel.fromTrip && !_fullStation; // only what the trip needs here
-    final stops = ix == null || trip ? const <NearbyStop>[] : nearbyStops(ix, sel.at, radiusM: 400, max: 4);
+    final stops = ix == null || trip ? const <NearbyStop>[] : nearbyPlatforms(ix, sel.at, radiusM: 400, max: 4);
     return ListView(
       controller: widget.scroll,
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),

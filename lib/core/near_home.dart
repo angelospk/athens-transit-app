@@ -104,7 +104,7 @@ List<NearPlace> nearPlaces(TripIndex? ix, List<Station> stations, Pt me,
   for (final r in radii) {
     out = [
       if (ix != null)
-        for (final s in nearbyStops(ix, me, radiusM: r, max: max)) _busPlace(s),
+        for (final s in nearbyPlatforms(ix, me, radiusM: r, max: max)) _busPlace(s),
       for (final s in stations)
         if (distM(me, (s.lat, s.lon)) case final d when d <= r) _stationPlace(s, me, d),
     ]..sort((a, b) => a.distM.compareTo(b.distM));
@@ -119,7 +119,7 @@ List<NearPlace> nearPlaces(TripIndex? ix, List<Station> stations, Pt me,
 List<NearPlace> nearbyForPlace(TripIndex? ix, List<Station> stations, Pt at, {int max = 8, double busM = 600, double stationM = 900}) {
   final all = [
     if (ix != null)
-      for (final s in nearbyStops(ix, at, radiusM: busM, max: max)) _busPlace(s),
+      for (final s in nearbyPlatforms(ix, at, radiusM: busM, max: max)) _busPlace(s),
     for (final s in stations)
       if (distM(at, (s.lat, s.lon)) case final d when d <= stationM) _stationPlace(s, at, d),
   ]..sort((a, b) => a.distM.compareTo(b.distM));
