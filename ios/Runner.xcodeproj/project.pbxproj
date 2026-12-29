@@ -154,6 +154,7 @@
 		1B3807A82CBDF667751E45EE /* StaseisWatchWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = StaseisWatchWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		1B6A0E4A788E8A84BCB09361 /* StaseisLive.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StaseisLive.swift; sourceTree = "<group>"; };
 		1DDD8AD22882F851E071513E /* StaseisWatchWidgets.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = StaseisWatchWidgets.entitlements; sourceTree = "<group>"; };
+		2DDD8AD22882F851E071513E /* StaseisLive.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = StaseisLive.entitlements; sourceTree = "<group>"; };
 		204D67924063464CC496B25E /* StaseisLive.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = StaseisLive.xcconfig; sourceTree = "<group>"; };
 		23F4D96AAB3C040EB4E8EEC5 /* StaseisLive.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = StaseisLive.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		244F9577D72ADBED7BB50209 /* DeepLink.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DeepLink.swift; sourceTree = "<group>"; };
@@ -407,6 +408,7 @@
 			isa = PBXGroup;
 			children = (
 				1B6A0E4A788E8A84BCB09361 /* StaseisLive.swift */,
+				2DDD8AD22882F851E071513E /* StaseisLive.entitlements */,
 				C0DE4A927132FA6AE77C5C33 /* LiveCardAttributes.swift */,
 				1A9A397A25B2E14DFDF99B88 /* Info.plist */,
 				ED85343947C095D18A67DB64 /* PrivacyInfo.xcprivacy */,
@@ -991,6 +993,7 @@
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = StaseisLive/StaseisLive.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				GENERATE_INFOPLIST_FILE = NO;
@@ -1277,6 +1280,7 @@
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = StaseisLive/StaseisLive.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				GENERATE_INFOPLIST_FILE = NO;
@@ -1305,6 +1309,7 @@
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = StaseisLive/StaseisLive.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				GENERATE_INFOPLIST_FILE = NO;

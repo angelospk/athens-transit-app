@@ -451,6 +451,8 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   int _vehiclesShown = 0; // drawn by the last draw; the 10 Hz in-between frames run only for a few (cost per frame)
   bool _vehiclesBusy = false; // an in-between frame still on its way to the map
   int _fullAt = 0; // ms of the last full draw from the timer
+  bool _drawBusy = false;
+  bool _fullDrawPending = false;
   VoidCallback? _retryCb;
 
   @override
@@ -2628,10 +2630,38 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
 
   // A draw runs on while the screen goes (a city switch rebuilds it): the map's calls and `context` then fail.
   // Only those failures are dropped; while the screen is up, an error still shows.
-  Future<void> _draw({bool vehiclesOnly = false}) =>
-      _drawNow(vehiclesOnly: vehiclesOnly).catchError(
-        (Object e, StackTrace s) => mounted ? Future<void>.error(e, s) : null,
-      );
+  Future<void> _draw({bool vehiclesOnly = false}) async {
+    // MapLibre calls are asynchronous. Coalesce redraw requests while one is
+    // running, and keep a full redraw ahead of a cheap vehicle frame.
+    if (_drawBusy) {
+      if (!vehiclesOnly) _fullDrawPending = true;
+      return;
+    }
+    _drawBusy = true;
+    try {
+      var onlyVehicles = vehiclesOnly;
+      while (mounted) {
+        try {
+          await _drawNow(vehiclesOnly: onlyVehicles);
+        } catch (e, s) {
+          if (mounted) {
+            FlutterError.reportError(
+              FlutterErrorDetails(
+                exception: e,
+                stack: s,
+                library: 'map redraw',
+              ),
+            );
+          }
+        }
+        if (!_fullDrawPending) break;
+        _fullDrawPending = false;
+        onlyVehicles = false;
+      }
+    } finally {
+      _drawBusy = false;
+    }
+  }
 
   Future<void> _drawNow({required bool vehiclesOnly}) async {
     final m = _map;

@@ -35,4 +35,19 @@ void main() {
       expect(homeSeen.isNotEmpty, homeCalls);
     });
   }
+
+  test('iOS configures the App Group before widget writes', () async {
+    final groups = <String>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('home_widget'), (call) async {
+      if (call.method == 'setAppGroupId') {
+        groups.add((call.arguments as Map<Object?, Object?>)['groupId'] as String);
+      }
+      return true;
+    });
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    await initWidgets();
+    debugDefaultTargetPlatformOverride = null;
+    expect(groups, ['group.gr.staseis.app']);
+  });
 }

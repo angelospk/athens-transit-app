@@ -31,6 +31,7 @@ import '../core/rider_progress.dart';
 import '../core/trip_bus.dart';
 import '../data/api.dart' show Api;
 import '../data/locate.dart' show quietPositionSample;
+import '../data/store.dart' show approxPoint;
 import '../l10n/l10n.dart';
 import 'map_sel.dart'
     show PlanEnd, showPlanner, startTripFocus, activeTrip, tripPreviewLeg;
@@ -800,7 +801,11 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
     if (_rerouteBusy || widget.trip.arrived) return;
     final deps = Deps.maybeOf(context);
     final api = deps?.api;
-    if (api == null || !api.net.value || widget.trip.to.pts.isEmpty) {
+    final store = deps?.store;
+    if (api == null ||
+        store == null ||
+        !api.net.value ||
+        widget.trip.to.pts.isEmpty) {
       if (mounted)
         setState(() => _rerouteStatus = context.l10n.tripRerouteOffline);
       return;
@@ -813,9 +818,10 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
     });
     try {
       final result = await api.planTry(
-        from,
+        approxPoint(from),
         widget.trip.to.pts.first,
         afterS: widget.nowS(),
+        modes: api.city == store.city ? store.planModes : PlanMode.all,
       );
       final itinerary = result.plan?.itineraries.firstOrNull;
       if (!mounted || itinerary == null) {

@@ -330,6 +330,7 @@ void main() {
       required int durationS,
       required int transfers,
       required List<Map<String, dynamic>> legs,
+      int walkM = 0,
     }) =>
         parsePlan({
           'itineraries': [
@@ -338,6 +339,7 @@ void main() {
               'arrive_at': departAt + durationS,
               'duration_s': durationS,
               'transfers': transfers,
+              'walk_m': walkM,
               'legs': legs,
             },
           ],
@@ -463,6 +465,24 @@ void main() {
         legs: [leg('ride', 'oasa:1', 'oasa:3', 1000, 2200, line: 'oasa:52', mode: 'bus', hops: 5)],
       );
       expect(rankPlans([later, earlier]).first, same(earlier));
+    });
+
+    test('prefers a close route with less walking', () {
+      final longWalk = makeIt(
+        departAt: 1000,
+        durationS: 30 * 60,
+        transfers: 0,
+        walkM: 1400,
+        legs: [leg('ride', 'oasa:1', 'oasa:3', 1000, 2800, line: 'oasa:long', mode: 'bus', hops: 12)],
+      );
+      final shortWalk = makeIt(
+        departAt: 1000,
+        durationS: 32 * 60,
+        transfers: 0,
+        walkM: 650,
+        legs: [leg('ride', 'oasa:1', 'oasa:3', 1000, 2920, line: 'oasa:short', mode: 'bus', hops: 12)],
+      );
+      expect(rankPlans([longWalk, shortWalk]).first.legs.first.line, 'oasa:short');
     });
   });
 

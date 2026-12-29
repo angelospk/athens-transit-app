@@ -11,6 +11,7 @@ import 'route_steps.dart';
 const _walkStepM = 40; // a walk under this is the same place: no step, its time joins the next wait
 const _railModes = {'metro', 'tram', 'suburban', 'rail'};
 const _walkMps = 1.33; // the planner's walking speed (staseis-rt #216)
+const _comfortableWalkM = 800;
 
 double _r4(double x) => (x * 1e4).round() / 1e4;
 
@@ -729,7 +730,10 @@ double planRiderScore(
   PlanResponse? response,
 }) {
   final transfers = _planTransfers(it);
-  var score = _planDurationMin(it) + transfers * planTransferPenaltyMin;
+  var score =
+      _planDurationMin(it) +
+      transfers * planTransferPenaltyMin +
+      max(0, it.walkM - _comfortableWalkM) / 60.0;
   if (hasDirect && transfers > 0 && _isShortNonRailFirstLeg(it, response)) {
     score += planShortFirstLegPenaltyMin;
   }

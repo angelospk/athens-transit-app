@@ -198,6 +198,7 @@ void main() {
     }
 
     expect(done, isTrue);
+    expect(store.widgetPlace?.name, homeName);
     expect(saved['p_place'], homeName);
     expect(saved['p_title'], homeName);
     expect(saved['p_sub'], 'Παγκράτι');

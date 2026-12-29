@@ -137,8 +137,9 @@ class AppMenu extends StatelessWidget {
               l.menuPlaces,
               () => go(l.menuPlaces, const PlacesScreen()),
             ),
-            // Home-screen widgets exist only on Android.
-            if (defaultTargetPlatform == TargetPlatform.android)
+            // Both Android and iOS have home-screen widgets.
+            if (defaultTargetPlatform == TargetPlatform.android ||
+                defaultTargetPlatform == TargetPlatform.iOS)
               item(
                 Icons.widgets_outlined,
                 l.menuWidgets,
@@ -883,6 +884,7 @@ class WidgetsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = Deps.of(context);
     final l = context.l10n;
+    final canPin = defaultTargetPlatform == TargetPlatform.android;
     return ListenableBuilder(
       listenable: d.store,
       builder: (context, _) => ListView(
@@ -918,22 +920,28 @@ class WidgetsScreen extends StatelessWidget {
               ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: FilledButton.icon(
-              icon: const Icon(Icons.add),
-              label: Text(l.widgetStopAdd),
-              onPressed: d.store.widgetStop == null
-                  ? null
-                  : () async {
-                      await pushWidget(d.store, d.live, force: true);
-                      await HomeWidget.requestPinWidget(
-                        androidName: 'StopWidgetProvider',
-                      );
-                    },
+          if (canPin)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: FilledButton.icon(
+                icon: const Icon(Icons.add),
+                label: Text(l.widgetStopAdd),
+                onPressed: d.store.widgetStop == null
+                    ? null
+                    : () async {
+                        await pushWidget(d.store, d.live, force: true);
+                        await HomeWidget.requestPinWidget(
+                          androidName: 'StopWidgetProvider',
+                        );
+                      },
+              ),
             ),
-          ),
-          if (d.store.city == City.athens)
+          if (!canPin)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+              child: Text(l.menuWidgetStopBody),
+            ),
+          if (canPin && d.store.city == City.athens)
             ListTile(
               leading: const Icon(Icons.home_outlined),
               title: Text(l.menuWidgetHome),

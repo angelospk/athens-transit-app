@@ -36,11 +36,12 @@ Future<void> showWidgetPlacePicker(
     ),
   );
   if (picked == null) return;
+  store.setWidgetPlace(picked);
   var resolvedRows = rows ?? const <Map<String, Object?>>[];
   var resolvedOffline = offline ?? false;
   if (rows == null && context.mounted) {
     final deps = Deps.maybeOf(context);
-    final stop = _stopForPlace(store, picked);
+    final stop = widgetStopForPlace(store, picked);
     if (deps != null && stop != null) {
       final board = StopBoard(
         deps.live,
@@ -80,24 +81,7 @@ Future<void> showWidgetPlacePicker(
       resolvedOffline = resolvedOffline || board.offline;
     }
   }
-  await pushPlaceWidget(
-    store,
-    picked,
-    resolvedRows,
-    offline: resolvedOffline,
-  );
-}
-
-FavStop? _stopForPlace(AppStore store, SavedPlace place) {
-  if (place.name == homeName) {
-    final homeStop = store.favs.where((f) => f.place == Place.home).firstOrNull;
-    if (homeStop != null) return homeStop;
-  }
-  if (place.name == workName) {
-    final workStop = store.favs.where((f) => f.place == Place.work).firstOrNull;
-    if (workStop != null) return workStop;
-  }
-  return store.widgetStop ?? store.favs.firstOrNull;
+  await pushPlaceWidget(store, picked, resolvedRows, offline: resolvedOffline);
 }
 
 Widget widgetPlaceTile(BuildContext context, AppStore store) => ListTile(
@@ -105,11 +89,11 @@ Widget widgetPlaceTile(BuildContext context, AppStore store) => ListTile(
   contentPadding: EdgeInsets.zero,
   minVerticalPadding: 12,
   leading: Icon(Icons.widgets_outlined, color: context.tones.muted),
-  title: const Text('Place widget', style: Ds.bodyStrong),
+  title: Text(context.l10n.menuPlaces, style: Ds.bodyStrong),
   subtitle: Text(
     store.places.isEmpty
-        ? 'Save Home or Work first'
-        : 'Choose Home, Work, or another saved place',
+        ? context.l10n.menuPlaceAdd
+        : context.l10n.menuPlacesNote,
     style: Ds.meta.copyWith(color: context.tones.muted),
   ),
   trailing: const Icon(Icons.chevron_right),

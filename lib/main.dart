@@ -45,6 +45,7 @@ import 'ui/widgets.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await initWidgets();
   recordErrors();
   // Preload dark map style behind startup so MapScreen receives it warm (P1.2).
   unawaited(darkStyle().catchError((_) => null));
@@ -134,7 +135,14 @@ class _CityRootState extends State<CityRoot> {
     final store = widget.store;
     loadLineColors(api); // line badges in their operator colours, as on the web
     final live = LiveHub(api, clockMs: widget.clockMs)..watch(store.myLines);
-    live.addListener(() => pushWidget(store, live));
+    live.addListener(() {
+      pushWidget(store, live);
+      if (store.widgetPlace == null) {
+        clearPlaceWidget();
+      } else {
+        refreshPlaceWidget(store, live);
+      }
+    });
     return live;
   }
 
@@ -182,6 +190,13 @@ class _CityRootState extends State<CityRoot> {
       _live,
       force: true,
     ); // a removed or reordered stop shows at once
+    if (store.widgetPlace == null ||
+        (store.widgetPlaceCity != null &&
+            store.widgetPlaceCity != store.city.id)) {
+      clearPlaceWidget();
+    } else {
+      refreshPlaceWidget(store, _live, force: true);
+    }
     syncWatch(
       store,
       _api.trips,

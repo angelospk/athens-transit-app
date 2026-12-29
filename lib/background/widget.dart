@@ -28,6 +28,7 @@ bool get _widgets => _isAndroid || _isIOS;
 
 const _iosStopWidget = 'StopHomeWidget';
 const _iosPlaceWidget = 'PlaceHomeWidget';
+const widgetAppGroupId = 'group.gr.staseis.app';
 
 String? _lastPlaceWidgetSnapshot;
 
@@ -36,6 +37,17 @@ String? _lastPlaceWidgetSnapshot;
 Future<void> _tail = Future.value();
 Future<void> _serial(Future<void> Function() job) =>
     _tail = _tail.then((_) => job());
+
+/// Configures the shared container used by the iOS app and WidgetKit extension.
+/// Android does not need this call.
+Future<void> initWidgets() async {
+  if (!_isIOS) return;
+  try {
+    await HomeWidget.setAppGroupId(widgetAppGroupId);
+  } catch (e) {
+    debugPrint('widget setup: $e');
+  }
+}
 
 // «Διαγραφή όλων» bumps it; a push takes the number when it builds its payload and writes nothing if the number
 // moved on, so a push built before the delete cannot bring the data back after it.
@@ -62,7 +74,8 @@ List<Map<String, Object?>> widgetRows(
       'at': [
         for (final a in [first, ...then].take(3)) now + a.etaS,
       ],
-      if (first.delayS case final d? when d >= lateDelayThresholdS || d <= earlyDelayThresholdS) ...{
+      if (first.delayS case final d?
+          when d >= lateDelayThresholdS || d <= earlyDelayThresholdS) ...{
         'delay': delayWords(d),
         'late': d >= lateDelayThresholdS,
       },
@@ -189,6 +202,19 @@ Future<void> clearAllWidgets() {
       } catch (e) {
         debugPrint('widget: $e');
       }
+    }
+  });
+}
+
+/// Clears only the saved-place widget after its place is deleted.
+Future<void> clearPlaceWidget() {
+  if (!_widgets) return Future.value();
+  _generation++;
+  return _serial(() async {
+    try {
+      await _clearPlace();
+    } catch (e) {
+      debugPrint('place widget: $e');
     }
   });
 }
@@ -333,11 +359,114 @@ Future<void> pushPlaceWidget(
   });
 }
 
+/// The stop used to build a saved-place widget. Home and Work keep their marked
+/// stop when available, then use the selected widget stop as a safe fallback.
+FavStop? widgetStopForPlace(AppStore store, SavedPlace place) {
+  if (place.name == homeName) {
+    final homeStop = store.favs.where((f) => f.place == Place.home).firstOrNull;
+    if (homeStop != null) return homeStop;
+  }
+  if (place.name == workName) {
+    final workStop = store.favs.where((f) => f.place == Place.work).firstOrNull;
+    if (workStop != null) return workStop;
+  }
+  return store.widgetStop ?? store.favs.firstOrNull;
+}
+
+int _lastPlaceRefresh = 0;
+Future<void> _placeRefreshTail = Future.value();
+
+/// Refreshes the selected place widget from the same live board as the stop
+/// widget. The one-minute guard keeps live listeners from queueing duplicate
+/// network requests.
+Future<void> refreshPlaceWidget(
+  AppStore store,
+  LiveHub live, {
+  bool force = false,
+}) {
+  return _placeRefreshTail = _placeRefreshTail.then(
+    (_) => _refreshPlaceWidget(store, live, force: force),
+  );
+}
+
+Future<void> _refreshPlaceWidget(
+  AppStore store,
+  LiveHub live, {
+  required bool force,
+}) async {
+  if (!_widgets) return;
+  final place = store.widgetPlace;
+  if (place == null) return;
+  if (store.widgetPlaceCity != null && store.widgetPlaceCity != store.city.id) {
+    await clearPlaceWidget();
+    return;
+  }
+  final refreshCity = store.city.id;
+  final now = live.nowS;
+  if (!force && now - _lastPlaceRefresh < 60) return;
+  _lastPlaceRefresh = now;
+  final stop = widgetStopForPlace(store, place);
+  if (stop == null) {
+    await pushPlaceWidget(store, place, const [], offline: true, now: now);
+    return;
+  }
+  final board = StopBoard(
+    live,
+    name: stop.name,
+    lat: stop.lat,
+    lon: stop.lon,
+    selected: stop.lines,
+    stopId: stop.stopId,
+  );
+  var offline = false;
+  try {
+    await board.load();
+  } catch (_) {
+    offline = true;
+  }
+  final groups = groupArrivals(board.arrivals);
+  final rows = widgetRows(store, groups, now);
+  for (final p in board.planned) {
+    if (groups.any(
+      (g) => g.$1.line == p.line && headsignTo(g.$1.headsign).to == p.head,
+    )) {
+      continue;
+    }
+    rows.add({
+      'line': p.line,
+      'bg': hex(lineColor(store, p.line).bg),
+      'fg': hex(lineColor(store, p.line).fg),
+      'note': '→ ${titleCase(p.head)} · ${l10n.stopArrivalsSchedule}',
+      'at': [for (final eta in p.etas) now + eta],
+      'scheduled': true,
+    });
+  }
+  rows.sort(
+    (a, b) => ((a['at'] as List).first as int).compareTo(
+      (b['at'] as List).first as int,
+    ),
+  );
+  if (store.widgetPlace?.name != place.name ||
+      store.widgetPlaceCity != refreshCity ||
+      store.city.id != refreshCity) {
+    return;
+  }
+  await pushPlaceWidget(
+    store,
+    place,
+    rows,
+    offline: offline || board.offline,
+    now: now,
+  );
+}
+
 @visibleForTesting
 void resetWidgetCacheForTest() {
   _tail = Future.value();
+  _placeRefreshTail = Future.value();
   _lastPush = 0;
   _lastWidgetTarget = null;
   _lastWidgetSnapshot = null;
   _lastPlaceWidgetSnapshot = null;
+  _lastPlaceRefresh = 0;
 }

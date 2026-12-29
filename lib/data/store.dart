@@ -220,6 +220,19 @@ class AppStore extends ChangeNotifier {
   _cities = {};
 
   final Map<String, String> _widgetStops = {};
+  String? _widgetPlaceName;
+  String? _widgetPlaceCity;
+
+  SavedPlace? get widgetPlace =>
+      _widgetPlaceName == null ? null : placeNamed(_widgetPlaceName!);
+  String? get widgetPlaceCity => _widgetPlaceCity;
+
+  void setWidgetPlace(SavedPlace place) {
+    if (!places.any((p) => p.name == place.name)) return;
+    _widgetPlaceName = place.name;
+    _widgetPlaceCity = city.id;
+    _save();
+  }
 
   /// One explicit widget stop per city; deleting it falls back to the first saved stop.
   FavStop? get widgetStop =>
@@ -262,6 +275,10 @@ class AppStore extends ChangeNotifier {
 
   void _load(Map<String, dynamic> j) {
     _widgetStops.clear();
+    _widgetPlaceName = j['widgetPlace'] as String?;
+    _widgetPlaceCity =
+        j['widgetPlaceCity'] as String? ??
+        (_widgetPlaceName == null ? null : City.athens.id);
     final widgetStops = j['widgetStops'];
     if (widgetStops is Map) {
       for (final e in widgetStops.entries) {
@@ -378,6 +395,8 @@ class AppStore extends ChangeNotifier {
               },
         },
       'widgetStops': _widgetStops,
+      if (_widgetPlaceName != null) 'widgetPlace': _widgetPlaceName,
+      if (_widgetPlaceCity != null) 'widgetPlaceCity': _widgetPlaceCity,
       'theme': theme.name,
       'locale': ?localeCode,
       'rules': [for (final r in rules) r.toJson()],
@@ -459,6 +478,10 @@ class AppStore extends ChangeNotifier {
 
   void removePlace(String name) {
     places = places.where((p) => p.name != name).toList();
+    if (_widgetPlaceName == name) {
+      _widgetPlaceName = null;
+      _widgetPlaceCity = null;
+    }
     _save();
   }
 
