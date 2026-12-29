@@ -14,7 +14,9 @@ import 'rail_plan.dart';
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('Follow keeps the delayed departure and the train after restore', (t) async {
+  testWidgets('Follow keeps the delayed departure and the train after restore', (
+    t,
+  ) async {
     final n = nowS() ~/ 60 * 60 + 60;
     final net = railPlan(n);
     await startApp(t, net, () async {
@@ -61,9 +63,11 @@ void main() {
       final tick = TripTick(now: n + 601);
       final state = tripStep(s.plan, s.run, tick).run;
       final card = tripCardText(lookupAppLocalizations(greek), s, state, tick);
-      debugPrint('TRACE n=$n expected=$liveAt scheduled=${n + 600} '
-          'index=$idx run=${a.steps[idx].run} active=${a.plan.legs[idx].departAt} '
-          'saved=${s.plan.legs[idx].departAt} restored=${restored.plan.legs[idx].departAt} restoredRun=${restored.steps[idx].run}');
+      debugPrint(
+        'TRACE n=$n expected=$liveAt scheduled=${n + 600} '
+        'index=$idx run=${a.steps[idx].run} active=${a.plan.legs[idx].departAt} '
+        'saved=${s.plan.legs[idx].departAt} restored=${restored.plan.legs[idx].departAt} restoredRun=${restored.steps[idx].run}',
+      );
       debugPrint('TRACE tick=${tick.now} phase=${state.phase} card=$card');
       final departure = tripStep(s.plan, s.run, TripTick(now: liveAt)).run;
       debugPrint('TRACE tick=$liveAt phase=${departure.phase}');

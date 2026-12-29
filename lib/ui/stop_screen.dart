@@ -51,7 +51,12 @@ class StopPanel extends StatefulWidget {
 
 /// Trip actions shared by the bus, station and municipal stop cards.
 class StopPlannerActions extends StatelessWidget {
-  const StopPlannerActions({super.key, required this.name, required this.at, required this.lines});
+  const StopPlannerActions({
+    super.key,
+    required this.name,
+    required this.at,
+    required this.lines,
+  });
 
   final String name;
   final Pt at;
@@ -60,7 +65,11 @@ class StopPlannerActions extends StatelessWidget {
   void _plan({required bool from}) {
     final end = (label: titleCase(name), pts: [at]);
     mapSel.value = null;
-    showPlanner(from: from ? end : null, to: from ? null : end, stopLines: {end: lines});
+    showPlanner(
+      from: from ? end : null,
+      to: from ? null : end,
+      stopLines: {end: lines},
+    );
   }
 
   @override
@@ -453,7 +462,11 @@ class _StopPanelState extends State<StopPanel>
                 const CloseSel(),
               ],
             ),
-            StopPlannerActions(name: stop.name, at: (stop.lat, stop.lon), lines: stop.lines),
+            StopPlannerActions(
+              name: stop.name,
+              at: (stop.lat, stop.lon),
+              lines: stop.lines,
+            ),
             // Home/work and which way the buses leave here (as the web); no line count (UX v2, 3A).
             if ([
                   if (fav?.place == Place.home) tx.commonHome,

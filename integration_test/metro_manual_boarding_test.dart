@@ -93,10 +93,12 @@ void main() {
         await tap(find.text('Έφτασα'));
         await waitFor(t, find.text('Είμαι στην αποβάθρα'));
         await openTripAllSteps(t);
-        await tap(find.descendant(
-          of: find.byKey(const ValueKey('tripStep1')),
-          matching: find.text('Είμαι στην αποβάθρα'),
-        ));
+        await tap(
+          find.descendant(
+            of: find.byKey(const ValueKey('tripStep1')),
+            matching: find.text('Είμαι στην αποβάθρα'),
+          ),
+        );
         await waitFor(t, find.text('Περιμένεις το M2'));
         await TripBg.pending;
         final waiting = (await readSavedTrip())!;

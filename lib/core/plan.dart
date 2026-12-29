@@ -982,7 +982,9 @@ class TripDraw {
 int? tripLegForStep(TripDraw? draw, RouteStep step) {
   if (draw == null || draw.legs.isEmpty) return null;
   if (step.fromAt case final at? when step.exit) {
-    final arrival = draw.legs.reversed.where((leg) => leg.kind == 'ride' && distM(leg.toAt, at) < 40).firstOrNull;
+    final arrival = draw.legs.reversed
+        .where((leg) => leg.kind == 'ride' && distM(leg.toAt, at) < 40)
+        .firstOrNull;
     if (arrival != null) return arrival.featureIndex;
   }
   final wantKind = step.kind == StepKind.walk ? 'walk' : 'ride';

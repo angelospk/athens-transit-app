@@ -41,7 +41,8 @@ class LineSel extends MapSel {
   const LineSel(this.line, {this.variants, this.stop, this.notice});
   final Uri? notice;
   final String line;
-  final Set<String>? variants; // one direction picked in the line's sheet; null: all
+  final Set<String>?
+  variants; // one direction picked in the line's sheet; null: all
   final StopRef? stop; // the stop it was opened from: the card's own stop when the direction serves it
 }
 
@@ -49,29 +50,49 @@ class LineSel extends MapSel {
 // Opened from a step of a planned trip ([fromTrip]): the panel puts the trip's line and way first, and the
 // entrance or exit of that step, and keeps the rest of the station one tap away.
 class StationSel extends MapSel {
-  const StationSel(this.name, this.at,
-      {this.lines = const [], this.railId, this.focusLine, this.focusToward, this.focusExit, this.focusExitAt, this.fromTrip = false});
+  const StationSel(
+    this.name,
+    this.at, {
+    this.lines = const [],
+    this.railId,
+    this.focusLine,
+    this.focusToward,
+    this.focusExit,
+    this.focusExitAt,
+    this.fromTrip = false,
+  });
   final String name;
   final Pt at;
   final List<String> lines; // metro/tram line ids, or suburban corridor ids
   final String? railId;
   final String? focusLine; // the trip's line here: a metro/tram line ('M3') or a suburban corridor id ('PIRAIR')
-  final String? focusToward; // the trip's way on it: the line's end ('ΑΕΡΟΔΡΟΜΙΟ')
+  final String?
+  focusToward; // the trip's way on it: the line's end ('ΑΕΡΟΔΡΟΜΙΟ')
   final String? focusExit; // the named entrance or exit the trip uses here
   final Pt? focusExitAt; // where it is: Google Maps walking to it
   final bool fromTrip;
 }
 
 class PlaceSel extends MapSel {
-  const PlaceSel(this.name, this.at, {this.detail = '', this.address, this.number, this.requested});
+  const PlaceSel(
+    this.name,
+    this.at, {
+    this.detail = '',
+    this.address,
+    this.number,
+    this.requested,
+  });
   final String name; // an address or a place from the search
   final Pt at;
   final String detail;
-  final AddressCheck? address; // unconfirmed/ambiguous: no route until a map pin is confirmed
+  final AddressCheck?
+  address; // unconfirmed/ambiguous: no route until a map pin is confirmed
   final String? number; // requested house number for the warning
-  final String? requested; // the typed query, kept as the label after pin confirmation
+  final String?
+  requested; // the typed query, kept as the label after pin confirmation
 
-  bool get needsPin => address == AddressCheck.unconfirmed || address == AddressCheck.ambiguous;
+  bool get needsPin =>
+      address == AddressCheck.unconfirmed || address == AddressCheck.ambiguous;
 }
 
 /// Confirming a map pin for an unconfirmed/ambiguous search result: the result and the chosen point.
@@ -162,8 +183,10 @@ VoidCallback? searchReturn;
 
 void _track() {
   final v = mapSel.value;
-  if (addressPin.value != null && !(v is PlaceSel && identical(addressPin.value!.place, v))) {
-    addressPin.value = null; // another selection or none: the pin in progress goes
+  if (addressPin.value != null &&
+      !(v is PlaceSel && identical(addressPin.value!.place, v))) {
+    addressPin.value =
+        null; // another selection or none: the pin in progress goes
   }
   final was = _last;
   _last = v;
@@ -174,7 +197,10 @@ void _track() {
     if (!_goingBack) searchReturn = null;
     // Closed: the trip goes; back to its pages keeps it, and so does a trip being followed.
     if (!_goingBack && activeTrip.value == null) clearTripPreview();
-  } else if (!_goingBack && was != null && !identical(was, v) && !_same(was, v)) {
+  } else if (!_goingBack &&
+      was != null &&
+      !identical(was, v) &&
+      !_same(was, v)) {
     final seen = _history.indexWhere((h) => _same(h, v));
     if (seen >= 0) {
       // Returning to an earlier stop/station (e.g. «Απέναντι στάση» A → B → A) unwinds instead of ping-ponging.
@@ -188,39 +214,69 @@ void _track() {
 
 bool _sameStop(StopRef a, StopRef b) =>
     (a.stopId != null && b.stopId != null && a.stopId == b.stopId) ||
-    (a.name == b.name && (a.lat - b.lat).abs() < 1e-5 && (a.lon - b.lon).abs() < 1e-5);
+    (a.name == b.name &&
+        (a.lat - b.lat).abs() < 1e-5 &&
+        (a.lon - b.lon).abs() < 1e-5);
 
 bool _sameStation(StationSel a, StationSel b) =>
-    a.name == b.name && (a.at.$1 - b.at.$1).abs() < 1e-5 && (a.at.$2 - b.at.$2).abs() < 1e-5;
+    a.name == b.name &&
+    (a.at.$1 - b.at.$1).abs() < 1e-5 &&
+    (a.at.$2 - b.at.$2).abs() < 1e-5;
 
 bool _same(MapSel a, MapSel b) => switch ((a, b)) {
-      (LineSel(line: final x), LineSel(line: final y)) => x == y,
-      (BusSel(line: final l1, vehicleId: final v1), BusSel(line: final l2, vehicleId: final v2)) => l1 == l2 && v1 == v2,
-      (MuniSel(card: final x), MuniSel(card: final y)) => x.id == y.id,
-      (StopSel(stop: final x), StopSel(stop: final y)) => _sameStop(x, y),
-      (StationSel() && final x, StationSel() && final y) => _sameStation(x, y),
+  (LineSel(line: final x), LineSel(line: final y)) => x == y,
+  (
+    BusSel(line: final l1, vehicleId: final v1),
+    BusSel(line: final l2, vehicleId: final v2),
+  ) =>
+    l1 == l2 && v1 == v2,
+  (MuniSel(card: final x), MuniSel(card: final y)) => x.id == y.id,
+  (StopSel(stop: final x), StopSel(stop: final y)) => _sameStop(x, y),
+  (StationSel() && final x, StationSel() && final y) => _sameStation(x, y),
+  _ => false,
+};
+
+// A bus opened with its stop (a tapped notification) goes back to that stop even without history.
+bool canMapBack() =>
+    _history.isNotEmpty ||
+    _return != null ||
+    searchReturn != null ||
+    switch (mapSel.value) {
+      BusSel(stop: _?) => true,
       _ => false,
     };
 
-// A bus opened with its stop (a tapped notification) goes back to that stop even without history.
-bool canMapBack() => _history.isNotEmpty || _return != null || searchReturn != null || switch (mapSel.value) { BusSel(stop: _?) => true, _ => false };
-
 /// What «‹ Πίσω» goes back to, in words: the level before, or the home sheet.
 String backLabel() {
-  final prev = _history.lastOrNull ?? switch (mapSel.value) { BusSel(stop: final s?) => StopSel(s), _ => null };
+  final prev =
+      _history.lastOrNull ??
+      switch (mapSel.value) {
+        BusSel(stop: final s?) => StopSel(s),
+        _ => null,
+      };
   return switch (prev) {
-    null => searchReturn != null ? l10n.searchBackLabel : _return == null ? l10n.mapNearYou : _return!.last.settings.name ?? l10n.mapSelBack,
+    null =>
+      searchReturn != null
+          ? l10n.searchBackLabel
+          : _return == null
+          ? l10n.mapNearYou
+          : _return!.last.settings.name ?? l10n.mapSelBack,
     StopSel(:final stop) => titleCase(stop.name),
     BusSel(:final line) || LineSel(:final line) => l10n.mapSelLine(line),
     StationSel(:final name) || PlaceSel(:final name) => titleCase(name),
-    MuniSel(:final card) => card.ref == null ? card.name : l10n.mapSelLine(card.ref!),
+    MuniSel(:final card) =>
+      card.ref == null ? card.name : l10n.mapSelLine(card.ref!),
     MuniStopSel(:final stop) => stop.name ?? l10n.mapSelStop,
   };
 }
 
 /// The phone's back button leaves the app only from here: nothing open on the map, the home sheet folded to its bar,
 /// no trip followed.
-bool atHome() => mapSel.value == null && !homeOpen.value && activeTrip.value == null && plannerMapPick.value == null;
+bool atHome() =>
+    mapSel.value == null &&
+    !homeOpen.value &&
+    activeTrip.value == null &&
+    plannerMapPick.value == null;
 
 /// The phone's back button, one step at a time: the open menu (it covers the rest), then the search, then the
 /// stop fix, then a followed trip (trip focus mode, with Undo), then the sheet (see [mapBack]).
@@ -245,16 +301,18 @@ void showTripStoppedUndo(BuildContext context, ActiveTrip trip) {
   if (messenger == null) return;
   messenger
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(
-      duration: const Duration(seconds: 5),
-      content: Text(l10n.tripStopped),
-      action: SnackBarAction(
-        label: l10n.tripRerouteUndo,
-        onPressed: () {
-          if (activeTrip.value == null) startTripFocus(trip, city: trip.city);
-        },
+    ..showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 5),
+        content: Text(l10n.tripStopped),
+        action: SnackBarAction(
+          label: l10n.tripRerouteUndo,
+          onPressed: () {
+            if (activeTrip.value == null) startTripFocus(trip, city: trip.city);
+          },
+        ),
       ),
-    ));
+    );
 }
 
 void mapBack() {
@@ -276,19 +334,27 @@ void mapBack() {
       final pages = _return;
       mapSel.value = null;
       for (final p in pages ?? const <MaterialPageRoute<dynamic>>[]) {
-        navKey.currentState?.push(MaterialPageRoute<void>(
-          builder: p.builder,
-          settings: RouteSettings(name: p.settings.name, arguments: _Reopened(_kept[p])),
-        ));
+        navKey.currentState?.push(
+          MaterialPageRoute<void>(
+            builder: p.builder,
+            settings: RouteSettings(
+              name: p.settings.name,
+              arguments: _Reopened(_kept[p]),
+            ),
+          ),
+        );
       }
     }
   } finally {
     _goingBack = false;
   }
 }
+
 final followBus = ValueNotifier(false); // the map keeps the open bus in view
 final homeTab = ValueNotifier(0); // the home sheet's tab, the last one while folded: 0 «Κοντά σου», 1 «Αγαπημένα»
-final homeOpen = ValueNotifier(false); // the home sheet is open on [homeTab]; folded, only the bar shows on the map
+final homeOpen = ValueNotifier(
+  false,
+); // the home sheet is open on [homeTab]; folded, only the bar shows on the map
 
 /// A tap on a tab of the home bar: folded, the sheet opens on it; on the open tab it folds; the other tab switches
 /// (the sheet keeps its height).
@@ -300,6 +366,7 @@ void tapHomeTab(int i) {
   homeTab.value = i;
   homeOpen.value = true;
 }
+
 final navKey = GlobalKey<NavigatorState>();
 
 /// The routes of navKey, the map first: a jump to the map keeps the pages over it to reopen them.
@@ -307,14 +374,17 @@ class PageLog extends NavigatorObserver {
   final routes = <Route<dynamic>>[];
   @override
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
-    if (previousRoute == null) routes.clear(); // a new navigator (a test, a restart)
+    if (previousRoute == null)
+      routes.clear(); // a new navigator (a test, a restart)
     routes.add(route);
   }
 
   @override
-  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) => routes.remove(route);
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      routes.remove(route);
   @override
-  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) => routes.remove(route);
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      routes.remove(route);
   @override
   void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
     final i = oldRoute == null ? -1 : routes.indexOf(oldRoute);
@@ -322,7 +392,8 @@ class PageLog extends NavigatorObserver {
   }
 
   // The full pages over the map, not the sheets and dialogs on them.
-  List<MaterialPageRoute<dynamic>> get pages => routes.skip(1).whereType<MaterialPageRoute<dynamic>>().toList();
+  List<MaterialPageRoute<dynamic>> get pages =>
+      routes.skip(1).whereType<MaterialPageRoute<dynamic>>().toList();
 }
 
 final pageLog = PageLog();
@@ -343,15 +414,23 @@ void keepPageState(BuildContext context, Object state) {
 
 /// What the page kept, when back reopened it (see showOnMap); null for a page opened anew.
 Object? reopenedState(BuildContext context) =>
-    switch (ModalRoute.of(context)?.settings.arguments) { _Reopened(:final state) => state, _ => null };
+    switch (ModalRoute.of(context)?.settings.arguments) {
+      _Reopened(:final state) => state,
+      _ => null,
+    };
 
 /// A page over the map, with its title and a back arrow. The title also names it for «‹ Πίσω».
 Future<void> openPage(String title, Widget body) =>
-    navKey.currentState?.push(MaterialPageRoute<void>(
-      settings: RouteSettings(name: title),
-      // The Android navigation bar (3 buttons or gestures) and the iPhone home indicator lie over the page's foot.
-      builder: (_) => Scaffold(appBar: AppBar(title: Text(title)), body: SafeArea(top: false, child: body)),
-    )) ??
+    navKey.currentState?.push(
+      MaterialPageRoute<void>(
+        settings: RouteSettings(name: title),
+        // The Android navigation bar (3 buttons or gestures) and the iPhone home indicator lie over the page's foot.
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: Text(title)),
+          body: SafeArea(top: false, child: body),
+        ),
+      ),
+    ) ??
     Future.value();
 
 var _toMapping = false;
@@ -376,7 +455,9 @@ void leftTripPage() {
 void startTripFocus(ActiveTrip trip, {String? city}) {
   activeTrip.value = trip;
   mapSel.value = null;
-  _toMap(keepTrip: true); // the route screen's back must not take the trip off the map
+  _toMap(
+    keepTrip: true,
+  ); // the route screen's back must not take the trip off the map
   previewTrip(trip.draw, trip.from, trip.to);
   syncActiveTripToWatch(trip, city: city);
 }
@@ -414,23 +495,37 @@ bool finishPlannerMapPick([Pt? at]) {
   final pick = plannerMapPick.value;
   if (pick == null) return false;
   plannerMapPick.value = null;
-  openPlannerPage(PlannerScreen(stopLines: pick.stopLines), restored: pick.restore(at));
+  openPlannerPage(
+    PlannerScreen(stopLines: pick.stopLines),
+    restored: pick.restore(at),
+  );
   return true;
 }
 
-void showPlanner({PlanEnd? from, PlanEnd? to, bool keepTrip = false, Map<PlanEnd, List<String>> stopLines = const {}}) {
+void showPlanner({
+  PlanEnd? from,
+  PlanEnd? to,
+  bool keepTrip = false,
+  Map<PlanEnd, List<String>> stopLines = const {},
+}) {
   plannerMapPick.value = null;
-  if (!keepTrip && activeTrip.value != null) stopTripFocus(); // a new trip to plan: the followed one leaves the map
+  if (!keepTrip && activeTrip.value != null)
+    stopTripFocus(); // a new trip to plan: the followed one leaves the map
   _toMap(keepTrip: keepTrip); // first: a planner already open closes, and leaves the request to the new one
   planRequest.value = (from: from, to: to);
   openPlannerPage(PlannerScreen(stopLines: stopLines));
 }
 
 void openPlannerPage(PlannerScreen planner, {Object? restored}) {
-  navKey.currentState?.push(MaterialPageRoute<void>(
-    settings: RouteSettings(name: l10n.plannerTitle, arguments: restored == null ? null : _Reopened(restored)),
-    builder: (_) => planner,
-  ));
+  navKey.currentState?.push(
+    MaterialPageRoute<void>(
+      settings: RouteSettings(
+        name: l10n.plannerTitle,
+        arguments: restored == null ? null : _Reopened(restored),
+      ),
+      builder: (_) => planner,
+    ),
+  );
 }
 
 /// Opens s on the map's sheet. From a page: back from s reopens the pages it closed.
@@ -445,7 +540,9 @@ void showOnMap(MapSel s, {bool frame = true, bool keepTripPreview = false}) {
     }
   }
   final pages = pageLog.pages;
-  _toMap(keepTrip: true); // a trip on the map stays: back reopens its route screen
+  _toMap(
+    keepTrip: true,
+  ); // a trip on the map stays: back reopens its route screen
   followBus.value = false;
   if (frame) _frameNext = true;
   mapSel.value = s;

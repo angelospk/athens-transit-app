@@ -45,32 +45,58 @@ void main() {
 
     test('any past clock time means tomorrow, including 03:00 at 13:00', () {
       final now = DateTime.utc(2026, 12, 12, 11); // Athens 13:00
-      expect(laterAfterS(const TimeOfDay(hour: 3, minute: 0), now), DateTime.utc(2026, 12, 13, 1).millisecondsSinceEpoch ~/ 1000);
-      expect(laterAfterS(const TimeOfDay(hour: 8, minute: 0), now), DateTime.utc(2026, 12, 13, 6).millisecondsSinceEpoch ~/ 1000);
+      expect(
+        laterAfterS(const TimeOfDay(hour: 3, minute: 0), now),
+        DateTime.utc(2026, 12, 13, 1).millisecondsSinceEpoch ~/ 1000,
+      );
+      expect(
+        laterAfterS(const TimeOfDay(hour: 8, minute: 0), now),
+        DateTime.utc(2026, 12, 13, 6).millisecondsSinceEpoch ~/ 1000,
+      );
     });
 
     test('explicit tomorrow retains a future afternoon time', () {
       final now = DateTime.utc(2026, 12, 12, 11);
-      expect(laterAfterS(const TimeOfDay(hour: 15, minute: 0), now, tomorrow: true), DateTime.utc(2026, 12, 13, 13).millisecondsSinceEpoch ~/ 1000);
+      expect(
+        laterAfterS(const TimeOfDay(hour: 15, minute: 0), now, tomorrow: true),
+        DateTime.utc(2026, 12, 13, 13).millisecondsSinceEpoch ~/ 1000,
+      );
     });
 
     test('tomorrow uses the destination day DST offset', () {
       final now = DateTime.utc(2026, 3, 28, 12); // day before spring change
-      expect(laterAfterS(const TimeOfDay(hour: 8, minute: 0), now), DateTime.utc(2026, 3, 29, 5).millisecondsSinceEpoch ~/ 1000);
+      expect(
+        laterAfterS(const TimeOfDay(hour: 8, minute: 0), now),
+        DateTime.utc(2026, 3, 29, 5).millisecondsSinceEpoch ~/ 1000,
+      );
     });
 
     test('confirming the current minute remains Now across endpoint-selection delay', () {
-      final confirmed = departureChoice(const TimeOfDay(hour: 15, minute: 0),
-          DateTime.utc(2026, 7, 8, 12, 0, 43, 999));
-      expect(confirmed, isNull, reason: 'Now is represented without an expiring timestamp');
-      expect(departureChoice(const TimeOfDay(hour: 15, minute: 0),
-          DateTime.utc(2026, 7, 8, 12, 0, 43), tomorrow: true),
-          DateTime.utc(2026, 7, 9, 12));
+      final confirmed = departureChoice(
+        const TimeOfDay(hour: 15, minute: 0),
+        DateTime.utc(2026, 7, 8, 12, 0, 43, 999),
+      );
+      expect(
+        confirmed,
+        isNull,
+        reason: 'Now is represented without an expiring timestamp',
+      );
+      expect(
+        departureChoice(
+          const TimeOfDay(hour: 15, minute: 0),
+          DateTime.utc(2026, 7, 8, 12, 0, 43),
+          tomorrow: true,
+        ),
+        DateTime.utc(2026, 7, 9, 12),
+      );
     });
 
     test('exact current Athens minute returns now', () {
       final now = DateTime.utc(2026, 7, 8, 12, 0, 43);
-      expect(laterAfterS(const TimeOfDay(hour: 15, minute: 0), now), now.millisecondsSinceEpoch ~/ 1000);
+      expect(
+        laterAfterS(const TimeOfDay(hour: 15, minute: 0), now),
+        now.millisecondsSinceEpoch ~/ 1000,
+      );
     });
   });
 
@@ -96,7 +122,9 @@ void main() {
 
     Future<void> settle(WidgetTester t) async {
       for (var i = 0; i < 15; i++) {
-        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await t.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
         await t.pump(const Duration(milliseconds: 50));
       }
     }
@@ -105,10 +133,7 @@ void main() {
       debugLocale = greek;
       SharedPreferences.setMockInitialValues({});
       final store = AppStore(await SharedPreferences.getInstance());
-      final api = Api(
-        client: client,
-        cache: MemoryCache(),
-      );
+      final api = Api(client: client, cache: MemoryCache());
       await t.runAsync(loadPlacesIndex);
       await t.pumpWidget(
         Deps(
@@ -120,7 +145,10 @@ void main() {
             locale: greek,
             supportedLocales: AppLocalizations.supportedLocales,
             localizationsDelegates: AppLocalizations.localizationsDelegates,
-            builder: (c, child) => MediaQuery(data: MediaQuery.of(c).copyWith(alwaysUse24HourFormat: true), child: child!),
+            builder: (c, child) => MediaQuery(
+              data: MediaQuery.of(c).copyWith(alwaysUse24HourFormat: true),
+              child: child!,
+            ),
             home: const Scaffold(body: PlannerScreen()),
           ),
         ),
@@ -128,180 +156,248 @@ void main() {
       await settle(t);
     }
 
-    http.Response jsonRes(String body) => http.Response(body, 200, headers: {'content-type': 'application/json; charset=utf-8'});
+    http.Response jsonRes(String body) => http.Response(
+      body,
+      200,
+      headers: {'content-type': 'application/json; charset=utf-8'},
+    );
 
-    testWidgets('the nearest metro fills only the chosen endpoint and hides while typing', (t) async {
-      const channel = MethodChannel('flutter.baseflow.com/geolocator');
-      t.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
-        if (call.method == 'checkPermission') return 3;
-        if (call.method == 'isLocationServiceEnabled') return true;
-        if (call.method == 'getLastKnownPosition') {
-          return {'latitude': 37.9755, 'longitude': 23.7355, 'timestamp': DateTime.now().millisecondsSinceEpoch, 'accuracy': 5.0};
-        }
-        return null;
-      });
-      addTearDown(() => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
-      final metroLoaded = Completer<void>();
-      final client = MockClient((req) async {
-        final p = req.url.path;
-        if (p.endsWith('trips.json')) return jsonRes(tripsJson);
-        if (p.endsWith('lines.json')) return jsonRes(linesJson);
-        if (p.endsWith('metro.json')) {
-          await metroLoaded.future;
-          return jsonRes(
-            jsonEncode({
-              'lines': {},
-              'stations': [
-                {
-                  'name': 'Τραμ',
-                  'lat': 37.9755,
-                  'lon': 23.7355,
-                  'lines': ['T6'],
-                },
-                {
-                  'name': 'Σύνταγμα',
-                  'lat': 37.9756,
-                  'lon': 23.7356,
-                  'lines': ['M2', 'M3'],
-                },
-                {
-                  'name': 'Ομόνοια',
-                  'lat': 37.9842,
-                  'lon': 23.7281,
-                  'lines': ['M1', 'M2'],
-                },
-              ],
-            }),
-          );
-        }
-        if (req.url.host == 'geocode.haroldpoi.dev') {
-          return jsonRes('{"features":[]}');
-        }
-        return http.Response('', 404);
-      });
-      await pumpPlanner(t, client);
-      await t.tap(find.text('Προς'));
-      await settle(t);
-      final nearestMetro = find.byKey(const ValueKey('nearestMetro'));
-      expect(nearestMetro, findsNothing);
-      metroLoaded.complete();
-      for (var i = 0; i < 10 && nearestMetro.evaluate().isEmpty; i++) {
+    testWidgets(
+      'the nearest metro fills only the chosen endpoint and hides while typing',
+      (t) async {
+        const channel = MethodChannel('flutter.baseflow.com/geolocator');
+        t.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+          call,
+        ) async {
+          if (call.method == 'checkPermission') return 3;
+          if (call.method == 'isLocationServiceEnabled') return true;
+          if (call.method == 'getLastKnownPosition') {
+            return {
+              'latitude': 37.9755,
+              'longitude': 23.7355,
+              'timestamp': DateTime.now().millisecondsSinceEpoch,
+              'accuracy': 5.0,
+            };
+          }
+          return null;
+        });
+        addTearDown(
+          () => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            channel,
+            null,
+          ),
+        );
+        final metroLoaded = Completer<void>();
+        final client = MockClient((req) async {
+          final p = req.url.path;
+          if (p.endsWith('trips.json')) return jsonRes(tripsJson);
+          if (p.endsWith('lines.json')) return jsonRes(linesJson);
+          if (p.endsWith('metro.json')) {
+            await metroLoaded.future;
+            return jsonRes(
+              jsonEncode({
+                'lines': {},
+                'stations': [
+                  {
+                    'name': 'Τραμ',
+                    'lat': 37.9755,
+                    'lon': 23.7355,
+                    'lines': ['T6'],
+                  },
+                  {
+                    'name': 'Σύνταγμα',
+                    'lat': 37.9756,
+                    'lon': 23.7356,
+                    'lines': ['M2', 'M3'],
+                  },
+                  {
+                    'name': 'Ομόνοια',
+                    'lat': 37.9842,
+                    'lon': 23.7281,
+                    'lines': ['M1', 'M2'],
+                  },
+                ],
+              }),
+            );
+          }
+          if (req.url.host == 'geocode.haroldpoi.dev') {
+            return jsonRes('{"features":[]}');
+          }
+          return http.Response('', 404);
+        });
+        await pumpPlanner(t, client);
+        await t.tap(find.text('Προς'));
         await settle(t);
-      }
-      expect(nearestMetro, findsOneWidget);
-      expect(find.widgetWithText(ListTile, 'Σύνταγμα'), findsOneWidget);
-      await t.enterText(find.byType(TextField), 'Ομό');
-      await t.pump();
-      expect(find.byKey(const ValueKey('nearestMetro')), findsNothing);
-      await t.enterText(find.byType(TextField), '');
-      await t.pump();
-      await t.tap(find.byKey(const ValueKey('nearestMetro')));
-      await settle(t);
-      expect(find.text('Σύνταγμα'), findsOneWidget);
-      expect(find.text('Η θέση μου'), findsOneWidget, reason: 'the origin remains the current location');
-    });
+        final nearestMetro = find.byKey(const ValueKey('nearestMetro'));
+        expect(nearestMetro, findsNothing);
+        metroLoaded.complete();
+        for (var i = 0; i < 10 && nearestMetro.evaluate().isEmpty; i++) {
+          await settle(t);
+        }
+        expect(nearestMetro, findsOneWidget);
+        expect(find.widgetWithText(ListTile, 'Σύνταγμα'), findsOneWidget);
+        await t.enterText(find.byType(TextField), 'Ομό');
+        await t.pump();
+        expect(find.byKey(const ValueKey('nearestMetro')), findsNothing);
+        await t.enterText(find.byType(TextField), '');
+        await t.pump();
+        await t.tap(find.byKey(const ValueKey('nearestMetro')));
+        await settle(t);
+        expect(find.text('Σύνταγμα'), findsOneWidget);
+        expect(
+          find.text('Η θέση μου'),
+          findsOneWidget,
+          reason: 'the origin remains the current location',
+        );
+      },
+    );
 
-    testWidgets('Koropi suburban station does not suppress the Koropi area ~2.5 km away', (t) async {
-      final client = MockClient((req) async {
-        final p = req.url.path;
-        if (p.endsWith('trips.json')) return jsonRes(tripsJson);
-        if (p.endsWith('lines.json')) return jsonRes(linesJson);
-        if (p.endsWith('metro.json')) {
-          return jsonRes('{"lines":{},"stations":[]}');
-        }
-        if (req.url.host == 'geocode.haroldpoi.dev') {
-          return jsonRes('{"features":[]}');
-        }
-        return http.Response('', 404);
-      });
-      await pumpPlanner(t, client);
-      // Open "Προς" picker.
-      await t.tap(find.text('Προς'));
-      await settle(t);
-      await t.enterText(find.byType(TextField), 'Κορωπί');
-      await t.pump();
-      await t.pump(const Duration(milliseconds: 250));
-      // Both the Προαστιακός station «Κορωπί» and the gazetteer area «Κορωπί» (~2.5 km apart) appear.
-      expect(find.widgetWithText(ListTile, 'Κορωπί'), findsNWidgets(2));
-      expect(find.text('Περιοχή'), findsOneWidget);
-      expect(find.textContaining('Πειραιάς – Αεροδρόμιο'), findsOneWidget);
-    });
+    testWidgets(
+      'Koropi suburban station does not suppress the Koropi area ~2.5 km away',
+      (t) async {
+        final client = MockClient((req) async {
+          final p = req.url.path;
+          if (p.endsWith('trips.json')) return jsonRes(tripsJson);
+          if (p.endsWith('lines.json')) return jsonRes(linesJson);
+          if (p.endsWith('metro.json')) {
+            return jsonRes('{"lines":{},"stations":[]}');
+          }
+          if (req.url.host == 'geocode.haroldpoi.dev') {
+            return jsonRes('{"features":[]}');
+          }
+          return http.Response('', 404);
+        });
+        await pumpPlanner(t, client);
+        // Open "Προς" picker.
+        await t.tap(find.text('Προς'));
+        await settle(t);
+        await t.enterText(find.byType(TextField), 'Κορωπί');
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 250));
+        // Both the Προαστιακός station «Κορωπί» and the gazetteer area «Κορωπί» (~2.5 km apart) appear.
+        expect(find.widgetWithText(ListTile, 'Κορωπί'), findsNWidgets(2));
+        expect(find.text('Περιοχή'), findsOneWidget);
+        expect(find.textContaining('Πειραιάς – Αεροδρόμιο'), findsOneWidget);
+      },
+    );
 
-    testWidgets('confirming the current minute keeps Now after a delayed rebuild', (t) async {
-      var calls = 0;
-      Uri? planUrl;
-      final client = MockClient((req) async {
-        final p = req.url.path;
-        if (p.endsWith('trips.json')) return jsonRes(tripsJson);
-        if (p.endsWith('lines.json')) return jsonRes(linesJson);
-        if (p.endsWith('metro.json')) return jsonRes('{"lines":{},"stations":[]}');
-        if (p.contains('/v2/plan')) {
-          calls++;
-          planUrl = req.url;
-          return jsonRes('{"itineraries":[],"lines":{},"stops":{}}');
-        }
-        return http.Response('', 404);
-      });
-      planRequest.value = (from: (label: 'Αφετηρία', pts: const [(37.9755, 23.7355)]), to: (label: 'Τέρμα', pts: const [(37.9855, 23.7455)]));
-      await pumpPlanner(t, client);
-      await t.tap(find.text('Αργότερα'));
-      await settle(t);
-      final ok = MaterialLocalizations.of(t.element(find.byType(AlertDialog))).okButtonLabel;
-      await t.tap(find.text(ok));
-      await settle(t);
-      await t.runAsync(() => Future<void>.delayed(const Duration(seconds: 2)));
-      await t.pump(const Duration(minutes: 1));
-      await settle(t);
-      expect(t.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Τώρα')).selected, isTrue);
-      expect(calls, greaterThan(0));
-      expect(planUrl!.queryParameters.keys.any((key) => key.contains('after')), isFalse);
-      expect(find.byKey(const ValueKey('plannerLaterPassed')), findsNothing);
-    });
-
-    testWidgets('picking 03:05 selects its next occurrence and sends that date to /v2/plan', (t) async {
-      var planCalls = 0;
-      Uri? planUrl;
-      final client = MockClient((req) async {
-        final p = req.url.path;
-        if (p.endsWith('trips.json')) return jsonRes(tripsJson);
-        if (p.endsWith('lines.json')) return jsonRes(linesJson);
-        if (p.endsWith('metro.json')) {
-          return jsonRes('{"lines":{},"stations":[]}');
-        }
-        if (p.contains('/v2/plan')) {
-          planCalls++;
-          planUrl = req.url;
-          return jsonRes('{"itineraries":[],"lines":{},"stops":{}}');
-        }
-        return http.Response('', 404);
-      });
-      planRequest.value = (from: (label: 'Αφετηρία', pts: const [(37.9755, 23.7355)]), to: (label: 'Τέρμα', pts: const [(37.9855, 23.7455)]));
-      await pumpPlanner(t, client);
-      final before = planCalls;
-      // Pick a time guaranteed to have already passed today in Athens (unless Athens is 03:00–03:05).
-      final w = athensWall(DateTime.now().toUtc());
-      if (w.hour >= 4) {
+    testWidgets(
+      'confirming the current minute keeps Now after a delayed rebuild',
+      (t) async {
+        var calls = 0;
+        Uri? planUrl;
+        final client = MockClient((req) async {
+          final p = req.url.path;
+          if (p.endsWith('trips.json')) return jsonRes(tripsJson);
+          if (p.endsWith('lines.json')) return jsonRes(linesJson);
+          if (p.endsWith('metro.json'))
+            return jsonRes('{"lines":{},"stations":[]}');
+          if (p.contains('/v2/plan')) {
+            calls++;
+            planUrl = req.url;
+            return jsonRes('{"itineraries":[],"lines":{},"stops":{}}');
+          }
+          return http.Response('', 404);
+        });
+        planRequest.value = (
+          from: (label: 'Αφετηρία', pts: const [(37.9755, 23.7355)]),
+          to: (label: 'Τέρμα', pts: const [(37.9855, 23.7455)]),
+        );
+        await pumpPlanner(t, client);
         await t.tap(find.text('Αργότερα'));
         await settle(t);
-        await t.tap(find.byKey(const ValueKey('departureTime')));
+        final ok = MaterialLocalizations.of(t.element(find.byType(AlertDialog)))
+            .okButtonLabel;
+        await t.tap(find.text(ok));
         await settle(t);
-        // Switch time picker to keyboard entry and enter 03:05 (already passed whenever Athens hour >= 4).
-        await t.tap(find.byIcon(Icons.keyboard_outlined));
+        await t.runAsync(
+          () => Future<void>.delayed(const Duration(seconds: 2)),
+        );
+        await t.pump(const Duration(minutes: 1));
         await settle(t);
-        final fields = find.byType(TextFormField);
-        await t.enterText(fields.at(0), '03');
-        await t.enterText(fields.at(1), '05');
-        final ok = MaterialLocalizations.of(t.element(find.byType(TimePickerDialog))).okButtonLabel;
-        await t.tap(find.text(ok).last);
-        await settle(t);
-        expect(t.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Αύριο')).selected, isTrue);
-        await t.tap(find.text(ok).last);
-        await settle(t);
-        expect(find.text('Αύριο 03:05'), findsOneWidget);
-        expect(planCalls, greaterThan(before));
-        expect(planUrl!.queryParameters.values, contains(laterAfterS(const TimeOfDay(hour: 3, minute: 5), DateTime.now().toUtc()).toString()));
+        expect(
+          t
+              .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Τώρα'))
+              .selected,
+          isTrue,
+        );
+        expect(calls, greaterThan(0));
+        expect(
+          planUrl!.queryParameters.keys.any((key) => key.contains('after')),
+          isFalse,
+        );
         expect(find.byKey(const ValueKey('plannerLaterPassed')), findsNothing);
-      }
-    });
+      },
+    );
+
+    testWidgets(
+      'picking 03:05 selects its next occurrence and sends that date to /v2/plan',
+      (t) async {
+        var planCalls = 0;
+        Uri? planUrl;
+        final client = MockClient((req) async {
+          final p = req.url.path;
+          if (p.endsWith('trips.json')) return jsonRes(tripsJson);
+          if (p.endsWith('lines.json')) return jsonRes(linesJson);
+          if (p.endsWith('metro.json')) {
+            return jsonRes('{"lines":{},"stations":[]}');
+          }
+          if (p.contains('/v2/plan')) {
+            planCalls++;
+            planUrl = req.url;
+            return jsonRes('{"itineraries":[],"lines":{},"stops":{}}');
+          }
+          return http.Response('', 404);
+        });
+        planRequest.value = (
+          from: (label: 'Αφετηρία', pts: const [(37.9755, 23.7355)]),
+          to: (label: 'Τέρμα', pts: const [(37.9855, 23.7455)]),
+        );
+        await pumpPlanner(t, client);
+        final before = planCalls;
+        // Pick a time guaranteed to have already passed today in Athens (unless Athens is 03:00–03:05).
+        final w = athensWall(DateTime.now().toUtc());
+        if (w.hour >= 4) {
+          await t.tap(find.text('Αργότερα'));
+          await settle(t);
+          await t.tap(find.byKey(const ValueKey('departureTime')));
+          await settle(t);
+          // Switch time picker to keyboard entry and enter 03:05 (already passed whenever Athens hour >= 4).
+          await t.tap(find.byIcon(Icons.keyboard_outlined));
+          await settle(t);
+          final fields = find.byType(TextFormField);
+          await t.enterText(fields.at(0), '03');
+          await t.enterText(fields.at(1), '05');
+          final ok = MaterialLocalizations.of(
+            t.element(find.byType(TimePickerDialog)),
+          ).okButtonLabel;
+          await t.tap(find.text(ok).last);
+          await settle(t);
+          expect(
+            t
+                .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Αύριο'))
+                .selected,
+            isTrue,
+          );
+          await t.tap(find.text(ok).last);
+          await settle(t);
+          expect(find.text('Αύριο 03:05'), findsOneWidget);
+          expect(planCalls, greaterThan(before));
+          expect(
+            planUrl!.queryParameters.values,
+            contains(
+              laterAfterS(
+                const TimeOfDay(hour: 3, minute: 5),
+                DateTime.now().toUtc(),
+              ).toString(),
+            ),
+          );
+          expect(
+            find.byKey(const ValueKey('plannerLaterPassed')),
+            findsNothing,
+          );
+        }
+      },
+    );
   });
 }

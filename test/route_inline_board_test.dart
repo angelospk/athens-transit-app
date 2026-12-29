@@ -24,7 +24,9 @@ import 'memory_cache.dart';
 
 const _now = 1791187852;
 const _stopId = '100';
-const Pt _start = (37.9755, 23.7355), _depot = (37.9810, 23.7310), _end = (38.0734, 23.8082);
+const Pt _start = (37.9755, 23.7355),
+    _depot = (37.9810, 23.7310),
+    _end = (38.0734, 23.8082);
 
 final PlanEnd _from = (label: 'Σύνταγμα', pts: const [_start]);
 final PlanEnd _to = (label: 'Κηφισιά', pts: const [_end]);
@@ -56,14 +58,37 @@ const _steps = [
     stops: 3,
     min: 8,
   ),
-  RouteStep(kind: StepKind.walk, from: 'ΤΕΛΟΣ', to: '', fromAt: (37.9900, 23.7400), min: 3),
+  RouteStep(
+    kind: StepKind.walk,
+    from: 'ΤΕΛΟΣ',
+    to: '',
+    fromAt: (37.9900, 23.7400),
+    min: 3,
+  ),
 ];
 
 // A ride, the way out of its station, a street walk and a bus: the way out must keep its station, not
 // open the bus's stop because a bus follows it.
 const _metroToBus = [
-  RouteStep(kind: StepKind.metro, line: 'M2', from: 'ΣΥΝΤΑΓΜΑ', to: 'ΟΜΟΝΟΙΑ', fromAt: _start, toAt: _depot, min: 4, wait: 2),
-  RouteStep(kind: StepKind.walk, from: 'ΟΜΟΝΟΙΑ', to: 'ΟΜΟΝΟΙΑ', fromAt: _depot, toAt: _depot, min: 2, exit: true),
+  RouteStep(
+    kind: StepKind.metro,
+    line: 'M2',
+    from: 'ΣΥΝΤΑΓΜΑ',
+    to: 'ΟΜΟΝΟΙΑ',
+    fromAt: _start,
+    toAt: _depot,
+    min: 4,
+    wait: 2,
+  ),
+  RouteStep(
+    kind: StepKind.walk,
+    from: 'ΟΜΟΝΟΙΑ',
+    to: 'ΟΜΟΝΟΙΑ',
+    fromAt: _depot,
+    toAt: _depot,
+    min: 2,
+    exit: true,
+  ),
   RouteStep(kind: StepKind.walk, from: '', to: 'ΑΡΧΗ', toAt: _depot, min: 4),
   RouteStep(
     kind: StepKind.bus,
@@ -108,8 +133,12 @@ Map<String, Object?> _board() => {
 
 /// Mounts the route screen and returns its live hub (the boarding stop's line data is staged on it).
 /// [clock] is the app's clock in seconds: moving it forwards also ages the API's caches.
-Future<LiveHub> _mount(WidgetTester t, int Function() clock, List<int> boards,
-    {List<RouteStep> steps = _steps}) async {
+Future<LiveHub> _mount(
+  WidgetTester t,
+  int Function() clock,
+  List<int> boards, {
+  List<RouteStep> steps = _steps,
+}) async {
   SharedPreferences.setMockInitialValues({});
   final api = Api(
     client: MockClient((req) async {
@@ -154,7 +183,13 @@ Future<LiveHub> _mount(WidgetTester t, int Function() clock, List<int> boards,
         locale: const Locale('en'),
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
-        home: RouteScreen(ix: _ix, steps: steps, from: _from, to: _to, live: true),
+        home: RouteScreen(
+          ix: _ix,
+          steps: steps,
+          from: _from,
+          to: _to,
+          live: true,
+        ),
       ),
     ),
   );
@@ -171,29 +206,43 @@ void main() {
   setUp(() => mapSel.value = null);
   tearDown(() => mapSel.value = null);
 
-  testWidgets('a step tap opens its stop\'s board in place, a second tap closes it', (t) async {
-    var now = _now;
-    await _mount(t, () => now, []);
-    const board = ValueKey('routeInlineBoard');
-    expect(find.byKey(board), findsNothing);
-    expect(find.byIcon(Icons.expand_more), findsOneWidget, reason: 'only the ride step owns the stop dropdown (no double dropdown)');
+  testWidgets(
+    'a step tap opens its stop\'s board in place, a second tap closes it',
+    (t) async {
+      var now = _now;
+      await _mount(t, () => now, []);
+      const board = ValueKey('routeInlineBoard');
+      expect(find.byKey(board), findsNothing);
+      expect(
+        find.byIcon(Icons.expand_more),
+        findsOneWidget,
+        reason:
+            'only the ride step owns the stop dropdown (no double dropdown)',
+      );
 
-    await t.tap(find.byKey(const ValueKey('routeStepTap1')));
-    await t.pumpAndSettle();
-    expect(find.byKey(board), findsOneWidget);
-    expect(find.text('Next arrivals'), findsOneWidget);
-    expect(find.text('Updates every 30 s'), findsOneWidget);
-    expect(find.text('Stop card ›'), findsOneWidget);
-    // The lines and their next minutes.
-    expect(find.descendant(of: find.byKey(board), matching: find.text('040')), findsOneWidget);
-    expect(find.descendant(of: find.byKey(board), matching: find.text('2′')), findsOneWidget);
-    expect(find.byIcon(Icons.expand_less), findsOneWidget);
+      await t.tap(find.byKey(const ValueKey('routeStepTap1')));
+      await t.pumpAndSettle();
+      expect(find.byKey(board), findsOneWidget);
+      expect(find.text('Next arrivals'), findsOneWidget);
+      expect(find.text('Updates every 30 s'), findsOneWidget);
+      expect(find.text('Stop card ›'), findsOneWidget);
+      // The lines and their next minutes.
+      expect(
+        find.descendant(of: find.byKey(board), matching: find.text('040')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: find.byKey(board), matching: find.text('2′')),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.expand_less), findsOneWidget);
 
-    await t.tap(find.byKey(const ValueKey('routeStepTap1')));
-    await t.pumpAndSettle();
-    expect(find.byKey(board), findsNothing);
-    await _dispose(t);
-  });
+      await t.tap(find.byKey(const ValueKey('routeStepTap1')));
+      await t.pumpAndSettle();
+      expect(find.byKey(board), findsNothing);
+      await _dispose(t);
+    },
+  );
 
   testWidgets('the open board asks its stop again every 30 s', (t) async {
     var now = _now;
@@ -214,63 +263,114 @@ void main() {
     await _dispose(t);
   });
 
-  testWidgets('the board\'s link opens the full stop card and its own taps do not close it', (t) async {
-    var now = _now;
-    await _mount(t, () => now, []);
-    const board = ValueKey('routeInlineBoard');
-    await t.tap(find.byKey(const ValueKey('routeStepTap1')));
-    await t.pumpAndSettle();
-    // A tap on the board's own text is the board's, not the step's: the step stays open.
-    await t.tap(find.text('Updates every 30 s'));
-    await t.pumpAndSettle();
-    expect(find.byKey(board), findsOneWidget);
+  testWidgets(
+    'the board\'s link opens the full stop card and its own taps do not close it',
+    (t) async {
+      var now = _now;
+      await _mount(t, () => now, []);
+      const board = ValueKey('routeInlineBoard');
+      await t.tap(find.byKey(const ValueKey('routeStepTap1')));
+      await t.pumpAndSettle();
+      // A tap on the board's own text is the board's, not the step's: the step stays open.
+      await t.tap(find.text('Updates every 30 s'));
+      await t.pumpAndSettle();
+      expect(find.byKey(board), findsOneWidget);
 
-    await t.tap(find.byKey(const ValueKey('routeInlineBoardCard')));
-    await t.pumpAndSettle();
-    final sel = mapSel.value;
-    expect(sel, isA<StopSel>(), reason: 'the full stop card, on the map');
-    expect((sel! as StopSel).stop.name, 'ΑΡΧΗ');
-    expect((sel as StopSel).stop.stopId, _stopId);
-    await _dispose(t);
-  });
+      await t.tap(find.byKey(const ValueKey('routeInlineBoardCard')));
+      await t.pumpAndSettle();
+      final sel = mapSel.value;
+      expect(sel, isA<StopSel>(), reason: 'the full stop card, on the map');
+      expect((sel! as StopSel).stop.name, 'ΑΡΧΗ');
+      expect((sel as StopSel).stop.stopId, _stopId);
+      await _dispose(t);
+    },
+  );
 
-  testWidgets('the boarding walk previews the leg and offers a separate stop-card action', (t) async {
-    var now = _now;
-    await _mount(t, () => now, []);
-    await t.tap(find.byKey(const ValueKey('routeStepTap0')));
-    await t.pumpAndSettle();
-    expect(find.byKey(const ValueKey('routeInlineBoard')), findsNothing, reason: 'no double dropdown on walk step');
-    expect(mapSel.value, isNull);
-    await t.tap(find.byKey(const ValueKey('routeStepMap0')));
-    await t.pumpAndSettle();
-    expect(mapSel.value, isA<StopSel>());
-    expect((mapSel.value! as StopSel).stop.stopId, _stopId);
-    await _dispose(t);
-  });
+  testWidgets(
+    'the boarding walk previews the leg and offers a separate stop-card action',
+    (t) async {
+      var now = _now;
+      await _mount(t, () => now, []);
+      await t.tap(find.byKey(const ValueKey('routeStepTap0')));
+      await t.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('routeInlineBoard')),
+        findsNothing,
+        reason: 'no double dropdown on walk step',
+      );
+      expect(mapSel.value, isNull);
+      await t.tap(find.byKey(const ValueKey('routeStepMap0')));
+      await t.pumpAndSettle();
+      expect(mapSel.value, isA<StopSel>());
+      expect((mapSel.value! as StopSel).stop.stopId, _stopId);
+      await _dispose(t);
+    },
+  );
 
-  test('a station step has no stop board: it keeps opening its station on the map', () {
-    const station = [
-      RouteStep(kind: StepKind.walk, from: '', to: 'ΣΥΝΤΑΓΜΑ', toAt: _start, min: 4),
-      RouteStep(kind: StepKind.metro, line: 'M3', from: 'ΣΥΝΤΑΓΜΑ', to: 'ΚΗΦΙΣΙΑ', fromAt: _start, toAt: _end, min: 20),
-    ];
-    for (var k = 0; k < station.length; k++) {
-      expect(boardOfStep(_ix, station, k), isNull, reason: 'step $k');
-    }
-    expect(boardOfStep(_ix, _steps, 0), isNull, reason: 'walk ending at the next ride boarding stop has no duplicate board');
-    expect(boardOfStep(_ix, _steps, 1)?.stopId, _stopId);
-    expect(boardOfStep(_ix, _steps, 2), isNull, reason: 'the walk to the trip\'s end');
-  });
+  test(
+    'a station step has no stop board: it keeps opening its station on the map',
+    () {
+      const station = [
+        RouteStep(
+          kind: StepKind.walk,
+          from: '',
+          to: 'ΣΥΝΤΑΓΜΑ',
+          toAt: _start,
+          min: 4,
+        ),
+        RouteStep(
+          kind: StepKind.metro,
+          line: 'M3',
+          from: 'ΣΥΝΤΑΓΜΑ',
+          to: 'ΚΗΦΙΣΙΑ',
+          fromAt: _start,
+          toAt: _end,
+          min: 20,
+        ),
+      ];
+      for (var k = 0; k < station.length; k++) {
+        expect(boardOfStep(_ix, station, k), isNull, reason: 'step $k');
+      }
+      expect(
+        boardOfStep(_ix, _steps, 0),
+        isNull,
+        reason:
+            'walk ending at the next ride boarding stop has no duplicate board',
+      );
+      expect(boardOfStep(_ix, _steps, 1)?.stopId, _stopId);
+      expect(
+        boardOfStep(_ix, _steps, 2),
+        isNull,
+        reason: 'the walk to the trip\'s end',
+      );
+    },
+  );
 
   test('the way out of a station has no card, even when a bus follows it', () {
     // A train, the way out, a street walk and a bus: the way out is still the station's step.
     expect(boardOfStep(_ix, _metroToBus, 0), isNull, reason: 'the ride');
-    expect(boardOfStep(_ix, _metroToBus, 1), isNull, reason: 'the way out of the station');
-    expect(boardOfStep(_ix, _metroToBus, 2), isNull, reason: 'walk ending at the next bus boarding stop has no duplicate board');
-    expect(boardOfStep(_ix, _metroToBus, 3)?.stopId, _stopId, reason: 'the bus');
+    expect(
+      boardOfStep(_ix, _metroToBus, 1),
+      isNull,
+      reason: 'the way out of the station',
+    );
+    expect(
+      boardOfStep(_ix, _metroToBus, 2),
+      isNull,
+      reason:
+          'walk ending at the next bus boarding stop has no duplicate board',
+    );
+    expect(
+      boardOfStep(_ix, _metroToBus, 3)?.stopId,
+      _stopId,
+      reason: 'the bus',
+    );
     expect(routeStepSel(_metroToBus, 1, ix: _ix, from: _from, to: _to), isNull);
   });
 
-  testWidgets('the way out stays on the trip steps without opening a board', (t) async {
+  testWidgets('the way out stays on the trip steps without opening a board', (
+    t,
+  ) async {
     var now = _now;
     await _mount(t, () => now, [], steps: _metroToBus);
     const board = ValueKey('routeInlineBoard');
@@ -285,7 +385,10 @@ void main() {
     await t.tap(bus);
     await t.pumpAndSettle();
     expect(find.byKey(board), findsOneWidget);
-    expect(find.descendant(of: find.byKey(board), matching: find.text('040')), findsOneWidget);
+    expect(
+      find.descendant(of: find.byKey(board), matching: find.text('040')),
+      findsOneWidget,
+    );
     await _dispose(t);
   });
 }
