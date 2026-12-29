@@ -112,10 +112,7 @@ class _LinePanelState extends State<LinePanel>
     if (st == null) _load();
     if (_me == null) {
       knownPosition().then((p) {
-        if (mounted && p != null) {
-          setState(() => _me = p);
-          unawaited(_loadRiderBoard());
-        }
+        if (mounted && p != null) setState(() => _me = p);
       });
     }
   }
@@ -138,8 +135,6 @@ class _LinePanelState extends State<LinePanel>
       _history = null;
       _historyFor = null;
       _load();
-    } else if (old.variants != widget.variants || old.from != widget.from) {
-      unawaited(_loadRiderBoard());
     }
   }
 
@@ -175,7 +170,7 @@ class _LinePanelState extends State<LinePanel>
     d.live.loadQuality([
       line,
     ]); // the levels of its buses (the hub asks a line at most every 10 s)
-    unawaited(_loadRiderBoard());
+    if (_riderBoardStop case final id?) unawaited(_loadRiderBoard(id));
     if (d.store.myLines.contains(line))
       return; // one of my lines: the hub polls it
     try {
@@ -187,108 +182,20 @@ class _LinePanelState extends State<LinePanel>
     }
   }
 
-  // The rider stop's rail as _directions picks it, so the stop and its board can be resolved outside build.
-  ({List<String> order, Set<String> dir})? _railSelection(LineStatic s) {
-    final groups = directionGroups(s);
-    final picked = widget.variants;
-    if (groups.length > 2) {
-      final every = lineRoutes(s, s.variants.keys);
-      if (every.length > _drawMax) {
-        final r = picked == null
-            ? null
-            : every.where((r) => setEquals(r.variants, picked)).firstOrNull;
-        return r == null ? null : (order: r.stops, dir: r.variants);
-      }
-    }
-    var on = picked == null
-        ? null
-        : groups.where((g) => g.variants.any(picked.contains)).firstOrNull;
-    final two = groups.length == 2;
-    if (groups.length == 1) on = groups.first;
-    if (two && on == null) {
-      final from = widget.from;
-      final at = from == null
-          ? const <String>{}
-          : stopIdsNear(
-              s,
-              from.name,
-              from.lat,
-              from.lon,
-              stopId: from.stopId,
-            ).toSet();
-      on =
-          groups
-              .where(
-                (g) => g.variants.any(
-                  (v) => s.variants[v]!.stops.any(at.contains),
-                ),
-              )
-              .firstOrNull ??
-          groups.first;
-    }
-    if (on == null) return null;
-    final routes = lineRoutes(s, on.variants, terminus: on.to);
-    final starts = manyStarts(s, routes);
-    final route = starts && picked != null
-        ? routes.where((r) => setEquals(r.variants, picked)).firstOrNull
-        : null;
-    final main = on.variants.reduce(
-      (a, b) =>
-          s.variants[a]!.stops.length >= s.variants[b]!.stops.length ? a : b,
-    );
-    return (
-      order: route?.stops ?? s.variants[main]!.stops,
-      dir: route?.variants ?? on.variants,
-    );
+  // The rider stop's board from /v1/stops/{id}: its measured range and waiting state, as the stop card
+  // uses them. Fetched when _rail picks the stop, on each live refresh and when the stop changes; a
+  // warming/empty/failed board leaves the line's own live arrivals as the fallback.
+  void _syncRiderBoard(String? id) {
+    if (_riderBoardStop == id) return;
+    _riderBoardStop = id;
+    _riderBoard = null;
+    if (id == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _riderBoardStop == id) unawaited(_loadRiderBoard(id));
+    });
   }
 
-  // The rider stop's board from /v1/stops/{id}: its measured range and waiting state, as the stop card
-  // uses them. Fetched on load, on each live refresh and when the rider stop changes; a null/absent stop,
-  // or a warming/empty/failed board, leaves the line's own live arrivals as the fallback.
-  Future<void> _loadRiderBoard() async {
-    if (!mounted) return;
-    final s = st;
-    final sel = s == null ? null : _railSelection(s);
-    String? id;
-    if (s != null && sel != null) {
-      final f = widget.from;
-      final fromIds = f == null
-          ? const <String>{}
-          : stopIdsNear(
-              s,
-              f.name,
-              f.lat,
-              f.lon,
-              stopId: f.stopId,
-            ).toSet();
-      final me = lineStopFor(s, sel.dir, fromIds: fromIds, pos: _me);
-      final meStop = me == null ? null : s.stops[me.id];
-      if (me != null && meStop != null) {
-        final markIds = stopIdsNear(
-          s,
-          meStop.name,
-          meStop.lat,
-          meStop.lon,
-          stopId: me.id,
-        ).toSet();
-        if (sel.order.indexWhere(markIds.contains) >= 0) id = me.id;
-      }
-    }
-    if (id == null) {
-      if (_riderBoard != null || _riderBoardStop != null) {
-        setState(() {
-          _riderBoard = null;
-          _riderBoardStop = null;
-        });
-      }
-      return;
-    }
-    if (_riderBoardStop != id) {
-      setState(() {
-        _riderBoard = null;
-        _riderBoardStop = id;
-      });
-    }
+  Future<void> _loadRiderBoard(String id) async {
     final api = Deps.of(context).api;
     final line = widget.line;
     try {
@@ -931,6 +838,7 @@ class _LinePanelState extends State<LinePanel>
             stopId: me.id,
           ).toSet();
     final mark = order.indexWhere(markIds.contains);
+    _syncRiderBoard(mark >= 0 && me != null ? me.id : null);
     final yours = me != null && fromIds.contains(me.id);
     final focus = mark >= 0 ? mark : (onRail.isEmpty ? null : at(onRail.first));
     final keep = {
@@ -1246,9 +1154,9 @@ class _LinePanelState extends State<LinePanel>
                             }(),
                           ),
                         if (athens &&
-                            arrivals
-                                .take(2)
-                                .any((a) => a.waiting && a.etaS >= 45))
+                            arrivals.isNotEmpty &&
+                            arrivals.first.waiting &&
+                            arrivals.first.etaS >= 45)
                           Padding(
                             padding: const EdgeInsets.only(left: 4),
                             child: Text(
