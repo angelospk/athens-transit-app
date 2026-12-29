@@ -5341,6 +5341,12 @@ abstract class AppLocalizations {
   /// **'Δες τη διαδρομή στον χάρτη'**
   String get routeShowOnMap;
 
+  /// No description provided for @routeStepOnMap.
+  ///
+  /// In el, this message translates to:
+  /// **'Άνοιξε στον χάρτη'**
+  String get routeStepOnMap;
+
   /// Route screen: shares the trip as a Telegram message.
   ///
   /// In el, this message translates to:

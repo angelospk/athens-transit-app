@@ -3392,6 +3392,9 @@ class AppLocalizationsEl extends AppLocalizations {
   String get routeShowOnMap => 'Δες τη διαδρομή στον χάρτη';
 
   @override
+  String get routeStepOnMap => 'Άνοιξε στον χάρτη';
+
+  @override
   String get routeShareTelegram => 'Στείλε το στο Telegram';
 
   @override

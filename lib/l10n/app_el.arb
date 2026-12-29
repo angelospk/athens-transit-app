@@ -3534,6 +3534,7 @@
     "description": "Route screen of a timed trip: its times are the timetable's."
   },
   "routeShowOnMap": "Δες τη διαδρομή στον χάρτη",
+  "routeStepOnMap": "Άνοιξε στον χάρτη",
   "routeShareTelegram": "Στείλε το στο Telegram",
   "@routeShareTelegram": {
     "description": "Route screen: shares the trip as a Telegram message."

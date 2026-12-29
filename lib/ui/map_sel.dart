@@ -120,6 +120,26 @@ final tripDraw = ValueNotifier<TripDraw?>(null);
 /// Selected leg feature index in [tripDraw] for step-to-map highlighting; null: show all legs equally.
 final tripPreviewLeg = ValueNotifier<int?>(null);
 
+typedef TripEnds = ({Pt? from, Pt? to});
+final tripEnds = ValueNotifier<TripEnds?>(null);
+
+bool get tripInFocus => activeTrip.value != null || tripDraw.value != null;
+
+void previewTrip(TripDraw? draw, PlanEnd from, PlanEnd to) {
+  tripEnds.value = (from: from.pts.firstOrNull, to: to.pts.firstOrNull);
+  tripPreviewLeg.value = null;
+  tripDraw.value = draw;
+}
+
+void clearTripPreview() {
+  final followed = activeTrip.value;
+  tripEnds.value = followed == null
+      ? null
+      : (from: followed.from.pts.firstOrNull, to: followed.to.pts.firstOrNull);
+  tripPreviewLeg.value = null;
+  tripDraw.value = followed?.draw;
+}
+
 /// The trip the user follows on the map (trip focus mode, UX v2 7A frame 3); null: none. Set by «Ακολούθησε τη
 /// διαδρομή» on the route screen ([startTripFocus]), cleared by «Σταμάτα» ([stopTripFocus]).
 final activeTrip = ValueNotifier<ActiveTrip?>(null);
@@ -153,10 +173,7 @@ void _track() {
     _return = null;
     if (!_goingBack) searchReturn = null;
     // Closed: the trip goes; back to its pages keeps it, and so does a trip being followed.
-    if (!_goingBack && activeTrip.value == null) {
-      tripDraw.value = null;
-      tripPreviewLeg.value = null;
-    }
+    if (!_goingBack && activeTrip.value == null) clearTripPreview();
   } else if (!_goingBack && was != null && !identical(was, v) && !_same(was, v)) {
     final seen = _history.indexWhere((h) => _same(h, v));
     if (seen >= 0) {
@@ -211,7 +228,7 @@ void phoneBack(ScaffoldState? menu) {
   if (menu != null && menu.isDrawerOpen) return menu.closeDrawer();
   if (closeSearchIfOpen()) return; // back to the map as it was
   if (stopFix.value != null) return stopFix.value = null;
-  if (activeTrip.value != null) {
+  if (activeTrip.value != null && mapSel.value == null) {
     final stopped = stopTripFocus();
     if (stopped != null && menu != null && menu.mounted) {
       showTripStoppedUndo(menu.context, stopped);
@@ -339,10 +356,7 @@ Future<void> openPage(String title, Widget body) =>
 var _toMapping = false;
 
 void _toMap({bool keepTrip = false}) {
-  if (!keepTrip) {
-    tripDraw.value = null; // the planner or favorites replace the trip on the map
-    tripPreviewLeg.value = null;
-  }
+  if (!keepTrip) clearTripPreview();
   _toMapping = keepTrip;
   try {
     navKey.currentState?.popUntil((r) => r.isFirst);
@@ -353,10 +367,7 @@ void _toMap({bool keepTrip = false}) {
 
 /// A route screen was left (its pop callback also fires for the jump to the map, which keeps the trip).
 void leftTripPage() {
-  if (!_toMapping) {
-    tripDraw.value = activeTrip.value?.draw;
-    tripPreviewLeg.value = null;
-  }
+  if (!_toMapping) clearTripPreview();
 }
 
 /// Trip focus mode: the map alone (the pages over it close, its sheet too), the trip drawn on it and followed
@@ -364,9 +375,8 @@ void leftTripPage() {
 void startTripFocus(ActiveTrip trip, {String? city}) {
   activeTrip.value = trip;
   mapSel.value = null;
-  tripPreviewLeg.value = null;
   _toMap(keepTrip: true); // the route screen's back must not take the trip off the map
-  tripDraw.value = trip.draw;
+  previewTrip(trip.draw, trip.from, trip.to);
   syncActiveTripToWatch(trip, city: city);
 }
 
@@ -374,8 +384,8 @@ void startTripFocus(ActiveTrip trip, {String? city}) {
 ActiveTrip? stopTripFocus() {
   final prev = activeTrip.value;
   activeTrip.value = null;
-  tripDraw.value = null;
-  tripPreviewLeg.value = null;
+  mapSel.value = null;
+  clearTripPreview();
   unawaited(clearWatchTrip(city: prev?.city ?? ''));
   return prev;
 }

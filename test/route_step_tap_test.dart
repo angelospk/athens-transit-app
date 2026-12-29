@@ -130,15 +130,13 @@ void main() {
       expect(routeStepSel(bus, 2, ix: _ix, from: _from, to: _to), isA<PlaceSel>());
     });
 
-    test('the way out of the last station: that station, no line to take', () {
+    test('the way out of the last station has no card to open', () {
       const out = [
         RouteStep(kind: StepKind.metro, line: 'M3', from: 'ΣΥΝΤΑΓΜΑ', to: 'Δ. ΠΛΑΚΕΝΤΙΑΣ', fromAt: _syn, toAt: _dpl, min: 20),
         RouteStep(kind: StepKind.walk, from: 'Δ. ΠΛΑΚΕΝΤΙΑΣ', to: 'Δ. ΠΛΑΚΕΝΤΙΑΣ', fromAt: _dpl, toAt: _dpl, min: 2, exit: true),
         RouteStep(kind: StepKind.walk, from: 'Δ. ΠΛΑΚΕΝΤΙΑΣ', to: '', fromAt: _dpl, min: 3),
       ];
-      final st = _station(routeStepSel(out, 1, ix: _ix, from: _from, to: (label: 'x', pts: const [(38.0240, 23.8330)]), exits: _exits));
-      expect((st.name, st.focusLine), ('Δ. ΠΛΑΚΕΝΤΙΑΣ', null));
-      expect(st.focusExit, isNotNull);
+      expect(routeStepSel(out, 1, ix: _ix, from: _from, to: _to, exits: _exits), isNull);
     });
 
     test('same-name stations at different places keep the tapped station\'s lines', () {
@@ -163,7 +161,7 @@ void main() {
     });
   });
 
-  testWidgets('route screen: every step of the station tapped opens the station on the map, never a bus stop', (t) async {
+  testWidgets('route screen: the explicit map action opens the station for its step', (t) async {
     debugLocale = greek;
     SharedPreferences.setMockInitialValues({});
     final store = AppStore(await SharedPreferences.getInstance());
@@ -194,16 +192,16 @@ void main() {
     }
 
     expect(find.textContaining('Περπάτα ως τον σταθμό'), findsOneWidget); // not «ως τη στάση»
-    for (final f in [find.textContaining('Περπάτα ως τον σταθμό'), find.textContaining('Στην αποβάθρα'), find.textContaining('Μετρό M3')]) {
-      final st = _station(await tap(f));
+    for (final k in [0, 1, 2]) {
+      final st = _station(await tap(find.byKey(ValueKey('routeStepMap$k'))));
       expect((st.focusLine, st.focusExit), ('M3', 'Μεγάλη Βρεταννία'));
     }
     // A rider reads the corridor's name, never its code; the station still opens on the code's corridor.
     expect(find.textContaining('PIRAIR'), findsNothing);
-    for (final f in [find.textContaining('Αλλαγή στη Πειραιάς – Αεροδρόμιο'), find.text('Προαστιακός Πειραιάς – Αεροδρόμιο: Δουκίσσης Πλακεντίας → Αεροδρόμιο')]) {
-      final st = _station(await tap(f));
+    for (final k in [3, 4]) {
+      final st = _station(await tap(find.byKey(ValueKey('routeStepMap$k'))));
       expect((st.railId, st.focusLine), (_plakentias, 'PIRAIR'));
     }
-    expect(await tap(find.text('Περπάτα ως τον προορισμό')), isA<PlaceSel>());
+    expect(await tap(find.byKey(const ValueKey('routeStepMap5'))), isA<PlaceSel>());
   });
 }

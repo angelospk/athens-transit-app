@@ -32,7 +32,8 @@ import '../core/trip_bus.dart';
 import '../data/api.dart' show Api;
 import '../data/locate.dart' show quietPositionSample;
 import '../l10n/l10n.dart';
-import 'map_sel.dart' show PlanEnd, showPlanner, startTripFocus, activeTrip;
+import 'map_sel.dart'
+    show PlanEnd, showPlanner, startTripFocus, activeTrip, tripPreviewLeg;
 import 'plan_rows.dart' show planClock;
 import 'evening_home.dart' show showEveningBackup;
 import 'route_screen.dart'
@@ -150,6 +151,7 @@ Itinerary stepItinerary(
   required PlanEnd from,
   required PlanEnd to,
   required int startS,
+  List<Pt> Function(RouteStep)? shapeFor,
 }) {
   final legs = <PlanLeg>[];
   var at = startS;
@@ -193,7 +195,7 @@ Itinerary stepItinerary(
         toStop: s.to.isEmpty ? null : s.to,
         fromAt: a,
         toAt: b,
-        shape: s.shape,
+        shape: shapeFor?.call(s) ?? s.shape,
       ),
     );
     at = arr;
@@ -913,6 +915,7 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
     if (!mounted || !identical(widget.trip, trip) || !trip.run.sameStage(next))
       return;
     trip.cameraFollowing.value = true;
+    tripPreviewLeg.value = null;
     if (trip.activeStep case final step?) {
       if (_at(step) case final at?) widget.onFocusPoint(at);
     }
@@ -928,24 +931,23 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
       _browseLeg ??
       (widget.trip.arrived ? widget.trip.steps.length : widget.trip.run.leg);
 
-  /// Look at step [k] (the step now: back to following it) and pan the map there.
+  /// Browse the trip's steps without moving the map.
   void _browse(int k) {
     final trip = widget.trip;
     if (k < 0 || k >= trip.steps.length) return;
     setState(() => _browseLeg = !trip.arrived && k == trip.run.leg ? null : k);
     unawaited(HapticFeedback.selectionClick());
-    trip.cameraFollowing.value = !trip.arrived && k == trip.run.leg;
-    _cameraAt = null;
-    if ((trip.cameraFollowing.value
-            ? _lastFix ?? _at(trip.steps[k])
-            : _at(trip.steps[k]))
-        case final at?)
-      widget.onFocusPoint(at);
+    final lookingAhead = _browseLeg != null;
+    trip.cameraFollowing.value = !lookingAhead && !trip.arrived;
+    tripPreviewLeg.value = lookingAhead
+        ? tripLegForStep(trip.draw, trip.steps[k])
+        : null;
   }
 
   void _backToNow() {
     final trip = widget.trip;
     setState(() => _browseLeg = null);
+    tripPreviewLeg.value = null;
     trip.cameraFollowing.value = true;
     _cameraAt = null;
     if (!trip.arrived) {

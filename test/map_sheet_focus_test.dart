@@ -25,15 +25,6 @@ const _busTrip = [
   RouteStep(kind: StepKind.walk, from: 'ΤΕΛΟΣ', to: '', fromAt: _stopB, min: 3),
 ];
 
-// Walk to the station, the metro, walk to the end: no bus to show.
-const _metroTrip = [
-  RouteStep(kind: StepKind.walk, from: '', to: 'ΣΤΑΘΜΟΣ', toAt: _stopA, min: 4),
-  RouteStep(kind: StepKind.metro, line: 'M1', from: 'ΣΤΑΘΜΟΣ', to: 'ΑΛΛΟΣ', fromAt: _stopA, toAt: _stopB, min: 10),
-  RouteStep(kind: StepKind.walk, from: 'ΑΛΛΟΣ', to: '', fromAt: _stopB, min: 3),
-];
-
-Vehicle _bus(String id, String line) => Vehicle(id: id, line: line, lat: 35.33, lon: 25.13, positionAt: 0);
-
 // Line 12 of Heraklion: three starts (variants a, b, c).
 final _line12 = LineStatic(
   id: '12',
@@ -236,21 +227,6 @@ void main() {
   });
 
   group('trip focus mode', () {
-    test('only the buses of the line to ride show', () {
-      final trip = ActiveTrip(from: _from, to: _to, steps: _busTrip, nowS: 1000);
-      expect(trip.activeBusLine, '12');
-      expect(vehicleShownInTrip(_bus('1', '12'), trip), isTrue);
-      expect(vehicleShownInTrip(_bus('2', '31'), trip), isFalse);
-      expect(vehicleShownInTrip(const Vehicle(id: '3', lat: 35.33, lon: 25.13, positionAt: 0), trip), isFalse);
-    });
-
-    test('a trip by metro shows no bus', () {
-      final trip = ActiveTrip(from: _from, to: _to, steps: _metroTrip, nowS: 1000);
-      expect(trip.activeBusLine, isNull);
-      expect(vehicleShownInTrip(_bus('1', '12'), trip), isFalse);
-      expect(vehicleShownInTrip(_bus('2', 'M1'), trip), isFalse);
-    });
-
     test('the trip\'s places: start, get on, get off, end, each once', () {
       final trip = ActiveTrip(from: _from, to: _to, steps: _busTrip, nowS: 1000);
       expect(tripStopPts(trip), [_home, _stopA, _stopB, _end]);
@@ -267,9 +243,12 @@ void main() {
       expect(atHome(), isTrue);
     });
 
-    test('back with a selection open during a trip leaves the trip first', () {
+    test('back closes an inspected card before leaving a followed trip', () {
       startTripFocus(ActiveTrip(from: _from, to: _to, steps: _busTrip, nowS: 1000));
       mapSel.value = const StopSel(_stop);
+      phoneBack(null);
+      expect(mapSel.value, isNull);
+      expect(activeTrip.value, isNotNull);
       phoneBack(null);
       expect(activeTrip.value, isNull);
     });

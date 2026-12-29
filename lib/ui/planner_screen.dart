@@ -584,7 +584,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
     );
   }
 
-  void _openTimed(TripIndex ix, PlanResponse r, Itinerary it) {
+  void _openTimed(TripIndex ix, PlanResponse r, Itinerary it, {bool replace = false}) {
     final from = _from, to = _to;
     if (from == null || to == null) return;
     final steps = planSteps(it, r, ix);
@@ -606,12 +606,8 @@ class _PlannerScreenState extends State<PlannerScreen> {
         itinerary: it,
         planResponse: r,
         alternative: alternative,
-        onAlternative: alternative == null
-            ? null
-            : () {
-                Navigator.of(context).pop();
-                _openTimed(ix, r, alternative);
-              },
+        replace: replace,
+        onAlternative: alternative == null ? null : () => _openTimed(ix, r, alternative, replace: true),
         timed: (depart: DateTime.fromMillisecondsSinceEpoch(it.departAt * 1000), arrive: DateTime.fromMillisecondsSinceEpoch(it.arriveAt * 1000)));
   }
 

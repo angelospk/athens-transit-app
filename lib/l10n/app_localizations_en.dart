@@ -3394,6 +3394,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get routeShowOnMap => 'Show the trip on the map';
 
   @override
+  String get routeStepOnMap => 'Open on map';
+
+  @override
   String get routeShareTelegram => 'Send it to Telegram';
 
   @override

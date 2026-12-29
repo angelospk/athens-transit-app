@@ -845,6 +845,10 @@ class TripDraw {
 /// Finds the [TripDraw.geo] feature index corresponding to a route [step], or null when none matches.
 int? tripLegForStep(TripDraw? draw, RouteStep step) {
   if (draw == null || draw.legs.isEmpty) return null;
+  if (step.fromAt case final at? when step.exit) {
+    final arrival = draw.legs.reversed.where((leg) => leg.kind == 'ride' && distM(leg.toAt, at) < 40).firstOrNull;
+    if (arrival != null) return arrival.featureIndex;
+  }
   final wantKind = step.kind == StepKind.walk ? 'walk' : 'ride';
   int? best;
   var bestScore = double.infinity;
@@ -948,6 +952,7 @@ TripDraw planDraw(
     meta.add((featureIndex: features.length, kind: l.kind, line: l.line, fromAt: l.fromAt, toAt: l.toAt));
     features.add({
       'type': 'Feature',
+      'id': 'trip-leg|${meta.last.featureIndex}',
       'properties': {
         'kind': l.kind,
         'color': l.kind == 'ride'
