@@ -91,7 +91,7 @@ void main() {
       TripCardText card(SavedTrip s) => tripCardText(l, s, s.run, TripTick(now: nowS()));
 
       Future<void> next() async {
-        await t.tap(find.byKey(const ValueKey('tripAllStepsBtn')));
+        await openTripAllSteps(t);
         await t.pumpAndSettle();
         final advance = find.byKey(const ValueKey('tripAdvanceBtn'));
         await t.ensureVisible(advance);
@@ -141,6 +141,8 @@ void main() {
       await waitFor(t, find.text('Βήμα 2 από 3'));
       await t.tap(find.byKey(const ValueKey('tripPreviewBack')));
         await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('tripMoreBtn')));
+      await waitFor(t, find.byKey(const ValueKey('tripAlightAlerts')).hitTestable());
       await t.tap(find.byKey(const ValueKey('tripAlightAlerts')));
       await beat(t);
         await waitFor(t, find.byKey(const ValueKey('tripAlightAlerts')));
@@ -149,6 +151,8 @@ void main() {
       await t.tap(find.byKey(const ValueKey('tripAlightAlerts')));
       await beat(t);
       expect((await saved()).alightMuted, isFalse);
+      navKey.currentState!.pop();
+      await waitGone(t, find.byKey(const ValueKey('tripAlightAlerts')));
       var c = card(s);
       expect(c.title, startsWith(c.chip!), reason: 'minutes first: ${c.title}');
       expect(c.title, contains('Περπάτα'));
@@ -156,7 +160,7 @@ void main() {
       expect(s.payload, 'trip:${s.id}');
       await idle(t, const Duration(seconds: 2));
 
-      await t.tap(find.byKey(const ValueKey('tripAllStepsBtn')));
+      await openTripAllSteps(t);
       await waitFor(t, find.text(l.tripFitTrip));
       await beat(t);
       await t.tap(find.text(l.tripFitTrip));

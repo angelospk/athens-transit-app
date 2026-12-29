@@ -24,7 +24,7 @@ void main() {
       await waitFor(t, find.textContaining('+3′ καθυστέρηση'));
       await t.tap(find.byKey(const ValueKey('routeFollowTripBtn')));
       await waitFor(t, find.byKey(const ValueKey('tripFocusCard')));
-      await t.tap(find.byKey(const ValueKey('tripAllStepsBtn')));
+      await openTripAllSteps(t);
         await t.pumpAndSettle();
         final advance = find.byKey(const ValueKey('tripAdvanceBtn'));
         await t.ensureVisible(advance);

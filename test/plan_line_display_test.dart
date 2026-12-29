@@ -4,7 +4,7 @@
 // timeline, the route screen's steps, trip focus and the lock-screen card.
 import 'dart:convert';
 import 'dart:io';
-import 'trip_focus_test.dart' show advanceStep;
+import 'trip_focus_test.dart' show advanceStep, openTripAllSteps;
 
 import 'package:athens_transit/background/trip_bg.dart';
 import 'package:athens_transit/core/geo.dart';
@@ -255,7 +255,7 @@ void main() {
       expect(find.textContaining('PIRAIR'), findsNothing);
       expect(find.text('Περιμένεις το Προαστιακό Πειραιάς – Αεροδρόμιο'), findsOneWidget);
       // All-steps drawer lists the Προαστιακός step by its corridor name, never its code.
-      await t.tap(find.byKey(const ValueKey('tripAllStepsBtn')));
+      await openTripAllSteps(t);
       await t.pumpAndSettle();
       expect(find.textContaining('PIRAIR'), findsNothing);
       expect(find.textContaining('Προαστιακός Πειραιάς – Αεροδρόμιο'), findsOneWidget);

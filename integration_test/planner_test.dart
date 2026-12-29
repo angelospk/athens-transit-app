@@ -314,7 +314,7 @@ void main() {
         await idle(t, const Duration(seconds: 1));
 
         // Open «Όλα τα βήματα» sheet, then close it and exit Trip Focus Mode cleanly.
-        await t.tap(find.byKey(const ValueKey('tripAllStepsBtn')));
+        await openTripAllSteps(t);
         await waitFor(t, find.byKey(const ValueKey('tripStep0')));
         await idle(t, const Duration(seconds: 1));
         await t.tap(find.byKey(const ValueKey('tripStep0')));

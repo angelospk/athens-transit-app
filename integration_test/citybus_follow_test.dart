@@ -132,7 +132,6 @@ void main() {
       addTearDown(TripBg.detach);
       final l = lookupAppLocalizations(greek);
       final card = find.byKey(const ValueKey('tripFocusCard'));
-      final allSteps = find.byKey(const ValueKey('tripAllStepsBtn')).hitTestable();
       final sheet = find.byType(BottomSheet);
       final sheetScroll = find.descendant(of: sheet, matching: find.byType(Scrollable));
       final advance = find.byKey(const ValueKey('tripAdvanceBtn'));
@@ -179,8 +178,7 @@ void main() {
           (chosen, TripPhase.arrived),
         ];
         for (final stage in stages) {
-          await waitFor(t, allSteps);
-          await t.tap(allSteps);
+          await openTripAllSteps(t);
           await t.pumpAndSettle();
           await t.scrollUntilVisible(advance, 120, scrollable: sheetScroll);
           final visibleAdvance = advance.hitTestable();

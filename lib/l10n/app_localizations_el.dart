@@ -3724,7 +3724,7 @@ class AppLocalizationsEl extends AppLocalizations {
   String get tripReplan => 'Βρες νέα διαδρομή';
 
   @override
-  String get tripReroute => 'Αναπροσαρμογή';
+  String get tripReroute => 'Νέα διαδρομή από εδώ';
 
   @override
   String get tripRerouteSearching =>
@@ -3779,6 +3779,9 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get tripAllSteps => 'Όλα τα βήματα';
+
+  @override
+  String get tripMore => 'Περισσότερα';
 
   @override
   String get tripStopBtn => 'Σταμάτα';

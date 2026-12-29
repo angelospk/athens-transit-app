@@ -3726,7 +3726,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tripReplan => 'Find a new route';
 
   @override
-  String get tripReroute => 'Reroute';
+  String get tripReroute => 'New route from here';
 
   @override
   String get tripRerouteSearching => 'Off route · searching for a new route…';
@@ -3780,6 +3780,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tripAllSteps => 'All steps';
+
+  @override
+  String get tripMore => 'More';
 
   @override
   String get tripStopBtn => 'Stop';
