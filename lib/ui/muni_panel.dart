@@ -16,7 +16,9 @@ import 'theme.dart';
 import 'widgets.dart';
 
 const muniHex = '#8C7FA6'; // as the web's municipal pill and routes
-const _muniColor = Color(0xFF8C7FA6);
+const _muniColor = Color(
+  0xFF6C5E8A,
+); // >= 4.5:1 with white text (WCAG 2.2 SC 1.4.3)
 
 class MuniBadge extends StatelessWidget {
   const MuniBadge(this.ref, {super.key});

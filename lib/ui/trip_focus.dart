@@ -111,17 +111,20 @@ Color rideColor(BuildContext context, RouteStep s, {PlanResponse? plan}) {
 /// Προαστιακός corridor shows its train alone: its name is in the words beside it, its code is no word for a rider.
 Widget rideChip(BuildContext context, RouteStep s, {PlanResponse? plan}) {
   if (s.kind == StepKind.bus) return LineBadge(s.line ?? '');
+  final t = context.tones;
+  final bg = rideColor(context, s, plan: plan);
+  final fg = bg == t.accent ? t.onAccent : contrastForeground(bg);
   if (stepSuburban(s)) {
     return Container(
       constraints: const BoxConstraints(minHeight: 30, minWidth: 30),
       decoration: BoxDecoration(
-        color: rideColor(context, s, plan: plan),
+        color: bg,
         borderRadius: BorderRadius.circular(Ds.rSm),
       ),
       child: Icon(
         Icons.train_outlined,
         size: 18,
-        color: Colors.white,
+        color: fg,
         semanticLabel: stepLineName(s),
       ),
     );
@@ -130,15 +133,15 @@ Widget rideChip(BuildContext context, RouteStep s, {PlanResponse? plan}) {
     constraints: const BoxConstraints(minHeight: 30),
     padding: const EdgeInsets.symmetric(horizontal: 8),
     decoration: BoxDecoration(
-      color: rideColor(context, s, plan: plan),
+      color: bg,
       borderRadius: BorderRadius.circular(Ds.rSm),
     ),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(railIcon(s), size: 16, color: Colors.white),
+        Icon(railIcon(s), size: 16, color: fg),
         const SizedBox(width: 4),
-        Text(s.line ?? '', style: Ds.badge.copyWith(color: Colors.white)),
+        Text(s.line ?? '', style: Ds.badge.copyWith(color: fg)),
       ],
     ),
   );

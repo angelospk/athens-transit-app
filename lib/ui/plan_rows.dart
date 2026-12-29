@@ -343,7 +343,7 @@ class PlanRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: t.onTime.withValues(alpha: .12),
-        border: Border.all(color: t.onTime.withValues(alpha: .45)),
+        border: Border.all(color: t.onTime),
         borderRadius: BorderRadius.circular(Ds.rSm),
       ),
       child: Text(
@@ -363,8 +363,8 @@ class PlanRow extends StatelessWidget {
       key: const ValueKey('planTightBadge'),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: t.late.withValues(alpha: .10),
-        border: Border.all(color: t.late.withValues(alpha: .55)),
+        color: t.late.withValues(alpha: .03),
+        border: Border.all(color: t.late),
         borderRadius: BorderRadius.circular(Ds.rSm),
       ),
       child: Text(
@@ -931,7 +931,7 @@ class _BarPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round;
     // The waits: a thin dotted line between the parts.
     final wait = Paint()
-      ..color = tones.muted.withValues(alpha: .5)
+      ..color = tones.grabber
       ..strokeWidth = 1.5;
     // The walks and waits first: a short ride widened to show its name is drawn over them.
     final rides = <(PlanLeg, TextPainter)>[];

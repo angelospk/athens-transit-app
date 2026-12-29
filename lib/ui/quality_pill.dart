@@ -14,10 +14,38 @@ import 'motion_fx.dart' show motionOff;
 import 'theme.dart';
 import 'widgets.dart';
 
-const _levels = {3: Color(0xFF1A7F37), 2: Color(0xFFA87C00), 1: Color(0xFFC92A2A)};
+/// Theme-aware WCAG-compliant colors for quality levels (3 = normal, 2 = worse, 1 = much worse).
+/// Active colors reach >= 4.5:1 (SC 1.4.3); historical chart colors reach >= 3.0:1 (SC 1.4.11).
+Color? qualityLevelColor(
+  Brightness brightness,
+  int level, {
+  bool historical = false,
+}) {
+  final dark = brightness == Brightness.dark;
+  if (dark) {
+    return switch (level) {
+      3 => historical ? const Color(0xFF349E50) : const Color(0xFF3FB95F),
+      2 => historical ? const Color(0xFFB58D22) : const Color(0xFFD4A72C),
+      1 => historical ? const Color(0xFFE05A5A) : const Color(0xFFFF6B6B),
+      _ => null,
+    };
+  }
+  return switch (level) {
+    3 => historical ? const Color(0xFF2E7D45) : const Color(0xFF146C2E),
+    2 => historical ? const Color(0xFF9A7000) : const Color(0xFF8A6500),
+    1 => historical ? const Color(0xFFC94444) : const Color(0xFFC92A2A),
+    _ => null,
+  };
+}
 
 class QualityPill extends StatefulWidget {
-  const QualityPill({super.key, required this.line, this.headsign, this.onStats, this.statsLabel});
+  const QualityPill({
+    super.key,
+    required this.line,
+    this.headsign,
+    this.onStats,
+    this.statsLabel,
+  });
   final String line;
   final String? headsign; // the shown direction's; null: all directions (the on-time share only)
   final VoidCallback? onStats; // overrides default showLineSpeed(line: line) (e.g. to include vehicle)
@@ -32,7 +60,8 @@ class _QualityPillState extends State<QualityPill> {
   List<Map<String, dynamic>> _dirs = const [];
   bool _asked = false, _open = false, _weekAsked = false;
   List<(String, Map<String, dynamic>?)>? _week;
-  int _gen = 0; // each open of the detail; a late answer of an older one is dropped
+  int _gen =
+      0; // each open of the detail; a late answer of an older one is dropped
   Object? _barsKey;
   List<DayBar?>? _barsCache;
 
@@ -67,11 +96,19 @@ class _QualityPillState extends State<QualityPill> {
       _maybeLoadWeek();
       // A frequent line's wait is per direction of the stats, which only the timetable names.
       final hw = d?.day['headways'];
-      final has = hw is Map && hw['by_line'] is List && (hw['by_line'] as List).any((h) => h is Map && h['line'] == line);
+      final has =
+          hw is Map &&
+          hw['by_line'] is List &&
+          (hw['by_line'] as List).any((h) => h is Map && h['line'] == line);
       if (!has) return;
       final j = await api.cachedSchedule(line);
       if (!mounted || line != widget.line) return;
-      setState(() => _dirs = [for (final x in j?['directions'] as List? ?? const []) if (x is Map<String, dynamic>) x]);
+      setState(
+        () => _dirs = [
+          for (final x in j?['directions'] as List? ?? const [])
+            if (x is Map<String, dynamic>) x,
+        ],
+      );
       _maybeLoadWeek();
     } catch (_) {
       // No disclosure for now. A failed first load (offline, a server error; a missing day file is null,
@@ -120,9 +157,14 @@ class _QualityPillState extends State<QualityPill> {
     final api = Deps.of(context).api, line = widget.line;
     final week = await Future.wait([
       for (final d in lastDates(end, 7))
-        api.qualityDayOn(d).then<Map<String, dynamic>?>((x) => x).catchError((Object _) => null).then((x) => (d, x)),
+        api
+            .qualityDayOn(d)
+            .then<Map<String, dynamic>?>((x) => x)
+            .catchError((Object _) => null)
+            .then((x) => (d, x)),
     ]);
-    if (mounted && gen == _gen && line == widget.line) setState(() => _week = week);
+    if (mounted && gen == _gen && line == widget.line)
+      setState(() => _week = week);
   }
 
   @override
@@ -135,12 +177,14 @@ class _QualityPillState extends State<QualityPill> {
     if (q == null && !stats) return const SizedBox.shrink();
     final l = context.l10n;
     final date = d?.day['date'] as String?;
-    final word = d == null ? '' : (d.yesterday ? l.qualityYesterday : l.qualityDayBefore);
+    final word = d == null
+        ? ''
+        : (d.yesterday ? l.qualityYesterday : l.qualityDayBefore);
     final summaryFigure = q == null
         ? null
         : q.kind == QualityKind.wait
-            ? q.value
-            : '${(q.raw * 100).round()}%';
+        ? q.value
+        : '${(q.raw * 100).round()}%';
     return Padding(
       padding: const EdgeInsets.only(top: 4, bottom: 8),
       child: Material(
@@ -148,191 +192,315 @@ class _QualityPillState extends State<QualityPill> {
         borderRadius: BorderRadius.circular(Ds.rMd),
         clipBehavior: Clip.antiAlias,
         child: AnimatedSize(
-          duration: motionOff(context) ? Duration.zero : const Duration(milliseconds: 220),
+          duration: motionOff(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 220),
           curve: Curves.easeOutCubic,
           alignment: Alignment.topCenter,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Semantics(
-              button: true,
-              expanded: _open,
-              child: InkWell(
-                key: const ValueKey('qualityDisclosure'),
-                onTap: () => _toggle(q != null ? date : null),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  child: Row(children: [
-                    Icon(Icons.insights, size: 18, color: t.muted),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        l.qualitySectionTitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: t.ink),
-                      ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Semantics(
+                button: true,
+                expanded: _open,
+                child: InkWell(
+                  key: const ValueKey('qualityDisclosure'),
+                  onTap: () => _toggle(q != null ? date : null),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
                     ),
-                    if (summaryFigure != null && q != null) ...[
-                      Text(
-                        summaryFigure,
-                        key: const ValueKey('qualityInlineSummary'),
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
-                          color: _levels[q.level] ?? t.muted,
-                          fontFeatures: Ds.tabular,
+                    child: Row(
+                      children: [
+                        Icon(Icons.insights, size: 18, color: t.muted),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            l.qualitySectionTitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: t.ink,
+                            ),
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 4),
-                    ],
-                    AnimatedRotation(
-                      turns: _open ? .25 : 0,
-                      duration: motionOff(context) ? Duration.zero : const Duration(milliseconds: 200),
-                      child: Icon(Icons.chevron_right, size: 20, color: t.muted),
-                    ),
-                  ]),
-                ),
-              ),
-            ),
-            if (_open) ...[
-              Divider(height: 1, color: t.rule),
-              if (q != null && d != null) ...[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-                  child: _summary(t, l, q, word),
-                ),
-                _detail(context, t, l, q, dir, word),
-              ],
-              if (stats)
-                Padding(
-                  padding: EdgeInsets.fromLTRB(4, q != null ? 0 : 4, 4, 4),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      key: const ValueKey('qualityStatsButton'),
-                      onPressed: widget.onStats ?? () => showLineSpeed(context, line: widget.line),
-                      icon: const Icon(Icons.insights, size: 18),
-                      label: Text(widget.statsLabel ?? l.lineStats),
+                        if (summaryFigure != null && q != null) ...[
+                          Text(
+                            summaryFigure,
+                            key: const ValueKey('qualityInlineSummary'),
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color:
+                                  qualityLevelColor(
+                                    Theme.of(context).brightness,
+                                    q.level,
+                                  ) ??
+                                  t.muted,
+                              fontFeatures: Ds.tabular,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                        ],
+                        AnimatedRotation(
+                          turns: _open ? .25 : 0,
+                          duration: motionOff(context)
+                              ? Duration.zero
+                              : const Duration(milliseconds: 200),
+                          child: Icon(
+                            Icons.chevron_right,
+                            size: 20,
+                            color: t.muted,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
+              ),
+              if (_open) ...[
+                Divider(height: 1, color: t.rule),
+                if (q != null && d != null) ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+                    child: _summary(context, t, l, q, word),
+                  ),
+                  _detail(context, t, l, q, dir, word),
+                ],
+                if (stats)
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(4, q != null ? 0 : 4, 4, 4),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        key: const ValueKey('qualityStatsButton'),
+                        onPressed:
+                            widget.onStats ??
+                            () => showLineSpeed(context, line: widget.line),
+                        icon: const Icon(Icons.insights, size: 18),
+                        label: Text(widget.statsLabel ?? l.lineStats),
+                      ),
+                    ),
+                  ),
+              ],
             ],
-          ]),
+          ),
         ),
       ),
     );
   }
 
-  Widget _summary(Tones t, AppLocalizations l, LineQuality q, String word) {
-    final plain = TextSpan(style: TextStyle(fontSize: 13, color: t.muted), children: [
-      TextSpan(text: '$word · '),
-      if (q.kind == QualityKind.wait) ...[
-        TextSpan(text: l.qualityWait),
-        TextSpan(text: ' ${q.value}', style: TextStyle(fontWeight: FontWeight.w700, color: t.ink)),
-        if (q.usual case final u?) TextSpan(text: ' ${l.qualityUsual(u)}'),
-      ] else
-        TextSpan(text: l.qualityOnTime(q.value)),
-    ]);
-    final level = q.level == 3 ? l.qualityLevelNormal : q.level == 2 ? l.qualityLevelWorse : l.qualityLevelMuchWorse;
-    return Row(children: [
-      // The meter: lit bars in the level's colour, the rest muted.
-      for (var b = 1; b <= 3; b++)
-        Container(
-          width: 4,
-          height: 6.0 + b * 3,
-          margin: const EdgeInsets.only(right: 2),
-          decoration: BoxDecoration(
-            color: b <= q.level ? _levels[q.level] : t.muted.withValues(alpha: .3),
-            borderRadius: BorderRadius.circular(1),
+  Widget _summary(
+    BuildContext context,
+    Tones t,
+    AppLocalizations l,
+    LineQuality q,
+    String word,
+  ) {
+    final brightness = Theme.of(context).brightness;
+    final plain = TextSpan(
+      style: TextStyle(fontSize: 13, color: t.muted),
+      children: [
+        TextSpan(text: '$word · '),
+        if (q.kind == QualityKind.wait) ...[
+          TextSpan(text: l.qualityWait),
+          TextSpan(
+            text: ' ${q.value}',
+            style: TextStyle(fontWeight: FontWeight.w700, color: t.ink),
+          ),
+          if (q.usual case final u?) TextSpan(text: ' ${l.qualityUsual(u)}'),
+        ] else
+          TextSpan(text: l.qualityOnTime(q.value)),
+      ],
+    );
+    final level = q.level == 3
+        ? l.qualityLevelNormal
+        : q.level == 2
+        ? l.qualityLevelWorse
+        : l.qualityLevelMuchWorse;
+    return Row(
+      children: [
+        // The meter: lit bars in the level's colour, the rest outlined.
+        for (var b = 1; b <= 3; b++)
+          Container(
+            width: 4,
+            height: 6.0 + b * 3,
+            margin: const EdgeInsets.only(right: 2),
+            decoration: BoxDecoration(
+              color: b <= q.level
+                  ? qualityLevelColor(brightness, q.level)
+                  : t.outline,
+              borderRadius: BorderRadius.circular(1),
+            ),
+          ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text.rich(
+            plain,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            semanticsLabel: '${plain.toPlainText()}, $level',
           ),
         ),
-      const SizedBox(width: 6),
-      Expanded(
-        child: Text.rich(plain, maxLines: 2, overflow: TextOverflow.ellipsis, semanticsLabel: '${plain.toPlainText()}, $level'),
-      ),
-    ]);
+      ],
+    );
   }
 
-  Widget _detail(BuildContext context, Tones t, AppLocalizations l, LineQuality q, int? dir, String word) {
+  Widget _detail(
+    BuildContext context,
+    Tones t,
+    AppLocalizations l,
+    LineQuality q,
+    int? dir,
+    String word,
+  ) {
     final small = TextStyle(fontSize: 12, color: t.muted, height: 1.4);
     final head = small.copyWith(fontWeight: FontWeight.w600);
     final week = _week;
     final bKey = week == null ? null : (week, q.kind, widget.line, dir);
-    final bars = bKey == null ? null : (_barsKey == bKey ? _barsCache : (_barsCache = dayBars(week!, q.kind, widget.line, dir), _barsKey = bKey).$1);
+    final bars = bKey == null
+        ? null
+        : (_barsKey == bKey
+              ? _barsCache
+              : (
+                  _barsCache = dayBars(week!, q.kind, widget.line, dir),
+                  _barsKey = bKey,
+                ).$1);
     final wait = q.kind == QualityKind.wait;
     final row = q.row ?? const <String, dynamic>{};
     final names = l.qualityWeekdays.split('|');
-    String nameOf(int i) => i == 6 ? word.toLowerCase() : names[DateTime.parse('${week![i].$1}T12:00:00Z').weekday % 7];
-    final ref = wait ? ((row['mean_headway_s'] as num?)?.toDouble() ?? 0) / 2 / 60 : .8;
+    String nameOf(int i) => i == 6
+        ? word.toLowerCase()
+        : names[DateTime.parse('${week![i].$1}T12:00:00Z').weekday % 7];
+    final ref = wait
+        ? ((row['mean_headway_s'] as num?)?.toDouble() ?? 0) / 2 / 60
+        : .8;
     String fmt(double v) => wait ? '${halfMin(v)}′' : '${(v * 100).round()}%';
 
     int count(String k) => (row[k] as num?)?.round() ?? 0;
-    Widget key(Color c, String text) => Row(mainAxisSize: MainAxisSize.min, children: [
-          Container(width: 8, height: 8, margin: const EdgeInsets.only(right: 4), decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(2))),
-          Text(text, style: small),
-        ]);
+    Widget key(Color c, String text) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          margin: const EdgeInsets.only(right: 4),
+          decoration: BoxDecoration(
+            color: c,
+            borderRadius: BorderRadius.circular(2),
+          ),
+        ),
+        Text(text, style: small),
+      ],
+    );
 
+    final brightness = Theme.of(context).brightness;
+    final earlyColor = qualityLevelColor(brightness, 1)!;
+    final onTimeColor = qualityLevelColor(brightness, 3)!;
+    final lateColor = qualityLevelColor(brightness, 2)!;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
       child: Semantics(
         container: true,
         label: l.qualityDetailLabel,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (!wait) ...[
-            Padding(padding: const EdgeInsets.only(top: 6, bottom: 4), child: Text(l.qualityOtpHead(word, '${count('measured')}'), style: head)),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(3),
-              child: SizedBox(
-                height: 14,
-                child: Row(children: [
-                  for (final (k, c) in [('early', _levels[1]!), ('on_time', _levels[3]!), ('late', _levels[2]!)])
-                    if (count(k) > 0) Expanded(flex: count(k), child: Container(margin: const EdgeInsets.only(right: 1), color: c)),
-                ]),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (!wait) ...[
+              Padding(
+                padding: const EdgeInsets.only(top: 6, bottom: 4),
+                child: Text(
+                  l.qualityOtpHead(word, '${count('measured')}'),
+                  style: head,
+                ),
               ),
-            ),
-            const SizedBox(height: 5),
-            Wrap(spacing: 12, runSpacing: 4, children: [
-              key(_levels[1]!, l.qualityKeyEarly('${count('early')}')),
-              key(_levels[3]!, l.qualityKeyOnTime('${count('on_time')}')),
-              key(_levels[2]!, l.qualityKeyLate('${count('late')}')),
-            ]),
-            Padding(padding: const EdgeInsets.only(top: 12, bottom: 4), child: Text(l.qualityOtpTitle, style: head)),
-          ] else
-            Padding(padding: const EdgeInsets.only(top: 6, bottom: 4), child: Text(l.qualityWaitTitle, style: head)),
-          if (bars == null)
-            Text(l.qualityLoading, style: small)
-          else
-            Semantics(
-              label: [for (var i = 0; i < bars.length; i++) '${nameOf(i)}: ${bars[i] == null ? l.qualityNoData : fmt(bars[i]!.value)}'].join(', '),
-              child: ExcludeSemantics(
-                child: RepaintBoundary(
-                  child: AspectRatio(
-                    aspectRatio: _w / (_h + 30),
-                    child: CustomPaint(
-                      painter: _Chart(
-                        bars: bars,
-                        names: [for (var i = 0; i < bars.length; i++) nameOf(i)],
-                        ref: ref,
-                        wait: wait,
-                        fmt: fmt,
-                        ink: t.ink,
-                        muted: t.muted,
-                        rule: t.rule,
+              ClipRRect(
+                borderRadius: BorderRadius.circular(3),
+                child: SizedBox(
+                  height: 14,
+                  child: Row(
+                    children: [
+                      for (final (k, c) in [
+                        ('early', earlyColor),
+                        ('on_time', onTimeColor),
+                        ('late', lateColor),
+                      ])
+                        if (count(k) > 0)
+                          Expanded(
+                            flex: count(k),
+                            child: Container(
+                              margin: const EdgeInsets.only(right: 1),
+                              color: c,
+                            ),
+                          ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 5),
+              Wrap(
+                spacing: 12,
+                runSpacing: 4,
+                children: [
+                  key(earlyColor, l.qualityKeyEarly('${count('early')}')),
+                  key(onTimeColor, l.qualityKeyOnTime('${count('on_time')}')),
+                  key(lateColor, l.qualityKeyLate('${count('late')}')),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.only(top: 12, bottom: 4),
+                child: Text(l.qualityOtpTitle, style: head),
+              ),
+            ] else
+              Padding(
+                padding: const EdgeInsets.only(top: 6, bottom: 4),
+                child: Text(l.qualityWaitTitle, style: head),
+              ),
+            if (bars == null)
+              Text(l.qualityLoading, style: small)
+            else
+              Semantics(
+                label: [
+                  for (var i = 0; i < bars.length; i++)
+                    '${nameOf(i)}: ${bars[i] == null ? l.qualityNoData : fmt(bars[i]!.value)}',
+                ].join(', '),
+                child: ExcludeSemantics(
+                  child: RepaintBoundary(
+                    child: AspectRatio(
+                      aspectRatio: _w / (_h + 30),
+                      child: CustomPaint(
+                        painter: _Chart(
+                          bars: bars,
+                          names: [
+                            for (var i = 0; i < bars.length; i++) nameOf(i),
+                          ],
+                          ref: ref,
+                          wait: wait,
+                          fmt: fmt,
+                          brightness: brightness,
+                          ink: t.ink,
+                          muted: t.muted,
+                          rule: t.rule,
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                wait
+                    ? '${l.qualityWaitNote} ${l.qualityWaitPasses(word, '${count('n') + 1}', q.fromH != null && q.toH != null ? ' ${q.fromH.toString().padLeft(2, '0')}–${q.toH.toString().padLeft(2, '0')}' : '', halfMin(((row['mean_headway_s'] as num?)?.toDouble() ?? 0) / 60), row['off_headway_share'] is num ? l.qualityOffHeadway('${((row['off_headway_share'] as num) * 10).round()}') : '')}'
+                    : l.qualityOtpNote(onTimeWindow(q.limits, l)),
+                style: small,
+              ),
             ),
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              wait
-                  ? '${l.qualityWaitNote} ${l.qualityWaitPasses(word, '${count('n') + 1}', q.fromH != null && q.toH != null ? ' ${q.fromH.toString().padLeft(2, '0')}–${q.toH.toString().padLeft(2, '0')}' : '', halfMin(((row['mean_headway_s'] as num?)?.toDouble() ?? 0) / 60), row['off_headway_share'] is num ? l.qualityOffHeadway('${((row['off_headway_share'] as num) * 10).round()}') : '')}'
-                  : l.qualityOtpNote(onTimeWindow(q.limits, l)),
-              style: small,
-            ),
-          ),
-        ]),
+          ],
+        ),
       ),
     );
   }
@@ -344,24 +512,45 @@ class _QualityPillState extends State<QualityPill> {
 const _w = 320.0, _h = 92.0;
 
 class _Chart extends CustomPainter {
-  _Chart({required this.bars, required this.names, required this.ref, required this.wait, required this.fmt, required this.ink, required this.muted, required this.rule});
+  _Chart({
+    required this.bars,
+    required this.names,
+    required this.ref,
+    required this.wait,
+    required this.fmt,
+    required this.brightness,
+    required this.ink,
+    required this.muted,
+    required this.rule,
+  });
   final List<DayBar?> bars;
   final List<String> names;
   final double ref;
   final bool wait;
   final String Function(double) fmt;
+  final Brightness brightness;
   final Color ink, muted, rule;
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas.scale(size.width / _w);
     canvas.translate(0, 14); // the viewBox starts at y = -14
-    final peak = wait ? max(ref, bars.fold<double>(0, (m, b) => max(m, b?.value ?? 0))) * 1.15 : 1.0;
+    final peak = wait
+        ? max(ref, bars.fold<double>(0, (m, b) => max(m, b?.value ?? 0))) * 1.15
+        : 1.0;
     final top = peak > 0 ? peak : 1.0; // all zero: no division by zero
     double y(double v) => _h - v / top * _h;
     void text(String s, double cx, double cy, {Color? c, bool bold = false}) {
       final tp = TextPainter(
-        text: TextSpan(text: s, style: TextStyle(fontSize: 11, color: c ?? muted, fontWeight: bold ? FontWeight.w700 : FontWeight.w400, fontFeatures: const [FontFeature.tabularFigures()])),
+        text: TextSpan(
+          text: s,
+          style: TextStyle(
+            fontSize: 11,
+            color: c ?? muted,
+            fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
         textDirection: TextDirection.ltr,
       )..layout();
       tp.paint(canvas, Offset(cx - tp.width / 2, cy - tp.height * .75));
@@ -371,21 +560,49 @@ class _Chart extends CustomPainter {
     for (var i = 0; i < bars.length; i++) {
       final b = bars[i], last = i == bars.length - 1, cx = i * bw + bw / 2;
       if (b != null) {
-        final rect = RRect.fromRectAndRadius(Rect.fromLTWH(i * bw + bw * .18, y(b.value), bw * .64, _h - y(b.value)), const Radius.circular(3));
-        canvas.drawRRect(rect, Paint()..color = _levels[b.level]!.withValues(alpha: last ? 1 : .55));
+        final rect = RRect.fromRectAndRadius(
+          Rect.fromLTWH(
+            i * bw + bw * .18,
+            y(b.value),
+            bw * .64,
+            _h - y(b.value),
+          ),
+          const Radius.circular(3),
+        );
+        canvas.drawRRect(
+          rect,
+          Paint()
+            ..color = qualityLevelColor(
+              brightness,
+              b.level,
+              historical: !last,
+            )!,
+        );
         text(fmt(b.value), cx, y(b.value) - 4, c: ink, bold: last);
       } else {
         text('—', cx, _h - 4);
       }
       text(names[i], cx, _h + 14, bold: last);
     }
-    canvas.drawLine(const Offset(0, _h), const Offset(_w, _h), Paint()..color = rule);
-    final dash = Paint()..color = ink.withValues(alpha: .55)..strokeWidth = 1;
+    canvas.drawLine(
+      const Offset(0, _h),
+      const Offset(_w, _h),
+      Paint()..color = rule,
+    );
+    final dash = Paint()
+      ..color = ink.withValues(alpha: .70)
+      ..strokeWidth = 1;
     for (var x = 0.0; x < _w; x += 6) {
       canvas.drawLine(Offset(x, y(ref)), Offset(min(x + 3, _w), y(ref)), dash);
     }
   }
 
   @override
-  bool shouldRepaint(_Chart old) => old.bars != bars || old.names != names || old.ref != ref || old.ink != ink || old.wait != wait;
+  bool shouldRepaint(_Chart old) =>
+      old.bars != bars ||
+      old.names != names ||
+      old.ref != ref ||
+      old.brightness != brightness ||
+      old.ink != ink ||
+      old.wait != wait;
 }
