@@ -3488,8 +3488,11 @@
     }
   },
   "plannerScheduled": "πρόγραμμα",
+  "plannerLiveDeparture": "ζωντανά",
+  "plannerLikelyMissed": "Μάλλον χάνεται",
+  "plannerMissedDeparture": "μάλλον χάνεται · ώρα κατ’ εκτίμηση",
   "@plannerScheduled": {
-    "description": "Planner: a time from the timetable, not live (screen reader)"
+    "description": "Planner: a departure from the timetable"
   },
   "plannerAsTimeline": "Χρονογραμμή",
   "@plannerAsTimeline": {

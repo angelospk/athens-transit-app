@@ -3355,6 +3355,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get plannerScheduled => 'timetable';
 
   @override
+  String get plannerLiveDeparture => 'live';
+
+  @override
+  String get plannerLikelyMissed => 'Likely missed';
+
+  @override
+  String get plannerMissedDeparture => 'likely missed · estimated time';
+
+  @override
   String get plannerAsTimeline => 'Timeline';
 
   @override

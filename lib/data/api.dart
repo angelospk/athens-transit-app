@@ -27,6 +27,7 @@ import '../core/muni.dart';
 import '../core/names.dart' show greeklishToGreekQuery, loadGreeklishDict;
 import '../core/nearby.dart' show fold, nameMatches;
 import '../core/plan.dart';
+import '../core/plan_live.dart' show parsePlanArrivals;
 import '../core/server_status.dart';
 import '../core/train_marker.dart';
 import '../core/plan_retry.dart' show PlanTry;
@@ -1047,6 +1048,19 @@ class Api {
       );
     } catch (_) {
       return null;
+    }
+  }
+
+  Future<List<PlanArrival>> plannerArrivals(String stop) async {
+    try {
+      return parsePlanArrivals(
+        await _get(
+          '${city.api}/v2/stops/${Uri.encodeComponent(stop)}',
+          timeout: const Duration(milliseconds: 2500),
+        ),
+      );
+    } on Exception {
+      return const [];
     }
   }
 

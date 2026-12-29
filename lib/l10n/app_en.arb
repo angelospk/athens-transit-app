@@ -1003,6 +1003,9 @@
     }
   },
   "plannerScheduled": "timetable",
+  "plannerLiveDeparture": "live",
+  "plannerLikelyMissed": "Likely missed",
+  "plannerMissedDeparture": "likely missed · estimated time",
   "plannerAsTimeline": "Timeline",
   "plannerAsList": "List",
   "plannerTapBar": "Tap a bar to pick it.",

@@ -1477,11 +1477,18 @@ class _StepTileState extends State<_StepTile> {
           widget.change
               ? context.l10n.routeChangeWait(s.wait)
               : context.l10n.routeStopWait(s.wait),
+        if (widget.timed)
+          s.missedDeparture
+              ? context.l10n.plannerMissedDeparture
+              : s.liveDeparture
+              ? context.l10n.plannerLiveDeparture
+              : context.l10n.plannerScheduled,
       ],
       StepKind.metro => [
         if (s.to.isNotEmpty) context.l10n.routeGetOff(titleCase(s.to)),
         if (!widget.timed) context.l10n.routeTrainEvery(s.wait),
         if (widget.timed && s.stops > 0) context.l10n.stopsCount(s.stops),
+        if (s.missedDeparture) context.l10n.plannerMissedDeparture,
         if (widget.timed && widget.reading?.train == null && s.wait > 0)
           widget.change
               ? context.l10n.routeChangeWait(s.wait)

@@ -5281,11 +5281,29 @@ abstract class AppLocalizations {
   /// **'αλλαγή {stop} οριακά'**
   String plannerChangeTightAt(String stop);
 
-  /// Planner: a time from the timetable, not live (screen reader)
+  /// Planner: a departure from the timetable
   ///
   /// In el, this message translates to:
   /// **'πρόγραμμα'**
   String get plannerScheduled;
+
+  /// No description provided for @plannerLiveDeparture.
+  ///
+  /// In el, this message translates to:
+  /// **'ζωντανά'**
+  String get plannerLiveDeparture;
+
+  /// No description provided for @plannerLikelyMissed.
+  ///
+  /// In el, this message translates to:
+  /// **'Μάλλον χάνεται'**
+  String get plannerLikelyMissed;
+
+  /// No description provided for @plannerMissedDeparture.
+  ///
+  /// In el, this message translates to:
+  /// **'μάλλον χάνεται · ώρα κατ’ εκτίμηση'**
+  String get plannerMissedDeparture;
 
   /// Planner (UX v2 7C): show the trips on one time axis
   ///
