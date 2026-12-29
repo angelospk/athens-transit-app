@@ -155,7 +155,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                   width: i == _at ? 20 : 6,
                   height: 6,
                   decoration: BoxDecoration(
-                    color: i == _at ? t.accent : t.rule,
+                    color: i == _at ? t.accent : t.grabber,
                     borderRadius: BorderRadius.circular(3),
                   ),
                 ),

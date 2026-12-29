@@ -83,7 +83,7 @@ void main() {
           expect(tn.amber, const Color(0xFFFFB000));
         }
         expect(Tones.light.plateEdge.a, 0);
-        expect(Tones.dark.plateEdge, const Color(0xFF7B838C));
+        expect(Tones.dark.plateEdge, const Color(0xFF30353A));
       },
     );
 

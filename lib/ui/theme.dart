@@ -79,7 +79,7 @@ class Tones extends ThemeExtension<Tones> {
       problemBg,
       problemFg,
       mapGround;
-  final Color accent, outline; // actions and the smart card's minutes; interactive component borders
+  final Color accent, outline; // actions and the smart card's minutes; interactive control borders (>= 3.0:1 SC 1.4.11)
   final Color grabber, chartBar; // sheet drag handles / muted graphical dots; speed & range chart bars
   final Color card, accentSoft, onAccent, star; // a card on the ground; a selected wash; text on accent; a starred favourite
   // The board plate: every LIVE arrival time sits on a dark plate with amber digits. Amber is used nowhere else.
@@ -90,7 +90,7 @@ class Tones extends ThemeExtension<Tones> {
     surface: Color(0xFFEFF0EC),
     ink: Color(0xFF16181B),
     muted: Color(0xFF5C626A),
-    rule: Color(0xFF82867F),
+    rule: Color(0xFFE3E4DF),
     indicator: Color(0xFFE7EEFB),
     late: Color(0xFFB4470B),
     onTime: Color(0xFF146C2E),
@@ -115,7 +115,7 @@ class Tones extends ThemeExtension<Tones> {
     surface: Color(0xFF24282C),
     ink: Color(0xFFECEDE9),
     muted: Color(0xFFA3A9B1),
-    rule: Color(0xFF777D84),
+    rule: Color(0xFF2E3337),
     indicator: Color(0xFF1C2C47),
     late: Color(0xFFFFB25C),
     onTime: Color(0xFF7DD99A),
@@ -131,7 +131,7 @@ class Tones extends ThemeExtension<Tones> {
     onAccent: Color(0xFF0B1B3A),
     star: Color(0xFFF5B83D),
     plate: Color(0xFF16181B),
-    plateEdge: Color(0xFF7B838C),
+    plateEdge: Color(0xFF30353A),
     amber: Color(0xFFFFB000),
   );
 
@@ -207,7 +207,7 @@ ThemeData buildTheme(Brightness b) {
         onPrimary: t.ground,
         secondaryContainer: t.indicator,
         onSecondaryContainer: t.ink,
-        outline: const Color(0xFF74777F),
+        outline: t.outline,
       );
   return ThemeData(
     colorScheme: scheme,

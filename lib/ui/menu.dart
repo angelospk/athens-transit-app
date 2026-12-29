@@ -255,7 +255,10 @@ class _CityPickerState extends State<_CityPicker> {
           color: on ? t.accentSoft : t.card,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
-            side: BorderSide(color: on ? t.accent : t.rule, width: on ? 2 : 1),
+            side: BorderSide(
+              color: on ? t.accent : t.outline,
+              width: on ? 2 : 1,
+            ),
           ),
           child: InkWell(
             borderRadius: BorderRadius.circular(14),
@@ -680,7 +683,7 @@ class PlaceEmojiPicker extends StatelessWidget {
                   color: selected == emoji ? t.accentSoft : t.surface,
                   shape: CircleBorder(
                     side: BorderSide(
-                      color: selected == emoji ? t.accent : t.rule,
+                      color: selected == emoji ? t.accent : t.outline,
                       width: selected == emoji ? 2 : 1,
                     ),
                   ),

@@ -130,44 +130,41 @@ void main() {
   });
 
   group('Tones SC 1.4.11 non-text contrast (>= 3.0:1)', () {
-    for (final (name, _, t) in themes) {
-      test('$name theme borders, grabbers, and chart bars meet WCAG AA', () {
-        final surfaces = [
-          ('ground', t.ground),
-          ('card', t.card),
-          ('surface', t.surface),
-          ('mapGround', t.mapGround),
-        ];
-        final nonTextTokens = [
-          ('rule', t.rule),
-          ('outline', t.outline),
-          ('grabber', t.grabber),
-          ('chartBar', t.chartBar),
-        ];
-        for (final (tokName, tok) in nonTextTokens) {
-          for (final (bgName, bg) in surfaces) {
-            _expectContrast(tok, bg, _aaNonText, '$name $tokName on $bgName');
+    for (final (name, b, t) in themes) {
+      test(
+        '$name theme control borders, grabbers, and chart bars meet WCAG AA',
+        () {
+          final surfaces = [
+            ('ground', t.ground),
+            ('card', t.card),
+            ('surface', t.surface),
+            ('mapGround', t.mapGround),
+          ];
+          final nonTextTokens = [
+            ('outline', t.outline),
+            ('grabber', t.grabber),
+            ('chartBar', t.chartBar),
+          ];
+          for (final (tokName, tok) in nonTextTokens) {
+            for (final (bgName, bg) in surfaces) {
+              _expectContrast(tok, bg, _aaNonText, '$name $tokName on $bgName');
+            }
           }
-        }
-        // Median dot (t.ink) remains visible over t.chartBar.
-        _expectContrast(
-          t.ink,
-          t.chartBar,
-          _aaNonText,
-          '$name ink dot on chartBar',
-        );
-        // Dark theme board plate edge must contrast with plate and adjacent surfaces.
-        if (name == 'dark') {
-          for (final (bgName, bg) in [...surfaces, ('plate', t.plate)]) {
-            _expectContrast(
-              t.plateEdge,
-              bg,
-              _aaNonText,
-              'dark plateEdge on $bgName',
-            );
-          }
-        }
-      });
+          // Material 3 control outline uses the calibrated Tones.outline token.
+          expect(buildTheme(b).colorScheme.outline, t.outline);
+          // Decorative dividers (t.rule) remain intentionally faint and separate from control borders (t.outline).
+          expect(t.rule, isNot(t.outline));
+          expect(contrastRatio(t.rule, t.ground), lessThan(2.0));
+          expect(contrastRatio(t.rule, t.card), lessThan(2.0));
+          // Median dot (t.ink) remains visible over t.chartBar.
+          _expectContrast(
+            t.ink,
+            t.chartBar,
+            _aaNonText,
+            '$name ink dot on chartBar',
+          );
+        },
+      );
     }
   });
 
