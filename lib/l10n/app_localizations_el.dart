@@ -2521,6 +2521,40 @@ class AppLocalizationsEl extends AppLocalizations {
       'Μόνο πλήρεις μέρες (χωρίς κενά στις καταγραφές). Πηγή: καταγραφές θέσεων των λεωφορείων από τον server μας.';
 
   @override
+  String get statsAccuracyTitle => 'Ακρίβεια των αφίξεων';
+
+  @override
+  String statsAccuracyRead(String from, String to, int measured, int stops) {
+    final intl.NumberFormat measuredNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String measuredString = measuredNumberFormat.format(measured);
+
+    return '$from–$to: $measuredString προβλέψεις σε $stops στάσεις, με λεωφορείο έως 20′ μακριά.';
+  }
+
+  @override
+  String get statsAccuracyColIn => 'Έρχεται σε';
+
+  @override
+  String get statsAccuracyColUsually => 'Συνήθως';
+
+  @override
+  String get statsAccuracyColWithin => 'Μέσα σε 2′';
+
+  @override
+  String get statsAccuracyUpTo5 => 'έως 5′';
+
+  @override
+  String statsAccuracySaid(String range, String error, int pct) {
+    return 'Λεωφορείο που έρχεται σε $range: συνήθως πέφτουμε έξω $error, $pct% μέσα σε 2 λεπτά';
+  }
+
+  @override
+  String statsAccuracyNote(int pct) {
+    return 'Η ώρα άφιξης που δείχνει ο χάρτης, μπροστά στην ώρα που πέρασε το λεωφορείο από τη στάση (GPS). «Συνήθως»: οι μισές προβλέψεις πέφτουν έξω λιγότερο. Πάνω από 20′ η πρόβλεψη είναι πιο χοντρική, γιατί το λεωφορείο συχνά δεν έχει ξεκινήσει ακόμα. Σε $pct% των προβλέψεων δεν είδαμε το λεωφορείο να περνά (συνήθως κενό στο GPS) και δεν μετράνε. Ανανεώνεται κάθε εβδομάδα.';
+  }
+
+  @override
   String get statsWorst => 'Χειρότερες γραμμές';
 
   @override

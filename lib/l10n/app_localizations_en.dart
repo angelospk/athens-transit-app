@@ -2506,6 +2506,40 @@ class AppLocalizationsEn extends AppLocalizations {
       'Full days only (no gaps in the records). Source: bus positions recorded by our server.';
 
   @override
+  String get statsAccuracyTitle => 'Arrival time accuracy';
+
+  @override
+  String statsAccuracyRead(String from, String to, int measured, int stops) {
+    final intl.NumberFormat measuredNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String measuredString = measuredNumberFormat.format(measured);
+
+    return '$from–$to: $measuredString predictions at $stops stops, with the bus up to 20′ away.';
+  }
+
+  @override
+  String get statsAccuracyColIn => 'Due in';
+
+  @override
+  String get statsAccuracyColUsually => 'Typically';
+
+  @override
+  String get statsAccuracyColWithin => 'Within 2′';
+
+  @override
+  String get statsAccuracyUpTo5 => 'up to 5′';
+
+  @override
+  String statsAccuracySaid(String range, String error, int pct) {
+    return 'Bus due in $range: we are typically off by $error, $pct% within 2 minutes';
+  }
+
+  @override
+  String statsAccuracyNote(int pct) {
+    return 'The arrival time the map shows, against the time the bus passed the stop (GPS). “Typically”: half of the predictions are off by less. Beyond 20′ the prediction is rougher, because the bus often has not started yet. In $pct% of predictions we did not see the bus pass (usually a GPS gap), and those are not counted. Updated every week.';
+  }
+
+  @override
   String get statsWorst => 'Worst lines';
 
   @override

@@ -2347,6 +2347,51 @@
     }
   },
   "statsLongSource": "Μόνο πλήρεις μέρες (χωρίς κενά στις καταγραφές). Πηγή: καταγραφές θέσεων των λεωφορείων από τον server μας.",
+  "statsAccuracyTitle": "Ακρίβεια των αφίξεων",
+  "statsAccuracyRead": "{from}–{to}: {measured} προβλέψεις σε {stops} στάσεις, με λεωφορείο έως 20′ μακριά.",
+  "@statsAccuracyRead": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      },
+      "measured": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "stops": {
+        "type": "int"
+      }
+    }
+  },
+  "statsAccuracyColIn": "Έρχεται σε",
+  "statsAccuracyColUsually": "Συνήθως",
+  "statsAccuracyColWithin": "Μέσα σε 2′",
+  "statsAccuracyUpTo5": "έως 5′",
+  "statsAccuracySaid": "Λεωφορείο που έρχεται σε {range}: συνήθως πέφτουμε έξω {error}, {pct}% μέσα σε 2 λεπτά",
+  "@statsAccuracySaid": {
+    "placeholders": {
+      "range": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      },
+      "pct": {
+        "type": "int"
+      }
+    }
+  },
+  "statsAccuracyNote": "Η ώρα άφιξης που δείχνει ο χάρτης, μπροστά στην ώρα που πέρασε το λεωφορείο από τη στάση (GPS). «Συνήθως»: οι μισές προβλέψεις πέφτουν έξω λιγότερο. Πάνω από 20′ η πρόβλεψη είναι πιο χοντρική, γιατί το λεωφορείο συχνά δεν έχει ξεκινήσει ακόμα. Σε {pct}% των προβλέψεων δεν είδαμε το λεωφορείο να περνά (συνήθως κενό στο GPS) και δεν μετράνε. Ανανεώνεται κάθε εβδομάδα.",
+  "@statsAccuracyNote": {
+    "placeholders": {
+      "pct": {
+        "type": "int"
+      }
+    }
+  },
   "statsWorst": "Χειρότερες γραμμές",
   "statsDaysCount": "{count, plural, =1{1 μέρα} other{{count} μέρες}}",
   "@statsDaysCount": {
