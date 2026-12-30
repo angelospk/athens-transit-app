@@ -266,6 +266,32 @@ void main() {
     );
 
     testWidgets(
+      'AccessibleTap without actions is not announced as a disabled button',
+      (t) async {
+        final sem = t.ensureSemantics();
+
+        await t.pumpWidget(
+          _app(
+            child: const Center(
+              child: AccessibleTap(
+                key: ValueKey('testTapStatic'),
+                child: Text('Plain row'),
+              ),
+            ),
+          ),
+        );
+
+        final node = t.getSemantics(
+          find.byKey(const ValueKey('testTapStatic')),
+        );
+        expect(node.label, 'Plain row');
+        expect(node.flagsCollection.isButton, isFalse);
+        expect(node.flagsCollection.isEnabled, Tristate.none);
+        sem.dispose();
+      },
+    );
+
+    testWidgets(
       'AccessibleHandle activates on Enter and Space, exposes button semantics and focus ring',
       (t) async {
         final sem = t.ensureSemantics();

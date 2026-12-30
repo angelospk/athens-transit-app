@@ -130,7 +130,7 @@ class FavsScreen extends StatelessWidget {
 
   Widget _section(Tones t, String s) => Padding(
     padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
-    child: Text(
+    child: SectionHeading(
       s,
       style: TextStyle(
         fontSize: 14,

@@ -160,18 +160,14 @@ class InboxTest(unittest.TestCase):
         self.assertEqual(update[3], 'archived')
 
     @patch('feedback_inbox.classify_local')
-    @patch('feedback_inbox.classify_gemini', side_effect=TimeoutError)
-    @patch('feedback_inbox.classify_deepseek', return_value=None)
-    @patch('feedback_inbox.classify_codex', return_value='arrivals')
-    def test_cloud_topic_used_before_local(self, codex, deepseek, gemini, local):
+    @patch('feedback_inbox.classify_gemini', return_value='arrivals')
+    def test_cloud_topic_used_before_local(self, gemini, local):
         self.assertEqual(app.classify('some private report'), 'arrivals')
         local.assert_not_called()
 
     @patch('feedback_inbox.classify_local', return_value='other')
     @patch('feedback_inbox.classify_gemini', side_effect=TimeoutError)
-    @patch('feedback_inbox.classify_deepseek', return_value='not-a-topic')
-    @patch('feedback_inbox.classify_codex', side_effect=TimeoutError)
-    def test_local_topic_is_last_resort(self, codex, deepseek, gemini, local):
+    def test_local_topic_is_last_resort(self, gemini, local):
         self.assertEqual(app.classify('some private report'), 'other')
         local.assert_called_once_with('some private report')
 
@@ -197,35 +193,64 @@ class InboxTest(unittest.TestCase):
         self.assertEqual(item[3:5], ['review', 'location'])
         classify.assert_called_once()
 
-    @patch('feedback_inbox.subprocess.run')
-    def test_deepseek_uses_stdin_not_process_arguments(self, run):
-        canary = 'PRIVATE_CANARY_DEEPSEEK_4431'
-        seen = {}
+    def test_classifier_allowlist_excludes_cli_agents(self):
+        self.assertFalse(hasattr(app, 'classify_codex'))
+        self.assertFalse(hasattr(app, 'classify_deepseek'))
+        called_cmds = []
 
-        def runner(args, **kwargs):
-            if args[0] == 'opencode-free-watch':
-                return app.subprocess.CompletedProcess(
-                    [], 0, 'opencode/deepseek-v4.1-flash-free\n', '')
-            seen['args'] = args
-            seen['kwargs'] = kwargs
-            cwd = Path(kwargs['cwd'])
-            self.assertTrue(cwd.is_dir())
-            self.assertEqual(list(cwd.iterdir()), [])
-            self.assertNotEqual(cwd, app.ROOT)
-            return app.subprocess.CompletedProcess([], 0, 'arrivals\n', '')
+        def fake_run(args, **kwargs):
+            called_cmds.append((list(args), kwargs.get('env')))
+            raise TimeoutError('gemini unavailable')
 
-        run.side_effect = runner
-        self.assertEqual(app.classify_deepseek('bus wait ' + canary), 'arrivals')
-        args, kwargs = seen['args'], seen['kwargs']
-        self.assertNotIn(canary, ' '.join(args))
-        self.assertIn(canary, kwargs['input'])
-        self.assertEqual(kwargs['input'].count(canary), 1)
+        with patch('feedback_inbox.subprocess.run', side_effect=fake_run), \
+                patch('feedback_inbox.post', return_value={'response': '{"topic":"stability"}'}):
+            topic = app.classify('App freezes on line 040')
+        self.assertEqual(topic, 'stability')
+        for cmd, _ in called_cmds:
+            self.assertNotIn('codex', cmd[0])
+            self.assertNotIn('opencode', cmd[0])
 
     @patch('feedback_inbox.classify_local', return_value='arrivals')
-    @patch('feedback_inbox.classify_deepseek', return_value=None)
-    @patch('feedback_inbox.classify_codex', side_effect=TimeoutError)
     @patch('feedback_inbox.subprocess.run')
-    def test_empty_gemini_candidates_falls_back_to_local(self, run, codex, deepseek, local):
+    def test_empty_gemini_candidates_falls_back_to_local(self, run, local):
         run.return_value = app.subprocess.CompletedProcess([], 0, '{"candidates": []}', '')
         self.assertEqual(app.classify('private report'), 'arrivals')
         local.assert_called_once_with('private report')
+
+    def test_investigate_decision_is_preserved(self):
+        with patch.dict(os.environ, {'FEEDBACK_AGENT': '1'}):
+            item, = app.process(self.data, {})
+        key = item[1]
+        row = [key, '2', 'review', 'queued', '', f'investigate {key}', '', '', '', '', '']
+        self.data['queues'][0].append(row)
+        update, = app.process(self.data, {})
+        self.assertEqual(update[3], 'review')
+        row[2], row[3] = 'investigating', 'T3 thr-1'
+        update, = app.process(self.data, {})
+        self.assertEqual(update[3:5], ['investigating', 'T3 thr-1'])
+        row[6] = 'app'
+        update, = app.process(self.data, {})
+        self.assertEqual(update[3], 'check_decision')
+
+    def test_subprocesses_strip_inbox_secrets(self):
+        secret_env = {'INBOX_KEY': 'super-secret-key', 'INBOX_URL': 'https://script.google.com/macros/s/abc/exec',
+                      'PATH': os.environ.get('PATH', '')}
+        with patch.dict(os.environ, secret_env, clear=True):
+            with patch('feedback_inbox.subprocess.run',
+                       return_value=app.subprocess.CompletedProcess([], 0, '{"candidates": [{"content": {"parts": [{"text": "arrivals"}]}}]}', '')) as run:
+                self.assertEqual(app.classify_gemini('bus late'), 'arrivals')
+                env = run.call_args.kwargs['env']
+                self.assertNotIn('INBOX_KEY', env)
+                self.assertNotIn('INBOX_URL', env)
+            with patch('feedback_inbox.subprocess.run',
+                       return_value=app.subprocess.CompletedProcess([], 0, '{}', '')) as run:
+                app.stop_check([('#stopfix stop=1 lat=37 lon=23 dev=a', False)])
+                env = run.call_args.kwargs['env']
+                self.assertNotIn('INBOX_KEY', env)
+                self.assertNotIn('INBOX_URL', env)
+            with patch('feedback_inbox.subprocess.run',
+                       return_value=app.subprocess.CompletedProcess([], 0, 'ok', '')) as run:
+                app.command('gh', 'api', 'repos/angelospk/athens-transit-app/issues/1')
+                env = run.call_args.kwargs['env']
+                self.assertNotIn('INBOX_KEY', env)
+                self.assertNotIn('INBOX_URL', env)

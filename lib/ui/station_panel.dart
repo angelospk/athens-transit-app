@@ -270,7 +270,7 @@ class _StationPanelState extends State<StationPanel>
                       fontWeight: FontWeight.w500,
                     ),
                   ),
-                  Text(
+                  SectionHeading(
                     titleCase(sel.name),
                     style: const TextStyle(
                       fontSize: 20,
@@ -312,7 +312,7 @@ class _StationPanelState extends State<StationPanel>
         if (!rail && !trip) ..._exitRows(t),
         if (stops.isNotEmpty) ...[
           const SizedBox(height: 12),
-          Text(
+          SectionHeading(
             context.l10n.stationBusStopsNear,
             style: TextStyle(
               fontSize: 14,
@@ -453,7 +453,7 @@ class _StationPanelState extends State<StationPanel>
       Row(
         children: [
           Expanded(
-            child: Text(
+            child: SectionHeading(
               l.stationExits,
               style: TextStyle(
                 fontSize: 14,

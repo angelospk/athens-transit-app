@@ -423,7 +423,7 @@ class _StopPanelState extends State<StopPanel>
         );
         Widget head(String x) => Padding(
           padding: const EdgeInsets.only(top: 12, bottom: 2),
-          child: Text(
+          child: SectionHeading(
             x,
             style: TextStyle(
               fontSize: 13,
@@ -443,7 +443,7 @@ class _StopPanelState extends State<StopPanel>
                 const BackSel(),
                 const SizedBox(width: 4),
                 Expanded(
-                  child: Text(
+                  child: SectionHeading(
                     titleCase(s.name),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -588,9 +588,11 @@ class _StopPanelState extends State<StopPanel>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      tx.stopArrivalsLoading,
-                      style: TextStyle(fontSize: 13, color: t.muted),
+                    LiveStatus(
+                      child: Text(
+                        tx.stopArrivalsLoading,
+                        style: TextStyle(fontSize: 13, color: t.muted),
+                      ),
                     ),
                     const SizedBox(height: 8),
                     SkeletonBoard(rows: 3, label: tx.stopArrivalsLoading),
@@ -605,7 +607,9 @@ class _StopPanelState extends State<StopPanel>
                 !_loadError)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
-                child: SkeletonBoard(rows: 3, label: tx.stopArrivalsLoading),
+                child: LiveStatus(
+                  child: SkeletonBoard(rows: 3, label: tx.stopArrivalsLoading),
+                ),
               )
             // Load failure or offline with no cached rows: explicit Retry action.
             else if (groups.isEmpty &&
@@ -617,11 +621,13 @@ class _StopPanelState extends State<StopPanel>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      d.api.net.value
-                          ? tx.stopLoadError
-                          : tx.stopArrivalsUnknown,
-                      style: TextStyle(color: t.muted),
+                    LiveStatus(
+                      child: Text(
+                        d.api.net.value
+                            ? tx.stopLoadError
+                            : tx.stopArrivalsUnknown,
+                        style: TextStyle(color: t.muted),
+                      ),
                     ),
                     const SizedBox(height: 10),
                     OutlinedButton.icon(
@@ -637,9 +643,13 @@ class _StopPanelState extends State<StopPanel>
             else if (groups.isEmpty && planned.isEmpty && !timetable)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 24),
-                child: Text(
-                  board.hasLiveCoverage ? tx.stopNoBus : tx.stopArrivalsUnknown,
-                  style: TextStyle(color: t.muted),
+                child: LiveStatus(
+                  child: Text(
+                    board.hasLiveCoverage
+                        ? tx.stopNoBus
+                        : tx.stopArrivalsUnknown,
+                    style: TextStyle(color: t.muted),
+                  ),
                 ),
               ),
             if (rows.mine.isNotEmpty) ...[
@@ -659,7 +669,7 @@ class _StopPanelState extends State<StopPanel>
             if (missed.isNotEmpty) ...[
               Padding(
                 padding: const EdgeInsets.only(top: 16, bottom: 4),
-                child: Text(
+                child: SectionHeading(
                   tx.stopMissed,
                   style: TextStyle(
                     fontSize: 13,
@@ -698,7 +708,7 @@ class _StopPanelState extends State<StopPanel>
             if (planned.isNotEmpty) ...[
               Padding(
                 padding: const EdgeInsets.only(top: 16, bottom: 4),
-                child: Text(
+                child: SectionHeading(
                   (timetable || !board.hasLiveCoverage)
                       ? tx.stopPlannedTimetable
                       : tx.stopPlanned,

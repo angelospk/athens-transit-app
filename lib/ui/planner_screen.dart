@@ -509,18 +509,25 @@ class _PlannerScreenState extends State<PlannerScreen> {
           if (_inAthens) _modeChips(),
           const SizedBox(height: 8),
           if (ix == null && !_failed)
-            const Padding(
-              padding: EdgeInsets.all(24),
-              child: Center(child: CircularProgressIndicator()),
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Center(
+                child: LiveStatus(
+                  label: context.l10n.plannerTimedLoading,
+                  child: const CircularProgressIndicator(),
+                ),
+              ),
             ),
           if (ix == null && _failed)
             Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
                 children: [
-                  Text(
-                    context.l10n.plannerLinesFailed,
-                    style: TextStyle(color: t.muted),
+                  LiveStatus(
+                    child: Text(
+                      context.l10n.plannerLinesFailed,
+                      style: TextStyle(color: t.muted),
+                    ),
                   ),
                   TextButton(
                     onPressed: _init,
@@ -777,9 +784,11 @@ class _PlannerScreenState extends State<PlannerScreen> {
             Padding(
               key: const ValueKey('plannerLaterPassed'),
               padding: const EdgeInsets.fromLTRB(4, 10, 4, 4),
-              child: Text(
-                context.l10n.plannerLaterPassed,
-                style: TextStyle(fontSize: 13, color: t.muted),
+              child: LiveStatus(
+                child: Text(
+                  context.l10n.plannerLaterPassed,
+                  style: TextStyle(fontSize: 13, color: t.muted),
+                ),
               ),
             ),
         ],
@@ -804,11 +813,13 @@ class _PlannerScreenState extends State<PlannerScreen> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     ),
                     const SizedBox(width: 10),
-                    Text(
-                      _planBusy
-                          ? context.l10n.plannerTimedBusy
-                          : context.l10n.plannerTimedLoading,
-                      style: TextStyle(fontSize: 13, color: t.muted),
+                    LiveStatus(
+                      child: Text(
+                        _planBusy
+                            ? context.l10n.plannerTimedBusy
+                            : context.l10n.plannerTimedLoading,
+                        style: TextStyle(fontSize: 13, color: t.muted),
+                      ),
                     ),
                   ],
                 ),
@@ -1032,13 +1043,15 @@ class _PlannerScreenState extends State<PlannerScreen> {
             if (!timed)
               Padding(
                 padding: const EdgeInsets.all(16),
-                child: Text(
-                  _restricted
-                      ? context.l10n.plannerNoSelectedModes
-                      : Deps.of(context).api.city.rail
-                      ? context.l10n.plannerNoBus
-                      : context.l10n.plannerNoBusOnly,
-                  style: TextStyle(color: t.muted),
+                child: LiveStatus(
+                  child: Text(
+                    _restricted
+                        ? context.l10n.plannerNoSelectedModes
+                        : Deps.of(context).api.city.rail
+                        ? context.l10n.plannerNoBus
+                        : context.l10n.plannerNoBusOnly,
+                    style: TextStyle(color: t.muted),
+                  ),
                 ),
               ),
           ];
@@ -1082,7 +1095,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
 
   Widget _head(Tones t, String s) => Padding(
     padding: const EdgeInsets.fromLTRB(4, 14, 4, 6),
-    child: Text(
+    child: SectionHeading(
       s,
       style: TextStyle(
         fontSize: 14,

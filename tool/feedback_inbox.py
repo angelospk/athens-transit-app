@@ -23,6 +23,11 @@ AGENT_STATUSES = {
     'agent_queued', 'investigating', 'implementing', 'needs_decision',
     'agent_retry', 'agent_failed', 'pr_review',
 }
+INBOX_ENV_VARS = frozenset({'INBOX_KEY', 'INBOX_URL'})
+
+
+def _sanitized_env():
+    return {k: v for k, v in os.environ.items() if k not in INBOX_ENV_VARS}
 
 
 def agent_mode():
@@ -61,31 +66,6 @@ def _extract_topic(text):
     return None
 
 
-def classify_codex(text):
-    result = subprocess.run(
-        ['codex', '-p', 'luna', 'exec', '--sandbox', 'read-only',
-         '--skip-git-repo-check', '-'],
-        input=TOPIC_PROMPT + text[:2000], text=True, capture_output=True,
-        timeout=90, check=True)
-    return _extract_topic(result.stdout)
-
-
-def classify_deepseek(text):
-    listing = subprocess.run(['opencode-free-watch', 'list', '--tier', 'general'],
-                             capture_output=True, text=True, timeout=20, check=True)
-    models = [line.strip() for line in listing.stdout.splitlines()
-              if 'deepseek' in line.lower()]
-    if not models:
-        return None
-    # Private feedback goes through stdin, never through process arguments.
-    with tempfile.TemporaryDirectory() as cwd:
-        result = subprocess.run(['opencode', 'run', '--archived', '-m', models[0]],
-                                input=TOPIC_PROMPT + text[:2000],
-                                cwd=cwd, capture_output=True, text=True,
-                                timeout=90, check=True)
-    return _extract_topic(result.stdout)
-
-
 def classify_gemini(text):
     body = json.dumps({'contents': [{'parts': [{'text': TOPIC_PROMPT + text[:2000]}]}]})
     script = (
@@ -93,7 +73,8 @@ def classify_gemini(text):
         '-H "x-goog-api-key: $GEMINI_API_KEY" --data-binary @- '
         '"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"')
     result = subprocess.run(['acct', 'run', 'gemini/soniox', '--', 'bash', '-c', script],
-                            input=body, text=True, capture_output=True, timeout=90, check=True)
+                            input=body, text=True, capture_output=True, timeout=90, check=True,
+                            env=_sanitized_env())
     response = json.loads(result.stdout)
     candidates = response.get('candidates') if isinstance(response, dict) else None
     if not candidates:
@@ -121,7 +102,7 @@ def classify_local(text):
 
 
 def classify(text):
-    for classifier in (classify_codex, classify_deepseek, classify_gemini, classify_local):
+    for classifier in (classify_gemini, classify_local):
         try:
             topic = classifier(text)
         except POLL_ERRORS:
@@ -140,12 +121,13 @@ def stop_check(pins):
             writer.writerows(pins)
         result = subprocess.run(['bun', 'scripts/stopfix.ts', str(path)],
                                 cwd=Path.home() / 'athens-transit-map', capture_output=True,
-                                text=True, timeout=60, check=True)
+                                text=True, timeout=60, check=True, env=_sanitized_env())
         return json.loads(result.stdout)
 
 
 def command(*args):
-    return subprocess.run(args, text=True, capture_output=True, check=True, timeout=90).stdout.strip()
+    return subprocess.run(args, text=True, capture_output=True, check=True, timeout=90,
+                          env=_sanitized_env()).stdout.strip()
 
 
 def issue_status(url):
@@ -265,6 +247,9 @@ def process(snapshot, baseline):
                     status, note, linked = create_issue(key, area, title, body)
                 except POLL_ERRORS:
                     status, note = 'create_failed', 'Check GitHub before retry'
+            elif decision == 'investigate ' + key and not any((area.strip(), title.strip(), body.strip())):
+                if status not in AGENT_STATUSES:
+                    status = 'review'
             elif decision:
                 status = 'check_decision'
             elif status in AGENT_STATUSES:

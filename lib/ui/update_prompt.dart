@@ -10,9 +10,15 @@ import '../data/app_update.dart';
 import '../l10n/l10n.dart';
 import 'theme.dart';
 import 'welcome.dart';
+import 'widgets.dart' show SectionHeading;
 
 class UpdatePromptSheet extends StatelessWidget {
-  const UpdatePromptSheet({super.key, required this.update, required this.onUpdate, required this.onLater});
+  const UpdatePromptSheet({
+    super.key,
+    required this.update,
+    required this.onUpdate,
+    required this.onLater,
+  });
   final AppUpdate update;
   final VoidCallback onUpdate, onLater;
 
@@ -23,39 +29,72 @@ class UpdatePromptSheet extends StatelessWidget {
     return SafeArea(
       top: false,
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .75),
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * .75,
+        ),
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
-              Expanded(child: Text(l.updateTitle, style: Ds.titleLg)),
-              IconButton(onPressed: onLater, tooltip: l.commonClose, icon: const Icon(Icons.close)),
-            ]),
-            const SizedBox(height: 2),
-            Text(l.updateVersions(update.installedVersion, update.availableVersion), style: TextStyle(fontSize: 14, color: t.muted)),
-            const SizedBox(height: 18),
-            if (update.notes.isNotEmpty) ...[
-              Text(l.aboutWhatsNew, style: Ds.title),
-              const SizedBox(height: 8),
-              for (final note in update.notes)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 3),
-                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('•  ', style: TextStyle(color: t.muted)),
-                    Expanded(child: Text(note, style: const TextStyle(fontSize: 15, height: 1.35))),
-                  ]),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: SectionHeading(l.updateTitle, style: Ds.titleLg),
+                  ),
+                  IconButton(
+                    onPressed: onLater,
+                    tooltip: l.commonClose,
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 2),
+              Text(
+                l.updateVersions(
+                  update.installedVersion,
+                  update.availableVersion,
                 ),
-            ] else
-              Text(l.updateFallback, style: const TextStyle(fontSize: 15, height: 1.35)),
-            const SizedBox(height: 20),
-            FilledButton(
-              onPressed: onUpdate,
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(46)),
-              child: Text(l.updateNow),
-            ),
-            const SizedBox(height: 4),
-            TextButton(onPressed: onLater, child: Text(l.updateLater)),
-          ]),
+                style: TextStyle(fontSize: 14, color: t.muted),
+              ),
+              const SizedBox(height: 18),
+              if (update.notes.isNotEmpty) ...[
+                SectionHeading(l.aboutWhatsNew, style: Ds.title),
+                const SizedBox(height: 8),
+                for (final note in update.notes)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 3),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('•  ', style: TextStyle(color: t.muted)),
+                        Expanded(
+                          child: Text(
+                            note,
+                            style: const TextStyle(fontSize: 15, height: 1.35),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ] else
+                Text(
+                  l.updateFallback,
+                  style: const TextStyle(fontSize: 15, height: 1.35),
+                ),
+              const SizedBox(height: 20),
+              FilledButton(
+                onPressed: onUpdate,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(46),
+                ),
+                child: Text(l.updateNow),
+              ),
+              const SizedBox(height: 4),
+              TextButton(onPressed: onLater, child: Text(l.updateLater)),
+            ],
+          ),
         ),
       ),
     );
@@ -64,7 +103,12 @@ class UpdatePromptSheet extends StatelessWidget {
 
 /// Checks once per process launch and shows [UpdatePromptSheet] when a newer store version exists.
 class UpdateGate extends StatefulWidget {
-  const UpdateGate({super.key, required this.updates, required this.child, this.welcome});
+  const UpdateGate({
+    super.key,
+    required this.updates,
+    required this.child,
+    this.welcome,
+  });
   final AppUpdateService updates;
   final Widget child;
   final ValueListenable<bool>? welcome;
@@ -90,7 +134,9 @@ class _UpdateGateState extends State<UpdateGate> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _welcome = widget.welcome ?? showWelcome;
     _welcome.addListener(_onWelcome);
-    _flexible = widget.updates.flexibleDownloaded.listen((_) => _onFlexibleDownloaded());
+    _flexible = widget.updates.flexibleDownloaded.listen(
+      (_) => _onFlexibleDownloaded(),
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) => _maybeCheck());
   }
 
@@ -113,11 +159,14 @@ class _UpdateGateState extends State<UpdateGate> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  bool get _resumed => WidgetsBinding.instance.lifecycleState == null || WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+  bool get _resumed =>
+      WidgetsBinding.instance.lifecycleState == null ||
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && _flexiblePending) unawaited(_completeFlexible());
+    if (state == AppLifecycleState.resumed && _flexiblePending)
+      unawaited(_completeFlexible());
   }
 
   void _onWelcome() {
@@ -176,7 +225,8 @@ class _UpdateGateState extends State<UpdateGate> with WidgetsBindingObserver {
   }
 
   Future<void> _completeFlexible() async {
-    if (!mounted || _flexibleCompleting || !_flexiblePending || !_resumed) return;
+    if (!mounted || _flexibleCompleting || !_flexiblePending || !_resumed)
+      return;
     _flexibleCompleting = true;
     _flexiblePending = false;
     ScaffoldMessenger.of(context).clearSnackBars();
@@ -197,16 +247,24 @@ class _UpdateGateState extends State<UpdateGate> with WidgetsBindingObserver {
     } else {
       _flexiblePending = true;
       ScaffoldMessenger.of(context).clearSnackBars();
-      _snack(context.l10n.updateCompleteFailed, actionLabel: context.l10n.commonRetry, onAction: () => unawaited(_completeFlexible()));
+      _snack(
+        context.l10n.updateCompleteFailed,
+        actionLabel: context.l10n.commonRetry,
+        onAction: () => unawaited(_completeFlexible()),
+      );
     }
   }
 
   void _snack(String text, {String? actionLabel, VoidCallback? onAction}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(text),
-      action: actionLabel == null || onAction == null ? null : SnackBarAction(label: actionLabel, onPressed: onAction),
-    ));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(text),
+        action: actionLabel == null || onAction == null
+            ? null
+            : SnackBarAction(label: actionLabel, onPressed: onAction),
+      ),
+    );
   }
 
   @override

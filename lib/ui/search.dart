@@ -704,7 +704,7 @@ class _SearchFieldState extends State<SearchField> {
 
     Widget head(String x) => Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
-      child: Text(
+      child: SectionHeading(
         x,
         style: TextStyle(
           fontSize: 12.5,
@@ -889,9 +889,11 @@ class _SearchFieldState extends State<SearchField> {
                           horizontal: 16,
                           vertical: 8,
                         ),
-                        child: Text(
-                          context.l10n.searchLocalOffline,
-                          style: TextStyle(fontSize: 13, color: t.muted),
+                        child: LiveStatus(
+                          child: Text(
+                            context.l10n.searchLocalOffline,
+                            style: TextStyle(fontSize: 13, color: t.muted),
+                          ),
                         ),
                       ),
                     // Before typing: saved places first, then the last picks (UX v2, 5A).
@@ -917,7 +919,7 @@ class _SearchFieldState extends State<SearchField> {
                                     16,
                                     2,
                                   ),
-                                  child: Text(
+                                  child: SectionHeading(
                                     tx.menuPlaces,
                                     style: TextStyle(
                                       fontSize: 13,
@@ -937,7 +939,7 @@ class _SearchFieldState extends State<SearchField> {
                                     16,
                                     2,
                                   ),
-                                  child: Text(
+                                  child: SectionHeading(
                                     context.l10n.searchRecent,
                                     style: TextStyle(
                                       fontSize: 13,
@@ -1005,8 +1007,10 @@ class _SearchFieldState extends State<SearchField> {
                         borderRadius: BorderRadius.circular(20),
                         child: ListTile(
                           leading: const Icon(Icons.visibility_off_outlined),
-                          title: Text(
-                            context.l10n.searchHiddenResults(_hidden),
+                          title: LiveStatus(
+                            child: Text(
+                              context.l10n.searchHiddenResults(_hidden),
+                            ),
                           ),
                           trailing: TextButton(
                             onPressed: _showAll,
@@ -1230,9 +1234,11 @@ class _SearchFieldState extends State<SearchField> {
                             horizontal: 16,
                             vertical: 14,
                           ),
-                          child: Text(
-                            context.l10n.plannerPlaceNotFound,
-                            style: TextStyle(fontSize: 13.5, color: t.muted),
+                          child: LiveStatus(
+                            child: Text(
+                              context.l10n.plannerPlaceNotFound,
+                              style: TextStyle(fontSize: 13.5, color: t.muted),
+                            ),
                           ),
                         ),
                       ),
