@@ -363,7 +363,7 @@ class _LinePanelState extends State<LinePanel>
                     LineBadge(widget.line),
                     const SizedBox(width: 6),
                     Expanded(
-                      child: Text(
+                      child: SectionHeading(
                         titleCase(name),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -470,9 +470,11 @@ class _LinePanelState extends State<LinePanel>
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  context.l10n.lineLoadError,
-                                  style: TextStyle(color: t.muted),
+                                LiveStatus(
+                                  child: Text(
+                                    context.l10n.lineLoadError,
+                                    style: TextStyle(color: t.muted),
+                                  ),
                                 ),
                                 const SizedBox(height: 10),
                                 OutlinedButton.icon(
@@ -486,7 +488,7 @@ class _LinePanelState extends State<LinePanel>
                           )
                         : const Padding(
                             padding: EdgeInsets.symmetric(vertical: 12),
-                            child: SkeletonBoard(rows: 4),
+                            child: LiveStatus(child: SkeletonBoard(rows: 4)),
                           ),
                   if (!_timetable && s != null)
                     ..._directions(
@@ -583,7 +585,7 @@ class _LinePanelState extends State<LinePanel>
     final shown = on;
     final Widget chips;
     if (groups.length == 1) {
-      chips = Text(
+      chips = SectionHeading(
         '→ ${titleCase(groups.first.to)}',
         style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
       );
@@ -639,7 +641,7 @@ class _LinePanelState extends State<LinePanel>
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(
+                    child: SectionHeading(
                       '→ ${titleCase(g.to)}',
                       style: const TextStyle(
                         fontSize: 15,
@@ -686,7 +688,7 @@ class _LinePanelState extends State<LinePanel>
       chips,
       if (starts && routes.length <= _drawMax) ...[
         const SizedBox(height: 12),
-        Text(
+        SectionHeading(
           context.l10n.lineStarts(routes.length),
           style: TextStyle(
             fontSize: 13,
@@ -835,7 +837,7 @@ class _LinePanelState extends State<LinePanel>
     return [
       Padding(
         padding: const EdgeInsets.only(top: 12, bottom: 4),
-        child: Text(
+        child: SectionHeading(
           tx.linePickRoute(rs.length),
           style: TextStyle(
             fontSize: 13,
@@ -1496,7 +1498,7 @@ class _LinePanelState extends State<LinePanel>
       if (snap.connectionState != ConnectionState.done) {
         return const Padding(
           padding: EdgeInsets.symmetric(vertical: 12),
-          child: SkeletonBoard(rows: 3),
+          child: LiveStatus(child: SkeletonBoard(rows: 3)),
         );
       }
       final j = snap.data;
@@ -1506,11 +1508,13 @@ class _LinePanelState extends State<LinePanel>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                snap.hasError
-                    ? context.l10n.lineScheduleError
-                    : context.l10n.lineScheduleMissing,
-                style: TextStyle(color: t.muted),
+              LiveStatus(
+                child: Text(
+                  snap.hasError
+                      ? context.l10n.lineScheduleError
+                      : context.l10n.lineScheduleMissing,
+                  style: TextStyle(color: t.muted),
+                ),
               ),
               if (snap.hasError) ...[
                 const SizedBox(height: 10),
@@ -1546,9 +1550,11 @@ class _LinePanelState extends State<LinePanel>
       if (dirs.isEmpty)
         return Padding(
           padding: const EdgeInsets.symmetric(vertical: 12),
-          child: Text(
-            context.l10n.lineNoRunsToday,
-            style: TextStyle(color: t.muted),
+          child: LiveStatus(
+            child: Text(
+              context.l10n.lineNoRunsToday,
+              style: TextStyle(color: t.muted),
+            ),
           ),
         );
       final agency = cityAgency(Deps.of(context).store.city, context.l10n);
@@ -1599,7 +1605,7 @@ class _LinePanelState extends State<LinePanel>
                   return [
                     Padding(
                       padding: const EdgeInsets.only(top: 12, bottom: 2),
-                      child: Text(
+                      child: SectionHeading(
                         '→ ${titleCase(dir['headsign'] as String? ?? '')}',
                         style: const TextStyle(
                           fontSize: 15,
@@ -1703,9 +1709,11 @@ class _LinePanelState extends State<LinePanel>
   List<Widget> _buses(Tones t, LineStatic s, List<Vehicle> vs) {
     if (vs.isEmpty)
       return [
-        Text(
-          context.l10n.lineNoGps,
-          style: TextStyle(fontSize: 13, color: t.muted),
+        LiveStatus(
+          child: Text(
+            context.l10n.lineNoGps,
+            style: TextStyle(fontSize: 13, color: t.muted),
+          ),
         ),
       ];
     final held = Deps.of(context).live.qualityOf(widget.line);

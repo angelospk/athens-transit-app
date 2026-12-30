@@ -1,8 +1,6 @@
 // "Τι σημαίνει κάθε σύμβολο" (the web's HelpPop) and where the data comes from: from the ? of the map's
 // layers sheet and from Περισσότερα. The level legend is shared with the layers sheet.
 
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 import '../core/city.dart';
@@ -10,106 +8,10 @@ import '../core/live_quality.dart';
 import '../l10n/l10n.dart';
 import 'levels.dart';
 import 'theme.dart';
-import 'widgets.dart' show Deps;
+import 'widgets.dart' show Deps, SectionHeading;
 
-/// Non-color shape + color marker for a [QualityLevel] (WCAG 2.2 SC 1.4.1, G14 / G111):
-/// - [QualityLevel.normal]: solid circle
-/// - [QualityLevel.worse]: filled upward triangle
-/// - [QualityLevel.muchWorse]: filled rounded square with a high-contrast inner dash
-/// - [QualityLevel.unknown]: hollow dashed circle
-class LevelShape extends StatelessWidget {
-  const LevelShape(this.level, {super.key, this.size = 14});
-  final QualityLevel level;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    width: size,
-    height: size,
-    child: CustomPaint(
-      painter: _LevelShapePainter(
-        level: level,
-        color: levelFill(level),
-        contrast: context.tones.ground,
-      ),
-    ),
-  );
-}
-
-class _LevelShapePainter extends CustomPainter {
-  const _LevelShapePainter({
-    required this.level,
-    required this.color,
-    required this.contrast,
-  });
-  final QualityLevel level;
-  final Color color;
-  final Color contrast;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final cx = w / 2;
-    final cy = h / 2;
-    final fill = Paint()
-      ..color = color
-      ..style = PaintingStyle.fill
-      ..isAntiAlias = true;
-
-    switch (level) {
-      case QualityLevel.normal:
-        canvas.drawCircle(Offset(cx, cy), w * 0.44, fill);
-      case QualityLevel.worse:
-        final p = Path()
-          ..moveTo(cx, h * 0.08)
-          ..lineTo(w * 0.94, h * 0.9)
-          ..lineTo(w * 0.06, h * 0.9)
-          ..close();
-        canvas.drawPath(p, fill);
-      case QualityLevel.muchWorse:
-        final rect = RRect.fromRectAndRadius(
-          Rect.fromLTWH(w * 0.1, h * 0.1, w * 0.8, h * 0.8),
-          Radius.circular(w * 0.18),
-        );
-        canvas.drawRRect(rect, fill);
-        canvas.drawLine(
-          Offset(w * 0.28, cy),
-          Offset(w * 0.72, cy),
-          Paint()
-            ..color = contrast
-            ..strokeWidth = math.max(1.6, w * 0.14)
-            ..strokeCap = StrokeCap.round,
-        );
-      case QualityLevel.unknown:
-        final r = w * 0.4;
-        final stroke = Paint()
-          ..color = color
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = math.max(1.6, w * 0.14)
-          ..strokeCap = StrokeCap.round
-          ..isAntiAlias = true;
-        const dashes = 6;
-        final step = (2 * math.pi) / dashes;
-        for (var i = 0; i < dashes; i++) {
-          canvas.drawArc(
-            Rect.fromCircle(center: Offset(cx, cy), radius: r),
-            i * step,
-            step * 0.55,
-            false,
-            stroke,
-          );
-        }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_LevelShapePainter old) =>
-      old.level != level || old.color != color || old.contrast != contrast;
-}
-
-/// The level colours and distinct shapes of the ring round a vehicle and of a slow part of the
-/// route (web v0.2.38): always against the usual service of the same hour and day type.
+/// The level colours of the ring round a vehicle and of a slow part of the route (web v0.2.38): always against the
+/// usual service of the same hour and day type.
 class LevelLegend extends StatelessWidget {
   const LevelLegend({super.key});
 
@@ -120,7 +22,7 @@ class LevelLegend extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
+        SectionHeading(
           l.levelLegendTitle,
           style: TextStyle(
             fontSize: 13,
@@ -144,9 +46,14 @@ class LevelLegend extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    LevelShape(
-                      level,
-                      key: ValueKey('levelShape-${level.name}'),
+                    Container(
+                      key: ValueKey('levelDot-${level.name}'),
+                      width: 12,
+                      height: 12,
+                      decoration: BoxDecoration(
+                        color: levelFill(level),
+                        shape: BoxShape.circle,
+                      ),
                     ),
                     const SizedBox(width: 6),
                     Text(label, style: const TextStyle(fontSize: 13)),
@@ -183,7 +90,7 @@ Future<void> showMapHelp(BuildContext context) => showModalBottomSheet<void>(
           24 + MediaQuery.paddingOf(c).bottom,
         ),
         children: [
-          Text(
+          SectionHeading(
             l.mapLegend,
             style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
           ),
@@ -215,7 +122,7 @@ Future<void> showMapHelp(BuildContext context) => showModalBottomSheet<void>(
           ),
           _Item(const Icon(Icons.touch_app_outlined), l.helpTapEmpty),
           const SizedBox(height: 16),
-          Text(
+          SectionHeading(
             l.helpDataTitle,
             style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
           ),
@@ -309,21 +216,14 @@ class _Bus extends StatelessWidget {
           ? dot
           : Container(
               padding: const EdgeInsets.all(2.5),
-              decoration: BoxDecoration(
-                color: level,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: context.tones.ink.withValues(alpha: .65),
-                  width: 1,
-                ),
-              ),
+              decoration: BoxDecoration(color: level, shape: BoxShape.circle),
               child: dot,
             ),
     );
   }
 }
 
-// A slow part of a route: the route's colour with a yellow halo and crisp border round it.
+// A slow part of a route: the route's colour with a yellow halo round it.
 class _Slow extends StatelessWidget {
   const _Slow();
 
@@ -335,7 +235,6 @@ class _Slow extends StatelessWidget {
     decoration: BoxDecoration(
       color: levelFill(QualityLevel.worse).withValues(alpha: .85),
       borderRadius: BorderRadius.circular(7),
-      border: Border.all(color: context.tones.ink.withValues(alpha: .55)),
     ),
     child: Container(
       height: 5,

@@ -11,6 +11,7 @@ import 'package:athens_transit/data/store.dart';
 import 'package:athens_transit/l10n/l10n.dart';
 import 'package:athens_transit/ui/alert_sheet.dart';
 import 'package:athens_transit/ui/help.dart';
+import 'package:athens_transit/ui/levels.dart';
 import 'package:athens_transit/ui/line_panel.dart';
 import 'package:athens_transit/ui/line_speed.dart';
 import 'package:athens_transit/ui/map_screen.dart';
@@ -440,18 +441,19 @@ void main() {
       );
 
       testWidgets(
-        'LevelLegend pairs each QualityLevel with a distinct LevelShape',
+        'LevelLegend shows a round dot in the map ring colour for each level',
         (t) async {
           await t.pumpWidget(_app(child: const LevelLegend()));
           await t.pumpAndSettle();
 
           for (final level in QualityLevel.values) {
-            expect(
-              find.byKey(ValueKey('levelShape-${level.name}')),
-              findsOneWidget,
+            final dot = t.widget<Container>(
+              find.byKey(ValueKey('levelDot-${level.name}')),
             );
+            final box = dot.decoration! as BoxDecoration;
+            expect(box.shape, BoxShape.circle);
+            expect(box.color, levelFill(level));
           }
-          expect(find.byType(LevelShape), findsNWidgets(4));
         },
       );
     },

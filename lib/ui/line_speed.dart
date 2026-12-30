@@ -87,7 +87,7 @@ class _LineSpeedState extends State<_LineSpeed> {
             LineBadge(widget.line, big: true),
             const SizedBox(width: 12),
             Expanded(
-              child: Text(
+              child: SectionHeading(
                 context.l10n.lineSpeedTitle,
                 style: const TextStyle(
                   fontSize: 20,
@@ -152,7 +152,7 @@ class _LineSpeedState extends State<_LineSpeed> {
     ];
     return [
       const SizedBox(height: 16),
-      Text(
+      SectionHeading(
         l.lineSpeedNext2km,
         style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
       ),
@@ -261,7 +261,7 @@ class _LineSpeedState extends State<_LineSpeed> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: 20),
-        Text(
+        SectionHeading(
           l.lineSpeedLastDays(per.length),
           style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
         ),

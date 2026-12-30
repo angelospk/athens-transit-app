@@ -790,6 +790,7 @@ class _NetBarState extends State<NetBar> {
   LiveHub? _live;
   int? _lastDataAt;
   int _lastMinute = 0;
+  bool _accessibleNavigation = false;
 
   @override
   void initState() {
@@ -804,6 +805,7 @@ class _NetBarState extends State<NetBar> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _accessibleNavigation = MediaQuery.accessibleNavigationOf(context);
     final d = Deps.of(context);
     if (!identical(_net, d.api.net)) {
       _net?.removeListener(_onNet);
@@ -827,9 +829,14 @@ class _NetBarState extends State<NetBar> {
       _back = true;
       changed = true;
       _backTimer?.cancel();
-      _backTimer = Timer(const Duration(seconds: 2), () {
-        if (mounted) setState(() => _back = false);
-      });
+      _backTimer = Timer(
+        _accessibleNavigation
+            ? const Duration(milliseconds: 3500)
+            : const Duration(seconds: 2),
+        () {
+          if (mounted) setState(() => _back = false);
+        },
+      );
     } else if (down && _back) {
       _back = false;
       changed = true;
@@ -911,13 +918,15 @@ class _NetBarState extends State<NetBar> {
                             ],
                             if (failed) ...[
                               Flexible(
-                                child: Text(
-                                  l.mapLoadFailed,
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    color: t.ground,
-                                    decoration: TextDecoration.none,
+                                child: LiveStatus(
+                                  child: Text(
+                                    l.mapLoadFailed,
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      color: t.ground,
+                                      decoration: TextDecoration.none,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -945,21 +954,31 @@ class _NetBarState extends State<NetBar> {
                               ),
                             ] else
                               Flexible(
-                                child: Text(
-                                  loading
-                                      ? l.mapLoadingVehicles
-                                      : _back
-                                      ? l.netBack
-                                      : netBarText(
+                                child: LiveStatus(
+                                  label: down
+                                      ? netBarText(
                                           l,
                                           d.live.dataAt,
                                           d.live.nowS,
-                                        ),
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    color: t.ground,
-                                    decoration: TextDecoration.none,
+                                          includeAgo: false,
+                                        )
+                                      : null,
+                                  child: Text(
+                                    loading
+                                        ? l.mapLoadingVehicles
+                                        : _back
+                                        ? l.netBack
+                                        : netBarText(
+                                            l,
+                                            d.live.dataAt,
+                                            d.live.nowS,
+                                          ),
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      color: t.ground,
+                                      decoration: TextDecoration.none,
+                                    ),
                                   ),
                                 ),
                               ),

@@ -234,7 +234,8 @@ class SettingsScreen extends StatelessWidget {
                     value: store.lastBusNudge,
                     // The store listener moves the alarm (AlertService.init). On: ask for notifications first.
                     onChanged: (on) async {
-                      if (on && !await AlertService.ensurePermissions(context)) {
+                      if (on &&
+                          !await AlertService.ensurePermissions(context)) {
                         return;
                       }
                       store.setLastBusNudge(on);
@@ -281,7 +282,7 @@ List<Widget> _group(
   if (rows.isNotEmpty) ...[
     Padding(
       padding: EdgeInsets.fromLTRB(4, first ? 4 : 20, 4, 8),
-      child: Semantics(header: true, child: Text(title, style: Ds.title)),
+      child: SectionHeading(title),
     ),
     Container(
       key: key,
