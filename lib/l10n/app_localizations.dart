@@ -1256,6 +1256,48 @@ abstract class AppLocalizations {
   /// **'Κανένα τρένο στις επόμενες ώρες.'**
   String get stationNoTrain;
 
+  /// No description provided for @railExactTitle.
+  ///
+  /// In el, this message translates to:
+  /// **'Να έρθει η ειδοποίηση στην ώρα της;'**
+  String get railExactTitle;
+
+  /// No description provided for @railExactBody.
+  ///
+  /// In el, this message translates to:
+  /// **'Ενεργοποίησε την άδεια «Ξυπνητήρια και υπενθυμίσεις» στις ρυθμίσεις του Android για να έρθει η ειδοποίηση στην ώρα της.'**
+  String get railExactBody;
+
+  /// No description provided for @railInexact.
+  ///
+  /// In el, this message translates to:
+  /// **'Χωρίς άδεια για ακριβείς ειδοποιήσεις, η ειδοποίηση μπορεί να καθυστερήσει.'**
+  String get railInexact;
+
+  /// No description provided for @railSnapshot.
+  ///
+  /// In el, this message translates to:
+  /// **'Η ειδοποίηση βασίζεται στην ώρα που βλέπεις εδώ. Δεν αλλάζει αν το δρομολόγιο καθυστερήσει.'**
+  String get railSnapshot;
+
+  /// No description provided for @railBefore.
+  ///
+  /// In el, this message translates to:
+  /// **'Ειδοποίηση πριν από την εκτιμώμενη άφιξη'**
+  String get railBefore;
+
+  /// No description provided for @railCancel.
+  ///
+  /// In el, this message translates to:
+  /// **'Ακύρωση ειδοποίησης άφιξης'**
+  String get railCancel;
+
+  /// No description provided for @railFailure.
+  ///
+  /// In el, this message translates to:
+  /// **'Δεν έγινε η αλλαγή στην ειδοποίηση άφιξης. Δοκίμασε ξανά.'**
+  String get railFailure;
+
   /// No description provided for @stationTrain.
   ///
   /// In el, this message translates to:
@@ -4327,12 +4369,6 @@ abstract class AppLocalizations {
   /// **'Στις γραμμές μου'**
   String get lineAddMine;
 
-  /// Line card header button: zooms the map to show the whole route.
-  ///
-  /// In el, this message translates to:
-  /// **'Όλη η γραμμή'**
-  String get lineFitRoute;
-
   /// No description provided for @lineMaxMine.
   ///
   /// In el, this message translates to:
@@ -5136,6 +5172,18 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Σταμάτα την πυξίδα'**
   String get mapCompassOff;
+
+  /// Map lock toggle tooltip when auto-zoom is enabled.
+  ///
+  /// In el, this message translates to:
+  /// **'Αυτόματο ζουμ: ενεργό — πάτα για να το κλείσεις'**
+  String get mapAutoFrameOn;
+
+  /// Map lock toggle tooltip when auto-zoom is disabled.
+  ///
+  /// In el, this message translates to:
+  /// **'Αυτόματο ζουμ: κλειστό — πάτα για να το ανοίξεις'**
+  String get mapAutoFrameOff;
 
   /// Heading of a line's stop list with their number.
   ///

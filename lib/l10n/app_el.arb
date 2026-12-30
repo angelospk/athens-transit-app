@@ -616,6 +616,13 @@
   "stationDeparturesFailed": "Δεν φόρτωσαν οι αναχωρήσεις. Νέα προσπάθεια σε λίγο.",
   "stationBusStopsNear": "Στάσεις λεωφορείων κοντά",
   "stationNoTrain": "Κανένα τρένο στις επόμενες ώρες.",
+  "railExactTitle": "Να έρθει η ειδοποίηση στην ώρα της;",
+  "railExactBody": "Ενεργοποίησε την άδεια «Ξυπνητήρια και υπενθυμίσεις» στις ρυθμίσεις του Android για να έρθει η ειδοποίηση στην ώρα της.",
+  "railInexact": "Χωρίς άδεια για ακριβείς ειδοποιήσεις, η ειδοποίηση μπορεί να καθυστερήσει.",
+  "railSnapshot": "Η ειδοποίηση βασίζεται στην ώρα που βλέπεις εδώ. Δεν αλλάζει αν το δρομολόγιο καθυστερήσει.",
+  "railBefore": "Ειδοποίηση πριν από την εκτιμώμενη άφιξη",
+  "railCancel": "Ακύρωση ειδοποίησης άφιξης",
+  "railFailure": "Δεν έγινε η αλλαγή στην ειδοποίηση άφιξης. Δοκίμασε ξανά.",
   "stationTrain": "Τρένο {train}",
   "@stationTrain": {
     "placeholders": {
@@ -2616,10 +2623,6 @@
   },
   "lineRemoveMine": "Βγάλε από τις γραμμές μου",
   "lineAddMine": "Στις γραμμές μου",
-  "lineFitRoute": "Όλη η γραμμή",
-  "@lineFitRoute": {
-    "description": "Line card header button: zooms the map to show the whole route."
-  },
   "lineMaxMine": "Ως 5 γραμμές. Βγάλε μία από τις γραμμές σου πρώτα.",
   "lineNow": "Τώρα",
   "@lineNow": {
@@ -3316,6 +3319,14 @@
   "mapCompassOff": "Σταμάτα την πυξίδα",
   "@mapCompassOff": {
     "description": "Map button tooltip while the map follows the compass."
+  },
+  "mapAutoFrameOn": "Αυτόματο ζουμ: ενεργό — πάτα για να το κλείσεις",
+  "@mapAutoFrameOn": {
+    "description": "Map lock toggle tooltip when auto-zoom is enabled."
+  },
+  "mapAutoFrameOff": "Αυτόματο ζουμ: κλειστό — πάτα για να το ανοίξεις",
+  "@mapAutoFrameOff": {
+    "description": "Map lock toggle tooltip when auto-zoom is disabled."
   },
   "lineStopsCount": "Στάσεις · {n}",
   "@lineStopsCount": {

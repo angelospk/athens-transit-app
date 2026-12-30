@@ -716,6 +716,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stationNoTrain => 'No trains in the next few hours.';
 
   @override
+  String get railExactTitle => 'Notify me on time?';
+
+  @override
+  String get railExactBody =>
+      'Allow “Alarms & reminders” in Android settings to receive this alert on time.';
+
+  @override
+  String get railInexact => 'Without exact alarms, this alert may arrive late.';
+
+  @override
+  String get railSnapshot =>
+      'The alert uses the estimate shown here. It won’t adjust for later delays.';
+
+  @override
+  String get railBefore => 'Remind me before the estimated arrival';
+
+  @override
+  String get railCancel => 'Cancel arrival alert';
+
+  @override
+  String get railFailure => 'Couldn’t update the arrival alert. Try again.';
+
+  @override
   String stationTrain(String train) {
     return 'Train $train';
   }
@@ -2736,9 +2759,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lineAddMine => 'Add to my lines';
 
   @override
-  String get lineFitRoute => 'Show full route';
-
-  @override
   String get lineMaxMine => 'Up to 5 lines. Remove one of your lines first.';
 
   @override
@@ -3246,6 +3266,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mapCompassOff => 'Stop the compass';
+
+  @override
+  String get mapAutoFrameOn => 'Auto-zoom: on — tap to turn off';
+
+  @override
+  String get mapAutoFrameOff => 'Auto-zoom: off — tap to turn on';
 
   @override
   String lineStopsCount(int n) {

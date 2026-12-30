@@ -87,9 +87,9 @@ const _searchDp = 72.0;
 // 16 from the sides.
 const _tabsW = 300.0, _tabsDp = 76.0, _tabsOpenDp = 66.0, _tabsGap = 12.0;
 
-// The map buttons' capsule: 50 × 98 for two buttons, 48 more for north up, 12 under the search field (its foot 56
+// The map buttons' capsule: 50 × 147 for three buttons, 48 more for north up, 12 under the search field (its foot 56
 // under the status bar).
-const _capW = 50.0, _capDp = 98.0, _northDp = 48.0, _capTop = 68.0;
+const _capW = 50.0, _capDp = 147.0, _northDp = 48.0, _capTop = 68.0;
 
 /// The home bar shows with nothing open on the map: a line, a bus or a stop, a followed trip and a stop fix hide it.
 bool showsHomeBar(MapSel? sel, {required bool trip, required bool fixing}) =>
@@ -3577,7 +3577,11 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                       right: Ds.gutter,
                       top: inset.top + _capTop,
                       child: ListenableBuilder(
-                        listenable: Listenable.merge([_extent, _bearing]),
+                        listenable: Listenable.merge([
+                          _extent,
+                          _bearing,
+                          d.store,
+                        ]),
                         builder: (context, _) {
                           final b = _bearing.value;
                           final north = !_compass && b > 2 && b < 358;
@@ -3597,10 +3601,13 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                                   ? Duration.zero
                                   : const Duration(milliseconds: 150),
                               child: MapControls(
+                                autoFrame: d.store.autoFrame,
                                 layersOn: d.store.onlyMine,
                                 compass: _compass,
                                 centred: _centred,
                                 bearing: b,
+                                onAutoFrame: () =>
+                                    d.store.setAutoFrame(!d.store.autoFrame),
                                 onLayers: () => _mapSheet(context, d.store),
                                 onNorth: () => _map?.animateCamera(
                                   CameraUpdate.bearingTo(0),
@@ -5056,41 +5063,52 @@ class _HomeBarState extends State<HomeBar> {
   }
 }
 
-/// The map buttons in one glass capsule (as iOS Find My) under the search field: what the map shows (layers; tinted
-/// with "only my lines") and «πού είμαι» (then the compass). North up joins it only while the map is turned and not
-/// following the compass.
+/// The map buttons in one glass capsule (as iOS Find My) under the search field: auto-zoom lock, what the map shows
+/// (layers; tinted with "only my lines"), and «πού είμαι» (then the compass). North up joins it only while the map is
+/// turned and not following the compass.
 class MapControls extends StatelessWidget {
   const MapControls({
     super.key,
+    required this.autoFrame,
     required this.layersOn,
     required this.compass,
     required this.centred,
     required this.bearing,
+    required this.onAutoFrame,
     required this.onLayers,
     required this.onLocate,
     required this.onNorth,
   });
-  final bool layersOn, compass, centred;
+  final bool autoFrame, layersOn, compass, centred;
   final double bearing; // the map's rotation, degrees
-  final VoidCallback onLayers, onLocate, onNorth;
+  final VoidCallback onAutoFrame, onLayers, onLocate, onNorth;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tones;
     final l = context.l10n;
     final north = !compass && bearing > 2 && bearing < 358;
-    Widget button(String key, String tip, Widget icon, VoidCallback onTap) =>
-        Expanded(
-          child: SizedBox(
-            width: _capW,
-            child: IconButton(
-              key: ValueKey(key),
-              tooltip: tip,
-              onPressed: onTap,
-              icon: icon,
-            ),
-          ),
-        );
+    Widget button(
+      String key,
+      String tip,
+      Widget icon,
+      VoidCallback onTap, {
+      bool? toggled,
+    }) => Expanded(
+      child: SizedBox(
+        width: _capW,
+        child: IconButton(
+          key: ValueKey(key),
+          tooltip: tip,
+          isSelected: toggled,
+          onPressed: onTap,
+          icon: toggled == null
+              ? icon
+              : Semantics(toggled: toggled, child: icon),
+        ),
+      ),
+    );
+
     Widget rule() =>
         Container(width: 30, height: 1, color: t.ink.withValues(alpha: .2));
     return SizedBox(
@@ -5099,6 +5117,17 @@ class MapControls extends StatelessWidget {
       child: _Glass(
         child: Column(
           children: [
+            button(
+              'mapAutoFrameBtn',
+              autoFrame ? l.mapAutoFrameOn : l.mapAutoFrameOff,
+              Icon(
+                autoFrame ? Icons.lock_outline : Icons.lock_open,
+                color: autoFrame ? t.accent : t.ink,
+              ),
+              onAutoFrame,
+              toggled: autoFrame,
+            ),
+            rule(),
             button(
               'mapLayersBtn',
               layersOn ? l.mapLayersMine : l.mapLayers,

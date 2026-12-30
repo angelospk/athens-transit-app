@@ -84,16 +84,11 @@ mixin _MuniLoad<T extends StatefulWidget> on State<T> {
   MuniClock get clock => muniClock(DateTime.now().toUtc());
 }
 
-// Back, optional fit-route action, and close on one row; the title under them at full width.
-Widget _head(
-  BuildContext context,
-  String kind,
-  Widget title, {
-  Widget? action,
-}) => Column(
+// Back and close on one row; the title under them at full width.
+Widget _head(BuildContext context, String kind, Widget title) => Column(
   crossAxisAlignment: CrossAxisAlignment.start,
   children: [
-    Row(children: [const BackSel(), const Spacer(), ?action, const CloseSel()]),
+    const Row(children: [BackSel(), Spacer(), CloseSel()]),
     Text(
       kind,
       style: TextStyle(
@@ -175,7 +170,6 @@ class _MuniPanelState extends State<MuniPanel> with _MuniLoad {
               ),
             ],
           ),
-          action: const AutoFrameButton(),
         ),
         _scheduled(context),
         if (table == null) ...[

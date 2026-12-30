@@ -726,6 +726,31 @@ class AppLocalizationsEl extends AppLocalizations {
   String get stationNoTrain => 'Κανένα τρένο στις επόμενες ώρες.';
 
   @override
+  String get railExactTitle => 'Να έρθει η ειδοποίηση στην ώρα της;';
+
+  @override
+  String get railExactBody =>
+      'Ενεργοποίησε την άδεια «Ξυπνητήρια και υπενθυμίσεις» στις ρυθμίσεις του Android για να έρθει η ειδοποίηση στην ώρα της.';
+
+  @override
+  String get railInexact =>
+      'Χωρίς άδεια για ακριβείς ειδοποιήσεις, η ειδοποίηση μπορεί να καθυστερήσει.';
+
+  @override
+  String get railSnapshot =>
+      'Η ειδοποίηση βασίζεται στην ώρα που βλέπεις εδώ. Δεν αλλάζει αν το δρομολόγιο καθυστερήσει.';
+
+  @override
+  String get railBefore => 'Ειδοποίηση πριν από την εκτιμώμενη άφιξη';
+
+  @override
+  String get railCancel => 'Ακύρωση ειδοποίησης άφιξης';
+
+  @override
+  String get railFailure =>
+      'Δεν έγινε η αλλαγή στην ειδοποίηση άφιξης. Δοκίμασε ξανά.';
+
+  @override
   String stationTrain(String train) {
     return 'Τρένο $train';
   }
@@ -2734,9 +2759,6 @@ class AppLocalizationsEl extends AppLocalizations {
   String get lineAddMine => 'Στις γραμμές μου';
 
   @override
-  String get lineFitRoute => 'Όλη η γραμμή';
-
-  @override
   String get lineMaxMine =>
       'Ως 5 γραμμές. Βγάλε μία από τις γραμμές σου πρώτα.';
 
@@ -3244,6 +3266,14 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get mapCompassOff => 'Σταμάτα την πυξίδα';
+
+  @override
+  String get mapAutoFrameOn =>
+      'Αυτόματο ζουμ: ενεργό — πάτα για να το κλείσεις';
+
+  @override
+  String get mapAutoFrameOff =>
+      'Αυτόματο ζουμ: κλειστό — πάτα για να το ανοίξεις';
 
   @override
   String lineStopsCount(int n) {
