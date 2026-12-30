@@ -7020,6 +7020,114 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Το 3–7′ σημαίνει ότι το λεωφορείο έρχεται συνήθως μέσα σε αυτά τα λεπτά: περίπου 8 στις 10 φορές, από μετρήσεις Δεκεμβρίου στην Αθήνα.'**
   String get helpEtaRangeText;
+
+  /// No description provided for @muniReportLink.
+  ///
+  /// In el, this message translates to:
+  /// **'Κάτι δεν ισχύει;'**
+  String get muniReportLink;
+
+  /// No description provided for @muniReportThanks.
+  ///
+  /// In el, this message translates to:
+  /// **'Ευχαριστούμε. Θα ελέγξουμε το ωράριο με την πηγή του δήμου.'**
+  String get muniReportThanks;
+
+  /// No description provided for @muniReportMunicipality.
+  ///
+  /// In el, this message translates to:
+  /// **'Δήμος'**
+  String get muniReportMunicipality;
+
+  /// No description provided for @muniReportLine.
+  ///
+  /// In el, this message translates to:
+  /// **'Γραμμή'**
+  String get muniReportLine;
+
+  /// No description provided for @muniReportStop.
+  ///
+  /// In el, this message translates to:
+  /// **'Στάση'**
+  String get muniReportStop;
+
+  /// No description provided for @muniReportShown.
+  ///
+  /// In el, this message translates to:
+  /// **'Έδειξε'**
+  String get muniReportShown;
+
+  /// No description provided for @muniReportNoneShown.
+  ///
+  /// In el, this message translates to:
+  /// **'κανένα άλλο σήμερα'**
+  String get muniReportNoneShown;
+
+  /// No description provided for @muniReportWhat.
+  ///
+  /// In el, this message translates to:
+  /// **'Τι δεν ισχύει;'**
+  String get muniReportWhat;
+
+  /// No description provided for @muniReportNoShow.
+  ///
+  /// In el, this message translates to:
+  /// **'Δεν πέρασε'**
+  String get muniReportNoShow;
+
+  /// No description provided for @muniReportOtherTime.
+  ///
+  /// In el, this message translates to:
+  /// **'Πέρασε άλλη ώρα'**
+  String get muniReportOtherTime;
+
+  /// No description provided for @muniReportWrongRoute.
+  ///
+  /// In el, this message translates to:
+  /// **'Άλλη διαδρομή ή στάση'**
+  String get muniReportWrongRoute;
+
+  /// No description provided for @muniReportDiscontinued.
+  ///
+  /// In el, this message translates to:
+  /// **'Δεν κυκλοφορεί πια'**
+  String get muniReportDiscontinued;
+
+  /// No description provided for @muniReportOther.
+  ///
+  /// In el, this message translates to:
+  /// **'Άλλο'**
+  String get muniReportOther;
+
+  /// No description provided for @muniReportDetails.
+  ///
+  /// In el, this message translates to:
+  /// **'Λεπτομέρειες'**
+  String get muniReportDetails;
+
+  /// No description provided for @muniReportDetailsOptional.
+  ///
+  /// In el, this message translates to:
+  /// **'Λεπτομέρειες (προαιρετικά)'**
+  String get muniReportDetailsOptional;
+
+  /// No description provided for @muniReportHint.
+  ///
+  /// In el, this message translates to:
+  /// **'π.χ. Περίμενα από τις 14:00, πέρασε 14:25. Ή: Στη στάση γράφει άλλο ωράριο.'**
+  String get muniReportHint;
+
+  /// No description provided for @muniReportNote.
+  ///
+  /// In el, this message translates to:
+  /// **'Στέλνονται τα παραπάνω και η ώρα τώρα ({time}). Όχι η θέση σου.'**
+  String muniReportNote(String time);
+
+  /// No description provided for @muniReportFailed.
+  ///
+  /// In el, this message translates to:
+  /// **'Δεν στάλθηκε. Δοκίμασε ξανά.'**
+  String get muniReportFailed;
 }
 
 class _AppLocalizationsDelegate

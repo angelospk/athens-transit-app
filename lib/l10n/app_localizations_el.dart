@@ -4456,4 +4456,62 @@ class AppLocalizationsEl extends AppLocalizations {
   @override
   String get helpEtaRangeText =>
       'Το 3–7′ σημαίνει ότι το λεωφορείο έρχεται συνήθως μέσα σε αυτά τα λεπτά: περίπου 8 στις 10 φορές, από μετρήσεις Δεκεμβρίου στην Αθήνα.';
+
+  @override
+  String get muniReportLink => 'Κάτι δεν ισχύει;';
+
+  @override
+  String get muniReportThanks =>
+      'Ευχαριστούμε. Θα ελέγξουμε το ωράριο με την πηγή του δήμου.';
+
+  @override
+  String get muniReportMunicipality => 'Δήμος';
+
+  @override
+  String get muniReportLine => 'Γραμμή';
+
+  @override
+  String get muniReportStop => 'Στάση';
+
+  @override
+  String get muniReportShown => 'Έδειξε';
+
+  @override
+  String get muniReportNoneShown => 'κανένα άλλο σήμερα';
+
+  @override
+  String get muniReportWhat => 'Τι δεν ισχύει;';
+
+  @override
+  String get muniReportNoShow => 'Δεν πέρασε';
+
+  @override
+  String get muniReportOtherTime => 'Πέρασε άλλη ώρα';
+
+  @override
+  String get muniReportWrongRoute => 'Άλλη διαδρομή ή στάση';
+
+  @override
+  String get muniReportDiscontinued => 'Δεν κυκλοφορεί πια';
+
+  @override
+  String get muniReportOther => 'Άλλο';
+
+  @override
+  String get muniReportDetails => 'Λεπτομέρειες';
+
+  @override
+  String get muniReportDetailsOptional => 'Λεπτομέρειες (προαιρετικά)';
+
+  @override
+  String get muniReportHint =>
+      'π.χ. Περίμενα από τις 14:00, πέρασε 14:25. Ή: Στη στάση γράφει άλλο ωράριο.';
+
+  @override
+  String muniReportNote(String time) {
+    return 'Στέλνονται τα παραπάνω και η ώρα τώρα ($time). Όχι η θέση σου.';
+  }
+
+  @override
+  String get muniReportFailed => 'Δεν στάλθηκε. Δοκίμασε ξανά.';
 }

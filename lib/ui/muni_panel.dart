@@ -11,6 +11,7 @@ import '../core/muni.dart';
 import '../data/api.dart';
 import '../l10n/l10n.dart';
 import 'map_sel.dart';
+import 'muni_report.dart';
 import 'stop_screen.dart' show StopPlannerActions;
 import 'theme.dart';
 import 'widgets.dart';
@@ -202,6 +203,13 @@ class _MuniPanelState extends State<MuniPanel> with _MuniLoad {
           ),
           if (isWebLink(table.source))
             _link(context.l10n.muniPageLink, table.source),
+          if (c.lines.isNotEmpty)
+            MuniReportLink(
+              items: [
+                for (final l in c.lines)
+                  (table: table, line: l, shown: muniShown(l, clock)),
+              ],
+            ),
         ],
         const SizedBox(height: 8),
         Text(
@@ -237,6 +245,18 @@ class _MuniStopPanelState extends State<MuniStopPanel> with _MuniLoad {
         ? const <MuniCard>[]
         : cardsAtStop(muni!.cards, widget.id);
     final now = clock;
+    // The lines through this stop that have a checked timetable, with the two departures each row shows.
+    final here = {
+      for (final r in muni?.data.routes ?? const <MuniRoute>[])
+        if (r.stops.contains(widget.id)) r.id,
+    };
+    final report = <MuniReportItem>[
+      for (final c in cards)
+        if (c.table case final table?)
+          for (final l in c.lines)
+            if (l.routes.any(here.contains))
+              (table: table, line: l, shown: muniShown(l, now, n: 2)),
+    ];
     return ListView(
       controller: widget.scroll,
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
@@ -281,6 +301,11 @@ class _MuniStopPanelState extends State<MuniStopPanel> with _MuniLoad {
               onTap: () => mapSel.value = MuniSel(c),
             ),
           _note(context, context.l10n.muniTimesFromStart),
+          if (report.isNotEmpty)
+            MuniReportLink(
+              items: report,
+              stop: widget.stop.name ?? context.l10n.mapSelStop,
+            ),
         ],
       ],
     );

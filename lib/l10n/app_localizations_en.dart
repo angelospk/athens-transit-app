@@ -4447,4 +4447,62 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get helpEtaRangeText =>
       '3–7′ means the bus usually comes within those minutes: about 8 times in 10, from December measurements in Athens.';
+
+  @override
+  String get muniReportLink => 'Something wrong?';
+
+  @override
+  String get muniReportThanks =>
+      'Thank you. We’ll check the timetable against the municipality’s source.';
+
+  @override
+  String get muniReportMunicipality => 'Municipality';
+
+  @override
+  String get muniReportLine => 'Line';
+
+  @override
+  String get muniReportStop => 'Stop';
+
+  @override
+  String get muniReportShown => 'Showed';
+
+  @override
+  String get muniReportNoneShown => 'no more today';
+
+  @override
+  String get muniReportWhat => 'What’s wrong?';
+
+  @override
+  String get muniReportNoShow => 'It didn’t come';
+
+  @override
+  String get muniReportOtherTime => 'It came at another time';
+
+  @override
+  String get muniReportWrongRoute => 'Different route or stop';
+
+  @override
+  String get muniReportDiscontinued => 'No longer running';
+
+  @override
+  String get muniReportOther => 'Something else';
+
+  @override
+  String get muniReportDetails => 'Details';
+
+  @override
+  String get muniReportDetailsOptional => 'Details (optional)';
+
+  @override
+  String get muniReportHint =>
+      'e.g. I waited from 14:00, it came at 14:25. Or: the stop shows a different timetable.';
+
+  @override
+  String muniReportNote(String time) {
+    return 'We send the above and the time now ($time). Not your location.';
+  }
+
+  @override
+  String get muniReportFailed => 'Not sent. Try again.';
 }
