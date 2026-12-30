@@ -242,4 +242,60 @@ void main() {
       expect(saved['w_title'], 'Συνταγμα');
     },
   );
+
+  test(
+    'failed stop widget updateWidget does not cache snapshot and succeeds on retry',
+    () async {
+      final saved = <String, Object?>{};
+      var updateCalls = 0;
+      var scheduleCalls = 0;
+      var failUpdates = true;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(const MethodChannel('home_widget'), (call) async {
+            if (call.method == 'saveWidgetData') {
+              final args = call.arguments as Map<Object?, Object?>;
+              saved[args['id'] as String] = args['data'];
+              return true;
+            }
+            if (call.method == 'updateWidget') {
+              updateCalls++;
+              if (failUpdates) {
+                throw PlatformException(
+                  code: 'UNAVAILABLE',
+                  message: 'launcher busy',
+                );
+              }
+              return true;
+            }
+            if (call.method == 'scheduleWidgetUpdates') {
+              scheduleCalls++;
+              return true;
+            }
+            return true;
+          });
+      SharedPreferences.setMockInitialValues({});
+      final store = AppStore(await SharedPreferences.getInstance());
+      const fav = FavStop(
+        name: 'ΣΥΝΤΑΓΜΑ',
+        lat: 37.9755,
+        lon: 23.7348,
+        stopId: '400010',
+      );
+      store.addFav(fav);
+      store.setWidgetStop(fav);
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+
+      await pushWidget(store, LiveHub(Api()), force: true);
+      expect(updateCalls, greaterThanOrEqualTo(1));
+      expect(scheduleCalls, 0);
+
+      final callsBeforeRetry = updateCalls;
+      failUpdates = false;
+      await pushWidget(store, LiveHub(Api()), force: true);
+
+      expect(updateCalls, greaterThan(callsBeforeRetry));
+      expect(saved['w_title'], 'Συνταγμα');
+      expect(scheduleCalls, 1);
+    },
+  );
 }
