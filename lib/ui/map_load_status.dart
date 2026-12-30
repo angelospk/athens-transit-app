@@ -15,6 +15,7 @@ class MapLoadStatus extends ChangeNotifier {
   bool _loading = false;
   bool _failed = false;
   bool _done = false;
+  bool _eligible = true;
   VoidCallback? onRetry;
 
   bool get busy => _pending;
@@ -24,7 +25,7 @@ class MapLoadStatus extends ChangeNotifier {
 
   /// A load attempt started (first load or retry). Loading text appears only after [delay].
   void start() {
-    if (_done || _pending) return;
+    if (!_eligible || _done || _pending) return;
     _failed = false;
     _loading = false;
     _pending = true;
@@ -51,13 +52,25 @@ class MapLoadStatus extends ChangeNotifier {
 
   /// The initial load failed: show the error with its retry action.
   void fail() {
-    if (_done) return;
+    if (!_eligible || _done) return;
     _pending = false;
     _loading = false;
     _failed = true;
     _reveal?.cancel();
     _reveal = null;
     notifyListeners();
+  }
+
+  /// False while the map has no live city vehicles to load (layer off, timetable-only city): the bar
+  /// hides and stays hidden. A success already had stays.
+  set eligible(bool value) {
+    if (_eligible == value) return;
+    _eligible = value;
+    if (value) return;
+    _reveal?.cancel();
+    _reveal = null;
+    _pending = _loading = _failed = false;
+    _notify();
   }
 
   void retry() => onRetry?.call();
@@ -69,7 +82,11 @@ class MapLoadStatus extends ChangeNotifier {
     _reveal = null;
     _pending = _loading = _failed = _done = false;
     onRetry = null;
-    if (!changed) return;
+    _eligible = true;
+    if (changed) _notify();
+  }
+
+  void _notify() {
     if (SchedulerBinding.instance.schedulerPhase ==
         SchedulerPhase.persistentCallbacks) {
       SchedulerBinding.instance.addPostFrameCallback((_) => notifyListeners());
