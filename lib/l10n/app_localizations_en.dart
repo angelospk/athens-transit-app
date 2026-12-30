@@ -4505,4 +4505,67 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get muniReportFailed => 'Not sent. Try again.';
+
+  @override
+  String get chartShowTable => 'Show data table';
+
+  @override
+  String get chartHideTable => 'Hide data table';
+
+  @override
+  String get chartColHour => 'Hour';
+
+  @override
+  String get chartColSpeed => 'Speed';
+
+  @override
+  String get chartColRange => 'Range';
+
+  @override
+  String get chartColSegment => 'Segment';
+
+  @override
+  String get chartColDate => 'Date';
+
+  @override
+  String get chartColDayType => 'Day type';
+
+  @override
+  String get chartColDay => 'Day';
+
+  @override
+  String get chartColValue => 'Value';
+
+  @override
+  String get chartColLevel => 'Level';
+
+  @override
+  String chartSummarySpeedByHour(String min, String max, int hours) {
+    return 'Hourly speed: $min to $max km/h across $hours measured hours.';
+  }
+
+  @override
+  String chartSummaryBusesByHour(int weekdayPeak, int weekendPeak) {
+    return 'Buses by hour: peak $weekdayPeak on weekdays and $weekendPeak on weekends.';
+  }
+
+  @override
+  String chartSummaryNext2km(int now, int min, int max) {
+    return 'Next 2 km: current speed $now km/h, typical speed $min–$max km/h.';
+  }
+
+  @override
+  String chartSummaryDailyHistory(int days, String min, String max) {
+    return '$days-day speed history: $min to $max km/h.';
+  }
+
+  @override
+  String chartSummaryQuality7d(
+    String title,
+    int count,
+    String latest,
+    String ref,
+  ) {
+    return '$title: last $count days, latest $latest, reference $ref.';
+  }
 }

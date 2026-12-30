@@ -1539,3 +1539,249 @@ class _AccessibleHandleState extends State<AccessibleHandle> {
     );
   }
 }
+
+/// Pairs a visual chart with a concise [Semantics] summary (WCAG 2.2 SC 1.1.1, G95) and an
+/// expandable text data table (G92 / F13) so screen-reader and low-vision commuters can inspect
+/// exact values without horizontal scrolling.
+class AccessibleChartFrame extends StatefulWidget {
+  const AccessibleChartFrame({
+    super.key,
+    required this.summary,
+    required this.columns,
+    required this.rows,
+    required this.child,
+    this.tableKey,
+    this.initiallyExpanded = false,
+  });
+
+  final String summary;
+  final List<String> columns;
+  final List<List<String>> rows;
+  final Widget child;
+  final Key? tableKey;
+  final bool initiallyExpanded;
+
+  @override
+  State<AccessibleChartFrame> createState() => _AccessibleChartFrameState();
+}
+
+class _AccessibleChartFrameState extends State<AccessibleChartFrame> {
+  late bool _expanded = widget.initiallyExpanded;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tones;
+    final l = context.l10n;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          container: true,
+          label: widget.summary,
+          child: ExcludeSemantics(child: widget.child),
+        ),
+        if (widget.rows.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Semantics(
+              button: true,
+              expanded: _expanded,
+              child: TextButton.icon(
+                key: widget.tableKey,
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  minimumSize: const Size(48, 36),
+                  tapTargetSize: MaterialTapTargetSize.padded,
+                ),
+                onPressed: () => setState(() => _expanded = !_expanded),
+                icon: Icon(
+                  _expanded ? Icons.expand_less : Icons.table_rows_outlined,
+                  size: 16,
+                ),
+                label: Text(
+                  _expanded ? l.chartHideTable : l.chartShowTable,
+                  style: const TextStyle(fontSize: 12.5),
+                ),
+              ),
+            ),
+          ),
+          if (_expanded)
+            Container(
+              margin: const EdgeInsets.only(top: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: t.surface,
+                borderRadius: BorderRadius.circular(Ds.rSm),
+                border: Border.all(color: t.rule),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (widget.columns.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Row(
+                        children: [
+                          for (var i = 0; i < widget.columns.length; i++)
+                            Expanded(
+                              child: Text(
+                                widget.columns[i],
+                                textAlign: i == 0
+                                    ? TextAlign.start
+                                    : TextAlign.end,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: t.muted,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  for (var r = 0; r < widget.rows.length; r++)
+                    Container(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      decoration: BoxDecoration(
+                        border: Border(top: BorderSide(color: t.rule)),
+                      ),
+                      child: Semantics(
+                        container: true,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            for (var c = 0; c < widget.rows[r].length; c++)
+                              Expanded(
+                                child: Text(
+                                  widget.rows[r][c],
+                                  textAlign: c == 0
+                                      ? TextAlign.start
+                                      : TextAlign.end,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: t.ink,
+                                    fontFeatures: Ds.tabular,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+/// A chart bar that pairs color with a non-color diagonal hatch pattern and crisp border when
+/// [hatched] is true so weekday vs weekend series stay distinguishable in grayscale (SC 1.4.1).
+class PatternBar extends StatelessWidget {
+  const PatternBar({
+    super.key,
+    required this.height,
+    required this.color,
+    this.hatched = false,
+    this.margin,
+    this.borderRadius = BorderRadius.zero,
+  });
+
+  final double height;
+  final Color color;
+  final bool hatched;
+  final EdgeInsetsGeometry? margin;
+  final BorderRadius borderRadius;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tones;
+    return Container(
+      margin: margin,
+      height: height,
+      child: ClipRRect(
+        borderRadius: borderRadius,
+        child: hatched
+            ? CustomPaint(
+                painter: _HatchPainter(
+                  fill: color,
+                  stripe: t.ground.withValues(alpha: .72),
+                  border: color,
+                ),
+                child: const SizedBox.expand(),
+              )
+            : DecoratedBox(decoration: BoxDecoration(color: color)),
+      ),
+    );
+  }
+}
+
+/// Legend swatch matching [PatternBar]: solid for weekdays, hatched with border for weekends.
+class PatternSwatch extends StatelessWidget {
+  const PatternSwatch({
+    super.key,
+    required this.color,
+    this.hatched = false,
+    this.size = 11,
+  });
+
+  final Color color;
+  final bool hatched;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: size,
+    height: size,
+    child: PatternBar(
+      height: size,
+      color: color,
+      hatched: hatched,
+      borderRadius: BorderRadius.circular(2),
+    ),
+  );
+}
+
+class _HatchPainter extends CustomPainter {
+  const _HatchPainter({
+    required this.fill,
+    required this.stripe,
+    required this.border,
+  });
+
+  final Color fill;
+  final Color stripe;
+  final Color border;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.width <= 0 || size.height <= 0) return;
+    final rect = Offset.zero & size;
+    canvas.drawRect(rect, Paint()..color = fill);
+    final line = Paint()
+      ..color = stripe
+      ..strokeWidth = 1.4
+      ..isAntiAlias = true;
+    const step = 4.5;
+    for (var x = -size.height; x < size.width + size.height; x += step) {
+      canvas.drawLine(Offset(x, size.height), Offset(x + size.height, 0), line);
+    }
+    canvas.drawRect(
+      rect.deflate(.5),
+      Paint()
+        ..color = border
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_HatchPainter old) =>
+      old.fill != fill || old.stripe != stripe || old.border != border;
+}

@@ -41,20 +41,24 @@ class LevelLegend extends StatelessWidget {
               (QualityLevel.muchWorse, l.levelLegendMuchWorse),
               (QualityLevel.unknown, l.levelLegendUnknown),
             ])
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 12,
-                    height: 12,
-                    decoration: BoxDecoration(
-                      color: levelFill(level),
-                      shape: BoxShape.circle,
+              Semantics(
+                container: true,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      key: ValueKey('levelDot-${level.name}'),
+                      width: 12,
+                      height: 12,
+                      decoration: BoxDecoration(
+                        color: levelFill(level),
+                        shape: BoxShape.circle,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(label, style: const TextStyle(fontSize: 13)),
-                ],
+                    const SizedBox(width: 6),
+                    Text(label, style: const TextStyle(fontSize: 13)),
+                  ],
+                ),
               ),
           ],
         ),

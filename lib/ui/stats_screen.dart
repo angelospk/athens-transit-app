@@ -195,6 +195,45 @@ class _StatsScreenState extends State<StatsScreen> {
     ].fold(1.0, (m, h) => (h.vehicles ?? 0) > m ? h.vehicles! : m);
     const h = 120.0;
     final l = context.l10n;
+    final speedHours = [
+      for (final b in band)
+        if (b.kmh != null) b,
+    ];
+    final minSpeed = speedHours.isEmpty
+        ? null
+        : speedHours
+              .map((b) => b.min ?? b.kmh!)
+              .reduce((a, b) => a < b ? a : b);
+    final maxSpeed = speedHours.isEmpty
+        ? null
+        : speedHours
+              .map((b) => b.max ?? b.kmh!)
+              .reduce((a, b) => a > b ? a : b);
+    final speedRows = [
+      for (var i = 0; i < band.length; i++)
+        if (band[i].kmh != null)
+          [
+            '${i.toString().padLeft(2, '0')}:00',
+            '${_kmh(l, band[i].kmh!)} km/h',
+            '${_kmh(l, band[i].min ?? band[i].kmh!)}–${_kmh(l, band[i].max ?? band[i].kmh!)} km/h',
+          ],
+    ];
+    final wdPeak = types.weekday.hours
+        .map((h) => (h.vehicles ?? 0).round())
+        .fold(0, (a, b) => a > b ? a : b);
+    final wePeak = types.weekend.hours
+        .map((h) => (h.vehicles ?? 0).round())
+        .fold(0, (a, b) => a > b ? a : b);
+    final busesRows = [
+      for (var i = 0; i < 24; i++)
+        if ((types.weekday.hours[i].vehicles ?? 0) > 0 ||
+            (types.weekend.hours[i].vehicles ?? 0) > 0)
+          [
+            '${i.toString().padLeft(2, '0')}:00',
+            '${(types.weekday.hours[i].vehicles ?? 0).round()}',
+            '${(types.weekend.hours[i].vehicles ?? 0).round()}',
+          ],
+    ];
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
       children: [
@@ -209,48 +248,67 @@ class _StatsScreenState extends State<StatsScreen> {
         _title(l.statsSpeedByHour),
         Text(l.statsSpeedNote, style: TextStyle(fontSize: 13, color: t.muted)),
         const SizedBox(height: 8),
-        SizedBox(
-          height: h,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
+        AccessibleChartFrame(
+          tableKey: const ValueKey('statsSpeedTableBtn'),
+          summary: minSpeed != null && maxSpeed != null
+              ? l.chartSummarySpeedByHour(
+                  _kmh(l, minSpeed),
+                  _kmh(l, maxSpeed),
+                  speedHours.length,
+                )
+              : l.statsSpeedByHour,
+          columns: [l.chartColHour, l.chartColSpeed, l.chartColRange],
+          rows: speedRows,
+          child: Column(
             children: [
-              for (final b in band)
-                Expanded(
-                  child: b.kmh == null
-                      ? const SizedBox()
-                      : Stack(
-                          alignment: Alignment.bottomCenter,
-                          children: [
-                            Positioned(
-                              bottom: h * (b.min ?? 0) / top,
-                              height: (h * ((b.max ?? 0) - (b.min ?? 0)) / top)
-                                  .clamp(2, h),
-                              width: 6,
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  color: t.chartBar,
-                                  borderRadius: BorderRadius.circular(3),
-                                ),
+              SizedBox(
+                height: h,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    for (final b in band)
+                      Expanded(
+                        child: b.kmh == null
+                            ? const SizedBox()
+                            : Stack(
+                                alignment: Alignment.bottomCenter,
+                                children: [
+                                  Positioned(
+                                    bottom: h * (b.min ?? 0) / top,
+                                    height:
+                                        (h *
+                                                ((b.max ?? 0) - (b.min ?? 0)) /
+                                                top)
+                                            .clamp(2, h),
+                                    width: 6,
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        color: t.chartBar,
+                                        borderRadius: BorderRadius.circular(3),
+                                      ),
+                                    ),
+                                  ),
+                                  Positioned(
+                                    bottom: h * b.kmh! / top - 3,
+                                    child: Container(
+                                      width: 6,
+                                      height: 6,
+                                      decoration: BoxDecoration(
+                                        color: t.ink,
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ),
-                            Positioned(
-                              bottom: h * b.kmh! / top - 3,
-                              child: Container(
-                                width: 6,
-                                height: 6,
-                                decoration: BoxDecoration(
-                                  color: t.ink,
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
+                      ),
+                  ],
                 ),
+              ),
+              _hours(t),
             ],
           ),
         ),
-        _hours(t),
         _title(l.statsWeekdaysWeekends),
         Row(
           children: [
@@ -273,60 +331,84 @@ class _StatsScreenState extends State<StatsScreen> {
           style: TextStyle(fontSize: 13, color: t.muted),
         ),
         const SizedBox(height: 6),
-        SizedBox(
-          height: 90,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
+        AccessibleChartFrame(
+          tableKey: const ValueKey('statsBusesTableBtn'),
+          summary: l.chartSummaryBusesByHour(wdPeak, wePeak),
+          columns: [l.chartColHour, l.statsLegendWeekday, l.statsLegendWeekend],
+          rows: busesRows,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (var i = 0; i < 24; i++)
-                Expanded(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
+              SizedBox(
+                height: 90,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    for (var i = 0; i < 24; i++)
                       Expanded(
-                        child: Container(
-                          height:
-                              1 +
-                              88 *
-                                  (types.weekday.hours[i].vehicles ?? 0) /
-                                  vTop,
-                          color: t.onTime,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Expanded(
+                              child: PatternBar(
+                                height:
+                                    1 +
+                                    88 *
+                                        (types.weekday.hours[i].vehicles ?? 0) /
+                                        vTop,
+                                color: t.onTime,
+                              ),
+                            ),
+                            Expanded(
+                              child: PatternBar(
+                                height:
+                                    1 +
+                                    88 *
+                                        (types.weekend.hours[i].vehicles ?? 0) /
+                                        vTop,
+                                color: t.late,
+                                hatched: true,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      Expanded(
-                        child: Container(
-                          height:
-                              1 +
-                              88 *
-                                  (types.weekend.hours[i].vehicles ?? 0) /
-                                  vTop,
-                          color: t.late,
-                        ),
+                  ],
+                ),
+              ),
+              _hours(t),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 12,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      PatternSwatch(color: t.onTime),
+                      const SizedBox(width: 5),
+                      Text(
+                        l.statsLegendWeekday,
+                        style: TextStyle(fontSize: 12, color: t.muted),
                       ),
                     ],
                   ),
-                ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      PatternSwatch(color: t.late, hatched: true),
+                      const SizedBox(width: 5),
+                      Text(
+                        l.statsLegendWeekend,
+                        style: TextStyle(fontSize: 12, color: t.muted),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ],
           ),
-        ),
-        _hours(t),
-        const SizedBox(height: 6),
-        Row(
-          children: [
-            Dot(t.onTime),
-            const SizedBox(width: 4),
-            Text(
-              l.statsLegendWeekday,
-              style: TextStyle(fontSize: 12, color: t.muted),
-            ),
-            const SizedBox(width: 12),
-            Dot(t.late),
-            const SizedBox(width: 4),
-            Text(
-              l.statsLegendWeekend,
-              style: TextStyle(fontSize: 12, color: t.muted),
-            ),
-          ],
         ),
         ..._worst(t, days),
         if (trends != null) ...[
