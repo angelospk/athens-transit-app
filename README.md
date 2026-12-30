@@ -53,10 +53,10 @@ Store submission package: [docs/store/SUBMISSION.md](docs/store/SUBMISSION.md).
 
 Sibling projects:
 
-| Repo | Local path | What |
-|---|---|---|
-| [staseis-map](https://github.com/angelospk/staseis-map) | `~/athens-transit-map` | Web map (`staseis.gr` / `bus.haroldpoi.dev`), feedback Apps Script, push bot and `trips.json` / `metro.json`. |
-| [staseis-rt](https://github.com/angelospk/staseis-rt) | `~/athens-transit-rt` | Go backend (`transit.haroldpoi.dev`), `/v2` API, planner, daily stats and `docs/CONTRACT.md` / `docs/QUALITY.md`. |
+| Repo | What |
+|---|---|
+| [staseis-map](https://github.com/angelospk/staseis-map) | Web map (`staseis.gr`), feedback Apps Script, push bot and `trips*.json` / `metro.json`. |
+| [staseis-rt](https://github.com/angelospk/staseis-rt) | Go backend (`transit.haroldpoi.dev`), `/v2` API, planner, daily stats and `docs/CONTRACT.md` / `docs/QUALITY.md`. |
 
 ## Install
 
@@ -76,12 +76,13 @@ the debug key).
 
 ## Data
 
-- **Live & planner (`/v2` and `/v1`)**: `https://transit.haroldpoi.dev` (Athens) and
-  `https://transit-thess.haroldpoi.dev` (Thessaloniki) — live vehicle tiles, per-line live feeds,
+- **Live & planner (`/v2` and `/v1`)**: `https://transit.haroldpoi.dev` (Athens),
+  `https://transit-thess.haroldpoi.dev` (Thessaloniki), and `https://staseis-rt.haroldpoi.dev`
+  (28 `citybus.gr` cities) — live vehicle tiles, per-line live feeds,
   schedules, rail/suburban departures, municipal lines, `/v2/plan`, and daily stats.
   API reference: [docs/API.md](https://github.com/angelospk/staseis-rt/blob/main/docs/API.md).
 - **Static & stop indexes**: `https://angelospk.github.io/staseis-rt/static/v1/` (lines, shapes,
-  stops), `https://bus.haroldpoi.dev/trips.json` & `metro.json`, and bundled `assets/metro_exits.json`
+  stops), `https://staseis.gr/trips.json` & `metro.json`, and bundled `assets/metro_exits.json`
   (Athens Metro station exits from OpenStreetMap, ODbL).
 - **Map**: OpenFreeMap vector styles (OpenStreetMap data) rendered with MapLibre, with optional
   offline tile caching.
