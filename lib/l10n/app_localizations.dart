@@ -4087,6 +4087,54 @@ abstract class AppLocalizations {
   /// **'Μόνο πλήρεις μέρες (χωρίς κενά στις καταγραφές). Πηγή: καταγραφές θέσεων των λεωφορείων από τον server μας.'**
   String get statsLongSource;
 
+  /// No description provided for @statsAccuracyTitle.
+  ///
+  /// In el, this message translates to:
+  /// **'Ακρίβεια των αφίξεων'**
+  String get statsAccuracyTitle;
+
+  /// No description provided for @statsAccuracyRead.
+  ///
+  /// In el, this message translates to:
+  /// **'{from}–{to}: {measured} προβλέψεις σε {stops} στάσεις, με λεωφορείο έως 20′ μακριά.'**
+  String statsAccuracyRead(String from, String to, int measured, int stops);
+
+  /// No description provided for @statsAccuracyColIn.
+  ///
+  /// In el, this message translates to:
+  /// **'Έρχεται σε'**
+  String get statsAccuracyColIn;
+
+  /// No description provided for @statsAccuracyColUsually.
+  ///
+  /// In el, this message translates to:
+  /// **'Συνήθως'**
+  String get statsAccuracyColUsually;
+
+  /// No description provided for @statsAccuracyColWithin.
+  ///
+  /// In el, this message translates to:
+  /// **'Μέσα σε 2′'**
+  String get statsAccuracyColWithin;
+
+  /// No description provided for @statsAccuracyUpTo5.
+  ///
+  /// In el, this message translates to:
+  /// **'έως 5′'**
+  String get statsAccuracyUpTo5;
+
+  /// No description provided for @statsAccuracySaid.
+  ///
+  /// In el, this message translates to:
+  /// **'Λεωφορείο που έρχεται σε {range}: συνήθως πέφτουμε έξω {error}, {pct}% μέσα σε 2 λεπτά'**
+  String statsAccuracySaid(String range, String error, int pct);
+
+  /// No description provided for @statsAccuracyNote.
+  ///
+  /// In el, this message translates to:
+  /// **'Η ώρα άφιξης που δείχνει ο χάρτης, μπροστά στην ώρα που πέρασε το λεωφορείο από τη στάση (GPS). «Συνήθως»: οι μισές προβλέψεις πέφτουν έξω λιγότερο. Πάνω από 20′ η πρόβλεψη είναι πιο χοντρική, γιατί το λεωφορείο συχνά δεν έχει ξεκινήσει ακόμα. Σε {pct}% των προβλέψεων δεν είδαμε το λεωφορείο να περνά (συνήθως κενό στο GPS) και δεν μετράνε. Ανανεώνεται κάθε εβδομάδα.'**
+  String statsAccuracyNote(int pct);
+
   /// No description provided for @statsWorst.
   ///
   /// In el, this message translates to:

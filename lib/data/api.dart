@@ -32,6 +32,7 @@ import '../core/server_status.dart';
 import '../core/train_marker.dart';
 import '../core/plan_retry.dart' show PlanTry;
 import '../core/rail.dart';
+import '../core/eta_accuracy.dart';
 import '../core/stats.dart';
 import 'cache.dart';
 import 'diag.dart';
@@ -894,6 +895,17 @@ class Api {
     if (j['version'] != 1 || (j['hours'] as List?)?.length != 24)
       throw const FormatException('stats: unknown format');
     return DayStats.fromJson(j);
+  }
+
+  /// Last week's arrival accuracy. Optional: any failure (404, no network, bad file) is null.
+  Future<EtaAccuracy?> etaAccuracy() async {
+    try {
+      return parseAccuracy(
+        await _get(etaAccuracyUrl, timeout: const Duration(seconds: 10)),
+      );
+    } catch (_) {
+      return null;
+    }
   }
 
   // The newest complete stored days, oldest first. A day file never changes, so a saved copy is not
