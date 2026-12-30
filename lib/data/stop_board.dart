@@ -215,7 +215,10 @@ class StopBoard {
   }
 
   Future<void> _loadSchedules(void Function()? onUpdate) async {
-    final day = athensDay(_now);
+    final now = _now;
+    final day = _serviceDay(now);
+    final early = athensWall(now).hour < 3;
+    final calendarDay = athensDay(now);
     if (_scheduleDay != day) {
       schedules.clear();
       _scheduleDay = day;
@@ -224,11 +227,25 @@ class StopBoard {
       await Future.wait(
         lines.skip(start).take(6).map((line) async {
           final j = await hub.api.cachedSchedule(line);
-          if (_scheduleDay != day || athensDay(_now) != day) return;
-          if (j != null &&
-              j['expired'] != true &&
-              (j['date'] == null || j['date'] == day)) {
-            schedules[line] = j;
+          if (_scheduleDay != day || _serviceDay(_now) != day) return;
+          if (j != null && j['expired'] != true) {
+            final date = j['date'];
+            if (date == null || date == day) {
+              schedules[line] = early && date == null
+                  ? _shiftEarlyRuns(j, dropLate: false, shiftDay: false)
+                  : j;
+            } else if (early && date == calendarDay) {
+              // The backend serves the calendar day's schedule from 00:00; the
+              // service day that still runs is the previous one. Keep its
+              // remaining 24:xx runs when loaded, else use this calendar day's
+              // runs shifted a day into the running service day's clock.
+              schedules.putIfAbsent(
+                line,
+                () => _shiftEarlyRuns(j, dropLate: true, shiftDay: true),
+              );
+            } else if (!early || !schedules.containsKey(line)) {
+              schedules.remove(line);
+            }
           } else {
             schedules.remove(line);
           }
@@ -265,7 +282,7 @@ class StopBoard {
 
   bool get hasArrivalCoverage =>
       _knowsLines &&
-      _scheduleDay == athensDay(_now) &&
+      _scheduleDay == _serviceDay(_now) &&
       lines.every(schedules.containsKey) &&
       (hub.api.city.service == Service.timetable
           ? lines.every(_hasPlatform)
@@ -368,6 +385,7 @@ class StopBoard {
   }) {
     final now = _now;
     final wall = athensWall(now);
+    final wallS = wall.hour * 3600 + wall.minute * 60 + wall.second;
     final timetable = hub.api.city.service == Service.timetable;
     return plannedStopArrivals(
       stopId: resolvedStopId,
@@ -376,12 +394,66 @@ class StopBoard {
       lat: lat,
       lon: lon,
       statics: hub.statics,
-      schedules: _scheduleDay == athensDay(now) ? schedules : const {},
+      schedules: _scheduleDay == _serviceDay(now) ? schedules : const {},
       live: arrivals,
-      nowWallS: wall.hour * 3600 + wall.minute * 60 + wall.second,
+      nowWallS: wall.hour < 3 ? wallS + 24 * 3600 : wallS,
       byStop: (line) => timetable || !_hasLineCoverage(line),
       returnLabel: l10n.stopReturn,
       missed: offline ? null : missed,
     );
+  }
+
+  // The Athens service day runs 03:00 to 03:00; before 03:00 the previous
+  // calendar day's schedule still holds its remaining 24:xx runs.
+  static String _serviceDay(DateTime utc) {
+    final w = athensWall(utc);
+    final d = DateTime.utc(w.year, w.month, w.day);
+    if (w.hour < 3) {
+      final p = d.subtract(const Duration(days: 1));
+      return '${p.year}-${p.month.toString().padLeft(2, '0')}-${p.day.toString().padLeft(2, '0')}';
+    }
+    return '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+  }
+
+  // Fold a calendar-day timetable into the running 03:00 service day: its
+  // runs before 03:00 become 24:xx-26:xx of the service day that started
+  // before (and, when taken as the whole calendar day, later runs move a day
+  // ahead too so the next morning stays visible).
+  static Map<String, dynamic> _shiftEarlyRuns(
+    Map<String, dynamic> j, {
+    required bool dropLate,
+    required bool shiftDay,
+  }) {
+    final rawDirs = j['directions'];
+    if (rawDirs is! List) return j;
+    final dirs = <Map<String, dynamic>>[];
+    for (final d in rawDirs) {
+      if (d is! Map) continue;
+      final copy = Map<String, dynamic>.from(d);
+      final rawDeps = d['departures'];
+      if (rawDeps is List) {
+        final deps = <Map<String, dynamic>>[];
+        for (final x in rawDeps) {
+          if (x is! Map) continue;
+          final dep = Map<String, dynamic>.from(x);
+          final t = dep['t'];
+          if (t is String) {
+            final p = t.split(':');
+            final h = p.length >= 2 ? int.tryParse(p[0]) : null;
+            if (h != null) {
+              if (h >= 24) {
+                if (dropLate) continue;
+              } else if (h < 3 || shiftDay) {
+                dep['t'] = '${h + 24}:${p[1]}';
+              }
+            }
+          }
+          deps.add(dep);
+        }
+        copy['departures'] = deps;
+      }
+      dirs.add(copy);
+    }
+    return {...j, 'directions': dirs};
   }
 }

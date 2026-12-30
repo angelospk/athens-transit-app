@@ -6,6 +6,7 @@ import android.content.SharedPreferences
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Paint
+import android.net.Uri
 import android.os.Build
 import android.util.SizeF
 import android.view.View
@@ -59,7 +60,10 @@ class HomeLastWidgetProvider : HomeWidgetProvider() {
     private fun list(context: Context, widgetData: SharedPreferences, maxRows: Int): RemoteViews {
         val now = System.currentTimeMillis() / 1000
         val v = RemoteViews(context.packageName, R.layout.home_last_widget)
-        v.setOnClickPendingIntent(R.id.hroot, HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java))
+        v.setOnClickPendingIntent(
+            R.id.hroot,
+            HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java, Uri.parse("staseis://plan?to=home"))
+        )
         val runs = runs(widgetData)
         val f = from(context, widgetData, now)
         val first = runs.firstOrNull { it.t > now - 60 }
@@ -91,7 +95,10 @@ class HomeLastWidgetProvider : HomeWidgetProvider() {
     private fun small(context: Context, widgetData: SharedPreferences): RemoteViews {
         val now = System.currentTimeMillis() / 1000
         val v = RemoteViews(context.packageName, R.layout.home_last_small)
-        v.setOnClickPendingIntent(R.id.hroot, HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java))
+        v.setOnClickPendingIntent(
+            R.id.hroot,
+            HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java, Uri.parse("staseis://plan?to=home"))
+        )
         val f = from(context, widgetData, now)
         val r = runs(widgetData).firstOrNull { it.t > now - 60 }
         if (f == null || r == null) {

@@ -90,9 +90,29 @@ void main() {
       expect(first.rides.single.line, 'oasa:550');
       expect(first.rides.single.altLines, ['oasa:040']);
       expect(first.rides.single.run, 'tracked-run');
+      expect(first.rides.single.headsign, 'ΣΥΝΤΑΓΜΑ');
       expect(updated.first.rides.single.departAt, _now + 500);
     },
   );
+
+  test('a live first bus before now keeps its access walk and starts no earlier than now', () {
+    final walk = PlanLeg(
+      kind: 'walk',
+      departAt: _now + 90,
+      arriveAt: _now + 110,
+      fromAt: _from,
+      toAt: _from,
+    );
+    final trip = _trip([walk, _ride('oasa:040', 110, 710)]);
+    final plan = PlanResponse(itineraries: [trip]);
+    final it = adjustPlanToLive(plan, {
+      'a': [_bus('oasa:040', -10)],
+    }, _now).itineraries.single;
+    expect(it.departAt, _now);
+    expect(it.legs.first.arriveAt - it.legs.first.departAt, 20);
+    expect(it.rides.single.departAt, _now + 20);
+    expect(it.timeBreakdown(), (walk: 20, wait: 0, ride: 600));
+  });
 
   test(
     'a bus delay produces a likely missed connection, with coherent step times',

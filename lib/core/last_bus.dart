@@ -12,7 +12,11 @@ const nudgeHour = 21; // the evening notification, Athens
 /// The last run of the day that passes the home stop ([ids]: the stop's ids on the line): its variant,
 /// the stop's index, the departure from the start, when it passes the stop (s since today's Athens
 /// midnight) and the name of its start. null without a timetable direction for it.
-({String variant, int i, String t, int atStopS, String from})? homeLast(Map<String, dynamic> schedule, LineStatic st, Iterable<String> ids) {
+({String variant, int i, String t, int atStopS, String from})? homeLast(
+  Map<String, dynamic> schedule,
+  LineStatic st,
+  Iterable<String> ids,
+) {
   final want = ids.toSet();
   ({String variant, int i, double before})? best;
   for (final e in st.variants.entries) {
@@ -21,26 +25,39 @@ const nudgeHour = 21; // the evening notification, Athens
     final offs = st.offsetsFor(e.key);
     if (i >= offs.length) continue;
     final before = offs[i] - offs.first;
-    if (best == null || before > best.before) best = (variant: e.key, i: i, before: before);
+    if (best == null || before > best.before)
+      best = (variant: e.key, i: i, before: before);
   }
   if (best == null) return null;
   final r = lastRun(schedule, st, best.variant, best.i);
   if (r == null) return null;
   final first = st.variants[best.variant]!.stops.first;
-  return (variant: best.variant, i: best.i, t: r.t, atStopS: r.atStopS, from: st.stops[first]?.name ?? first);
+  return (
+    variant: best.variant,
+    i: best.i,
+    t: r.t,
+    atStopS: r.atStopS,
+    from: st.stops[first]?.name ?? first,
+  );
 }
 
 /// True when [live] has a fresh GPS position for a city that supports live tracking.
-bool lastBusIsLive({required LineLive? live, required int nowS, required bool timetableOnly}) {
+bool lastBusIsLive({
+  required LineLive? live,
+  required int nowS,
+  required bool timetableOnly,
+}) {
   if (timetableOnly || live == null) return false;
-  return live.vehicles.any((v) => v.positionAt > 0 && nowS - v.positionAt <= freshGpsAgeS);
+  return live.vehicles.any(
+    (v) => v.positionAt > 0 && nowS - v.positionAt <= freshGpsAgeS,
+  );
 }
 
-/// Any evening in Athens, 20:00 to midnight (including Sundays, holidays, and timetable-only cities).
-/// After midnight today's timetable is the next day's already: its last run is tomorrow night's.
+/// Any evening in Athens, 20:00 to 03:00 (including Sundays, holidays, and timetable-only cities):
+/// the last-bus reminder stays available through the first hours after midnight.
 bool lastBusEvening(DateTime utc) {
   final w = athensWall(utc);
-  return w.hour >= 20;
+  return w.hour >= 20 || w.hour < 3;
 }
 
 /// Today's Athens midnight, in UTC.
@@ -60,12 +77,18 @@ DateTime athensDayUtc(DateTime utc, int s) {
 /// backend names a schedule by the Athens calendar day and turns it at 00:00, but a copy cached over
 /// midnight (CDN 60 s, app 10 min) is still yesterday's: the seconds count from the schedule's own
 /// day, not from today's. No usable `date`: today's, with [nowUtc].
-DateTime scheduleMomentUtc(Map<String, dynamic> schedule, int s, DateTime nowUtc) {
-  final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch('${schedule['date'] ?? ''}');
+DateTime scheduleMomentUtc(
+  Map<String, dynamic> schedule,
+  int s,
+  DateTime nowUtc,
+) {
+  final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$')
+      .firstMatch('${schedule['date'] ?? ''}');
   if (m != null) {
     final y = int.parse(m[1]!), mo = int.parse(m[2]!), d = int.parse(m[3]!);
     final noon = DateTime.utc(y, mo, d, 12);
-    if (noon.month == mo && noon.day == d) return athensDayUtc(noon, s); // "2026-02-30" rolls over: not a date
+    if (noon.month == mo && noon.day == d)
+      return athensDayUtc(noon, s); // "2026-02-30" rolls over: not a date
   }
   return athensDayUtc(nowUtc, s);
 }
@@ -76,8 +99,15 @@ DateTime scheduleMomentUtc(Map<String, dynamic> schedule, int s, DateTime nowUtc
 String? lastRunDayLabel(DateTime nowUtc, DateTime atUtc) {
   if (atUtc.difference(nowUtc) <= const Duration(hours: 24)) return null;
   final l = l10n;
-  final days = [l.coreLastRunOnMonday, l.coreLastRunOnTuesday, l.coreLastRunOnWednesday, l.coreLastRunOnThursday,
-      l.coreLastRunOnFriday, l.coreLastRunOnSaturday, l.coreLastRunOnSunday];
+  final days = [
+    l.coreLastRunOnMonday,
+    l.coreLastRunOnTuesday,
+    l.coreLastRunOnWednesday,
+    l.coreLastRunOnThursday,
+    l.coreLastRunOnFriday,
+    l.coreLastRunOnSaturday,
+    l.coreLastRunOnSunday,
+  ];
   return days[athensWall(atUtc).weekday - 1];
 }
 
@@ -88,7 +118,8 @@ DateTime nextNudgeUtc(DateTime nowUtc) {
     final day = DateTime.utc(wall.year, wall.month, wall.day + k);
     final wallAt = day.add(const Duration(hours: nudgeHour));
     var utc = wallAt.subtract(const Duration(hours: 2));
-    if (athensOffsetHours(utc) == 3) utc = wallAt.subtract(const Duration(hours: 3));
+    if (athensOffsetHours(utc) == 3)
+      utc = wallAt.subtract(const Duration(hours: 3));
     if (utc.isAfter(nowUtc)) return utc;
   }
   throw StateError('no evening nudge in range');

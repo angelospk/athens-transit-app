@@ -1,14 +1,10 @@
 // Service alerts and disruptions from `GET /v2/alerts` (staseis-rt CONTRACT rev 13).
 
+import 'athens_time.dart';
 import 'nearby.dart' show fold;
 
 /// Short impact classification derived from a notice's source/title/stops.
-enum AlertImpact {
-  strike,
-  stopSkipped,
-  diversion,
-  general,
-}
+enum AlertImpact { strike, stopSkipped, diversion, general }
 
 /// A single disruption or operator notice returned by `/v2/alerts`.
 class ServiceAlert {
@@ -54,7 +50,11 @@ class ServiceAlert {
   /// Classified impact badge for concise scanning.
   AlertImpact get impact {
     final f = fold(title);
-    if (urgent || source == 'athenstransport' || f.contains('απεργ') || f.contains('στασ') && f.contains('εργασ') || f.contains('strike')) {
+    if (urgent ||
+        source == 'athenstransport' ||
+        f.contains('απεργ') ||
+        f.contains('στασ') && f.contains('εργασ') ||
+        f.contains('strike')) {
       return AlertImpact.strike;
     }
     if (f.contains('μη εξυπηρετ') ||
@@ -77,11 +77,26 @@ class ServiceAlert {
     return AlertImpact.general;
   }
 
+  /// True when this notice is shown at [nowS] (Unix seconds): its Athens date range includes
+  /// today, or with no dates for three days after [published] (the web's disruptions.ts).
+  bool isActiveAt(int nowS) {
+    if (from == null && until == null) {
+      // A malformed or old cached notice without a published time is not expired by date.
+      return published <= 0 || nowS - published <= 3 * 24 * 60 * 60;
+    }
+    final today = athensDay(
+      DateTime.fromMillisecondsSinceEpoch(nowS * 1000, isUtc: true),
+    );
+    return (from == null || from!.compareTo(today) <= 0) &&
+        (until == null || today.compareTo(until!) <= 0);
+  }
+
   /// True when this notice affects any of the user's favourite lines or stops.
   bool affects({required Set<String> favLines, required Set<String> favStops}) {
     if (favLines.isNotEmpty) {
       final wantLines = {for (final l in favLines) _normLine(l)};
-      if (lines.any((l) => wantLines.contains(_normLine(_stripNs(l))))) return true;
+      if (lines.any((l) => wantLines.contains(_normLine(_stripNs(l)))))
+        return true;
     }
     if (favStops.isNotEmpty) {
       final wantStops = {for (final s in favStops) _stripNs(s)};
@@ -91,18 +106,27 @@ class ServiceAlert {
   }
 
   factory ServiceAlert.fromJson(Map<String, dynamic> j) => ServiceAlert(
-        id: '${j['id'] ?? ''}',
-        source: '${j['source'] ?? ''}',
-        title: (j['title'] as String?)?.trim() ?? '',
-        url: (j['url'] as String?)?.trim() ?? '',
-        published: (j['published'] as num?)?.round() ?? 0,
-        from: _nonEmpty(j['from']),
-        until: _nonEmpty(j['until']),
-        modes: [for (final x in j['modes'] as List? ?? const []) if (x is String && x.isNotEmpty) x],
-        lines: [for (final x in j['lines'] as List? ?? const []) if (x is String && x.isNotEmpty) x],
-        stops: [for (final x in j['stops'] as List? ?? const []) if (x is String && x.isNotEmpty) x],
-        urgent: j['urgent'] == true,
-      );
+    id: '${j['id'] ?? ''}',
+    source: '${j['source'] ?? ''}',
+    title: (j['title'] as String?)?.trim() ?? '',
+    url: (j['url'] as String?)?.trim() ?? '',
+    published: (j['published'] as num?)?.round() ?? 0,
+    from: _nonEmpty(j['from']),
+    until: _nonEmpty(j['until']),
+    modes: [
+      for (final x in j['modes'] as List? ?? const [])
+        if (x is String && x.isNotEmpty) x,
+    ],
+    lines: [
+      for (final x in j['lines'] as List? ?? const [])
+        if (x is String && x.isNotEmpty) x,
+    ],
+    stops: [
+      for (final x in j['stops'] as List? ?? const [])
+        if (x is String && x.isNotEmpty) x,
+    ],
+    urgent: j['urgent'] == true,
+  );
 }
 
 typedef AlertsData = ({List<ServiceAlert> alerts, int? updatedAt});
@@ -112,9 +136,37 @@ String _stripNs(String id) {
   return i >= 0 && i < id.length - 1 ? id.substring(i + 1) : id;
 }
 
-String _normLine(String id) => fold(id.trim()).replaceFirst(RegExp(r'^0+(?=.)'), '');
+String _normLine(String id) =>
+    fold(id.trim()).replaceFirst(RegExp(r'^0+(?=.)'), '');
 
-String? _nonEmpty(Object? v) => v is String && v.trim().isNotEmpty ? v.trim() : null;
+String? _nonEmpty(Object? v) =>
+    v is String && v.trim().isNotEmpty ? v.trim() : null;
+
+/// The active notices that affect [stopId], a stop's [lines], or both: those naming the stop
+/// (bare or namespaced id) or any of its lines, in the order of [alerts].
+List<ServiceAlert> alertsForStop(
+  List<ServiceAlert> alerts,
+  String? stopId,
+  Iterable<String> lines,
+  int nowS,
+) {
+  final stop = stopId == null || stopId.trim().isEmpty
+      ? null
+      : _stripNs(stopId.trim());
+  final wantLines = {
+    for (final line in lines)
+      if (line.trim().isNotEmpty) _normLine(_stripNs(line.trim())),
+  };
+  return [
+    for (final alert in alerts)
+      if (alert.isActiveAt(nowS) &&
+          ((stop != null && alert.bareStops.contains(stop)) ||
+              alert.bareLines.any(
+                (line) => wantLines.contains(_normLine(line)),
+              )))
+        alert,
+  ];
+}
 
 /// Parses a `/v2/alerts` JSON body, skipping malformed entries.
 AlertsData parseAlerts(Object? json) {

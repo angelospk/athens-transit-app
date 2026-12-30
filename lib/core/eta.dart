@@ -388,6 +388,8 @@ String wallClock(int s) {
 /// start ("HH:MM", GTFS style, "24:15" after midnight) not yet gone at [nowWallS] (seconds since Athens
 /// midnight), plus the distance to the stop at [speedMps]. Within [horizonS]; with [afterS], only runs
 /// more than 2′ after it (the last live bus of the direction covers its own run).
+/// When nothing is within [horizonS], looks up to [fallbackHorizonS] (12 h by default) for the next
+/// scheduled departures, so a late-night stop card is not empty after the last run of the hour.
 List<int> plannedEtas(
   List<String> deps,
   LineStatic st,
@@ -397,24 +399,31 @@ List<int> plannedEtas(
   int? afterS,
   double speedMps = 4.2,
   int horizonS = 3600,
+  int fallbackHorizonS = 12 * 3600,
   bool byStop = false,
 }) {
   final offs = st.offsetsFor(variantId);
   if (i < 0 || i >= offs.length) return const [];
   final run = (offs[i] - offs.first) / speedMps;
-  final out = <int>[];
-  for (final t in deps) {
-    final p = t.split(':');
-    final h = p.length >= 2 ? int.tryParse(p[0]) : null,
-        m = p.length >= 2 ? int.tryParse(p[1]) : null;
-    if (h == null || m == null) continue;
-    final dep = h * 3600 + m * 60;
-    // Gone: a live bus or a run that did not start. [byStop] (a city whose buses send no position, app#61):
-    // no live bus stands for a started run, so it shows until it is past the stop.
-    if ((byStop ? dep + run : dep) < nowWallS - 60) continue;
-    final eta = (dep + run - nowWallS).round();
-    if (eta > horizonS || (afterS != null && eta <= afterS + 120)) continue;
-    out.add(eta);
+  List<int> collect(int limit) {
+    final out = <int>[];
+    for (final t in deps) {
+      final p = t.split(':');
+      final h = p.length >= 2 ? int.tryParse(p[0]) : null,
+          m = p.length >= 2 ? int.tryParse(p[1]) : null;
+      if (h == null || m == null) continue;
+      final dep = h * 3600 + m * 60;
+      // Gone: a live bus or a run that did not start. [byStop] (a city whose buses send no position, app#61):
+      // no live bus stands for a started run, so it shows until it is past the stop.
+      if ((byStop ? dep + run : dep) < nowWallS - 60) continue;
+      final eta = (dep + run - nowWallS).round();
+      if (eta > limit || (afterS != null && eta <= afterS + 120)) continue;
+      out.add(eta);
+    }
+    return out..sort();
   }
-  return out..sort();
+
+  final out = collect(horizonS);
+  if (out.isNotEmpty || fallbackHorizonS <= horizonS) return out;
+  return collect(fallbackHorizonS);
 }

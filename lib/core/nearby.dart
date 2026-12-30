@@ -1194,15 +1194,26 @@ List<int> stopHits(
   }
 
   // Lightweight 1-edit Damerau-Levenshtein fallback when exact/prefix/substring returns empty.
+  // Latin queries compare their Greeklish keys with each stop's Greeklish name, so an English
+  // spelling like «acropolis» still finds ΑΚΡΟΠΟΛΗ.
   final fuzzy = <int>[];
   if (b0.isEmpty &&
       b2.isEmpty &&
       b4.isEmpty &&
       b6.isEmpty &&
-      query.length >= 4 &&
-      !latin) {
-    for (var i = 0; i < meta.folded.length; i++) {
-      if (meta.words[i].any((w) => withinOneEdit(w, query))) fuzzy.add(i);
+      query.length >= 4) {
+    if (latin) {
+      final keys = greeklishKeys(query);
+      for (var i = 0; i < meta.greeklishNames.length; i++) {
+        final words = _words(meta.greeklishNames[i]);
+        if (keys.any((k) => words.any((w) => withinOneEdit(w, k)))) {
+          fuzzy.add(i);
+        }
+      }
+    } else {
+      for (var i = 0; i < meta.folded.length; i++) {
+        if (meta.words[i].any((w) => withinOneEdit(w, query))) fuzzy.add(i);
+      }
     }
   }
 

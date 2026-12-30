@@ -67,6 +67,8 @@ PlanResponse adjustPlanToLive(
     lines: plan.lines,
     stops: plan.stops,
     walkOnlyS: plan.walkOnlyS,
+    planner: plan.planner,
+    after: plan.after,
   );
 }
 
@@ -133,17 +135,30 @@ Itinerary _adjust(
 
   var start = legs[first].departAt;
   if (legs[first].live) {
+    if (start < nowS) {
+      // A live first ride inside the boarding grace can be before now: move it
+      // (and the legs after it) forward, leaving room for the access walk.
+      final target = nowS + accessS;
+      final delta = target - start;
+      for (var n = first; n < legs.length; n++) {
+        final leg = legs[n];
+        legs[n] = leg.retimed(
+          leg.departAt + delta,
+          leg.arriveAt + delta,
+          missed: leg.missed,
+        );
+      }
+      start = target;
+    }
+    start = max(nowS, start);
     for (var n = first - 1; n >= 0; n--) {
       final leg = it.legs[n];
-      final depart = min(
-        start,
-        max(nowS, start - (leg.arriveAt - leg.departAt)),
-      );
+      final depart = max(nowS, start - (leg.arriveAt - leg.departAt));
       legs[n] = leg.retimed(depart, start);
       start = depart;
     }
   } else {
-    start = it.departAt;
+    start = max(nowS, it.departAt);
   }
   final arrive = legs.last.arriveAt;
   return Itinerary(

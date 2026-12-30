@@ -66,6 +66,7 @@ Map<String, dynamic> _leg(
 // [n]: M3 Σύνταγμα → Δ. Πλακεντίας, a change in the station, then the Προαστιακός to the airport; and the
 // Προαστιακός alone from Αθήνα. The corridor as the backend sends it: no label, its name.
 PlanResponse _plan(int n, {Map<String, dynamic>? pirair}) => parsePlan({
+  'planner': 'motis',
   'lines': {
     'proastiakos:PIRAIR':
         pirair ??

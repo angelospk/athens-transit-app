@@ -10,7 +10,9 @@ import 'route_steps.dart';
 
 const _walkStepM = 40; // a walk under this is the same place: no step, its time joins the next wait
 const _railModes = {'metro', 'tram', 'suburban', 'rail'};
-const _walkMps = 1.33; // the planner's walking speed (staseis-rt #216)
+const _raptorWalkMps =
+    1.2; // RAPTOR walks at ceil(d / 1.2 m/s) (staseis-rt plan.go)
+const _motisWalkMps = 1.33; // MOTIS walks at 1.33 m/s (staseis-rt #216)
 const _comfortableWalkM = 800;
 
 double _r4(double x) => (x * 1e4).round() / 1e4;
@@ -118,7 +120,9 @@ class PlanLeg {
     kind: kind,
     line: boarding?.line ?? line,
     mode: mode,
-    headsign: headsign,
+    headsign: boarding?.headsign?.isNotEmpty == true
+        ? boarding!.headsign
+        : headsign,
     run: boarding == null ? run : boarding.run,
     source: boarding == null ? source : 'live',
     missed: missed ?? this.missed,
@@ -212,11 +216,15 @@ class PlanResponse {
   final Map<String, Map<String, dynamic>> lines,
       stops; // by id, as the response sends them
   final int? walkOnlyS;
+  final String? planner;
+  final int? after;
   const PlanResponse({
     required this.itineraries,
     this.lines = const {},
     this.stops = const {},
     this.walkOnlyS,
+    this.planner,
+    this.after,
   });
 
   /// The line's label, else its id after the source prefix ("oasa:122" -> "122").
@@ -254,6 +262,8 @@ class PlanResponse {
       lines: lines,
       stops: stops,
       walkOnlyS: walkOnlyS,
+      planner: planner,
+      after: after,
       itineraries: [
         for (final it in itineraries)
           if (it.rides.every(
@@ -367,6 +377,8 @@ PlanResponse? parsePlan(Object? body) {
     walkOnlyS: body['walk_only'] is Map
         ? _int(body['walk_only']['duration_s'])
         : null,
+    planner: _str(body['planner']),
+    after: _int(body['after']),
     lines: _byId(body['lines']),
     stops: _byId(body['stops']),
   );
@@ -420,6 +432,7 @@ List<RouteStep> planSteps(
   final shift = it.directShift(trainAt);
   final directTrain = trainAt != null && it.rides.length == 1;
   final walkShift = startAt == null ? 0 : max(0, startAt - it.departAt);
+  final walkMps = r.planner == 'motis' ? _motisWalkMps : _raptorWalkMps;
   final steps = <RouteStep>[];
   var prevEnd = it.departAt + walkShift; // end of the last leg that made a step
   var afterRail = false; // the last ride was a train: a walk from its station starts with the way out
@@ -439,7 +452,7 @@ List<RouteStep> planSteps(
           ? 0
           : max(
               0,
-              dur - (distance / _walkMps).round(),
+              dur - (distance / walkMps).round(),
             ); // the station's seconds in this walk
       final totalMin = dur == 0 ? 0 : max(1, (dur / 60).round());
       // A change from train to train inside one station: its minutes are the station's.
@@ -719,14 +732,16 @@ bool _isShortNonRailFirstLeg(Itinerary it, PlanResponse? response) {
   final mode = first.mode ?? response?.lineMode(first.line ?? '');
   if (_railModes.contains(mode)) return false;
   final hops = first.hops;
-  return hops != null && hops <= 2;
+  return hops != null && hops > 0 && hops <= 2;
 }
 
 /// Rider Score (lower is better): duration in minutes plus transfer penalty (+8′ each)
-/// and a short (≤2-stop) non-rail first-leg penalty (+10′) when a direct option exists.
+/// and, when a direct option exists, a short (1-2 stop) non-rail first-leg penalty (+10′)
+/// and a small-saving penalty (+8′) for transfers saving at most 8′ (as backend rank.go).
 double planRiderScore(
   Itinerary it, {
   required bool hasDirect,
+  int? bestDirectDurationS,
   PlanResponse? response,
 }) {
   final transfers = _planTransfers(it);
@@ -734,8 +749,15 @@ double planRiderScore(
       _planDurationMin(it) +
       transfers * planTransferPenaltyMin +
       max(0, it.walkM - _comfortableWalkM) / 60.0;
-  if (hasDirect && transfers > 0 && _isShortNonRailFirstLeg(it, response)) {
-    score += planShortFirstLegPenaltyMin;
+  if (hasDirect && transfers > 0) {
+    if (_isShortNonRailFirstLeg(it, response)) {
+      score += planShortFirstLegPenaltyMin;
+    }
+    if (bestDirectDurationS != null &&
+        _planDurationS(it) >=
+            bestDirectDurationS - (planMinTransferSavingMin * 60).round()) {
+      score += planMinTransferSavingMin;
+    }
   }
   return score;
 }
@@ -841,8 +863,7 @@ Itinerary _mergeCorridorGroup(List<Itinerary> group) {
   );
 }
 
-List<({Itinerary it, int idx, bool demoted, double score, int transfers})>
-_scorePlans(
+List<({Itinerary it, int idx, double score, int transfers})> _scorePlans(
   List<Itinerary> plans, {
   PlanResponse? response,
   double Function(Itinerary)? extraMinutes,
@@ -852,9 +873,9 @@ _scorePlans(
       if (_planTransfers(it) == 0) it,
   ];
   final hasDirect = directs.isNotEmpty;
-  final bestDirectMin = hasDirect
-      ? directs.map(_planDurationMin).reduce(min)
-      : 0.0;
+  final bestDirectS = hasDirect
+      ? directs.map(_planDurationS).reduce(min)
+      : null;
   // The clock starts at the earliest departure: waiting for a later option is cost too.
   final firstDepartAt = plans.isEmpty
       ? 0
@@ -864,19 +885,19 @@ _scorePlans(
       (
         it: it,
         idx: idx,
-        demoted:
-            hasDirect &&
-            _planTransfers(it) > 0 &&
-            (bestDirectMin - _planDurationMin(it)) < planMinTransferSavingMin,
         score:
-            planRiderScore(it, hasDirect: hasDirect, response: response) +
+            planRiderScore(
+              it,
+              hasDirect: hasDirect,
+              bestDirectDurationS: bestDirectS,
+              response: response,
+            ) +
             (it.departAt - firstDepartAt) / 60.0 +
             (extraMinutes?.call(it) ?? 0),
         transfers: _planTransfers(it),
       ),
   ];
   ranked.sort((a, b) {
-    if (a.demoted != b.demoted) return a.demoted ? 1 : -1;
     final sc = a.score.compareTo(b.score);
     if (sc != 0) return sc;
     final arr = a.it.arriveAt.compareTo(b.it.arriveAt);
@@ -925,9 +946,9 @@ List<Itinerary> groupCorridorPlans(
 
 /// Ranks itineraries by Rider Score:
 /// - +8′ equivalent per transfer
-/// - +10′ equivalent for a ≤2-stop non-rail first leg when a direct option exists
+/// - +10′ equivalent for a 1-2 stop non-rail first leg when a direct option exists
 /// - + the wait from the earliest departure when an option leaves later
-/// - demotes transfer routes that save less than 8′ over the best direct option
+/// - +8′ equivalent for a transfer saving at most 8′ over the best direct option
 /// - sorts by Rider Score ascending, then arrival time, then transfers
 /// - groups co-serving corridor lines via [groupCorridorPlans].
 List<Itinerary> rankPlans(
