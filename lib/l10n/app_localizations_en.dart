@@ -716,6 +716,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stationNoTrain => 'No trains in the next few hours.';
 
   @override
+  String get railExactTitle => 'Notify me on time?';
+
+  @override
+  String get railExactBody =>
+      'Allow “Alarms & reminders” in Android settings to receive this alert on time.';
+
+  @override
+  String get railInexact => 'Without exact alarms, this alert may arrive late.';
+
+  @override
+  String get railSnapshot =>
+      'The alert uses the estimate shown here. It won’t adjust for later delays.';
+
+  @override
+  String get railBefore => 'Remind me before the estimated arrival';
+
+  @override
+  String get railCancel => 'Cancel arrival alert';
+
+  @override
+  String get railFailure => 'Couldn’t update the arrival alert. Try again.';
+
+  @override
   String stationTrain(String train) {
     return 'Train $train';
   }
@@ -2506,6 +2529,40 @@ class AppLocalizationsEn extends AppLocalizations {
       'Full days only (no gaps in the records). Source: bus positions recorded by our server.';
 
   @override
+  String get statsAccuracyTitle => 'Arrival time accuracy';
+
+  @override
+  String statsAccuracyRead(String from, String to, int measured, int stops) {
+    final intl.NumberFormat measuredNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String measuredString = measuredNumberFormat.format(measured);
+
+    return '$from–$to: $measuredString predictions at $stops stops, with the bus up to 20′ away.';
+  }
+
+  @override
+  String get statsAccuracyColIn => 'Due in';
+
+  @override
+  String get statsAccuracyColUsually => 'Typically';
+
+  @override
+  String get statsAccuracyColWithin => 'Within 2′';
+
+  @override
+  String get statsAccuracyUpTo5 => 'up to 5′';
+
+  @override
+  String statsAccuracySaid(String range, String error, int pct) {
+    return 'Bus due in $range: we are typically off by $error, $pct% within 2 minutes';
+  }
+
+  @override
+  String statsAccuracyNote(int pct) {
+    return 'The arrival time the map shows, against the time the bus passed the stop (GPS). “Typically”: half of the predictions are off by less. Beyond 20′ the prediction is rougher, because the bus often has not started yet. In $pct% of predictions we did not see the bus pass (usually a GPS gap), and those are not counted. Updated every week.';
+  }
+
+  @override
   String get statsWorst => 'Worst lines';
 
   @override
@@ -2734,9 +2791,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lineAddMine => 'Add to my lines';
-
-  @override
-  String get lineFitRoute => 'Show full route';
 
   @override
   String get lineMaxMine => 'Up to 5 lines. Remove one of your lines first.';
@@ -3246,6 +3300,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mapCompassOff => 'Stop the compass';
+
+  @override
+  String get mapAutoFrameOn => 'Auto-zoom: on — tap to turn off';
+
+  @override
+  String get mapAutoFrameOff => 'Auto-zoom: off — tap to turn on';
 
   @override
   String lineStopsCount(int n) {
@@ -4387,4 +4447,62 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get helpEtaRangeText =>
       '3–7′ means the bus usually comes within those minutes: about 8 times in 10, from December measurements in Athens.';
+
+  @override
+  String get muniReportLink => 'Something wrong?';
+
+  @override
+  String get muniReportThanks =>
+      'Thank you. We’ll check the timetable against the municipality’s source.';
+
+  @override
+  String get muniReportMunicipality => 'Municipality';
+
+  @override
+  String get muniReportLine => 'Line';
+
+  @override
+  String get muniReportStop => 'Stop';
+
+  @override
+  String get muniReportShown => 'Showed';
+
+  @override
+  String get muniReportNoneShown => 'no more today';
+
+  @override
+  String get muniReportWhat => 'What’s wrong?';
+
+  @override
+  String get muniReportNoShow => 'It didn’t come';
+
+  @override
+  String get muniReportOtherTime => 'It came at another time';
+
+  @override
+  String get muniReportWrongRoute => 'Different route or stop';
+
+  @override
+  String get muniReportDiscontinued => 'No longer running';
+
+  @override
+  String get muniReportOther => 'Something else';
+
+  @override
+  String get muniReportDetails => 'Details';
+
+  @override
+  String get muniReportDetailsOptional => 'Details (optional)';
+
+  @override
+  String get muniReportHint =>
+      'e.g. I waited from 14:00, it came at 14:25. Or: the stop shows a different timetable.';
+
+  @override
+  String muniReportNote(String time) {
+    return 'We send the above and the time now ($time). Not your location.';
+  }
+
+  @override
+  String get muniReportFailed => 'Not sent. Try again.';
 }
