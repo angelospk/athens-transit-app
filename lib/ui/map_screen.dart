@@ -23,7 +23,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/address_rules.dart' show AddressCheck;
 import '../core/plan.dart' show TripDraw, applyPreviewLegHighlight;
 import '../core/board.dart';
-import '../core/city.dart' show cityInName, inAnyCity, nearestCity;
+import '../core/city.dart' show Service, cityInName, inAnyCity, nearestCity;
 import '../core/directions.dart';
 import '../core/geo.dart';
 import '../core/home_sheet.dart';
@@ -2160,8 +2160,10 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     final b = await m.getVisibleRegion();
     if (!mounted) return;
     _visibleRegion = b;
-    if (Deps.of(context).store.onlyMine) {
-      if (retry) mapLoadStatus.reset();
+    final onlyMine = Deps.of(context).store.onlyMine;
+    mapLoadStatus.eligible =
+        !onlyMine && Deps.of(context).api.city.service != Service.timetable;
+    if (onlyMine) {
       _draw();
       return;
     }
@@ -3994,7 +3996,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         void only(bool v) {
           store.setOnlyMine(v);
           if (v) {
-            mapLoadStatus.reset();
+            mapLoadStatus.eligible = false;
           } else {
             _loadTiles(force: true);
           }
