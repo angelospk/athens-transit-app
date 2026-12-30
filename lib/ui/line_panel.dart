@@ -8,6 +8,7 @@
 // stop that matters (core/stop_window.dart); line quality and stats sit collapsed below the live list.
 
 import 'dart:async';
+import 'dart:math' show max;
 
 import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
@@ -695,7 +696,7 @@ class _LinePanelState extends State<LinePanel>
             color: t.muted,
           ),
         ),
-        _JoinShape(
+        JoinShape(
           names: [for (final r in routes) name(r)],
           picked: route == null ? null : routes.indexOf(route),
           join: titleCase(s.stops[joinStop(routes)]?.name ?? ''),
@@ -1793,8 +1794,9 @@ class _LinePanelState extends State<LinePanel>
 // UX v2 2E: routes that join, drawn, not mapped: each start on the left, its line running right and bending
 // into the stop where all of them join, then one line to the terminus. A start is a button: its route alone
 // on the map and in the stops below; the picked one in the line's colour, the others grey.
-class _JoinShape extends StatelessWidget {
-  const _JoinShape({
+class JoinShape extends StatelessWidget {
+  const JoinShape({
+    super.key,
     required this.names,
     required this.picked,
     required this.join,
@@ -1813,19 +1815,23 @@ class _JoinShape extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tones;
-    final h = _row * names.length + 18;
+    final scaler = MediaQuery.textScalerOf(context);
+    final rowH = max(_row, scaler.scale(13.5) * 2.5 + 16);
+    final extraH = max(18.0, scaler.scale(12.5) * 2.6 + 10);
+    final h = rowH * names.length + 18;
     return LayoutBuilder(
       builder: (context, box) {
         final w = box.maxWidth;
         final mid = h / 2 - 9;
         return SizedBox(
-          height: h + 18,
+          height: h + extraH,
           child: Stack(
             children: [
               Positioned.fill(
                 child: CustomPaint(
                   painter: _JoinPainter(
                     n: names.length,
+                    rowH: rowH,
                     picked: picked,
                     color: color,
                     grey: t.grabber,
@@ -1837,30 +1843,37 @@ class _JoinShape extends StatelessWidget {
               for (var i = 0; i < names.length; i++)
                 Positioned(
                   left: 0,
-                  top: _row * i + 2,
-                  width: w * .58,
-                  height: _row - 6,
-                  child: Semantics(
-                    button: true,
-                    selected: picked == i,
-                    child: InkWell(
-                      key: ValueKey('start-$i'),
-                      borderRadius: BorderRadius.circular(8),
-                      onTap: () => onPick(i),
-                      child: Padding(
-                        padding: const EdgeInsets.only(left: 30, top: 2),
-                        child: Text(
-                          names[i],
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: picked == i
-                                ? FontWeight.w800
-                                : FontWeight.w500,
-                            color: picked == null || picked == i
-                                ? t.ink
-                                : t.muted,
+                  top: rowH * i + 2,
+                  width: w * .62,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: rowH - 6),
+                    child: Semantics(
+                      button: true,
+                      selected: picked == i,
+                      child: InkWell(
+                        key: ValueKey('start-$i'),
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: () => onPick(i),
+                        child: Padding(
+                          padding: const EdgeInsets.only(
+                            left: 30,
+                            top: 2,
+                            bottom: 2,
+                          ),
+                          child: Text(
+                            names[i],
+                            maxLines: 2,
+                            softWrap: true,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: picked == i
+                                  ? FontWeight.w800
+                                  : FontWeight.w500,
+                              color: picked == null || picked == i
+                                  ? t.ink
+                                  : t.muted,
+                            ),
                           ),
                         ),
                       ),
@@ -1868,9 +1881,9 @@ class _JoinShape extends StatelessWidget {
                   ),
                 ),
               Positioned(
-                left: w * .5,
-                width: w * .36,
-                top: mid + 26,
+                left: w * .48,
+                width: w * .34,
+                top: mid + 20,
                 child: Text(
                   join,
                   maxLines: 2,
@@ -1881,8 +1894,8 @@ class _JoinShape extends StatelessWidget {
               ),
               Positioned(
                 right: 0,
-                width: w * .2,
-                top: mid + 26,
+                width: w * .22,
+                top: mid + 20,
                 child: Text(
                   end,
                   maxLines: 2,
@@ -1906,6 +1919,7 @@ class _JoinShape extends StatelessWidget {
 class _JoinPainter extends CustomPainter {
   _JoinPainter({
     required this.n,
+    required this.rowH,
     required this.picked,
     required this.color,
     required this.grey,
@@ -1913,15 +1927,16 @@ class _JoinPainter extends CustomPainter {
     required this.ink,
   });
   final int n;
+  final double rowH;
   final int? picked;
   final Color color, grey, ground, ink;
 
   @override
   void paint(Canvas c, Size size) {
     final w = size.width;
-    final mid = (_JoinShape._row * n + 18) / 2 - 9;
+    final mid = (rowH * n + 18) / 2 - 9;
     final jx = w * .68, ex = w - 12, sx = 12.0;
-    double y(int i) => _JoinShape._row * i + 34;
+    double y(int i) => rowH * i + rowH * 0.74;
     final line = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 5
@@ -1959,7 +1974,11 @@ class _JoinPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_JoinPainter o) =>
-      o.n != n || o.picked != picked || o.color != color || o.grey != grey;
+      o.n != n ||
+      o.rowH != rowH ||
+      o.picked != picked ||
+      o.color != color ||
+      o.grey != grey;
 }
 
 /// The line card's stop rail (UX v2 2C): a 6 px bar in the line's colour down the middle of a row's first

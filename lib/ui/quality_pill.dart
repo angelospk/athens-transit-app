@@ -323,7 +323,7 @@ class _QualityPillState extends State<QualityPill> {
         : l.qualityLevelMuchWorse;
     return Row(
       children: [
-        // The meter: lit bars in the level's colour, the rest faint.
+        // The meter: lit bars in the level's colour, the rest muted.
         for (var b = 1; b <= 3; b++)
           Container(
             width: 4,
@@ -462,29 +462,47 @@ class _QualityPillState extends State<QualityPill> {
             if (bars == null)
               Text(l.qualityLoading, style: small)
             else
-              Semantics(
-                label: [
+              AccessibleChartFrame(
+                tableKey: const ValueKey('qualityChartTableBtn'),
+                summary: l.chartSummaryQuality7d(
+                  wait ? l.qualityWaitTitle : l.qualityOtpTitle,
+                  bars.length,
+                  bars.isNotEmpty && bars.last != null
+                      ? fmt(bars.last!.value)
+                      : l.qualityNoData,
+                  fmt(ref),
+                ),
+                columns: [l.chartColDay, l.chartColValue, l.chartColLevel],
+                rows: [
                   for (var i = 0; i < bars.length; i++)
-                    '${nameOf(i)}: ${bars[i] == null ? l.qualityNoData : fmt(bars[i]!.value)}',
-                ].join(', '),
-                child: ExcludeSemantics(
-                  child: RepaintBoundary(
-                    child: AspectRatio(
-                      aspectRatio: _w / (_h + 30),
-                      child: CustomPaint(
-                        painter: _Chart(
-                          bars: bars,
-                          names: [
-                            for (var i = 0; i < bars.length; i++) nameOf(i),
-                          ],
-                          ref: ref,
-                          wait: wait,
-                          fmt: fmt,
-                          brightness: brightness,
-                          ink: t.ink,
-                          muted: t.muted,
-                          rule: t.rule,
-                        ),
+                    [
+                      nameOf(i),
+                      bars[i] == null ? l.qualityNoData : fmt(bars[i]!.value),
+                      bars[i] == null
+                          ? l.qualityNoData
+                          : switch (bars[i]!.level) {
+                              3 => l.qualityLevelNormal,
+                              2 => l.qualityLevelWorse,
+                              _ => l.qualityLevelMuchWorse,
+                            },
+                    ],
+                ],
+                child: RepaintBoundary(
+                  child: AspectRatio(
+                    aspectRatio: _w / (_h + 30),
+                    child: CustomPaint(
+                      painter: _Chart(
+                        bars: bars,
+                        names: [
+                          for (var i = 0; i < bars.length; i++) nameOf(i),
+                        ],
+                        ref: ref,
+                        wait: wait,
+                        fmt: fmt,
+                        brightness: brightness,
+                        ink: t.ink,
+                        muted: t.muted,
+                        rule: t.rule,
                       ),
                     ),
                   ),

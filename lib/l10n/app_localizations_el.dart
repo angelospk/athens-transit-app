@@ -4514,4 +4514,67 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get muniReportFailed => 'Δεν στάλθηκε. Δοκίμασε ξανά.';
+
+  @override
+  String get chartShowTable => 'Πίνακας δεδομένων';
+
+  @override
+  String get chartHideTable => 'Απόκρυψη πίνακα';
+
+  @override
+  String get chartColHour => 'Ώρα';
+
+  @override
+  String get chartColSpeed => 'Ταχύτητα';
+
+  @override
+  String get chartColRange => 'Εύρος';
+
+  @override
+  String get chartColSegment => 'Τμήμα';
+
+  @override
+  String get chartColDate => 'Ημερομηνία';
+
+  @override
+  String get chartColDayType => 'Τύπος';
+
+  @override
+  String get chartColDay => 'Ημέρα';
+
+  @override
+  String get chartColValue => 'Τιμή';
+
+  @override
+  String get chartColLevel => 'Επίπεδο';
+
+  @override
+  String chartSummarySpeedByHour(String min, String max, int hours) {
+    return 'Ωριαία ταχύτητα: από $min έως $max km/h στις $hours ώρες με δεδομένα.';
+  }
+
+  @override
+  String chartSummaryBusesByHour(int weekdayPeak, int weekendPeak) {
+    return 'Λεωφορεία ανά ώρα: μέγιστο $weekdayPeak τις καθημερινές και $weekendPeak τα Σαββατοκύριακα.';
+  }
+
+  @override
+  String chartSummaryNext2km(int now, int min, int max) {
+    return 'Επόμενα 2 χλμ: τρέχουσα ταχύτητα $now km/h, τυπική ταχύτητα $min–$max km/h.';
+  }
+
+  @override
+  String chartSummaryDailyHistory(int days, String min, String max) {
+    return 'Ιστορικό $days ημερών: από $min έως $max km/h.';
+  }
+
+  @override
+  String chartSummaryQuality7d(
+    String title,
+    int count,
+    String latest,
+    String ref,
+  ) {
+    return '$title: τελευταίες $count ημέρες, πιο πρόσφατη τιμή $latest, όριο αναφοράς $ref.';
+  }
 }

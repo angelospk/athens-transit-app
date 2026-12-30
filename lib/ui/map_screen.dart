@@ -95,6 +95,30 @@ const _capW = 50.0, _capDp = 147.0, _northDp = 48.0, _capTop = 68.0;
 bool showsHomeBar(MapSel? sel, {required bool trip, required bool fixing}) =>
     sel == null && !trip && !fixing;
 
+/// Returns true when the 100 ms `_glide` timer should run a frame. Intermediate 10 Hz frames
+/// ([vehiclesOnly]) are skipped when system Reduce Motion / Remove Animations is enabled
+/// ([motionReduced]), and all frames are skipped while the app is backgrounded ([paused]) or
+/// the map is hidden (![shown]).
+bool shouldGlideFrame({
+  required bool vehiclesOnly,
+  required bool motionReduced,
+  required bool paused,
+  required bool shown,
+  required bool busy,
+  required int vehiclesShown,
+  required int smoothMax,
+}) {
+  if (paused || !shown) return false;
+  if (vehiclesOnly &&
+      (motionReduced ||
+          busy ||
+          vehiclesShown == 0 ||
+          vehiclesShown > smoothMax)) {
+    return false;
+  }
+  return true;
+}
+
 /// The map's foot the folded home bar covers ([navBottom]: the navigation bar or home indicator), as a sheet extent.
 double homeBarExtent(double h, double navBottom) =>
     (_tabsGap + _tabsDp + navBottom) / h;
@@ -465,12 +489,20 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     _glide = Timer.periodic(const Duration(milliseconds: 100), (_) {
       // Draw intermediate vehicle frames between the once-a-second full map updates (by the clock: ticks can be
       // skipped). Only while few buses are drawn (a line or the city zoomed in): each frame sends all of them.
+      if (!mounted) return;
       final now = DateTime.now().millisecondsSinceEpoch;
       final vehiclesOnly = now - _fullAt < 1000;
-      if (vehiclesOnly &&
-          (_vehiclesBusy || _vehiclesShown == 0 || _vehiclesShown > _smoothMax))
+      if (!shouldGlideFrame(
+        vehiclesOnly: vehiclesOnly,
+        motionReduced: motionOff(context),
+        paused: _paused,
+        shown: mapShown(context),
+        busy: _vehiclesBusy,
+        vehiclesShown: _vehiclesShown,
+        smoothMax: _smoothMax,
+      )) {
         return;
-      if (_paused || !mapShown(context)) return;
+      }
       if (!vehiclesOnly) {
         _fullAt = now;
         _draw();
@@ -4955,18 +4987,27 @@ class _HomeBarState extends State<HomeBar> {
                       shape: const StadiumBorder(),
                       color: picked ? t.accent.withValues(alpha: .13) : null,
                     ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(picked ? on : off, size: 24, color: c),
-                        const SizedBox(height: 3),
-                        Text(
-                          label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Ds.note.copyWith(color: c),
-                        ),
-                      ],
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 4,
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(picked ? on : off, size: 24, color: c),
+                          const SizedBox(height: 3),
+                          Text(
+                            label,
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            softWrap: true,
+                            overflow: TextOverflow.ellipsis,
+                            style: Ds.note.copyWith(color: c),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -4979,13 +5020,17 @@ class _HomeBarState extends State<HomeBar> {
           behavior: HitTestBehavior.opaque,
           onVerticalDragUpdate: (d) => _drag += d.delta.dy,
           onVerticalDragEnd: _dragged,
-          child: SizedBox(
+          child: ConstrainedBox(
             key: const ValueKey('homeBar'),
-            width: w,
-            height: open ? _tabsOpenDp : _tabsDp,
+            constraints: BoxConstraints(
+              minWidth: w,
+              maxWidth: w,
+              minHeight: open ? _tabsOpenDp : _tabsDp,
+            ),
             child: _Glass(
               solid: open,
               child: Stack(
+                alignment: Alignment.center,
                 children: [
                   if (!open)
                     Positioned(
@@ -5001,16 +5046,24 @@ class _HomeBarState extends State<HomeBar> {
                     ),
                   Padding(
                     padding: EdgeInsets.fromLTRB(6, open ? 5 : 15, 6, 5),
-                    child: Row(
-                      children: [
-                        tab(
-                          0,
-                          l.mapNearYou,
-                          Icons.near_me_outlined,
-                          Icons.near_me,
-                        ),
-                        tab(1, l.mapFavorites, Icons.star_outline, Icons.star),
-                      ],
+                    child: IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          tab(
+                            0,
+                            l.mapNearYou,
+                            Icons.near_me_outlined,
+                            Icons.near_me,
+                          ),
+                          tab(
+                            1,
+                            l.mapFavorites,
+                            Icons.star_outline,
+                            Icons.star,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                   Positioned(
@@ -5269,7 +5322,7 @@ class _StopGroup extends StatelessWidget {
                 if (!favourite ||
                     (p.distM >= 0 && p.distM <= favouriteWalkRadiusM)) ...[
                   const SizedBox(width: 8),
-                  _WalkButton(place: p),
+                  WalkPill(place: p),
                 ],
               ],
             ),
@@ -5354,8 +5407,8 @@ class TowardsLine extends StatelessWidget {
 }
 
 // Walking person and minutes: Google Maps walking directions to the stop (the web page without the app).
-class _WalkButton extends StatelessWidget {
-  const _WalkButton({required this.place});
+class WalkPill extends StatelessWidget {
+  const WalkPill({super.key, required this.place});
   final NearPlace place;
 
   Future<void> _go() async {
@@ -5385,8 +5438,8 @@ class _WalkButton extends StatelessWidget {
           : context.l10n.mapWalkDirectionsMin(m),
       button: true,
       excludeSemantics: true,
-      child: SizedBox(
-        height: 48, // the touch target; the outline is 36
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
         child: Center(
           child: Material(
             color: t.ground,
@@ -5396,23 +5449,28 @@ class _WalkButton extends StatelessWidget {
             child: InkWell(
               customBorder: const StadiumBorder(),
               onTap: _go,
-              child: Container(
-                height: 36,
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.directions_walk, size: 20, color: t.accent),
-                    if (m != null)
-                      Text(
-                        '$m′',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: t.accent,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 36),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.directions_walk, size: 20, color: t.accent),
+                      if (m != null)
+                        Text(
+                          '$m′',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: t.accent,
+                          ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

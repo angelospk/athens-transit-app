@@ -7128,6 +7128,107 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Δεν στάλθηκε. Δοκίμασε ξανά.'**
   String get muniReportFailed;
+
+  /// No description provided for @chartShowTable.
+  ///
+  /// In el, this message translates to:
+  /// **'Πίνακας δεδομένων'**
+  String get chartShowTable;
+
+  /// No description provided for @chartHideTable.
+  ///
+  /// In el, this message translates to:
+  /// **'Απόκρυψη πίνακα'**
+  String get chartHideTable;
+
+  /// No description provided for @chartColHour.
+  ///
+  /// In el, this message translates to:
+  /// **'Ώρα'**
+  String get chartColHour;
+
+  /// No description provided for @chartColSpeed.
+  ///
+  /// In el, this message translates to:
+  /// **'Ταχύτητα'**
+  String get chartColSpeed;
+
+  /// No description provided for @chartColRange.
+  ///
+  /// In el, this message translates to:
+  /// **'Εύρος'**
+  String get chartColRange;
+
+  /// No description provided for @chartColSegment.
+  ///
+  /// In el, this message translates to:
+  /// **'Τμήμα'**
+  String get chartColSegment;
+
+  /// No description provided for @chartColDate.
+  ///
+  /// In el, this message translates to:
+  /// **'Ημερομηνία'**
+  String get chartColDate;
+
+  /// No description provided for @chartColDayType.
+  ///
+  /// In el, this message translates to:
+  /// **'Τύπος'**
+  String get chartColDayType;
+
+  /// No description provided for @chartColDay.
+  ///
+  /// In el, this message translates to:
+  /// **'Ημέρα'**
+  String get chartColDay;
+
+  /// No description provided for @chartColValue.
+  ///
+  /// In el, this message translates to:
+  /// **'Τιμή'**
+  String get chartColValue;
+
+  /// No description provided for @chartColLevel.
+  ///
+  /// In el, this message translates to:
+  /// **'Επίπεδο'**
+  String get chartColLevel;
+
+  /// No description provided for @chartSummarySpeedByHour.
+  ///
+  /// In el, this message translates to:
+  /// **'Ωριαία ταχύτητα: από {min} έως {max} km/h στις {hours} ώρες με δεδομένα.'**
+  String chartSummarySpeedByHour(String min, String max, int hours);
+
+  /// No description provided for @chartSummaryBusesByHour.
+  ///
+  /// In el, this message translates to:
+  /// **'Λεωφορεία ανά ώρα: μέγιστο {weekdayPeak} τις καθημερινές και {weekendPeak} τα Σαββατοκύριακα.'**
+  String chartSummaryBusesByHour(int weekdayPeak, int weekendPeak);
+
+  /// No description provided for @chartSummaryNext2km.
+  ///
+  /// In el, this message translates to:
+  /// **'Επόμενα 2 χλμ: τρέχουσα ταχύτητα {now} km/h, τυπική ταχύτητα {min}–{max} km/h.'**
+  String chartSummaryNext2km(int now, int min, int max);
+
+  /// No description provided for @chartSummaryDailyHistory.
+  ///
+  /// In el, this message translates to:
+  /// **'Ιστορικό {days} ημερών: από {min} έως {max} km/h.'**
+  String chartSummaryDailyHistory(int days, String min, String max);
+
+  /// No description provided for @chartSummaryQuality7d.
+  ///
+  /// In el, this message translates to:
+  /// **'{title}: τελευταίες {count} ημέρες, πιο πρόσφατη τιμή {latest}, όριο αναφοράς {ref}.'**
+  String chartSummaryQuality7d(
+    String title,
+    int count,
+    String latest,
+    String ref,
+  );
 }
 
 class _AppLocalizationsDelegate

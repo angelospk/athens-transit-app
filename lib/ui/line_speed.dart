@@ -136,57 +136,79 @@ class _LineSpeedState extends State<_LineSpeed> {
       for (final s in steps) (s ?? 0) * 3.6,
     ].fold(10.0, (m, x) => x > m ? x : m);
     const h = 90.0;
+    final l = context.l10n;
+    final known = [
+      for (final s in steps)
+        if (s != null) (s * 3.6).round(),
+    ];
+    final minAhead = known.isEmpty ? 0 : known.reduce((a, b) => a < b ? a : b);
+    final maxAhead = known.isEmpty ? 0 : known.reduce((a, b) => a > b ? a : b);
+    final aheadRows = [
+      for (var i = 0; i < steps.length; i++)
+        [
+          '${i * 200}–${(i + 1) * 200} m',
+          steps[i] == null ? '–' : '${(steps[i]! * 3.6).round()} km/h',
+        ],
+    ];
     return [
       const SizedBox(height: 16),
       SectionHeading(
-        context.l10n.lineSpeedNext2km,
+        l.lineSpeedNext2km,
         style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
       ),
       Text(
-        context.l10n.lineSpeedAheadHint(now.round()),
+        l.lineSpeedAheadHint(now.round()),
         style: TextStyle(fontSize: 13, color: t.muted),
       ),
       const SizedBox(height: 8),
-      SizedBox(
-        height: h + 18,
-        child: Stack(
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                for (final s in steps)
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        Text(
-                          s == null ? '–' : '${(s * 3.6).round()}',
-                          style: TextStyle(fontSize: 11, color: t.muted),
-                        ),
-                        Container(
-                          margin: const EdgeInsets.symmetric(horizontal: 2),
-                          height: s == null ? 2 : 2 + (h - 16) * s * 3.6 / top,
-                          decoration: BoxDecoration(
-                            color: t.chartBar,
-                            borderRadius: BorderRadius.circular(3),
+      AccessibleChartFrame(
+        tableKey: const ValueKey('lineSpeedAheadTableBtn'),
+        summary: l.chartSummaryNext2km(now.round(), minAhead, maxAhead),
+        columns: [l.chartColSegment, l.chartColSpeed],
+        rows: aheadRows,
+        child: SizedBox(
+          height: h + 18,
+          child: Stack(
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  for (final s in steps)
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Text(
+                            s == null ? '–' : '${(s * 3.6).round()}',
+                            style: TextStyle(fontSize: 11, color: t.muted),
                           ),
-                        ),
-                      ],
+                          Container(
+                            margin: const EdgeInsets.symmetric(horizontal: 2),
+                            height: s == null
+                                ? 2
+                                : 2 + (h - 16) * s * 3.6 / top,
+                            decoration: BoxDecoration(
+                              color: t.chartBar,
+                              borderRadius: BorderRadius.circular(3),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-              ],
-            ),
-            if (v.speed != null)
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 2 + (h - 16) * now / top,
-                child: Container(
-                  height: 2,
-                  color: now < top * .4 ? t.late : t.ink,
-                ),
+                ],
               ),
-          ],
+              if (v.speed != null)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 2 + (h - 16) * now / top,
+                  child: Container(
+                    height: 2,
+                    color: now < top * .4 ? t.late : t.ink,
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     ];
@@ -225,91 +247,119 @@ class _LineSpeedState extends State<_LineSpeed> {
     final all = [...ranked.slow, ...ranked.fast.reversed];
     final place = all.indexWhere((r) => r.line == line);
     final top = per.fold(1.0, (m, p) => p.kmh > m ? p.kmh : m);
+    final low = per.map((p) => p.kmh).reduce((a, b) => a < b ? a : b);
+    final l = context.l10n;
+    final historyRows = [
+      for (final p in per)
+        [
+          _label(p.date),
+          isWeekend(p.date) ? l.lineSpeedWeekend : l.lineSpeedWeekday,
+          '${_dec(p.kmh)} km/h',
+        ],
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: 20),
         SectionHeading(
-          context.l10n.lineSpeedLastDays(per.length),
+          l.lineSpeedLastDays(per.length),
           style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
         ),
         const SizedBox(height: 8),
         Row(
           children: [
-            if (wd != null)
-              _tile(t, _dec(wd), context.l10n.lineSpeedKmhWeekdays),
+            if (wd != null) _tile(t, _dec(wd), l.lineSpeedKmhWeekdays),
             if (wd != null && we != null) const SizedBox(width: 8),
-            if (we != null)
-              _tile(t, _dec(we), context.l10n.lineSpeedKmhWeekends),
+            if (we != null) _tile(t, _dec(we), l.lineSpeedKmhWeekends),
           ],
         ),
         if (place >= 0) ...[
           const SizedBox(height: 8),
           Text(
-            context.l10n.lineSpeedRank(place + 1, all.length),
+            l.lineSpeedRank(place + 1, all.length),
             style: TextStyle(fontSize: 13, color: t.muted),
           ),
         ],
         const SizedBox(height: 12),
-        SizedBox(
-          height: 110,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
+        AccessibleChartFrame(
+          tableKey: const ValueKey('lineSpeedHistoryTableBtn'),
+          summary: l.chartSummaryDailyHistory(per.length, _dec(low), _dec(top)),
+          columns: [l.chartColDate, l.chartColDayType, l.chartColSpeed],
+          rows: historyRows,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (final p in per)
-                Expanded(
-                  child: Tooltip(
-                    message: context.l10n.lineSpeedDayKmh(p.date, _dec(p.kmh)),
-                    child: Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 1),
-                      height: 4 + 100 * p.kmh / top,
-                      decoration: BoxDecoration(
-                        color: isWeekend(p.date) ? t.late : t.onTime,
-                        borderRadius: BorderRadius.circular(2),
+              SizedBox(
+                height: 110,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    for (final p in per)
+                      Expanded(
+                        child: Tooltip(
+                          message: l.lineSpeedDayKmh(p.date, _dec(p.kmh)),
+                          child: PatternBar(
+                            margin: const EdgeInsets.symmetric(horizontal: 1),
+                            height: 4 + 100 * p.kmh / top,
+                            color: isWeekend(p.date) ? t.late : t.onTime,
+                            hatched: isWeekend(p.date),
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
+                  ],
                 ),
+              ),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Text(
+                    _label(per.first.date),
+                    style: TextStyle(fontSize: 11, color: t.muted),
+                  ),
+                  const Spacer(),
+                  Text(
+                    _label(per.last.date),
+                    style: TextStyle(fontSize: 11, color: t.muted),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 12,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      PatternSwatch(color: t.onTime),
+                      const SizedBox(width: 5),
+                      Text(
+                        l.lineSpeedWeekday,
+                        style: TextStyle(fontSize: 12, color: t.muted),
+                      ),
+                    ],
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      PatternSwatch(color: t.late, hatched: true),
+                      const SizedBox(width: 5),
+                      Text(
+                        l.lineSpeedWeekend,
+                        style: TextStyle(fontSize: 12, color: t.muted),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ],
           ),
         ),
-        const SizedBox(height: 4),
-        Row(
-          children: [
-            Text(
-              _label(per.first.date),
-              style: TextStyle(fontSize: 11, color: t.muted),
-            ),
-            const Spacer(),
-            Text(
-              _label(per.last.date),
-              style: TextStyle(fontSize: 11, color: t.muted),
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        Row(
-          children: [
-            Dot(t.onTime),
-            const SizedBox(width: 4),
-            Text(
-              context.l10n.lineSpeedWeekday,
-              style: TextStyle(fontSize: 12, color: t.muted),
-            ),
-            const SizedBox(width: 12),
-            Dot(t.late),
-            const SizedBox(width: 4),
-            Text(
-              context.l10n.lineSpeedWeekend,
-              style: TextStyle(fontSize: 12, color: t.muted),
-            ),
-          ],
-        ),
         const SizedBox(height: 12),
         Text(
-          context.l10n.lineSpeedFooter(
-            cityAgency(Deps.of(context).store.city, context.l10n),
-          ),
+          l.lineSpeedFooter(cityAgency(Deps.of(context).store.city, l)),
           style: TextStyle(fontSize: 12, color: t.muted),
         ),
       ],
