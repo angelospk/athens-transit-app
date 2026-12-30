@@ -8,7 +8,7 @@ import '../core/live_quality.dart';
 import '../l10n/l10n.dart';
 import 'levels.dart';
 import 'theme.dart';
-import 'widgets.dart' show Deps;
+import 'widgets.dart' show Deps, SectionHeading;
 
 /// The level colours of the ring round a vehicle and of a slow part of the route (web v0.2.38): always against the
 /// usual service of the same hour and day type.
@@ -22,7 +22,7 @@ class LevelLegend extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
+        SectionHeading(
           l.levelLegendTitle,
           style: TextStyle(
             fontSize: 13,
@@ -86,7 +86,7 @@ Future<void> showMapHelp(BuildContext context) => showModalBottomSheet<void>(
           24 + MediaQuery.paddingOf(c).bottom,
         ),
         children: [
-          Text(
+          SectionHeading(
             l.mapLegend,
             style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
           ),
@@ -118,7 +118,7 @@ Future<void> showMapHelp(BuildContext context) => showModalBottomSheet<void>(
           ),
           _Item(const Icon(Icons.touch_app_outlined), l.helpTapEmpty),
           const SizedBox(height: 16),
-          Text(
+          SectionHeading(
             l.helpDataTitle,
             style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
           ),
