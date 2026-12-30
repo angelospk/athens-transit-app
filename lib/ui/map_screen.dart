@@ -346,6 +346,15 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   bool get visibleTracks => _rail?.$4 ?? false;
   @visibleForTesting
   Pt? shownBus(String line, String id) => _motion.shown('$line|$id');
+  @visibleForTesting
+  void attachMapForTest(MapLibreMapController controller) {
+    _map = controller;
+    _styled = true;
+  }
+
+  @visibleForTesting
+  Future<void> drawForTest({bool vehiclesOnly = false}) =>
+      _draw(vehiclesOnly: vehiclesOnly);
 
   bool _styled = false;
   bool _retrySetup =
