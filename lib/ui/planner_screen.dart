@@ -196,7 +196,7 @@ class PlannerScreen extends StatefulWidget {
 }
 
 // What the planner shows, kept for the page back reopens after a jump to the map (map_sel.dart).
-typedef _Shown = ({_End? from, _End? to, DateTime? at, bool metro});
+typedef _Shown = ({_End? from, _End? to, DateTime? at, bool last, bool metro});
 typedef _PlaceSources = ({
   TripIndex? stops,
   List<tp.MetroStation> metro,
@@ -209,6 +209,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
   bool _autoLocate = true;
   bool _initialized = false;
   DateTime? _at; // UTC instant; null: now
+  bool _last = false; // the last trip of the day (last=true)
   bool get _inAthens => Deps.of(context).api.city == City.athens;
   Set<PlanMode> get _modes =>
       _inAthens ? Deps.of(context).store.planModes : PlanMode.all;
@@ -259,6 +260,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
       if (r.from != null) _from = r.from;
       _to = r.to;
       _at = null;
+      _last = false;
     });
     if (_from == null && !_locating) _here();
   }
@@ -272,6 +274,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
         _from = s.from;
         _to = s.to;
         _at = s.at;
+        _last = s.last;
         _metro = s.metro;
         _autoLocate = false;
       }
@@ -357,12 +360,14 @@ class _PlannerScreenState extends State<PlannerScreen> {
     setState(() {
       _from = _to = null;
       _at = null;
+      _last = false;
       _autoLocate = _locating = false;
       _timedKey = _planKey = null;
       _timed = null;
       _scheduledPlan = _livePlan = null;
       _boardsInFlight = null;
       _planBusy = false;
+      _requeryAfter = null;
       _planSeq++;
     });
     clearTripPreview();
@@ -393,7 +398,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
   }
 
   void _pickOnMap(bool from) {
-    final a = _from, b = _to, at = _at, metro = _metro;
+    final a = _from, b = _to, at = _at, last = _last, metro = _metro;
     final tx = context.l10n;
     final label = from ? tx.plannerMapOrigin : tx.plannerMapDestination;
     startPlannerMapPick((
@@ -406,6 +411,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
           from: from ? end ?? a : a,
           to: from ? b : end ?? b,
           at: at,
+          last: last,
           metro: metro,
         );
       },
@@ -420,7 +426,13 @@ class _PlannerScreenState extends State<PlannerScreen> {
         .api
         .city
         .rail; // a city with metro data (Athens)
-    keepPageState(context, (from: from, to: to, at: _at, metro: _metro));
+    keepPageState(context, (
+      from: from,
+      to: to,
+      at: _at,
+      last: _last,
+      metro: _metro,
+    ));
     final body = SafeArea(
       top: false,
       child: ListView(
@@ -484,8 +496,11 @@ class _PlannerScreenState extends State<PlannerScreen> {
                 ),
               ChoiceChip(
                 label: Text(context.l10n.plannerNow),
-                selected: _at == null,
-                onSelected: (_) => setState(() => _at = null),
+                selected: _at == null && !_last,
+                onSelected: (_) => setState(() {
+                  _at = null;
+                  _last = false;
+                }),
               ),
               ChoiceChip(
                 avatar: const Icon(Icons.schedule, size: 18),
@@ -500,8 +515,23 @@ class _PlannerScreenState extends State<PlannerScreen> {
                     context: context,
                     builder: (_) => _DeparturePicker(initial: _at),
                   );
-                  if (got != null && mounted) setState(() => _at = got.at);
+                  if (got != null && mounted) {
+                    setState(() {
+                      _at = got.at;
+                      _last = false;
+                    });
+                  }
                 },
+              ),
+              ChoiceChip(
+                key: const ValueKey('plannerLast'),
+                avatar: const Icon(Icons.nightlight_outlined, size: 18),
+                label: Text(_lastLabel(context)),
+                selected: _last,
+                onSelected: (_) => setState(() {
+                  _at = null;
+                  _last = true;
+                }),
               ),
               if (rail && !_restricted) _metroChip(ix, from, to),
             ],
@@ -628,9 +658,14 @@ class _PlannerScreenState extends State<PlannerScreen> {
     return rankPlans(
       list,
       response: r,
-      extraMinutes: _at == null ? (it) => livePlanPenalty(it, r) : null,
+      extraMinutes: _at == null && !_last
+          ? (it) => livePlanPenalty(it, r)
+          : null,
     );
   }
+
+  String _lastLabel(BuildContext context) =>
+      context.l10n.localeName == 'en' ? 'Last' : 'Τελευταίο';
 
   Widget _endTile(
     Tones t,
@@ -682,6 +717,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
   Future<PlanResponse?>? _timed;
   int _planSeq = 0; // the request being waited for: an older one (same ends asked again) stops
   bool _planBusy = false; // the planner did not answer: asking again in 30 s (core/plan_retry.dart)
+  int? _requeryAfter;
   PlanResponse? _scheduledPlan, _livePlan;
   int? _boardsInFlight;
 
@@ -701,6 +737,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
     final plan = _scheduledPlan;
     final seq = _planSeq;
     if (_at != null ||
+        _last ||
         plan == null ||
         _boardsInFlight == seq ||
         _from == null ||
@@ -723,19 +760,25 @@ class _PlannerScreenState extends State<PlannerScreen> {
     // «Now» asks again every 5 minutes (the trips leave, a failed request gets another go); a set time once.
     final nowS = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final modes = _modes;
+    final now = _at == null && !_last;
+    final last = _last;
+    final at = _at;
     final key = (
       from,
       to,
       modes,
-      _at,
-      _at == null ? nowS ~/ 300 : nowS > _at!.millisecondsSinceEpoch ~/ 1000,
+      at,
+      last,
+      now
+          ? nowS ~/ 300
+          : at != null && nowS > at.millisecondsSinceEpoch ~/ 1000,
     );
     if (key == _timedKey) return _timed;
     _timedKey = key;
     final seq = ++_planSeq; // a request still waiting for another key stops (also when this one asks nothing)
     _scheduledPlan = _livePlan = null;
     int? after;
-    if (_at case final at?) {
+    if (at != null) {
       after = at.millisecondsSinceEpoch ~/ 1000;
       if (after < nowS) return _timed = null;
     }
@@ -749,7 +792,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
     // (other ends, the 5-minute refresh) or a closed screen drops the old request.
     return _timed =
         planRetrying(
-          () => api.planTry(a, b, afterS: after, modes: modes),
+          () => api.planTry(a, b, afterS: after, last: last, modes: modes),
           onBusy: (busy) {
             if (mounted && seq == _planSeq && busy != _planBusy)
               setState(() => _planBusy = busy);
@@ -757,7 +800,11 @@ class _PlannerScreenState extends State<PlannerScreen> {
           cancelled: () => !mounted || seq != _planSeq,
         ).then((raw) async {
           final plan = raw?.withModes(modes);
-          if (!mounted || seq != _planSeq || plan == null || after != null)
+          if (!mounted ||
+              seq != _planSeq ||
+              plan == null ||
+              after != null ||
+              last)
             return plan;
           final updated = await _withLiveBoards(api, plan);
           if (mounted && seq == _planSeq) _scheduledPlan = plan;
@@ -829,10 +876,29 @@ class _PlannerScreenState extends State<PlannerScreen> {
           );
         }
         final timed = r != null && its.isNotEmpty;
+        final nowS = Deps.of(context).live.nowS;
+        if (snap.connectionState == ConnectionState.done &&
+            _at == null &&
+            !_last &&
+            r != null &&
+            r.itineraries.isNotEmpty &&
+            its.isEmpty &&
+            r.after != null &&
+            r.after! < nowS - 60 &&
+            _requeryAfter != r.after) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted || _at != null || _last) return;
+            if (_timedKey == null) return;
+            _requeryAfter = r.after;
+            _timedKey = null;
+            setState(() {});
+          });
+        }
         final store = Deps.of(context).store;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (r != null && r.walkOnlyS != null) _walkOnlyRow(t, r.walkOnlyS!),
             if (timed) ...[
               // UX v2 7A rows by default; a quiet button beside the heading switches to the 7C timeline (and back),
               // remembered as the setting «Διαδρομές».
@@ -872,15 +938,39 @@ class _PlannerScreenState extends State<PlannerScreen> {
                     it: its[i],
                     r: r,
                     ix: ix,
-                    now: _at == null,
+                    now: _at == null && !_last,
                     best: its.length > 1 && i == 0,
                     onTap: () => _openTimed(ix, r, its[i]),
                   ),
             ],
-            ...timed ? rest(r, its) : rest(null, const []),
+            ...rest(r, its),
           ],
         );
       },
+    );
+  }
+
+  Widget _walkOnlyRow(Tones t, int seconds) {
+    final l = context.l10n;
+    final min = max(1, (seconds / 60).round());
+    return Card(
+      key: const ValueKey('planWalkOnly'),
+      elevation: 0,
+      color: t.surface,
+      margin: const EdgeInsets.only(top: 8),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      child: ListTile(
+        leading: Icon(Icons.directions_walk, color: t.muted),
+        title: Text(l.routeWalkToDest),
+        trailing: Text(
+          '$min′',
+          style: const TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+            fontFeatures: Ds.tabular,
+          ),
+        ),
+      ),
     );
   }
 
@@ -913,7 +1003,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
       steps: steps,
       from: from,
       to: to,
-      live: _at == null,
+      live: _at == null && !_last,
       stations: _stations,
       draw: planDraw(it, r),
       itinerary: it,
@@ -1014,7 +1104,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
       from,
       to,
     );
-    final now = _at == null;
+    final now = _at == null && !_last;
     return [
       _timedTrips(t, ix, from, to, (plan, its) {
         final timed = its.isNotEmpty;
@@ -1040,7 +1130,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
                     rail == null &&
                     railCombo == null))) {
           return [
-            if (!timed)
+            if (!timed && plan?.walkOnlyS == null)
               Padding(
                 padding: const EdgeInsets.all(16),
                 child: LiveStatus(
@@ -1158,7 +1248,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
       steps: steps,
       from: from,
       to: to,
-      live: _at == null,
+      live: _at == null && !_last,
       stations: _stations,
     );
   }

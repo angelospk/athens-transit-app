@@ -22,7 +22,14 @@ import 'theme.dart';
 import 'widgets.dart';
 
 const oneOffS = 2 * 60 * 60; // a one-off alert watches for 2 hours
+const oneOffNextRunS =
+    12 * 60 * 60; // no live bus yet: watch for the next one, up to 12 hours
 const lateAlertMin = 5; // "Πες μου και αν αργεί": a delay of this many minutes
+
+/// When a one-off alert ends: two hours for a live arrival, twelve hours when it watches for the
+/// next run at a stop with no live bus right now.
+int oneOffUntilS(int nowS, {required bool liveArrival}) =>
+    nowS + (liveArrival ? oneOffS : oneOffNextRunS);
 
 /// The snackbar after a new alert. [push] is iOS's: where the push server stands on the rule after the sync
 /// (null: Android, or nothing to say).
@@ -46,49 +53,92 @@ String alertMessage(
     ? s.alertLeaveSet(line)
     : s.alertSet(line);
 
+/// Opens the alert sheet for [stop] and [line]. With an [arrival], it follows that bus (and its
+/// stop index); without one, it schedules an alert for the line's next run at this stop (up to 12 h).
 Future<void> showAlertSheet(
   BuildContext context, {
   required StopRef stop,
-  required Arrival arrival,
+  Arrival? arrival,
+  String? line,
   bool leave = false,
 }) async {
+  final lineId = arrival?.line ?? line;
+  if (lineId == null || lineId.isEmpty) return;
   final d = Deps.of(context);
-  final st =
-      d.live.statics[arrival.line] ?? await d.api.lineStatic(arrival.line);
-  final variant = st.variants[arrival.variant];
-  if (variant == null || !context.mounted) return;
+  LineStatic? st = d.live.statics[lineId];
+  if (st == null) {
+    try {
+      st = await d.api.lineStatic(lineId);
+    } catch (_) {
+      return;
+    }
+  }
+  final lineStatic = st;
+  if (!context.mounted) return;
   final ids = stopIdsNear(
-    st,
+    lineStatic,
     stop.name,
     stop.lat,
     stop.lon,
     stopId: stop.stopId,
   ).toSet();
-  // The arrival knows its own pass (a loop lists its first stop twice): the first match of the id would bind the other.
-  final own = arrival.stopIndex;
-  final i =
-      own != null &&
-          own >= 0 &&
-          own < variant.stops.length &&
-          ids.contains(variant.stops[own])
-      ? own
-      : variant.stops.indexWhere(ids.contains);
-  if (i < 0) return;
+  String? variantId;
+  var i = -1;
+  if (arrival != null) {
+    final variant = lineStatic.variants[arrival.variant];
+    if (variant == null) return;
+    variantId = arrival.variant;
+    // The arrival knows its own pass (a loop lists its first stop twice): the first match of the id would bind the other.
+    final own = arrival.stopIndex;
+    i =
+        own != null &&
+            own >= 0 &&
+            own < variant.stops.length &&
+            ids.contains(variant.stops[own])
+        ? own
+        : variant.stops.indexWhere(ids.contains);
+  } else {
+    for (final e in lineStatic.variants.entries) {
+      final k = e.value.stops.indexWhere(ids.contains);
+      if (k >= 0) {
+        variantId = e.key;
+        i = k;
+        break;
+      }
+    }
+  }
+  if (variantId == null || i < 0) return;
   await showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
     builder: (_) => AlertSheet(
       stop: stop,
-      line: arrival.line,
-      variantId: arrival.variant,
-      st: st,
+      line: lineId,
+      variantId: variantId!,
+      st: lineStatic,
       stopIndex: i,
-      etaS: arrival.etaS,
+      etaS: arrival?.etaS,
       leave: leave,
     ),
   );
 }
+
+/// The general "notify me when it's about to pass" bell: any line at a stop, even with no live
+/// bus passing now (the alert watches for the next run instead of only the next two hours).
+Future<void> showLineAlertSheet(
+  BuildContext context, {
+  required StopRef stop,
+  required String line,
+  Arrival? arrival,
+  bool leave = false,
+}) => showAlertSheet(
+  context,
+  stop: stop,
+  arrival: arrival,
+  line: line,
+  leave: leave,
+);
 
 /// "HH:MM" of [s] seconds after an Athens midnight (past 24:00 too).
 String dayClock(int s) =>
@@ -244,7 +294,12 @@ class _AlertSheetState extends State<AlertSheet> {
       days: weekly ? 0x1F : 0,
       startMin: start,
       endMin: (start + 45).clamp(0, 1440),
-      untilS: weekly ? null : now.millisecondsSinceEpoch ~/ 1000 + oneOffS,
+      untilS: weekly
+          ? null
+          : oneOffUntilS(
+              now.millisecondsSinceEpoch ~/ 1000,
+              liveArrival: widget.etaS != null,
+            ),
       live: live,
       lateMin: late ? lateAlertMin : null,
       everyBus: everyBus,
@@ -665,7 +720,11 @@ class _AlertSheetState extends State<AlertSheet> {
               const SizedBox(height: 6),
               Center(
                 child: Text(
-                  s.alertOneOffExpiryNote,
+                  widget.etaS == null
+                      ? (s.localeName == 'en'
+                            ? 'A one-off alert is valid for 12 hours.'
+                            : 'Η εφάπαξ ειδοποίηση ισχύει για 12 ώρες.')
+                      : s.alertOneOffExpiryNote,
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 12.5, color: t.muted),
                 ),

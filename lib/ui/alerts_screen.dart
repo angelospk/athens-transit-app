@@ -82,8 +82,11 @@ class _AlertsScreenState extends State<AlertsScreen> {
           for (final f in d.store.favs)
             if (f.stopId != null && f.stopId!.isNotEmpty) f.stopId!,
         };
+        final nowS = d.live.nowS;
         final sorted = sortAlertsForUser(
-          data?.alerts ?? const [],
+          (data?.alerts ?? const <ServiceAlert>[])
+              .where((a) => a.isActiveAt(nowS))
+              .toList(),
           favLines: favLines,
           favStops: favStops,
         );
@@ -256,6 +259,19 @@ class _AlertCard extends StatelessWidget {
         ],
         if (expanded) ...[
           const SizedBox(height: 10),
+          if (alert.impact == AlertImpact.diversion)
+            Padding(
+              key: ValueKey('alert-diversion-note-${alert.id}'),
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Text(
+                context.l10n.localeName == 'en'
+                    ? 'The map shows the normal route: OASA does not provide diversion geometry.'
+                    : 'Ο χάρτης δείχνει την κανονική διαδρομή: ο ΟΑΣΑ δεν δίνει γεωμετρία εκτροπής.',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Ds.meta.copyWith(color: t.muted, fontSize: 12.5),
+              ),
+            ),
           if (uri != null)
             Align(
               alignment: Alignment.centerLeft,

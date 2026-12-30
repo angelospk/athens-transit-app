@@ -453,6 +453,25 @@ Future<void> openDeepLink(
     showPlanner(from: end(from), to: end(to));
     return;
   }
+  if (link.toHome) {
+    if (!city.plan) return;
+    if (WidgetsBinding.instance.hasScheduledFrame) {
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    if (store.city != city) return;
+    final home = store.home;
+    if (home != null) {
+      showPlanner(
+        to: (
+          label: home.label.isEmpty ? home.name : home.label,
+          pts: [(home.lat, home.lon)],
+        ),
+      );
+    } else if (store.homePt case final pt?) {
+      showPlanner(to: (label: homeName, pts: [pt]));
+    }
+    return;
+  }
   final sel = await deepLinkSel(api(city), link);
   if (sel == null || store.city != city)
     return; // the user switched city during the lookup

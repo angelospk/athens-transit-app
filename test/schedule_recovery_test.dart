@@ -136,7 +136,7 @@ void main() {
     expect(second, _schedule('10:25'));
   });
 
-  test('a stop preserves today through 503, drops explicit expiry and turns at Athens midnight', () async {
+  test('a stop preserves today through 503, drops explicit expiry and keeps the service day past midnight', () async {
     var now = DateTime.utc(2026, 12, 18, 21, 28);
     Map<String, dynamic> schedule = _schedule('23:55');
     var status = 200;
@@ -185,7 +185,7 @@ void main() {
     expect(board.planned, hasLength(1));
 
     now = DateTime.utc(2026, 12, 18, 22);
-    expect(board.planned, isEmpty);
+    expect(board.planned.single.etas, [20 * 60]);
     schedule = {'date': athensDay(now), ..._schedule('00:20')};
     await board.load();
     expect(board.planned.single.etas, [20 * 60]);

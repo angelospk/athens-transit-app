@@ -68,7 +68,7 @@ private struct StopHomeWidget: Widget {
     var body: some WidgetConfiguration { StaticConfiguration(kind: "StopHomeWidget", provider: HomeProvider(place: false)) { HomeWidgetView(entry: $0) }.configurationDisplayName("Stop board").description("Next departures at your stop").supportedFamilies([.systemSmall, .systemMedium]) }
 }
 private struct PlaceHomeWidget: Widget {
-    var body: some WidgetConfiguration { StaticConfiguration(kind: "PlaceHomeWidget", provider: HomeProvider(place: true)) { HomeWidgetView(entry: $0) }.configurationDisplayName("Place departures").description("Next departures for a saved place").supportedFamilies([.systemSmall, .systemMedium]) }
+    var body: some WidgetConfiguration { StaticConfiguration(kind: "PlaceHomeWidget", provider: HomeProvider(place: true)) { HomeWidgetView(entry: $0).widgetURL(URL(string: "staseis://plan?to=home")) }.configurationDisplayName("Place departures").description("Next departures for a saved place").supportedFamilies([.systemSmall, .systemMedium]) }
 }
 
 /// The app's accent (lib/ui/theme.dart): deep blue in light mode, light blue in dark mode.

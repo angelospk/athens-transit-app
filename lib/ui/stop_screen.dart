@@ -6,9 +6,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../background/service.dart' show AlertService;
+import '../core/alerts.dart';
 import '../core/city.dart';
 import '../core/eta.dart';
 import '../core/geo.dart';
+import '../core/models.dart' show LineStatic;
+import '../core/names.dart' show displayStopName;
 import '../core/nearby.dart';
 import '../core/rules.dart';
 import '../core/stop_arrivals.dart';
@@ -39,6 +42,9 @@ class StopRef {
   final List<String> lines; // every line that stops here
   final String? stopId; // the platform's GTFS id, when known
 }
+
+String _stopNameForLocale(BuildContext context, String name) =>
+    displayStopName(name, english: context.l10n.localeName == 'en');
 
 class StopPanel extends StatefulWidget {
   const StopPanel({super.key, required this.stop, required this.scroll});
@@ -130,6 +136,8 @@ class _StopPanelState extends State<StopPanel>
   Timer? _boardTimer;
   int _boardQuick = 0;
   bool _loadError = false;
+  List<ServiceAlert> _alerts = const [];
+  String? _alertsCity;
 
   StopRef get s => widget.stop;
 
@@ -173,7 +181,8 @@ class _StopPanelState extends State<StopPanel>
   }
 
   void _syncBoard() {
-    final hub = Deps.of(context).live;
+    final d = Deps.of(context);
+    final hub = d.live;
     _across = null;
     _boardTimer?.cancel();
     _boardTimer = null;
@@ -187,7 +196,26 @@ class _StopPanelState extends State<StopPanel>
       stopId: s.stopId,
       knownLines: s.lines,
     );
+    _loadAlerts(d);
     _load();
+  }
+
+  // Service updates at this stop: Athens only (the rail cities), and never a screen error.
+  Future<void> _loadAlerts(Deps d) async {
+    if (!d.store.city.rail) {
+      _alerts = const [];
+      _alertsCity = null;
+      return;
+    }
+    final city = d.store.city.id;
+    _alertsCity = city;
+    try {
+      final data = await d.api.alerts();
+      if (!mounted || _alertsCity != city) return;
+      setState(() => _alerts = data.alerts);
+    } catch (_) {
+      /* no service updates: the stop board still works */
+    }
   }
 
   // The backend's stop board: every 20 s, or again in 2 s while warming/refreshing, at most 3 quick retries
@@ -346,6 +374,117 @@ class _StopPanelState extends State<StopPanel>
     );
   }
 
+  // A planned or quiet line: same bell, but the sheet watches for the next run (no live arrival yet).
+  Widget _lineBell(BuildContext context, StopRef s, String line) {
+    final d = Deps.of(context);
+    final tx = context.l10n;
+    final on = hasAlert(
+      d.store.rules,
+      line,
+      s.name,
+      d.live.nowS,
+      city: d.store.city.id,
+    );
+    return IconButton(
+      key: ValueKey('stop-line-bell-$line'),
+      isSelected: on,
+      tooltip: on ? tx.stopBellOn(line) : tx.stopBellOff(line),
+      visualDensity: VisualDensity.compact,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+      icon: Icon(
+        on ? Icons.notifications_active : Icons.notifications_none,
+        size: 22,
+        color: on ? context.tones.ink : context.tones.muted,
+      ),
+      onPressed: () => showLineAlertSheet(context, stop: s, line: line),
+    );
+  }
+
+  // The stop's own bell in the header: choose any line here and watch for its next run.
+  Widget _stopBell(BuildContext context, StopRef s, List<String> lines) {
+    final d = Deps.of(context);
+    final on = lines.any(
+      (line) => hasAlert(
+        d.store.rules,
+        line,
+        s.name,
+        d.live.nowS,
+        city: d.store.city.id,
+      ),
+    );
+    return IconButton(
+      key: const ValueKey('stop-header-bell'),
+      tooltip: context.l10n.localeName == 'en'
+          ? 'Alert for a line here'
+          : 'Ειδοποίηση για γραμμή εδώ',
+      isSelected: on,
+      visualDensity: VisualDensity.compact,
+      icon: Icon(
+        on ? Icons.notifications : Icons.notifications_none,
+        size: 22,
+        color: on ? context.tones.ink : context.tones.muted,
+      ),
+      onPressed: () => _openStopAlert(context, s, lines),
+    );
+  }
+
+  Future<void> _openStopAlert(
+    BuildContext context,
+    StopRef stop,
+    List<String> lines,
+  ) async {
+    final list = lines.where((l) => l.trim().isNotEmpty).toList();
+    if (list.isEmpty) return;
+    var line = list.first;
+    if (list.length > 1) {
+      final picked = await showModalBottomSheet<String>(
+        context: context,
+        showDragHandle: true,
+        builder: (c) => SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              for (final l in list)
+                ListTile(
+                  leading: const Icon(Icons.notifications_none),
+                  title: Text(
+                    l,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  onTap: () => Navigator.pop(c, l),
+                ),
+            ],
+          ),
+        ),
+      );
+      if (picked == null) return;
+      line = picked;
+    }
+    if (!context.mounted) return;
+    await showLineAlertSheet(context, stop: stop, line: line);
+  }
+
+  Widget _alertTag(BuildContext context, AlertImpact impact) {
+    final t = context.tones;
+    final l = context.l10n;
+    final (label, bg, fg) = switch (impact) {
+      AlertImpact.strike => (l.alertsImpactStrike, t.problemBg, t.problemFg),
+      AlertImpact.stopSkipped => (l.alertsImpactStopSkipped, t.surface, t.late),
+      AlertImpact.diversion => (l.alertsImpactDiversion, t.surface, t.late),
+      AlertImpact.general => (l.alertsImpactGeneral, t.surface, t.muted),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(Ds.rPill),
+        border: Border.all(color: fg),
+      ),
+      child: Text(label, style: Ds.note.copyWith(color: fg, fontSize: 11)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = Deps.of(context);
@@ -397,6 +536,7 @@ class _StopPanelState extends State<StopPanel>
             ? planned
             : planned.take(plannedCap).toList();
         final nowS = d.live.nowS;
+        final stopAlerts = alertsForStop(_alerts, id, board.lines, nowS);
         bool isStale(Arrival a) =>
             a.estimate ||
             !d.api.net.value ||
@@ -444,12 +584,14 @@ class _StopPanelState extends State<StopPanel>
                 const SizedBox(width: 4),
                 Expanded(
                   child: SectionHeading(
-                    titleCase(s.name),
+                    _stopNameForLocale(context, s.name),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                 ),
+                if (d.store.city.alerts && board.lines.isNotEmpty)
+                  _stopBell(context, stop, board.lines),
                 IconButton.filledTonal(
                   tooltip: fav == null ? tx.stopSave : tx.stopSaved,
                   isSelected: fav != null,
@@ -468,6 +610,30 @@ class _StopPanelState extends State<StopPanel>
               at: (stop.lat, stop.lon),
               lines: stop.lines,
             ),
+            for (final a in stopAlerts)
+              Padding(
+                key: ValueKey('stop-alert-${a.id}'),
+                padding: const EdgeInsets.only(top: 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _alertTag(context, a.impact),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        a.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Ds.meta.copyWith(
+                          color: t.ink,
+                          fontSize: 13,
+                          height: 1.3,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             // Home/work and which way the buses leave here (as the web); no line count (UX v2, 3A).
             if ([
                   if (fav?.place == Place.home) tx.commonHome,
@@ -774,7 +940,9 @@ class _StopPanelState extends State<StopPanel>
                               ),
                           ],
                         ),
-                        if (timetable)
+                        if (d.store.city.alerts)
+                          _lineBell(context, stop, p.line)
+                        else if (timetable)
                           IconButton(
                             tooltip: tx.stopPlannedBell(p.line),
                             visualDensity: VisualDensity.compact,
@@ -809,7 +977,34 @@ class _StopPanelState extends State<StopPanel>
                 style: TextStyle(fontSize: 12, color: t.muted),
               ),
             ],
-            if (quiet.isNotEmpty) StopLineLinks(stop: stop, lines: quiet),
+            if (quiet.isNotEmpty)
+              d.store.city.alerts
+                  ? Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          for (final line in quiet)
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                LineButton(
+                                  line,
+                                  stop: stop,
+                                  variants: _variantsAtStop(
+                                    d.live.statics[line],
+                                    stop.stopId,
+                                  ),
+                                ),
+                                _lineBell(context, stop, line),
+                              ],
+                            ),
+                        ],
+                      ),
+                    )
+                  : StopLineLinks(stop: stop, lines: quiet),
             // Compact footer: «Λάθος θέση;», live update time, and sign code in one wrapping row.
             const SizedBox(height: 12),
             Wrap(
@@ -872,3 +1067,12 @@ class _StopPanelState extends State<StopPanel>
 }
 
 typedef _Planned = PlannedStop;
+
+Set<String>? _variantsAtStop(LineStatic? st, String? id) {
+  if (st == null || id == null) return null;
+  final variants = {
+    for (final e in st.variants.entries)
+      if (e.value.stops.contains(id)) e.key,
+  };
+  return variants.isEmpty ? null : variants;
+}

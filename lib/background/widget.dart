@@ -7,9 +7,12 @@ import 'package:flutter/foundation.dart';
 import 'package:home_widget/home_widget.dart';
 
 import '../core/eta.dart';
+import '../core/geo.dart' show Pt;
+import '../core/plan.dart';
 import '../data/stop_board.dart';
 import '../core/go_home.dart';
 import '../data/live.dart';
+import '../data/locate.dart' show quietPosition;
 import '../data/store.dart';
 import '../l10n/l10n.dart';
 import '../ui/theme.dart';
@@ -329,6 +332,68 @@ Map<String, Object?> placeWidgetPayload(
   'at': now ?? DateTime.now().millisecondsSinceEpoch ~/ 1000,
 };
 
+String _planLineLabel(String? id) {
+  if (id == null) return '';
+  final i = id.indexOf(':');
+  return i >= 0 && i < id.length - 1 ? id.substring(i + 1) : id;
+}
+
+/// Payload for the Home place widget when the planner finds routes from where the user is: up to
+/// three options with their line badges, transfer/walk summary, leave-in and total minutes.
+Map<String, Object?> homeRouteWidgetPayload(
+  SavedPlace home,
+  List<Itinerary> itineraries, {
+  int? now,
+  AppStore? store,
+}) {
+  final at = now ?? DateTime.now().millisecondsSinceEpoch ~/ 1000;
+  final l = l10n;
+  final rows = <Map<String, Object?>>[];
+  for (final it in itineraries.take(3)) {
+    final rides = it.rides;
+    final lines = [
+      for (final ride in rides)
+        if (_planLineLabel(ride.line) case final label when label.isNotEmpty)
+          label,
+    ];
+    if (lines.isEmpty) continue;
+    final changes = it.transfers > 0
+        ? it.transfers
+        : (rides.length - 1).clamp(0, 99);
+    final totalS = it.durationS > 0
+        ? it.durationS
+        : (it.arriveAt - it.departAt).clamp(0, 1 << 30);
+    final leaveS = (it.departAt - at).clamp(0, 1 << 30);
+    final totalMin = (totalS / 60).round().clamp(1, 9999);
+    final leaveMin = ((leaveS + 30) ~/ 60).clamp(0, 9999);
+    final color = store == null ? null : lineColor(store, lines.first);
+    final summary = [
+      if (changes == 0)
+        l.plannerDirect
+      else if (changes == 1)
+        l.plannerOneChange
+      else
+        l.plannerChanges(changes),
+      if (it.walkM > 0) l.plannerWalkM(it.walkM),
+    ].join(' · ');
+    rows.add({
+      'line': lines.join('·'),
+      'bg': color == null ? '#24282C' : hex(color.bg),
+      'fg': color == null ? '#FFFFFF' : hex(color.fg),
+      'note': '$summary · $totalMin′',
+      'at': [it.departAt, it.arriveAt],
+      'leaveS': leaveS,
+      'totalS': totalS,
+      'leaveMin': leaveMin,
+      'totalMin': totalMin,
+      'lines': lines,
+      'transfers': changes,
+      'walkM': it.walkM,
+    });
+  }
+  return placeWidgetPayload(home, rows, offline: itineraries.isEmpty, now: at);
+}
+
 Future<void> pushPlaceWidget(
   AppStore store,
   SavedPlace place,
@@ -355,6 +420,12 @@ Future<void> pushPlaceWidget(
         iOSName: _iosPlaceWidget,
       );
       _lastPlaceWidgetSnapshot = snapshot;
+      if (_isAndroid) {
+        await HomeWidget.scheduleWidgetUpdates([
+          for (var m = 1; m <= 30; m++)
+            DateTime.now().add(Duration(minutes: m)),
+        ], androidName: _provider);
+      }
     } catch (e) {
       debugPrint('place widget: $e');
     }
@@ -375,42 +446,15 @@ FavStop? widgetStopForPlace(AppStore store, SavedPlace place) {
   return store.widgetStop ?? store.favs.firstOrNull;
 }
 
-int _lastPlaceRefresh = 0;
-Future<void> _placeRefreshTail = Future.value();
-
-/// Refreshes the selected place widget from the same live board as the stop
-/// widget. The one-minute guard keeps live listeners from queueing duplicate
-/// network requests.
-Future<void> refreshPlaceWidget(
+Future<({List<Map<String, Object?>> rows, bool offline})> _placeBoardRows(
   AppStore store,
-  LiveHub live, {
-  bool force = false,
-}) {
-  return _placeRefreshTail = _placeRefreshTail.then(
-    (_) => _refreshPlaceWidget(store, live, force: force),
-  );
-}
-
-Future<void> _refreshPlaceWidget(
-  AppStore store,
-  LiveHub live, {
-  required bool force,
-}) async {
-  if (!_widgets) return;
-  final place = store.widgetPlace;
-  if (place == null) return;
-  if (store.widgetPlaceCity != null && store.widgetPlaceCity != store.city.id) {
-    await clearPlaceWidget();
-    return;
-  }
-  final refreshCity = store.city.id;
-  final now = live.nowS;
-  if (!force && now - _lastPlaceRefresh < 60) return;
-  _lastPlaceRefresh = now;
+  LiveHub live,
+  SavedPlace place,
+  int now,
+) async {
   final stop = widgetStopForPlace(store, place);
   if (stop == null) {
-    await pushPlaceWidget(store, place, const [], offline: true, now: now);
-    return;
+    return (rows: const <Map<String, Object?>>[], offline: true);
   }
   final board = StopBoard(
     live,
@@ -448,6 +492,107 @@ Future<void> _refreshPlaceWidget(
       (b['at'] as List).first as int,
     ),
   );
+  return (rows: rows, offline: offline || board.offline);
+}
+
+int _lastHomeRouteRefresh = 0;
+
+/// Refreshes the Home widget with real routes from [from] to Home: up to three options (line
+/// badges, transfer/walk summary, leave-in and total minutes). Without a position or a plan it
+/// falls back to the stop-board place widget (the Home stop's next arrivals).
+Future<void> pushHomeRouteWidget(
+  AppStore store,
+  LiveHub live, {
+  Pt? from,
+  bool force = false,
+}) async {
+  if (!_widgets) return;
+  final home = store.home;
+  if (home == null) return;
+  final now = live.nowS;
+  if (!force && now - _lastHomeRouteRefresh < 60) return;
+  _lastHomeRouteRefresh = now;
+  final gen = _placeGeneration;
+  Future<void> fallback() async {
+    if (gen != _placeGeneration) return;
+    final built = await _placeBoardRows(store, live, home, now);
+    if (gen != _placeGeneration) return;
+    await pushPlaceWidget(
+      store,
+      home,
+      built.rows,
+      offline: built.offline,
+      now: now,
+    );
+  }
+
+  if (from == null) return fallback();
+  PlanResponse? plan;
+  try {
+    plan = (await live.api.planTry(from, (home.lat, home.lon))).plan;
+  } catch (_) {
+    plan = null;
+  }
+  if (plan == null || plan.itineraries.isEmpty) return fallback();
+  if (gen != _placeGeneration) return;
+  final payload = homeRouteWidgetPayload(
+    home,
+    plan.itineraries,
+    now: now,
+    store: store,
+  );
+  await pushPlaceWidget(
+    store,
+    home,
+    (payload['rows'] as List).cast<Map<String, Object?>>(),
+    offline: false,
+    now: now,
+  );
+}
+
+int _lastPlaceRefresh = 0;
+Future<void> _placeRefreshTail = Future.value();
+
+/// Refreshes the selected place widget from the same live board as the stop
+/// widget. The one-minute guard keeps live listeners from queueing duplicate
+/// network requests.
+Future<void> refreshPlaceWidget(
+  AppStore store,
+  LiveHub live, {
+  bool force = false,
+}) {
+  return _placeRefreshTail = _placeRefreshTail.then(
+    (_) => _refreshPlaceWidget(store, live, force: force),
+  );
+}
+
+Future<void> _refreshPlaceWidget(
+  AppStore store,
+  LiveHub live, {
+  required bool force,
+}) async {
+  if (!_widgets) return;
+  final place = store.widgetPlace;
+  if (place == null) return;
+  if (store.widgetPlaceCity != null && store.widgetPlaceCity != store.city.id) {
+    await clearPlaceWidget();
+    return;
+  }
+  final refreshCity = store.city.id;
+  final now = live.nowS;
+  if (!force && now - _lastPlaceRefresh < 60) return;
+  _lastPlaceRefresh = now;
+  if (place.name == homeName) {
+    final from = await quietPosition();
+    if (store.widgetPlace?.name != place.name ||
+        store.widgetPlaceCity != refreshCity ||
+        store.city.id != refreshCity) {
+      return;
+    }
+    await pushHomeRouteWidget(store, live, from: from, force: true);
+    return;
+  }
+  final built = await _placeBoardRows(store, live, place, now);
   if (store.widgetPlace?.name != place.name ||
       store.widgetPlaceCity != refreshCity ||
       store.city.id != refreshCity) {
@@ -456,8 +601,8 @@ Future<void> _refreshPlaceWidget(
   await pushPlaceWidget(
     store,
     place,
-    rows,
-    offline: offline || board.offline,
+    built.rows,
+    offline: built.offline,
     now: now,
   );
 }
@@ -472,4 +617,5 @@ void resetWidgetCacheForTest() {
   _lastWidgetSnapshot = null;
   _lastPlaceWidgetSnapshot = null;
   _lastPlaceRefresh = 0;
+  _lastHomeRouteRefresh = 0;
 }

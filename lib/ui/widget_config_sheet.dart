@@ -30,7 +30,13 @@ Future<void> showWidgetPlacePicker(
               onTap: () => Navigator.pop(context, place),
             ),
           if (store.places.isEmpty)
-            const ListTile(title: Text('Save a place first')),
+            ListTile(
+              title: Text(
+                context.l10n.localeName == 'en'
+                    ? 'Save a place first'
+                    : 'Αποθήκευσε πρώτα ένα μέρος',
+              ),
+            ),
         ],
       ),
     ),
