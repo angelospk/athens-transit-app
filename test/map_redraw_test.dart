@@ -185,7 +185,10 @@ void main() {
       });
 
       await tester.pump();
-      expect(controller.sources['routes']?.length ?? 0, greaterThanOrEqualTo(1));
+      expect(
+        controller.sources['routes']?.length ?? 0,
+        greaterThanOrEqualTo(1),
+      );
       expect(store.city, City.athens);
 
       // Unmount MapScreen so periodic timers are cleanly disposed.
