@@ -144,6 +144,46 @@ void main() {
     expect(find.text('Try again'), findsOneWidget);
   });
 
+  testWidgets(
+    'city layer off or timetable-only: nothing shows, a late failure too',
+    (t) async {
+      await _pumpBar(t);
+      mapLoadStatus.start();
+      await t.pump(const Duration(milliseconds: 400));
+      expect(find.text('Φορτώνουμε τα οχήματα…'), findsOneWidget);
+
+      mapLoadStatus.eligible = false;
+      await t.pumpAndSettle();
+      expect(find.text('Φορτώνουμε τα οχήματα…'), findsNothing);
+      mapLoadStatus.fail(); // the request that was already on its way
+      mapLoadStatus.start();
+      await t.pump(const Duration(seconds: 1));
+      expect(find.text('Φορτώνουμε τα οχήματα…'), findsNothing);
+      expect(find.textContaining('Δεν φορτώθηκαν'), findsNothing);
+
+      // Back on before any load succeeded: the next attempt shows it again.
+      mapLoadStatus.eligible = true;
+      mapLoadStatus.start();
+      await t.pump(const Duration(milliseconds: 400));
+      expect(find.text('Φορτώνουμε τα οχήματα…'), findsOneWidget);
+      mapLoadStatus.succeed();
+      await t.pumpAndSettle();
+    },
+  );
+
+  testWidgets('after a success, the layer off and on never shows it again', (
+    t,
+  ) async {
+    await _pumpBar(t);
+    mapLoadStatus.start();
+    mapLoadStatus.succeed();
+    mapLoadStatus.eligible = false;
+    mapLoadStatus.eligible = true;
+    mapLoadStatus.start();
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('Φορτώνουμε τα οχήματα…'), findsNothing);
+  });
+
   testWidgets('reset clears a visible bar', (t) async {
     await _pumpBar(t);
     mapLoadStatus.start();

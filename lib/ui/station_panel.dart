@@ -10,6 +10,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../background/service.dart';
 import '../core/athens_time.dart';
 import '../core/metro_exits.dart';
 import '../core/near_home.dart' show departureClock;
@@ -24,6 +25,24 @@ import 'stop_screen.dart';
 import 'theme.dart';
 import 'trip_focus.dart' show openWalk;
 import 'widgets.dart';
+
+// Infer the GTFS service day from the nearest occurrence of the scheduled
+// clock. A few seconds of network jitter must not move midnight to another day.
+String railServiceDay(String clock, DateTime estimate) {
+  final parts = clock.split(':');
+  final hour = int.tryParse(parts.first);
+  final minute = parts.length > 1 ? int.tryParse(parts[1]) : null;
+  if (hour == null || minute == null) return athensDay(estimate);
+  final wall = athensWall(estimate);
+  final scheduled = DateTime.utc(wall.year, wall.month, wall.day, hour, minute);
+  final days = (wall.difference(scheduled).inSeconds / Duration.secondsPerDay)
+      .round();
+  return DateTime.utc(
+    wall.year,
+    wall.month,
+    wall.day + days,
+  ).toIso8601String().substring(0, 10);
+}
 
 class StationPanel extends StatefulWidget {
   const StationPanel({
@@ -51,6 +70,112 @@ class _StationPanelState extends State<StationPanel>
   MetroExits? _exits = cachedMetroExits; // the stations' exits (offline asset); null: not read yet
   bool _allExits = false;
   bool _fullStation = false; // opened from a trip: the whole station shown too
+
+  DateTime _boardAt = DateTime.now().toUtc();
+  bool _saving = false;
+
+  Widget _bell(
+    String key,
+    String label,
+    DateTime arrival, {
+    bool cancelled = false,
+  }) {
+    final store = Deps.of(context).store;
+    if (!store.city.rail) return const SizedBox.shrink();
+    final now = DateTime.now().toUtc();
+    final armed = AlertService.railNote(store.prefs, key, now);
+    final options = [
+      for (final m in [1, 3, 5, 10, 15, 30])
+        if (arrival.subtract(Duration(minutes: m)).isAfter(now)) m,
+    ];
+    if (armed == null && (cancelled || options.isEmpty))
+      return const SizedBox.shrink();
+    final l = context.l10n;
+    final station = widget.sel.name;
+    return IconButton(
+      tooltip: armed == null
+          ? l.lineAlertTooltip(label, station)
+          : l.stopBellOn(label),
+      icon: Icon(
+        armed == null ? Icons.notifications_none : Icons.notifications_active,
+      ),
+      onPressed: _saving
+          ? null
+          : () async {
+              final minutes = await showModalBottomSheet<int>(
+                context: context,
+                useSafeArea: true,
+                showDragHandle: true,
+                builder: (c) => SafeArea(
+                  child: ListView(
+                    shrinkWrap: true,
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      Text(
+                        l.alertTitle(station),
+                        style: Theme.of(c).textTheme.titleLarge,
+                      ),
+                      Text('$label · ${_hm(arrival)}'),
+                      const SizedBox(height: 16),
+                      if (armed != null)
+                        FilledButton(
+                          key: const ValueKey('cancelRailAlert'),
+                          onPressed: () => Navigator.pop(c, 0),
+                          child: Text(l.railCancel),
+                        )
+                      else ...[
+                        Text(l.railSnapshot),
+                        const SizedBox(height: 12),
+                        Text(l.railBefore),
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            for (final m in options)
+                              ActionChip(
+                                key: ValueKey('railLead$m'),
+                                label: Text('$m′'),
+                                onPressed: () => Navigator.pop(c, m),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              );
+              if (!mounted || minutes == null || _saving) return;
+              setState(() => _saving = true);
+              final messenger = ScaffoldMessenger.of(context);
+              try {
+                if (armed != null) {
+                  await AlertService.cancelRail(key, armed);
+                } else if (!await AlertService.ensurePermissions(
+                  context,
+                  rail: true,
+                )) {
+                  messenger.showSnackBar(
+                    SnackBar(content: Text(l.commonNoNotificationPermission)),
+                  );
+                } else {
+                  await AlertService.armRail(
+                    key,
+                    arrival.subtract(Duration(minutes: minutes)),
+                    l.alertTitle(station),
+                    '$label · ~${_hm(arrival)}',
+                  );
+                  if (!await AlertService.exactAllowed())
+                    messenger.showSnackBar(
+                      SnackBar(content: Text(l.railInexact)),
+                    );
+                }
+              } catch (_) {
+                messenger.showSnackBar(SnackBar(content: Text(l.railFailure)));
+              } finally {
+                if (mounted) setState(() => _saving = false);
+              }
+            },
+    );
+  }
 
   void _startTimer() {
     if (!pollActive) return;
@@ -101,6 +226,7 @@ class _StationPanelState extends State<StationPanel>
         _trains = await api.railDepartures(id);
       } else {
         _metro = await api.stasyDepartures(widget.sel.name);
+        _boardAt = DateTime.now().toUtc();
       }
     } catch (_) {
       failed = true; // the last good list stays
@@ -500,6 +626,12 @@ class _StationPanelState extends State<StationPanel>
                       ),
                     ],
                   ),
+                _bell(
+                  '${widget.sel.railId}|${d.train}|${d.scheduled.toIso8601String()}',
+                  '${d.train} ${_towards(sub, d)}',
+                  d.expected,
+                  cancelled: d.cancelled,
+                ),
               ],
             ),
           ),
@@ -629,6 +761,12 @@ class _StationPanelState extends State<StationPanel>
                     ],
                   ],
                 ),
+                if (d['in_s'] case final num seconds)
+                  _bell(
+                    '${widget.sel.name}|${d['line']}|${d['headsign']}|${d['t']}|${railServiceDay('${d['t']}', _boardAt.add(Duration(seconds: seconds.toInt())))}',
+                    "${d['line']} ${titleCase('${d['headsign'] ?? ''}')}",
+                    _boardAt.add(Duration(seconds: seconds.toInt())),
+                  ),
               ],
             ),
           ),

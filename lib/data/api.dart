@@ -32,6 +32,7 @@ import '../core/server_status.dart';
 import '../core/train_marker.dart';
 import '../core/plan_retry.dart' show PlanTry;
 import '../core/rail.dart';
+import '../core/eta_accuracy.dart';
 import '../core/stats.dart';
 import 'cache.dart';
 import 'diag.dart';
@@ -72,8 +73,13 @@ const _storedDayOffIsolateBytes = 4 * 1024;
 
 DayStats? _parseStoredDay(Object? j, String date, String? cityCode) {
   if (j is! Map<String, dynamic> || !validDay(j, date)) return null;
-  final owned = cityCode == null ? j : stripLinePrefix(j, '$cityCode:');
-  final d = DayStats.fromJson(owned as Map<String, dynamic>);
+  final DayStats d;
+  try {
+    final owned = cityCode == null ? j : stripLinePrefix(j, '$cityCode:');
+    d = DayStats.fromJson(owned as Map<String, dynamic>);
+  } on TypeError {
+    return null; // a field validDay does not check has the wrong shape
+  }
   return complete(d, citybus: cityCode != null) ? d : null;
 }
 
@@ -918,6 +924,17 @@ class Api {
     if (j['version'] != 1 || (j['hours'] as List?)?.length != 24)
       throw const FormatException('stats: unknown format');
     return DayStats.fromJson(j);
+  }
+
+  /// Last week's arrival accuracy. Optional: any failure (404, no network, bad file) is null.
+  Future<EtaAccuracy?> etaAccuracy() async {
+    try {
+      return parseAccuracy(
+        await _get(etaAccuracyUrl, timeout: const Duration(seconds: 10)),
+      );
+    } catch (_) {
+      return null;
+    }
   }
 
   static const _storedDaysBatchSize = 6;

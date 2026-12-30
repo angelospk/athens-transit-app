@@ -1256,6 +1256,48 @@ abstract class AppLocalizations {
   /// **'Κανένα τρένο στις επόμενες ώρες.'**
   String get stationNoTrain;
 
+  /// No description provided for @railExactTitle.
+  ///
+  /// In el, this message translates to:
+  /// **'Να έρθει η ειδοποίηση στην ώρα της;'**
+  String get railExactTitle;
+
+  /// No description provided for @railExactBody.
+  ///
+  /// In el, this message translates to:
+  /// **'Ενεργοποίησε την άδεια «Ξυπνητήρια και υπενθυμίσεις» στις ρυθμίσεις του Android για να έρθει η ειδοποίηση στην ώρα της.'**
+  String get railExactBody;
+
+  /// No description provided for @railInexact.
+  ///
+  /// In el, this message translates to:
+  /// **'Χωρίς άδεια για ακριβείς ειδοποιήσεις, η ειδοποίηση μπορεί να καθυστερήσει.'**
+  String get railInexact;
+
+  /// No description provided for @railSnapshot.
+  ///
+  /// In el, this message translates to:
+  /// **'Η ειδοποίηση βασίζεται στην ώρα που βλέπεις εδώ. Δεν αλλάζει αν το δρομολόγιο καθυστερήσει.'**
+  String get railSnapshot;
+
+  /// No description provided for @railBefore.
+  ///
+  /// In el, this message translates to:
+  /// **'Ειδοποίηση πριν από την εκτιμώμενη άφιξη'**
+  String get railBefore;
+
+  /// No description provided for @railCancel.
+  ///
+  /// In el, this message translates to:
+  /// **'Ακύρωση ειδοποίησης άφιξης'**
+  String get railCancel;
+
+  /// No description provided for @railFailure.
+  ///
+  /// In el, this message translates to:
+  /// **'Δεν έγινε η αλλαγή στην ειδοποίηση άφιξης. Δοκίμασε ξανά.'**
+  String get railFailure;
+
   /// No description provided for @stationTrain.
   ///
   /// In el, this message translates to:
@@ -4045,6 +4087,54 @@ abstract class AppLocalizations {
   /// **'Μόνο πλήρεις μέρες (χωρίς κενά στις καταγραφές). Πηγή: καταγραφές θέσεων των λεωφορείων από τον server μας.'**
   String get statsLongSource;
 
+  /// No description provided for @statsAccuracyTitle.
+  ///
+  /// In el, this message translates to:
+  /// **'Ακρίβεια των αφίξεων'**
+  String get statsAccuracyTitle;
+
+  /// No description provided for @statsAccuracyRead.
+  ///
+  /// In el, this message translates to:
+  /// **'{from}–{to}: {measured} προβλέψεις σε {stops} στάσεις, με λεωφορείο έως 20′ μακριά.'**
+  String statsAccuracyRead(String from, String to, int measured, int stops);
+
+  /// No description provided for @statsAccuracyColIn.
+  ///
+  /// In el, this message translates to:
+  /// **'Έρχεται σε'**
+  String get statsAccuracyColIn;
+
+  /// No description provided for @statsAccuracyColUsually.
+  ///
+  /// In el, this message translates to:
+  /// **'Συνήθως'**
+  String get statsAccuracyColUsually;
+
+  /// No description provided for @statsAccuracyColWithin.
+  ///
+  /// In el, this message translates to:
+  /// **'Μέσα σε 2′'**
+  String get statsAccuracyColWithin;
+
+  /// No description provided for @statsAccuracyUpTo5.
+  ///
+  /// In el, this message translates to:
+  /// **'έως 5′'**
+  String get statsAccuracyUpTo5;
+
+  /// No description provided for @statsAccuracySaid.
+  ///
+  /// In el, this message translates to:
+  /// **'Λεωφορείο που έρχεται σε {range}: συνήθως πέφτουμε έξω {error}, {pct}% μέσα σε 2 λεπτά'**
+  String statsAccuracySaid(String range, String error, int pct);
+
+  /// No description provided for @statsAccuracyNote.
+  ///
+  /// In el, this message translates to:
+  /// **'Η ώρα άφιξης που δείχνει ο χάρτης, μπροστά στην ώρα που πέρασε το λεωφορείο από τη στάση (GPS). «Συνήθως»: οι μισές προβλέψεις πέφτουν έξω λιγότερο. Πάνω από 20′ η πρόβλεψη είναι πιο χοντρική, γιατί το λεωφορείο συχνά δεν έχει ξεκινήσει ακόμα. Σε {pct}% των προβλέψεων δεν είδαμε το λεωφορείο να περνά (συνήθως κενό στο GPS) και δεν μετράνε. Ανανεώνεται κάθε εβδομάδα.'**
+  String statsAccuracyNote(int pct);
+
   /// No description provided for @statsWorst.
   ///
   /// In el, this message translates to:
@@ -4326,12 +4416,6 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Στις γραμμές μου'**
   String get lineAddMine;
-
-  /// Line card header button: zooms the map to show the whole route.
-  ///
-  /// In el, this message translates to:
-  /// **'Όλη η γραμμή'**
-  String get lineFitRoute;
 
   /// No description provided for @lineMaxMine.
   ///
@@ -5136,6 +5220,18 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Σταμάτα την πυξίδα'**
   String get mapCompassOff;
+
+  /// Map lock toggle tooltip when auto-zoom is enabled.
+  ///
+  /// In el, this message translates to:
+  /// **'Αυτόματο ζουμ: ενεργό — πάτα για να το κλείσεις'**
+  String get mapAutoFrameOn;
+
+  /// Map lock toggle tooltip when auto-zoom is disabled.
+  ///
+  /// In el, this message translates to:
+  /// **'Αυτόματο ζουμ: κλειστό — πάτα για να το ανοίξεις'**
+  String get mapAutoFrameOff;
 
   /// Heading of a line's stop list with their number.
   ///
@@ -6924,6 +7020,114 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Το 3–7′ σημαίνει ότι το λεωφορείο έρχεται συνήθως μέσα σε αυτά τα λεπτά: περίπου 8 στις 10 φορές, από μετρήσεις Δεκεμβρίου στην Αθήνα.'**
   String get helpEtaRangeText;
+
+  /// No description provided for @muniReportLink.
+  ///
+  /// In el, this message translates to:
+  /// **'Κάτι δεν ισχύει;'**
+  String get muniReportLink;
+
+  /// No description provided for @muniReportThanks.
+  ///
+  /// In el, this message translates to:
+  /// **'Ευχαριστούμε. Θα ελέγξουμε το ωράριο με την πηγή του δήμου.'**
+  String get muniReportThanks;
+
+  /// No description provided for @muniReportMunicipality.
+  ///
+  /// In el, this message translates to:
+  /// **'Δήμος'**
+  String get muniReportMunicipality;
+
+  /// No description provided for @muniReportLine.
+  ///
+  /// In el, this message translates to:
+  /// **'Γραμμή'**
+  String get muniReportLine;
+
+  /// No description provided for @muniReportStop.
+  ///
+  /// In el, this message translates to:
+  /// **'Στάση'**
+  String get muniReportStop;
+
+  /// No description provided for @muniReportShown.
+  ///
+  /// In el, this message translates to:
+  /// **'Έδειξε'**
+  String get muniReportShown;
+
+  /// No description provided for @muniReportNoneShown.
+  ///
+  /// In el, this message translates to:
+  /// **'κανένα άλλο σήμερα'**
+  String get muniReportNoneShown;
+
+  /// No description provided for @muniReportWhat.
+  ///
+  /// In el, this message translates to:
+  /// **'Τι δεν ισχύει;'**
+  String get muniReportWhat;
+
+  /// No description provided for @muniReportNoShow.
+  ///
+  /// In el, this message translates to:
+  /// **'Δεν πέρασε'**
+  String get muniReportNoShow;
+
+  /// No description provided for @muniReportOtherTime.
+  ///
+  /// In el, this message translates to:
+  /// **'Πέρασε άλλη ώρα'**
+  String get muniReportOtherTime;
+
+  /// No description provided for @muniReportWrongRoute.
+  ///
+  /// In el, this message translates to:
+  /// **'Άλλη διαδρομή ή στάση'**
+  String get muniReportWrongRoute;
+
+  /// No description provided for @muniReportDiscontinued.
+  ///
+  /// In el, this message translates to:
+  /// **'Δεν κυκλοφορεί πια'**
+  String get muniReportDiscontinued;
+
+  /// No description provided for @muniReportOther.
+  ///
+  /// In el, this message translates to:
+  /// **'Άλλο'**
+  String get muniReportOther;
+
+  /// No description provided for @muniReportDetails.
+  ///
+  /// In el, this message translates to:
+  /// **'Λεπτομέρειες'**
+  String get muniReportDetails;
+
+  /// No description provided for @muniReportDetailsOptional.
+  ///
+  /// In el, this message translates to:
+  /// **'Λεπτομέρειες (προαιρετικά)'**
+  String get muniReportDetailsOptional;
+
+  /// No description provided for @muniReportHint.
+  ///
+  /// In el, this message translates to:
+  /// **'π.χ. Περίμενα από τις 14:00, πέρασε 14:25. Ή: Στη στάση γράφει άλλο ωράριο.'**
+  String get muniReportHint;
+
+  /// No description provided for @muniReportNote.
+  ///
+  /// In el, this message translates to:
+  /// **'Στέλνονται τα παραπάνω και η ώρα τώρα ({time}). Όχι η θέση σου.'**
+  String muniReportNote(String time);
+
+  /// No description provided for @muniReportFailed.
+  ///
+  /// In el, this message translates to:
+  /// **'Δεν στάλθηκε. Δοκίμασε ξανά.'**
+  String get muniReportFailed;
 }
 
 class _AppLocalizationsDelegate
