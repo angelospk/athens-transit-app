@@ -100,6 +100,7 @@ class SearchField extends StatefulWidget {
 class _SearchFieldState extends State<SearchField> {
   final _c = TextEditingController();
   final _focus = FocusNode();
+  final _resultsFocus = FocusNode(debugLabel: 'searchResults');
   List<LineInfo> _lines = [];
   List<LineInfo> _lineHits = [];
   List<MuniCard> _muni =
@@ -241,6 +242,7 @@ class _SearchFieldState extends State<SearchField> {
   void initState() {
     super.initState();
     _focus.addListener(_onFocus);
+    _resultsFocus.addListener(_onFocus);
     _closeSearch = _clear;
     mapSel.addListener(_onSel);
     if (takeReopenSearchAfterCity()) {
@@ -272,8 +274,10 @@ class _SearchFieldState extends State<SearchField> {
     }
   }
 
+  bool get _hasSearchFocus => _focus.hasFocus || _resultsFocus.hasFocus;
+
   void _sync() =>
-      searchOpen.value = _focus.hasFocus || (_c.text.isNotEmpty && !_picked);
+      searchOpen.value = _hasSearchFocus || (_c.text.isNotEmpty && !_picked);
 
   String get _recentKey => 'search.recent.${Deps.of(context).api.city.id}';
 
@@ -416,6 +420,8 @@ class _SearchFieldState extends State<SearchField> {
     _c.dispose();
     _focus.removeListener(_onFocus);
     _focus.dispose();
+    _resultsFocus.removeListener(_onFocus);
+    _resultsFocus.dispose();
     super.dispose();
   }
 
@@ -628,6 +634,7 @@ class _SearchFieldState extends State<SearchField> {
     _picked = false;
     _c.clear();
     _focus.unfocus();
+    _resultsFocus.unfocus();
     _search('');
     _sync();
     if (picked) {
@@ -706,9 +713,11 @@ class _SearchFieldState extends State<SearchField> {
         ),
       ),
     );
-    Widget dragHandle() => GestureDetector(
+    Widget dragHandle() => AccessibleHandle(
       key: const ValueKey('searchDragHandle'),
-      behavior: HitTestBehavior.opaque,
+      label: context.l10n.commonClose,
+      borderRadius: BorderRadius.circular(Ds.rPill),
+      onActivate: _clear,
       onVerticalDragEnd: (d) {
         if ((d.primaryVelocity ?? 0).abs() > 160) _clear();
       },
@@ -759,10 +768,16 @@ class _SearchFieldState extends State<SearchField> {
     }
 
     final field = Material(
+      key: const ValueKey('searchFieldSurface'),
       color: t.ground,
       elevation: 3,
       shadowColor: const Color(0x33000000),
-      borderRadius: BorderRadius.circular(28),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(28),
+        side: _focus.hasFocus
+            ? BorderSide(color: t.accent, width: 2)
+            : BorderSide.none,
+      ),
       child: TextField(
         controller: _c,
         focusNode: _focus,
@@ -807,352 +822,421 @@ class _SearchFieldState extends State<SearchField> {
         children: [
           field,
           const SizedBox(height: 6),
-          if (_focus.hasFocus || (_c.text.isNotEmpty && !_picked))
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  for (final m in _Mode.values)
-                    if (m == _Mode.bus ||
-                        Deps.of(context)
-                            .api
-                            .city
-                            .rail) // metro, tram, rail: Athens only
-                      Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: FilterChip(
-                          avatar: Icon(m.icon, size: 18),
-                          label: Text(m.label),
-                          selected: _on(m),
-                          showCheckmark: false,
-                          backgroundColor: t.ground,
-                          onSelected: (_) => _toggle(m),
-                        ),
-                      ),
-                ],
-              ),
-            ),
-          if (widget.onChangeCity != null &&
-              (_focus.hasFocus || (_c.text.isNotEmpty && !_picked)))
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: ActionChip(
-                  key: const ValueKey('searchCityBar'),
-                  avatar: const Icon(Icons.location_city_outlined, size: 18),
-                  label: Text(
-                    tx.searchCityBar(Deps.of(context).api.city.localName),
-                  ),
-                  backgroundColor: t.ground,
-                  onPressed: widget.onChangeCity,
-                ),
-              ),
-            ),
-          if (_offline && _c.text.isNotEmpty && !_picked)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: LiveStatus(
-                child: Text(
-                  context.l10n.searchLocalOffline,
-                  style: TextStyle(fontSize: 13, color: t.muted),
-                ),
-              ),
-            ),
-          // Before typing: saved places first, then the last picks (UX v2, 5A).
-          if (_focus.hasFocus &&
-              _c.text.isEmpty &&
-              (savedInCity.isNotEmpty || _recent.isNotEmpty))
+          if (_hasSearchFocus || (_c.text.isNotEmpty && !_picked))
             Flexible(
-              child: Material(
-                color: t.ground,
-                elevation: 3,
-                borderRadius: BorderRadius.circular(20),
-                clipBehavior: Clip.antiAlias,
-                child: ListView(
-                  shrinkWrap: true,
-                  padding: EdgeInsets.zero,
+              child: Focus(
+                focusNode: _resultsFocus,
+                skipTraversal: true,
+                canRequestFocus: false,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    dragHandle(),
-                    if (savedInCity.isNotEmpty) ...[
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 2),
-                        child: SectionHeading(
-                          tx.menuPlaces,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: t.muted,
-                          ),
-                        ),
-                      ),
-                      for (final p in savedInCity) savedRow(p, fromEmpty: true),
-                    ],
-                    if (_recent.isNotEmpty) ...[
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 2),
-                        child: SectionHeading(
-                          context.l10n.searchRecent,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: t.muted,
-                          ),
-                        ),
-                      ),
-                      for (final r in _recent)
-                        ListTile(
-                          leading: r.line != null
-                              ? LineBadge(r.line!)
-                              : Icon(r.icon),
-                          title: Text(
-                            r.shown,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          subtitle: r.toward == null && r.detail.isEmpty
-                              ? null
-                              : Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    if (r.toward case final w?) TowardRow(w),
-                                    if (r.detail.isNotEmpty)
-                                      Text(
-                                        r.detail,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                  ],
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          for (final m in _Mode.values)
+                            if (m == _Mode.bus ||
+                                Deps.of(context)
+                                    .api
+                                    .city
+                                    .rail) // metro, tram, rail: Athens only
+                              Padding(
+                                padding: const EdgeInsets.only(right: 6),
+                                child: FilterChip(
+                                  avatar: Icon(m.icon, size: 18),
+                                  label: Text(m.label),
+                                  selected: _on(m),
+                                  showCheckmark: false,
+                                  backgroundColor: t.ground,
+                                  onSelected: (_) => _toggle(m),
                                 ),
-                          trailing: IconButton(
-                            tooltip: tx.searchRecentRemove,
-                            icon: Icon(Icons.close, size: 18, color: t.muted),
-                            onPressed: () =>
-                                setState(() => _updateRecent(r, remove: true)),
-                          ),
-                          onTap: () => _pick(r),
-                        ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-          if (!_picked &&
-              _hidden > 0 &&
-              savedHits.isEmpty &&
-              _lineHits.isEmpty &&
-              _muniHits.isEmpty &&
-              _stopHits.isEmpty &&
-              _stationHits.isEmpty)
-            Material(
-              color: t.ground,
-              elevation: 3,
-              borderRadius: BorderRadius.circular(20),
-              child: ListTile(
-                leading: const Icon(Icons.visibility_off_outlined),
-                title: LiveStatus(
-                  child: Text(context.l10n.searchHiddenResults(_hidden)),
-                ),
-                trailing: TextButton(
-                  onPressed: _showAll,
-                  child: Text(context.l10n.searchShow),
-                ),
-              ),
-            ),
-          if (!_picked &&
-              (_cityHits.isNotEmpty ||
-                  savedHits.isNotEmpty ||
-                  _lineHits.isNotEmpty ||
-                  _muniHits.isNotEmpty ||
-                  _stopHits.isNotEmpty ||
-                  _placeHits.isNotEmpty ||
-                  _stationHits.isNotEmpty))
-            // Above the keyboard, and scrolls when lines, stops and places do not fit: the room left in the
-            // map's body, which the Scaffold already shrinks for the keyboard (viewInsets read 0 here).
-            Flexible(
-              child: Material(
-                color: t.ground,
-                elevation: 3,
-                borderRadius: BorderRadius.circular(20),
-                clipBehavior: Clip.antiAlias,
-                child: ListView(
-                  shrinkWrap: true,
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  children: [
-                    dragHandle(),
-                    for (final c in _cityHits)
+                              ),
+                        ],
+                      ),
+                    ),
+                    if (widget.onChangeCity != null)
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(8, 4, 8, 6),
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: ActionChip(
+                            key: const ValueKey('searchCityBar'),
+                            avatar: const Icon(
+                              Icons.location_city_outlined,
+                              size: 18,
+                            ),
+                            label: Text(
+                              tx.searchCityBar(
+                                Deps.of(context).api.city.localName,
+                              ),
+                            ),
+                            backgroundColor: t.ground,
+                            onPressed: widget.onChangeCity,
+                          ),
+                        ),
+                      ),
+                    if (_offline && _c.text.isNotEmpty && !_picked)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
+                        ),
+                        child: LiveStatus(
+                          child: Text(
+                            context.l10n.searchLocalOffline,
+                            style: TextStyle(fontSize: 13, color: t.muted),
+                          ),
+                        ),
+                      ),
+                    // Before typing: saved places first, then the last picks (UX v2, 5A).
+                    if (_hasSearchFocus &&
+                        _c.text.isEmpty &&
+                        (savedInCity.isNotEmpty || _recent.isNotEmpty))
+                      Flexible(
                         child: Material(
-                          color: t.accentSoft,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                            side: BorderSide(color: t.accent, width: 1.5),
-                          ),
-                          child: ListTile(
-                            key: ValueKey('searchCity-${c.id}'),
-                            leading: CircleAvatar(
-                              backgroundColor: t.accent,
-                              foregroundColor: t.onAccent,
-                              child: const Icon(Icons.location_city, size: 20),
-                            ),
-                            title: Text(
-                              cityName(c, tx),
-                              style: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            subtitle: Text(
-                              tx.searchCityHint,
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                                color: t.accent,
-                              ),
-                            ),
-                            trailing: Icon(
-                              Icons.chevron_right,
-                              color: t.accent,
-                            ),
-                            onTap: () => _switchCity(c),
-                          ),
-                        ),
-                      ),
-                    if (kinds > 1 && savedHits.isNotEmpty) head(tx.menuPlaces),
-                    for (final p in savedHits) savedRow(p),
-                    if (kinds > 1 &&
-                        (_lineHits.isNotEmpty || _muniHits.isNotEmpty))
-                      head(tx.searchSectionLines),
-                    for (final l in _lineHits)
-                      ListTile(
-                        leading: LineBadge(l.id),
-                        title: Text(
-                          titleCase(l.name),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        trailing: IconButton(
-                          tooltip: store.myLines.contains(l.id)
-                              ? tx.lineRemoveMine
-                              : tx.lineAddMine,
-                          icon: Icon(
-                            store.myLines.contains(l.id)
-                                ? Icons.star
-                                : Icons.star_outline,
-                          ),
-                          onPressed: () {
-                            if (!store.toggleMyLine(l.id)) {
-                              ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                                SnackBar(content: Text(tx.lineMaxMine)),
-                              );
-                            }
-                            setState(() {});
-                          },
-                        ),
-                        onTap: () =>
-                            _pick(_Recent.line(l.id, titleCase(l.name))),
-                      ),
-                    for (final c in _muniHits)
-                      ListTile(
-                        leading: MuniBadge(c.ref),
-                        title: Text(
-                          c.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        subtitle: Text(
-                          context.l10n.searchMunicipal(c.municipality),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        onTap: () {
-                          _query = _c.text;
-                          _picked = true;
-                          _c.text = c.name;
-                          _focus.unfocus();
-                          _sync();
-                          setState(() {});
-                          frameMapSelection(MuniSel(c));
-                          searchReturn = _restore; // a municipal card is not kept among the recent picks
-                        },
-                      ),
-                    if (kinds > 1 && _stationHits.isNotEmpty)
-                      head(tx.searchSectionStations),
-                    for (final st in _stationHits)
-                      ListTile(
-                        leading: Icon(st.mode.icon),
-                        title: Text(st.displayName ?? titleCase(st.name)),
-                        subtitle: Text(
-                          '${st.mode.label} · ${st.lines.join(', ')}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        onTap: () => _pick(
-                          _Recent.station(
-                            st.name,
-                            st.lat,
-                            st.lon,
-                            st.lines,
-                            st.railId,
-                            '${st.mode.label} · ${st.lines.join(', ')}',
-                            display: st.displayName,
-                          ),
-                        ),
-                      ),
-                    if (kinds > 1 && _stopHits.isNotEmpty)
-                      head(tx.searchSectionStops),
-                    for (final k in _stopHits)
-                      if (widget.ix case final ix? when k < ix.s.length)
-                        ListTile(
-                          leading: const Icon(Icons.directions_bus_outlined),
-                          title: Text(titleCase(ix.s[k].$1)),
-                          subtitle: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                          color: t.ground,
+                          elevation: 3,
+                          borderRadius: BorderRadius.circular(20),
+                          clipBehavior: Clip.antiAlias,
+                          child: ListView(
+                            shrinkWrap: true,
+                            padding: EdgeInsets.zero,
                             children: [
-                              if (towardOf(ix, k) case final w?) TowardRow(w),
-                              Text(
-                                linesOfStop(ix, k).join(', '),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
+                              dragHandle(),
+                              if (savedInCity.isNotEmpty) ...[
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    16,
+                                    12,
+                                    16,
+                                    2,
+                                  ),
+                                  child: SectionHeading(
+                                    tx.menuPlaces,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: t.muted,
+                                    ),
+                                  ),
+                                ),
+                                for (final p in savedInCity)
+                                  savedRow(p, fromEmpty: true),
+                              ],
+                              if (_recent.isNotEmpty) ...[
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    16,
+                                    12,
+                                    16,
+                                    2,
+                                  ),
+                                  child: SectionHeading(
+                                    context.l10n.searchRecent,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: t.muted,
+                                    ),
+                                  ),
+                                ),
+                                for (final r in _recent)
+                                  ListTile(
+                                    leading: r.line != null
+                                        ? LineBadge(r.line!)
+                                        : Icon(r.icon),
+                                    title: Text(
+                                      r.shown,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    subtitle:
+                                        r.toward == null && r.detail.isEmpty
+                                        ? null
+                                        : Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              if (r.toward case final w?)
+                                                TowardRow(w),
+                                              if (r.detail.isNotEmpty)
+                                                Text(
+                                                  r.detail,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                ),
+                                            ],
+                                          ),
+                                    trailing: IconButton(
+                                      tooltip: tx.searchRecentRemove,
+                                      icon: Icon(
+                                        Icons.close,
+                                        size: 18,
+                                        color: t.muted,
+                                      ),
+                                      onPressed: () => setState(
+                                        () => _updateRecent(r, remove: true),
+                                      ),
+                                    ),
+                                    onTap: () => _pick(r),
+                                  ),
+                              ],
                             ],
                           ),
-                          onTap: () => _pick(_Recent.stop(ix, k)),
                         ),
-                    if (kinds > 1 && _placeHits.isNotEmpty)
-                      head(tx.searchSectionPlaces),
-                    for (final p in _placeHits) placeRow(p),
+                      ),
+                    if (!_picked &&
+                        _hidden > 0 &&
+                        savedHits.isEmpty &&
+                        _lineHits.isEmpty &&
+                        _muniHits.isEmpty &&
+                        _stopHits.isEmpty &&
+                        _stationHits.isEmpty)
+                      Material(
+                        color: t.ground,
+                        elevation: 3,
+                        borderRadius: BorderRadius.circular(20),
+                        child: ListTile(
+                          leading: const Icon(Icons.visibility_off_outlined),
+                          title: LiveStatus(
+                            child: Text(
+                              context.l10n.searchHiddenResults(_hidden),
+                            ),
+                          ),
+                          trailing: TextButton(
+                            onPressed: _showAll,
+                            child: Text(context.l10n.searchShow),
+                          ),
+                        ),
+                      ),
+                    if (!_picked &&
+                        (_cityHits.isNotEmpty ||
+                            savedHits.isNotEmpty ||
+                            _lineHits.isNotEmpty ||
+                            _muniHits.isNotEmpty ||
+                            _stopHits.isNotEmpty ||
+                            _placeHits.isNotEmpty ||
+                            _stationHits.isNotEmpty))
+                      // Above the keyboard, and scrolls when lines, stops and places do not fit: the room left in the
+                      // map's body, which the Scaffold already shrinks for the keyboard (viewInsets read 0 here).
+                      Flexible(
+                        child: Material(
+                          color: t.ground,
+                          elevation: 3,
+                          borderRadius: BorderRadius.circular(20),
+                          clipBehavior: Clip.antiAlias,
+                          child: ListView(
+                            shrinkWrap: true,
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            children: [
+                              dragHandle(),
+                              for (final c in _cityHits)
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    8,
+                                    4,
+                                    8,
+                                    6,
+                                  ),
+                                  child: Material(
+                                    color: t.accentSoft,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(14),
+                                      side: BorderSide(
+                                        color: t.accent,
+                                        width: 1.5,
+                                      ),
+                                    ),
+                                    child: ListTile(
+                                      key: ValueKey('searchCity-${c.id}'),
+                                      leading: CircleAvatar(
+                                        backgroundColor: t.accent,
+                                        foregroundColor: t.onAccent,
+                                        child: const Icon(
+                                          Icons.location_city,
+                                          size: 20,
+                                        ),
+                                      ),
+                                      title: Text(
+                                        cityName(c, tx),
+                                        style: const TextStyle(
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                      subtitle: Text(
+                                        tx.searchCityHint,
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: t.accent,
+                                        ),
+                                      ),
+                                      trailing: Icon(
+                                        Icons.chevron_right,
+                                        color: t.accent,
+                                      ),
+                                      onTap: () => _switchCity(c),
+                                    ),
+                                  ),
+                                ),
+                              if (kinds > 1 && savedHits.isNotEmpty)
+                                head(tx.menuPlaces),
+                              for (final p in savedHits) savedRow(p),
+                              if (kinds > 1 &&
+                                  (_lineHits.isNotEmpty ||
+                                      _muniHits.isNotEmpty))
+                                head(tx.searchSectionLines),
+                              for (final l in _lineHits)
+                                ListTile(
+                                  leading: LineBadge(l.id),
+                                  title: Text(
+                                    titleCase(l.name),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  trailing: IconButton(
+                                    isSelected: store.myLines.contains(l.id),
+                                    tooltip: store.myLines.contains(l.id)
+                                        ? tx.lineRemoveMine
+                                        : tx.lineAddMine,
+                                    icon: Icon(
+                                      store.myLines.contains(l.id)
+                                          ? Icons.star
+                                          : Icons.star_outline,
+                                    ),
+                                    onPressed: () {
+                                      if (!store.toggleMyLine(l.id)) {
+                                        ScaffoldMessenger.maybeOf(context)
+                                            ?.showSnackBar(
+                                              SnackBar(
+                                                content: Text(tx.lineMaxMine),
+                                              ),
+                                            );
+                                      }
+                                      setState(() {});
+                                    },
+                                  ),
+                                  onTap: () => _pick(
+                                    _Recent.line(l.id, titleCase(l.name)),
+                                  ),
+                                ),
+                              for (final c in _muniHits)
+                                ListTile(
+                                  leading: MuniBadge(c.ref),
+                                  title: Text(
+                                    c.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  subtitle: Text(
+                                    context.l10n.searchMunicipal(
+                                      c.municipality,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  onTap: () {
+                                    _query = _c.text;
+                                    _picked = true;
+                                    _c.text = c.name;
+                                    _focus.unfocus();
+                                    _sync();
+                                    setState(() {});
+                                    frameMapSelection(MuniSel(c));
+                                    searchReturn = _restore; // a municipal card is not kept among the recent picks
+                                  },
+                                ),
+                              if (kinds > 1 && _stationHits.isNotEmpty)
+                                head(tx.searchSectionStations),
+                              for (final st in _stationHits)
+                                ListTile(
+                                  leading: Icon(st.mode.icon),
+                                  title: Text(
+                                    st.displayName ?? titleCase(st.name),
+                                  ),
+                                  subtitle: Text(
+                                    '${st.mode.label} · ${st.lines.join(', ')}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  onTap: () => _pick(
+                                    _Recent.station(
+                                      st.name,
+                                      st.lat,
+                                      st.lon,
+                                      st.lines,
+                                      st.railId,
+                                      '${st.mode.label} · ${st.lines.join(', ')}',
+                                      display: st.displayName,
+                                    ),
+                                  ),
+                                ),
+                              if (kinds > 1 && _stopHits.isNotEmpty)
+                                head(tx.searchSectionStops),
+                              for (final k in _stopHits)
+                                if (widget.ix case final ix?
+                                    when k < ix.s.length)
+                                  ListTile(
+                                    leading: const Icon(
+                                      Icons.directions_bus_outlined,
+                                    ),
+                                    title: Text(titleCase(ix.s[k].$1)),
+                                    subtitle: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        if (towardOf(ix, k) case final w?)
+                                          TowardRow(w),
+                                        Text(
+                                          linesOfStop(ix, k).join(', '),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ],
+                                    ),
+                                    onTap: () => _pick(_Recent.stop(ix, k)),
+                                  ),
+                              if (kinds > 1 && _placeHits.isNotEmpty)
+                                head(tx.searchSectionPlaces),
+                              for (final p in _placeHits) placeRow(p),
+                            ],
+                          ),
+                        ),
+                      ),
+                    if (!_picked &&
+                        !_offline &&
+                        _placesDone &&
+                        _c.text.trim().length >= 2 &&
+                        _hidden == 0 &&
+                        _cityHits.isEmpty &&
+                        savedHits.isEmpty &&
+                        _lineHits.isEmpty &&
+                        _muniHits.isEmpty &&
+                        _stopHits.isEmpty &&
+                        _placeHits.isEmpty &&
+                        _stationHits.isEmpty)
+                      Material(
+                        color: t.ground,
+                        elevation: 3,
+                        borderRadius: BorderRadius.circular(20),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 14,
+                          ),
+                          child: LiveStatus(
+                            child: Text(
+                              context.l10n.plannerPlaceNotFound,
+                              style: TextStyle(fontSize: 13.5, color: t.muted),
+                            ),
+                          ),
+                        ),
+                      ),
                   ],
-                ),
-              ),
-            ),
-          if (!_picked &&
-              !_offline &&
-              _placesDone &&
-              _c.text.trim().length >= 2 &&
-              _hidden == 0 &&
-              _cityHits.isEmpty &&
-              savedHits.isEmpty &&
-              _lineHits.isEmpty &&
-              _muniHits.isEmpty &&
-              _stopHits.isEmpty &&
-              _placeHits.isEmpty &&
-              _stationHits.isEmpty)
-            Material(
-              color: t.ground,
-              elevation: 3,
-              borderRadius: BorderRadius.circular(20),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 14,
-                ),
-                child: LiveStatus(
-                  child: Text(
-                    context.l10n.plannerPlaceNotFound,
-                    style: TextStyle(fontSize: 13.5, color: t.muted),
-                  ),
                 ),
               ),
             ),

@@ -634,7 +634,7 @@ class _LinePanelState extends State<LinePanel>
       return [
         chips,
         for (final g in groups) ...[
-          InkWell(
+          AccessibleTap(
             onTap: () => pick(g.variants),
             child: Padding(
               padding: const EdgeInsets.only(top: 14, bottom: 4),
@@ -770,7 +770,8 @@ class _LinePanelState extends State<LinePanel>
       String? sub,
       required int buses,
       required VoidCallback onTap,
-    }) => InkWell(
+    }) => AccessibleTap(
+      selected: sel,
       borderRadius: BorderRadius.circular(12),
       onTap: onTap,
       child: Container(
@@ -1064,7 +1065,7 @@ class _LinePanelState extends State<LinePanel>
       };
       final passed = mark >= 0 && k > mark;
       final toMe = mark >= 0 && !passed ? etaTo(v, order[mark]) : null;
-      return InkWell(
+      return AccessibleTap(
         key: ValueKey('bus-${v.id}'),
         borderRadius: BorderRadius.circular(12),
         onTap: () => mapSel.value = BusSel(
@@ -1245,30 +1246,34 @@ class _LinePanelState extends State<LinePanel>
                         if (d.store.city.alerts &&
                             arrivals.isNotEmpty &&
                             ref != null)
-                          IconButton(
-                            visualDensity: VisualDensity.compact,
-                            tooltip: tx.lineAlertTooltip(
+                          () {
+                            final alertOn = hasAlert(
+                              d.store.rules,
                               widget.line,
-                              titleCase(ref.name),
-                            ),
-                            icon: Icon(
-                              hasAlert(
-                                    d.store.rules,
-                                    widget.line,
-                                    ref.name,
-                                    now,
-                                    city: d.store.city.id,
-                                  )
-                                  ? Icons.notifications_active
-                                  : Icons.notifications_outlined,
-                              size: 20,
-                            ),
-                            onPressed: () => showAlertSheet(
-                              context,
-                              stop: ref,
-                              arrival: arrivals.first,
-                            ),
-                          ),
+                              ref.name,
+                              now,
+                              city: d.store.city.id,
+                            );
+                            return IconButton(
+                              visualDensity: VisualDensity.compact,
+                              isSelected: alertOn,
+                              tooltip: tx.lineAlertTooltip(
+                                widget.line,
+                                titleCase(ref.name),
+                              ),
+                              icon: Icon(
+                                alertOn
+                                    ? Icons.notifications_active
+                                    : Icons.notifications_outlined,
+                                size: 20,
+                              ),
+                              onPressed: () => showAlertSheet(
+                                context,
+                                stop: ref,
+                                arrival: arrivals.first,
+                              ),
+                            );
+                          }(),
                       ],
                     ),
             ),
@@ -1361,7 +1366,7 @@ class _LinePanelState extends State<LinePanel>
     final tx = context.l10n;
     final name = titleCase(st.name);
     final here = mark != null;
-    return InkWell(
+    return AccessibleTap(
       borderRadius: BorderRadius.circular(12),
       onTap: () async {
         final d = Deps.of(context);
@@ -1463,7 +1468,8 @@ class _LinePanelState extends State<LinePanel>
   }
 
   // «⋯ 14 στάσεις   άνοιξε»: the stops folded away, the rail running through with three dots; a tap opens the whole list.
-  Widget _foldRow(Tones t, Color rail, int n) => InkWell(
+  Widget _foldRow(Tones t, Color rail, int n) => AccessibleTap(
+    expanded: false,
     onTap: () => setState(() => _allStops = true),
     child: _railed(
       t,
@@ -1730,7 +1736,7 @@ class _LinePanelState extends State<LinePanel>
           child: Text(note, style: TextStyle(fontSize: 12, color: t.muted)),
         ),
       for (final v in vs)
-        InkWell(
+        AccessibleTap(
           onTap: () => mapSel.value = BusSel(
             widget.line,
             v.id,
@@ -1847,33 +1853,30 @@ class JoinShape extends StatelessWidget {
                   width: w * .62,
                   child: ConstrainedBox(
                     constraints: BoxConstraints(minHeight: rowH - 6),
-                    child: Semantics(
-                      button: true,
+                    child: AccessibleTap(
+                      key: ValueKey('start-$i'),
                       selected: picked == i,
-                      child: InkWell(
-                        key: ValueKey('start-$i'),
-                        borderRadius: BorderRadius.circular(8),
-                        onTap: () => onPick(i),
-                        child: Padding(
-                          padding: const EdgeInsets.only(
-                            left: 30,
-                            top: 2,
-                            bottom: 2,
-                          ),
-                          child: Text(
-                            names[i],
-                            maxLines: 2,
-                            softWrap: true,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: picked == i
-                                  ? FontWeight.w800
-                                  : FontWeight.w500,
-                              color: picked == null || picked == i
-                                  ? t.ink
-                                  : t.muted,
-                            ),
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: () => onPick(i),
+                      child: Padding(
+                        padding: const EdgeInsets.only(
+                          left: 30,
+                          top: 2,
+                          bottom: 2,
+                        ),
+                        child: Text(
+                          names[i],
+                          maxLines: 2,
+                          softWrap: true,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: picked == i
+                                ? FontWeight.w800
+                                : FontWeight.w500,
+                            color: picked == null || picked == i
+                                ? t.ink
+                                : t.muted,
                           ),
                         ),
                       ),

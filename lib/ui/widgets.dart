@@ -695,7 +695,7 @@ class ArrivalRow extends StatelessWidget {
         ? l.widgetsStopsAway(left)
         : note?.$1 ?? '';
     final tilde = estimate ? '~' : '';
-    return InkWell(
+    return AccessibleTap(
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 7),
@@ -1002,7 +1002,7 @@ class LineButton extends StatelessWidget {
       child: Material(
         color: c.bg,
         borderRadius: BorderRadius.circular(8),
-        child: InkWell(
+        child: AccessibleTap(
           borderRadius: BorderRadius.circular(8),
           onTap: () =>
               mapSel.value = LineSel(line, variants: variants, stop: stop),
@@ -1333,6 +1333,208 @@ class SkeletonBoard extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// Shared accessible tap target: wraps [InkWell] with button semantics, optional state flags
+/// (selected, toggled, expanded), and a high-contrast focus ring during keyboard/switch navigation.
+class AccessibleTap extends StatefulWidget {
+  const AccessibleTap({
+    super.key,
+    required this.child,
+    this.onTap,
+    this.onLongPress,
+    this.onHover,
+    this.borderRadius,
+    this.customBorder,
+    this.focusNode,
+    this.autofocus = false,
+    this.label,
+    this.selected,
+    this.toggled,
+    this.expanded,
+    this.excludeSemantics = false,
+  });
+
+  final Widget child;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+  final ValueChanged<bool>? onHover;
+  final BorderRadius? borderRadius;
+  final ShapeBorder? customBorder;
+  final FocusNode? focusNode;
+  final bool autofocus;
+  final String? label;
+  final bool? selected;
+  final bool? toggled;
+  final bool? expanded;
+  final bool excludeSemantics;
+
+  @override
+  State<AccessibleTap> createState() => _AccessibleTapState();
+}
+
+class _AccessibleTapState extends State<AccessibleTap> {
+  bool _focused = false;
+  FocusHighlightMode _highlightMode = FocusManager.instance.highlightMode;
+
+  @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addHighlightModeListener(_onHighlightMode);
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeHighlightModeListener(_onHighlightMode);
+    super.dispose();
+  }
+
+  void _onHighlightMode(FocusHighlightMode mode) {
+    if (_highlightMode != mode && mounted) {
+      setState(() => _highlightMode = mode);
+    }
+  }
+
+  ShapeBorder _focusShape(Color color) {
+    final side = BorderSide(color: color, width: 2);
+    final custom = widget.customBorder;
+    if (custom is OutlinedBorder) return custom.copyWith(side: side);
+    return RoundedRectangleBorder(
+      borderRadius: widget.borderRadius ?? BorderRadius.circular(Ds.rSm),
+      side: side,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<Tones>() ?? Tones.light;
+    final showRing =
+        _focused && _highlightMode == FocusHighlightMode.traditional;
+    final enabled = widget.onTap != null || widget.onLongPress != null;
+    return Semantics(
+      // A row with no action is plain content, not a disabled button.
+      button: enabled,
+      enabled: enabled ? true : null,
+      label: widget.label,
+      selected: widget.selected,
+      toggled: widget.toggled,
+      expanded: widget.expanded,
+      excludeSemantics: widget.excludeSemantics,
+      onTap: widget.onTap,
+      onLongPress: widget.onLongPress,
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: showRing
+            ? ShapeDecoration(shape: _focusShape(t.accent))
+            : const BoxDecoration(),
+        child: InkWell(
+          onTap: widget.onTap,
+          onLongPress: widget.onLongPress,
+          onHover: widget.onHover,
+          borderRadius: widget.borderRadius,
+          customBorder: widget.customBorder,
+          focusNode: widget.focusNode,
+          autofocus: widget.autofocus,
+          excludeFromSemantics: true,
+          onFocusChange: (f) {
+            if (_focused != f && mounted) setState(() => _focused = f);
+          },
+          child: widget.child,
+        ),
+      ),
+    );
+  }
+}
+
+/// Shared accessible drag/grip handle: supports keyboard focus, Enter/Space activation via
+/// [FocusableActionDetector], button semantics, optional vertical drag gestures, and a
+/// high-contrast focus ring during keyboard/switch navigation.
+class AccessibleHandle extends StatefulWidget {
+  const AccessibleHandle({
+    super.key,
+    required this.label,
+    required this.child,
+    this.onActivate,
+    this.onVerticalDragUpdate,
+    this.onVerticalDragEnd,
+    this.behavior = HitTestBehavior.opaque,
+    this.borderRadius,
+    this.focusNode,
+    this.autofocus = false,
+  });
+
+  final String label;
+  final Widget child;
+  final VoidCallback? onActivate;
+  final GestureDragUpdateCallback? onVerticalDragUpdate;
+  final GestureDragEndCallback? onVerticalDragEnd;
+  final HitTestBehavior behavior;
+  final BorderRadius? borderRadius;
+  final FocusNode? focusNode;
+  final bool autofocus;
+
+  @override
+  State<AccessibleHandle> createState() => _AccessibleHandleState();
+}
+
+class _AccessibleHandleState extends State<AccessibleHandle> {
+  bool _showHighlight = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).extension<Tones>() ?? Tones.light;
+    final enabled = widget.onActivate != null;
+    final actions = enabled
+        ? <Type, Action<Intent>>{
+            ActivateIntent: CallbackAction<ActivateIntent>(
+              onInvoke: (_) {
+                widget.onActivate?.call();
+                return null;
+              },
+            ),
+            ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
+              onInvoke: (_) {
+                widget.onActivate?.call();
+                return null;
+              },
+            ),
+          }
+        : const <Type, Action<Intent>>{};
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: widget.label,
+      onTap: widget.onActivate,
+      child: FocusableActionDetector(
+        enabled: enabled,
+        focusNode: widget.focusNode,
+        autofocus: widget.autofocus,
+        actions: actions,
+        onShowFocusHighlight: (show) {
+          if (_showHighlight != show && mounted) {
+            setState(() => _showHighlight = show);
+          }
+        },
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: _showHighlight
+              ? BoxDecoration(
+                  borderRadius:
+                      widget.borderRadius ?? BorderRadius.circular(Ds.rPill),
+                  border: Border.all(color: t.accent, width: 2),
+                )
+              : const BoxDecoration(),
+          child: GestureDetector(
+            behavior: widget.behavior,
+            onTap: widget.onActivate,
+            onVerticalDragUpdate: widget.onVerticalDragUpdate,
+            onVerticalDragEnd: widget.onVerticalDragEnd,
+            child: widget.child,
+          ),
+        ),
       ),
     );
   }

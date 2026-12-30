@@ -2,7 +2,6 @@
 // 5η Καλογρέζας." Each changeable word has a chevron beside it, as in Apple's Shortcuts: a tap turns
 // the chevron and opens the word's choices under the sentence.
 
-
 import 'package:flutter/material.dart';
 
 import '../background/service.dart';
@@ -71,7 +70,15 @@ class _RuleEditScreenState extends State<RuleEditScreen> {
     try {
       final st = await Deps.of(context).api.lineStatic(r.line);
       final s = st.stops[r.stopId];
-      if (s != null && mounted && fav == null && line == r.line) setState(() => fav = FavStop(name: r.stopName, lat: s.lat, lon: s.lon, stopId: r.stopId));
+      if (s != null && mounted && fav == null && line == r.line)
+        setState(
+          () => fav = FavStop(
+            name: r.stopName,
+            lat: s.lat,
+            lon: s.lon,
+            stopId: r.stopId,
+          ),
+        );
     } catch (_) {}
   }
 
@@ -88,7 +95,8 @@ class _RuleEditScreenState extends State<RuleEditScreen> {
     final f = fav, l = line;
     if (f == null || l == null) return;
     setState(() {
-      variants = {}; // the old line's direction must not be saved with the new line
+      variants =
+          {}; // the old line's direction must not be saved with the new line
       variant = null;
     });
     final LineStatic st;
@@ -101,7 +109,8 @@ class _RuleEditScreenState extends State<RuleEditScreen> {
     final out = <String, (int, String, String)>{};
     st.variants.forEach((id, v) {
       final i = v.stops.indexWhere(ids.contains);
-      if (i >= 0 && i < v.stops.length - 1) out[id] = (i, v.stops[i], v.headsign); // not the last stop
+      if (i >= 0 && i < v.stops.length - 1)
+        out[id] = (i, v.stops[i], v.headsign); // not the last stop
     });
     if (mounted && fav == f && line == l) {
       setState(() {
@@ -112,7 +121,11 @@ class _RuleEditScreenState extends State<RuleEditScreen> {
   }
 
   // A leave rule keeps its own lead (the alert sheet set it from the real walk); a new one: walk + 5′.
-  int get effectiveN => when == When.leave ? (widget.rule?.kind == RuleKind.leave ? widget.rule!.n : Deps.of(context).store.walkMin + 5) : n;
+  int get effectiveN => when == When.leave
+      ? (widget.rule?.kind == RuleKind.leave
+            ? widget.rule!.n
+            : Deps.of(context).store.walkMin + 5)
+      : n;
 
   Future<void> _save() async {
     final d = Deps.of(context);
@@ -153,19 +166,26 @@ class _RuleEditScreenState extends State<RuleEditScreen> {
     final accent = Theme.of(context).colorScheme.primary;
     Widget w(_Word k, String text) {
       final on = open == k;
-      return InkWell(
+      return AccessibleTap(
+        expanded: on,
         borderRadius: BorderRadius.circular(8),
         onTap: () => setState(() => open = on ? null : k),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 2),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Text(text, style: TextStyle(fontWeight: FontWeight.w700, color: accent)),
-            AnimatedRotation(
-              turns: on ? .5 : 0,
-              duration: const Duration(milliseconds: 180),
-              child: Icon(Icons.expand_more, size: 26, color: accent),
-            ),
-          ]),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                text,
+                style: TextStyle(fontWeight: FontWeight.w700, color: accent),
+              ),
+              AnimatedRotation(
+                turns: on ? .5 : 0,
+                duration: const Duration(milliseconds: 180),
+                child: Icon(Icons.expand_more, size: 26, color: accent),
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -175,7 +195,12 @@ class _RuleEditScreenState extends State<RuleEditScreen> {
       When.stops => s.ruleEditStopsBefore(n),
       When.leave => s.ruleEditWhenLeave,
     };
-    final ready = variant != null && fav != null && line != null && days != 0 && end > start;
+    final ready =
+        variant != null &&
+        fav != null &&
+        line != null &&
+        days != 0 &&
+        end > start;
     return Scaffold(
       appBar: AppBar(
         title: Text(s.ruleEditTitle),
@@ -192,90 +217,129 @@ class _RuleEditScreenState extends State<RuleEditScreen> {
                 if (context.mounted) Navigator.pop(context);
               },
             ),
-          TextButton(onPressed: ready ? _save : null, child: Text(s.commonSave)),
+          TextButton(
+            onPressed: ready ? _save : null,
+            child: Text(s.commonSave),
+          ),
         ],
       ),
-      body: ListView(padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + MediaQuery.paddingOf(context).bottom), children: [
-        if (store.favs.isEmpty && fav == null)
-          Text(s.ruleEditNoStop, style: TextStyle(color: t.muted))
-        else
-          DefaultTextStyle.merge(
-            style: const TextStyle(fontSize: 24, height: 1.5),
-            child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 6, children: [
-              Text(s.ruleEditEvery),
-              w(_Word.days, daysText(days)),
-              Text(s.ruleEditFrom),
-              w(_Word.start, hm(start)),
-              Text(s.ruleEditUntil),
-              w(_Word.end, hm(end)),
-              Text(s.ruleEditTellMe),
-              w(_Word.when, whenWord),
-              Text(s.ruleEditForThe),
-              w(_Word.line, line ?? s.rulePickLine),
-              Text(s.ruleEditAt),
-              w(_Word.stop, fav == null ? s.addStopPickStop : titleCase(fav!.name)),
-            ]),
-          ),
-        AnimatedSize(
-          duration: const Duration(milliseconds: 180),
-          alignment: Alignment.topCenter,
-          child: open == null
-              ? const SizedBox(width: double.infinity)
-              : Container(
-                  width: double.infinity,
-                  margin: const EdgeInsets.only(top: 12),
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(color: t.surface, borderRadius: BorderRadius.circular(20)),
-                  child: _choices(open!),
-                ),
+      body: ListView(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          20,
+          20,
+          20 + MediaQuery.paddingOf(context).bottom,
         ),
-        const SizedBox(height: 16),
-        if (variants.length > 1)
-          Wrap(spacing: 8, children: [
-            for (final e in variants.entries)
-              ChoiceChip(label: Text(s.alertToward(titleCase(e.value.$3))), selected: variant == e.key, onSelected: (_) => setState(() => variant = e.key)),
-          ]),
-        if (line != null && variants.isEmpty)
-          Text(s.ruleEditNotServed(line!), style: TextStyle(color: t.late)),
-        if (when == When.leave)
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Text(s.ruleEditLeaveMath(store.walkMin, effectiveN), style: TextStyle(color: t.muted)),
+        children: [
+          if (store.favs.isEmpty && fav == null)
+            Text(s.ruleEditNoStop, style: TextStyle(color: t.muted))
+          else
+            DefaultTextStyle.merge(
+              style: const TextStyle(fontSize: 24, height: 1.5),
+              child: Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 6,
+                children: [
+                  Text(s.ruleEditEvery),
+                  w(_Word.days, daysText(days)),
+                  Text(s.ruleEditFrom),
+                  w(_Word.start, hm(start)),
+                  Text(s.ruleEditUntil),
+                  w(_Word.end, hm(end)),
+                  Text(s.ruleEditTellMe),
+                  w(_Word.when, whenWord),
+                  Text(s.ruleEditForThe),
+                  w(_Word.line, line ?? s.rulePickLine),
+                  Text(s.ruleEditAt),
+                  w(
+                    _Word.stop,
+                    fav == null ? s.addStopPickStop : titleCase(fav!.name),
+                  ),
+                ],
+              ),
+            ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 180),
+            alignment: Alignment.topCenter,
+            child: open == null
+                ? const SizedBox(width: double.infinity)
+                : Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(top: 12),
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: t.surface,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: _choices(open!),
+                  ),
           ),
-        if (end <= start) Text(s.ruleEditEndAfterStart, style: TextStyle(color: t.late)),
-        const SizedBox(height: 16),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(s.alertEveryBus),
-          subtitle: Text(s.alertEveryBusSub),
-          value: everyBus,
-          onChanged: (x) => setState(() => everyBus = x),
-        ),
-        // Android: the live card; iPhone: the push server's Live Activity (#37).
-        SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(s.alertLiveLockScreen), value: live, onChanged: (x) => setState(() => live = x)),
-        // citybus.gr buses send no delay (delay_s is null): a late alert would never fire.
-        if (!City.byId(widget.rule?.city ?? Deps.of(context).store.city.id).citybus)
+          const SizedBox(height: 16),
+          if (variants.length > 1)
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final e in variants.entries)
+                  ChoiceChip(
+                    label: Text(s.alertToward(titleCase(e.value.$3))),
+                    selected: variant == e.key,
+                    onSelected: (_) => setState(() => variant = e.key),
+                  ),
+              ],
+            ),
+          if (line != null && variants.isEmpty)
+            Text(s.ruleEditNotServed(line!), style: TextStyle(color: t.late)),
+          if (when == When.leave)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Text(
+                s.ruleEditLeaveMath(store.walkMin, effectiveN),
+                style: TextStyle(color: t.muted),
+              ),
+            ),
+          if (end <= start)
+            Text(s.ruleEditEndAfterStart, style: TextStyle(color: t.late)),
+          const SizedBox(height: 16),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: Text(s.alertLateToo),
-            subtitle: Text(s.ruleEditLateSub(lateAlertMin)),
-            value: lateToo,
-            onChanged: (x) => setState(() => lateToo = x),
+            title: Text(s.alertEveryBus),
+            subtitle: Text(s.alertEveryBusSub),
+            value: everyBus,
+            onChanged: (x) => setState(() => everyBus = x),
           ),
-      ]),
+          // Android: the live card; iPhone: the push server's Live Activity (#37).
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(s.alertLiveLockScreen),
+            value: live,
+            onChanged: (x) => setState(() => live = x),
+          ),
+          // citybus.gr buses send no delay (delay_s is null): a late alert would never fire.
+          if (!City.byId(widget.rule?.city ?? Deps.of(context).store.city.id)
+              .citybus)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(s.alertLateToo),
+              subtitle: Text(s.ruleEditLateSub(lateAlertMin)),
+              value: lateToo,
+              onChanged: (x) => setState(() => lateToo = x),
+            ),
+        ],
+      ),
     );
   }
 
   void _setWhen(When w, int v) => setState(() {
-        when = w;
-        n = v;
-      });
+    when = w;
+    n = v;
+  });
 
   // The choices of one word, under the sentence.
   Widget _choices(_Word k) {
     final s = context.l10n;
     final store = Deps.of(context).store;
-    Widget chip(String label, bool on, VoidCallback tap) => ChoiceChip(label: Text(label), selected: on, onSelected: (_) => tap());
+    Widget chip(String label, bool on, VoidCallback tap) =>
+        ChoiceChip(label: Text(label), selected: on, onSelected: (_) => tap());
     Widget wrap(List<Widget> c) => Wrap(spacing: 8, runSpacing: 8, children: c);
     switch (k) {
       case _Word.days:
@@ -284,31 +348,76 @@ class _RuleEditScreenState extends State<RuleEditScreen> {
             FilterChip(
               label: Text(dayNames[i]),
               selected: days & (1 << i) != 0,
-              onSelected: (_) => setState(() => days = (days ^ (1 << i)) == 0 ? days : days ^ (1 << i)),
+              onSelected: (_) => setState(
+                () => days = (days ^ (1 << i)) == 0 ? days : days ^ (1 << i),
+              ),
             ),
           chip(s.rulesMonFri, days == 0x1F, () => setState(() => days = 0x1F)),
-          chip(s.rulesEveryDay, days == 0x7F, () => setState(() => days = 0x7F)),
+          chip(
+            s.rulesEveryDay,
+            days == 0x7F,
+            () => setState(() => days = 0x7F),
+          ),
         ]);
       case _Word.start || _Word.end:
         final isStart = k == _Word.start;
         final m = isStart ? start : end;
-        void set(int v) => setState(() => isStart ? start = v.clamp(0, 24 * 60 - 1) : end = v.clamp(0, 24 * 60 - 1));
-        return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          IconButton.filledTonal(tooltip: s.ruleEditEarlier, onPressed: () => set(m - 15), icon: const Icon(Icons.remove)),
-          TextButton(
-            onPressed: () async {
-              final r = await showTimePicker(context: context, initialTime: TimeOfDay(hour: m ~/ 60, minute: m % 60));
-              if (r != null) set(r.hour * 60 + r.minute);
-            },
-            child: Text(hm(m), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700, fontFeatures: [FontFeature.tabularFigures()])),
-          ),
-          IconButton.filledTonal(tooltip: s.ruleEditLater, onPressed: () => set(m + 15), icon: const Icon(Icons.add)),
-        ]);
+        void set(int v) => setState(
+          () => isStart
+              ? start = v.clamp(0, 24 * 60 - 1)
+              : end = v.clamp(0, 24 * 60 - 1),
+        );
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            IconButton.filledTonal(
+              tooltip: s.ruleEditEarlier,
+              onPressed: () => set(m - 15),
+              icon: const Icon(Icons.remove),
+            ),
+            TextButton(
+              onPressed: () async {
+                final r = await showTimePicker(
+                  context: context,
+                  initialTime: TimeOfDay(hour: m ~/ 60, minute: m % 60),
+                );
+                if (r != null) set(r.hour * 60 + r.minute);
+              },
+              child: Text(
+                hm(m),
+                style: const TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+            IconButton.filledTonal(
+              tooltip: s.ruleEditLater,
+              onPressed: () => set(m + 15),
+              icon: const Icon(Icons.add),
+            ),
+          ],
+        );
       case _Word.when:
         return wrap([
-          for (final m in [3, 5, 10]) chip(s.ruleEditMinutesBefore(m), when == When.minutes && n == m, () => _setWhen(When.minutes, m)),
-          for (final x in [2, 3, 5]) chip(s.rulesStopsBefore(x), when == When.stops && n == x, () => _setWhen(When.stops, x)),
-          chip(s.ruleEditWhenLeave, when == When.leave, () => setState(() => when = When.leave)),
+          for (final m in [3, 5, 10])
+            chip(
+              s.ruleEditMinutesBefore(m),
+              when == When.minutes && n == m,
+              () => _setWhen(When.minutes, m),
+            ),
+          for (final x in [2, 3, 5])
+            chip(
+              s.rulesStopsBefore(x),
+              when == When.stops && n == x,
+              () => _setWhen(When.stops, x),
+            ),
+          chip(
+            s.ruleEditWhenLeave,
+            when == When.leave,
+            () => setState(() => when = When.leave),
+          ),
         ]);
       case _Word.line:
         final f = fav;
@@ -321,7 +430,10 @@ class _RuleEditScreenState extends State<RuleEditScreen> {
             }),
         ]);
       case _Word.stop:
-        return wrap([for (final f in store.favs) chip(titleCase(f.name), fav?.key == f.key, () => _pickStop(f))]);
+        return wrap([
+          for (final f in store.favs)
+            chip(titleCase(f.name), fav?.key == f.key, () => _pickStop(f)),
+        ]);
     }
   }
 }

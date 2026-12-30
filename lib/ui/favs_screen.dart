@@ -225,7 +225,7 @@ class _RoutineRow extends StatelessWidget {
         side: BorderSide(color: t.rule),
       ),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
+      child: AccessibleTap(
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(14, 10, 12, 10),
@@ -486,7 +486,7 @@ class _LineRow extends StatelessWidget {
       color: t.surface,
       elevation: 0,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      child: InkWell(
+      child: AccessibleTap(
         borderRadius: BorderRadius.circular(18),
         onTap: () => showOnMap(LineSel(line)),
         child: Padding(
@@ -640,7 +640,7 @@ class _FavCardState extends State<_FavCard>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          InkWell(
+          AccessibleTap(
             onTap: _open,
             child: Row(
               children: [

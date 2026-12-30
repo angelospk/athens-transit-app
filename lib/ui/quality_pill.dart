@@ -200,64 +200,61 @@ class _QualityPillState extends State<QualityPill> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Semantics(
-                button: true,
+              AccessibleTap(
+                key: const ValueKey('qualityDisclosure'),
                 expanded: _open,
-                child: InkWell(
-                  key: const ValueKey('qualityDisclosure'),
-                  onTap: () => _toggle(q != null ? date : null),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(Icons.insights, size: 18, color: t.muted),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            l.qualitySectionTitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: t.ink,
-                            ),
+                onTap: () => _toggle(q != null ? date : null),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.insights, size: 18, color: t.muted),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          l.qualitySectionTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: t.ink,
                           ),
                         ),
-                        if (summaryFigure != null && q != null) ...[
-                          Text(
-                            summaryFigure,
-                            key: const ValueKey('qualityInlineSummary'),
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w700,
-                              color:
-                                  qualityLevelColor(
-                                    Theme.of(context).brightness,
-                                    q.level,
-                                  ) ??
-                                  t.muted,
-                              fontFeatures: Ds.tabular,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                        ],
-                        AnimatedRotation(
-                          turns: _open ? .25 : 0,
-                          duration: motionOff(context)
-                              ? Duration.zero
-                              : const Duration(milliseconds: 200),
-                          child: Icon(
-                            Icons.chevron_right,
-                            size: 20,
-                            color: t.muted,
+                      ),
+                      if (summaryFigure != null && q != null) ...[
+                        Text(
+                          summaryFigure,
+                          key: const ValueKey('qualityInlineSummary'),
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color:
+                                qualityLevelColor(
+                                  Theme.of(context).brightness,
+                                  q.level,
+                                ) ??
+                                t.muted,
+                            fontFeatures: Ds.tabular,
                           ),
                         ),
+                        const SizedBox(width: 4),
                       ],
-                    ),
+                      AnimatedRotation(
+                        turns: _open ? .25 : 0,
+                        duration: motionOff(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 200),
+                        child: Icon(
+                          Icons.chevron_right,
+                          size: 20,
+                          color: t.muted,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),

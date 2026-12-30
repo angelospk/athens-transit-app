@@ -15,7 +15,7 @@ import 'dart:ui' as ui show ImageByteFormat, MaskFilter, PictureRecorder;
 import 'package:flutter/foundation.dart' show Uint8List;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/services.dart' show LogicalKeyboardKey, rootBundle;
 import 'package:maplibre_gl/maplibre_gl.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -334,6 +334,8 @@ class _Superseded implements Exception {
 
 class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   MapLibreMapController? _map;
+  final _searchScope = FocusScopeNode(debugLabel: 'searchOverlay');
+  final _searchTriggerFocus = FocusNode(debugLabel: 'searchTrigger');
 
   @visibleForTesting
   MapLibreMapController? get controller => _map;
@@ -702,6 +704,8 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     _store?.removeListener(_onData);
     _live?.removeListener(_onData);
     _extent.dispose();
+    _searchScope.dispose();
+    _searchTriggerFocus.dispose();
     stopFix.removeListener(_onFix);
     stopFix.value = null;
     addressPin.removeListener(_onAddrPin);
@@ -3571,7 +3575,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                           );
                         },
                         child: _Glass(
-                          child: InkWell(
+                          child: AccessibleTap(
                             key: const ValueKey('homePlannerBtn'),
                             customBorder: const StadiumBorder(),
                             onTap: showPlanner,
@@ -3610,47 +3614,51 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                     Positioned(
                       right: Ds.gutter,
                       top: inset.top + _capTop,
-                      child: ListenableBuilder(
-                        listenable: Listenable.merge([
-                          _extent,
-                          _bearing,
-                          d.store,
-                        ]),
-                        builder: (context, _) {
-                          final b = _bearing.value;
-                          final north = !_compass && b > 2 && b < 358;
-                          final foot =
-                              inset.top +
-                              _capTop +
-                              _capDp +
-                              (north ? _northDp : 0) +
-                              8;
-                          final covered =
-                              !folded && h * (1 - _extent.value) < foot;
-                          return IgnorePointer(
-                            ignoring: covered,
-                            child: AnimatedOpacity(
-                              opacity: covered ? 0 : 1,
-                              duration: MediaQuery.disableAnimationsOf(context)
-                                  ? Duration.zero
-                                  : const Duration(milliseconds: 150),
-                              child: MapControls(
-                                autoFrame: d.store.autoFrame,
-                                layersOn: d.store.onlyMine,
-                                compass: _compass,
-                                centred: _centred,
-                                bearing: b,
-                                onAutoFrame: () =>
-                                    d.store.setAutoFrame(!d.store.autoFrame),
-                                onLayers: () => _mapSheet(context, d.store),
-                                onNorth: () => _map?.animateCamera(
-                                  CameraUpdate.bearingTo(0),
+                      child: ExcludeFocus(
+                        excluding: searchOpen.value,
+                        child: ListenableBuilder(
+                          listenable: Listenable.merge([
+                            _extent,
+                            _bearing,
+                            d.store,
+                          ]),
+                          builder: (context, _) {
+                            final b = _bearing.value;
+                            final north = !_compass && b > 2 && b < 358;
+                            final foot =
+                                inset.top +
+                                _capTop +
+                                _capDp +
+                                (north ? _northDp : 0) +
+                                8;
+                            final covered =
+                                !folded && h * (1 - _extent.value) < foot;
+                            return IgnorePointer(
+                              ignoring: covered,
+                              child: AnimatedOpacity(
+                                opacity: covered ? 0 : 1,
+                                duration:
+                                    MediaQuery.disableAnimationsOf(context)
+                                    ? Duration.zero
+                                    : const Duration(milliseconds: 150),
+                                child: MapControls(
+                                  autoFrame: d.store.autoFrame,
+                                  layersOn: d.store.onlyMine,
+                                  compass: _compass,
+                                  centred: _centred,
+                                  bearing: b,
+                                  onAutoFrame: () =>
+                                      d.store.setAutoFrame(!d.store.autoFrame),
+                                  onLayers: () => _mapSheet(context, d.store),
+                                  onNorth: () => _map?.animateCamera(
+                                    CameraUpdate.bearingTo(0),
+                                  ),
+                                  onLocate: _locate,
                                 ),
-                                onLocate: _locate,
                               ),
-                            ),
-                          );
-                        },
+                            );
+                          },
+                        ),
                       ),
                     ),
                   // While fixing a stop, the sheet stays (hidden) and the fix bar sits at the bottom.
@@ -3697,7 +3705,10 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                           (folded && e <= peek + .03);
                       return Offstage(
                         offstage: hidden,
-                        child: TickerMode(enabled: !hidden, child: sheet!),
+                        child: ExcludeFocus(
+                          excluding: searchOpen.value,
+                          child: TickerMode(enabled: !hidden, child: sheet!),
+                        ),
                       );
                     },
                     child: NotificationListener<DraggableScrollableNotification>(
@@ -3852,26 +3863,25 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                                           collapsed: peek,
                                           rest: rest,
                                         );
-                                        return Semantics(
-                                          button: true,
+                                        return AccessibleHandle(
+                                          key: const ValueKey('sheetGrip'),
+                                          behavior: HitTestBehavior.translucent,
                                           label: to < e
                                               ? context.l10n.mapSheetCollapse
                                               : context.l10n.mapSheetExpand,
-                                          child: GestureDetector(
-                                            key: const ValueKey('sheetGrip'),
-                                            behavior:
-                                                HitTestBehavior.translucent,
-                                            onTap: () => _sheetTo(
-                                              sheetTapExtent(
-                                                _sheetSize ?? e,
-                                                collapsed: peek,
-                                                rest: rest,
-                                              ),
+                                          borderRadius: BorderRadius.circular(
+                                            Ds.rPill,
+                                          ),
+                                          onActivate: () => _sheetTo(
+                                            sheetTapExtent(
+                                              _sheetSize ?? e,
+                                              collapsed: peek,
+                                              rest: rest,
                                             ),
-                                            child: const SizedBox(
-                                              width: 120,
-                                              height: 28,
-                                            ),
+                                          ),
+                                          child: const SizedBox(
+                                            width: 120,
+                                            height: 28,
                                           ),
                                         );
                                       },
@@ -3896,19 +3906,21 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                       left: 0,
                       right: 0,
                       bottom: inset.bottom + _tabsGap,
-                      child: const Center(child: HomeBar()),
+                      child: ExcludeFocus(
+                        excluding: searchOpen.value,
+                        child: const Center(child: HomeBar()),
+                      ),
                     ),
                   // Last, so the search results lie over the map buttons and the sheet.
                   if (pick == null && stopFix.value == null && trip == null)
                     if (searchOpen.value)
                       Positioned.fill(
-                        child: GestureDetector(
+                        child: ModalBarrier(
                           key: const ValueKey('searchDismissScrim'),
-                          behavior: HitTestBehavior.opaque,
-                          onTap: closeSearchIfOpen,
-                          child: ColoredBox(
-                            color: t.ink.withValues(alpha: .10),
-                          ),
+                          color: t.ink.withValues(alpha: .10),
+                          dismissible: true,
+                          onDismiss: closeSearchIfOpen,
+                          semanticsLabel: context.l10n.commonClose,
                         ),
                       ),
                   if (pick == null && stopFix.value == null && trip == null)
@@ -3926,23 +3938,45 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                             16,
                             MediaQuery.viewInsetsOf(context).bottom,
                           ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Flexible(
-                                child: SearchField(
-                                  ix: _ix,
-                                  me: _me,
-                                  leading: IconButton(
-                                    tooltip: context.l10n.mapMenu,
-                                    icon: const Icon(Icons.menu),
-                                    onPressed: () =>
-                                        Scaffold.of(context).openDrawer(),
+                          child: CallbackShortcuts(
+                            bindings: {
+                              const SingleActivator(
+                                LogicalKeyboardKey.escape,
+                              ): () {
+                                if (closeSearchIfOpen()) {
+                                  _searchTriggerFocus.requestFocus();
+                                }
+                              },
+                            },
+                            child: FocusScope(
+                              node: _searchScope,
+                              child: FocusTraversalGroup(
+                                child: Focus(
+                                  focusNode: _searchTriggerFocus,
+                                  skipTraversal: true,
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Flexible(
+                                        child: SearchField(
+                                          ix: _ix,
+                                          me: _me,
+                                          leading: IconButton(
+                                            tooltip: context.l10n.mapMenu,
+                                            icon: const Icon(Icons.menu),
+                                            onPressed: () =>
+                                                Scaffold.of(context)
+                                                    .openDrawer(),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ),
-                            ],
+                            ),
                           ),
                         ),
                       ),
@@ -4339,6 +4373,7 @@ class _AreaSearchState extends State<AreaSearch> {
                   subtitle: Text(p.detail),
                   trailing: IconButton(
                     key: ValueKey('areaSaveHome-${p.name}'),
+                    isSelected: saved,
                     tooltip: saved ? l.savedHomeCurrent : l.saveAsHome,
                     icon: Icon(
                       saved ? Icons.home : Icons.home_outlined,
@@ -4482,6 +4517,7 @@ class _HomeSheetState extends State<_HomeSheet> {
                   ),
                   IconButton(
                     key: const ValueKey('pinSaveHomeBtn'),
+                    isSelected: saved,
                     tooltip: saved ? l.savedHomeCurrent : l.saveAsHome,
                     icon: Icon(saved ? Icons.home : Icons.home_outlined),
                     onPressed: () {
@@ -4971,43 +5007,40 @@ class _HomeBarState extends State<HomeBar> {
           final picked = open && homeTab.value == i;
           final c = picked ? t.accent : t.ink;
           return Expanded(
-            child: Semantics(
-              key: ValueKey('homeTab|$label'),
-              selected: picked,
-              button: true,
-              excludeSemantics: true,
-              label: label,
-              child: Material(
-                type: MaterialType.transparency,
-                child: InkWell(
-                  onTap: () => tapHomeTab(i),
-                  customBorder: const StadiumBorder(),
-                  child: Ink(
-                    decoration: ShapeDecoration(
-                      shape: const StadiumBorder(),
-                      color: picked ? t.accent.withValues(alpha: .13) : null,
+            child: Material(
+              type: MaterialType.transparency,
+              child: AccessibleTap(
+                key: ValueKey('homeTab|$label'),
+                selected: picked,
+                excludeSemantics: true,
+                label: label,
+                onTap: () => tapHomeTab(i),
+                customBorder: const StadiumBorder(),
+                child: Ink(
+                  decoration: ShapeDecoration(
+                    shape: const StadiumBorder(),
+                    color: picked ? t.accent.withValues(alpha: .13) : null,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 4,
                     ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 4,
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(picked ? on : off, size: 24, color: c),
-                          const SizedBox(height: 3),
-                          Text(
-                            label,
-                            textAlign: TextAlign.center,
-                            maxLines: 2,
-                            softWrap: true,
-                            overflow: TextOverflow.ellipsis,
-                            style: Ds.note.copyWith(color: c),
-                          ),
-                        ],
-                      ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(picked ? on : off, size: 24, color: c),
+                        const SizedBox(height: 3),
+                        Text(
+                          label,
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          softWrap: true,
+                          overflow: TextOverflow.ellipsis,
+                          style: Ds.note.copyWith(color: c),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -5034,14 +5067,27 @@ class _HomeBarState extends State<HomeBar> {
                 children: [
                   if (!open)
                     Positioned(
-                      key: const ValueKey('homeBarHandle'),
-                      top: 8,
+                      top: 4,
                       left: 0,
                       right: 0,
-                      child: const SheetHandle(
-                        width: 36,
-                        height: 4,
-                        margin: EdgeInsets.zero,
+                      child: Center(
+                        child: AccessibleHandle(
+                          key: const ValueKey('homeBarHandle'),
+                          label: l.mapSheetExpand,
+                          borderRadius: BorderRadius.circular(Ds.rPill),
+                          onActivate: () => homeOpen.value = true,
+                          child: const Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 4,
+                            ),
+                            child: SheetHandle(
+                              width: 36,
+                              height: 4,
+                              margin: EdgeInsets.zero,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   Padding(
@@ -5263,7 +5309,7 @@ class _StopGroup extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tones;
     final p = place;
-    final body = InkWell(
+    final body = AccessibleTap(
       onTap: _open,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 10, 12, 12),
@@ -5432,45 +5478,40 @@ class WalkPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tones;
     final m = place.distM >= 0 ? walkMin(place.distM) : null;
-    return Semantics(
-      label: m == null
-          ? context.l10n.mapWalkDirections
-          : context.l10n.mapWalkDirectionsMin(m),
-      button: true,
-      excludeSemantics: true,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48),
-        child: Center(
-          child: Material(
-            color: t.ground,
-            shape: StadiumBorder(
-              side: BorderSide(color: t.outline, width: 1.5),
-            ),
-            child: InkWell(
-              customBorder: const StadiumBorder(),
-              onTap: _go,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 36),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.directions_walk, size: 20, color: t.accent),
-                      if (m != null)
-                        Text(
-                          '$m′',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: t.accent,
-                          ),
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48), // the touch target
+      child: Center(
+        child: Material(
+          color: t.ground,
+          shape: StadiumBorder(side: BorderSide(color: t.outline, width: 1.5)),
+          child: AccessibleTap(
+            label: m == null
+                ? context.l10n.mapWalkDirections
+                : context.l10n.mapWalkDirectionsMin(m),
+            excludeSemantics: true,
+            customBorder: const StadiumBorder(),
+            onTap: _go,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 36),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.directions_walk, size: 20, color: t.accent),
+                    if (m != null)
+                      Text(
+                        '$m′',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: t.accent,
                         ),
-                    ],
-                  ),
+                      ),
+                  ],
                 ),
               ),
             ),
@@ -6219,7 +6260,7 @@ class _MyLines extends StatelessWidget {
                 .arrivalsNear(fav.name, fav.lat, fav.lon, only: [l], stopId: id)
                 .firstOrNull;
       rows.add(
-        InkWell(
+        AccessibleTap(
           onTap: () => mapSel.value = LineSel(l),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),

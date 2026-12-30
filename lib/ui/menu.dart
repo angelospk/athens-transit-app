@@ -260,7 +260,8 @@ class _CityPickerState extends State<_CityPicker> {
               width: on ? 2 : 1,
             ),
           ),
-          child: InkWell(
+          child: AccessibleTap(
+            selected: on,
             borderRadius: BorderRadius.circular(14),
             onTap: () => Navigator.pop(context, city),
             child: Padding(
@@ -591,8 +592,10 @@ class PlacesScreen extends StatelessWidget {
         Widget row(String name, IconData icon, SavedPlace? p) => ListTile(
           leading: p == null
               ? Icon(icon)
-              : InkWell(
+              : AccessibleTap(
                   key: ValueKey('placeEmoji-${p.name}'),
+                  label: '${l.placeEmojiTitle}: ${shown(name)}',
+                  excludeSemantics: true,
                   borderRadius: BorderRadius.circular(Ds.rPill),
                   onTap: () => _pickEmoji(context, store, p),
                   child: Container(
@@ -675,31 +678,27 @@ class PlaceEmojiPicker extends StatelessWidget {
           for (final emoji in placeEmojis)
             Padding(
               padding: const EdgeInsets.only(right: 8),
-              child: Semantics(
-                button: true,
-                selected: selected == emoji,
-                label: emoji,
-                child: Material(
-                  color: selected == emoji ? t.accentSoft : t.surface,
-                  shape: CircleBorder(
-                    side: BorderSide(
-                      color: selected == emoji ? t.accent : t.outline,
-                      width: selected == emoji ? 2 : 1,
-                    ),
+              child: Material(
+                color: selected == emoji ? t.accentSoft : t.surface,
+                shape: CircleBorder(
+                  side: BorderSide(
+                    color: selected == emoji ? t.accent : t.outline,
+                    width: selected == emoji ? 2 : 1,
                   ),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    key: ValueKey('emoji-$emoji'),
-                    onTap: () => onSelect(emoji),
-                    child: SizedBox(
-                      width: 42,
-                      height: 42,
-                      child: Center(
-                        child: Text(
-                          emoji,
-                          style: const TextStyle(fontSize: 20),
-                        ),
-                      ),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: AccessibleTap(
+                  key: ValueKey('emoji-$emoji'),
+                  selected: selected == emoji,
+                  label: emoji,
+                  excludeSemantics: true,
+                  customBorder: const CircleBorder(),
+                  onTap: () => onSelect(emoji),
+                  child: SizedBox(
+                    width: 42,
+                    height: 42,
+                    child: Center(
+                      child: Text(emoji, style: const TextStyle(fontSize: 20)),
                     ),
                   ),
                 ),

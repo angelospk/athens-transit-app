@@ -298,7 +298,8 @@ class _AlertCard extends StatelessWidget {
           ),
         ),
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
+        child: AccessibleTap(
+          expanded: expanded,
           onTap: onToggle,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
