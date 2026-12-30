@@ -283,7 +283,7 @@ class _StatsScreenState extends State<StatsScreen> {
                                     width: 6,
                                     child: DecoratedBox(
                                       decoration: BoxDecoration(
-                                        color: t.indicator,
+                                        color: t.chartBar,
                                         borderRadius: BorderRadius.circular(3),
                                       ),
                                     ),

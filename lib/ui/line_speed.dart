@@ -188,7 +188,7 @@ class _LineSpeedState extends State<_LineSpeed> {
                                 ? 2
                                 : 2 + (h - 16) * s * 3.6 / top,
                             decoration: BoxDecoration(
-                              color: t.indicator,
+                              color: t.chartBar,
                               borderRadius: BorderRadius.circular(3),
                             ),
                           ),

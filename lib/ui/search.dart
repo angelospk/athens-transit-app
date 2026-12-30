@@ -712,16 +712,10 @@ class _SearchFieldState extends State<SearchField> {
       onVerticalDragEnd: (d) {
         if ((d.primaryVelocity ?? 0).abs() > 160) _clear();
       },
-      child: Center(
-        child: Container(
-          width: 34,
-          height: 3,
-          margin: const EdgeInsets.symmetric(vertical: 7),
-          decoration: BoxDecoration(
-            color: t.muted.withValues(alpha: .35),
-            borderRadius: BorderRadius.circular(2),
-          ),
-        ),
+      child: const SheetHandle(
+        width: 34,
+        height: 3,
+        margin: EdgeInsets.symmetric(vertical: 7),
       ),
     );
     Widget placeRow(Place p) {

@@ -1834,7 +1834,7 @@ class JoinShape extends StatelessWidget {
                     rowH: rowH,
                     picked: picked,
                     color: color,
-                    grey: t.muted.withValues(alpha: .4),
+                    grey: t.grabber,
                     ground: t.ground,
                     ink: t.ink,
                   ),

@@ -199,7 +199,7 @@ class _AlertCard extends StatelessWidget {
               decoration: BoxDecoration(
                 color: bg,
                 borderRadius: BorderRadius.circular(Ds.rPill),
-                border: Border.all(color: fg.withValues(alpha: 0.25)),
+                border: Border.all(color: fg),
               ),
               child: Text(
                 label,

@@ -4842,9 +4842,7 @@ class _Glass extends StatelessWidget {
         color: plain
             ? t.surface
             : t.surface.withValues(alpha: solid ? .88 : .76),
-        shape: shape.copyWith(
-          side: BorderSide(color: t.ink.withValues(alpha: .2)),
-        ),
+        shape: shape.copyWith(side: BorderSide(color: t.outline)),
       ),
       child: child,
     );
@@ -5040,15 +5038,10 @@ class _HomeBarState extends State<HomeBar> {
                       top: 8,
                       left: 0,
                       right: 0,
-                      child: Center(
-                        child: Container(
-                          width: 36,
-                          height: 4,
-                          decoration: BoxDecoration(
-                            color: t.muted.withValues(alpha: .56),
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                        ),
+                      child: const SheetHandle(
+                        width: 36,
+                        height: 4,
+                        margin: EdgeInsets.zero,
                       ),
                     ),
                   Padding(
