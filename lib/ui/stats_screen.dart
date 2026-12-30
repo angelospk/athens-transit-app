@@ -4,8 +4,11 @@
 
 import 'package:flutter/material.dart';
 
+import '../core/city.dart';
+import '../core/eta_accuracy.dart';
 import '../core/stats.dart';
 import '../l10n/l10n.dart';
+import 'eta_accuracy.dart';
 import 'map_sel.dart';
 import 'widgets.dart';
 import 'theme.dart';
@@ -54,6 +57,8 @@ class StatsScreen extends StatefulWidget {
 class _StatsScreenState extends State<StatsScreen> {
   Future<DayStats>? _day;
   Future<List<DayStats>>? _long;
+  EtaAccuracy? _accuracy; // Athens only; null: no section
+  bool _askedAccuracy = false;
   int _period = 7; // days for "Χειρότερες γραμμές"
   int _tab = 0; // «Τάσεις» when back from a line reopens the page
   List<DayStats>? _longDaysRef;
@@ -86,6 +91,13 @@ class _StatsScreenState extends State<StatsScreen> {
     }
     _day ??= Deps.of(context).api.stats();
     _long ??= Deps.of(context).api.storedDays();
+    final api = Deps.of(context).api;
+    if (!_askedAccuracy && api.city == City.athens) {
+      _askedAccuracy = true;
+      api.etaAccuracy().then((a) {
+        if (mounted) setState(() => _accuracy = a);
+      });
+    }
   }
 
   @override
@@ -128,23 +140,42 @@ class _StatsScreenState extends State<StatsScreen> {
     future: _long,
     builder: (context, snap) {
       if (snap.hasError)
-        return _retry(t, context.l10n.statsLongError, _loadLong);
+        return _withAccuracy(_retry(t, context.l10n.statsLongError, _loadLong));
       final all = snap.data;
-      if (all == null) return const Center(child: CircularProgressIndicator());
+      if (all == null)
+        return _withAccuracy(const Center(child: CircularProgressIndicator()));
       final days = [
         for (final d in all)
           if (complete(d, citybus: Deps.of(context).api.city.code != null)) d,
       ];
       if (days.length < 2)
-        return Center(
-          child: Text(
-            context.l10n.statsNeedDays,
-            style: TextStyle(color: t.muted),
+        return _withAccuracy(
+          Center(
+            child: Text(
+              context.l10n.statsNeedDays,
+              style: TextStyle(color: t.muted),
+            ),
           ),
         );
       return _long$(t, days);
     },
   );
+
+  // The accuracy section has its own file: it shows also while the stored days load, fail or are too few.
+  Widget _withAccuracy(Widget state) {
+    final a = _accuracy;
+    if (a == null) return state;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 24),
+          child: state,
+        ),
+        EtaAccuracySection(a),
+      ],
+    );
+  }
 
   // Speed by hour (pooled line, the range of the days around it), weekday/weekend, and the trends.
   Widget _long$(Tones t, List<DayStats> days) {
@@ -393,6 +424,7 @@ class _StatsScreenState extends State<StatsScreen> {
         ],
         const SizedBox(height: 20),
         Text(l.statsLongSource, style: TextStyle(fontSize: 12, color: t.muted)),
+        if (_accuracy != null) EtaAccuracySection(_accuracy!),
       ],
     );
   }

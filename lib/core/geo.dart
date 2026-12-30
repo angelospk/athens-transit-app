@@ -2,6 +2,8 @@ import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 /// (lat, lon) in degrees.
 typedef Pt = (double, double);
 
@@ -9,8 +11,15 @@ const _earthR = 6371008.8;
 const _rad = pi / 180;
 const _mPerDeg = _earthR * _rad;
 
+@visibleForTesting
+int debugDistMCallCount = 0;
+
 /// Great-circle distance in metres (haversine).
 double distM(Pt a, Pt b) {
+  assert(() {
+    debugDistMCallCount++;
+    return true;
+  }());
   final dLat = (b.$1 - a.$1) * _rad;
   final dLon = (b.$2 - a.$2) * _rad;
   final sLat = sin(dLat / 2);
@@ -75,7 +84,8 @@ typedef Proj = ({double s, double offM});
 const _tieM = 20.0; // other legs this close to the nearest are candidates too
 const _mergeM = 50.0; // candidates closer than this along the shape are one
 const _backM = 30.0; // GPS noise backwards along the route
-const _leftOutCost = 150.0 + _tieM + 1; // a stop left out costs more than the worst leg's offset
+const _leftOutCost =
+    150.0 + _tieM + 1; // a stop left out costs more than the worst leg's offset
 
 /// Every leg of the shape that passes within 20 m of the nearest one (and within
 /// [maxOffM]), by s, one per leg of a loop or out-and-back.
@@ -108,7 +118,10 @@ List<Proj> projectCandidates(List<Pt> shape, Pt p, {double maxOffM = 150}) {
   }
   if (!(minOff <= maxOffM)) return const [];
   final limit = minOff + _tieM;
-  final near = [for (final h in hits) if (h.offM <= limit) h]..sort((x, y) => x.s.compareTo(y.s));
+  final near = [
+    for (final h in hits)
+      if (h.offM <= limit) h,
+  ]..sort((x, y) => x.s.compareTo(y.s));
   final out = <Proj>[];
   for (final h in near) {
     if (out.isNotEmpty && h.s - out.last.s < _mergeM) {
@@ -180,7 +193,8 @@ List<double> stopOffsets(List<Pt> shape, List<Pt> stops) {
     for (final c in projectCandidates(shape, p)) {
       for (var k = 0; k < before.length; k++) {
         final b = before[k];
-        if (c.s >= b.max - _backM) next.add(_Step(c.s, max(b.max, c.s), b.cost + c.offM, k));
+        if (c.s >= b.max - _backM)
+          next.add(_Step(c.s, max(b.max, c.s), b.cost + c.offM, k));
       }
     }
     // After the legs: on equal cost, a stop in place wins over one left out.

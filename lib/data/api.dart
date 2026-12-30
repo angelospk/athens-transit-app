@@ -32,6 +32,7 @@ import '../core/server_status.dart';
 import '../core/train_marker.dart';
 import '../core/plan_retry.dart' show PlanTry;
 import '../core/rail.dart';
+import '../core/eta_accuracy.dart';
 import '../core/stats.dart';
 import 'cache.dart';
 import 'diag.dart';
@@ -896,6 +897,17 @@ class Api {
     return DayStats.fromJson(j);
   }
 
+  /// Last week's arrival accuracy. Optional: any failure (404, no network, bad file) is null.
+  Future<EtaAccuracy?> etaAccuracy() async {
+    try {
+      return parseAccuracy(
+        await _get(etaAccuracyUrl, timeout: const Duration(seconds: 10)),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   // The newest complete stored days, oldest first. A day file never changes, so a saved copy is not
   // fetched again. Fetch the index entries before trimming because a missing, broken or partial
   // file must not reduce the requested number of complete days.
@@ -933,7 +945,12 @@ class Api {
       }
     }
     if (j is! Map<String, dynamic> || !validDay(j, date)) return null;
-    final d = DayStats.fromJson(_own(j) as Map<String, dynamic>);
+    final DayStats d;
+    try {
+      d = DayStats.fromJson(_own(j) as Map<String, dynamic>);
+    } on TypeError {
+      return null; // a field validDay does not check has the wrong shape
+    }
     return complete(d, citybus: city.code != null) ? d : null;
   }
 
