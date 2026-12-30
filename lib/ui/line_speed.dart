@@ -167,7 +167,7 @@ class _LineSpeedState extends State<_LineSpeed> {
                           margin: const EdgeInsets.symmetric(horizontal: 2),
                           height: s == null ? 2 : 2 + (h - 16) * s * 3.6 / top,
                           decoration: BoxDecoration(
-                            color: t.indicator,
+                            color: t.chartBar,
                             borderRadius: BorderRadius.circular(3),
                           ),
                         ),
