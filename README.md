@@ -1,5 +1,7 @@
 # Στάσεις (athens-transit-app)
 
+<a href="https://deepwiki.com/angelospk/athens-transit-app"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki"></a>
+
 Flutter app for live public transport across **30 Greek cities** (Athens, Thessaloniki and 28
 `citybus.gr` cities): live buses and trains on the map, stop arrivals, multi-modal trip planning
 with Athens Metro station exits, offline timetables and maps, and background alerts & trip mode that
