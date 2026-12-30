@@ -4846,9 +4846,7 @@ class _Glass extends StatelessWidget {
         color: plain
             ? t.surface
             : t.surface.withValues(alpha: solid ? .88 : .76),
-        shape: shape.copyWith(
-          side: BorderSide(color: t.ink.withValues(alpha: .2)),
-        ),
+        shape: shape.copyWith(side: BorderSide(color: t.outline)),
       ),
       child: child,
     );
@@ -5033,18 +5031,15 @@ class _HomeBarState extends State<HomeBar> {
                           label: l.mapSheetExpand,
                           borderRadius: BorderRadius.circular(Ds.rPill),
                           onActivate: () => homeOpen.value = true,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
+                          child: const Padding(
+                            padding: EdgeInsets.symmetric(
                               horizontal: 12,
                               vertical: 4,
                             ),
-                            child: Container(
+                            child: SheetHandle(
                               width: 36,
                               height: 4,
-                              decoration: BoxDecoration(
-                                color: t.muted.withValues(alpha: .56),
-                                borderRadius: BorderRadius.circular(2),
-                              ),
+                              margin: EdgeInsets.zero,
                             ),
                           ),
                         ),

@@ -853,7 +853,7 @@ class StopsDots extends StatelessWidget {
         for (var i = 0; i < between; i++)
           Padding(
             padding: const EdgeInsets.only(left: 3),
-            child: Dot(t.muted.withValues(alpha: .5), size: 5),
+            child: Dot(t.grabber, size: 5),
           ),
         Container(
           width: 9,
@@ -926,17 +926,26 @@ class LiveNote extends StatelessWidget {
   }
 }
 
-// The grab handle at the top of the map's sheet.
+// The grab handle at the top of a sheet or floating bar.
 class SheetHandle extends StatelessWidget {
-  const SheetHandle({super.key});
+  const SheetHandle({
+    super.key,
+    this.width = 32,
+    this.height = 4,
+    this.margin = const EdgeInsets.only(top: 6, bottom: 6),
+  });
+  final double width;
+  final double height;
+  final EdgeInsetsGeometry margin;
+
   @override
   Widget build(BuildContext context) => Center(
     child: Container(
-      width: 32,
-      height: 4,
-      margin: const EdgeInsets.only(top: 6, bottom: 6),
+      width: width,
+      height: height,
+      margin: margin,
       decoration: BoxDecoration(
-        color: context.tones.muted.withValues(alpha: .4),
+        color: context.tones.grabber,
         borderRadius: BorderRadius.circular(2),
       ),
     ),

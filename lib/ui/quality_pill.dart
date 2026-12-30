@@ -14,11 +14,29 @@ import 'motion_fx.dart' show motionOff;
 import 'theme.dart';
 import 'widgets.dart';
 
-const _levels = {
-  3: Color(0xFF1A7F37),
-  2: Color(0xFFA87C00),
-  1: Color(0xFFC92A2A),
-};
+/// Theme-aware WCAG-compliant colors for quality levels (3 = normal, 2 = worse, 1 = much worse).
+/// Active colors reach >= 4.5:1 (SC 1.4.3); historical chart colors reach >= 3.0:1 (SC 1.4.11).
+Color? qualityLevelColor(
+  Brightness brightness,
+  int level, {
+  bool historical = false,
+}) {
+  final dark = brightness == Brightness.dark;
+  if (dark) {
+    return switch (level) {
+      3 => historical ? const Color(0xFF349E50) : const Color(0xFF3FB95F),
+      2 => historical ? const Color(0xFFB58D22) : const Color(0xFFD4A72C),
+      1 => historical ? const Color(0xFFE05A5A) : const Color(0xFFFF6B6B),
+      _ => null,
+    };
+  }
+  return switch (level) {
+    3 => historical ? const Color(0xFF2E7D45) : const Color(0xFF146C2E),
+    2 => historical ? const Color(0xFF9A7000) : const Color(0xFF8A6500),
+    1 => historical ? const Color(0xFFC94444) : const Color(0xFFC92A2A),
+    _ => null,
+  };
+}
 
 class QualityPill extends StatefulWidget {
   const QualityPill({
@@ -214,7 +232,12 @@ class _QualityPillState extends State<QualityPill> {
                           style: TextStyle(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w700,
-                            color: _levels[q.level] ?? t.muted,
+                            color:
+                                qualityLevelColor(
+                                  Theme.of(context).brightness,
+                                  q.level,
+                                ) ??
+                                t.muted,
                             fontFeatures: Ds.tabular,
                           ),
                         ),
@@ -240,7 +263,7 @@ class _QualityPillState extends State<QualityPill> {
                 if (q != null && d != null) ...[
                   Padding(
                     padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-                    child: _summary(t, l, q, word),
+                    child: _summary(context, t, l, q, word),
                   ),
                   _detail(context, t, l, q, dir, word),
                 ],
@@ -267,7 +290,14 @@ class _QualityPillState extends State<QualityPill> {
     );
   }
 
-  Widget _summary(Tones t, AppLocalizations l, LineQuality q, String word) {
+  Widget _summary(
+    BuildContext context,
+    Tones t,
+    AppLocalizations l,
+    LineQuality q,
+    String word,
+  ) {
+    final brightness = Theme.of(context).brightness;
     final plain = TextSpan(
       style: TextStyle(fontSize: 13, color: t.muted),
       children: [
@@ -290,7 +320,7 @@ class _QualityPillState extends State<QualityPill> {
         : l.qualityLevelMuchWorse;
     return Row(
       children: [
-        // The meter: lit bars in the level's colour, the rest muted.
+        // The meter: lit bars in the level's colour, the rest faint.
         for (var b = 1; b <= 3; b++)
           Container(
             width: 4,
@@ -298,7 +328,7 @@ class _QualityPillState extends State<QualityPill> {
             margin: const EdgeInsets.only(right: 2),
             decoration: BoxDecoration(
               color: b <= q.level
-                  ? _levels[q.level]
+                  ? qualityLevelColor(brightness, q.level)
                   : t.muted.withValues(alpha: .3),
               borderRadius: BorderRadius.circular(1),
             ),
@@ -364,6 +394,10 @@ class _QualityPillState extends State<QualityPill> {
       ],
     );
 
+    final brightness = Theme.of(context).brightness;
+    final earlyColor = qualityLevelColor(brightness, 1)!;
+    final onTimeColor = qualityLevelColor(brightness, 3)!;
+    final lateColor = qualityLevelColor(brightness, 2)!;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
       child: Semantics(
@@ -387,9 +421,9 @@ class _QualityPillState extends State<QualityPill> {
                   child: Row(
                     children: [
                       for (final (k, c) in [
-                        ('early', _levels[1]!),
-                        ('on_time', _levels[3]!),
-                        ('late', _levels[2]!),
+                        ('early', earlyColor),
+                        ('on_time', onTimeColor),
+                        ('late', lateColor),
                       ])
                         if (count(k) > 0)
                           Expanded(
@@ -408,9 +442,9 @@ class _QualityPillState extends State<QualityPill> {
                 spacing: 12,
                 runSpacing: 4,
                 children: [
-                  key(_levels[1]!, l.qualityKeyEarly('${count('early')}')),
-                  key(_levels[3]!, l.qualityKeyOnTime('${count('on_time')}')),
-                  key(_levels[2]!, l.qualityKeyLate('${count('late')}')),
+                  key(earlyColor, l.qualityKeyEarly('${count('early')}')),
+                  key(onTimeColor, l.qualityKeyOnTime('${count('on_time')}')),
+                  key(lateColor, l.qualityKeyLate('${count('late')}')),
                 ],
               ),
               Padding(
@@ -443,6 +477,7 @@ class _QualityPillState extends State<QualityPill> {
                           ref: ref,
                           wait: wait,
                           fmt: fmt,
+                          brightness: brightness,
                           ink: t.ink,
                           muted: t.muted,
                           rule: t.rule,
@@ -480,6 +515,7 @@ class _Chart extends CustomPainter {
     required this.ref,
     required this.wait,
     required this.fmt,
+    required this.brightness,
     required this.ink,
     required this.muted,
     required this.rule,
@@ -489,6 +525,7 @@ class _Chart extends CustomPainter {
   final double ref;
   final bool wait;
   final String Function(double) fmt;
+  final Brightness brightness;
   final Color ink, muted, rule;
 
   @override
@@ -531,7 +568,12 @@ class _Chart extends CustomPainter {
         );
         canvas.drawRRect(
           rect,
-          Paint()..color = _levels[b.level]!.withValues(alpha: last ? 1 : .55),
+          Paint()
+            ..color = qualityLevelColor(
+              brightness,
+              b.level,
+              historical: !last,
+            )!,
         );
         text(fmt(b.value), cx, y(b.value) - 4, c: ink, bold: last);
       } else {
@@ -545,7 +587,7 @@ class _Chart extends CustomPainter {
       Paint()..color = rule,
     );
     final dash = Paint()
-      ..color = ink.withValues(alpha: .55)
+      ..color = ink.withValues(alpha: .70)
       ..strokeWidth = 1;
     for (var x = 0.0; x < _w; x += 6) {
       canvas.drawLine(Offset(x, y(ref)), Offset(min(x + 3, _w), y(ref)), dash);
@@ -557,6 +599,7 @@ class _Chart extends CustomPainter {
       old.bars != bars ||
       old.names != names ||
       old.ref != ref ||
+      old.brightness != brightness ||
       old.ink != ink ||
       old.wait != wait;
 }

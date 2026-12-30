@@ -53,16 +53,13 @@ class AppMenu extends StatelessWidget {
       final t = context.tones;
       return ListTile(
         minTileHeight: 52,
-        leading: Icon(
-          icon,
-          color: missing == null ? null : t.muted.withValues(alpha: .6),
-        ),
+        leading: Icon(icon, color: missing == null ? null : t.muted),
         title: Text(
           label,
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w600,
-            color: missing == null ? null : t.muted.withValues(alpha: .8),
+            color: missing == null ? null : t.muted,
           ),
         ),
         subtitle: missing == null
@@ -258,7 +255,10 @@ class _CityPickerState extends State<_CityPicker> {
           color: on ? t.accentSoft : t.card,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
-            side: BorderSide(color: on ? t.accent : t.rule, width: on ? 2 : 1),
+            side: BorderSide(
+              color: on ? t.accent : t.outline,
+              width: on ? 2 : 1,
+            ),
           ),
           child: AccessibleTap(
             selected: on,
@@ -682,7 +682,7 @@ class PlaceEmojiPicker extends StatelessWidget {
                 color: selected == emoji ? t.accentSoft : t.surface,
                 shape: CircleBorder(
                   side: BorderSide(
-                    color: selected == emoji ? t.accent : t.rule,
+                    color: selected == emoji ? t.accent : t.outline,
                     width: selected == emoji ? 2 : 1,
                   ),
                 ),
@@ -1107,7 +1107,7 @@ class _AboutScreenState extends State<AboutScreen> {
                     padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
                     decoration: BoxDecoration(
                       color: t.late.withValues(alpha: .10),
-                      border: Border.all(color: t.late.withValues(alpha: .45)),
+                      border: Border.all(color: t.late),
                       borderRadius: BorderRadius.circular(Ds.rMd),
                     ),
                     child: Column(
