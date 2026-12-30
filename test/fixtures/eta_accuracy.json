@@ -1,0 +1,4 @@
+{"v":1,"from":"2026-12-21","to":"2026-12-27","stops":5,"preds":469795,"buckets":[
+{"label":"0-5′","n":68700,"median_s":33,"within_120":0.94},
+{"label":"5-10′","n":56103,"median_s":67,"within_120":0.74},
+{"label":"10-20′","n":105030,"median_s":111,"within_120":0.53}],"phantom_share":0.1}

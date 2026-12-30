@@ -115,7 +115,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
 
         Widget header(String text) => Padding(
           padding: const EdgeInsets.fromLTRB(4, 12, 4, 8),
-          child: Text(
+          child: SectionHeading(
             text,
             style: TextStyle(
               fontSize: 13.5,

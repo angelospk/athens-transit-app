@@ -24,6 +24,7 @@ import '../core/live_quality.dart';
 import '../core/missed_history.dart';
 import '../core/models.dart';
 import '../core/nearby.dart';
+import '../core/rail_live.dart';
 import '../core/routes.dart';
 import '../core/rules.dart' show hasAlert;
 import '../core/stop_window.dart';
@@ -38,9 +39,67 @@ import 'levels.dart';
 import 'map_sel.dart';
 import 'line_reliability.dart';
 import 'quality_pill.dart';
+import 'search.dart' show metroPassengerName;
 import 'stop_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
+
+// A rail platform may have a different id and point from the station on the
+// map. Use the same station records as search, including all connecting lines.
+Future<StationSel?> _lineStation(
+  Api api,
+  String line,
+  String stopId,
+  StopInfo stop,
+) async {
+  if (!api.city.rail) return null;
+  final code = line.split(':').last;
+  final kind = line.startsWith('stasy:')
+      ? 'stasy'
+      : line.startsWith('proastiakos:')
+      ? 'suburban'
+      : (await api.lines()).where((l) => l.id == line).firstOrNull?.kind;
+  final at = (stop.lat, stop.lon);
+  if (kind == 'suburban' || kind == 'rail' || kind == 'train') {
+    final sub = await api.suburban();
+    final byId = sub.stations[stopId.split(':').last];
+    final station = byId ?? sub.byName(stop.name);
+    // A passing platform near a different station is not a match.
+    if (byId == null &&
+        station != null &&
+        distM(at, (station.lat, station.lon)) > 400) {
+      return null;
+    }
+    if (station == null || !station.corridors.contains(code)) return null;
+    return StationSel(
+      station.name,
+      (station.lat, station.lon),
+      lines: station.corridors,
+      railId: station.id,
+    );
+  }
+  if (kind != 'metro' && kind != 'tram' && kind != 'stasy') return null;
+  StationSel? best;
+  var nearest = 400.0;
+  final wanted = fold(stop.name.trim());
+  for (final s in (await api.metro())['stations'] as List? ?? const []) {
+    final lines = (s['lines'] as List).cast<String>();
+    if (!lines.any((l) => sameRailLine(l, code))) continue;
+    final name = s['name'] as String;
+    if (wanted.isEmpty ||
+        (fold(name.trim()) != wanted &&
+            fold(metroPassengerName(name) ?? '') != wanted)) {
+      continue;
+    }
+    final point = ((s['lat'] as num).toDouble(), (s['lon'] as num).toDouble());
+    final distance = distM(at, point);
+    if (distance <= nearest) {
+      nearest = distance;
+      best = StationSel(name, point, lines: lines);
+    }
+  }
+  return best;
+}
 
 class LinePanel extends StatefulWidget {
   const LinePanel({
@@ -303,7 +362,7 @@ class _LinePanelState extends State<LinePanel>
                     LineBadge(widget.line),
                     const SizedBox(width: 6),
                     Expanded(
-                      child: Text(
+                      child: SectionHeading(
                         titleCase(name),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -313,7 +372,6 @@ class _LinePanelState extends State<LinePanel>
                         ),
                       ),
                     ),
-                    const AutoFrameButton(),
                     IconButton.filledTonal(
                       tooltip: mine
                           ? context.l10n.lineRemoveMine
@@ -411,9 +469,11 @@ class _LinePanelState extends State<LinePanel>
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  context.l10n.lineLoadError,
-                                  style: TextStyle(color: t.muted),
+                                LiveStatus(
+                                  child: Text(
+                                    context.l10n.lineLoadError,
+                                    style: TextStyle(color: t.muted),
+                                  ),
                                 ),
                                 const SizedBox(height: 10),
                                 OutlinedButton.icon(
@@ -427,7 +487,7 @@ class _LinePanelState extends State<LinePanel>
                           )
                         : const Padding(
                             padding: EdgeInsets.symmetric(vertical: 12),
-                            child: SkeletonBoard(rows: 4),
+                            child: LiveStatus(child: SkeletonBoard(rows: 4)),
                           ),
                   if (!_timetable && s != null)
                     ..._directions(
@@ -524,7 +584,7 @@ class _LinePanelState extends State<LinePanel>
     final shown = on;
     final Widget chips;
     if (groups.length == 1) {
-      chips = Text(
+      chips = SectionHeading(
         '→ ${titleCase(groups.first.to)}',
         style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
       );
@@ -580,7 +640,7 @@ class _LinePanelState extends State<LinePanel>
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(
+                    child: SectionHeading(
                       '→ ${titleCase(g.to)}',
                       style: const TextStyle(
                         fontSize: 15,
@@ -627,7 +687,7 @@ class _LinePanelState extends State<LinePanel>
       chips,
       if (starts && routes.length <= _drawMax) ...[
         const SizedBox(height: 12),
-        Text(
+        SectionHeading(
           context.l10n.lineStarts(routes.length),
           style: TextStyle(
             fontSize: 13,
@@ -776,7 +836,7 @@ class _LinePanelState extends State<LinePanel>
     return [
       Padding(
         padding: const EdgeInsets.only(top: 12, bottom: 4),
-        child: Text(
+        child: SectionHeading(
           tx.linePickRoute(rs.length),
           style: TextStyle(
             fontSize: 13,
@@ -1305,6 +1365,18 @@ class _LinePanelState extends State<LinePanel>
       onTap: () async {
         final d = Deps.of(context);
         final before = mapSel.value;
+        final line = widget.line;
+        StationSel? station;
+        try {
+          station = await _lineStation(d.api, line, stopId, st);
+        } catch (_) {
+          // A missing station index still leaves the ordinary stop usable.
+        }
+        if (!mounted || mapSel.value != before || widget.line != line) return;
+        if (station != null) {
+          mapSel.value = station;
+          return;
+        }
         var all = const <String>[];
         try {
           all = linesAt(
@@ -1317,7 +1389,7 @@ class _LinePanelState extends State<LinePanel>
         } catch (_) {
           /* no index (offline): the stop opens with this line */
         }
-        if (mapSel.value != before)
+        if (!mounted || mapSel.value != before || widget.line != line)
           return; // the user picked something else meanwhile (#38)
         mapSel.value = StopSel(
           StopRef(
@@ -1425,7 +1497,7 @@ class _LinePanelState extends State<LinePanel>
       if (snap.connectionState != ConnectionState.done) {
         return const Padding(
           padding: EdgeInsets.symmetric(vertical: 12),
-          child: SkeletonBoard(rows: 3),
+          child: LiveStatus(child: SkeletonBoard(rows: 3)),
         );
       }
       final j = snap.data;
@@ -1435,11 +1507,13 @@ class _LinePanelState extends State<LinePanel>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                snap.hasError
-                    ? context.l10n.lineScheduleError
-                    : context.l10n.lineScheduleMissing,
-                style: TextStyle(color: t.muted),
+              LiveStatus(
+                child: Text(
+                  snap.hasError
+                      ? context.l10n.lineScheduleError
+                      : context.l10n.lineScheduleMissing,
+                  style: TextStyle(color: t.muted),
+                ),
               ),
               if (snap.hasError) ...[
                 const SizedBox(height: 10),
@@ -1475,9 +1549,11 @@ class _LinePanelState extends State<LinePanel>
       if (dirs.isEmpty)
         return Padding(
           padding: const EdgeInsets.symmetric(vertical: 12),
-          child: Text(
-            context.l10n.lineNoRunsToday,
-            style: TextStyle(color: t.muted),
+          child: LiveStatus(
+            child: Text(
+              context.l10n.lineNoRunsToday,
+              style: TextStyle(color: t.muted),
+            ),
           ),
         );
       final agency = cityAgency(Deps.of(context).store.city, context.l10n);
@@ -1528,7 +1604,7 @@ class _LinePanelState extends State<LinePanel>
                   return [
                     Padding(
                       padding: const EdgeInsets.only(top: 12, bottom: 2),
-                      child: Text(
+                      child: SectionHeading(
                         '→ ${titleCase(dir['headsign'] as String? ?? '')}',
                         style: const TextStyle(
                           fontSize: 15,
@@ -1632,9 +1708,11 @@ class _LinePanelState extends State<LinePanel>
   List<Widget> _buses(Tones t, LineStatic s, List<Vehicle> vs) {
     if (vs.isEmpty)
       return [
-        Text(
-          context.l10n.lineNoGps,
-          style: TextStyle(fontSize: 13, color: t.muted),
+        LiveStatus(
+          child: Text(
+            context.l10n.lineNoGps,
+            style: TextStyle(fontSize: 13, color: t.muted),
+          ),
         ),
       ];
     final held = Deps.of(context).live.qualityOf(widget.line);

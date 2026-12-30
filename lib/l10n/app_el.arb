@@ -616,6 +616,13 @@
   "stationDeparturesFailed": "Δεν φόρτωσαν οι αναχωρήσεις. Νέα προσπάθεια σε λίγο.",
   "stationBusStopsNear": "Στάσεις λεωφορείων κοντά",
   "stationNoTrain": "Κανένα τρένο στις επόμενες ώρες.",
+  "railExactTitle": "Να έρθει η ειδοποίηση στην ώρα της;",
+  "railExactBody": "Ενεργοποίησε την άδεια «Ξυπνητήρια και υπενθυμίσεις» στις ρυθμίσεις του Android για να έρθει η ειδοποίηση στην ώρα της.",
+  "railInexact": "Χωρίς άδεια για ακριβείς ειδοποιήσεις, η ειδοποίηση μπορεί να καθυστερήσει.",
+  "railSnapshot": "Η ειδοποίηση βασίζεται στην ώρα που βλέπεις εδώ. Δεν αλλάζει αν το δρομολόγιο καθυστερήσει.",
+  "railBefore": "Ειδοποίηση πριν από την εκτιμώμενη άφιξη",
+  "railCancel": "Ακύρωση ειδοποίησης άφιξης",
+  "railFailure": "Δεν έγινε η αλλαγή στην ειδοποίηση άφιξης. Δοκίμασε ξανά.",
   "stationTrain": "Τρένο {train}",
   "@stationTrain": {
     "placeholders": {
@@ -2347,6 +2354,51 @@
     }
   },
   "statsLongSource": "Μόνο πλήρεις μέρες (χωρίς κενά στις καταγραφές). Πηγή: καταγραφές θέσεων των λεωφορείων από τον server μας.",
+  "statsAccuracyTitle": "Ακρίβεια των αφίξεων",
+  "statsAccuracyRead": "{from}–{to}: {measured} προβλέψεις σε {stops} στάσεις, με λεωφορείο έως 20′ μακριά.",
+  "@statsAccuracyRead": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      },
+      "measured": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "stops": {
+        "type": "int"
+      }
+    }
+  },
+  "statsAccuracyColIn": "Έρχεται σε",
+  "statsAccuracyColUsually": "Συνήθως",
+  "statsAccuracyColWithin": "Μέσα σε 2′",
+  "statsAccuracyUpTo5": "έως 5′",
+  "statsAccuracySaid": "Λεωφορείο που έρχεται σε {range}: συνήθως πέφτουμε έξω {error}, {pct}% μέσα σε 2 λεπτά",
+  "@statsAccuracySaid": {
+    "placeholders": {
+      "range": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      },
+      "pct": {
+        "type": "int"
+      }
+    }
+  },
+  "statsAccuracyNote": "Η ώρα άφιξης που δείχνει ο χάρτης, μπροστά στην ώρα που πέρασε το λεωφορείο από τη στάση (GPS). «Συνήθως»: οι μισές προβλέψεις πέφτουν έξω λιγότερο. Πάνω από 20′ η πρόβλεψη είναι πιο χοντρική, γιατί το λεωφορείο συχνά δεν έχει ξεκινήσει ακόμα. Σε {pct}% των προβλέψεων δεν είδαμε το λεωφορείο να περνά (συνήθως κενό στο GPS) και δεν μετράνε. Ανανεώνεται κάθε εβδομάδα.",
+  "@statsAccuracyNote": {
+    "placeholders": {
+      "pct": {
+        "type": "int"
+      }
+    }
+  },
   "statsWorst": "Χειρότερες γραμμές",
   "statsDaysCount": "{count, plural, =1{1 μέρα} other{{count} μέρες}}",
   "@statsDaysCount": {
@@ -2616,10 +2668,6 @@
   },
   "lineRemoveMine": "Βγάλε από τις γραμμές μου",
   "lineAddMine": "Στις γραμμές μου",
-  "lineFitRoute": "Όλη η γραμμή",
-  "@lineFitRoute": {
-    "description": "Line card header button: zooms the map to show the whole route."
-  },
   "lineMaxMine": "Ως 5 γραμμές. Βγάλε μία από τις γραμμές σου πρώτα.",
   "lineNow": "Τώρα",
   "@lineNow": {
@@ -3316,6 +3364,14 @@
   "mapCompassOff": "Σταμάτα την πυξίδα",
   "@mapCompassOff": {
     "description": "Map button tooltip while the map follows the compass."
+  },
+  "mapAutoFrameOn": "Αυτόματο ζουμ: ενεργό — πάτα για να το κλείσεις",
+  "@mapAutoFrameOn": {
+    "description": "Map lock toggle tooltip when auto-zoom is enabled."
+  },
+  "mapAutoFrameOff": "Αυτόματο ζουμ: κλειστό — πάτα για να το ανοίξεις",
+  "@mapAutoFrameOff": {
+    "description": "Map lock toggle tooltip when auto-zoom is disabled."
   },
   "lineStopsCount": "Στάσεις · {n}",
   "@lineStopsCount": {
@@ -4750,5 +4806,24 @@
   "@etaRangeSpoken": {"placeholders": {"low": {"type": "int"}, "high": {"type": "int"}}},
   "etaAboutSpoken": "{count, plural, =1{περίπου 1 λεπτό} other{περίπου {count} λεπτά}}",
   "@etaAboutSpoken": {"placeholders": {"count": {"type": "int"}}},
-  "helpEtaRangeText": "Το 3–7′ σημαίνει ότι το λεωφορείο έρχεται συνήθως μέσα σε αυτά τα λεπτά: περίπου 8 στις 10 φορές, από μετρήσεις Δεκεμβρίου στην Αθήνα."
+  "helpEtaRangeText": "Το 3–7′ σημαίνει ότι το λεωφορείο έρχεται συνήθως μέσα σε αυτά τα λεπτά: περίπου 8 στις 10 φορές, από μετρήσεις Δεκεμβρίου στην Αθήνα.",
+  "muniReportLink": "Κάτι δεν ισχύει;",
+  "muniReportThanks": "Ευχαριστούμε. Θα ελέγξουμε το ωράριο με την πηγή του δήμου.",
+  "muniReportMunicipality": "Δήμος",
+  "muniReportLine": "Γραμμή",
+  "muniReportStop": "Στάση",
+  "muniReportShown": "Έδειξε",
+  "muniReportNoneShown": "κανένα άλλο σήμερα",
+  "muniReportWhat": "Τι δεν ισχύει;",
+  "muniReportNoShow": "Δεν πέρασε",
+  "muniReportOtherTime": "Πέρασε άλλη ώρα",
+  "muniReportWrongRoute": "Άλλη διαδρομή ή στάση",
+  "muniReportDiscontinued": "Δεν κυκλοφορεί πια",
+  "muniReportOther": "Άλλο",
+  "muniReportDetails": "Λεπτομέρειες",
+  "muniReportDetailsOptional": "Λεπτομέρειες (προαιρετικά)",
+  "muniReportHint": "π.χ. Περίμενα από τις 14:00, πέρασε 14:25. Ή: Στη στάση γράφει άλλο ωράριο.",
+  "muniReportNote": "Στέλνονται τα παραπάνω και η ώρα τώρα ({time}). Όχι η θέση σου.",
+  "@muniReportNote": {"placeholders": {"time": {"type": "String"}}},
+  "muniReportFailed": "Δεν στάλθηκε. Δοκίμασε ξανά."
 }

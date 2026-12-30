@@ -323,7 +323,7 @@ class _QualityPillState extends State<QualityPill> {
         : l.qualityLevelMuchWorse;
     return Row(
       children: [
-        // The meter: lit bars in the level's colour, the rest outlined.
+        // The meter: lit bars in the level's colour, the rest faint.
         for (var b = 1; b <= 3; b++)
           Container(
             width: 4,
@@ -332,7 +332,7 @@ class _QualityPillState extends State<QualityPill> {
             decoration: BoxDecoration(
               color: b <= q.level
                   ? qualityLevelColor(brightness, q.level)
-                  : t.outline,
+                  : t.muted.withValues(alpha: .3),
               borderRadius: BorderRadius.circular(1),
             ),
           ),
