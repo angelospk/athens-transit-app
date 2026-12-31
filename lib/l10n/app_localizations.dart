@@ -788,6 +788,36 @@ abstract class AppLocalizations {
   /// **'Μετρό, τραμ, προαστιακός'**
   String get plannerWithMetro;
 
+  /// No description provided for @plannerSamePoint.
+  ///
+  /// In el, this message translates to:
+  /// **'Αφετηρία και προορισμός είναι το ίδιο σημείο.'**
+  String get plannerSamePoint;
+
+  /// No description provided for @plannerChangeTo.
+  ///
+  /// In el, this message translates to:
+  /// **'Άλλαξε προορισμό'**
+  String get plannerChangeTo;
+
+  /// No description provided for @plannerWalkTitle.
+  ///
+  /// In el, this message translates to:
+  /// **'Με τα πόδια'**
+  String get plannerWalkTitle;
+
+  /// Estimated walk distance and minutes.
+  ///
+  /// In el, this message translates to:
+  /// **'{m} μ. · περίπου {min}′'**
+  String plannerWalkEstimate(int m, int min);
+
+  /// No description provided for @plannerShowTransit.
+  ///
+  /// In el, this message translates to:
+  /// **'Δείξε και συγκοινωνία'**
+  String get plannerShowTransit;
+
   /// No description provided for @plannerLinesFailed.
   ///
   /// In el, this message translates to:

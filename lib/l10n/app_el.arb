@@ -271,6 +271,22 @@
     }
   },
   "plannerWithMetro": "Μετρό, τραμ, προαστιακός",
+  "plannerSamePoint": "Αφετηρία και προορισμός είναι το ίδιο σημείο.",
+  "plannerChangeTo": "Άλλαξε προορισμό",
+  "plannerWalkTitle": "Με τα πόδια",
+  "plannerWalkEstimate": "{m} μ. · περίπου {min}′",
+  "@plannerWalkEstimate": {
+    "description": "Estimated walk distance and minutes.",
+    "placeholders": {
+      "m": {
+        "type": "int"
+      },
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "plannerShowTransit": "Δείξε και συγκοινωνία",
   "plannerLinesFailed": "Δεν φόρτωσαν οι γραμμές. Χρειάζεται σύνδεση την πρώτη φορά.",
   "plannerPickFrom": "Διάλεξε από πού φεύγεις ή δώσε άδεια τοποθεσίας: έτσι υπολογίζεται πόσο περπατάς ως τη στάση.",
   "plannerPickTo": "Διάλεξε πού πας. Θα δεις λεωφορεία χωρίς αλλαγή ή με μία, και μετρό, τραμ ή προαστιακό όταν σε βολεύει.",

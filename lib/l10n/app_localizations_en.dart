@@ -402,6 +402,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get plannerWithMetro => 'Metro, tram, suburban rail';
 
   @override
+  String get plannerSamePoint => 'Origin and destination are the same point.';
+
+  @override
+  String get plannerChangeTo => 'Change destination';
+
+  @override
+  String get plannerWalkTitle => 'Walk';
+
+  @override
+  String plannerWalkEstimate(int m, int min) {
+    return '$m m · about $min min';
+  }
+
+  @override
+  String get plannerShowTransit => 'Show transit';
+
+  @override
   String get plannerLinesFailed =>
       'The lines didn’t load. You need a connection the first time.';
 

@@ -210,6 +210,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
   bool _initialized = false;
   DateTime? _at; // UTC instant; null: now
   bool _last = false; // the last trip of the day (last=true)
+  String? _transitFor; // the pair whose transit was asked for on close ends
   bool get _inAthens => Deps.of(context).api.city == City.athens;
   Set<PlanMode> get _modes =>
       _inAthens ? Deps.of(context).store.planModes : PlanMode.all;
@@ -356,21 +357,46 @@ class _PlannerScreenState extends State<PlannerScreen> {
     });
   }
 
+  String _pairKey(_End from, _End to) {
+    String pts(List<Pt> ps) =>
+        ps.map((p) => '${p.$1},${p.$2}').join(';');
+    return '${from.label}|${pts(from.pts)}|${to.label}|${pts(to.pts)}';
+  }
+
+  bool _noTransit(_End from, _End to) {
+    final r = tp.endsRelation(from.label, from.pts, to.label, to.pts);
+    return r == tp.EndsRelation.same ||
+        (r == tp.EndsRelation.close && _transitFor != _pairKey(from, to));
+  }
+
+  void _dropPlan() {
+    _timedKey = _planKey = null;
+    _timed = null;
+    _scheduledPlan = _livePlan = null;
+    _boardsInFlight = null;
+    _planBusy = false;
+    _requeryAfter = null;
+    _planSeq++;
+  }
+
   void _clear() {
     setState(() {
       _from = _to = null;
       _at = null;
       _last = false;
       _autoLocate = _locating = false;
-      _timedKey = _planKey = null;
-      _timed = null;
-      _scheduledPlan = _livePlan = null;
-      _boardsInFlight = null;
-      _planBusy = false;
-      _requeryAfter = null;
-      _planSeq++;
+      _transitFor = null;
+      _dropPlan();
     });
     clearTripPreview();
+  }
+
+  void _changeTo() {
+    setState(() {
+      _to = null;
+      _transitFor = null;
+      _dropPlan();
+    });
   }
 
   Future<void> _pick(bool from) async {
@@ -422,6 +448,13 @@ class _PlannerScreenState extends State<PlannerScreen> {
   Widget build(BuildContext context) {
     final t = context.tones;
     final from = _from, to = _to, ix = _ix;
+    final relation = from != null && to != null
+        ? tp.endsRelation(from.label, from.pts, to.label, to.pts)
+        : null;
+    final samePoint = relation == tp.EndsRelation.same;
+    final close = relation == tp.EndsRelation.close;
+    final pairKey = from != null && to != null ? _pairKey(from, to) : null;
+    final walkFirst = close && _transitFor != pairKey;
     final rail = Deps.of(context)
         .api
         .city
@@ -484,59 +517,73 @@ class _PlannerScreenState extends State<PlannerScreen> {
             ),
           ),
           const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            children: [
-              if (from == null || to == null)
-                ActionChip(
-                  avatar: const Icon(Icons.map_outlined, size: 18),
-                  label: Text(context.l10n.plannerPickOnMap),
-                  onPressed: () => _pickOnMap(from == null),
+          if (samePoint) _samePointCard(t),
+          if (!samePoint && !walkFirst)
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                if (from == null || to == null)
+                  ActionChip(
+                    avatar: const Icon(Icons.map_outlined, size: 18),
+                    label: Text(context.l10n.plannerPickOnMap),
+                    onPressed: () => _pickOnMap(from == null),
+                  ),
+                ChoiceChip(
+                  label: Text(context.l10n.plannerNow),
+                  selected: _at == null && !_last,
+                  onSelected: (_) => setState(() {
+                    _at = null;
+                    _last = false;
+                  }),
                 ),
-              ChoiceChip(
-                label: Text(context.l10n.plannerNow),
-                selected: _at == null && !_last,
-                onSelected: (_) => setState(() {
-                  _at = null;
-                  _last = false;
-                }),
-              ),
-              ChoiceChip(
-                avatar: const Icon(Icons.schedule, size: 18),
-                label: Text(
-                  _at == null
-                      ? context.l10n.plannerLater
-                      : _departureLabel(context, _at!),
+                ChoiceChip(
+                  avatar: const Icon(Icons.schedule, size: 18),
+                  label: Text(
+                    _at == null
+                        ? context.l10n.plannerLater
+                        : _departureLabel(context, _at!),
+                  ),
+                  selected: _at != null,
+                  onSelected: (_) async {
+                    final got = await showDialog<_DepartureChoice>(
+                      context: context,
+                      builder: (_) => _DeparturePicker(initial: _at),
+                    );
+                    if (got != null && mounted) {
+                      setState(() {
+                        _at = got.at;
+                        _last = false;
+                      });
+                    }
+                  },
                 ),
-                selected: _at != null,
-                onSelected: (_) async {
-                  final got = await showDialog<_DepartureChoice>(
-                    context: context,
-                    builder: (_) => _DeparturePicker(initial: _at),
-                  );
-                  if (got != null && mounted) {
-                    setState(() {
-                      _at = got.at;
-                      _last = false;
-                    });
-                  }
-                },
+                ChoiceChip(
+                  key: const ValueKey('plannerLast'),
+                  avatar: const Icon(Icons.nightlight_outlined, size: 18),
+                  label: Text(_lastLabel(context)),
+                  selected: _last,
+                  onSelected: (_) => setState(() {
+                    _at = null;
+                    _last = true;
+                  }),
+                ),
+                if (rail && !_restricted) _metroChip(ix, from, to),
+              ],
+            ),
+          if (!samePoint && !walkFirst && _inAthens) _modeChips(),
+          if (close && from != null && to != null) ...[
+            _walkCard(t, tp.endsGapM(from.pts, to.pts)),
+            if (walkFirst)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  key: const ValueKey('plannerShowTransit'),
+                  onPressed: () => setState(() => _transitFor = pairKey),
+                  child: Text(context.l10n.plannerShowTransit),
+                ),
               ),
-              ChoiceChip(
-                key: const ValueKey('plannerLast'),
-                avatar: const Icon(Icons.nightlight_outlined, size: 18),
-                label: Text(_lastLabel(context)),
-                selected: _last,
-                onSelected: (_) => setState(() {
-                  _at = null;
-                  _last = true;
-                }),
-              ),
-              if (rail && !_restricted) _metroChip(ix, from, to),
-            ],
-          ),
-          if (_inAthens) _modeChips(),
+          ],
           const SizedBox(height: 8),
           if (ix == null && !_failed)
             Padding(
@@ -566,7 +613,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
                 ],
               ),
             ),
-          if (ix != null && from != null && to != null)
+          if (ix != null && from != null && to != null && !samePoint && !walkFirst)
             ..._results(t, ix, from, to),
           if (ix != null && (from == null || to == null))
             Padding(
@@ -624,6 +671,45 @@ class _PlannerScreenState extends State<PlannerScreen> {
     );
   }
 
+  Widget _samePointCard(Tones t) => Card(
+    key: const ValueKey('plannerSamePoint'),
+    elevation: 0,
+    color: t.surface,
+    margin: const EdgeInsets.only(top: 8),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(context.l10n.plannerSamePoint),
+          TextButton(
+            key: const ValueKey('plannerChangeTo'),
+            onPressed: _changeTo,
+            child: Text(context.l10n.plannerChangeTo),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _walkCard(Tones t, double gapM) {
+    final l = context.l10n;
+    final w = tp.walkEstimate(gapM);
+    return Card(
+      key: const ValueKey('planWalkCard'),
+      elevation: 0,
+      color: t.surface,
+      margin: const EdgeInsets.only(top: 8),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      child: ListTile(
+        leading: Icon(Icons.directions_walk, color: t.muted),
+        title: Text(l.plannerWalkTitle),
+        subtitle: Text(l.plannerWalkEstimate(w.m.round(), w.min)),
+      ),
+    );
+  }
+
   // While the backend's timed trips show, «Με μετρό» changes nothing (they hold the metro already): no chip.
   // It stays with no timed trips (offline, another city, a failed request).
   Widget _metroChip(TripIndex? ix, _End? from, _End? to) {
@@ -634,7 +720,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
       showCheckmark: false,
       onSelected: (v) => setState(() => _metro = v),
     );
-    final f = ix != null && from != null && to != null
+    final f = ix != null && from != null && to != null && !_noTransit(from, to)
         ? _timedFor(from, to)
         : null;
     if (f == null) return chip;
@@ -757,6 +843,10 @@ class _PlannerScreenState extends State<PlannerScreen> {
   );
 
   Future<PlanResponse?>? _timedFor(_End from, _End to) {
+    if (_noTransit(from, to)) {
+      if (_timedKey != null) _dropPlan();
+      return null;
+    }
     // «Now» asks again every 5 minutes (the trips leave, a failed request gets another go); a set time once.
     final nowS = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final modes = _modes;
@@ -822,6 +912,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
     _End to,
     List<Widget> Function(PlanResponse? r, List<Itinerary> its) rest,
   ) {
+    if (_noTransit(from, to)) return const SizedBox.shrink();
     final f = _timedFor(from, to);
     if (f == null) {
       return Column(
@@ -1099,6 +1190,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
   }
 
   List<Widget> _results(Tones t, TripIndex ix, _End from, _End to) {
+    if (_noTransit(from, to)) return const [];
     final (:direct, :changes, :metro, :combo, :rail, :railCombo) = _planFor(
       ix,
       from,
