@@ -19,6 +19,9 @@ const double _walkMpm = 75; // 4.5 km/h
 const double _detour = 1.3; // streets are longer than the straight line
 const double _rideMpm = 250; // 15 km/h, stops included
 const double _clusterM = 800;
+/// Ends closer than this are the same point; closer than [closeEndM] are walkable.
+const double sameEndM = 30;
+const double closeEndM = 300;
 
 /// A place to start or end at: stops of one name close together, an area or street (geocoder), the
 /// user's location, a metro station, or a suburban rail (Προαστιακός) station.
@@ -121,6 +124,39 @@ Pt centre(List<Pt> pts) {
   }
   return (lat / pts.length, lon / pts.length);
 }
+
+/// Metres between the nearest pair of points of two places.
+double endsGapM(List<Pt> a, List<Pt> b) {
+  var gap = double.infinity;
+  for (final p in a) {
+    for (final q in b) {
+      final d = distM(p, q);
+      if (d < gap) gap = d;
+    }
+  }
+  return gap;
+}
+
+enum EndsRelation { same, close, far }
+
+/// "same": the same point (centres within [sameEndM], or points within [sameEndM] with the same
+/// name); "close": walkable (under [closeEndM]); "far": the planner asks for transit.
+EndsRelation endsRelation(
+  String fromLabel,
+  List<Pt> fromPts,
+  String toLabel,
+  List<Pt> toPts,
+) {
+  if (distM(centre(fromPts), centre(toPts)) < sameEndM) return EndsRelation.same;
+  final gap = endsGapM(fromPts, toPts);
+  if (gap < sameEndM && fold(fromLabel) == fold(toLabel)) return EndsRelation.same;
+  if (gap < closeEndM) return EndsRelation.close;
+  return EndsRelation.far;
+}
+
+/// Walking distance on streets and minutes at 4.5 km/h.
+({double m, int min}) walkEstimate(double metres) =>
+    (m: metres * _detour, min: max(1, (metres * _detour / _walkMpm).round()));
 
 /// Natural line order: digit runs by value, so "2" < "10" and "A1" < "A2".
 int _byLine(String a, String b) {

@@ -411,6 +411,24 @@ class AppLocalizationsEl extends AppLocalizations {
   String get plannerWithMetro => 'Μετρό, τραμ, προαστιακός';
 
   @override
+  String get plannerSamePoint =>
+      'Αφετηρία και προορισμός είναι το ίδιο σημείο.';
+
+  @override
+  String get plannerChangeTo => 'Άλλαξε προορισμό';
+
+  @override
+  String get plannerWalkTitle => 'Με τα πόδια';
+
+  @override
+  String plannerWalkEstimate(int m, int min) {
+    return '$m μ. · περίπου $min′';
+  }
+
+  @override
+  String get plannerShowTransit => 'Δείξε και συγκοινωνία';
+
+  @override
   String get plannerLinesFailed =>
       'Δεν φόρτωσαν οι γραμμές. Χρειάζεται σύνδεση την πρώτη φορά.';
 
