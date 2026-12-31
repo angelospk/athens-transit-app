@@ -1,6 +1,6 @@
 // Map-first: home is only the floating bar; a card folds to a thin bar above the navigation bar, a tap on the handle
 // moves it one place on, and the open bus stays open. A bus opened from its line sits in the map above its sheet; a line whose
-// static comes late does not undo the user's own browsing; metro, tram and suburban step aside while a line or a bus
+// static comes late does not undo the user's own browsing; rail tracks step aside while stations remain visible while a line or a bus
 // is open and come back after, the user's choice untouched.
 import 'dart:async';
 import 'dart:convert';
@@ -12,6 +12,7 @@ import 'package:athens_transit/ui/map_sel.dart';
 import 'package:athens_transit/ui/vehicle_screen.dart';
 import 'package:athens_transit/ui/widgets.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart' show timeDilation;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
@@ -29,6 +30,10 @@ void main() {
   testWidgets(
     'map-first sheet, camera framing and quiet rail on a line and its bus',
     (t) async {
+      // This scenario exercises the spring even on devices set to remove animations.
+      t.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures();
+      addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
       final releaseLine = Completer<void>();
       final net = athens()
         ..on(r'/static/v1/lines/040\.json$', (_) async {
@@ -86,6 +91,8 @@ void main() {
         expect(find.byKey(const ValueKey('homeBarHandle')), findsOneWidget);
 
         // A line whose static comes late: the user moves the map meanwhile, and the camera stays where they took it.
+        store.setRail(tracks: true);
+        await until(() => map.visibleTracks, 'tracks on before selection');
         await openLine(t, '040');
         await t.tap(find.text('Πειραιάς - Σύνταγμα').first);
         await t.pump(const Duration(milliseconds: 300));
@@ -113,11 +120,10 @@ void main() {
           lessThan(1e-5),
           reason: 'a late fit moved the map',
         );
-        // The line reads alone: rail steps aside; the user's choice is kept.
-        await until(
-          () => map.visibleRail == (false, false, false),
-          'rail stepped aside',
-        );
+        // Station dots stay visible for exploration. Tracks step aside while the line is open.
+        await until(() => !map.visibleTracks, 'tracks hidden on line');
+        expect(map.visibleRail, (true, true, true));
+        expect(store.showTracks, isTrue);
         expect(
           (store.showMetro, store.showTram, store.showRail),
           (true, true, true),
@@ -125,6 +131,9 @@ void main() {
         expect(sheetH(), closeTo(mapH * .5, 4));
 
         // Its bus: in the map between the search bar and the half sheet.
+        await t.tap(find.byKey(const ValueKey('mapAutoFrameBtn')));
+        await beat(t);
+        expect(store.autoFrame, isTrue);
         await t.tap(await busRow(t, '44548'));
         await waitFor(t, find.textContaining('εδώ τώρα'));
         await idle(t, const Duration(seconds: 2));
@@ -143,6 +152,8 @@ void main() {
           expect(q.x / k, closeTo(t.view.physicalSize.width / dpr / 2, 60));
         }
 
+        expect(map.visibleTracks, isFalse);
+        expect(map.visibleRail, (true, true, true));
         await checkBus();
         final visibleMap =
             Offset.zero & (t.getSize(find.byType(MapLibreMap)) * k.toDouble());
@@ -185,6 +196,10 @@ void main() {
         );
         Offset insideBusList(double dy) =>
             t.getTopLeft(busList) + Offset(16, dy);
+        // Give a slow emulator time to deliver the touch during the 220 ms opening.
+        final speed = timeDilation;
+        addTearDown(() => timeDilation = speed);
+        timeDilation = 5;
         await t.tap(grip);
         // Real frames can arrive late on the emulator. Interrupt the first
         // visible movement instead of sleeping through most of the transition.
@@ -198,6 +213,7 @@ void main() {
         final heldHeight = sheetH();
         expect(heldHeight, inExclusiveRange(middleHeight + 4, mapH * .92 - 4));
         final touch = await t.startGesture(insideBusList(12));
+        timeDilation = speed;
         await t.pump(const Duration(milliseconds: 250));
         expect(sheetH(), closeTo(heldHeight, 1));
         await touch.up();
@@ -288,10 +304,8 @@ void main() {
 
         // Closed: home again, the rail back as the user left it.
         await t.tap(find.byType(CloseSel));
-        await until(
-          () => map.visibleRail == (true, true, true),
-          'rail came back',
-        );
+        await until(() => map.visibleTracks, 'tracks restored');
+        expect(map.visibleRail, (true, true, true));
         expect(mapSel.value, isNull);
         await idle(t, const Duration(seconds: 1));
         expect(

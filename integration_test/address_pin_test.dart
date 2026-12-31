@@ -56,18 +56,21 @@ void main() {
         // The address layer misses once; the street fallback keeps the number preview-only.
         final warning = find.textContaining('Δεν επιβεβαιώθηκε ο αριθμός 30');
         await waitFor(t, warning);
-        expect(find.byIcon(Icons.directions), findsNothing);
+        final result = find.ancestor(
+          of: warning,
+          matching: find.byType(ListTile),
+        );
+        expect(result, findsOneWidget);
+        expect(
+          find.descendant(of: result, matching: find.byIcon(Icons.directions)),
+          findsNothing,
+        );
         expect(requests, [
           ('Πανεπιστημίου 30', 'address', '1'),
           ('Πανεπιστημίου', null, null),
         ]);
 
-        await t.tap(
-          find.ancestor(
-            of: find.byIcon(Icons.place_outlined),
-            matching: find.byType(ListTile),
-          ),
-        );
+        await t.tap(result);
         await waitFor(t, find.byKey(const ValueKey('placePickPin')));
         expect(
           find.textContaining('Δεν επιβεβαιώθηκε ο αριθμός 30'),

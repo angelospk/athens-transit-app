@@ -177,8 +177,11 @@ void main() {
             'stop': {'code': '040054'},
           }),
         );
-      // The trip as a message: the switch reads what it would send (the launcher is the test's).
+      // The trip as a message: exercise the share link when the bot is unavailable.
       final shared = <Uri>[];
+      final previousRequester = tripTelegramRequester;
+      tripTelegramRequester = (_, _) async => null;
+      addTearDown(() => tripTelegramRequester = previousRequester);
       final previousLauncher = tripShareLauncher;
       tripShareLauncher = (url) async {
         shared.add(url);
@@ -197,12 +200,12 @@ void main() {
         await t.tap(row.first);
         await waitFor(t, find.byType(RouteScreen));
 
-        // The trip's own two switches.
+        // The trip's reminder and share buttons.
         const reminder = ValueKey('routeStartReminder');
         const telegram = ValueKey('routeShareTelegram');
-        await waitFor(t, find.text('Πες μου πότε να ξεκινήσω'));
-        expect(find.text('Στείλε το στο Telegram'), findsOneWidget);
-        expect(t.widget<SwitchListTile>(find.byKey(reminder)).value, isFalse);
+        await waitFor(t, find.byTooltip('Πες μου πότε να ξεκινήσω'));
+        expect(find.byTooltip('Στείλε το στο Telegram'), findsOneWidget);
+        expect(t.widget<IconButton>(find.byKey(reminder)).isSelected, isFalse);
         await idle(t, const Duration(seconds: 1));
 
         // A bus step opens its stop's board here, not the stop's page; a second tap closes it.
@@ -235,10 +238,11 @@ void main() {
         await t.tap(find.byKey(const ValueKey('routeStepTap1')));
         await waitGone(t, find.byKey(board));
 
-        // «Στείλε το στο Telegram»: the trip and its start time, and the switch says it opened.
+        // «Στείλε το στο Telegram»: the trip and its start time, in the link passed to Telegram.
         await t.tap(find.byKey(telegram));
-        await waitFor(t, find.textContaining('Άνοιξε το Telegram'));
-        expect(t.widget<SwitchListTile>(find.byKey(telegram)).value, isTrue);
+        await waitUntil(t, () => shared.isNotEmpty, 'the Telegram share link');
+        expect(shared.single.host, 't.me');
+        expect(shared.single.path, '/share/url');
         final text = shared.single.queryParameters['text']!;
         expect(text, startsWith('Διαδρομή: Κηφισιά → Σύνταγμα'));
         expect(text, contains('Ξεκίνα στις ${_hm(departAt)}'));
@@ -248,10 +252,7 @@ void main() {
             '040 προς ${titleCase('ΤΕΛΟΣ')}: ${titleCase('ΑΡΧΗ')} → ${titleCase('ΤΕΛΟΣ')}',
           ),
         );
-        expect(
-          find.text('Άνοιξε το Telegram · Ξεκίνα στις ${_hm(departAt)}'),
-          findsOneWidget,
-        );
+        expect(t.widget<IconButton>(find.byKey(telegram)).onPressed, isNotNull);
         await idle(t, const Duration(seconds: 1));
 
         // «Πες μου πότε να ξεκινήσω»: the answer to the notification question is the rider's tap, not a
@@ -268,18 +269,23 @@ void main() {
           () => messenger.setMockMethodCallHandler(permissions, null),
         );
         await t.tap(find.byKey(reminder));
-        await waitFor(
+        await waitUntil(
           t,
-          find.textContaining('Θα σου πω στις ${_hm(departAt)}'),
+          () => t
+              .widget<IconButton>(find.byKey(reminder))
+              .tooltip!
+              .startsWith('Θα σου πω στις ${_hm(departAt)}'),
+          'the armed reminder time',
         );
-        expect(t.widget<SwitchListTile>(find.byKey(reminder)).value, isTrue);
+        expect(t.widget<IconButton>(find.byKey(reminder)).isSelected, isTrue);
         expect(await AlertService.startReminder(), (
           key: 'Κηφισιά→Σύνταγμα@$departAt',
           at: departAt,
         ));
         // Off again: nothing stays armed for a trip the rider no longer wants a reminder for.
         await t.tap(find.byKey(reminder));
-        await waitGone(t, find.textContaining('Θα σου πω στις'));
+        await waitFor(t, find.byTooltip('Πες μου πότε να ξεκινήσω'));
+        expect(t.widget<IconButton>(find.byKey(reminder)).isSelected, isFalse);
         expect(await AlertService.startReminder(), isNull);
 
         // «Κάρτα στάσης ›» is the full stop card, on the map, as the step opened before.

@@ -42,7 +42,14 @@ void main() {
         matching: find.byType(FilterChip),
       );
       await waitFor(t, chips);
-      final searchBottom = t.getBottomLeft(chips.first).dy;
+      // The city picker sits below the mode chips. Wait for the keyboard
+      // animation before measuring the exposed part of the map.
+      await t.pumpAndSettle(
+        const Duration(milliseconds: 100),
+        EnginePhase.sendSemanticsUpdate,
+        const Duration(seconds: 5),
+      );
+      final searchBottom = t.getBottomLeft(find.byType(SearchField)).dy;
       final keyboardTop =
           (t.view.physicalSize.height - t.view.viewInsets.bottom) /
           t.view.devicePixelRatio;
@@ -50,11 +57,14 @@ void main() {
       final map = find.byType(MapLibreMap);
       final bounds = t.getRect(map);
       final point = Offset(bounds.center.dx, (searchBottom + keyboardTop) / 2);
+      expect(bounds.contains(point), isTrue);
+      // The search dismissal barrier receives taps over the map.
+      final barrier = find.byKey(const ValueKey('searchDismissScrim'));
       final alignment = Alignment(
         0,
         2 * (point.dy - bounds.top) / bounds.height - 1,
       );
-      expect(map.hitTestable(at: alignment), findsOneWidget);
+      expect(barrier.hitTestable(at: alignment), findsOneWidget);
       await t.tapAt(point);
 
       await waitUntil(
@@ -64,6 +74,7 @@ void main() {
       );
       expect(t.widget<EditableText>(input).focusNode.hasFocus, isFalse);
       expect(chips, findsNothing);
+      expect(barrier, findsNothing);
     });
   });
 }

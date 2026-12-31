@@ -45,8 +45,16 @@ void main() {
       await openLine(t, '12');
       await t.tap(named('ΕΛ.ΜΕ.ΠΑ. (ΕΛΛΗΝΙΚΟ ΜΕΣΟΓΕΙΑΚΟ ΠΑΝΕΠΙΣΤΗΜΙΟ)').first);
       await waitFor(t, find.text('4 αφετηρίες · πάτα μία για τη διαδρομή της'));
-      await t.tap(named('Καλλιθεα – Κατσαμπα'));
+      await t.tap(find.byKey(const ValueKey('sheetGrip')));
+      await idle(t, const Duration(milliseconds: 600));
+      final start = named('Καλλιθεα – Κατσαμπα');
+      await Scrollable.ensureVisible(t.element(start), alignment: .6);
+      await waitFor(t, start.hitTestable());
+      await t.tap(start);
       await idle(t, const Duration(seconds: 1));
+      // Selecting the route returns the sheet to half height. Reveal its heading.
+      await t.tap(find.byKey(const ValueKey('sheetGrip')));
+      await idle(t, const Duration(milliseconds: 600));
       await inLineCard(t, named('Από Καλλιθεα – Κατσαμπα'));
       await idle(t, const Duration(seconds: 2));
 

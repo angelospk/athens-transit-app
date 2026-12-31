@@ -22,6 +22,22 @@ void main() {
     expect(mapSel.value, isNull);
   });
 
+  test(
+    'Back from a reopened line restores the bus, then the original line',
+    () {
+      const original = LineSel('040');
+      const bus = BusSel('040', '44548');
+      mapSel.value = original;
+      mapSel.value = bus;
+      mapSel.value = const LineSel('040', variants: {'5512'});
+      mapBack();
+      expect(mapSel.value, same(bus));
+      mapBack();
+      expect(mapSel.value, same(original));
+      expect(canMapBack(), isFalse);
+    },
+  );
+
   test('a new direction of the same line replaces, it is not a step back', () {
     mapSel.value = const StopSel(stop);
     mapSel.value = const LineSel('040');

@@ -6,6 +6,7 @@
 import 'package:athens_transit/ui/map_screen.dart'
     show NearPlaceTile, TowardsLine, WayArrow;
 import 'package:athens_transit/ui/map_sel.dart';
+import 'package:athens_transit/ui/search.dart';
 import 'package:athens_transit/ui/widgets.dart' show CloseSel;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -150,6 +151,8 @@ void main() {
         find.byKey(const ValueKey('homeTab|Κοντά σου')),
       ); // the home bar opens the list
       await waitFor(t, find.byType(WayArrow));
+      // The stop index and station list load independently.
+      await waitFor(t, find.text('Ευαγγελισμός'));
       await beat(t);
       expect(
         find.textContaining(RegExp(r'στάση λεωφορείων · .*μ\. ΒΑ')),
@@ -164,7 +167,10 @@ void main() {
       await idle(t, const Duration(seconds: 1));
 
       // A searched place: «Στάσεις κοντά» has the same, from the place.
-      final search = find.byType(TextField).first;
+      final search = find.descendant(
+        of: find.byType(SearchField),
+        matching: find.byType(TextField),
+      );
       await t.tap(search);
       await t.enterText(search, 'Κολωνάκι');
       await t.pump();
@@ -266,7 +272,10 @@ void main() {
       await waitFor(t, find.byType(CloseSel));
       await t.tap(find.byType(CloseSel).first);
       await beat(t);
-      final again = find.byType(TextField).first;
+      final again = find.descendant(
+        of: find.byType(SearchField),
+        matching: find.byType(TextField),
+      );
       await t.tap(again);
       await t.enterText(again, 'Ιερά Οδός');
       await t.pump();

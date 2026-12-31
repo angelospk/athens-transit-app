@@ -6,6 +6,7 @@ import 'package:integration_test/integration_test.dart';
 
 import 'backends.dart';
 import 'harness.dart';
+import 'vehicle_details.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -52,7 +53,8 @@ void main() {
           timeout: const Duration(seconds: 10),
         );
         expect(bar, findsNothing);
-        await waitFor(t, find.textContaining('θέση πριν'));
+        await waitGone(t, find.textContaining('~ εκτίμηση · τελευταία θέση '));
+        await openVehicleDetails(t, find.textContaining('θέση πριν'));
       });
     },
   );

@@ -2,12 +2,12 @@
 // one of its buses.
 import 'package:athens_transit/ui/map_sel.dart';
 import 'package:athens_transit/ui/widgets.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
 import 'backends.dart';
 import 'harness.dart';
+import 'vehicle_details.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -54,17 +54,8 @@ void main() {
         await beat(t);
         await t.binding.handlePopRoute();
         await waitFor(t, find.textContaining('εδώ τώρα'));
-        final sheet = find
-            .ancestor(
-              of: find.textContaining('εδώ τώρα'),
-              matching: find.byType(Scrollable),
-            )
-            .first;
-        await t.scrollUntilVisible(
-          find.text('όχημα 44548'),
-          150,
-          scrollable: sheet,
-        );
+        final sheet = await openVehicleDetails(t, find.text('όχημα 44548'));
+        expect(find.text('όχημα 44548'), findsOneWidget);
         expect(find.text('Δρομολόγιο και όχημα'), findsNothing);
         await t.scrollUntilVisible(
           find.text('Είμαι μέσα'),

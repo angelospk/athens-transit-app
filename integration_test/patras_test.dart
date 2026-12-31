@@ -9,6 +9,7 @@ import 'package:integration_test/integration_test.dart';
 
 import 'backends.dart';
 import 'harness.dart';
+import 'vehicle_details.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -22,27 +23,25 @@ void main() {
         await t.tap(find.text('Νοσοκομείο-Πανεπιστήμιο-Κέντρο').first);
         await t.tap(await busRow(t, '1617832623270052493')); // before ΟΣΕ
         await waitFor(t, find.textContaining('εδώ τώρα'));
-        // The destination has the width of the card: whole, not cut in a word.
+        // The compact header keeps the full destination for accessibility.
         final head = find.text('→ Νοσοκομείο Πανεπιστήμιο Ερμού');
         expect(head, findsOneWidget);
-        expect(
-          t.renderObject<RenderParagraph>(head).didExceedMaxLines,
-          isFalse,
-        );
+        final title = t.renderObject<RenderParagraph>(head);
+        expect(title.maxLines, 1);
+        expect(title.overflow, TextOverflow.ellipsis);
+        expect(title.text.toPlainText(), '→ Νοσοκομείο Πανεπιστήμιο Ερμού');
         // Show the run once. A citybus.gr id is a slot, so it is hidden.
-        final sheet = find
-            .ancestor(
-              of: find.textContaining('εδώ τώρα'),
-              matching: find.byType(Scrollable),
-            )
-            .first;
+        final here = find.textContaining('εδώ τώρα');
+        final panel = vehicleList;
+        double contentY(Finder row) =>
+            t.getTopLeft(row).dy -
+            t.getTopLeft(panel).dy +
+            t.state<ScrollableState>(panel).position.pixels;
+        final hereY = contentY(here);
         final guess = find.text('Πιθανό δρομολόγιο 20:05');
-        await t.scrollUntilVisible(guess, 150, scrollable: sheet);
+        final sheet = await openVehicleDetails(t, guess);
         await beat(t);
-        expect(
-          t.getTopLeft(find.textContaining('εδώ τώρα')).dy,
-          lessThan(t.getTopLeft(guess).dy),
-        );
+        expect(contentY(guess), greaterThan(hereY));
         expect(find.textContaining('#'), findsNothing);
         expect(find.textContaining('όχημα '), findsNothing);
         // The buttons last.
@@ -58,17 +57,7 @@ void main() {
           await busRow(t, '20261208_6091_0100000_20_25'),
         ); // before Ιατρική
         await waitFor(t, find.textContaining('εδώ τώρα'));
-        final sheet2 = find
-            .ancestor(
-              of: find.textContaining('εδώ τώρα'),
-              matching: find.byType(Scrollable),
-            )
-            .first;
-        await t.scrollUntilVisible(
-          find.text('Δρομολόγιο 20:25'),
-          150,
-          scrollable: sheet2,
-        );
+        await openVehicleDetails(t, find.text('Δρομολόγιο 20:25'));
         expect(find.text('Δρομολόγιο 20:25'), findsOneWidget);
         expect(find.text('~20:25'), findsNothing);
       });

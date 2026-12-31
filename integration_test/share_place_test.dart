@@ -84,7 +84,7 @@ void main() {
         expect(net.asked.where((u) => u.contains('google.com/maps')), isEmpty);
         expect(find.text('Πλατεία Κολωνακίου'), findsWidgets);
         expect(find.text('Διαδρομή προς εδώ'), findsOneWidget);
-        expect(find.text('Στάσεις κοντά'), findsOneWidget);
+        await waitFor(t, find.text('Στάσεις κοντά'));
         await waitFor(t, find.text('Κολωνάκι'));
         await idle(t, const Duration(seconds: 1));
 
