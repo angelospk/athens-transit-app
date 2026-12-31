@@ -11,7 +11,8 @@ import 'backends.dart';
 import 'harness.dart';
 
 // A text by its letters, whatever its accents (the app puts them back on the operator's capitals).
-Finder named(String s) => find.byWidgetPredicate((w) => w is Text && fold(w.data ?? '') == fold(s));
+Finder named(String s) =>
+    find.byWidgetPredicate((w) => w is Text && fold(w.data ?? '') == fold(s));
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -32,7 +33,10 @@ void main() {
       expect(find.text('21 στάσεις'), findsOneWidget);
       await busRow(t, 'h1');
       await busRow(t, 'h2');
-      expect(find.byKey(const ValueKey('bus-h3')), findsNothing); // the airport's bus is on another route
+      expect(
+        find.byKey(const ValueKey('bus-h3')),
+        findsNothing,
+      ); // the airport's bus is on another route
       await idle(t, const Duration(seconds: 2));
 
       await t.binding.handlePopRoute();

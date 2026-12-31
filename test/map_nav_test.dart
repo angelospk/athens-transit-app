@@ -31,8 +31,20 @@ void main() {
   });
 
   test('flipping across stops or stations deduplicates back stack (no A→B→A ping-pong)', () {
-    const a = StopRef(name: 'ΑΛΦΑ', lat: 38.0, lon: 23.7, lines: ['040'], stopId: 'idA');
-    const b = StopRef(name: 'ΒΗΤΑ', lat: 38.0001, lon: 23.7001, lines: ['040'], stopId: 'idB');
+    const a = StopRef(
+      name: 'ΑΛΦΑ',
+      lat: 38.0,
+      lon: 23.7,
+      lines: ['040'],
+      stopId: 'idA',
+    );
+    const b = StopRef(
+      name: 'ΒΗΤΑ',
+      lat: 38.0001,
+      lon: 23.7001,
+      lines: ['040'],
+      stopId: 'idB',
+    );
     mapSel.value = const StopSel(a);
     mapSel.value = const StopSel(a);
     expect(canMapBack(), isFalse);
@@ -46,29 +58,36 @@ void main() {
     mapSel.value = null;
     mapSel.value = sa;
     mapSel.value = sb;
-    mapSel.value = const StationSel('ΣΥΝΤΑΓΜΑ', (37.975, 23.735), lines: ['M2', 'M3']);
+    mapSel.value = const StationSel(
+      'ΣΥΝΤΑΓΜΑ',
+      (37.975, 23.735),
+      lines: ['M2', 'M3'],
+    );
     expect(canMapBack(), isFalse);
   });
 
-  test('framing is opt-in: in-card transitions and back do not request framing', () {
-    mapSel.value = const StopSel(stop);
-    expect(takeFrameRequest(), isFalse);
-    mapSel.value = const LineSel('040');
-    expect(takeFrameRequest(), isFalse);
-    mapBack();
-    expect(takeFrameRequest(), isFalse);
+  test(
+    'framing is opt-in: in-card transitions and back do not request framing',
+    () {
+      mapSel.value = const StopSel(stop);
+      expect(takeFrameRequest(), isFalse);
+      mapSel.value = const LineSel('040');
+      expect(takeFrameRequest(), isFalse);
+      mapBack();
+      expect(takeFrameRequest(), isFalse);
 
-    frameMapSelection(const LineSel('550'));
-    expect(takeFrameRequest(), isTrue);
-    expect(takeFrameRequest(), isFalse); // consumed once
+      frameMapSelection(const LineSel('550'));
+      expect(takeFrameRequest(), isTrue);
+      expect(takeFrameRequest(), isFalse); // consumed once
 
-    var fits = 0;
-    void listener() => fits++;
-    mapFrameTrigger.addListener(listener);
-    addTearDown(() => mapFrameTrigger.removeListener(listener));
-    requestFitSelection();
-    expect(fits, 1);
-  });
+      var fits = 0;
+      void listener() => fits++;
+      mapFrameTrigger.addListener(listener);
+      addTearDown(() => mapFrameTrigger.removeListener(listener));
+      requestFitSelection();
+      expect(fits, 1);
+    },
+  );
 
   test('closing forgets the history', () {
     mapSel.value = const StopSel(stop);
@@ -85,48 +104,67 @@ void main() {
     expect((mapSel.value as StopSel).stop.name, 'ΣΧΟΛΗ');
   });
 
-  test('«Πίσω» is named after the level before; the first level goes back home', () {
-    mapSel.value = const StopSel(stop);
-    expect(backLabel(), 'Κοντά σου');
-    mapSel.value = const LineSel('040');
-    expect(backLabel(), 'Σχολη');
-    mapSel.value = const BusSel('040', '1');
-    expect(backLabel(), 'Γραμμή 040');
-  });
+  test(
+    '«Πίσω» is named after the level before; the first level goes back home',
+    () {
+      mapSel.value = const StopSel(stop);
+      expect(backLabel(), 'Κοντά σου');
+      mapSel.value = const LineSel('040');
+      expect(backLabel(), 'Σχολη');
+      mapSel.value = const BusSel('040', '1');
+      expect(backLabel(), 'Γραμμή 040');
+    },
+  );
 
   // The app's navigator: the map first, the pages the menu opens over it.
-  Widget app() => MaterialApp(navigatorKey: navKey, navigatorObservers: [pageLog], home: const Text('map'));
+  Widget app() => MaterialApp(
+    navigatorKey: navKey,
+    navigatorObservers: [pageLog],
+    home: const Text('map'),
+  );
   Future<void> page(WidgetTester t, String name) async {
-    navKey.currentState!.push(MaterialPageRoute<void>(settings: RouteSettings(name: name), builder: (_) => Text('page $name')));
+    navKey.currentState!.push(
+      MaterialPageRoute<void>(
+        settings: RouteSettings(name: name),
+        builder: (_) => Text('page $name'),
+      ),
+    );
     await t.pumpAndSettle();
   }
 
-  testWidgets('a jump from pages to the map goes back to those pages, in order', (t) async {
-    await t.pumpWidget(app());
-    await page(t, 'Διαδρομή');
-    await page(t, 'Βήματα');
-    mapSel.value = const LineSel('550'); // open before: the jump replaces it, not a step back
-    showOnMap(const StopSel(stop));
-    await t.pumpAndSettle();
-    expect(find.text('map'), findsOneWidget);
-    expect(backLabel(), 'Βήματα');
-    mapSel.value = const BusSel('040', '1', stop: stop);
-    mapBack();
-    expect(mapSel.value, isA<StopSel>());
-    mapBack();
-    await t.pumpAndSettle();
-    expect(mapSel.value, isNull);
-    expect(find.text('page Βήματα'), findsOneWidget);
-    navKey.currentState!.pop();
-    await t.pumpAndSettle();
-    expect(find.text('page Διαδρομή'), findsOneWidget);
-    navKey.currentState!.pop();
-    await t.pumpAndSettle();
-    expect(find.text('map'), findsOneWidget);
-    expect(backLabel(), 'Κοντά σου'); // the way back is used once
-  });
+  testWidgets(
+    'a jump from pages to the map goes back to those pages, in order',
+    (t) async {
+      await t.pumpWidget(app());
+      await page(t, 'Διαδρομή');
+      await page(t, 'Βήματα');
+      mapSel.value = const LineSel(
+        '550',
+      ); // open before: the jump replaces it, not a step back
+      showOnMap(const StopSel(stop));
+      await t.pumpAndSettle();
+      expect(find.text('map'), findsOneWidget);
+      expect(backLabel(), 'Βήματα');
+      mapSel.value = const BusSel('040', '1', stop: stop);
+      mapBack();
+      expect(mapSel.value, isA<StopSel>());
+      mapBack();
+      await t.pumpAndSettle();
+      expect(mapSel.value, isNull);
+      expect(find.text('page Βήματα'), findsOneWidget);
+      navKey.currentState!.pop();
+      await t.pumpAndSettle();
+      expect(find.text('page Διαδρομή'), findsOneWidget);
+      navKey.currentState!.pop();
+      await t.pumpAndSettle();
+      expect(find.text('map'), findsOneWidget);
+      expect(backLabel(), 'Κοντά σου'); // the way back is used once
+    },
+  );
 
-  testWidgets('a jump from the map itself has no pages to go back to', (t) async {
+  testWidgets('a jump from the map itself has no pages to go back to', (
+    t,
+  ) async {
     await t.pumpWidget(app());
     showOnMap(const StopSel(stop));
     await t.pumpAndSettle();
@@ -147,30 +185,45 @@ void main() {
     expect(find.text('page Αγαπημένα'), findsNothing);
   });
 
-  testWidgets('a reopened page gets the state it kept; a page opened anew gets none', (t) async {
-    Object? got = 'unset';
-    Widget keeping(String name) => Builder(builder: (c) {
+  testWidgets(
+    'a reopened page gets the state it kept; a page opened anew gets none',
+    (t) async {
+      Object? got = 'unset';
+      Widget keeping(String name) => Builder(
+        builder: (c) {
           got = reopenedState(c);
           keepPageState(c, 'state of $name');
           return Text('page $name');
-        });
-    await t.pumpWidget(app());
-    navKey.currentState!.push(MaterialPageRoute<void>(settings: const RouteSettings(name: 'A'), builder: (_) => keeping('A')));
-    await t.pumpAndSettle();
-    expect(got, isNull);
-    showOnMap(const StopSel(stop));
-    await t.pumpAndSettle();
-    // Another page of the same kind, opened from the map, keeps its own state.
-    navKey.currentState!.push(MaterialPageRoute<void>(settings: const RouteSettings(name: 'B'), builder: (_) => keeping('B')));
-    await t.pumpAndSettle();
-    expect(got, isNull);
-    navKey.currentState!.pop();
-    await t.pumpAndSettle();
-    mapBack();
-    await t.pumpAndSettle();
-    expect(find.text('page A'), findsOneWidget);
-    expect(got, 'state of A');
-  });
+        },
+      );
+      await t.pumpWidget(app());
+      navKey.currentState!.push(
+        MaterialPageRoute<void>(
+          settings: const RouteSettings(name: 'A'),
+          builder: (_) => keeping('A'),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(got, isNull);
+      showOnMap(const StopSel(stop));
+      await t.pumpAndSettle();
+      // Another page of the same kind, opened from the map, keeps its own state.
+      navKey.currentState!.push(
+        MaterialPageRoute<void>(
+          settings: const RouteSettings(name: 'B'),
+          builder: (_) => keeping('B'),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(got, isNull);
+      navKey.currentState!.pop();
+      await t.pumpAndSettle();
+      mapBack();
+      await t.pumpAndSettle();
+      expect(find.text('page A'), findsOneWidget);
+      expect(got, 'state of A');
+    },
+  );
 
   test('back on an open home tab folds the sheet before it leaves the app', () {
     tapHomeTab(1);
