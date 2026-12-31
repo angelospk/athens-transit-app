@@ -25,12 +25,15 @@ import 'package:http/testing.dart';
 
 import 'memory_cache.dart';
 
-http.Response _json(Object body, {int status = 200, Map<String, String> headers = const {}}) =>
-    http.Response.bytes(
-      utf8.encode(jsonEncode(body)),
-      status,
-      headers: {'content-type': 'application/json; charset=utf-8', ...headers},
-    );
+http.Response _json(
+  Object body, {
+  int status = 200,
+  Map<String, String> headers = const {},
+}) => http.Response.bytes(
+  utf8.encode(jsonEncode(body)),
+  status,
+  headers: {'content-type': 'application/json; charset=utf-8', ...headers},
+);
 
 void main() {
   tearDown(() {
@@ -95,7 +98,13 @@ void main() {
         'updated_at': 1800000000,
         'next_update_at': 1800000030,
         'vehicles': [
-          {'id': '42', 'lat': 37.979, 'lon': 23.731, 'position_at': 1800000000, 'variant': 'v1'},
+          {
+            'id': '42',
+            'lat': 37.979,
+            'lon': 23.731,
+            'position_at': 1800000000,
+            'variant': 'v1',
+          },
         ],
       });
       var online = true;
@@ -105,14 +114,24 @@ void main() {
           if (!online) throw const SocketException('offline');
           if (r.url.path.contains('/v2/stops/')) {
             // Board momentarily has no live status for this run; tracked.id must be kept.
-            return _json({'arrivals': [{'run': 'r1', 'at': 1800000100, 'source': 'schedule'}]});
+            return _json({
+              'arrivals': [
+                {'run': 'r1', 'at': 1800000100, 'source': 'schedule'},
+              ],
+            });
           }
           if (r.url.path.contains('/v2/lines/')) {
             return _json({
               'vehicles': [
                 {
                   'id': 'oasa:42',
-                  'position': {'lat': 37.981, 'lon': 23.732, 'bearing': 120, 'at': 1800000020, 'kind': 'gps'},
+                  'position': {
+                    'lat': 37.981,
+                    'lon': 23.732,
+                    'bearing': 120,
+                    'at': 1800000020,
+                    'kind': 'gps',
+                  },
                 },
               ],
             });
@@ -120,7 +139,13 @@ void main() {
           return http.Response('', 404);
         }),
       );
-      const tracked = (id: 'oasa:42', line: 'oasa:040', mode: 'bus', stop: 'oasa:100', run: 'r1');
+      const tracked = (
+        id: 'oasa:42',
+        line: 'oasa:040',
+        mode: 'bus',
+        stop: 'oasa:100',
+        run: 'r1',
+      );
       final v = await api.plannedVehicle(tracked);
       expect(v, isNotNull);
       expect(v!.line, '040');
@@ -137,73 +162,118 @@ void main() {
   });
 
   group('estimated trip card & notification indicators', () {
-    test('tripCardText marks estimated wait and ride cards with ~ and εκτίμηση', () {
-      debugLocale = greek;
-      final trip = SavedTrip(
-        id: 't1',
-        city: 'athens',
-        from: (label: 'Αφετηρία', pts: const [(37.97, 23.73)]),
-        to: (label: 'Προορισμός', pts: const [(37.98, 23.74)]),
-        steps: const [
-          RouteStep(
-            kind: StepKind.bus,
-            line: '040',
-            from: 'ΣΥΝΤΑΓΜΑ',
-            to: 'ΠΕΙΡΑΙΑΣ',
-            toward: 'ΠΕΙΡΑΙΑΣ',
-            min: 20,
-          ),
-        ],
-        startS: 1000,
-        run: const TripRun(leg: 0, phase: TripPhase.wait),
-      );
-      final wait = tripCardText(l10n, trip, trip.run, const TripTick(now: 1000, busEtaS: 180), estimated: true);
-      expect(wait.title, contains('~'));
-      expect(wait.text, contains(l10n.serviceOfflineEstimate));
-      expect(wait.chip, contains('~'));
+    test(
+      'tripCardText marks estimated wait and ride cards with ~ and εκτίμηση',
+      () {
+        debugLocale = greek;
+        final trip = SavedTrip(
+          id: 't1',
+          city: 'athens',
+          from: (label: 'Αφετηρία', pts: const [(37.97, 23.73)]),
+          to: (label: 'Προορισμός', pts: const [(37.98, 23.74)]),
+          steps: const [
+            RouteStep(
+              kind: StepKind.bus,
+              line: '040',
+              from: 'ΣΥΝΤΑΓΜΑ',
+              to: 'ΠΕΙΡΑΙΑΣ',
+              toward: 'ΠΕΙΡΑΙΑΣ',
+              min: 20,
+            ),
+          ],
+          startS: 1000,
+          run: const TripRun(leg: 0, phase: TripPhase.wait),
+        );
+        final wait = tripCardText(
+          l10n,
+          trip,
+          trip.run,
+          const TripTick(now: 1000, busEtaS: 180),
+          estimated: true,
+        );
+        expect(wait.title, contains('~'));
+        expect(wait.text, contains(l10n.serviceOfflineEstimate));
+        expect(wait.chip, contains('~'));
 
-      const rideRun = TripRun(leg: 0, phase: TripPhase.ride);
-      final ride = tripCardText(l10n, trip, rideRun, const TripTick(now: 1200, busEtaS: 600), estimated: true);
-      expect(ride.title, contains('~'));
-      expect(ride.text, contains(l10n.serviceOfflineEstimate));
+        const rideRun = TripRun(leg: 0, phase: TripPhase.ride);
+        final ride = tripCardText(
+          l10n,
+          trip,
+          rideRun,
+          const TripTick(now: 1200, busEtaS: 600),
+          estimated: true,
+        );
+        expect(ride.title, contains('~'));
+        expect(ride.text, contains(l10n.serviceOfflineEstimate));
 
-      final moment = tripMomentText(l10n, trip, TripMoment.busComing, trip.run, const TripTick(now: 1000, busEtaS: 180), estimated: true);
-      expect(moment.body, contains('~'));
-    });
+        final moment = tripMomentText(
+          l10n,
+          trip,
+          TripMoment.busComing,
+          trip.run,
+          const TripTick(now: 1000, busEtaS: 180),
+          estimated: true,
+        );
+        expect(moment.body, contains('~'));
+      },
+    );
   });
 
   group('bottom bar online/offline transition widget', () {
-    Future<void> pumpBar(WidgetTester t, ConnectionPhase phase, {bool disableAnimations = false}) async {
-      await t.pumpWidget(MaterialApp(
-        theme: buildTheme(Brightness.light),
-        locale: greek,
-        supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        home: Builder(
-          builder: (c) => MediaQuery(
-            data: MediaQuery.of(c).copyWith(disableAnimations: disableAnimations),
-            child: Scaffold(body: Center(child: HomeBar(connectionPhase: phase))),
+    Future<void> pumpBar(
+      WidgetTester t,
+      ConnectionPhase phase, {
+      bool disableAnimations = false,
+    }) async {
+      await t.pumpWidget(
+        MaterialApp(
+          theme: buildTheme(Brightness.light),
+          locale: greek,
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Builder(
+            builder: (c) => MediaQuery(
+              data: MediaQuery.of(c)
+                  .copyWith(disableAnimations: disableAnimations),
+              child: Scaffold(
+                body: Center(child: HomeBar(connectionPhase: phase)),
+              ),
+            ),
           ),
         ),
-      ));
+      );
       await t.pump(const Duration(milliseconds: 260));
     }
 
-    testWidgets('HomeBar hides glyph online and shows animated ConnectionGlyph for reconnecting/offline', (t) async {
-      await pumpBar(t, ConnectionPhase.online);
-      expect(find.byKey(const ValueKey('homeBarConnectionGlyph')), findsNothing);
-      expect(t.getSize(find.byType(HomeBar)), const Size(300, 76));
+    testWidgets(
+      'HomeBar hides glyph online and shows animated ConnectionGlyph for reconnecting/offline',
+      (t) async {
+        await pumpBar(t, ConnectionPhase.online);
+        expect(
+          find.byKey(const ValueKey('homeBarConnectionGlyph')),
+          findsNothing,
+        );
+        expect(t.getSize(find.byType(HomeBar)), const Size(300, 76));
 
-      await pumpBar(t, ConnectionPhase.offline);
-      expect(find.byKey(const ValueKey('homeBarConnectionGlyph')), findsOneWidget);
-      expect(t.getSize(find.byType(HomeBar)), const Size(300, 76));
+        await pumpBar(t, ConnectionPhase.offline);
+        expect(
+          find.byKey(const ValueKey('homeBarConnectionGlyph')),
+          findsOneWidget,
+        );
+        expect(t.getSize(find.byType(HomeBar)), const Size(300, 76));
 
-      await pumpBar(t, ConnectionPhase.reconnecting, disableAnimations: true);
-      expect(find.byKey(const ValueKey('homeBarConnectionGlyph')), findsOneWidget);
-      final glyph = t.widget<ConnectionGlyph>(find.byKey(const ValueKey('homeBarConnectionGlyph')));
-      expect(glyph.phase, ConnectionPhase.reconnecting);
-      expect(t.takeException(), isNull);
-    });
+        await pumpBar(t, ConnectionPhase.reconnecting, disableAnimations: true);
+        expect(
+          find.byKey(const ValueKey('homeBarConnectionGlyph')),
+          findsOneWidget,
+        );
+        final glyph = t.widget<ConnectionGlyph>(
+          find.byKey(const ValueKey('homeBarConnectionGlyph')),
+        );
+        expect(glyph.phase, ConnectionPhase.reconnecting);
+        expect(t.takeException(), isNull);
+      },
+    );
   });
 
   group('StopBoard fan-out reduction & coalescing', () {
@@ -223,14 +293,22 @@ void main() {
                 ['ΣΤΑΣΗ', 37.98, 23.73, '40054'],
               ],
               'l': {
-                '040': {'v1': [0]},
+                '040': {
+                  'v1': [0],
+                },
               },
             });
           }
           if (r.url.path.endsWith('/v1/stops/40054')) {
             boardCalls++;
             return _json({
-              'stop': {'id': '40054', 'code': '060012', 'name': 'ΣΤΑΣΗ', 'lat': 37.98, 'lon': 23.73},
+              'stop': {
+                'id': '40054',
+                'code': '060012',
+                'name': 'ΣΤΑΣΗ',
+                'lat': 37.98,
+                'lon': 23.73,
+              },
               'arrivals': [
                 {
                   'line': '040',
@@ -252,17 +330,35 @@ void main() {
           }
           if (r.url.path.contains('/v2/stops/')) {
             codeCalls++;
-            return _json({'stop': {'code': '060012'}});
+            return _json({
+              'stop': {'code': '060012'},
+            });
           }
           if (r.url.path.contains('/vehicles/tiles/')) {
             tileCalls++;
-            return _json({'updated_at': nowS, 'next_update_at': nowS + 30, 'vehicles': []});
+            return _json({
+              'updated_at': nowS,
+              'next_update_at': nowS + 30,
+              'vehicles': [],
+            });
           }
           if (r.url.path.endsWith('/lines/040.json')) {
             return _json({
               'id': '040',
-              'variants': {'v1': {'headsign': 'ΤΕΡΜΑ', 'direction': 0, 'shape': [[37.98, 23.73], [37.99, 23.73]], 'stops': ['40054']}},
-              'stops': {'40054': {'name': 'ΣΤΑΣΗ', 'lat': 37.98, 'lon': 23.73}},
+              'variants': {
+                'v1': {
+                  'headsign': 'ΤΕΡΜΑ',
+                  'direction': 0,
+                  'shape': [
+                    [37.98, 23.73],
+                    [37.99, 23.73],
+                  ],
+                  'stops': ['40054'],
+                },
+              },
+              'stops': {
+                '40054': {'name': 'ΣΤΑΣΗ', 'lat': 37.98, 'lon': 23.73},
+              },
             });
           }
           if (r.url.path.endsWith('/schedule')) {
@@ -278,134 +374,178 @@ void main() {
 
       final hub = LiveHub(api, clockMs: () => nowS * 1000);
       addTearDown(hub.dispose);
-      final board = StopBoard(hub, name: 'ΣΤΑΣΗ', lat: 37.98, lon: 23.73, selected: ['040'], stopId: '40054');
+      final board = StopBoard(
+        hub,
+        name: 'ΣΤΑΣΗ',
+        lat: 37.98,
+        lon: 23.73,
+        selected: ['040'],
+        stopId: '40054',
+      );
       var updates = 0;
       await board.load(onUpdate: () => updates++);
       expect(boardCalls, 1);
       expect(codeCalls, 0, reason: 'stop.code came from /v1/stops/{id}');
-      expect(tileCalls, 0, reason: 'online settled /v1/stops/{id} avoids 9-tile fan-out');
+      expect(
+        tileCalls,
+        0,
+        reason: 'online settled /v1/stops/{id} avoids 9-tile fan-out',
+      );
       expect(board.code, '060012');
-      expect(updates, lessThanOrEqualTo(4), reason: 'onUpdate notifications are coalesced');
+      expect(
+        updates,
+        lessThanOrEqualTo(4),
+        reason: 'onUpdate notifications are coalesced',
+      );
     });
   });
 
   group('DiskCache.writeBytes & ETag 304 / TTL', () {
-    test('DiskCache.writeBytes persists small and big raw JSON bytes atomically', () async {
-      final dir = Directory.systemTemp.createTempSync();
-      addTearDown(() => dir.deleteSync(recursive: true));
-      final disk = DiskCache(dir: dir);
+    test(
+      'DiskCache.writeBytes persists small and big raw JSON bytes atomically',
+      () async {
+        final dir = Directory.systemTemp.createTempSync();
+        addTearDown(() => dir.deleteSync(recursive: true));
+        final disk = DiskCache(dir: dir);
 
-      final smallBytes = Uint8List.fromList(utf8.encode('{"ok":true,"n":7}'));
-      await disk.writeBytes('small', smallBytes);
-      expect(await disk.read('small'), {'ok': true, 'n': 7});
+        final smallBytes = Uint8List.fromList(utf8.encode('{"ok":true,"n":7}'));
+        await disk.writeBytes('small', smallBytes);
+        expect(await disk.read('small'), {'ok': true, 'n': 7});
 
-      final bigPayload = {'items': [for (var i = 0; i < 6000; i++) 'item-$i']};
-      final bigBytes = Uint8List.fromList(utf8.encode(jsonEncode(bigPayload)));
-      expect(bigBytes.length, greaterThan(bigJsonBytes));
-      await disk.writeBytes('trips', bigBytes);
-      expect(await disk.read('trips'), bigPayload);
+        final bigPayload = {
+          'items': [for (var i = 0; i < 6000; i++) 'item-$i'],
+        };
+        final bigBytes = Uint8List.fromList(
+          utf8.encode(jsonEncode(bigPayload)),
+        );
+        expect(bigBytes.length, greaterThan(bigJsonBytes));
+        await disk.writeBytes('trips', bigBytes);
+        expect(await disk.read('trips'), bigPayload);
 
-      await disk.writeMeta('trips', {'etag': '"v1"', 'fetchedAt': 12345});
-      expect(await disk.readMeta('trips'), {'etag': '"v1"', 'fetchedAt': 12345});
-      await disk.remove('trips');
-      expect(await disk.readMeta('trips'), isNull);
-    });
+        await disk.writeMeta('trips', {'etag': '"v1"', 'fetchedAt': 12345});
+        expect(await disk.readMeta('trips'), {
+          'etag': '"v1"',
+          'fetchedAt': 12345,
+        });
+        await disk.remove('trips');
+        expect(await disk.readMeta('trips'), isNull);
+      },
+    );
 
-    test('Api._static uses TTL window and sends If-None-Match handling 304', () async {
-      final cache = MemoryCache();
-      var now = 1000000;
-      final seenIfNoneMatch = <String?>[];
-      var hits = 0;
-      final api = Api(
-        cache: cache,
-        clockMs: () => now,
-        client: MockClient((r) async {
-          if (r.url.path.endsWith('/lines.json')) {
+    test(
+      'Api._static uses TTL window and sends If-None-Match handling 304',
+      () async {
+        final cache = MemoryCache();
+        var now = 1000000;
+        final seenIfNoneMatch = <String?>[];
+        var hits = 0;
+        final api = Api(
+          cache: cache,
+          clockMs: () => now,
+          client: MockClient((r) async {
+            if (r.url.path.endsWith('/lines.json')) {
+              hits++;
+              seenIfNoneMatch.add(r.headers['if-none-match']);
+              if (r.headers['if-none-match'] == '"etag-1"') {
+                return http.Response('', 304, headers: {'etag': '"etag-1"'});
+              }
+              return _json(
+                {
+                  'lines': [
+                    {'id': '040', 'name': 'ΠΕΙΡΑΙΑΣ - ΣΥΝΤΑΓΜΑ'},
+                  ],
+                },
+                headers: {'etag': '"etag-1"'},
+              );
+            }
+            return http.Response('', 404);
+          }),
+        );
+        final first = await api.lines();
+        expect(first.single.id, '040');
+        expect(hits, 1);
+
+        // Fresh within TTL: create new Api sharing same cache — zero network hits.
+        now += staticTtlMs - 1000;
+        final api2 = Api(
+          cache: cache,
+          clockMs: () => now,
+          client: MockClient((r) async {
+            if (!r.url.path.endsWith('/lines.json'))
+              return http.Response('', 404);
             hits++;
             seenIfNoneMatch.add(r.headers['if-none-match']);
-            if (r.headers['if-none-match'] == '"etag-1"') {
-              return http.Response('', 304, headers: {'etag': '"etag-1"'});
-            }
-            return _json(
-              {'lines': [{'id': '040', 'name': 'ΠΕΙΡΑΙΑΣ - ΣΥΝΤΑΓΜΑ'}]},
-              headers: {'etag': '"etag-1"'},
-            );
+            return http.Response('', 304, headers: {'etag': '"etag-1"'});
+          }),
+        );
+        await api2.lines();
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        expect(hits, 1, reason: 'within static TTL, no background fetch fires');
+
+        // Past TTL: background refresh sends If-None-Match and updates fetchedAt on 304.
+        now += 2000;
+        final api3 = Api(
+          cache: cache,
+          clockMs: () => now,
+          client: MockClient((r) async {
+            if (!r.url.path.endsWith('/lines.json'))
+              return http.Response('', 404);
+            hits++;
+            seenIfNoneMatch.add(r.headers['if-none-match']);
+            return http.Response('', 304, headers: {'etag': '"etag-1"'});
+          }),
+        );
+        await api3.lines();
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        expect(hits, 2);
+        expect(seenIfNoneMatch.last, '"etag-1"');
+        final meta = await cache.readMeta('lines');
+        expect(meta?['fetchedAt'], now);
+      },
+    );
+
+    test(
+      'darkStyle sends If-None-Match on stale refresh and handles 304',
+      () async {
+        final cache = MemoryCache();
+        var now = 2000000;
+        var hits = 0;
+        final seen = <String?>[];
+        final client = MockClient((r) async {
+          hits++;
+          seen.add(r.headers['if-none-match']);
+          if (r.headers['if-none-match'] == '"style-v1"') {
+            return http.Response('', 304, headers: {'etag': '"style-v1"'});
           }
-          return http.Response('', 404);
-        }),
-      );
-      final first = await api.lines();
-      expect(first.single.id, '040');
-      expect(hits, 1);
+          return _json(
+            {'version': 8, 'layers': []},
+            headers: {'etag': '"style-v1"'},
+          );
+        });
 
-      // Fresh within TTL: create new Api sharing same cache — zero network hits.
-      now += staticTtlMs - 1000;
-      final api2 = Api(
-        cache: cache,
-        clockMs: () => now,
-        client: MockClient((r) async {
-          if (!r.url.path.endsWith('/lines.json')) return http.Response('', 404);
-          hits++;
-          seenIfNoneMatch.add(r.headers['if-none-match']);
-          return http.Response('', 304, headers: {'etag': '"etag-1"'});
-        }),
-      );
-      await api2.lines();
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-      expect(hits, 1, reason: 'within static TTL, no background fetch fires');
+        final s1 = await darkStyle(
+          cache: cache,
+          client: client,
+          clockMs: () => now,
+        );
+        expect(s1, isNotNull);
+        expect(hits, 1);
 
-      // Past TTL: background refresh sends If-None-Match and updates fetchedAt on 304.
-      now += 2000;
-      final api3 = Api(
-        cache: cache,
-        clockMs: () => now,
-        client: MockClient((r) async {
-          if (!r.url.path.endsWith('/lines.json')) return http.Response('', 404);
-          hits++;
-          seenIfNoneMatch.add(r.headers['if-none-match']);
-          return http.Response('', 304, headers: {'etag': '"etag-1"'});
-        }),
-      );
-      await api3.lines();
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-      expect(hits, 2);
-      expect(seenIfNoneMatch.last, '"etag-1"');
-      final meta = await cache.readMeta('lines');
-      expect(meta?['fetchedAt'], now);
-    });
+        clearDarkStyleMemo();
+        now += darkStyleTtlMs - 1000;
+        await darkStyle(cache: cache, client: client, clockMs: () => now);
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        expect(hits, 1, reason: 'within darkStyle TTL, no fetch');
 
-    test('darkStyle sends If-None-Match on stale refresh and handles 304', () async {
-      final cache = MemoryCache();
-      var now = 2000000;
-      var hits = 0;
-      final seen = <String?>[];
-      final client = MockClient((r) async {
-        hits++;
-        seen.add(r.headers['if-none-match']);
-        if (r.headers['if-none-match'] == '"style-v1"') {
-          return http.Response('', 304, headers: {'etag': '"style-v1"'});
-        }
-        return _json({'version': 8, 'layers': []}, headers: {'etag': '"style-v1"'});
-      });
-
-      final s1 = await darkStyle(cache: cache, client: client, clockMs: () => now);
-      expect(s1, isNotNull);
-      expect(hits, 1);
-
-      clearDarkStyleMemo();
-      now += darkStyleTtlMs - 1000;
-      await darkStyle(cache: cache, client: client, clockMs: () => now);
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-      expect(hits, 1, reason: 'within darkStyle TTL, no fetch');
-
-      clearDarkStyleMemo();
-      now += 2000;
-      await darkStyle(cache: cache, client: client, clockMs: () => now);
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-      expect(hits, 2);
-      expect(seen.last, '"style-v1"');
-      expect((await cache.readMeta('style_dark'))?['fetchedAt'], now);
-    });
+        clearDarkStyleMemo();
+        now += 2000;
+        await darkStyle(cache: cache, client: client, clockMs: () => now);
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        expect(hits, 2);
+        expect(seen.last, '"style-v1"');
+        expect((await cache.readMeta('style_dark'))?['fetchedAt'], now);
+      },
+    );
   });
 
   group('quality gate & O(1) stop index', () {
@@ -416,20 +556,23 @@ void main() {
         return _json({'vehicles': [], 'segments': []});
       });
       for (final city in [City.patras, City.athens, City.thessaloniki]) {
-        final hub = LiveHub(Api(city: city, cache: MemoryCache(), client: client));
+        final hub = LiveHub(
+          Api(city: city, cache: MemoryCache(), client: client),
+        );
         await hub.loadQuality(['101']);
         hub.dispose();
       }
       expect(asked, hasLength(2));
-      expect(asked.every((u) => u.contains('oasa') || u.contains('oseth')), isTrue);
+      expect(
+        asked.every((u) => u.contains('oasa') || u.contains('oseth')),
+        isTrue,
+      );
     });
 
     test('stopIndexAt resolves stopId via O(1) byId cache', () {
       final ix = TripIndex(
         v: '1',
-        s: [
-          for (var i = 0; i < 50; i++) ('S$i', 37.9 + i * 0.001, 23.7),
-        ],
+        s: [for (var i = 0; i < 50; i++) ('S$i', 37.9 + i * 0.001, 23.7)],
         l: const {},
         ids: [for (var i = 0; i < 50; i++) 'ID_$i'],
       );
@@ -439,38 +582,50 @@ void main() {
   });
 
   group('ActivePollMixin', () {
-    testWidgets('pauses timer when TickerMode is disabled and resumes when re-enabled', (t) async {
-      var pauses = 0, resumes = 0;
-      await t.pumpWidget(
-        MaterialApp(
-          home: TickerMode(
-            enabled: true,
-            child: _ProbePoll(onPause: () => pauses++, onResume: () => resumes++),
+    testWidgets(
+      'pauses timer when TickerMode is disabled and resumes when re-enabled',
+      (t) async {
+        var pauses = 0, resumes = 0;
+        await t.pumpWidget(
+          MaterialApp(
+            home: TickerMode(
+              enabled: true,
+              child: _ProbePoll(
+                onPause: () => pauses++,
+                onResume: () => resumes++,
+              ),
+            ),
           ),
-        ),
-      );
-      expect((pauses, resumes), (0, 0));
+        );
+        expect((pauses, resumes), (0, 0));
 
-      await t.pumpWidget(
-        MaterialApp(
-          home: TickerMode(
-            enabled: false,
-            child: _ProbePoll(onPause: () => pauses++, onResume: () => resumes++),
+        await t.pumpWidget(
+          MaterialApp(
+            home: TickerMode(
+              enabled: false,
+              child: _ProbePoll(
+                onPause: () => pauses++,
+                onResume: () => resumes++,
+              ),
+            ),
           ),
-        ),
-      );
-      expect((pauses, resumes), (1, 0));
+        );
+        expect((pauses, resumes), (1, 0));
 
-      await t.pumpWidget(
-        MaterialApp(
-          home: TickerMode(
-            enabled: true,
-            child: _ProbePoll(onPause: () => pauses++, onResume: () => resumes++),
+        await t.pumpWidget(
+          MaterialApp(
+            home: TickerMode(
+              enabled: true,
+              child: _ProbePoll(
+                onPause: () => pauses++,
+                onResume: () => resumes++,
+              ),
+            ),
           ),
-        ),
-      );
-      expect((pauses, resumes), (1, 1));
-    });
+        );
+        expect((pauses, resumes), (1, 1));
+      },
+    );
   });
 }
 
@@ -482,7 +637,8 @@ class _ProbePoll extends StatefulWidget {
   State<_ProbePoll> createState() => _ProbePollState();
 }
 
-class _ProbePollState extends State<_ProbePoll> with WidgetsBindingObserver, ActivePollMixin {
+class _ProbePollState extends State<_ProbePoll>
+    with WidgetsBindingObserver, ActivePollMixin {
   @override
   void onPollPause() => widget.onPause();
 

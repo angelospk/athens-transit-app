@@ -59,14 +59,25 @@ class TrainMarker {
           'id': String id,
           'mode': 'suburban',
           'label': String number,
-          'position': {'kind': 'gps', 'at': int at, 'lat': num lat, 'lon': num lon},
+          'position': {
+            'kind': 'gps',
+            'at': int at,
+            'lat': num lat,
+            'lon': num lon,
+          },
         }) {
           final to = row['headsign'];
           if (id.isNotEmpty && number.isNotEmpty && _valid(lat, lon)) {
             result.add(
-              TrainMarker._('gps|$number', number, TrainMode.suburban, to is String ? to : '', at, [
-                (lat.toDouble(), lon.toDouble()),
-              ], []),
+              TrainMarker._(
+                'gps|$number',
+                number,
+                TrainMode.suburban,
+                to is String ? to : '',
+                at,
+                [(lat.toDouble(), lon.toDouble())],
+                [],
+              ),
             );
           }
         }

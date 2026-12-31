@@ -29,12 +29,16 @@ import '../ui/trip_focus.dart';
 import '../ui/plan_rows.dart' show planClock;
 import 'trip_lock.dart';
 
-export '../core/trip_bus.dart' show athensWallS, stepBusEta, stepStops, stepStopsLeft, stillOnBus;
+export '../core/trip_bus.dart'
+    show athensWallS, stepBusEta, stepStops, stepStopsLeft, stillOnBus;
 
 const tripKey = 'trip_bg_v1';
-const tripPayloadPrefix = 'trip:'; // a tap on the trip's card opens the app with 'trip:<id>'
-const _titleMax = 30; // past this an Android card title clips: the long part goes to the text
-const arrivedHoldS = 90; // «Έφτασες» stays this long, then the trip ends by itself
+const tripPayloadPrefix =
+    'trip:'; // a tap on the trip's card opens the app with 'trip:<id>'
+const _titleMax =
+    30; // past this an Android card title clips: the long part goes to the text
+const arrivedHoldS =
+    90; // «Έφτασες» stays this long, then the trip ends by itself
 const _staleAfterS = 1800; // a saved trip this long past its arrival is left over (the app was killed): dropped
 
 /// The trip the background follows: what the app showed (its steps and ends), where it is, and what the
@@ -60,23 +64,30 @@ class SavedTrip {
     this.revision = 0,
   });
 
-  factory SavedTrip.of(ActiveTrip t, {required String city, MetroExits? exits}) => SavedTrip(
-        id: t.id,
-        city: city,
-        from: t.from,
-        to: t.to,
-        steps: t.steps,
-        startS: t.plan.departAt,
-        run: t.run,
-        draw: t.draw,
-        live: t.live,
-        bus: t.bus,
-        evening: t.evening,
-        alightMuted: t.alightMuted,
-        alertsChangedAt: t.alertsChangedAt,
+  factory SavedTrip.of(
+    ActiveTrip t, {
+    required String city,
+    MetroExits? exits,
+  }) => SavedTrip(
+    id: t.id,
+    city: city,
+    from: t.from,
+    to: t.to,
+    steps: t.steps,
+    startS: t.plan.departAt,
+    run: t.run,
+    draw: t.draw,
+    live: t.live,
+    bus: t.bus,
+    evening: t.evening,
+    alightMuted: t.alightMuted,
+    alertsChangedAt: t.alertsChangedAt,
     liveAt: t.liveAt,
-        exits: [for (var k = 0; k < t.steps.length; k++) stepExit(exits, t.steps, k, from: t.from, to: t.to)?.exit.name],
-      );
+    exits: [
+      for (var k = 0; k < t.steps.length; k++)
+        stepExit(exits, t.steps, k, from: t.from, to: t.to)?.exit.name,
+    ],
+  );
 
   final String id, city;
   final PlanEnd from, to;
@@ -91,9 +102,15 @@ class SavedTrip {
   final int alertsChangedAt; // microseconds: latest explicit UI choice wins across restores
   final String? bus; // the vehicle the phone rides on this leg (`<leg>|<id>`), once BoardWatch found it
   final int? arrivedAt; // Unix s: when the service first saw the arrival
-  final int liveAt; // Unix s: the last live train reading in [steps] (ActiveTrip.liveAt)
+  final int
+  liveAt; // Unix s: the last live train reading in [steps] (ActiveTrip.liveAt)
 
-  late final Itinerary plan = stepItinerary(steps, from: from, to: to, startS: startS);
+  late final Itinerary plan = stepItinerary(
+    steps,
+    from: from,
+    to: to,
+    startS: startS,
+  );
 
   String get ruleId => '$tripPayloadPrefix$id'; // the card's: «Σταμάτα» on it names this trip only
   String get payload => '$tripPayloadPrefix$id';
@@ -113,18 +130,31 @@ class SavedTrip {
         )
         ..revision = revision
         ..bus = bus
-    ..run = run
-    ..liveAt = liveAt
-    ..alightMuted = alightMuted
-    ..alertsChangedAt = alertsChangedAt;
+        ..run = run
+        ..liveAt = liveAt
+        ..alightMuted = alightMuted
+        ..alertsChangedAt = alertsChangedAt;
 
-  SavedTrip copyWith({TripRun? run, String? bus, int? arrivedAt, List<RouteStep>? steps, int? liveAt,
+  SavedTrip copyWith({
+    TripRun? run,
+    String? bus,
+    int? arrivedAt,
+    List<RouteStep>? steps,
+    int? liveAt,
     bool? alightMuted,
     int? alertsChangedAt,
     int? revision,
     bool resetTracking = false,
   }) => SavedTrip(
-      id: id, city: city, from: from, to: to, steps: steps ?? this.steps, startS: startS, run: run ?? this.run, exits: exits, draw: draw,
+    id: id,
+    city: city,
+    from: from,
+    to: to,
+    steps: steps ?? this.steps,
+    startS: startS,
+    run: run ?? this.run,
+    exits: exits,
+    draw: draw,
     live: live,
     evening: evening,
     bus: resetTracking ? null : bus ?? this.bus,
@@ -136,24 +166,28 @@ class SavedTrip {
   );
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'city': city,
-        'from': _end(from),
-        'to': _end(to),
-        'steps': [for (final s in steps) stepToJson(s)],
-        'start': startS,
-        'run': run.toJson(),
-        'exits': exits,
-        if (draw case final d?) 'draw': {'geo': d.geo, 'pts': [for (final p in d.points) _pt(p)]},
-        'live': live,
-        if (evening) 'evening': true,
-        'alightMuted': alightMuted,
-        'alertsChangedAt': alertsChangedAt,
+    'id': id,
+    'city': city,
+    'from': _end(from),
+    'to': _end(to),
+    'steps': [for (final s in steps) stepToJson(s)],
+    'start': startS,
+    'run': run.toJson(),
+    'exits': exits,
+    if (draw case final d?)
+      'draw': {
+        'geo': d.geo,
+        'pts': [for (final p in d.points) _pt(p)],
+      },
+    'live': live,
+    if (evening) 'evening': true,
+    'alightMuted': alightMuted,
+    'alertsChangedAt': alertsChangedAt,
     'revision': revision,
-        'bus': ?bus,
-        'arrived': ?arrivedAt,
-        if (liveAt != 0) 'liveAt': liveAt,
-      };
+    'bus': ?bus,
+    'arrived': ?arrivedAt,
+    if (liveAt != 0) 'liveAt': liveAt,
+  };
 
   static SavedTrip? fromJson(Object? j) {
     if (j is! Map) return null;
@@ -168,7 +202,11 @@ class SavedTrip {
         startS: (j['start'] as num).toInt(),
         run: TripRun.fromJson((j['run'] as Map).cast<String, dynamic>()),
         exits: [for (final e in j['exits'] as List? ?? const []) e as String?],
-        draw: d is Map ? TripDraw(Map<String, Object>.from(d['geo'] as Map), [for (final p in d['pts'] as List) _ptOf(p)!]) : null,
+        draw: d is Map
+            ? TripDraw(Map<String, Object>.from(d['geo'] as Map), [
+                for (final p in d['pts'] as List) _ptOf(p)!,
+              ])
+            : null,
         live: j['live'] == true,
         evening: j['evening'] == true,
         alightMuted: j['alightMuted'] == true,
@@ -185,65 +223,73 @@ class SavedTrip {
 }
 
 List<double> _pt(Pt p) => [p.$1, p.$2];
-Pt? _ptOf(Object? j) => j is List && j.length == 2 ? ((j[0] as num).toDouble(), (j[1] as num).toDouble()) : null;
-Map<String, dynamic> _end(PlanEnd e) => {'label': e.label, 'pts': [for (final p in e.pts) _pt(p)]};
-PlanEnd _endOf(Object? j) => (label: (j as Map)['label'] as String? ?? '', pts: [for (final p in j['pts'] as List? ?? const []) _ptOf(p)!]);
+Pt? _ptOf(Object? j) => j is List && j.length == 2
+    ? ((j[0] as num).toDouble(), (j[1] as num).toDouble())
+    : null;
+Map<String, dynamic> _end(PlanEnd e) => {
+  'label': e.label,
+  'pts': [for (final p in e.pts) _pt(p)],
+};
+PlanEnd _endOf(Object? j) => (
+  label: (j as Map)['label'] as String? ?? '',
+  pts: [for (final p in j['pts'] as List? ?? const []) _ptOf(p)!],
+);
 
 Map<String, dynamic> stepToJson(RouteStep s) => {
-      'k': s.kind.name,
-      'line': ?s.line,
-      'ln': ?s.lineName,
-      'var': ?s.variant,
-      'from': s.from,
-      'to': s.to,
-      'fromStop': ?s.fromStop,
-      'toStop': ?s.toStop,
-      'toward': ?s.toward,
-      if (s.fromAt case final p?) 'a': _pt(p),
-      if (s.toAt case final p?) 'b': _pt(p),
-      'i': ?s.i,
-      'j': ?s.j,
-      'stops': s.stops,
-      'min': s.min,
-      'wait': s.wait,
-      if (s.suburban) 'sub': true,
-      'dep': ?s.departAt,
-      'arr': ?s.arriveAt,
-      'run': ?s.run,
-      if (s.exit) 'exit': true,
-      if (s.entry) 'entry': true,
-      if (s.change) 'change': true,
-      if (s.late != 0) 'late': s.late,
-      if (s.cancelled) 'x': true,
-    };
+  'k': s.kind.name,
+  'line': ?s.line,
+  'ln': ?s.lineName,
+  'var': ?s.variant,
+  'from': s.from,
+  'to': s.to,
+  'fromStop': ?s.fromStop,
+  'toStop': ?s.toStop,
+  'toward': ?s.toward,
+  if (s.fromAt case final p?) 'a': _pt(p),
+  if (s.toAt case final p?) 'b': _pt(p),
+  'i': ?s.i,
+  'j': ?s.j,
+  'stops': s.stops,
+  'min': s.min,
+  'wait': s.wait,
+  if (s.suburban) 'sub': true,
+  'dep': ?s.departAt,
+  'arr': ?s.arriveAt,
+  'run': ?s.run,
+  if (s.exit) 'exit': true,
+  if (s.entry) 'entry': true,
+  if (s.change) 'change': true,
+  if (s.late != 0) 'late': s.late,
+  if (s.cancelled) 'x': true,
+};
 
 RouteStep stepFromJson(Map j) => RouteStep(
-      kind: StepKind.values.byName(j['k'] as String),
-      line: j['line'] as String?,
-      lineName: j['ln'] as String?,
-      variant: j['var'] as String?,
-      from: j['from'] as String? ?? '',
-      to: j['to'] as String? ?? '',
-      fromStop: j['fromStop'] as String?,
-      toStop: j['toStop'] as String?,
-      toward: j['toward'] as String?,
-      fromAt: _ptOf(j['a']),
-      toAt: _ptOf(j['b']),
-      i: (j['i'] as num?)?.toInt(),
-      j: (j['j'] as num?)?.toInt(),
-      stops: (j['stops'] as num?)?.toInt() ?? 0,
-      min: (j['min'] as num?)?.toInt() ?? 0,
-      wait: (j['wait'] as num?)?.toInt() ?? 0,
-      suburban: j['sub'] == true,
-      departAt: (j['dep'] as num?)?.toInt(),
-      arriveAt: (j['arr'] as num?)?.toInt(),
-      run: j['run'] as String?,
-      exit: j['exit'] == true,
-      entry: j['entry'] == true,
-      change: j['change'] == true,
-      late: (j['late'] as num?)?.toInt() ?? 0,
-      cancelled: j['x'] == true,
-    );
+  kind: StepKind.values.byName(j['k'] as String),
+  line: j['line'] as String?,
+  lineName: j['ln'] as String?,
+  variant: j['var'] as String?,
+  from: j['from'] as String? ?? '',
+  to: j['to'] as String? ?? '',
+  fromStop: j['fromStop'] as String?,
+  toStop: j['toStop'] as String?,
+  toward: j['toward'] as String?,
+  fromAt: _ptOf(j['a']),
+  toAt: _ptOf(j['b']),
+  i: (j['i'] as num?)?.toInt(),
+  j: (j['j'] as num?)?.toInt(),
+  stops: (j['stops'] as num?)?.toInt() ?? 0,
+  min: (j['min'] as num?)?.toInt() ?? 0,
+  wait: (j['wait'] as num?)?.toInt() ?? 0,
+  suburban: j['sub'] == true,
+  departAt: (j['dep'] as num?)?.toInt(),
+  arriveAt: (j['arr'] as num?)?.toInt(),
+  run: j['run'] as String?,
+  exit: j['exit'] == true,
+  entry: j['entry'] == true,
+  change: j['change'] == true,
+  late: (j['late'] as num?)?.toInt() ?? 0,
+  cancelled: j['x'] == true,
+);
 
 SavedTrip? loadTrip(SharedPreferences p) {
   final raw = p.getString(tripKey);
@@ -310,7 +356,9 @@ Future<bool> endSavedTrip(String id) async {
 }
 
 /// A saved trip left over from an app that was killed: long past its arrival.
-bool tripLeftOver(SavedTrip t, int nowS) => nowS > tripArrivalAt(t.plan, t.run, nowS) + _staleAfterS && t.run.phase != TripPhase.arrived;
+bool tripLeftOver(SavedTrip t, int nowS) =>
+    nowS > tripArrivalAt(t.plan, t.run, nowS) + _staleAfterS &&
+    t.run.phase != TripPhase.arrived;
 
 bool _sameRun(TripRun a, TripRun b) =>
     a.leg == b.leg &&
@@ -330,68 +378,163 @@ String _fit(String head, String body) => '$head · $body';
 
 /// The card for [run] at [tick]: the current stage only. When [estimated] is true (offline or lagging GPS),
 /// countdowns show `~` and an honest estimate note accompanies the card.
-TripCardText tripCardText(AppLocalizations l, SavedTrip trip, TripRun run, TripTick tick, {bool estimated = false}) {
+TripCardText tripCardText(
+  AppLocalizations l,
+  SavedTrip trip,
+  TripRun run,
+  TripTick tick, {
+  bool estimated = false,
+}) {
   final c = _tripCardText(l, trip, run, tick, estimated: estimated);
-  final link = run.phase == TripPhase.arrived ? null : missedLink(trip.steps, trip.plan, run.leg);
+  final link = run.phase == TripPhase.arrived
+      ? null
+      : missedLink(trip.steps, trip.plan, run.leg);
   if (link == null) return c;
   // The train's delay makes a later ride leave before the rider reaches it: that, and why, under the title.
-  return (title: c.title, text: tripLinkText(l, trip.steps, link), chip: c.chip);
+  return (
+    title: c.title,
+    text: tripLinkText(l, trip.steps, link),
+    chip: c.chip,
+  );
 }
 
-TripCardText _tripCardText(AppLocalizations l, SavedTrip trip, TripRun run, TripTick tick, {bool estimated = false}) {
+TripCardText _tripCardText(
+  AppLocalizations l,
+  SavedTrip trip,
+  TripRun run,
+  TripTick tick, {
+  bool estimated = false,
+}) {
   final card = tripCard(trip.plan, run, tick);
-  if (card is TripArrived) return (title: l.tripArrived, text: titleCase(trip.to.label), chip: null);
+  if (card is TripArrived)
+    return (title: l.tripArrived, text: titleCase(trip.to.label), chip: null);
   final s = trip.steps[run.leg];
   final exit = run.leg < trip.exits.length ? trip.exits[run.leg] : null;
-  String join(Iterable<String?> xs) => xs.whereType<String>().where((x) => x.isNotEmpty).join(' · ');
+  String join(Iterable<String?> xs) =>
+      xs.whereType<String>().where((x) => x.isNotEmpty).join(' · ');
   // A Προαστιακός corridor by its name, never its code.
-  final next = trip.steps.skip(run.leg + 1).where((x) => x.kind != StepKind.walk).firstOrNull;
+  final next = trip.steps
+      .skip(run.leg + 1)
+      .where((x) => x.kind != StepKind.walk)
+      .firstOrNull;
   switch (card) {
     case TripWalk(:final walkS, line: final code, :final busS, :final transfer):
       final line = code == null ? null : tripLine(l, code, next);
       final m = l.countdown(walkS);
-      final busIn = line == null || busS == null ? null : l.tripCardBusIn(line, l.countdown(busS, estimated: estimated));
-      final estNote = estimated && busS != null ? l.serviceOfflineEstimate : null;
-      if (s.entry) return (title: _fit(m, l.tripCardEntry), text: join([exit == null ? titleCase(s.from) : l.routeEntryVia(exit), busIn, estNote]), chip: m);
-      if (s.exit) return (title: _fit(m, l.tripCardExit), text: exit == null ? titleCase(s.from) : l.routeExitVia(exit), chip: m);
-      if (s.change) return (title: _fit(m, l.tripCardChange(s.line == null ? line ?? '' : tripLine(l, s.line!, s))), text: join([titleCase(s.from), busIn, estNote]), chip: m);
+      final busIn = line == null || busS == null
+          ? null
+          : l.tripCardBusIn(line, l.countdown(busS, estimated: estimated));
+      final estNote = estimated && busS != null
+          ? l.serviceOfflineEstimate
+          : null;
+      if (s.entry)
+        return (
+          title: _fit(m, l.tripCardEntry),
+          text: join([
+            exit == null ? titleCase(s.from) : l.routeEntryVia(exit),
+            busIn,
+            estNote,
+          ]),
+          chip: m,
+        );
+      if (s.exit)
+        return (
+          title: _fit(m, l.tripCardExit),
+          text: exit == null ? titleCase(s.from) : l.routeExitVia(exit),
+          chip: m,
+        );
+      if (s.change)
+        return (
+          title: _fit(
+            m,
+            l.tripCardChange(
+              s.line == null ? line ?? '' : tripLine(l, s.line!, s),
+            ),
+          ),
+          text: join([titleCase(s.from), busIn, estNote]),
+          chip: m,
+        );
       final to = s.to.isEmpty ? null : titleCase(s.to);
-      if (transfer && line != null) return (title: _fit(m, l.tripCardChange(line)), text: join([to == null ? null : l.routeWalkTo(to), busIn, estNote]), chip: m);
+      if (transfer && line != null)
+        return (
+          title: _fit(m, l.tripCardChange(line)),
+          text: join([to == null ? null : l.routeWalkTo(to), busIn, estNote]),
+          chip: m,
+        );
       final full = _fit(m, to == null ? l.routeWalkToDest : l.routeWalkTo(to));
-      if (full.length <= _titleMax) return (title: full, text: join([busIn, estNote]), chip: m);
-      return (title: _fit(m, to == null ? l.routeWalkToDest : l.tripCardWalkStop), text: join([to, busIn, estNote]), chip: m);
+      if (full.length <= _titleMax)
+        return (title: full, text: join([busIn, estNote]), chip: m);
+      return (
+        title: _fit(m, to == null ? l.routeWalkToDest : l.tripCardWalkStop),
+        text: join([to, busIn, estNote]),
+        chip: m,
+      );
     case TripWait(line: final code, cancelled: true):
-      return (title: l.tripTrainCancelled(railTrainOf(s.run) ?? tripLine(l, code, s)), text: s.from.isEmpty ? '' : titleCase(s.from), chip: null);
+      return (
+        title: l.tripTrainCancelled(railTrainOf(s.run) ?? tripLine(l, code, s)),
+        text: s.from.isEmpty ? '' : titleCase(s.from),
+        chip: null,
+      );
     case TripWait(line: final code, :final etaS):
       final line = tripLine(l, code, s);
       final m = etaS == null ? null : l.countdown(etaS, estimated: estimated);
-      final toward = s.toward == null ? null : l.tripCardToward(titleCase(headsignTo(s.toward!).to));
+      final toward = s.toward == null
+          ? null
+          : l.tripCardToward(titleCase(headsignTo(s.toward!).to));
       final estNote = estimated ? l.serviceOfflineEstimate : null;
-      return (title: m == null ? l.tripWaitFor(line) : _fit(m, l.tripWaitFor(line)), text: join([toward, s.from.isEmpty ? null : titleCase(s.from), estNote]), chip: m);
+      return (
+        title: m == null ? l.tripWaitFor(line) : _fit(m, l.tripWaitFor(line)),
+        text: join([
+          toward,
+          s.from.isEmpty ? null : titleCase(s.from),
+          estNote,
+        ]),
+        chip: m,
+      );
     case TripMissed(line: final code, :final nextS):
       final line = tripLine(l, code, s);
       final m = nextS == null ? null : l.countdown(nextS, estimated: estimated);
       return (
-        title: m == null ? l.tripCardMissed(line) : l.tripCardMissedNext(line, m),
-        text: join([s.from.isEmpty ? null : titleCase(s.from), if (estimated) l.serviceOfflineEstimate]),
+        title: m == null
+            ? l.tripCardMissed(line)
+            : l.tripCardMissedNext(line, m),
+        text: join([
+          s.from.isEmpty ? null : titleCase(s.from),
+          if (estimated) l.serviceOfflineEstimate,
+        ]),
         chip: m,
       );
     case TripRide(line: final code, :final alight, :final etaS):
       final line = tripLine(l, code, s);
       final m = l.countdown(etaS, estimated: estimated);
-      final off = alight == null || alight.isEmpty ? null : l.tripCardGetOff(titleCase(alight));
+      final off = alight == null || alight.isEmpty
+          ? null
+          : l.tripCardGetOff(titleCase(alight));
       final to = s.toward == null ? null : titleCase(headsignTo(s.toward!).to);
       final estNote = estimated ? l.serviceOfflineEstimate : null;
       final full = to == null ? null : _fit(m, l.tripCardRide(line, to));
-      if (full != null && full.length <= _titleMax) return (title: full, text: join([off, estNote]), chip: m);
-      return (title: _fit(m, l.tripRideOn(line)), text: join([to == null ? null : l.tripCardToward(to), off, estNote]), chip: m);
+      if (full != null && full.length <= _titleMax)
+        return (title: full, text: join([off, estNote]), chip: m);
+      return (
+        title: _fit(m, l.tripRideOn(line)),
+        text: join([to == null ? null : l.tripCardToward(to), off, estNote]),
+        chip: m,
+      );
     case TripArrived():
       return (title: l.tripArrived, text: titleCase(trip.to.label), chip: null);
   }
 }
 
 /// A moment's notification: what happened, and the stage now (the card's title) under it.
-({String title, String body}) tripMomentText(AppLocalizations l, SavedTrip trip, TripMoment m, TripRun run, TripTick tick, {int? sourceLeg, bool estimated = false}) {
+({String title, String body}) tripMomentText(
+  AppLocalizations l,
+  SavedTrip trip,
+  TripMoment m,
+  TripRun run,
+  TripTick tick, {
+  int? sourceLeg,
+  bool estimated = false,
+}) {
   final now = tripCardText(l, trip, run, tick, estimated: estimated);
   final at = sourceLeg ?? run.leg;
   final stop = at < trip.steps.length ? trip.steps[at].to : '';
@@ -411,11 +554,17 @@ TripCardText _tripCardText(AppLocalizations l, SavedTrip trip, TripRun run, Trip
       ),
     };
   }
-  final legLine = run.phase == TripPhase.arrived ? null : trip.steps[run.leg].line;
+  final legLine = run.phase == TripPhase.arrived
+      ? null
+      : trip.steps[run.leg].line;
   final title = switch (m) {
     TripMoment.leaveNow => l.tripMomentLeave,
-    TripMoment.busComing => l.tripMomentBus(legLine == null ? '' : tripLine(l, legLine, trip.steps[run.leg])),
-    TripMoment.getOffNext || TripMoment.getOffNow || TripMoment.approachingOff => l.tripMomentOff,
+    TripMoment.busComing => l.tripMomentBus(
+      legLine == null ? '' : tripLine(l, legLine, trip.steps[run.leg]),
+    ),
+    TripMoment.getOffNext ||
+    TripMoment.getOffNow ||
+    TripMoment.approachingOff => l.tripMomentOff,
     TripMoment.transfer => l.tripMomentTransfer,
     TripMoment.missed => l.tripMomentMissed,
     TripMoment.arrived => l.tripArrived,
@@ -449,8 +598,10 @@ class TripBg {
   static TripBgOps? _ops;
   static String Function() _city = () => 'athens';
   static ActiveTrip? _current;
-  static Future<void>? pending; // the start or stop under way (tests wait on it)
-  static Future<void>? _saving; // the start's save: a sync waits for it, or it would find no trip
+  static Future<void>?
+  pending; // the start or stop under way (tests wait on it)
+  static Future<void>?
+  _saving; // the start's save: a sync waits for it, or it would find no trip
 
   /// Follows trip focus mode from now on ([activeTrip]); [city] names the open city.
   static void attach(TripBgOps ops, {required String Function() city}) {
@@ -520,7 +671,10 @@ class TripBg {
     if (fresh) {
       await ops.askPermissions();
       if (_current != t) return;
-      final lines = {for (final s in t.steps) if (s.kind == StepKind.bus && s.line != null) s.line!};
+      final lines = {
+        for (final s in t.steps)
+          if (s.kind == StepKind.bus && s.line != null) s.line!,
+      };
       unawaited(ops.prefetch(lines, _city()).catchError((_) {}));
     }
     await ops.ensureRunning();
@@ -567,7 +721,8 @@ class TripBg {
     TripRun? expectedStage,
   }) async {
     if (!trip.background) {
-      if (expectedStage != null && !trip.run.sameStage(expectedStage)) return {};
+      if (expectedStage != null && !trip.run.sameStage(expectedStage))
+        return {};
       return trip.applyLocal(run, steps, liveAt, revision: revision);
     }
     final mute = trip.alightMuted;
@@ -580,9 +735,12 @@ class TripBg {
         return current;
       }
       final currentObservation = revision == current.revision;
-      final manualStageMatches = expectedStage == null ||
-          (current.run.sameStage(expectedStage) && current.run.boarding == expectedStage.boarding);
-      final nextRun = run == null || (manual ? !manualStageMatches : !currentObservation)
+      final manualStageMatches =
+          expectedStage == null ||
+          (current.run.sameStage(expectedStage) &&
+              current.run.boarding == expectedStage.boarding);
+      final nextRun =
+          run == null || (manual ? !manualStageMatches : !currentObservation)
           ? current.run
           : manual
           ? run.copyWith(fired: {...current.run.fired, ...run.fired})
@@ -595,7 +753,9 @@ class TripBg {
       if (!manual) fired = nextRun.fired.difference(current.run.fired);
       return current.copyWith(
         run: nextRun,
-        bus: currentObservation && runChanged && nextRun.phase == TripPhase.ride ? bus : null,
+        bus: currentObservation && runChanged && nextRun.phase == TripPhase.ride
+            ? bus
+            : null,
         steps: timingChanged ? steps : null,
         liveAt: timingChanged ? liveAt : null,
         alightMuted: muteChanged ? mute : null,
@@ -630,7 +790,8 @@ class TripBg {
   static Future<bool> open([String? payload]) async {
     if (payload != null && !payload.startsWith(tripPayloadPrefix)) return false;
     final saved = await readSavedTrip();
-    if (saved == null || (payload != null && payload != saved.payload)) return false;
+    if (saved == null || (payload != null && payload != saved.payload))
+      return false;
     if (tripLeftOver(saved, DateTime.now().millisecondsSinceEpoch ~/ 1000)) {
       if (await commitTripTick(saved, null)) await _ops?.ended();
       return false;
@@ -646,11 +807,14 @@ class TripBg {
     if (navKey.currentState == null) {
       // main awaits notification handling before runApp. Queue the tap without waiting for that frame.
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (navKey.currentState != null && activeTrip.value == null) unawaited(open(payload));
+        if (navKey.currentState != null && activeTrip.value == null)
+          unawaited(open(payload));
       });
       return true;
     }
-    startTripFocus(saved.toActive()); // the same id: the service is only made sure of, not started anew
+    startTripFocus(
+      saved.toActive(),
+    ); // the same id: the service is only made sure of, not started anew
     return true;
   }
 }

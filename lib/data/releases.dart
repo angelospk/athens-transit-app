@@ -2,12 +2,20 @@
 // requests per hour per IP, plenty for one screen. Each push to main also publishes a «dev-<run>» pre-release
 // (.github/workflows/staging.yml); those are builds, not news, so they show only while nothing else exists.
 
-const releasesUrl = 'https://api.github.com/repos/angelospk/athens-transit-app/releases?per_page=10';
+const releasesUrl =
+    'https://api.github.com/repos/angelospk/athens-transit-app/releases?per_page=10';
 const releasesPage = 'https://github.com/angelospk/athens-transit-app/releases';
-const appStoreLookupUrl = 'https://itunes.apple.com/lookup?bundleId=gr.staseis.app&country=gr';
+const appStoreLookupUrl =
+    'https://itunes.apple.com/lookup?bundleId=gr.staseis.app&country=gr';
 
 class Release {
-  const Release({required this.tag, required this.title, required this.date, required this.url, required this.notes});
+  const Release({
+    required this.tag,
+    required this.title,
+    required this.date,
+    required this.url,
+    required this.notes,
+  });
   final String tag, title, url;
   final DateTime date; // published, UTC
   final List<String> notes;
@@ -45,7 +53,9 @@ List<Release> parseReleases(Object? json) {
         if (DateTime.tryParse('${r['published_at']}') case final d?)
           Release(
             tag: r['tag_name'] as String,
-            title: (r['name'] as String?)?.trim().isNotEmpty == true ? (r['name'] as String).trim() : r['tag_name'] as String,
+            title: (r['name'] as String?)?.trim().isNotEmpty == true
+                ? (r['name'] as String).trim()
+                : r['tag_name'] as String,
             date: d.toUtc(),
             url: '${r['html_url'] ?? releasesPage}',
             notes: releaseNotes(r['body'] as String?),

@@ -9,14 +9,23 @@ import '../core/route_steps.dart';
 import 'active_poll.dart';
 import 'widgets.dart';
 
-typedef TrainReading = ({RailDeparture? Function() currentTrain, bool asked, bool failed, bool noStation, bool tooEarly, bool Function() canStart});
+typedef TrainReading = ({
+  RailDeparture? Function() currentTrain,
+  bool asked,
+  bool failed,
+  bool noStation,
+  bool tooEarly,
+  bool Function() canStart,
+});
 
 extension TrainTime on TrainReading {
   RailDeparture? get train => currentTrain();
   bool get unavailable => tooEarly || (train?.cancelled ?? false);
   int? get expectedAt {
     final d = train;
-    return d == null || unavailable ? null : d.expected.millisecondsSinceEpoch ~/ 1000;
+    return d == null || unavailable
+        ? null
+        : d.expected.millisecondsSinceEpoch ~/ 1000;
   }
 }
 
@@ -24,7 +33,13 @@ extension TrainTime on TrainReading {
 // with no plan time, the first there is time to reach, live from railway.gov.gr every 30 s: when it leaves,
 // its delay or that it runs on time, or that it is cancelled.
 class TrainBoard extends StatefulWidget {
-  const TrainBoard({super.key, required this.step, required this.reachMin, this.itinerary, required this.builder});
+  const TrainBoard({
+    super.key,
+    required this.step,
+    required this.reachMin,
+    this.itinerary,
+    required this.builder,
+  });
   final RouteStep step;
   final Itinerary? itinerary;
   final int reachMin; // minutes until the user is at the platform
@@ -34,7 +49,8 @@ class TrainBoard extends StatefulWidget {
   State<TrainBoard> createState() => _TrainBoardState();
 }
 
-class _TrainBoardState extends State<TrainBoard> with WidgetsBindingObserver, ActivePollMixin {
+class _TrainBoardState extends State<TrainBoard>
+    with WidgetsBindingObserver, ActivePollMixin {
   RailDeparture? _train;
   int? _trainAtS; // when [_train] was read from the board
   bool _asked = false, _failed = false, _noStation = false;
@@ -82,7 +98,12 @@ class _TrainBoardState extends State<TrainBoard> with WidgetsBindingObserver, Ac
     final s = widget.step;
     try {
       final sub = await api.suburban();
-      final st = railStationFor(sub, stopId: s.fromStop, name: s.from, at: s.fromAt);
+      final st = railStationFor(
+        sub,
+        stopId: s.fromStop,
+        name: s.from,
+        at: s.fromAt,
+      );
       if (st == null) {
         if (mounted) {
           setState(() {
@@ -95,8 +116,18 @@ class _TrainBoardState extends State<TrainBoard> with WidgetsBindingObserver, Ac
       }
       final to = railStationFor(sub, stopId: s.toStop, name: s.to, at: s.toAt);
       final deps = await api.railDepartures(st.id);
-      final now = DateTime.fromMillisecondsSinceEpoch(live.nowS * 1000, isUtc: true);
-      final pick = pickTrain(deps, now: now, train: railTrainOf(s.run), plannedAtS: s.departAt, reachS: widget.reachMin * 60, way: railWay(sub, st.id, to?.id));
+      final now = DateTime.fromMillisecondsSinceEpoch(
+        live.nowS * 1000,
+        isUtc: true,
+      );
+      final pick = pickTrain(
+        deps,
+        now: now,
+        train: railTrainOf(s.run),
+        plannedAtS: s.departAt,
+        reachS: widget.reachMin * 60,
+        way: railWay(sub, st.id, to?.id),
+      );
       if (mounted) {
         setState(() {
           _train = pick;
@@ -127,25 +158,38 @@ class _TrainBoardState extends State<TrainBoard> with WidgetsBindingObserver, Ac
     bool expired() => readAt != null && live.nowS - readAt > _staleS;
     RailDeparture? currentTrain() {
       if (last == null || last.cancelled) return last;
-      if (expired() || last.expected.millisecondsSinceEpoch ~/ 1000 < live.nowS - _goneS) return null;
+      if (expired() ||
+          last.expected.millisecondsSinceEpoch ~/ 1000 < live.nowS - _goneS)
+        return null;
       return last;
     }
+
     // A stale delay cannot make the timetable catchable. A known early departure still rules it out.
     bool tooEarly() {
       final at = widget.itinerary?.platformAt(live.nowS);
       if (at == null || last?.cancelled == true) return false;
       final expected = last?.expected.millisecondsSinceEpoch;
       final planned = widget.step.departAt;
-      return (expected != null && expected ~/ 1000 < at) || (currentTrain() == null && planned != null && planned < at);
+      return (expected != null && expected ~/ 1000 < at) ||
+          (currentTrain() == null && planned != null && planned < at);
     }
 
     bool canStart() {
       if (!tooEarly()) return true;
-      setState(() {}); // The walk no longer fits since the last poll. Show the warning now.
+      setState(
+        () {},
+      ); // The walk no longer fits since the last poll. Show the warning now.
       return false;
     }
 
-    return widget.builder((currentTrain: currentTrain, asked: _asked, failed: _failed || expired(), noStation: _noStation, tooEarly: tooEarly(), canStart: canStart));
+    return widget.builder((
+      currentTrain: currentTrain,
+      asked: _asked,
+      failed: _failed || expired(),
+      noStation: _noStation,
+      tooEarly: tooEarly(),
+      canStart: canStart,
+    ));
   }
 
   static const _staleS = 180, _goneS = 120;

@@ -16,9 +16,13 @@ class Links {
 
   /// Listens for links (and shares) while the app runs, then hands over the ones that started it (if any). The
   /// listener comes first: one that arrives in between is kept by the native side for the take.
-  static Future<void> init(void Function(String url) onLink, {void Function(String text, String? subject)? onShare}) async {
+  static Future<void> init(
+    void Function(String url) onLink, {
+    void Function(String text, String? subject)? onShare,
+  }) async {
     _ch.setMethodCallHandler((call) async {
-      if (call.method == 'link' && call.arguments is String) onLink(call.arguments as String);
+      if (call.method == 'link' && call.arguments is String)
+        onLink(call.arguments as String);
       if (call.method == 'share' && onShare != null) {
         if (shareOf(call.arguments) case final s?) onShare(s.text, s.subject);
       }
@@ -58,7 +62,11 @@ class Links {
       Map m => (m['text'], m['subject']),
       _ => (null, null),
     };
-    if (text is! String || text.trim().isEmpty || text.length > 4000) return null;
-    return (text: text, subject: subject is String && subject.trim().isNotEmpty ? subject : null);
+    if (text is! String || text.trim().isEmpty || text.length > 4000)
+      return null;
+    return (
+      text: text,
+      subject: subject is String && subject.trim().isNotEmpty ? subject : null,
+    );
   }
 }

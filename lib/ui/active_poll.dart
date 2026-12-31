@@ -3,7 +3,8 @@
 
 import 'package:flutter/widgets.dart';
 
-mixin ActivePollMixin<T extends StatefulWidget> on State<T>, WidgetsBindingObserver {
+mixin ActivePollMixin<T extends StatefulWidget>
+    on State<T>, WidgetsBindingObserver {
   bool _tickerEnabled = true;
   bool _appActive = true;
   bool _wasPollActive = true;
@@ -22,7 +23,8 @@ mixin ActivePollMixin<T extends StatefulWidget> on State<T>, WidgetsBindingObser
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     final life = WidgetsBinding.instance.lifecycleState;
-    _appActive = life != AppLifecycleState.paused &&
+    _appActive =
+        life != AppLifecycleState.paused &&
         life != AppLifecycleState.hidden &&
         life != AppLifecycleState.detached;
     _wasPollActive = pollActive;
@@ -40,7 +42,8 @@ mixin ActivePollMixin<T extends StatefulWidget> on State<T>, WidgetsBindingObser
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    final active = state != AppLifecycleState.paused &&
+    final active =
+        state != AppLifecycleState.paused &&
         state != AppLifecycleState.hidden &&
         state != AppLifecycleState.detached;
     if (active != _appActive) {
