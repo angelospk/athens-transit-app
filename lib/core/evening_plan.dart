@@ -64,24 +64,7 @@ class EveningOption {
     for (final l in trip.legs) {
       if (l.kind == 'ride') rides++;
       legs.add(
-        rides >= 2
-            ? l
-            : PlanLeg(
-                kind: l.kind,
-                line: l.line,
-                mode: l.mode,
-                headsign: l.headsign,
-                run: l.run,
-                departAt: l.departAt + delay,
-                arriveAt: l.arriveAt + delay,
-                hops: l.hops,
-                distanceM: l.distanceM,
-                fromStop: l.fromStop,
-                toStop: l.toStop,
-                fromAt: l.fromAt,
-                toAt: l.toAt,
-                shape: l.shape,
-              ),
+        rides >= 2 ? l : l.retimed(l.departAt + delay, l.arriveAt + delay),
       );
     }
     return Itinerary(
