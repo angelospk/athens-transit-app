@@ -63,12 +63,13 @@ void main() {
       final bounds =
           Offset.zero &
           (t.getSize(map) * (Platform.isAndroid ? t.view.devicePixelRatio : 1));
-      // Style readiness precedes the first frame containing the origin.
+      // During zoom, adjacent tiles can briefly report the same pin twice.
       Future<List> readPins() => mapState.controller!
           .queryRenderedFeaturesInRect(bounds, ['addrpin-dot'], null);
       final deadline = DateTime.now().add(const Duration(seconds: 20));
       var pins = await readPins();
-      while (pins.isEmpty && DateTime.now().isBefore(deadline)) {
+      while ((mapState.controller!.isCameraMoving || pins.length != 1) &&
+          DateTime.now().isBefore(deadline)) {
         await t.pump(const Duration(milliseconds: 100));
         pins = await readPins();
       }
