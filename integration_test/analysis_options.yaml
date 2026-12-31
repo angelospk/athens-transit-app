@@ -1,0 +1,14 @@
+# Tests read raw JSON on purpose; the strict types are for lib/.
+include: ../analysis_options.yaml
+
+analyzer:
+  language:
+    strict-casts: false
+    strict-inference: false
+    strict-raw-types: false
+  errors:
+    avoid_dynamic_calls: ignore
+    no_default_cases: ignore
+    unawaited_futures: info
+    prefer_final_locals: ignore
+    unnecessary_lambdas: ignore

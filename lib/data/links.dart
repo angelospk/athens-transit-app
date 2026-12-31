@@ -59,7 +59,7 @@ class Links {
   static Share? shareOf(Object? a) {
     final (text, subject) = switch (a) {
       String s => (s, null),
-      Map m => (m['text'], m['subject']),
+      Map<dynamic, dynamic> m => (m['text'], m['subject']),
       _ => (null, null),
     };
     if (text is! String || text.trim().isEmpty || text.length > 4000)

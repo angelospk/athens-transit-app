@@ -572,7 +572,7 @@ class _TripFocusOverlayState extends State<TripFocusOverlay> {
               nowS: now,
               liveAt: trip.liveAt,
               suburban: api.suburban,
-              board: (id) => api.railDepartures(id),
+              board: api.railDepartures,
             );
       if (!mounted || !identical(widget.trip, trip) || trip.revision != base) {
         return;

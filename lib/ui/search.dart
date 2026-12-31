@@ -10,6 +10,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
+import '../core/metro.dart';
 import '../data/api.dart';
 import '../data/store.dart' show AppStore, SavedPlace, homeName, workName;
 import '../core/address_rules.dart';
@@ -184,21 +185,15 @@ class _SearchFieldState extends State<SearchField> {
       Future.wait([
             api.metro().then(
               (j) => [
-                for (final st in j['stations'] as List)
-                  () {
-                    final ls = [
-                      for (final l in st['lines'] as List) l as String,
-                    ];
-                    final name = st['name'] as String;
-                    return _Station(
-                      name,
-                      (st['lat'] as num).toDouble(),
-                      (st['lon'] as num).toDouble(),
-                      ls,
-                      ls.every(isTram) ? _Mode.tram : _Mode.metro,
-                      displayName: metroPassengerName(name),
-                    );
-                  }(),
+                for (final st in metroStops(j))
+                  _Station(
+                    st.name,
+                    st.lat,
+                    st.lon,
+                    st.lines,
+                    st.lines.every(isTram) ? _Mode.tram : _Mode.metro,
+                    displayName: metroPassengerName(st.name),
+                  ),
               ],
             ),
             api.suburban().then(

@@ -138,10 +138,7 @@ class PlanLeg {
     missed: missed ?? this.missed,
     altLines: boarding == null || boarding.line == line
         ? altLines
-        : [
-            if (line != null) line!,
-            ...altLines.where((alt) => alt != boarding.line),
-          ],
+        : [?line, ...altLines.where((alt) => alt != boarding.line)],
     departAt: depart,
     arriveAt: arrive,
     hops: hops,
@@ -384,7 +381,7 @@ Itinerary? _itinerary(Object? j) {
   if (j is! Map) return null;
   final dep = _int(j['depart_at']), arr = _int(j['arrive_at']);
   if (dep == null || arr == null) return null;
-  final raw = j['legs'] is List ? j['legs'] as List : const [];
+  final raw = j['legs'] is List ? j['legs'] as List : const <Object?>[];
   final legs = <PlanLeg>[for (final l in raw) ?_leg(l)];
   // One broken leg breaks the trip: shown without it, the steps would not join up.
   if (legs.isEmpty || legs.length != raw.length) return null;
@@ -413,9 +410,10 @@ PlanResponse? parsePlan(Object? body) {
     itineraries: [
       for (final it in body['itineraries'] as List) ?_itinerary(it),
     ],
-    walkOnlyS: body['walk_only'] is Map
-        ? _int(body['walk_only']['duration_s'])
-        : null,
+    walkOnlyS: switch (body['walk_only']) {
+      {'duration_s': final Object? s} => _int(s),
+      _ => null,
+    },
     planner: _str(body['planner']),
     after: _int(body['after']),
     lines: _byId(body['lines']),
@@ -780,8 +778,6 @@ int _planTransfers(Itinerary it) =>
     max(it.transfers, max(0, it.rides.length - 1));
 
 const planCorridorDurationTolS = 300;
-const planCorridorStopDistM = 100.0;
-
 int _planDurationS(Itinerary it) =>
     it.durationS > 0 ? it.durationS : max(0, it.arriveAt - it.departAt);
 

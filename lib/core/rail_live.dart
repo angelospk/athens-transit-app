@@ -197,13 +197,13 @@ StasyPick? pickStasy(
     }
   }
   final indicative = body['indicative'] == true;
-  StasyPick pick(Map d) => (
+  StasyPick pick(Map<dynamic, dynamic> d) => (
     inS: (d['in_s'] as num).toInt(),
     t: d['t'] as String?,
     indicative: indicative,
   );
   if (plannedInS != null) {
-    Map? best;
+    Map<dynamic, dynamic>? best;
     var bestD = _runSlackS + 1;
     for (final d in deps) {
       final off = ((d['in_s'] as num).toInt() - plannedInS).abs();

@@ -21,6 +21,7 @@ import '../core/map_geo.dart' show isTram;
 import '../core/geo.dart';
 import '../core/leave.dart';
 import '../core/line_stop.dart' show walkUrl;
+import '../core/metro.dart';
 import '../core/models.dart';
 import '../core/nearby.dart';
 import '../core/places_index.dart';
@@ -329,16 +330,11 @@ class _PlannerScreenState extends State<PlannerScreen> {
         final m = await api.metro();
         if (mounted) {
           setState(() {
-            final stations = [
-              for (final s in m['stations'] as List)
-                (
-                  name: s['name'] as String,
-                  lat: (s['lat'] as num).toDouble(),
-                  lon: (s['lon'] as num).toDouble(),
-                  lines: [for (final l in s['lines'] as List) l as String],
-                ),
-            ];
-            _placeSources.value = (stops: _ix, metro: stations, suburban: _sub);
+            _placeSources.value = (
+              stops: _ix,
+              metro: metroStops(m),
+              suburban: _sub,
+            );
           });
         }
       } catch (_) {
@@ -1807,7 +1803,7 @@ Future<SavedPlace?> askPlace(
     approx: approx,
     emoji: emoji ?? d.store.placeNamed(name)?.emoji,
   );
-  d.store.putPlace(h);
+  unawaited(d.store.putPlace(h));
   return h;
 }
 

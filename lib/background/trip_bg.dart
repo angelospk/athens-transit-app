@@ -263,7 +263,7 @@ Map<String, dynamic> stepToJson(RouteStep s) => {
   if (s.cancelled) 'x': true,
 };
 
-RouteStep stepFromJson(Map j) => RouteStep(
+RouteStep stepFromJson(Map<dynamic, dynamic> j) => RouteStep(
   kind: StepKind.values.byName(j['k'] as String),
   line: j['line'] as String?,
   lineName: j['ln'] as String?,

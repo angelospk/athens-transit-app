@@ -4,6 +4,7 @@ import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/material.dart';
 
+import 'core/metro.dart';
 import 'l10n/l10n.dart';
 
 import 'package:package_info_plus/package_info_plus.dart';
@@ -526,27 +527,17 @@ Future<MapSel?> deepLinkSel(Api api, DeepLink link) async {
         }
 
         final wanted = key(name, mode);
-        final all = [
-          for (final s in (await api.metro())['stations'] as List? ?? const [])
-            s as Map<String, dynamic>,
-        ];
-        bool isMetro(Map<String, dynamic> s) =>
-            (s['lines'] as List? ?? const []).any((l) => '$l'.startsWith('M'));
+        final all = metroStops(await api.metro());
+        bool isMetro(MetroStop s) => s.lines.any((l) => l.startsWith('M'));
         final st =
             all
                 .where(
-                  (s) =>
-                      key(s['name'] as String, isMetro(s) ? 'metro' : 'tram') ==
-                      wanted,
+                  (s) => key(s.name, isMetro(s) ? 'metro' : 'tram') == wanted,
                 )
                 .firstOrNull ??
-            all.where((s) => key(s['name'] as String) == key(name)).firstOrNull;
+            all.where((s) => key(s.name) == key(name)).firstOrNull;
         if (st == null) return null;
-        return StationSel(
-          st['name'] as String,
-          ((st['lat'] as num).toDouble(), (st['lon'] as num).toDouble()),
-          lines: [for (final l in st['lines'] as List? ?? const []) '$l'],
-        );
+        return StationSel(st.name, (st.lat, st.lon), lines: st.lines);
       }
       if (ns == 'proastiakos' && city.rail) {
         final st = (await api.suburban()).stations[id];

@@ -92,10 +92,10 @@ Widget planRideChip(
   bool quiet = false,
 }) {
   final primary = l.line ?? '';
-  final alts = [
+  final alts = {
     for (final a in l.altLines)
       if (a.isNotEmpty && a != primary) a,
-  ].toSet().toList();
+  }.toList();
   if (alts.isEmpty)
     return _singleRideChip(context, r, primary, l.mode, quiet: quiet);
   final t = context.tones;

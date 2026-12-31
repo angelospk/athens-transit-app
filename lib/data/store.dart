@@ -662,6 +662,3 @@ class AppStore extends ChangeNotifier {
     return [...favs]..sort((a, b) => rank(a).compareTo(rank(b)));
   }
 }
-
-double distTo(FavStop f, double lat, double lon) =>
-    distM((f.lat, f.lon), (lat, lon));

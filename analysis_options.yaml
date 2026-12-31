@@ -1,6 +1,16 @@
 include: package:flutter_lints/flutter.yaml
 
 analyzer:
+  # JSON is parsed into types at the edge (core/*, data/api.dart); nothing past it reads `dynamic`.
+  language:
+    strict-casts: true
+    strict-inference: true
+    strict-raw-types: true
+  errors:
+    avoid_dynamic_calls: error
+    exhaustive_cases: error
+    no_default_cases: error
+    unawaited_futures: error
   exclude:
     - build/**
     - android/**
@@ -15,3 +25,10 @@ linter:
     # when the lifetime is intentionally detached.
     - unawaited_futures
     - cancel_subscriptions
+    - avoid_dynamic_calls
+    - always_declare_return_types
+    # A new case of an enum or a sealed class must break the build where it is not handled.
+    - exhaustive_cases
+    - no_default_cases
+    - prefer_final_locals
+    - unnecessary_lambdas

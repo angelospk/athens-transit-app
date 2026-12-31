@@ -66,7 +66,6 @@ class _StationPanelState extends State<StationPanel>
   Map<String, dynamic>?
   _metro; // the backend's answer; null: not loaded or not served
   bool _failed = false, _loaded = false;
-  Timer? _timer;
   MetroExits? _exits = cachedMetroExits; // the stations' exits (offline asset); null: not read yet
   bool _allExits = false;
   bool _fullStation = false; // opened from a trip: the whole station shown too
@@ -177,22 +176,11 @@ class _StationPanelState extends State<StationPanel>
     );
   }
 
-  void _startTimer() {
-    if (!pollActive) return;
-    _timer ??= Timer.periodic(const Duration(seconds: 30), (_) {
-      if (pollActive) _load();
-    });
-  }
-
   @override
-  void onPollPause() {
-    _timer?.cancel();
-    _timer = null;
-  }
+  void onPoll(int tick) => _load();
 
   @override
   void onPollResume() {
-    _startTimer();
     _load();
   }
 
@@ -207,13 +195,6 @@ class _StationPanelState extends State<StationPanel>
         });
       }
     }
-    _startTimer();
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
   }
 
   Future<void> _load() async {

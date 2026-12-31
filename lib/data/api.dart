@@ -104,7 +104,6 @@ const statsBase =
 String statsBaseOf(City c) =>
     c == City.athens ? statsBase : '$statsBase/${c.id}';
 const railUrl = 'https://railway.gov.gr/api/public'; // suburban rail boards (docs/research/rail-data.md)
-const municipalUrl = '$apiBase/v2/municipal'; // «Δημοτικά»: municipal routes and stops (OSM, ODbL)
 const muniTimesUrl = '$sharedStaticBase/municipal-times.json'; // the timetables the web checked, built with it
 typedef MuniData = ({Municipal data, List<MuniCard> cards});
 
@@ -211,14 +210,17 @@ String _houseKey(Object? s) =>
     _numberKey(s)
         .replaceFirstMapped(RegExp(r'[α-ω]$'), (m) => _suffix[m[0]] ?? m[0]!);
 
-bool _matchesAddress(RegExpMatch a, Map p, String cityId) {
+bool _matchesAddress(RegExpMatch a, Map<dynamic, dynamic> p, String cityId) {
   final places = [
     for (final x in [p['city'], p['district'], p['locality']])
       if (x is String && x.trim().isNotEmpty) x,
   ];
   return p['type'] != 'street' &&
       p['interpolated'] != true &&
-      !(p['match'] is Map && p['match']['interpolated'] == true) &&
+      switch (p['match']) {
+        {'interpolated': true} => false,
+        _ => true,
+      } &&
       p['osm_key'] != 'boundary' &&
       p['osm_value'] != 'bus_stop' &&
       matchStreet(
@@ -338,7 +340,6 @@ class ApiError implements Exception {
   final int status;
   final String url;
   final String? errorCode;
-  bool get rateLimited => status == 429;
   bool get warmingUp => status == 503 && errorCode == 'warming_up';
   @override
   String toString() => 'HTTP $status $url';
@@ -465,8 +466,10 @@ ServerStopBoard? parseServerStopBoard(Object? body) {
       ),
     );
   }
-  final rawCode = body['stop'] is Map ? body['stop']['code'] : null;
-  final code = rawCode is String && rawCode.isNotEmpty ? rawCode : null;
+  final code = switch (body['stop']) {
+    {'code': final String c} when c.isNotEmpty => c,
+    _ => null,
+  };
   return ServerStopBoard(
     arrivals: arrivals,
     usual: [
@@ -845,14 +848,14 @@ class Api {
     if (version != null) {
       await _cache.write(_staticVersionKey(k), version).catchError((_) {});
     }
-    _memo.remove(key);
+    unawaited(_memo.remove(key));
     _memoAt.remove(key);
     if (key == 'municipal' || key == 'muni_times') {
-      _memo.remove('muni');
+      unawaited(_memo.remove('muni'));
       _memoAt.remove('muni');
     }
     if (key.startsWith('stop_code_')) {
-      _memo.remove('stopCode_${key.substring(10)}');
+      unawaited(_memo.remove('stopCode_${key.substring(10)}'));
       _memoAt.remove('stopCode_${key.substring(10)}');
     }
   }
@@ -893,8 +896,10 @@ class Api {
       'stop_code_$id',
       '${city.api}/v2/stops/${Uri.encodeComponent(ownId)}',
     );
-    final code = (j as Map)['stop']?['code'];
-    return code is String && code.isNotEmpty ? code : null;
+    return switch (j) {
+      {'stop': {'code': final String c}} when c.isNotEmpty => c,
+      _ => null,
+    };
   });
 
   Future<List<LineInfo>> lines() => _once(
@@ -1112,7 +1117,7 @@ class Api {
         return null;
       }
     });
-    if (day == null) _memo.remove(key);
+    if (day == null) unawaited(_memo.remove(key));
     return day;
   }
 
@@ -1344,7 +1349,7 @@ class Api {
     } else {
       unawaited(_cache.write(_key('live_$line'), j).catchError((_) {}));
     }
-    final l = LineLive.fromJson(j);
+    final l = LineLive.fromJson(j as Map<String, dynamic>);
     if (resp != null) _observe(resp!, l.updatedAt, l.nextUpdateAt, wall, mono);
     return l;
   }
@@ -1352,7 +1357,7 @@ class Api {
   // The last live copy of a line, for the offline estimate.
   Future<LineLive?> savedLive(String line) async {
     final j = await _cache.read(_key('live_$line'));
-    return j == null ? null : LineLive.fromJson(j);
+    return j == null ? null : LineLive.fromJson(j as Map<String, dynamic>);
   }
 
   /// The line's vehicles with their live levels and its slow segments (contract rev 23):
@@ -1440,8 +1445,11 @@ class Api {
       final vehicles = data is Map ? data['vehicles'] : null;
       if (vehicles is List) {
         final match =
-            vehicles.whereType<Map>().where((v) => v['id'] == id).firstOrNull ??
-            vehicles.whereType<Map>().where((v) {
+            vehicles
+                .whereType<Map<dynamic, dynamic>>()
+                .where((v) => v['id'] == id)
+                .firstOrNull ??
+            vehicles.whereType<Map<dynamic, dynamic>>().where((v) {
               final vid = v['id'];
               return vid is String &&
                   (vid == nativeId || vid.endsWith(':$nativeId'));
@@ -1526,7 +1534,7 @@ class Api {
         wall = w;
         mono = m;
       },
-    );
+    ) as Map<String, dynamic>;
     final t = VehicleTile(
       updatedAt: j['updated_at'] as int,
       nextUpdateAt: j['next_update_at'] as int,
@@ -1665,7 +1673,7 @@ class Api {
       if (f is! Map || f['properties'] is! Map || f['geometry'] is! Map)
         continue;
       final p = f['properties'] as Map;
-      final c = f['geometry']['coordinates'];
+      final c = (f['geometry'] as Map)['coordinates'];
       if (c is! List || c.length < 2 || c[0] is! num || c[1] is! num) continue;
       if (p['osm_value'] == 'bus_stop' || p['osm_key'] == 'boundary') continue;
       final lon = (c[0] as num).toDouble(), lat = (c[1] as num).toDouble();

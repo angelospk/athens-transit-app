@@ -129,8 +129,6 @@ class _StopPanelState extends State<StopPanel>
     with WidgetsBindingObserver, ActivePollMixin {
   bool all = false;
   bool _allPlanned = false;
-  Timer? _timer;
-  Timer? _tickTimer;
   StopBoard? _board;
   StopBoard? _loadingBoard;
   ({String name, double lat, double lon, int m, String? stopId})? _across;
@@ -142,35 +140,26 @@ class _StopPanelState extends State<StopPanel>
 
   StopRef get s => widget.stop;
 
-  void _startTimer() {
-    if (!pollActive) return;
-    _timer ??= Timer.periodic(const Duration(seconds: 30), (_) {
-      if (pollActive) _load();
-    });
-    _tickTimer ??= Timer.periodic(const Duration(seconds: 15), (_) {
-      final board = _board;
-      if (mounted &&
-          pollActive &&
-          board != null &&
-          (board.offline || board.server?.fromCache == true)) {
-        setState(() {});
-      }
-    });
+  // A held board ages: draw it again every 15 s, ask for a new one every 30 s.
+  @override
+  Duration get pollEvery => const Duration(seconds: 15);
+
+  @override
+  void onPoll(int tick) {
+    if (_board case final b? when b.offline || b.server?.fromCache == true) {
+      setState(() {});
+    }
+    if (tick.isEven) _load();
   }
 
   @override
   void onPollPause() {
-    _timer?.cancel();
-    _timer = null;
-    _tickTimer?.cancel();
-    _tickTimer = null;
     _boardTimer?.cancel();
     _boardTimer = null;
   }
 
   @override
   void onPollResume() {
-    _startTimer();
     if (_board != null) _load();
   }
 
@@ -178,7 +167,6 @@ class _StopPanelState extends State<StopPanel>
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (!identical(_board?.hub, Deps.of(context).live)) _syncBoard();
-    _startTimer();
   }
 
   void _syncBoard() {
@@ -341,8 +329,6 @@ class _StopPanelState extends State<StopPanel>
 
   @override
   void dispose() {
-    _timer?.cancel();
-    _tickTimer?.cancel();
     _boardTimer?.cancel();
     super.dispose();
   }

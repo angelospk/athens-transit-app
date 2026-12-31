@@ -1,5 +1,7 @@
-// Shared mixin for pausing periodic polling timers when a widget is hidden (Offstage / TickerMode disabled)
+// Owns a screen's periodic poll: starts it, and pauses it when a widget is hidden (Offstage / TickerMode disabled)
 // or when the app moves to the background (paused / hidden / detached).
+
+import 'dart:async' show Timer;
 
 import 'package:flutter/widgets.dart';
 
@@ -8,6 +10,12 @@ mixin ActivePollMixin<T extends StatefulWidget>
   bool _tickerEnabled = true;
   bool _appActive = true;
   bool _wasPollActive = true;
+  Timer? _poll;
+
+  Duration get pollEvery => const Duration(seconds: 30);
+
+  /// Every [pollEvery] while [pollActive]; [tick] counts from 1 and starts again after a pause.
+  void onPoll(int tick);
 
   /// True when the widget is both visible (TickerMode enabled) and the app is not backgrounded.
   bool get pollActive => _tickerEnabled && _appActive;
@@ -16,7 +24,7 @@ mixin ActivePollMixin<T extends StatefulWidget>
   void onPollResume();
 
   /// Called when [pollActive] becomes false.
-  void onPollPause();
+  void onPollPause() {}
 
   @override
   void initState() {
@@ -38,6 +46,17 @@ mixin ActivePollMixin<T extends StatefulWidget>
       _tickerEnabled = enabled;
       _notifyPollState();
     }
+    _startPoll();
+  }
+
+  void _startPoll() {
+    if (!pollActive) return;
+    _poll ??= Timer.periodic(pollEvery, (t) => onPoll(t.tick));
+  }
+
+  void _stopPoll() {
+    _poll?.cancel();
+    _poll = null;
   }
 
   @override
@@ -57,14 +76,17 @@ mixin ActivePollMixin<T extends StatefulWidget>
     if (now == _wasPollActive) return;
     _wasPollActive = now;
     if (now) {
+      _startPoll();
       onPollResume();
     } else {
+      _stopPoll();
       onPollPause();
     }
   }
 
   @override
   void dispose() {
+    _stopPoll();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

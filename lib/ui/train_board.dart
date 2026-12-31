@@ -54,24 +54,14 @@ class _TrainBoardState extends State<TrainBoard>
   RailDeparture? _train;
   int? _trainAtS; // when [_train] was read from the board
   bool _asked = false, _failed = false, _noStation = false;
-  Timer? _timer;
-
-  void _startTimer() {
-    if (!pollActive || _noStation) return;
-    _timer ??= Timer.periodic(const Duration(seconds: 30), (_) {
-      if (pollActive) _load();
-    });
-  }
 
   @override
-  void onPollPause() {
-    _timer?.cancel();
-    _timer = null;
+  void onPoll(int tick) {
+    if (!_noStation) _load();
   }
 
   @override
   void onPollResume() {
-    _startTimer();
     _load();
   }
 
@@ -79,13 +69,6 @@ class _TrainBoardState extends State<TrainBoard>
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (!_asked) _load();
-    _startTimer();
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
   }
 
   bool _loading = false;
@@ -111,7 +94,6 @@ class _TrainBoardState extends State<TrainBoard>
             _noStation = true;
           });
         }
-        _timer?.cancel();
         return;
       }
       final to = railStationFor(sub, stopId: s.toStop, name: s.to, at: s.toAt);

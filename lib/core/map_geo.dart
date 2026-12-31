@@ -1,6 +1,7 @@
 // GeoJSON for the map's line layers, as on the web (layers.ts). Contract shapes are [lat, lon];
 // GeoJSON wants [lon, lat].
 
+import 'metro.dart';
 import 'models.dart';
 import 'muni.dart';
 import 'rail.dart';
@@ -130,10 +131,10 @@ List<_MetroStation> _mergeMetroStations(List<_MetroStation> input) {
     final stationIsCanonical = !isTram(station.lines.firstOrNull ?? '');
     final otherIsCanonical = !isTram(other.lines.firstOrNull ?? '');
     if (stationIsCanonical && !otherIsCanonical) {
-      station.lines = [...station.lines, ...other.lines].toSet().toList();
+      station.lines = {...station.lines, ...other.lines}.toList();
       out[match] = station;
     } else {
-      other.lines = [...other.lines, ...station.lines].toSet().toList();
+      other.lines = {...other.lines, ...station.lines}.toList();
     }
   }
   return out;
@@ -145,13 +146,13 @@ Geo metroGeo(Map<String, dynamic> j, {required String Function(String) name}) {
   final lines = [for (final l in j['lines'] as List) l as Map<String, dynamic>];
   final colors = {for (final l in lines) l['id']: l['color']};
   final stations = _mergeMetroStations([
-    for (final (i, s) in (j['stations'] as List).indexed)
+    for (final (i, s) in metroStops(j).indexed)
       _MetroStation(
         index: i,
-        name: s['name'] as String,
-        lat: (s['lat'] as num).toDouble(),
-        lon: (s['lon'] as num).toDouble(),
-        lines: [for (final x in s['lines'] as List) x as String],
+        name: s.name,
+        lat: s.lat,
+        lon: s.lon,
+        lines: s.lines,
       ),
   ]);
   return _fc([

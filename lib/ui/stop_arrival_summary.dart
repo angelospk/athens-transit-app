@@ -34,37 +34,22 @@ class StopArrivalSummary extends StatefulWidget {
 class _StopArrivalSummaryState extends State<StopArrivalSummary>
     with WidgetsBindingObserver, ActivePollMixin {
   StopBoard? _board;
-  Timer? _timer;
-  Timer? _tickTimer;
   StopBoard? _loadingBoard;
 
-  void _startTimer() {
-    if (!pollActive) return;
-    _timer ??= Timer.periodic(const Duration(seconds: 30), (_) {
-      if (pollActive) _load();
-    });
-    _tickTimer ??= Timer.periodic(const Duration(seconds: 15), (_) {
-      final board = _board;
-      if (mounted &&
-          pollActive &&
-          board != null &&
-          (board.offline || board.server?.fromCache == true)) {
-        setState(() {});
-      }
-    });
-  }
+  // A held board ages: draw it again every 15 s, ask for a new one every 30 s.
+  @override
+  Duration get pollEvery => const Duration(seconds: 15);
 
   @override
-  void onPollPause() {
-    _timer?.cancel();
-    _timer = null;
-    _tickTimer?.cancel();
-    _tickTimer = null;
+  void onPoll(int tick) {
+    if (_board case final b? when b.offline || b.server?.fromCache == true) {
+      setState(() {});
+    }
+    if (tick.isEven) _load();
   }
 
   @override
   void onPollResume() {
-    _startTimer();
     if (_board != null) _load();
   }
 
@@ -72,7 +57,6 @@ class _StopArrivalSummaryState extends State<StopArrivalSummary>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _syncBoard();
-    _startTimer();
   }
 
   @override
@@ -119,13 +103,6 @@ class _StopArrivalSummaryState extends State<StopArrivalSummary>
     } finally {
       if (identical(_loadingBoard, board)) _loadingBoard = null;
     }
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    _tickTimer?.cancel();
-    super.dispose();
   }
 
   @override

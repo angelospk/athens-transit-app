@@ -13,7 +13,7 @@ List<Boarding>? parseBoardings(Object? body) {
   String? string(Object? value) =>
       value is String && value.isNotEmpty ? value : null;
   return [
-    for (final row in body['arrivals'])
+    for (final row in body['arrivals'] as List)
       if (row is Map && row['at'] is int)
         (
           run: string(row['run']),

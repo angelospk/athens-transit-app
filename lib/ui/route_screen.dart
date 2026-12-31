@@ -140,7 +140,7 @@ int? _rideDepartAt(RouteStep s, PlanLeg? leg) {
   if (current != null && current > 0) return current;
   if (leg != null && leg.departAt > 0) {
     final line = leg.line;
-    final bare = line == null ? null : line.split(':').last;
+    final bare = line?.split(':').last;
     if (bare == null ||
         bare.isEmpty ||
         s.line == null ||
@@ -1108,7 +1108,7 @@ String routeShareText(
   final rides = steps.where((s) => s.kind != StepKind.walk).toList();
   final specRides =
       (spec?['rides'] as List?)
-          ?.whereType<Map>()
+          ?.whereType<Map<dynamic, dynamic>>()
           .cast<Map<String, Object?>>()
           .toList() ??
       const <Map<String, Object?>>[];

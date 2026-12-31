@@ -97,7 +97,6 @@
   "mapSeeNearby": "Δες τι περνάει κοντά σου",
   "mapLocationPitch": "Με την τοποθεσία σου βλέπεις τις πιο κοντινές στάσεις και πότε έρχεται το λεωφορείο. Η θέση μένει στο κινητό.",
   "mapUseMyLocation": "Χρήση της θέσης μου",
-  "mapOrSearch": "Ή γράψε μια στάση ή γραμμή στην αναζήτηση.",
   "mapLoadingStops": "Φόρτωση στάσεων…",
   "mapLoadingVehicles": "Φορτώνουμε τα οχήματα…",
   "mapLoadFailed": "Δεν φορτώθηκαν τα οχήματα ·",
@@ -117,14 +116,6 @@
   "mapNearYou": "Κοντά σου",
   "@mapNearYou": {
     "description": "Tab of the home sheet; also the back label to it"
-  },
-  "mapQuietLines": "{lines}: κανένα λεωφορείο με GPS τώρα",
-  "@mapQuietLines": {
-    "placeholders": {
-      "lines": {
-        "type": "String"
-      }
-    }
   },
   "mapWalkDirections": "Οδηγίες με τα πόδια",
   "mapWalkDirectionsMin": "{m, plural, =1{Οδηγίες με τα πόδια, 1 λεπτό} other{Οδηγίες με τα πόδια, {m} λεπτά}}",
@@ -153,7 +144,6 @@
   "mapStopsNear": "Στάσεις κοντά",
   "mapPlanToPlace": "Διαδρομή προς εδώ",
   "mapPlanFromPlace": "Από εδώ",
-  "addressCheck": "Έλεγξε το σημείο: η διεύθυνση δεν είναι βέβαιη.",
   "addressAmbiguous": "Έλεγξε το σημείο",
   "@addressAmbiguous": {
     "description": "Warning on a numbered address result when more than one point matches"
@@ -262,14 +252,6 @@
   "@plannerLater": {
     "description": "Chip: leave later"
   },
-  "plannerLeaveAt": "Φεύγω {time}",
-  "@plannerLeaveAt": {
-    "placeholders": {
-      "time": {
-        "type": "String"
-      }
-    }
-  },
   "plannerWithMetro": "Μετρό, τραμ, προαστιακός",
   "plannerSamePoint": "Αφετηρία και προορισμός είναι το ίδιο σημείο.",
   "plannerChangeTo": "Άλλαξε προορισμό",
@@ -297,14 +279,6 @@
   "plannerNoSelectedModes": "Δεν βρέθηκε διαδρομή με αυτά τα μέσα.",
   "plannerDirect": "Χωρίς αλλαγή",
   "plannerOneChange": "Με μία αλλαγή",
-  "plannerTimeBreakdown": "Περπάτημα {walk}′ · Αναμονή {wait}′ · Διαδρομή {ride}′",
-  "@plannerTimeBreakdown": {
-    "placeholders": {
-      "walk": {"type": "int"},
-      "wait": {"type": "int"},
-      "ride": {"type": "int"}
-    }
-  },
   "plannerTimesLive": "Χρόνοι: περπάτημα 4,5 χλμ/ώ, λεωφορείο 15 χλμ/ώ με τις στάσεις· η αναμονή είναι live από το GPS των λεωφορείων.",
   "plannerTimesLater": "Για αργότερα δεν ξέρουμε ποιο λεωφορείο θα έρθει: οι χρόνοι είναι χωρίς αναμονή.",
   "plannerMetroWalk": "Περπάτημα {walk}′ συνολικά · τρένο κάθε λίγα λεπτά (πρόγραμμα, όχι live)",
@@ -349,14 +323,6 @@
   },
   "plannerBoard": "Ανεβαίνεις: {stop}",
   "@plannerBoard": {
-    "placeholders": {
-      "stop": {
-        "type": "String"
-      }
-    }
-  },
-  "plannerGetOff": "Κατεβαίνεις: {stop}",
-  "@plannerGetOff": {
     "placeholders": {
       "stop": {
         "type": "String"
@@ -741,12 +707,7 @@
   "muniNoCheckedTimetable": "Χωρίς ελεγμένο ωράριο",
   "muniNoMoreTodayShort": "Κανένα άλλο δρομολόγιο σήμερα",
   "muniTimesFromStart": "Οι ώρες είναι από την αφετηρία που γράφει ο δήμος, όχι από αυτή τη στάση.",
-  "helpDelayUpTo2": "έως 2′ ή νωρίτερα",
-  "helpDelayOver10": "πάνω από 10′",
-  "helpDelayNoTrip": "χωρίς δρομολόγιο",
-  "helpDelayTitle": "Καθυστέρηση από το πρόγραμμα",
   "helpBus": "Λεωφορείο. Πάτημα: ολόκληρη η γραμμή του, με το περίγραμμα σε κάθε όχημα.",
-  "helpMyBus": "Λεωφορείο μιας από τις γραμμές σου: έχει το χρώμα της γραμμής, και το δαχτυλίδι γύρω του δείχνει την καθυστέρηση.",
   "helpDirection": "Η κατεύθυνση που πηγαίνει. Λείπει όταν δεν είναι γνωστή.",
   "helpFaded": "Αχνό: η θέση του είναι παλιά, πάνω από 1½ λεπτό. Δίπλα γράφει πόσο παλιά (π.χ. 2′).",
   "helpBlueRing": "Μπλε δαχτυλίδι: το λεωφορείο ή η γραμμή που άνοιξες.",
@@ -1420,7 +1381,6 @@
     "description": "A button with a + icon: add a stop."
   },
   "favsWhereHome": "Πού είναι το σπίτι σου;",
-  "favsPlacesSub": "Μέρη: σπίτι, δουλειά και άλλα · μένουν μόνο στο κινητό",
   "favsPlaces": "Μέρη",
   "@favsPlaces": {
     "description": "Page title: the saved places (home, work, others)."
@@ -1491,14 +1451,6 @@
   "favsIsWork": "Είναι η δουλειά",
   "favsNeither": "Ούτε σπίτι ούτε δουλειά",
   "favsRemove": "Αφαίρεση",
-  "favsQuiet": "Χωρίς λεωφορείο με GPS τώρα: {lines}",
-  "@favsQuiet": {
-    "placeholders": {
-      "lines": {
-        "type": "String"
-      }
-    }
-  },
   "favsAllLines": "Όλες οι γραμμές εδώ ({n}) ›",
   "@favsAllLines": {
     "placeholders": {
@@ -1628,15 +1580,6 @@
     "description": "Stop card heading in a city whose buses send no position: the timetable's runs, started or not"
   },
   "stopPlannedNote": "Ώρα αναχώρησης από την αφετηρία + η διαδρομή ως εδώ με μέση ταχύτητα. Όχι live.",
-  "stopEstimatedFrom": "Εκτίμηση από {time} · οι χρόνοι ενδέχεται να έχουν αλλάξει",
-  "@stopEstimatedFrom": {
-    "description": "Subtle note on a stop board when showing cached offline arrivals counting down from a past snapshot.",
-    "placeholders": {
-      "time": {
-        "type": "String"
-      }
-    }
-  },
   "stopBoardLive": "Ζωντανά",
   "stopBoardEstimate": "Εκτίμηση",
   "stopBoardTimetable": "Πρόγραμμα",
@@ -1723,14 +1666,6 @@
       }
     }
   },
-  "stopQuiet": "Χωρίς λεωφορείο κοντά τώρα: {lines}",
-  "@stopQuiet": {
-    "placeholders": {
-      "lines": {
-        "type": "String"
-      }
-    }
-  },
   "stopFixSent": "Έστειλες διόρθωση θέσης για αυτή τη στάση. Ευχαριστούμε!",
   "stopWrongPlace": "Λάθος θέση;",
   "@stopWrongPlace": {
@@ -1752,26 +1687,6 @@
         "type": "String"
       }
     }
-  },
-  "vehicleAtYourStop": "στη στάση σου · {stop}",
-  "@vehicleAtYourStop": {
-    "placeholders": {
-      "stop": {
-        "type": "String"
-      }
-    }
-  },
-  "vehicleAtNextStop": "στην επόμενη στάση · {stop}",
-  "@vehicleAtNextStop": {
-    "placeholders": {
-      "stop": {
-        "type": "String"
-      }
-    }
-  },
-  "vehicleLeaveWhen": "Πες μου πότε να φύγω",
-  "@vehicleLeaveWhen": {
-    "description": "The bus card's one button while you wait: an alert for when to leave for your stop."
   },
   "vehiclePickAlight": "Πού κατεβαίνεις;",
   "@vehiclePickAlight": {
@@ -1884,10 +1799,6 @@
       }
     }
   },
-  "vehicleNextStops": "Επόμενες στάσεις",
-  "@vehicleNextStops": {
-    "description": "Section heading."
-  },
   "vehicleAllNext": "Όλες οι επόμενες ({n})",
   "@vehicleAllNext": {
     "placeholders": {
@@ -1925,14 +1836,6 @@
     }
   },
   "goHomeAskHomeSub": "Αρκεί μια περιοχή. Μένει μόνο στο κινητό σου.",
-  "goHomeNoneComing": "Κανένα από {lines} δεν έρχεται τώρα",
-  "@goHomeNoneComing": {
-    "placeholders": {
-      "lines": {
-        "type": "String"
-      }
-    }
-  },
   "goHomeNext": "Το {line} → {toward}",
   "@goHomeNext": {
     "placeholders": {
@@ -2075,7 +1978,6 @@
     }
   },
   "menuMissingPlanner": "Η διαδρομή θέλει τα δρομολόγια της πόλης στον server μας. Για αυτή την πόλη δεν τα έχουμε ακόμη.",
-  "menuMissingUpdates": "Εδώ θα βλέπεις τις ανακοινώσεις του φορέα: απεργίες, αλλαγές γραμμών. Δεν τις παίρνουμε ακόμη για καμία πόλη.",
   "menuMissingLive": "Τα λεωφορεία εδώ δεν στέλνουν θέση, άρα δεν ξέρουμε πότε φτάνουν. Αυτό χρειάζεται για τις ειδοποιήσεις, τα widgets και τα στατιστικά.",
   "menuMissingMeanwhile": "Στο μεταξύ, οι στάσεις και οι γραμμές δείχνουν το πρόγραμμα.",
   "menuChangeCity": "Αλλαγή πόλης",
@@ -2254,10 +2156,6 @@
   "settingsDeleteAllWarning": "Θα διαγραφούν από αυτό το κινητό τα αγαπημένα, τα μέρη, οι ειδοποιήσεις και οι ρυθμίσεις. Δεν αναιρείται.",
   "welcomeHomeTitle": "Καλώς ήρθες στις Στάσεις",
   "welcomeHomeBody": "Κάθε λεωφορείο, μετρό και τραμ στον χάρτη, ζωντανά. Πάτα μια στάση για αφίξεις και κράτα τις αγαπημένες σου.",
-  "welcomeStopTitle": "Στάσεις και αγαπημένα",
-  "welcomeStopBody": "Πάτα μια στάση για να δεις τι έρχεται και σε πόσα λεπτά. Με το αστέρι την κρατάς στα αγαπημένα.",
-  "welcomeAlertTitle": "Πες μου πότε να φύγω",
-  "welcomeAlertBody": "Πάτα το καμπανάκι δίπλα σε ένα λεωφορείο και θα σε ειδοποιήσουμε λίγο πριν φτάσει. Ή φτιάξε κανόνα για κάθε πρωί.",
   "welcomePlanTitle": "Διαδρομές & ειδοποιήσεις",
   "welcomePlanBody": "Βρες διαδρομές με ζωντανούς χρόνους και πάτα το καμπανάκι σε μια στάση για να ξέρεις πότε να φύγεις.",
   "welcomeSkip": "Παράλειψη",
@@ -2269,8 +2167,6 @@
   "@welcomeStart": {
     "description": "The last welcome button: opens the map."
   },
-  "welcomePermissionsTitle": "Δύο άδειες",
-  "welcomePermissionsBody": "Και οι δύο είναι προαιρετικές. Τις αλλάζεις όποτε θέλεις από τις ρυθμίσεις του κινητού.",
   "welcomePrivacyTitle": "Χωρίς λογαριασμό, διαφημίσεις ή tracking",
   "welcomePrivacyBody": "Η θέση σου, το σπίτι και η δουλειά μένουν στο κινητό σου.",
   "welcomeLocationTitle": "Τοποθεσία",
@@ -2694,18 +2590,6 @@
       }
     }
   },
-  "widgetsLiveNote": "Live",
-  "@widgetsLiveNote": {
-    "description": "Live data, before the first update time is known."
-  },
-  "widgetsUpdatedAt": "Τελευταία ενημέρωση {time}",
-  "@widgetsUpdatedAt": {
-    "placeholders": {
-      "time": {
-        "type": "String"
-      }
-    }
-  },
   "widgetsLineTooltip": "Η γραμμή {line}",
   "@widgetsLineTooltip": {
     "placeholders": {
@@ -2733,7 +2617,6 @@
   "@lineStopsLink": {
     "description": "Beside a direction: opens its stops."
   },
-  "lineStopsTitle": "Στάσεις",
   "lineScheduleError": "Δεν φόρτωσαν τα δρομολόγια.",
   "lineScheduleMissing": "Τα δρομολόγια δεν είναι ακόμη διαθέσιμα.",
   "lineNoRunsToday": "Κανένα δρομολόγιο σήμερα.",
@@ -2903,8 +2786,6 @@
   "@lineOtherStart": {
     "description": "Line card: the buses of the direction on a branch the stop list does not hold"
   },
-  "lineLoading": "Φόρτωση…",
-  "lineNoneOnWay": "Κανένα καθ’ οδόν τώρα",
   "lineAlertTooltip": "Ειδοποίηση για το {line} στη στάση {stop}",
   "@lineAlertTooltip": {
     "placeholders": {
@@ -2916,7 +2797,6 @@
       }
     }
   },
-  "lineWalkDirections": "Οδηγίες με τα πόδια ως τη στάση",
   "serviceHitChannelName": "Το λεωφορείο έρχεται",
   "@serviceHitChannelName": {
     "description": "Android notification channel name: alerts when a bus nears the stop"
@@ -3080,15 +2960,6 @@
   "homeWidgetMyStop": "Η στάση μου",
   "@homeWidgetMyStop": {
     "description": "Home-screen widget: a saved stop that is neither home nor work"
-  },
-  "homeWidgetNoBus": "{place} · κανένα λεωφορείο με GPS",
-  "@homeWidgetNoBus": {
-    "description": "Home-screen widget subtitle",
-    "placeholders": {
-      "place": {
-        "type": "String"
-      }
-    }
   },
   "ruleHitDelay": "καθυστέρηση {min}′",
   "@ruleHitDelay": {
@@ -3351,10 +3222,6 @@
   "@coreLastRunOnSunday": {
     "description": "The day of a last run: «the last 040 passes on Thursday ~0:40»"
   },
-  "coreNearestMetro": "Κοντινότερος σταθμός μετρό",
-  "@coreNearestMetro": {
-    "description": "A place in the trip planner"
-  },
   "coreToward": "προς {names}",
   "@coreToward": {
     "description": "The direction of a stop: its next stops' names",
@@ -3421,15 +3288,6 @@
   "@mapAutoFrameOff": {
     "description": "Map lock toggle tooltip when auto-zoom is disabled."
   },
-  "lineStopsCount": "Στάσεις · {n}",
-  "@lineStopsCount": {
-    "description": "Heading of a line's stop list with their number.",
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
   "lineStopsAll": "Όλες",
   "@lineStopsAll": {
     "description": "Button: open every stop of the line."
@@ -3495,10 +3353,6 @@
     }
   },
   "plannerTimed": "Επόμενες διαδρομές",
-  "plannerNoTimes": "Γραμμές κοντά, χωρίς ώρες",
-  "@plannerNoTimes": {
-    "description": "Planner section under the timed trips: the bus lines found on the phone, as estimates (the web's heading)."
-  },
   "@plannerTimed": {
     "description": "Planner section: the backend's trips with times and changes."
   },
@@ -3656,26 +3510,9 @@
   "@routeShareTelegram": {
     "description": "Route screen: shares the trip as a Telegram message."
   },
-  "routeTelegramNote": "Η διαδρομή και η ώρα έναρξης.",
-  "@routeTelegramNote": {
-    "description": "Route screen: what the Telegram switch shares, while it is off."
-  },
-  "routeTelegramOpened": "Άνοιξε το Telegram · Ξεκίνα στις {time}",
-  "@routeTelegramOpened": {
-    "description": "Route screen: the Telegram switch after it opened the app.",
-    "placeholders": {
-      "time": {
-        "type": "String"
-      }
-    }
-  },
   "routeStartReminder": "Πες μου πότε να ξεκινήσω",
   "@routeStartReminder": {
     "description": "Route screen: a switch that arms a reminder at the trip's departure time."
-  },
-  "routeStartReminderNote": "Υπενθύμιση όταν έρθει η ώρα.",
-  "@routeStartReminderNote": {
-    "description": "Route screen: what the start reminder switch does, while it is off."
   },
   "routeStartReminderArmed": "Θα σου πω στις {time}.",
   "@routeStartReminderArmed": {
@@ -4060,10 +3897,6 @@
   "@routeFollowTrip": {
     "description": "Route screen: the sticky button that starts trip focus mode on the map (UX v2 7A)."
   },
-  "routeFollowTripNote": "Βήμα-βήμα στον χάρτη · και χωρίς σύνδεση",
-  "@routeFollowTripNote": {
-    "description": "Route screen: under «Ακολούθησε τη διαδρομή»."
-  },
   "routeWalkMaps": "Google Maps",
   "@routeWalkMaps": {
     "description": "Route screen: a walk step's button that opens walking directions in Google Maps."
@@ -4128,15 +3961,6 @@
   "tripRerouteFailed": "Δεν βρέθηκε νέα διαδρομή",
   "tripRerouteOffline": "Η αναπροσαρμογή χρειάζεται σύνδεση και θέση",
   "tripRerouteFromHere": "Η θέση μου",
-  "tripMissed": "Το έχασες · περίμενε το επόμενο {line}",
-  "@tripMissed": {
-    "description": "Trip focus card: the planned bus has gone, the user is still at the stop.",
-    "placeholders": {
-      "line": {
-        "type": "String"
-      }
-    }
-  },
   "tripArrived": "Έφτασες!",
   "@tripArrived": {
     "description": "Trip focus card: the trip is over."
@@ -4182,10 +4006,6 @@
         "type": "String"
       }
     }
-  },
-  "tripNow": "τώρα",
-  "@tripNow": {
-    "description": "Trip focus card: the countdown at zero."
   },
   "tripAllSteps": "Όλα τα βήματα",
   "tripMore": "Περισσότερα",
@@ -4356,10 +4176,6 @@
   "@tripMomentMissed": {
     "description": "Trip mode notification (vibrates): the planned bus has gone."
   },
-  "tripServiceTitle": "Ακολουθείς τη διαδρομή",
-  "@tripServiceTitle": {
-    "description": "Trip mode: the foreground service's notification before the first card."
-  },
   "plannerEstShort": "εκτ.",
   "@plannerEstShort": {
     "description": "Planner: after «~4′», a metro or tram time estimated from the STASY timetable, not live"
@@ -4446,10 +4262,6 @@
   "settingsGroupData": "Δεδομένα",
   "languageGreek": "Ελληνικά",
   "languageEnglish": "English",
-  "alertIosPushNote": "Στο iPhone έρχεται ως ειδοποίηση και φαίνεται στην οθόνη κλειδώματος, και με την εφαρμογή κλειστή.",
-  "@alertIosPushNote": {
-    "description": "Alert sheet, iPhone only, under the main button: the push server sends the alert (#37)"
-  },
   "stationTripTitle": "Για τη διαδρομή σου",
   "@stationTripTitle": {
     "description": "Station card opened from a planned trip's step: the banner over what the trip needs here"
@@ -4832,7 +4644,6 @@
   "favsLiveBadge": "Live",
   "favsTimetableBadge": "Πρόγραμμα",
   "favsTimetableOnlyBadge": "Μόνο πρόγραμμα",
-  "favsPlanTo": "Διαδρομή",
   "lineLoadError": "Δεν φορτώθηκε η γραμμή.",
   "lineOftenMissed": "Συχνά δεν περνάει: {times}",
   "@lineOftenMissed": {"placeholders": {"times": {"type": "String"}}},

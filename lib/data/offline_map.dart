@@ -164,7 +164,7 @@ Future<void> syncOfflineMap(
     offlineMapChanged.value++;
     if (_pending case final p?) {
       _pending = null;
-      syncOfflineMap(p.city, enabled: p.enabled, cache: cache);
+      unawaited(syncOfflineMap(p.city, enabled: p.enabled, cache: cache));
     }
   }
 }

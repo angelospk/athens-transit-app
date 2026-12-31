@@ -182,9 +182,6 @@ class AppLocalizationsEl extends AppLocalizations {
   String get mapUseMyLocation => 'Χρήση της θέσης μου';
 
   @override
-  String get mapOrSearch => 'Ή γράψε μια στάση ή γραμμή στην αναζήτηση.';
-
-  @override
   String get mapLoadingStops => 'Φόρτωση στάσεων…';
 
   @override
@@ -228,11 +225,6 @@ class AppLocalizationsEl extends AppLocalizations {
   String get mapNearYou => 'Κοντά σου';
 
   @override
-  String mapQuietLines(String lines) {
-    return '$lines: κανένα λεωφορείο με GPS τώρα';
-  }
-
-  @override
   String get mapWalkDirections => 'Οδηγίες με τα πόδια';
 
   @override
@@ -272,9 +264,6 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get mapPlanFromPlace => 'Από εδώ';
-
-  @override
-  String get addressCheck => 'Έλεγξε το σημείο: η διεύθυνση δεν είναι βέβαιη.';
 
   @override
   String get addressAmbiguous => 'Έλεγξε το σημείο';
@@ -403,11 +392,6 @@ class AppLocalizationsEl extends AppLocalizations {
   String get plannerLater => 'Αργότερα';
 
   @override
-  String plannerLeaveAt(String time) {
-    return 'Φεύγω $time';
-  }
-
-  @override
   String get plannerWithMetro => 'Μετρό, τραμ, προαστιακός';
 
   @override
@@ -465,11 +449,6 @@ class AppLocalizationsEl extends AppLocalizations {
   String get plannerOneChange => 'Με μία αλλαγή';
 
   @override
-  String plannerTimeBreakdown(int walk, int wait, int ride) {
-    return 'Περπάτημα $walk′ · Αναμονή $wait′ · Διαδρομή $ride′';
-  }
-
-  @override
   String get plannerTimesLive =>
       'Χρόνοι: περπάτημα 4,5 χλμ/ώ, λεωφορείο 15 χλμ/ώ με τις στάσεις· η αναμονή είναι live από το GPS των λεωφορείων.';
 
@@ -504,11 +483,6 @@ class AppLocalizationsEl extends AppLocalizations {
   @override
   String plannerBoard(String stop) {
     return 'Ανεβαίνεις: $stop';
-  }
-
-  @override
-  String plannerGetOff(String stop) {
-    return 'Κατεβαίνεις: $stop';
   }
 
   @override
@@ -878,24 +852,8 @@ class AppLocalizationsEl extends AppLocalizations {
       'Οι ώρες είναι από την αφετηρία που γράφει ο δήμος, όχι από αυτή τη στάση.';
 
   @override
-  String get helpDelayUpTo2 => 'έως 2′ ή νωρίτερα';
-
-  @override
-  String get helpDelayOver10 => 'πάνω από 10′';
-
-  @override
-  String get helpDelayNoTrip => 'χωρίς δρομολόγιο';
-
-  @override
-  String get helpDelayTitle => 'Καθυστέρηση από το πρόγραμμα';
-
-  @override
   String get helpBus =>
       'Λεωφορείο. Πάτημα: ολόκληρη η γραμμή του, με το περίγραμμα σε κάθε όχημα.';
-
-  @override
-  String get helpMyBus =>
-      'Λεωφορείο μιας από τις γραμμές σου: έχει το χρώμα της γραμμής, και το δαχτυλίδι γύρω του δείχνει την καθυστέρηση.';
 
   @override
   String get helpDirection =>
@@ -1551,10 +1509,6 @@ class AppLocalizationsEl extends AppLocalizations {
   String get favsWhereHome => 'Πού είναι το σπίτι σου;';
 
   @override
-  String get favsPlacesSub =>
-      'Μέρη: σπίτι, δουλειά και άλλα · μένουν μόνο στο κινητό';
-
-  @override
   String get favsPlaces => 'Μέρη';
 
   @override
@@ -1630,11 +1584,6 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get favsRemove => 'Αφαίρεση';
-
-  @override
-  String favsQuiet(String lines) {
-    return 'Χωρίς λεωφορείο με GPS τώρα: $lines';
-  }
 
   @override
   String favsAllLines(int n) {
@@ -1744,11 +1693,6 @@ class AppLocalizationsEl extends AppLocalizations {
       'Ώρα αναχώρησης από την αφετηρία + η διαδρομή ως εδώ με μέση ταχύτητα. Όχι live.';
 
   @override
-  String stopEstimatedFrom(String time) {
-    return 'Εκτίμηση από $time · οι χρόνοι ενδέχεται να έχουν αλλάξει';
-  }
-
-  @override
   String get stopBoardLive => 'Ζωντανά';
 
   @override
@@ -1810,11 +1754,6 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
-  String stopQuiet(String lines) {
-    return 'Χωρίς λεωφορείο κοντά τώρα: $lines';
-  }
-
-  @override
   String get stopFixSent =>
       'Έστειλες διόρθωση θέσης για αυτή τη στάση. Ευχαριστούμε!';
 
@@ -1834,19 +1773,6 @@ class AppLocalizationsEl extends AppLocalizations {
   String vehicleSeeLine(String line) {
     return 'Δες τα λεωφορεία του $line';
   }
-
-  @override
-  String vehicleAtYourStop(String stop) {
-    return 'στη στάση σου · $stop';
-  }
-
-  @override
-  String vehicleAtNextStop(String stop) {
-    return 'στην επόμενη στάση · $stop';
-  }
-
-  @override
-  String get vehicleLeaveWhen => 'Πες μου πότε να φύγω';
 
   @override
   String get vehiclePickAlight => 'Πού κατεβαίνεις;';
@@ -1924,9 +1850,6 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
-  String get vehicleNextStops => 'Επόμενες στάσεις';
-
-  @override
   String vehicleAllNext(int n) {
     return 'Όλες οι επόμενες ($n)';
   }
@@ -1961,11 +1884,6 @@ class AppLocalizationsEl extends AppLocalizations {
   @override
   String get goHomeAskHomeSub =>
       'Αρκεί μια περιοχή. Μένει μόνο στο κινητό σου.';
-
-  @override
-  String goHomeNoneComing(String lines) {
-    return 'Κανένα από $lines δεν έρχεται τώρα';
-  }
 
   @override
   String goHomeNext(String line, String toward) {
@@ -2105,10 +2023,6 @@ class AppLocalizationsEl extends AppLocalizations {
   @override
   String get menuMissingPlanner =>
       'Η διαδρομή θέλει τα δρομολόγια της πόλης στον server μας. Για αυτή την πόλη δεν τα έχουμε ακόμη.';
-
-  @override
-  String get menuMissingUpdates =>
-      'Εδώ θα βλέπεις τις ανακοινώσεις του φορέα: απεργίες, αλλαγές γραμμών. Δεν τις παίρνουμε ακόμη για καμία πόλη.';
 
   @override
   String get menuMissingLive =>
@@ -2427,20 +2341,6 @@ class AppLocalizationsEl extends AppLocalizations {
       'Κάθε λεωφορείο, μετρό και τραμ στον χάρτη, ζωντανά. Πάτα μια στάση για αφίξεις και κράτα τις αγαπημένες σου.';
 
   @override
-  String get welcomeStopTitle => 'Στάσεις και αγαπημένα';
-
-  @override
-  String get welcomeStopBody =>
-      'Πάτα μια στάση για να δεις τι έρχεται και σε πόσα λεπτά. Με το αστέρι την κρατάς στα αγαπημένα.';
-
-  @override
-  String get welcomeAlertTitle => 'Πες μου πότε να φύγω';
-
-  @override
-  String get welcomeAlertBody =>
-      'Πάτα το καμπανάκι δίπλα σε ένα λεωφορείο και θα σε ειδοποιήσουμε λίγο πριν φτάσει. Ή φτιάξε κανόνα για κάθε πρωί.';
-
-  @override
   String get welcomePlanTitle => 'Διαδρομές & ειδοποιήσεις';
 
   @override
@@ -2455,13 +2355,6 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get welcomeStart => 'Ξεκίνα';
-
-  @override
-  String get welcomePermissionsTitle => 'Δύο άδειες';
-
-  @override
-  String get welcomePermissionsBody =>
-      'Και οι δύο είναι προαιρετικές. Τις αλλάζεις όποτε θέλεις από τις ρυθμίσεις του κινητού.';
 
   @override
   String get welcomePrivacyTitle => 'Χωρίς λογαριασμό, διαφημίσεις ή tracking';
@@ -2828,14 +2721,6 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
-  String get widgetsLiveNote => 'Live';
-
-  @override
-  String widgetsUpdatedAt(String time) {
-    return 'Τελευταία ενημέρωση $time';
-  }
-
-  @override
   String widgetsLineTooltip(String line) {
     return 'Η γραμμή $line';
   }
@@ -2861,9 +2746,6 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get lineStopsLink => 'στάσεις';
-
-  @override
-  String get lineStopsTitle => 'Στάσεις';
 
   @override
   String get lineScheduleError => 'Δεν φόρτωσαν τα δρομολόγια.';
@@ -2981,18 +2863,9 @@ class AppLocalizationsEl extends AppLocalizations {
   String get lineOtherStart => 'Σε άλλο σκέλος της γραμμής';
 
   @override
-  String get lineLoading => 'Φόρτωση…';
-
-  @override
-  String get lineNoneOnWay => 'Κανένα καθ’ οδόν τώρα';
-
-  @override
   String lineAlertTooltip(String line, String stop) {
     return 'Ειδοποίηση για το $line στη στάση $stop';
   }
-
-  @override
-  String get lineWalkDirections => 'Οδηγίες με τα πόδια ως τη στάση';
 
   @override
   String get serviceHitChannelName => 'Το λεωφορείο έρχεται';
@@ -3111,11 +2984,6 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get homeWidgetMyStop => 'Η στάση μου';
-
-  @override
-  String homeWidgetNoBus(String place) {
-    return '$place · κανένα λεωφορείο με GPS';
-  }
 
   @override
   String ruleHitDelay(int min) {
@@ -3300,9 +3168,6 @@ class AppLocalizationsEl extends AppLocalizations {
   String get coreLastRunOnSunday => 'την Κυριακή';
 
   @override
-  String get coreNearestMetro => 'Κοντινότερος σταθμός μετρό';
-
-  @override
   String coreToward(String names) {
     return 'προς $names';
   }
@@ -3364,11 +3229,6 @@ class AppLocalizationsEl extends AppLocalizations {
       'Αυτόματο ζουμ: κλειστό — πάτα για να το ανοίξεις';
 
   @override
-  String lineStopsCount(int n) {
-    return 'Στάσεις · $n';
-  }
-
-  @override
   String get lineStopsAll => 'Όλες';
 
   @override
@@ -3417,9 +3277,6 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get plannerTimed => 'Επόμενες διαδρομές';
-
-  @override
-  String get plannerNoTimes => 'Γραμμές κοντά, χωρίς ώρες';
 
   @override
   String get plannerTimedLoading => 'Ψάχνω διαδρομές με ώρες…';
@@ -3555,18 +3412,7 @@ class AppLocalizationsEl extends AppLocalizations {
   String get routeShareTelegram => 'Στείλε το στο Telegram';
 
   @override
-  String get routeTelegramNote => 'Η διαδρομή και η ώρα έναρξης.';
-
-  @override
-  String routeTelegramOpened(String time) {
-    return 'Άνοιξε το Telegram · Ξεκίνα στις $time';
-  }
-
-  @override
   String get routeStartReminder => 'Πες μου πότε να ξεκινήσω';
-
-  @override
-  String get routeStartReminderNote => 'Υπενθύμιση όταν έρθει η ώρα.';
 
   @override
   String routeStartReminderArmed(String time) {
@@ -3805,9 +3651,6 @@ class AppLocalizationsEl extends AppLocalizations {
   String get routeFollowTrip => 'Ακολούθησε τη διαδρομή';
 
   @override
-  String get routeFollowTripNote => 'Βήμα-βήμα στον χάρτη · και χωρίς σύνδεση';
-
-  @override
   String get routeWalkMaps => 'Google Maps';
 
   @override
@@ -3865,11 +3708,6 @@ class AppLocalizationsEl extends AppLocalizations {
   String get tripRerouteFromHere => 'Η θέση μου';
 
   @override
-  String tripMissed(String line) {
-    return 'Το έχασες · περίμενε το επόμενο $line';
-  }
-
-  @override
   String get tripArrived => 'Έφτασες!';
 
   @override
@@ -3891,9 +3729,6 @@ class AppLocalizationsEl extends AppLocalizations {
   String tripNext(String what) {
     return 'Μετά: $what';
   }
-
-  @override
-  String get tripNow => 'τώρα';
 
   @override
   String get tripAllSteps => 'Όλα τα βήματα';
@@ -3999,9 +3834,6 @@ class AppLocalizationsEl extends AppLocalizations {
   String get tripMomentMissed => 'Το έχασες';
 
   @override
-  String get tripServiceTitle => 'Ακολουθείς τη διαδρομή';
-
-  @override
   String get plannerEstShort => 'εκτ.';
 
   @override
@@ -4071,10 +3903,6 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get languageEnglish => 'English';
-
-  @override
-  String get alertIosPushNote =>
-      'Στο iPhone έρχεται ως ειδοποίηση και φαίνεται στην οθόνη κλειδώματος, και με την εφαρμογή κλειστή.';
 
   @override
   String get stationTripTitle => 'Για τη διαδρομή σου';
@@ -4424,9 +4252,6 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get favsTimetableOnlyBadge => 'Μόνο πρόγραμμα';
-
-  @override
-  String get favsPlanTo => 'Διαδρομή';
 
   @override
   String get lineLoadError => 'Δεν φορτώθηκε η γραμμή.';

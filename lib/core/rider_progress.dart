@@ -106,31 +106,6 @@ class RiderProgress {
       targetStopIdx: target,
     );
   }
-
-  /// Alias with a name that reads naturally at call sites.
-  static RiderProgress? fromFix({
-    required LineStatic staticLine,
-    required String variantId,
-    required Pt position,
-    required double accuracyM,
-    String? targetStopId,
-    int? targetStopIdx,
-    double? speedMps,
-    double? previousAlongM,
-    double maxAccuracyM = 65,
-    double maxOffRouteM = 120,
-  }) => estimate(
-    staticLine: staticLine,
-    variantId: variantId,
-    position: position,
-    accuracyM: accuracyM,
-    targetStopId: targetStopId,
-    targetStopIdx: targetStopIdx,
-    speedMps: speedMps,
-    previousAlongM: previousAlongM,
-    maxAccuracyM: maxAccuracyM,
-    maxOffRouteM: maxOffRouteM,
-  );
 }
 
 const _backwardRejectM = 45.0;

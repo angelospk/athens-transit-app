@@ -49,20 +49,23 @@ class Suburban {
 
   factory Suburban.fromJson(Map<String, dynamic> j) => Suburban(
     corridors: {
-      for (final e in (j['corridors'] as Map).entries)
-        e.key as String: Corridor(
-          id: e.key as String,
+      for (final e
+          in (j['corridors'] as Map)
+              .cast<String, Map<String, dynamic>>()
+              .entries)
+        e.key: Corridor(
+          id: e.key,
           name: e.value['name'] as String,
           color: e.value['color'] as String,
           path: [
-            for (final p in e.value['path'] as List)
+            for (final p in (e.value['path'] as List).cast<List<dynamic>>())
               ((p[0] as num).toDouble(), (p[1] as num).toDouble()),
           ],
           stations: [for (final s in e.value['stations'] as List) s as String],
         ),
     },
     stations: {
-      for (final s in j['stations'] as List)
+      for (final s in (j['stations'] as List).cast<Map<String, dynamic>>())
         s['id'] as String: RailStation(
           id: s['id'] as String,
           name: s['name'] as String,
@@ -132,8 +135,10 @@ class RailDeparture {
 }
 
 /// `GET /api/public/stations/{id}/departures` of railway.gov.gr.
-List<RailDeparture> parseRailDepartures(dynamic j) => [
-  for (final d in (j is Map ? j['departures'] as List? : null) ?? const [])
+List<RailDeparture> parseRailDepartures(Object? j) => [
+  for (final d
+      in ((j is Map ? j['departures'] as List? : null) ?? const [])
+          .cast<Map<String, dynamic>>())
     if (DateTime.tryParse(d['scheduledTime'] as String? ?? '') case final at?)
       RailDeparture(
         train: '${d['trainNumber'] ?? ''}'.trim(),

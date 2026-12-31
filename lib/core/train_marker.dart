@@ -56,14 +56,14 @@ class TrainMarker {
       if (row is! Map) continue;
       if (suburban) {
         if (row case {
-          'id': String id,
+          'id': final String id,
           'mode': 'suburban',
-          'label': String number,
+          'label': final String number,
           'position': {
             'kind': 'gps',
-            'at': int at,
-            'lat': num lat,
-            'lon': num lon,
+            'at': final int at,
+            'lat': final num lat,
+            'lon': final num lon,
           },
         }) {
           final to = row['headsign'];
@@ -82,22 +82,27 @@ class TrainMarker {
           }
         }
       } else if (row case {
-        'id': String id,
-        'line': String line,
-        'mode': String mode,
-        'headsign': String to,
-        'position': {'kind': 'estimate', 'at': int at},
-        'motion': {'path': List path, 'knots': List knots},
+        'id': final String id,
+        'line': final String line,
+        'mode': final String mode,
+        'headsign': final String to,
+        'position': {'kind': 'estimate', 'at': final int at},
+        'motion':
+            {
+              'path': final List<dynamic> path,
+              'knots': final List<dynamic> knots,
+            } &&
+            final Map<dynamic, dynamic> motion,
       }) {
         if (id.isEmpty ||
             !line.startsWith('stasy:') ||
             (mode != 'metro' && mode != 'tram')) {
           continue;
         }
-        final beyond = row['motion']['path_beyond'];
+        final beyond = motion['path_beyond'];
         final track = <Pt>[];
         for (final p in [...path, if (beyond is List) ...beyond]) {
-          if (p case [num lat, num lon] when _valid(lat, lon)) {
+          if (p case [final num lat, final num lon] when _valid(lat, lon)) {
             track.add((lat.toDouble(), lon.toDouble()));
           } else {
             track.clear();
@@ -106,7 +111,7 @@ class TrainMarker {
         }
         final times = <(double, int)>[];
         for (final k in knots) {
-          if (k case [num metres, int time]
+          if (k case [final num metres, final int time]
               when metres.isFinite &&
                   metres >= 0 &&
                   (times.isEmpty ||

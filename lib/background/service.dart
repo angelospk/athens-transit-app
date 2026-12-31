@@ -592,7 +592,9 @@ class AlertService {
   }
 
   static Future<ServiceRequestResult> _start({bool location = false}) async {
-    (await SharedPreferences.getInstance()).setBool(_locationKey, location);
+    unawaited(
+      (await SharedPreferences.getInstance()).setBool(_locationKey, location),
+    );
     return FlutterForegroundTask.startService(
       serviceId: _serviceId,
       serviceTypes: [
@@ -1268,7 +1270,7 @@ class RuleTask extends TaskHandler {
       _again =
           true; // the running tick may have read the rules before the new ride
     } else {
-      _tick();
+      unawaited(_tick());
     }
   }
 
@@ -1658,7 +1660,7 @@ class RuleTask extends TaskHandler {
       _busy = false;
       if (_again && !_ended) {
         _again = false;
-        _tick();
+        unawaited(_tick());
       }
     }
   }
@@ -1681,7 +1683,7 @@ class RuleTask extends TaskHandler {
         nowS: nowS,
         liveAt: trip.liveAt,
         suburban: api.suburban,
-        board: (id) => api.railDepartures(id),
+        board: api.railDepartures,
       );
       if (s != null) trip = trip.copyWith(steps: s, liveAt: nowS);
     }

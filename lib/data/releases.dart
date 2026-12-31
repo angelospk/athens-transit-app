@@ -48,7 +48,7 @@ List<String> releaseNotes(String? body) {
 List<Release> parseReleases(Object? json) {
   if (json is! List) return const [];
   final all = <Release>[
-    for (final r in json.whereType<Map>())
+    for (final r in json.whereType<Map<dynamic, dynamic>>())
       if (r['draft'] != true && r['tag_name'] is String)
         if (DateTime.tryParse('${r['published_at']}') case final d?)
           Release(

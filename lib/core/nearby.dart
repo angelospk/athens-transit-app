@@ -632,7 +632,7 @@ class _StopMeta {
 
 final _stopMetaCache = Expando<_StopMeta>();
 _StopMeta _metaOf(TripIndex ix) {
-  var meta = _stopMetaCache[ix];
+  final meta = _stopMetaCache[ix];
   if (meta != null) return meta;
   final byName = <String, List<int>>{};
   final byId = <String, int>{};

@@ -180,9 +180,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mapUseMyLocation => 'Use my location';
 
   @override
-  String get mapOrSearch => 'Or type a stop or line in the search.';
-
-  @override
   String get mapLoadingStops => 'Loading stops…';
 
   @override
@@ -226,11 +223,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mapNearYou => 'Near you';
 
   @override
-  String mapQuietLines(String lines) {
-    return '$lines: no bus with GPS right now';
-  }
-
-  @override
   String get mapWalkDirections => 'Walking directions';
 
   @override
@@ -264,9 +256,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mapPlanFromPlace => 'From here';
-
-  @override
-  String get addressCheck => 'Check the pin: this address is uncertain.';
 
   @override
   String get addressAmbiguous => 'Check the location';
@@ -394,11 +383,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get plannerLater => 'Later';
 
   @override
-  String plannerLeaveAt(String time) {
-    return 'Leave $time';
-  }
-
-  @override
   String get plannerWithMetro => 'Metro, tram, suburban rail';
 
   @override
@@ -455,11 +439,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get plannerOneChange => 'One change';
 
   @override
-  String plannerTimeBreakdown(int walk, int wait, int ride) {
-    return 'Walk $walk′ · Wait $wait′ · Ride $ride′';
-  }
-
-  @override
   String get plannerTimesLive =>
       'Times: walking 4.5 km/h, bus 15 km/h with stops; the wait is live from the buses’ GPS.';
 
@@ -493,11 +472,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String plannerBoard(String stop) {
     return 'Board: $stop';
-  }
-
-  @override
-  String plannerGetOff(String stop) {
-    return 'Get off: $stop';
   }
 
   @override
@@ -866,24 +840,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'The times are from the first stop the municipality gives, not from this stop.';
 
   @override
-  String get helpDelayUpTo2 => 'up to 2′ or early';
-
-  @override
-  String get helpDelayOver10 => 'over 10′';
-
-  @override
-  String get helpDelayNoTrip => 'no scheduled trip';
-
-  @override
-  String get helpDelayTitle => 'Delay against the timetable';
-
-  @override
   String get helpBus =>
       'A bus. Tap it to open its whole line, with a ring round every vehicle.';
-
-  @override
-  String get helpMyBus =>
-      'A bus on one of your lines: it has the line’s colour, and the ring around it shows the delay.';
 
   @override
   String get helpDirection =>
@@ -1537,10 +1495,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get favsWhereHome => 'Where’s your home?';
 
   @override
-  String get favsPlacesSub =>
-      'Places: home, work and more · they stay on your phone';
-
-  @override
   String get favsPlaces => 'Places';
 
   @override
@@ -1610,11 +1564,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get favsRemove => 'Remove';
-
-  @override
-  String favsQuiet(String lines) {
-    return 'No bus with GPS right now: $lines';
-  }
 
   @override
   String favsAllLines(int n) {
@@ -1724,11 +1673,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Departure time from the first stop + the ride to here at average speed. Not live.';
 
   @override
-  String stopEstimatedFrom(String time) {
-    return 'Estimated from $time · times may have changed';
-  }
-
-  @override
   String get stopBoardLive => 'Live';
 
   @override
@@ -1790,11 +1734,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String stopQuiet(String lines) {
-    return 'No bus nearby right now: $lines';
-  }
-
-  @override
   String get stopFixSent => 'You sent a location fix for this stop. Thank you!';
 
   @override
@@ -1813,19 +1752,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String vehicleSeeLine(String line) {
     return 'See the $line buses';
   }
-
-  @override
-  String vehicleAtYourStop(String stop) {
-    return 'at your stop · $stop';
-  }
-
-  @override
-  String vehicleAtNextStop(String stop) {
-    return 'at the next stop · $stop';
-  }
-
-  @override
-  String get vehicleLeaveWhen => 'Tell me when to leave';
 
   @override
   String get vehiclePickAlight => 'Where do you get off?';
@@ -1903,9 +1829,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get vehicleNextStops => 'Next stops';
-
-  @override
   String vehicleAllNext(int n) {
     return 'All next stops ($n)';
   }
@@ -1939,11 +1862,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get goHomeAskHomeSub => 'An area is enough. It stays on your phone.';
-
-  @override
-  String goHomeNoneComing(String lines) {
-    return 'None of $lines coming right now';
-  }
 
   @override
   String goHomeNext(String line, String toward) {
@@ -2077,10 +1995,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get menuMissingPlanner =>
       'Directions need the city\'s timetables on our server. We do not have them for this city yet.';
-
-  @override
-  String get menuMissingUpdates =>
-      'Here you will see the operator\'s announcements: strikes, line changes. We do not get them for any city yet.';
 
   @override
   String get menuMissingLive =>
@@ -2397,20 +2311,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Every bus, metro and tram live on the map. Tap a stop for arrivals and save your favourites.';
 
   @override
-  String get welcomeStopTitle => 'Stops and favourites';
-
-  @override
-  String get welcomeStopBody =>
-      'Tap a stop to see what’s coming and in how many minutes. Tap the star to keep it in your favourites.';
-
-  @override
-  String get welcomeAlertTitle => 'Tell me when to leave';
-
-  @override
-  String get welcomeAlertBody =>
-      'Tap the bell next to a bus and we’ll notify you just before it arrives. Or set up an alert for every morning.';
-
-  @override
   String get welcomePlanTitle => 'Routes & alerts';
 
   @override
@@ -2425,13 +2325,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get welcomeStart => 'Get started';
-
-  @override
-  String get welcomePermissionsTitle => 'Two permissions';
-
-  @override
-  String get welcomePermissionsBody =>
-      'Both are optional. You can change them any time in your phone’s settings.';
 
   @override
   String get welcomePrivacyTitle => 'No account, ads or tracking';
@@ -2827,14 +2720,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get widgetsLiveNote => 'Live';
-
-  @override
-  String widgetsUpdatedAt(String time) {
-    return 'Last updated $time';
-  }
-
-  @override
   String widgetsLineTooltip(String line) {
     return 'Line $line';
   }
@@ -2859,9 +2744,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lineStopsLink => 'stops';
-
-  @override
-  String get lineStopsTitle => 'Stops';
 
   @override
   String get lineScheduleError => 'Couldn’t load the timetable.';
@@ -2985,18 +2867,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lineOtherStart => 'On another branch of the line';
 
   @override
-  String get lineLoading => 'Loading…';
-
-  @override
-  String get lineNoneOnWay => 'None on the way now';
-
-  @override
   String lineAlertTooltip(String line, String stop) {
     return 'Alert for $line at $stop';
   }
-
-  @override
-  String get lineWalkDirections => 'Walking directions to the stop';
 
   @override
   String get serviceHitChannelName => 'Bus approaching';
@@ -3110,11 +2983,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeWidgetMyStop => 'My stop';
-
-  @override
-  String homeWidgetNoBus(String place) {
-    return '$place · no buses with GPS';
-  }
 
   @override
   String ruleHitDelay(int min) {
@@ -3299,9 +3167,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get coreLastRunOnSunday => 'on Sunday';
 
   @override
-  String get coreNearestMetro => 'Nearest metro station';
-
-  @override
   String coreToward(String names) {
     return 'to $names';
   }
@@ -3361,11 +3226,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mapAutoFrameOff => 'Auto-zoom: off — tap to turn on';
 
   @override
-  String lineStopsCount(int n) {
-    return 'Stops · $n';
-  }
-
-  @override
   String get lineStopsAll => 'Show all';
 
   @override
@@ -3414,9 +3274,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get plannerTimed => 'Next trips';
-
-  @override
-  String get plannerNoTimes => 'Lines nearby, no times';
 
   @override
   String get plannerTimedLoading => 'Finding timed trips…';
@@ -3552,18 +3409,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get routeShareTelegram => 'Send it to Telegram';
 
   @override
-  String get routeTelegramNote => 'The route and its departure time.';
-
-  @override
-  String routeTelegramOpened(String time) {
-    return 'Telegram opened · Start at $time';
-  }
-
-  @override
   String get routeStartReminder => 'Tell me when to start';
-
-  @override
-  String get routeStartReminderNote => 'A reminder when it is time.';
 
   @override
   String routeStartReminderArmed(String time) {
@@ -3802,9 +3648,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get routeFollowTrip => 'Follow the trip';
 
   @override
-  String get routeFollowTripNote => 'Step by step on the map · also offline';
-
-  @override
   String get routeWalkMaps => 'Google Maps';
 
   @override
@@ -3861,11 +3704,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tripRerouteFromHere => 'My location';
 
   @override
-  String tripMissed(String line) {
-    return 'Missed it · wait for the next $line';
-  }
-
-  @override
   String get tripArrived => 'You\'re there!';
 
   @override
@@ -3887,9 +3725,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String tripNext(String what) {
     return 'Next: $what';
   }
-
-  @override
-  String get tripNow => 'now';
 
   @override
   String get tripAllSteps => 'All steps';
@@ -3995,9 +3830,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tripMomentMissed => 'You missed it';
 
   @override
-  String get tripServiceTitle => 'Following your trip';
-
-  @override
   String get plannerEstShort => 'est.';
 
   @override
@@ -4068,10 +3900,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get languageEnglish => 'English';
-
-  @override
-  String get alertIosPushNote =>
-      'On iPhone it comes as a notification and shows on the lock screen, also with the app closed.';
 
   @override
   String get stationTripTitle => 'For your trip';
@@ -4420,9 +4248,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get favsTimetableOnlyBadge => 'Timetable only';
-
-  @override
-  String get favsPlanTo => 'Route';
 
   @override
   String get lineLoadError => 'Couldn’t load line details.';

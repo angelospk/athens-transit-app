@@ -98,14 +98,6 @@ class PlacesIndex {
     for (final e in _byCity[cityId] ?? const <_Entry>[]) e.place,
   ];
 
-  /// The aliases of a place of [cityId] by its name (empty when none).
-  List<String> aliasesOf(String cityId, String name) =>
-      (_byCity[cityId] ?? const <_Entry>[])
-          .where((e) => e.name == name)
-          .firstOrNull
-          ?.aliases ??
-      const [];
-
   /// The places of [cityId] that match [query], best first: the whole name, then the start of the name, the
   /// start of a word, inside the name; a short name (alias) ranks one step below the name. A query in Latin
   /// letters matches by Greeklish. Under 2 letters: none (one letter matches half the city).

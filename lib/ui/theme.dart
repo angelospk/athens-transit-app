@@ -170,11 +170,6 @@ abstract final class Ds {
   );
   static const meta = TextStyle(fontSize: 13, fontWeight: FontWeight.w500);
   static const note = TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600);
-  static const eyebrow = TextStyle(
-    fontSize: 11.5,
-    fontWeight: FontWeight.w700,
-    letterSpacing: 0.7,
-  );
   static const badge = TextStyle(
     fontSize: 14,
     fontWeight: FontWeight.w800,

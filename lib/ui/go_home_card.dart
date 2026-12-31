@@ -52,37 +52,16 @@ class SmartCard extends StatefulWidget {
 
 class _SmartCardState extends State<SmartCard>
     with WidgetsBindingObserver, ActivePollMixin {
-  Timer? _clock; // the card changes at 06:00 and 10:00 even when nothing else redraws the sheet
-
-  void _startClock() {
-    if (!pollActive) return;
-    _clock ??= Timer.periodic(const Duration(minutes: 1), (_) {
-      if (pollActive && mounted) setState(() {});
-    });
-  }
+  // The card changes at 06:00 and 10:00 even when nothing else redraws the sheet.
+  @override
+  Duration get pollEvery => const Duration(minutes: 1);
 
   @override
-  void onPollPause() {
-    _clock?.cancel();
-    _clock = null;
-  }
+  void onPoll(int tick) => setState(() {});
 
   @override
   void onPollResume() {
-    _startClock();
     if (mounted) setState(() {});
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _startClock();
-  }
-
-  @override
-  void dispose() {
-    _clock?.cancel();
-    super.dispose();
   }
 
   @override
@@ -335,43 +314,20 @@ class _TripCardState extends State<TripCard>
   ({HomeBoard b, Arrival a, int leaveS})? _next;
   int _asked =
       0; // the newest next-bus poll: an older, slower one must not overwrite it
-  Timer? _timer;
 
-  void _startTimer() {
-    if (!pollActive) return;
-    // Every 5′ the timetables again (cached): one that failed offline comes back.
-    _timer ??= Timer.periodic(const Duration(seconds: 30), (t) {
-      if (!pollActive) return;
-      if (_last.isEmpty || t.tick % 10 == 0) _loadLast();
-      _loadNext();
-    });
-  }
-
+  // Every 5′ the timetables again (cached): one that failed offline comes back.
   @override
-  void onPollPause() {
-    _timer?.cancel();
-    _timer = null;
+  void onPoll(int tick) {
+    if (_last.isEmpty || tick % 10 == 0) _loadLast();
+    _loadNext();
   }
 
   @override
   void onPollResume() {
-    _startTimer();
     if (_boards.isNotEmpty) {
       if (_last.isEmpty) _loadLast();
       _loadNext();
     }
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _startTimer();
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
   }
 
   bool get _athens => Deps.of(context).store.city == City.athens;
@@ -422,7 +378,9 @@ class _TripCardState extends State<TripCard>
         ),
       );
       if (_last.isNotEmpty && _athens)
-        pushHomeWidget(d.store, _last, from: boards.first.stop, gen: gen);
+        unawaited(
+          pushHomeWidget(d.store, _last, from: boards.first.stop, gen: gen),
+        );
     } catch (_) {
       /* offline: the card shows the next bus only */
     }

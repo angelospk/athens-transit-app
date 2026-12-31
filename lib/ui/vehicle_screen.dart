@@ -52,35 +52,26 @@ class _VehiclePanelState extends State<VehiclePanel>
   LineStatic? st;
   Object? error;
   bool allStops = false;
-  Timer? _timer;
   Set<String> _stopped =
       {}; // alerts that fired or were stopped from the card («Σταμάτα»)
 
-  void _startTimer() {
-    if (!pollActive) return;
-    // A line the hub does not poll is asked again every 15 s: the bus moves on, and a failed load (no
-    // network) recovers by itself.
-    _timer ??= Timer.periodic(const Duration(seconds: 15), (_) {
-      if (!pollActive) return;
-      if (!Deps.of(context).live.lives.containsKey(widget.line) ||
-          error != null)
-        _load();
-      _loadStopped();
-      Deps.of(context).live.loadQuality([
-        widget.line,
-      ]); // this bus's live level (asked at most every 10 s)
-    });
-  }
+  // A line the hub does not poll is asked again every 15 s: the bus moves on, and a failed load (no
+  // network) recovers by itself.
+  @override
+  Duration get pollEvery => const Duration(seconds: 15);
 
   @override
-  void onPollPause() {
-    _timer?.cancel();
-    _timer = null;
+  void onPoll(int tick) {
+    final hub = Deps.of(context).live;
+    if (!hub.lives.containsKey(widget.line) || error != null) _load();
+    _loadStopped();
+    hub.loadQuality([
+      widget.line,
+    ]); // this bus's live level (asked at most every 10 s)
   }
 
   @override
   void onPollResume() {
-    _startTimer();
     _load();
     _loadStopped();
     Deps.of(context).live.loadQuality([widget.line]);
@@ -89,16 +80,9 @@ class _VehiclePanelState extends State<VehiclePanel>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _startTimer();
     if (st == null) _load();
     _loadStopped();
     Deps.of(context).live.loadQuality([widget.line]);
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
   }
 
   @override

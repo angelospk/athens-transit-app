@@ -164,7 +164,7 @@ class _RulesScreenState extends State<RulesScreen> with WidgetsBindingObserver {
           floatingActionButton: FloatingActionButton.extended(
             onPressed: () => Navigator.push(
               context,
-              MaterialPageRoute(builder: (_) => const RuleEditScreen()),
+              MaterialPageRoute<void>(builder: (_) => const RuleEditScreen()),
             ),
             icon: const Icon(Icons.add),
             label: Text(s.rulesNewRule),
@@ -230,7 +230,7 @@ class _RulesScreenState extends State<RulesScreen> with WidgetsBindingObserver {
                         : null,
                     onTap: () => Navigator.push(
                       context,
-                      MaterialPageRoute(
+                      MaterialPageRoute<void>(
                         builder: (_) => RuleEditScreen(rule: r),
                       ),
                     ),

@@ -90,8 +90,6 @@ class LineDelay {
   final List<(int, int)> minutes;
 }
 
-bool _isInt(Object? v) => v is int;
-
 /// The well-formed lines of a day's `start_delay`; none when the day has no such field. A line whose histogram
 /// does not add up to its runs is dropped (its p90 would be made up), as on the web.
 List<LineDelay> _delayLines(Object? j) {
@@ -101,22 +99,14 @@ List<LineDelay> _delayLines(Object? j) {
   for (final l in by) {
     if (l is! Map || l['line'] is! String) continue;
     final runs = l['runs'], sum = l['sum_s'], mins = l['minutes'];
-    if (!_isInt(runs) || runs <= 0 || !_isInt(sum) || mins is! List) continue;
-    final pairs = <(int, int)>[];
-    var ok = true;
-    for (final m in mins) {
-      if (m is List &&
-          m.length >= 2 &&
-          _isInt(m[0]) &&
-          _isInt(m[1]) &&
-          m[1] >= 0) {
-        pairs.add((m[0] as int, m[1] as int));
-      } else {
-        ok = false;
-        break;
-      }
-    }
-    if (ok && pairs.fold(0, (s, p) => s + p.$2) == runs)
+    if (runs is! int || runs <= 0 || sum is! int || mins is! List) continue;
+    final pairs = [
+      for (final m in mins)
+        if (m case [final int minute, final int n, ...] when n >= 0)
+          (minute, n),
+    ];
+    if (pairs.length == mins.length &&
+        pairs.fold(0, (s, p) => s + p.$2) == runs)
       out.add(LineDelay(l['line'] as String, runs, sum, pairs));
   }
   return out;

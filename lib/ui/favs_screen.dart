@@ -57,7 +57,7 @@ class FavsScreen extends StatelessWidget {
           floatingActionButton: FloatingActionButton.extended(
             onPressed: () => Navigator.push(
               context,
-              MaterialPageRoute(builder: (_) => const AddStopScreen()),
+              MaterialPageRoute<void>(builder: (_) => const AddStopScreen()),
             ),
             icon: const Icon(Icons.add),
             label: Text(s.favsAddStop),
@@ -549,40 +549,21 @@ class _FavCard extends StatefulWidget {
 class _FavCardState extends State<_FavCard>
     with WidgetsBindingObserver, ActivePollMixin {
   List<String> _all = []; // every line at the stop
-  Timer? _timer;
 
   FavStop get fav => widget.fav;
 
-  void _startTimer() {
-    if (!pollActive) return;
-    _timer ??= Timer.periodic(const Duration(seconds: 30), (_) {
-      if (pollActive) _load();
-    });
-  }
-
   @override
-  void onPollPause() {
-    _timer?.cancel();
-    _timer = null;
-  }
+  void onPoll(int tick) => _load();
 
   @override
   void onPollResume() {
-    _startTimer();
     if (_all.isEmpty) _load();
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _startTimer();
     if (_all.isEmpty) _load();
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
   }
 
   Toward? _toward; // which way the buses leave this stop

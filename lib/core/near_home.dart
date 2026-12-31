@@ -6,6 +6,7 @@ import 'dart:math';
 import '../l10n/l10n.dart';
 import 'athens_time.dart';
 import 'geo.dart';
+import 'metro.dart';
 import 'models.dart';
 import 'nearby.dart';
 import 'rail.dart';
@@ -60,13 +61,7 @@ class NearPlace {
 /// station or interchange under two names: ΣΥΝΤΑΓΜΑ and Σύνταγμα (Κέντρο)), merge into the first.
 List<Station> metroStations(Map<String, dynamic> j) {
   final out = <Station>[];
-  for (final s in j['stations'] as List? ?? const []) {
-    final name = s['name'] as String;
-    final lat = (s['lat'] as num).toDouble(),
-        lon = (s['lon'] as num).toDouble();
-    final lines = [
-      for (final l in s['lines'] as List? ?? const []) l as String,
-    ];
+  for (final (:name, :lat, :lon, :lines) in metroStops(j)) {
     final set = lines.toSet();
     final i = out.indexWhere((o) {
       final d = distM((o.lat, o.lon), (lat, lon));

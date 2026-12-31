@@ -640,6 +640,9 @@ class _ProbePoll extends StatefulWidget {
 class _ProbePollState extends State<_ProbePoll>
     with WidgetsBindingObserver, ActivePollMixin {
   @override
+  void onPoll(int tick) {}
+
+  @override
   void onPollPause() => widget.onPause();
 
   @override

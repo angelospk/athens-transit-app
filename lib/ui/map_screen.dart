@@ -21,6 +21,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/address_rules.dart' show AddressCheck;
+import '../core/metro.dart';
 import '../core/plan.dart' show TripDraw, applyPreviewLegHighlight;
 import '../core/board.dart';
 import '../core/city.dart' show Service, cityInName, inAnyCity, nearestCity;
@@ -72,6 +73,33 @@ import 'vehicle_screen.dart';
 import 'widgets.dart';
 
 const _style = 'https://tiles.openfreemap.org/styles/';
+// MapLibre style expressions.
+List<Object> _zoom(Map<int, Object> stops) => [
+  'interpolate',
+  ['linear'],
+  ['zoom'],
+  for (final e in stops.entries) ...[e.key, e.value],
+];
+List<Object> _or(String key, num fallback) => [
+  'coalesce',
+  ['get', key],
+  fallback,
+];
+List<Object> _eq(String key, Object value) => [
+  '==',
+  ['get', key],
+  value,
+];
+List<Object> _shape(String type) => [
+  '==',
+  ['geometry-type'],
+  type,
+];
+const _notMuted = [
+  '!',
+  ['has', 'muted'],
+];
+
 const _lanePx = 3.0; // each direction drawn to the right of its travel direction (two lanes), as on the web
 const _smoothMax = 60; // buses on the map up to which they move at 10 frames a second; more, once a second
 // A home tab opens the sheet half way, as a line; folded, only the home bar shows (HomeBar).
@@ -464,8 +492,8 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   Pt? _followedAt; // where "follow" last centred the bus
   (bool, bool, bool, bool)?
   _rail; // metro, tram and suburban rail visibility applied to the map
-  Map<String, dynamic>?
-  _metroJson; // metro.json: a tapped station is found by its index
+  List<MetroStop> _metroStops =
+      const []; // a tapped station is found by its index
   double _h = 700; // the map's height: the sheet's sizes are fractions of it
   double _top = 120; // the search bar's foot, logical px from the map's top: framed points stay below it
   double _collapsed = .12; // the folded sheet (collapsedExtent)
@@ -856,7 +884,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       if (vehicle != null || first) {
         _plannedVehicle = vehicle;
       }
-      _draw();
+      unawaited(_draw());
     } finally {
       _plannedVehicleBusy = false;
     }
@@ -1206,6 +1234,63 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       if (!have.contains(id)) await step();
     }
 
+    Future<void> source(String id) =>
+        add(id, () => m.addGeoJsonSource(id, _empty));
+    Future<void> line(
+      String source,
+      String id,
+      LineLayerProperties props, {
+      List<Object>? filter,
+      double? minzoom,
+      bool tap = false,
+    }) => add(
+      id,
+      () => m.addLineLayer(
+        source,
+        id,
+        props,
+        filter: filter,
+        minzoom: minzoom,
+        enableInteraction: tap,
+      ),
+    );
+    Future<void> circle(
+      String source,
+      String id,
+      CircleLayerProperties props, {
+      List<Object>? filter,
+      double? minzoom,
+      bool tap = false,
+    }) => add(
+      id,
+      () => m.addCircleLayer(
+        source,
+        id,
+        props,
+        filter: filter,
+        minzoom: minzoom,
+        enableInteraction: tap,
+      ),
+    );
+    Future<void> symbol(
+      String source,
+      String id,
+      SymbolLayerProperties props, {
+      List<Object>? filter,
+      double? minzoom,
+      bool tap = false,
+    }) => add(
+      id,
+      () => m.addSymbolLayer(
+        source,
+        id,
+        props,
+        filter: filter,
+        minzoom: minzoom,
+        enableInteraction: tap,
+      ),
+    );
+
     _styled = false;
     _retrySetup = false;
     _routesKey = '';
@@ -1221,7 +1306,8 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     final walkCasing = dark ? '#1B1D21' : '#FFFFFF';
     // MapLibre iOS decodes at screen scale, Android at raw pixel size.
     // The station and stop artwork comes from staseis-map's mapIcons.ts.
-    final px = (Platform.isIOS ? View.of(context).devicePixelRatio : 1.0) / 128;
+    final dpr = Platform.isIOS ? View.of(context).devicePixelRatio : 1.0;
+    final px = dpr / 128;
     check();
     await Future.wait([
       for (final (i, icon) in iconNames.indexed)
@@ -1233,568 +1319,360 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           ),
         ),
     ]);
-    await add('metro', () => m.addGeoJsonSource('metro', _empty));
+    await source('metro');
     for (final tram in [false, true]) {
       final k = tram ? 'tram' : 'metro';
-      await add(
+      await line(
+        'metro',
         '$k-track',
-        () => m.addLineLayer(
-          'metro',
-          '$k-track',
-          const LineLayerProperties(
-            lineColor: ['get', 'color'],
-            lineWidth: [
-              'interpolate',
-              ['linear'],
-              ['zoom'],
-              10,
-              2,
-              14,
-              4,
-              17,
-              6,
-            ],
-            lineOpacity: .85,
-            lineJoin: 'round',
-            lineCap: 'round',
-          ),
-          filter: [
-            'all',
-            [
-              '==',
-              ['geometry-type'],
-              'LineString',
-            ],
-            [
-              '==',
-              ['get', 'tram'],
-              tram,
-            ],
-          ],
-          enableInteraction: false,
+        LineLayerProperties(
+          lineColor: ['get', 'color'],
+          lineWidth: _zoom({10: 2, 14: 4, 17: 6}),
+          lineOpacity: .85,
+          lineJoin: 'round',
+          lineCap: 'round',
         ),
+        filter: ['all', _shape('LineString'), _eq('tram', tram)],
       );
       await m.setLayerVisibility('$k-track', showTracks);
     }
     // Suburban rail (Προαστιακός): its lines dashed, under the buses; stations tappable.
-    await add('rail', () => m.addGeoJsonSource('rail', _empty));
-    await add(
+    await source('rail');
+    await line(
+      'rail',
       'rail-track',
-      () => m.addLineLayer(
-        'rail',
-        'rail-track',
-        const LineLayerProperties(
-          lineColor: ['get', 'color'],
-          lineWidth: [
-            'interpolate',
-            ['linear'],
-            ['zoom'],
-            9,
-            1.5,
-            14,
-            3.5,
-          ],
-          lineDasharray: [2, 1.2],
-          lineOpacity: .9,
-        ),
-        filter: [
-          '==',
-          ['geometry-type'],
-          'LineString',
-        ],
-        enableInteraction: false,
+      LineLayerProperties(
+        lineColor: ['get', 'color'],
+        lineWidth: _zoom({9: 1.5, 14: 3.5}),
+        lineDasharray: [2, 1.2],
+        lineOpacity: .9,
       ),
+      filter: _shape('LineString'),
     );
     await m.setLayerVisibility('rail-track', showTracks);
-    await add('stops', () => m.addGeoJsonSource('stops', _empty));
-    await add(
+    await source('stops');
+    await symbol(
+      'stops',
       'stop-sign',
-      () => m.addSymbolLayer(
-        'stops',
-        'stop-sign',
-        SymbolLayerProperties(
-          iconImage: 'staseis-stop',
-          iconSize: [
-            'interpolate',
-            ['linear'],
-            ['zoom'],
-            14,
-            11 * px,
-            16,
-            20 * px,
-            18,
-            26 * px,
-          ],
-          iconAllowOverlap: true,
-          iconIgnorePlacement: true,
-        ),
-        minzoom: 14,
-        enableInteraction: false,
+      SymbolLayerProperties(
+        iconImage: 'staseis-stop',
+        iconSize: _zoom({14: 11 * px, 16: 20 * px, 18: 26 * px}),
+        iconAllowOverlap: true,
+        iconIgnorePlacement: true,
       ),
+      minzoom: 14,
     );
     // A stop is a few pixels wide: a clear circle around it takes the taps.
-    await add(
+    await circle(
+      'stops',
       'stop-hit',
-      () => m.addCircleLayer(
-        'stops',
-        'stop-hit',
-        const CircleLayerProperties(
-          circleRadius: [
-            'interpolate',
-            ['linear'],
-            ['zoom'],
-            14,
-            9,
-            16,
-            14,
-          ],
-          circleColor: '#000000',
-          circleOpacity: 0,
-        ),
-        minzoom: 14,
+      CircleLayerProperties(
+        circleRadius: _zoom({14: 9, 16: 14}),
+        circleColor: '#000000',
+        circleOpacity: 0,
       ),
+      minzoom: 14,
+      tap: true,
     );
     // Slow segments of the open route (live quality, web v0.2.38): a wide halo under it, yellow, or red when much
     // slower than usual; a tap on one says the speeds. The route keeps its colour.
-    await add('halos', () => m.addGeoJsonSource('halos', _empty));
-    await add(
+    await source('halos');
+    await line(
+      'halos',
       'route-halo',
-      () => m.addLineLayer(
-        'halos',
-        'route-halo',
-        LineLayerProperties(
-          lineColor: [
-            'match',
-            ['get', 'level'],
-            'much_worse',
-            hex(levelFill(QualityLevel.muchWorse)),
-            hex(levelFill(QualityLevel.worse)),
-          ],
-          lineWidth: 13,
-          lineOpacity: .85,
-          lineOffset: _lanePx,
-          lineJoin: 'round',
-          lineCap: 'round',
-        ),
+      LineLayerProperties(
+        lineColor: [
+          'match',
+          ['get', 'level'],
+          'much_worse',
+          hex(levelFill(QualityLevel.muchWorse)),
+          hex(levelFill(QualityLevel.worse)),
+        ],
+        lineWidth: 13,
+        lineOpacity: .85,
+        lineOffset: _lanePx,
+        lineJoin: 'round',
+        lineCap: 'round',
       ),
+      tap: true,
     );
     // The open line's route: a white casing, the colour offset into its lane, and arrows. The directions not picked
     // (lineRouteFeatures `muted`) are thin and grey under it, without casing or arrows.
-    await add('routes', () => m.addGeoJsonSource('routes', _empty));
-    await add(
+    await source('routes');
+    await line(
+      'routes',
       'route-casing',
-      () => m.addLineLayer(
-        'routes',
-        'route-casing',
-        const LineLayerProperties(
-          lineColor: '#FFFFFF',
-          lineWidth: 8,
-          lineOpacity: .9,
-          lineOffset: _lanePx,
-          lineJoin: 'round',
-          lineCap: 'round',
-        ),
-        filter: [
-          '!',
-          ['has', 'muted'],
-        ],
-        enableInteraction: false,
+      const LineLayerProperties(
+        lineColor: '#FFFFFF',
+        lineWidth: 8,
+        lineOpacity: .9,
+        lineOffset: _lanePx,
+        lineJoin: 'round',
+        lineCap: 'round',
       ),
+      filter: _notMuted,
     );
-    await add(
+    await line(
+      'routes',
       'route',
-      () => m.addLineLayer(
-        'routes',
-        'route',
-        const LineLayerProperties(
-          lineColor: ['get', 'color'],
-          lineWidth: [
-            'coalesce',
-            ['get', 'w'],
-            5,
-          ],
-          lineOpacity: [
-            'coalesce',
-            ['get', 'op'],
-            1,
-          ],
-          lineOffset: _lanePx,
-          lineJoin: 'round',
-          lineCap: 'round',
-        ),
+      LineLayerProperties(
+        lineColor: ['get', 'color'],
+        lineWidth: _or('w', 5),
+        lineOpacity: _or('op', 1),
+        lineOffset: _lanePx,
+        lineJoin: 'round',
+        lineCap: 'round',
       ),
+      tap: true,
     );
     // Rotate each arrow along its route.
-    await add(
+    await symbol(
+      'routes',
       'route-arrows',
-      () => m.addSymbolLayer(
-        'routes',
-        'route-arrows',
-        const SymbolLayerProperties(
-          symbolPlacement: 'line',
-          symbolSpacing: 70,
-          textField: '›',
-          textFont: ['Noto Sans Bold'],
-          textSize: 20,
-          textColor: '#FFFFFF',
-          textHaloColor: '#33000000',
-          textHaloWidth: 1,
-          textRotationAlignment: 'map',
-          textKeepUpright: false,
-          textOffset: [
-            0,
-            .1,
-          ], // into the lane (line-offset), a little under the glyph's centre
-          textAllowOverlap: true,
-          textIgnorePlacement: true,
-        ),
-        filter: [
-          '!',
-          ['has', 'muted'],
-        ],
-        enableInteraction: false,
+      const SymbolLayerProperties(
+        symbolPlacement: 'line',
+        symbolSpacing: 70,
+        textField: '›',
+        textFont: ['Noto Sans Bold'],
+        textSize: 20,
+        textColor: '#FFFFFF',
+        textHaloColor: '#33000000',
+        textHaloWidth: 1,
+        textRotationAlignment: 'map',
+        textKeepUpright: false,
+        textOffset: [
+          0,
+          .1,
+        ], // into the lane (line-offset), a little under the glyph's centre
+        textAllowOverlap: true,
+        textIgnorePlacement: true,
       ),
+      filter: _notMuted,
     );
-    await add('route-stops', () => m.addGeoJsonSource('route-stops', _empty));
-    await add(
+    await source('route-stops');
+    await circle(
+      'route-stops',
       'route-stop',
-      () => m.addCircleLayer(
-        'route-stops',
-        'route-stop',
-        const CircleLayerProperties(
-          circleRadius: [
-            'interpolate',
-            ['linear'],
-            ['zoom'],
-            11,
-            3,
-            16,
-            6,
-          ],
-          circleColor: '#FFFFFF',
-          circleStrokeColor: ['get', 'color'],
-          circleStrokeWidth: 2.5,
-        ),
-        enableInteraction: false,
+      CircleLayerProperties(
+        circleRadius: _zoom({11: 3, 16: 6}),
+        circleColor: '#FFFFFF',
+        circleStrokeColor: ['get', 'color'],
+        circleStrokeWidth: 2.5,
       ),
     );
-    await add(
+    await circle(
+      'route-stops',
       'route-stop-hit',
-      () => m.addCircleLayer(
-        'route-stops',
-        'route-stop-hit',
-        const CircleLayerProperties(
-          circleRadius: [
-            'interpolate',
-            ['linear'],
-            ['zoom'],
-            11,
-            8,
-            16,
-            14,
-          ],
-          circleColor: '#000000',
-          circleOpacity: 0,
-        ),
+      CircleLayerProperties(
+        circleRadius: _zoom({11: 8, 16: 14}),
+        circleColor: '#000000',
+        circleOpacity: 0,
       ),
+      tap: true,
     );
     // The planner's timed trip (tripDraw): rides in their line's colour on a white casing, walks dotted
     // grey (as the web), a ringed pin where to get on, change and get off.
-    await add('trip-plan', () => m.addGeoJsonSource('trip-plan', _empty));
-    await add(
+    await source('trip-plan');
+    await line(
+      'trip-plan',
       'trip-plan-casing',
-      () => m.addLineLayer(
-        'trip-plan',
-        'trip-plan-casing',
-        const LineLayerProperties(
-          lineColor: '#FFFFFF',
-          lineWidth: [
-            'coalesce',
-            ['get', 'cw'],
-            9,
-          ],
-          lineOpacity: [
-            'coalesce',
-            ['get', 'op'],
-            1,
-          ],
-          lineJoin: 'round',
-          lineCap: 'round',
-        ),
-        filter: [
-          '==',
-          ['get', 'kind'],
-          'ride',
-        ],
-        enableInteraction: false,
+      LineLayerProperties(
+        lineColor: '#FFFFFF',
+        lineWidth: _or('cw', 9),
+        lineOpacity: _or('op', 1),
+        lineJoin: 'round',
+        lineCap: 'round',
       ),
+      filter: _eq('kind', 'ride'),
     );
-    await add(
+    await line(
+      'trip-plan',
       'trip-plan-ride',
-      () => m.addLineLayer(
-        'trip-plan',
-        'trip-plan-ride',
-        const LineLayerProperties(
-          lineColor: ['get', 'color'],
-          lineWidth: [
-            'coalesce',
-            ['get', 'w'],
-            5,
-          ],
-          lineOpacity: [
-            'coalesce',
-            ['get', 'op'],
-            1,
-          ],
-          lineJoin: 'round',
-          lineCap: 'round',
-        ),
-        filter: [
-          '==',
-          ['get', 'kind'],
-          'ride',
-        ],
-        enableInteraction: false,
+      LineLayerProperties(
+        lineColor: ['get', 'color'],
+        lineWidth: _or('w', 5),
+        lineOpacity: _or('op', 1),
+        lineJoin: 'round',
+        lineCap: 'round',
       ),
+      filter: _eq('kind', 'ride'),
     );
-    await add(
+    await line(
+      'trip-plan',
       'trip-plan-walk-casing',
-      () => m.addLineLayer(
-        'trip-plan',
-        'trip-plan-walk-casing',
-        LineLayerProperties(
-          lineColor: walkCasing,
-          lineWidth: const [
-            'coalesce',
-            ['get', 'cw'],
-            6.5,
-          ],
-          lineOpacity: const [
-            'coalesce',
-            ['get', 'op'],
-            1,
-          ],
-          lineDasharray: const [2.2, 1.6],
-          lineJoin: 'round',
-          lineCap: 'butt',
-        ),
-        filter: [
-          '==',
-          ['get', 'kind'],
-          'walk',
-        ],
-        enableInteraction: false,
+      LineLayerProperties(
+        lineColor: walkCasing,
+        lineWidth: _or('cw', 6.5),
+        lineOpacity: _or('op', 1),
+        lineDasharray: const [2.2, 1.6],
+        lineJoin: 'round',
+        lineCap: 'butt',
       ),
+      filter: _eq('kind', 'walk'),
     );
-    await add(
+    await line(
+      'trip-plan',
       'trip-plan-walk',
-      () => m.addLineLayer(
-        'trip-plan',
-        'trip-plan-walk',
-        LineLayerProperties(
-          lineColor: walkColor,
-          lineWidth: const [
-            'coalesce',
-            ['get', 'w'],
-            4.5,
-          ],
-          lineOpacity: const [
-            'coalesce',
-            ['get', 'op'],
-            1,
-          ],
-          lineDasharray: const [2.2, 1.6],
-          lineJoin: 'round',
-          lineCap: 'butt',
-        ),
-        filter: [
-          '==',
-          ['get', 'kind'],
-          'walk',
-        ],
-        enableInteraction: false,
+      LineLayerProperties(
+        lineColor: walkColor,
+        lineWidth: _or('w', 4.5),
+        lineOpacity: _or('op', 1),
+        lineDasharray: const [2.2, 1.6],
+        lineJoin: 'round',
+        lineCap: 'butt',
+      ),
+      filter: _eq('kind', 'walk'),
+    );
+    await circle(
+      'trip-plan',
+      'trip-plan-pin',
+      CircleLayerProperties(
+        circleRadius: _zoom({11: 4, 16: 7}),
+        circleColor: '#FFFFFF',
+        circleStrokeColor: ['get', 'color'],
+        circleStrokeWidth: 3,
+      ),
+      filter: _eq('kind', 'pin'),
+    );
+    await line(
+      'trip-plan',
+      'trip-plan-hit',
+      const LineLayerProperties(lineWidth: 18, lineOpacity: .01),
+      filter: _shape('LineString'),
+      tap: true,
+    );
+    // Trip focus mode: where the followed trip starts, gets on, changes, gets off and ends (tripStopPts).
+    await source('trip-stops');
+    await circle(
+      'trip-stops',
+      'trip-stop',
+      CircleLayerProperties(
+        circleRadius: _zoom({11: 4, 16: 6.5}),
+        circleColor: '#1A1C1E',
+        circleStrokeColor: '#FFFFFF',
+        circleStrokeWidth: 2.5,
       ),
     );
-    await add(
-      'trip-plan-pin',
-      () => m.addCircleLayer(
-        'trip-plan',
-        'trip-plan-pin',
-        const CircleLayerProperties(
-          circleRadius: [
-            'interpolate',
-            ['linear'],
-            ['zoom'],
-            11,
-            4,
-            16,
-            7,
-          ],
+    await source('picked');
+    await circle(
+      'picked',
+      'picked-stop',
+      const CircleLayerProperties(
+        circleRadius: 7,
+        circleColor: '#FFFFFF',
+        circleStrokeColor: '#1A1C1E',
+        circleStrokeWidth: 3,
+      ),
+    );
+    await source(
+      'fixpin',
+    ); // «Λάθος θέση στάσης;»: where the user says the pole stands
+    await circle(
+      'fixpin',
+      'fixpin-dot',
+      const CircleLayerProperties(
+        circleRadius: 9,
+        circleColor: '#1A73E8',
+        circleStrokeColor: '#FFFFFF',
+        circleStrokeWidth: 3,
+      ),
+    );
+    await source('addrpin'); // address confirmation: the chosen map point
+    await circle(
+      'addrpin',
+      'addrpin-dot',
+      const CircleLayerProperties(
+        circleRadius: 10,
+        circleColor: '#1A73E8',
+        circleStrokeColor: '#FFFFFF',
+        circleStrokeWidth: 3,
+      ),
+    );
+    await source('saved-places');
+    await symbol(
+      'saved-places',
+      'saved-place-icon',
+      SymbolLayerProperties(
+        iconImage: ['get', 'icon'],
+        iconSize: 34 / 96 * dpr,
+        iconAllowOverlap: true,
+        iconIgnorePlacement: true,
+      ),
+      tap: true,
+    );
+    await symbol(
+      'saved-places',
+      'saved-place-name',
+      SymbolLayerProperties(
+        textField: ['get', 'label'],
+        textFont: ['Noto Sans Bold'],
+        textSize: 11,
+        textOffset: [0, 1.8],
+        textColor: dark ? '#ECEDE9' : '#16181B',
+        textHaloColor: halo,
+        textHaloWidth: 1.5,
+      ),
+      minzoom: 13,
+    );
+    await circle(
+      'rail',
+      'rail-station',
+      CircleLayerProperties(
+        circleRadius: _zoom({9: 2.5, 15: 7}),
+        circleColor: '#FFFFFF',
+        circleStrokeColor: ['get', 'color'],
+        circleStrokeWidth: 3,
+      ),
+      filter: _shape('Point'),
+      tap: true,
+    );
+    await symbol(
+      'rail',
+      'rail-name',
+      SymbolLayerProperties(
+        textField: ['get', 'name'],
+        textFont: ['Noto Sans Regular'],
+        textSize: 11,
+        textOffset: [0, 1.2],
+        textColor: dark ? '#C9CCD1' : '#43474E',
+        textHaloColor: halo,
+        textHaloWidth: 1.5,
+      ),
+      filter: _shape('Point'),
+      minzoom: 12,
+    );
+    for (final tram in [false, true]) {
+      final k = tram ? 'tram' : 'metro';
+      final pt = ['all', _shape('Point'), _eq('tram', tram)];
+      await circle(
+        'metro',
+        '$k-station',
+        CircleLayerProperties(
+          circleRadius: _zoom({10: 3, 15: 7}),
           circleColor: '#FFFFFF',
           circleStrokeColor: ['get', 'color'],
           circleStrokeWidth: 3,
         ),
-        filter: [
-          '==',
-          ['get', 'kind'],
-          'pin',
-        ],
-        enableInteraction: false,
-      ),
-    );
-    await add(
-      'trip-plan-hit',
-      () => m.addLineLayer(
-        'trip-plan',
-        'trip-plan-hit',
-        const LineLayerProperties(lineWidth: 18, lineOpacity: .01),
-        filter: const [
-          '==',
-          ['geometry-type'],
-          'LineString',
-        ],
-      ),
-    );
-    // Trip focus mode: where the followed trip starts, gets on, changes, gets off and ends (tripStopPts).
-    await add('trip-stops', () => m.addGeoJsonSource('trip-stops', _empty));
-    await add(
-      'trip-stop',
-      () => m.addCircleLayer(
-        'trip-stops',
-        'trip-stop',
-        const CircleLayerProperties(
-          circleRadius: [
-            'interpolate',
-            ['linear'],
-            ['zoom'],
-            11,
-            4,
-            16,
-            6.5,
-          ],
-          circleColor: '#1A1C1E',
-          circleStrokeColor: '#FFFFFF',
-          circleStrokeWidth: 2.5,
-        ),
-        enableInteraction: false,
-      ),
-    );
-    await add('picked', () => m.addGeoJsonSource('picked', _empty));
-    await add(
-      'picked-stop',
-      () => m.addCircleLayer(
-        'picked',
-        'picked-stop',
-        const CircleLayerProperties(
-          circleRadius: 7,
-          circleColor: '#FFFFFF',
-          circleStrokeColor: '#1A1C1E',
-          circleStrokeWidth: 3,
-        ),
-        enableInteraction: false,
-      ),
-    );
-    await add(
-      'fixpin',
-      () => m.addGeoJsonSource('fixpin', _empty),
-    ); // «Λάθος θέση στάσης;»: where the user says the pole stands
-    await add(
-      'fixpin-dot',
-      () => m.addCircleLayer(
-        'fixpin',
-        'fixpin-dot',
-        const CircleLayerProperties(
-          circleRadius: 9,
-          circleColor: '#1A73E8',
-          circleStrokeColor: '#FFFFFF',
-          circleStrokeWidth: 3,
-        ),
-        enableInteraction: false,
-      ),
-    );
-    await add(
-      'addrpin',
-      () => m.addGeoJsonSource('addrpin', _empty),
-    ); // address confirmation: the chosen map point
-    await add(
-      'addrpin-dot',
-      () => m.addCircleLayer(
-        'addrpin',
-        'addrpin-dot',
-        const CircleLayerProperties(
-          circleRadius: 10,
-          circleColor: '#1A73E8',
-          circleStrokeColor: '#FFFFFF',
-          circleStrokeWidth: 3,
-        ),
-        enableInteraction: false,
-      ),
-    );
-    await add('saved-places', () => m.addGeoJsonSource('saved-places', _empty));
-    await add(
-      'saved-place-icon',
-      () => m.addSymbolLayer(
-        'saved-places',
-        'saved-place-icon',
+        filter: pt,
+        tap: true,
+      );
+      // At street scale distinguish modes even where the tracks are hidden.
+      // Keep the station circle as the tap target, including when glyphs are offline.
+      await symbol(
+        'metro',
+        '$k-mark',
         SymbolLayerProperties(
-          iconImage: ['get', 'icon'],
-          iconSize:
-              (34.0 / 96.0) *
-              (Platform.isIOS ? View.of(context).devicePixelRatio : 1.0),
+          iconImage: 'staseis-$k',
+          iconSize: 14 * px,
           iconAllowOverlap: true,
           iconIgnorePlacement: true,
         ),
-      ),
-    );
-    await add(
-      'saved-place-name',
-      () => m.addSymbolLayer(
-        'saved-places',
-        'saved-place-name',
-        SymbolLayerProperties(
-          textField: ['get', 'label'],
-          textFont: ['Noto Sans Bold'],
-          textSize: 11,
-          textOffset: [0, 1.8],
-          textColor: dark ? '#ECEDE9' : '#16181B',
-          textHaloColor: halo,
-          textHaloWidth: 1.5,
-        ),
-        minzoom: 13,
-        enableInteraction: false,
-      ),
-    );
-    await add(
-      'rail-station',
-      () => m.addCircleLayer(
-        'rail',
-        'rail-station',
-        const CircleLayerProperties(
-          circleRadius: [
-            'interpolate',
-            ['linear'],
-            ['zoom'],
-            9,
-            2.5,
-            15,
-            7,
-          ],
-          circleColor: '#FFFFFF',
-          circleStrokeColor: ['get', 'color'],
-          circleStrokeWidth: 3,
-        ),
-        filter: [
-          '==',
-          ['geometry-type'],
-          'Point',
-        ],
-      ),
-    );
-    await add(
-      'rail-name',
-      () => m.addSymbolLayer(
-        'rail',
-        'rail-name',
+        filter: pt,
+        minzoom: 15,
+      );
+      await symbol(
+        'metro',
+        '$k-name',
         SymbolLayerProperties(
           textField: ['get', 'name'],
           textFont: ['Noto Sans Regular'],
@@ -1804,334 +1682,182 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
           textHaloColor: halo,
           textHaloWidth: 1.5,
         ),
-        filter: [
-          '==',
-          ['geometry-type'],
-          'Point',
-        ],
-        minzoom: 12,
-        enableInteraction: false,
-      ),
-    );
-    for (final tram in [false, true]) {
-      final k = tram ? 'tram' : 'metro';
-      final pt = [
-        'all',
-        [
-          '==',
-          ['geometry-type'],
-          'Point',
-        ],
-        [
-          '==',
-          ['get', 'tram'],
-          tram,
-        ],
-      ];
-      await add(
-        '$k-station',
-        () => m.addCircleLayer(
-          'metro',
-          '$k-station',
-          const CircleLayerProperties(
-            circleRadius: [
-              'interpolate',
-              ['linear'],
-              ['zoom'],
-              10,
-              3,
-              15,
-              7,
-            ],
-            circleColor: '#FFFFFF',
-            circleStrokeColor: ['get', 'color'],
-            circleStrokeWidth: 3,
-          ),
-          filter: pt,
-        ),
-      );
-      // At street scale distinguish modes even where the tracks are hidden.
-      // Keep the station circle as the tap target, including when glyphs are offline.
-      await add(
-        '$k-mark',
-        () => m.addSymbolLayer(
-          'metro',
-          '$k-mark',
-          SymbolLayerProperties(
-            iconImage: 'staseis-$k',
-            iconSize: 14 * px,
-            iconAllowOverlap: true,
-            iconIgnorePlacement: true,
-          ),
-          filter: pt,
-          minzoom: 15,
-          enableInteraction: false,
-        ),
-      );
-      await add(
-        '$k-name',
-        () => m.addSymbolLayer(
-          'metro',
-          '$k-name',
-          SymbolLayerProperties(
-            textField: ['get', 'name'],
-            textFont: ['Noto Sans Regular'],
-            textSize: 11,
-            textOffset: [0, 1.2],
-            textColor: dark ? '#C9CCD1' : '#43474E',
-            textHaloColor: halo,
-            textHaloWidth: 1.5,
-          ),
-          filter: pt,
-          minzoom: 13,
-          enableInteraction: false,
-        ),
+        filter: pt,
+        minzoom: 13,
       );
     }
-    await add('trains', () => m.addGeoJsonSource('trains', _empty));
-    await add(
+    await source('trains');
+    await circle(
+      'trains',
       'train-disc',
-      () => m.addCircleLayer(
-        'trains',
-        'train-disc',
-        const CircleLayerProperties(
-          circleRadius: 11,
-          circleStrokeWidth: 1.5,
-          circleStrokeColor: '#FFFFFF',
-          circleColor: ['get', 'color'],
-          circleOpacity: ['get', 'op'],
-          circleStrokeOpacity: ['get', 'op'],
-        ),
-        minzoom: 12,
+      const CircleLayerProperties(
+        circleRadius: 11,
+        circleStrokeWidth: 1.5,
+        circleStrokeColor: '#FFFFFF',
+        circleColor: ['get', 'color'],
+        circleOpacity: ['get', 'op'],
+        circleStrokeOpacity: ['get', 'op'],
       ),
+      minzoom: 12,
+      tap: true,
     );
-    await add(
+    await symbol(
+      'trains',
       'train-icon',
-      () => m.addSymbolLayer(
-        'trains',
-        'train-icon',
-        SymbolLayerProperties(
-          iconImage: ['get', 'icon'],
-          iconSize: 24 * px,
-          iconOpacity: ['get', 'op'],
-          iconAllowOverlap: true,
-          iconIgnorePlacement: true,
-          textField: ['get', 'label'],
-          textFont: ['Noto Sans Bold'],
-          textSize: 11,
-          textAnchor: 'top',
-          textOffset: [0, 1.2],
-          textColor: dark ? '#FFFFFF' : '#1A1C1E',
-          textHaloColor: halo,
-          textHaloWidth: 1.5,
-          textOpacity: ['get', 'op'],
-          textAllowOverlap: true,
-          textIgnorePlacement: true,
-          iconOptional: true,
-          textOptional: true,
-        ),
-        minzoom: 12,
-        enableInteraction: false,
+      SymbolLayerProperties(
+        iconImage: ['get', 'icon'],
+        iconSize: 24 * px,
+        iconOpacity: ['get', 'op'],
+        iconAllowOverlap: true,
+        iconIgnorePlacement: true,
+        textField: ['get', 'label'],
+        textFont: ['Noto Sans Bold'],
+        textSize: 11,
+        textAnchor: 'top',
+        textOffset: [0, 1.2],
+        textColor: dark ? '#FFFFFF' : '#1A1C1E',
+        textHaloColor: halo,
+        textHaloWidth: 1.5,
+        textOpacity: ['get', 'op'],
+        textAllowOverlap: true,
+        textIgnorePlacement: true,
+        iconOptional: true,
+        textOptional: true,
       ),
+      minzoom: 12,
     );
     // Buses as on the web: filled with their line's colour (my lines) or blue, a ring outside for the live level, a
     // dark triangle ahead in travel direction, faded when the position is old, and its age beside.
-    await add('vehicles', () => m.addGeoJsonSource('vehicles', _empty));
+    await source('vehicles');
     // The live level (web v0.2.38): a ring outside the dot's edge, green / yellow / red / grey, on the vehicles of
     // the open line and of my lines. The arrow stays above it.
-    await add(
+    await circle(
+      'vehicles',
       'veh-ring',
-      () => m.addCircleLayer(
-        'vehicles',
-        'veh-ring',
-        const CircleLayerProperties(
-          // MapLibre draws the dot's stroke wholly outside its radius, so the ring is the dot's radius + its stroke
-          // ('rw', 1.5-3.5) + 2.5: always 2.5 dp of ring, as the web's 2.5 px, also round the open line's buses.
-          circleRadius: [
-            'interpolate',
-            ['linear'],
-            ['zoom'],
-            10,
-            [
-              '+',
-              5.5,
-              ['get', 'rw'],
-            ],
-            13,
-            [
-              '+',
-              9.5,
-              ['get', 'rw'],
-            ],
-            16,
-            [
-              '+',
-              13.5,
-              ['get', 'rw'],
-            ],
+      CircleLayerProperties(
+        // MapLibre draws the dot's stroke wholly outside its radius, so the ring is the dot's radius + its stroke
+        // ('rw', 1.5-3.5) + 2.5: always 2.5 dp of ring, as the web's 2.5 px, also round the open line's buses.
+        circleRadius: _zoom({
+          10: [
+            '+',
+            5.5,
+            ['get', 'rw'],
           ],
-          circleColor: ['get', 'lv'],
-          circleOpacity: ['get', 'op'],
-        ),
-        filter: ['has', 'lv'],
-        enableInteraction: false,
+          13: [
+            '+',
+            9.5,
+            ['get', 'rw'],
+          ],
+          16: [
+            '+',
+            13.5,
+            ['get', 'rw'],
+          ],
+        }),
+        circleColor: ['get', 'lv'],
+        circleOpacity: ['get', 'op'],
       ),
+      filter: ['has', 'lv'],
     );
-    await add(
+    await symbol(
+      'vehicles',
       'veh-arrow',
-      () => m.addSymbolLayer(
-        'vehicles',
-        'veh-arrow',
-        const SymbolLayerProperties(
-          textField: '▲',
-          textFont: ['Noto Sans Bold'],
-          textSize: [
-            'interpolate',
-            ['linear'],
-            ['zoom'],
-            13,
-            8,
-            16,
-            11,
-          ],
-          textRotate: ['get', 'hd'],
-          textRotationAlignment: 'map',
-          textOffset: [
-            0,
-            -1.25,
-          ], // rotated with the glyph: always ahead of the dot
-          textColor: '#222222',
-          textHaloColor: '#FFFFFF',
-          textHaloWidth: 1,
-          textOpacity: ['get', 'op'],
-          textAllowOverlap: true,
-          textIgnorePlacement: true,
-        ),
-        filter: ['has', 'hd'],
-        minzoom: 13,
-        enableInteraction: false,
+      SymbolLayerProperties(
+        textField: '▲',
+        textFont: ['Noto Sans Bold'],
+        textSize: _zoom({13: 8, 16: 11}),
+        textRotate: ['get', 'hd'],
+        textRotationAlignment: 'map',
+        textOffset: [
+          0,
+          -1.25,
+        ], // rotated with the glyph: always ahead of the dot
+        textColor: '#222222',
+        textHaloColor: '#FFFFFF',
+        textHaloWidth: 1,
+        textOpacity: ['get', 'op'],
+        textAllowOverlap: true,
+        textIgnorePlacement: true,
       ),
+      filter: ['has', 'hd'],
+      minzoom: 13,
     );
-    await add(
+    await circle(
+      'vehicles',
       'veh-dot',
-      () => m.addCircleLayer(
-        'vehicles',
-        'veh-dot',
-        const CircleLayerProperties(
-          circleRadius: [
-            'interpolate',
-            ['linear'],
-            ['zoom'],
-            10,
-            3,
-            13,
-            7,
-            16,
-            11,
-          ],
-          circleColor: ['get', 'bg'],
-          circleStrokeColor: ['get', 'ring'],
-          circleStrokeWidth: ['get', 'rw'],
-          circleOpacity: ['get', 'op'],
-          circleStrokeOpacity: ['get', 'op'],
-        ),
+      CircleLayerProperties(
+        circleRadius: _zoom({10: 3, 13: 7, 16: 11}),
+        circleColor: ['get', 'bg'],
+        circleStrokeColor: ['get', 'ring'],
+        circleStrokeWidth: ['get', 'rw'],
+        circleOpacity: ['get', 'op'],
+        circleStrokeOpacity: ['get', 'op'],
       ),
+      tap: true,
     );
-    await add(
+    await symbol(
+      'vehicles',
       'veh-bus',
-      () => m.addSymbolLayer(
-        'vehicles',
-        'veh-bus',
-        SymbolLayerProperties(
-          iconImage: ['get', 'icon'],
-          iconSize: [
-            'interpolate',
-            ['linear'],
-            ['zoom'],
-            13,
-            11 * px,
-            16,
-            17 * px,
-          ],
-          iconOpacity: ['get', 'op'],
-          iconAllowOverlap: true,
-          iconIgnorePlacement: true,
-        ),
-        minzoom: 13,
-        enableInteraction: false,
+      SymbolLayerProperties(
+        iconImage: ['get', 'icon'],
+        iconSize: _zoom({13: 11 * px, 16: 17 * px}),
+        iconOpacity: ['get', 'op'],
+        iconAllowOverlap: true,
+        iconIgnorePlacement: true,
       ),
+      minzoom: 13,
     );
-    await add(
+    await symbol(
+      'vehicles',
       'veh-label',
-      () => m.addSymbolLayer(
-        'vehicles',
-        'veh-label',
-        SymbolLayerProperties(
-          textField: ['get', 'line'],
-          textFont: ['Noto Sans Bold'],
-          textSize: [
-            'interpolate',
-            ['linear'],
-            ['zoom'],
-            13,
-            8,
-            16,
-            11,
-          ],
-          textAnchor: 'top',
-          textOffset: [0, 1.45],
-          textColor: dark ? '#FFFFFF' : '#1A1C1E',
-          textHaloColor: halo,
-          textHaloWidth: 1.5,
-          textOpacity: ['get', 'op'],
-          textAllowOverlap: true,
-          textIgnorePlacement: true,
-        ),
-        minzoom: 13,
-        enableInteraction: false,
+      SymbolLayerProperties(
+        textField: ['get', 'line'],
+        textFont: ['Noto Sans Bold'],
+        textSize: _zoom({13: 8, 16: 11}),
+        textAnchor: 'top',
+        textOffset: [0, 1.45],
+        textColor: dark ? '#FFFFFF' : '#1A1C1E',
+        textHaloColor: halo,
+        textHaloWidth: 1.5,
+        textOpacity: ['get', 'op'],
+        textAllowOverlap: true,
+        textIgnorePlacement: true,
       ),
+      minzoom: 13,
     );
-    await add(
+    await symbol(
+      'vehicles',
       'veh-age',
-      () => m.addSymbolLayer(
-        'vehicles',
-        'veh-age',
-        SymbolLayerProperties(
-          textField: ['get', 'age'],
-          textFont: ['Noto Sans Bold'],
-          textSize: 10.5,
-          textAnchor: 'left',
-          textOffset: [1.3, 0],
-          textColor: ['get', 'agec'],
-          textHaloColor: halo,
-          textHaloWidth: 1.5,
-          textAllowOverlap: true,
-          textIgnorePlacement: true,
-        ),
-        filter: ['has', 'age'],
-        minzoom: 13,
-        enableInteraction: false,
+      SymbolLayerProperties(
+        textField: ['get', 'age'],
+        textFont: ['Noto Sans Bold'],
+        textSize: 10.5,
+        textAnchor: 'left',
+        textOffset: [1.3, 0],
+        textColor: ['get', 'agec'],
+        textHaloColor: halo,
+        textHaloWidth: 1.5,
+        textAllowOverlap: true,
+        textIgnorePlacement: true,
       ),
+      filter: ['has', 'age'],
+      minzoom: 13,
     );
-    await add(
+    await symbol(
+      'trip-stops',
       'trip-end',
-      () => m.addSymbolLayer(
-        'trip-stops',
-        'trip-end',
-        const SymbolLayerProperties(
-          textField: ['get', 'end'],
-          textFont: ['Noto Sans Bold'],
-          textSize: 13,
-          textColor: '#1A1C1E',
-          textHaloColor: '#FFFFFF',
-          textHaloWidth: 2,
-          textAnchor: 'bottom',
-          textOffset: [0, -.5],
-          textAllowOverlap: true,
-        ),
-        filter: const ['has', 'end'],
-        enableInteraction: false,
+      const SymbolLayerProperties(
+        textField: ['get', 'end'],
+        textFont: ['Noto Sans Bold'],
+        textSize: 13,
+        textColor: '#1A1C1E',
+        textHaloColor: '#FFFFFF',
+        textHaloWidth: 2,
+        textAnchor: 'bottom',
+        textOffset: [0, -.5],
+        textAllowOverlap: true,
       ),
+      filter: const ['has', 'end'],
     );
     check();
     _styled = true;
@@ -2147,7 +1873,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     return _loads.fill({
       'metro': () async {
         final j = await api.metro();
-        _metroJson = j;
+        _metroStops = metroStops(j);
         if (mounted) setState(() => _metroSt = metroStations(j));
         await m.setGeoJsonSource('metro', metroGeo(j, name: titleCase));
       },
@@ -2199,7 +1925,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       unawaited(_loadPlannedVehicle());
     }
     if (m == null || !_styled) {
-      _draw();
+      unawaited(_draw());
       return;
     }
     final b = await m.getVisibleRegion();
@@ -2209,7 +1935,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     mapLoadStatus.eligible =
         !onlyMine && Deps.of(context).api.city.service != Service.timetable;
     if (onlyMine) {
-      _draw();
+      unawaited(_draw());
       return;
     }
     final api = Deps.of(context).api;
@@ -2272,7 +1998,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         mapLoadStatus.fail();
       }
     }
-    _draw();
+    unawaited(_draw());
   }
 
   (int, int) _tile(double lat, double lon, int z) {
@@ -2842,11 +2568,13 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         // Only after it moved: each focus ends in a camera-idle draw, which must not move the map again.
         if (_followedAt == null || distM(_followedAt!, p) > 40) {
           _followedAt = p;
-          _focus(
-            p.$1,
-            p.$2,
-            m.cameraPosition?.zoom ?? 16,
-            viewExtent(_sheetSize ?? _extent.value, _collapsed),
+          unawaited(
+            _focus(
+              p.$1,
+              p.$2,
+              m.cameraPosition?.zoom ?? 16,
+              viewExtent(_sheetSize ?? _extent.value, _collapsed),
+            ),
           );
         }
       }
@@ -3331,18 +3059,11 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
             ),
           );
       });
-    } else if (RegExp(r'^m\d+$').hasMatch(id) && _metroJson != null) {
-      final list = _metroJson!['stations'] as List;
+    } else if (RegExp(r'^m\d+$').hasMatch(id)) {
       final i = int.parse(id.substring(1));
-      if (i >= list.length) return;
-      final st = list[i] as Map<String, dynamic>;
-      _selectFromMap(
-        StationSel(
-          st['name'] as String,
-          ((st['lat'] as num).toDouble(), (st['lon'] as num).toDouble()),
-          lines: [for (final l in st['lines'] as List) l as String],
-        ),
-      );
+      if (i >= _metroStops.length) return;
+      final st = _metroStops[i];
+      _selectFromMap(StationSel(st.name, (st.lat, st.lon), lines: st.lines));
     } else if (id.startsWith('ms|') && _muniStops?[id.substring(3)] != null) {
       _selectFromMap(
         MuniStopSel(id.substring(3), _muniStops![id.substring(3)]!),
@@ -3852,7 +3573,9 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                                           _away = null;
                                         });
                                         _offerCity(p);
-                                        _focus(p.$1, p.$2, 15, _cover());
+                                        unawaited(
+                                          _focus(p.$1, p.$2, 15, _cover()),
+                                        );
                                       },
                                     ),
                                   },
@@ -4018,7 +3741,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                                   ),
                                 ),
                                 TextButton(
-                                  onPressed: () => finishPlannerMapPick(),
+                                  onPressed: finishPlannerMapPick,
                                   child: Text(context.l10n.commonCancel),
                                 ),
                               ],
@@ -4276,7 +3999,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     if (_compass) {
       setState(() => _compass = _centred = false);
       await _map?.updateMyLocationTrackingMode(MyLocationTrackingMode.none);
-      _map?.animateCamera(CameraUpdate.bearingTo(0));
+      unawaited(_map?.animateCamera(CameraUpdate.bearingTo(0)));
       return;
     }
     if (_centred && _me != null) {
@@ -4294,7 +4017,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       _away = null;
       _centred = true;
     });
-    _focus(p.$1, p.$2, 15, _cover());
+    unawaited(_focus(p.$1, p.$2, 15, _cover()));
   }
 }
 

@@ -22,6 +22,7 @@ import '../core/geo.dart';
 import '../core/held.dart';
 import '../core/line_stop.dart';
 import '../core/live_quality.dart';
+import '../core/metro.dart';
 import '../core/missed_history.dart';
 import '../core/models.dart';
 import '../core/nearby.dart';
@@ -83,16 +84,14 @@ Future<StationSel?> _lineStation(
   StationSel? best;
   var nearest = 400.0;
   final wanted = fold(stop.name.trim());
-  for (final s in (await api.metro())['stations'] as List? ?? const []) {
-    final lines = (s['lines'] as List).cast<String>();
+  for (final (:name, :lat, :lon, :lines) in metroStops(await api.metro())) {
     if (!lines.any((l) => sameRailLine(l, code))) continue;
-    final name = s['name'] as String;
     if (wanted.isEmpty ||
         (fold(name.trim()) != wanted &&
             fold(metroPassengerName(name) ?? '') != wanted)) {
       continue;
     }
-    final point = ((s['lat'] as num).toDouble(), (s['lon'] as num).toDouble());
+    final point = (lat, lon);
     final distance = distM(at, point);
     if (distance <= nearest) {
       nearest = distance;
@@ -126,7 +125,6 @@ class _LinePanelState extends State<LinePanel>
   LineStatic? st;
   LineLive? live;
   String name = '';
-  Timer? _timer;
   bool _timetable = false;
   bool _allStops = false; // the folded stops opened
   bool _loadError = false;
@@ -139,24 +137,14 @@ class _LinePanelState extends State<LinePanel>
   _riderBoard; // the rider stop's server board (range, waiting), else lineLive
   String? _riderBoardStop;
 
-  void _startTimer() {
-    if (!pollActive) return;
-    _timer ??= Timer.periodic(const Duration(seconds: 30), (_) {
-      if (!pollActive) return;
-      if (_timetable && _history != null) setState(() {});
-      _loadLive();
-    });
-  }
-
   @override
-  void onPollPause() {
-    _timer?.cancel();
-    _timer = null;
+  void onPoll(int tick) {
+    if (_timetable && _history != null) setState(() {});
+    _loadLive();
   }
 
   @override
   void onPollResume() {
-    _startTimer();
     _loadLive();
   }
 
@@ -169,7 +157,6 @@ class _LinePanelState extends State<LinePanel>
       _history = null;
       _historyFor = null;
     }
-    _startTimer();
     if (st == null) _load();
     if (_me == null) {
       knownPosition().then((p) {
@@ -199,12 +186,6 @@ class _LinePanelState extends State<LinePanel>
     }
   }
 
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
   Future<void> _load() async {
     final api = Deps.of(context).api;
     final line = widget.line;
@@ -228,9 +209,9 @@ class _LinePanelState extends State<LinePanel>
   Future<void> _loadLive() async {
     final d = Deps.of(context);
     final line = widget.line;
-    d.live.loadQuality([
-      line,
-    ]); // the levels of its buses (the hub asks a line at most every 10 s)
+    unawaited(
+      d.live.loadQuality([line]),
+    ); // the levels of its buses (the hub asks a line at most every 10 s)
     if (_riderBoardStop case final id?) unawaited(_loadRiderBoard(id));
     if (d.store.myLines.contains(line))
       return; // one of my lines: the hub polls it

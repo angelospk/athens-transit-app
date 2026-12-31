@@ -404,12 +404,6 @@ abstract class AppLocalizations {
   /// **'Χρήση της θέσης μου'**
   String get mapUseMyLocation;
 
-  /// No description provided for @mapOrSearch.
-  ///
-  /// In el, this message translates to:
-  /// **'Ή γράψε μια στάση ή γραμμή στην αναζήτηση.'**
-  String get mapOrSearch;
-
   /// No description provided for @mapLoadingStops.
   ///
   /// In el, this message translates to:
@@ -494,12 +488,6 @@ abstract class AppLocalizations {
   /// **'Κοντά σου'**
   String get mapNearYou;
 
-  /// No description provided for @mapQuietLines.
-  ///
-  /// In el, this message translates to:
-  /// **'{lines}: κανένα λεωφορείο με GPS τώρα'**
-  String mapQuietLines(String lines);
-
   /// No description provided for @mapWalkDirections.
   ///
   /// In el, this message translates to:
@@ -565,12 +553,6 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Από εδώ'**
   String get mapPlanFromPlace;
-
-  /// No description provided for @addressCheck.
-  ///
-  /// In el, this message translates to:
-  /// **'Έλεγξε το σημείο: η διεύθυνση δεν είναι βέβαιη.'**
-  String get addressCheck;
 
   /// Warning on a numbered address result when more than one point matches
   ///
@@ -776,12 +758,6 @@ abstract class AppLocalizations {
   /// **'Αργότερα'**
   String get plannerLater;
 
-  /// No description provided for @plannerLeaveAt.
-  ///
-  /// In el, this message translates to:
-  /// **'Φεύγω {time}'**
-  String plannerLeaveAt(String time);
-
   /// No description provided for @plannerWithMetro.
   ///
   /// In el, this message translates to:
@@ -878,12 +854,6 @@ abstract class AppLocalizations {
   /// **'Με μία αλλαγή'**
   String get plannerOneChange;
 
-  /// No description provided for @plannerTimeBreakdown.
-  ///
-  /// In el, this message translates to:
-  /// **'Περπάτημα {walk}′ · Αναμονή {wait}′ · Διαδρομή {ride}′'**
-  String plannerTimeBreakdown(int walk, int wait, int ride);
-
   /// No description provided for @plannerTimesLive.
   ///
   /// In el, this message translates to:
@@ -931,12 +901,6 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Ανεβαίνεις: {stop}'**
   String plannerBoard(String stop);
-
-  /// No description provided for @plannerGetOff.
-  ///
-  /// In el, this message translates to:
-  /// **'Κατεβαίνεις: {stop}'**
-  String plannerGetOff(String stop);
 
   /// Saved as the label of an approximate place
   ///
@@ -1496,41 +1460,11 @@ abstract class AppLocalizations {
   /// **'Οι ώρες είναι από την αφετηρία που γράφει ο δήμος, όχι από αυτή τη στάση.'**
   String get muniTimesFromStart;
 
-  /// No description provided for @helpDelayUpTo2.
-  ///
-  /// In el, this message translates to:
-  /// **'έως 2′ ή νωρίτερα'**
-  String get helpDelayUpTo2;
-
-  /// No description provided for @helpDelayOver10.
-  ///
-  /// In el, this message translates to:
-  /// **'πάνω από 10′'**
-  String get helpDelayOver10;
-
-  /// No description provided for @helpDelayNoTrip.
-  ///
-  /// In el, this message translates to:
-  /// **'χωρίς δρομολόγιο'**
-  String get helpDelayNoTrip;
-
-  /// No description provided for @helpDelayTitle.
-  ///
-  /// In el, this message translates to:
-  /// **'Καθυστέρηση από το πρόγραμμα'**
-  String get helpDelayTitle;
-
   /// No description provided for @helpBus.
   ///
   /// In el, this message translates to:
   /// **'Λεωφορείο. Πάτημα: ολόκληρη η γραμμή του, με το περίγραμμα σε κάθε όχημα.'**
   String get helpBus;
-
-  /// No description provided for @helpMyBus.
-  ///
-  /// In el, this message translates to:
-  /// **'Λεωφορείο μιας από τις γραμμές σου: έχει το χρώμα της γραμμής, και το δαχτυλίδι γύρω του δείχνει την καθυστέρηση.'**
-  String get helpMyBus;
 
   /// No description provided for @helpDirection.
   ///
@@ -2546,12 +2480,6 @@ abstract class AppLocalizations {
   /// **'Πού είναι το σπίτι σου;'**
   String get favsWhereHome;
 
-  /// No description provided for @favsPlacesSub.
-  ///
-  /// In el, this message translates to:
-  /// **'Μέρη: σπίτι, δουλειά και άλλα · μένουν μόνο στο κινητό'**
-  String get favsPlacesSub;
-
   /// Page title: the saved places (home, work, others).
   ///
   /// In el, this message translates to:
@@ -2670,12 +2598,6 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Αφαίρεση'**
   String get favsRemove;
-
-  /// No description provided for @favsQuiet.
-  ///
-  /// In el, this message translates to:
-  /// **'Χωρίς λεωφορείο με GPS τώρα: {lines}'**
-  String favsQuiet(String lines);
 
   /// No description provided for @favsAllLines.
   ///
@@ -2845,12 +2767,6 @@ abstract class AppLocalizations {
   /// **'Ώρα αναχώρησης από την αφετηρία + η διαδρομή ως εδώ με μέση ταχύτητα. Όχι live.'**
   String get stopPlannedNote;
 
-  /// Subtle note on a stop board when showing cached offline arrivals counting down from a past snapshot.
-  ///
-  /// In el, this message translates to:
-  /// **'Εκτίμηση από {time} · οι χρόνοι ενδέχεται να έχουν αλλάξει'**
-  String stopEstimatedFrom(String time);
-
   /// No description provided for @stopBoardLive.
   ///
   /// In el, this message translates to:
@@ -2941,12 +2857,6 @@ abstract class AppLocalizations {
   /// **'Το {line} περνά τώρα, σύμφωνα με το πρόγραμμα.'**
   String stopPlannedNoteNow(String line);
 
-  /// No description provided for @stopQuiet.
-  ///
-  /// In el, this message translates to:
-  /// **'Χωρίς λεωφορείο κοντά τώρα: {lines}'**
-  String stopQuiet(String lines);
-
   /// No description provided for @stopFixSent.
   ///
   /// In el, this message translates to:
@@ -2976,24 +2886,6 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Δες τα λεωφορεία του {line}'**
   String vehicleSeeLine(String line);
-
-  /// No description provided for @vehicleAtYourStop.
-  ///
-  /// In el, this message translates to:
-  /// **'στη στάση σου · {stop}'**
-  String vehicleAtYourStop(String stop);
-
-  /// No description provided for @vehicleAtNextStop.
-  ///
-  /// In el, this message translates to:
-  /// **'στην επόμενη στάση · {stop}'**
-  String vehicleAtNextStop(String stop);
-
-  /// The bus card's one button while you wait: an alert for when to leave for your stop.
-  ///
-  /// In el, this message translates to:
-  /// **'Πες μου πότε να φύγω'**
-  String get vehicleLeaveWhen;
 
   /// The bus card's one button once GPS says you are on this bus and no stop to get off at is set.
   ///
@@ -3097,12 +2989,6 @@ abstract class AppLocalizations {
   /// **'Πιθανό δρομολόγιο {trip}'**
   String vehicleTripGuess(String trip);
 
-  /// Section heading.
-  ///
-  /// In el, this message translates to:
-  /// **'Επόμενες στάσεις'**
-  String get vehicleNextStops;
-
   /// No description provided for @vehicleAllNext.
   ///
   /// In el, this message translates to:
@@ -3156,12 +3042,6 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Αρκεί μια περιοχή. Μένει μόνο στο κινητό σου.'**
   String get goHomeAskHomeSub;
-
-  /// No description provided for @goHomeNoneComing.
-  ///
-  /// In el, this message translates to:
-  /// **'Κανένα από {lines} δεν έρχεται τώρα'**
-  String goHomeNoneComing(String lines);
 
   /// No description provided for @goHomeNext.
   ///
@@ -3384,12 +3264,6 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Η διαδρομή θέλει τα δρομολόγια της πόλης στον server μας. Για αυτή την πόλη δεν τα έχουμε ακόμη.'**
   String get menuMissingPlanner;
-
-  /// No description provided for @menuMissingUpdates.
-  ///
-  /// In el, this message translates to:
-  /// **'Εδώ θα βλέπεις τις ανακοινώσεις του φορέα: απεργίες, αλλαγές γραμμών. Δεν τις παίρνουμε ακόμη για καμία πόλη.'**
-  String get menuMissingUpdates;
 
   /// No description provided for @menuMissingLive.
   ///
@@ -3931,30 +3805,6 @@ abstract class AppLocalizations {
   /// **'Κάθε λεωφορείο, μετρό και τραμ στον χάρτη, ζωντανά. Πάτα μια στάση για αφίξεις και κράτα τις αγαπημένες σου.'**
   String get welcomeHomeBody;
 
-  /// No description provided for @welcomeStopTitle.
-  ///
-  /// In el, this message translates to:
-  /// **'Στάσεις και αγαπημένα'**
-  String get welcomeStopTitle;
-
-  /// No description provided for @welcomeStopBody.
-  ///
-  /// In el, this message translates to:
-  /// **'Πάτα μια στάση για να δεις τι έρχεται και σε πόσα λεπτά. Με το αστέρι την κρατάς στα αγαπημένα.'**
-  String get welcomeStopBody;
-
-  /// No description provided for @welcomeAlertTitle.
-  ///
-  /// In el, this message translates to:
-  /// **'Πες μου πότε να φύγω'**
-  String get welcomeAlertTitle;
-
-  /// No description provided for @welcomeAlertBody.
-  ///
-  /// In el, this message translates to:
-  /// **'Πάτα το καμπανάκι δίπλα σε ένα λεωφορείο και θα σε ειδοποιήσουμε λίγο πριν φτάσει. Ή φτιάξε κανόνα για κάθε πρωί.'**
-  String get welcomeAlertBody;
-
   /// No description provided for @welcomePlanTitle.
   ///
   /// In el, this message translates to:
@@ -3984,18 +3834,6 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Ξεκίνα'**
   String get welcomeStart;
-
-  /// No description provided for @welcomePermissionsTitle.
-  ///
-  /// In el, this message translates to:
-  /// **'Δύο άδειες'**
-  String get welcomePermissionsTitle;
-
-  /// No description provided for @welcomePermissionsBody.
-  ///
-  /// In el, this message translates to:
-  /// **'Και οι δύο είναι προαιρετικές. Τις αλλάζεις όποτε θέλεις από τις ρυθμίσεις του κινητού.'**
-  String get welcomePermissionsBody;
 
   /// No description provided for @welcomePrivacyTitle.
   ///
@@ -4477,18 +4315,6 @@ abstract class AppLocalizations {
   /// **'δεδομένα {when}'**
   String widgetsLastData(String when);
 
-  /// Live data, before the first update time is known.
-  ///
-  /// In el, this message translates to:
-  /// **'Live'**
-  String get widgetsLiveNote;
-
-  /// No description provided for @widgetsUpdatedAt.
-  ///
-  /// In el, this message translates to:
-  /// **'Τελευταία ενημέρωση {time}'**
-  String widgetsUpdatedAt(String time);
-
   /// No description provided for @widgetsLineTooltip.
   ///
   /// In el, this message translates to:
@@ -4536,12 +4362,6 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'στάσεις'**
   String get lineStopsLink;
-
-  /// No description provided for @lineStopsTitle.
-  ///
-  /// In el, this message translates to:
-  /// **'Στάσεις'**
-  String get lineStopsTitle;
 
   /// No description provided for @lineScheduleError.
   ///
@@ -4705,29 +4525,11 @@ abstract class AppLocalizations {
   /// **'Σε άλλο σκέλος της γραμμής'**
   String get lineOtherStart;
 
-  /// No description provided for @lineLoading.
-  ///
-  /// In el, this message translates to:
-  /// **'Φόρτωση…'**
-  String get lineLoading;
-
-  /// No description provided for @lineNoneOnWay.
-  ///
-  /// In el, this message translates to:
-  /// **'Κανένα καθ’ οδόν τώρα'**
-  String get lineNoneOnWay;
-
   /// No description provided for @lineAlertTooltip.
   ///
   /// In el, this message translates to:
   /// **'Ειδοποίηση για το {line} στη στάση {stop}'**
   String lineAlertTooltip(String line, String stop);
-
-  /// No description provided for @lineWalkDirections.
-  ///
-  /// In el, this message translates to:
-  /// **'Οδηγίες με τα πόδια ως τη στάση'**
-  String get lineWalkDirections;
 
   /// Android notification channel name: alerts when a bus nears the stop
   ///
@@ -4914,12 +4716,6 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Η στάση μου'**
   String get homeWidgetMyStop;
-
-  /// Home-screen widget subtitle
-  ///
-  /// In el, this message translates to:
-  /// **'{place} · κανένα λεωφορείο με GPS'**
-  String homeWidgetNoBus(String place);
 
   /// Shown in brackets after the stop
   ///
@@ -5215,12 +5011,6 @@ abstract class AppLocalizations {
   /// **'την Κυριακή'**
   String get coreLastRunOnSunday;
 
-  /// A place in the trip planner
-  ///
-  /// In el, this message translates to:
-  /// **'Κοντινότερος σταθμός μετρό'**
-  String get coreNearestMetro;
-
   /// The direction of a stop: its next stops' names
   ///
   /// In el, this message translates to:
@@ -5323,12 +5113,6 @@ abstract class AppLocalizations {
   /// **'Αυτόματο ζουμ: κλειστό — πάτα για να το ανοίξεις'**
   String get mapAutoFrameOff;
 
-  /// Heading of a line's stop list with their number.
-  ///
-  /// In el, this message translates to:
-  /// **'Στάσεις · {n}'**
-  String lineStopsCount(int n);
-
   /// Button: open every stop of the line.
   ///
   /// In el, this message translates to:
@@ -5400,12 +5184,6 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Επόμενες διαδρομές'**
   String get plannerTimed;
-
-  /// Planner section under the timed trips: the bus lines found on the phone, as estimates (the web's heading).
-  ///
-  /// In el, this message translates to:
-  /// **'Γραμμές κοντά, χωρίς ώρες'**
-  String get plannerNoTimes;
 
   /// Planner: while the timed trips load.
   ///
@@ -5617,29 +5395,11 @@ abstract class AppLocalizations {
   /// **'Στείλε το στο Telegram'**
   String get routeShareTelegram;
 
-  /// Route screen: what the Telegram switch shares, while it is off.
-  ///
-  /// In el, this message translates to:
-  /// **'Η διαδρομή και η ώρα έναρξης.'**
-  String get routeTelegramNote;
-
-  /// Route screen: the Telegram switch after it opened the app.
-  ///
-  /// In el, this message translates to:
-  /// **'Άνοιξε το Telegram · Ξεκίνα στις {time}'**
-  String routeTelegramOpened(String time);
-
   /// Route screen: a switch that arms a reminder at the trip's departure time.
   ///
   /// In el, this message translates to:
   /// **'Πες μου πότε να ξεκινήσω'**
   String get routeStartReminder;
-
-  /// Route screen: what the start reminder switch does, while it is off.
-  ///
-  /// In el, this message translates to:
-  /// **'Υπενθύμιση όταν έρθει η ώρα.'**
-  String get routeStartReminderNote;
 
   /// Route screen: the start reminder is armed for a time.
   ///
@@ -5995,12 +5755,6 @@ abstract class AppLocalizations {
   /// **'Ακολούθησε τη διαδρομή'**
   String get routeFollowTrip;
 
-  /// Route screen: under «Ακολούθησε τη διαδρομή».
-  ///
-  /// In el, this message translates to:
-  /// **'Βήμα-βήμα στον χάρτη · και χωρίς σύνδεση'**
-  String get routeFollowTripNote;
-
   /// Route screen: a walk step's button that opens walking directions in Google Maps.
   ///
   /// In el, this message translates to:
@@ -6091,12 +5845,6 @@ abstract class AppLocalizations {
   /// **'Η θέση μου'**
   String get tripRerouteFromHere;
 
-  /// Trip focus card: the planned bus has gone, the user is still at the stop.
-  ///
-  /// In el, this message translates to:
-  /// **'Το έχασες · περίμενε το επόμενο {line}'**
-  String tripMissed(String line);
-
   /// Trip focus card: the trip is over.
   ///
   /// In el, this message translates to:
@@ -6126,12 +5874,6 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Μετά: {what}'**
   String tripNext(String what);
-
-  /// Trip focus card: the countdown at zero.
-  ///
-  /// In el, this message translates to:
-  /// **'τώρα'**
-  String get tripNow;
 
   /// Trip focus bar: opens the list of the trip's steps.
   ///
@@ -6295,12 +6037,6 @@ abstract class AppLocalizations {
   /// **'Το έχασες'**
   String get tripMomentMissed;
 
-  /// Trip mode: the foreground service's notification before the first card.
-  ///
-  /// In el, this message translates to:
-  /// **'Ακολουθείς τη διαδρομή'**
-  String get tripServiceTitle;
-
   /// Planner: after «~4′», a metro or tram time estimated from the STASY timetable, not live
   ///
   /// In el, this message translates to:
@@ -6414,12 +6150,6 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'English'**
   String get languageEnglish;
-
-  /// Alert sheet, iPhone only, under the main button: the push server sends the alert (#37)
-  ///
-  /// In el, this message translates to:
-  /// **'Στο iPhone έρχεται ως ειδοποίηση και φαίνεται στην οθόνη κλειδώματος, και με την εφαρμογή κλειστή.'**
-  String get alertIosPushNote;
 
   /// Station card opened from a planned trip's step: the banner over what the trip needs here
   ///
@@ -7002,12 +6732,6 @@ abstract class AppLocalizations {
   /// In el, this message translates to:
   /// **'Μόνο πρόγραμμα'**
   String get favsTimetableOnlyBadge;
-
-  /// No description provided for @favsPlanTo.
-  ///
-  /// In el, this message translates to:
-  /// **'Διαδρομή'**
-  String get favsPlanTo;
 
   /// No description provided for @lineLoadError.
   ///
