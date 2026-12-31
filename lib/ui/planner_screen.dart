@@ -11,16 +11,13 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../core/eta.dart';
 import '../core/city.dart';
 import '../core/map_geo.dart' show isTram;
 import '../core/geo.dart';
 import '../core/leave.dart';
-import '../core/line_stop.dart' show walkUrl;
 import '../core/models.dart';
 import '../core/nearby.dart';
 import '../core/places_index.dart';
@@ -45,24 +42,11 @@ import 'search.dart'
     show PlaceTitle, matchSavedPlaces, savedPlaceTitle, savedPlacesInCity;
 import 'stop_screen.dart';
 import 'theme.dart';
+import 'walk_directions.dart';
 import 'widgets.dart';
 
 // An end of the trip: its name and the points to walk from or to.
 typedef _End = ({String label, List<Pt> pts});
-
-/// Walking directions to [p] in the phone's map app (Apple Maps on iOS, Google Maps elsewhere).
-Future<void> _openWalkTo(Pt p) async {
-  final uri = walkUrl(
-    p.$1,
-    p.$2,
-    ios: defaultTargetPlatform == TargetPlatform.iOS,
-  );
-  try {
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
-  } catch (_) {
-    /* no map app or browser */
-  }
-}
 
 /// The next occurrence of a clock time in Athens, or explicitly tomorrow.
 DateTime laterDeparture(
@@ -735,7 +719,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
       margin: const EdgeInsets.only(top: 8),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       child: ListTile(
-        onTap: () => _openWalkTo(dest),
+        onTap: () => openWalkDirections(dest),
         leading: Icon(Icons.directions_walk, color: t.muted),
         title: Text(l.plannerWalkTitle),
         subtitle: Text(l.plannerWalkEstimate(w.m.round(), w.min)),
@@ -1082,7 +1066,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
       margin: const EdgeInsets.only(top: 8),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       child: ListTile(
-        onTap: () => _openWalkTo(dest),
+        onTap: () => openWalkDirections(dest),
         leading: Icon(Icons.directions_walk, color: t.muted),
         title: Text(l.routeWalkToDest),
         trailing: Text(

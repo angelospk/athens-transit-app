@@ -68,6 +68,7 @@ import 'menu.dart' show WidgetsScreen, savePlaceAt;
 import 'stopfix_bar.dart';
 import 'theme.dart';
 import 'trip_focus.dart' show ActiveTrip, TripFocusOverlay;
+import 'walk_directions.dart';
 import 'vehicle_screen.dart';
 import 'widgets.dart';
 
@@ -6023,6 +6024,16 @@ class _PlacePanelState extends State<PlacePanel> {
                   ],
                 ),
               ],
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  key: const ValueKey('placeWalkMaps'),
+                  onPressed: () => openWalkDirections(at),
+                  icon: const Icon(Icons.directions_walk, size: 18),
+                  label: Text(tx.mapWalkDirections),
+                ),
+              ),
               ListenableBuilder(
                 listenable: d.store,
                 builder: (context, _) {
