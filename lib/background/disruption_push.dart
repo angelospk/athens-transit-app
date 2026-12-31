@@ -22,11 +22,8 @@ enum DisruptionStatus {
 }
 
 final _lineId = RegExp(r'^oasa:\p{Lu}?\d{1,3}\p{Lu}?$', unicode: true);
-// STASY uses M1–M3 and T6–T7. Keep the rest of the OASA IDs verbatim.
-final _railId = RegExp(r'^oasa:(?:[MΜ][1-3]|[TΤ][67])$');
 
-bool _isBusOrTrolley(String id) =>
-    _lineId.hasMatch(id) && !_railId.hasMatch(id);
+bool _isEligibleLine(String id) => _lineId.hasMatch(id);
 
 typedef DisruptionLink = ({String line, Uri notice});
 
@@ -34,14 +31,21 @@ DisruptionLink? disruptionLink(String? payload) {
   const prefix = 'disruption:';
   if (payload == null || !payload.startsWith(prefix)) return null;
   final parts = payload.substring(prefix.length).split('|');
-  if (parts.length != 2 || !_isBusOrTrolley(parts.first)) return null;
+  if (parts.length != 2 || !_isEligibleLine(parts.first)) return null;
   final url = Uri.tryParse(parts.last);
+  final isOasa =
+      url != null &&
+      const {'www.oasa.gr', 'oasa.gr'}.contains(url.host) &&
+      url.path.startsWith('/blog/');
+  final isStasy =
+      url != null &&
+      const {'www.stasy.gr', 'stasy.gr'}.contains(url.host) &&
+      url.path.startsWith('/');
   if (url == null ||
       url.scheme != 'https' ||
-      !const {'www.oasa.gr', 'oasa.gr'}.contains(url.host) ||
+      (!isOasa && !isStasy) ||
       url.userInfo.isNotEmpty ||
-      url.hasPort ||
-      !url.path.startsWith('/blog/')) {
+      url.hasPort) {
     return null;
   }
   return (line: parts.first, notice: url);
@@ -121,7 +125,7 @@ class DisruptionPush extends ValueNotifier<DisruptionStatus> {
     var id = prefs.getString(_key);
     final favourites = {
       for (final l in store.athensMyLines)
-        if (_isBusOrTrolley('oasa:$l')) 'oasa:$l',
+        if (_isEligibleLine('oasa:$l')) 'oasa:$l',
     }.toList()..sort();
     final wantsPush = enabled && favourites.isNotEmpty;
     if (!wantsPush || (id?.startsWith(_deleting) ?? false)) {

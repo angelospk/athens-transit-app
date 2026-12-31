@@ -18,7 +18,7 @@ void main() {
       await prefs.setString(
         stateKey,
         jsonEncode({
-          'myLines': [...lines.take(30).toList().reversed, 'Μ1', 'Μ1'],
+          'myLines': [...lines.take(30).toList().reversed, 'stasy:M1', 'stasy:M1'],
         }),
       );
       final store = AppStore(prefs);
@@ -70,7 +70,7 @@ void main() {
   );
 
   test(
-    'filters only exact rail IDs in both scripts and keeps OASA lines',
+    'includes STASY rail IDs in both scripts and accepts official STASY links',
     () async {
       final prefs = await SharedPreferences.getInstance();
       final store = AppStore(prefs);
@@ -103,20 +103,39 @@ void main() {
         'oasa:040',
         'oasa:19Β',
         'oasa:871Τ',
+        'oasa:M1',
+        'oasa:M2',
+        'oasa:M3',
         'oasa:M9',
+        'oasa:T6',
+        'oasa:T7',
         'oasa:Α1',
+        'oasa:Μ1',
+        'oasa:Μ2',
+        'oasa:Μ3',
         'oasa:Τ1',
+        'oasa:Τ6',
+        'oasa:Τ7',
       ]);
+      const stasyUrl =
+          'https://www.stasy.gr/wp-content/uploads/2026/12/holiday.pdf';
       for (final line in rail) {
-        expect(
-          disruptionLink(
-            'disruption:oasa:$line|https://www.oasa.gr/blog/news/',
-          ),
-          isNull,
-        );
+        final link = disruptionLink('disruption:oasa:$line|$stasyUrl');
+        expect(link?.line, 'oasa:$line');
+        expect(link?.notice.toString(), stasyUrl);
       }
+      expect(
+        disruptionLink(
+          'disruption:oasa:M2|https://www.stasy.gr.evil.example/holiday.pdf',
+        ),
+        isNull,
+      );
+      expect(
+        disruptionLink('disruption:oasa:M2|http://www.stasy.gr/holiday.pdf'),
+        isNull,
+      );
 
-      store.myLines = rail.toList();
+      store.myLines = ['stasy:M3'];
       await push.sync();
       expect(requests, hasLength(2));
       expect(requests.last.method, 'DELETE');
