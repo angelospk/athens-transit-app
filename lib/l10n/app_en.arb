@@ -193,6 +193,7 @@
   "mapSelLine": "Line {line}",
   "mapSelStop": "Stop",
   "plannerPlaceNotFound": "No place by that name.",
+  "searchNoResults": "Nothing for “{q}”.",
   "searchClear": "Clear",
   "searchComplete": "Fill in",
   "searchHint": "Stop, line or place",

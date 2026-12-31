@@ -1148,6 +1148,12 @@ abstract class AppLocalizations {
   /// **'Δεν βρέθηκε μέρος με αυτό το όνομα.'**
   String get plannerPlaceNotFound;
 
+  /// The search has no results for the typed query.
+  ///
+  /// In el, this message translates to:
+  /// **'Τίποτα για «{q}».'**
+  String searchNoResults(String q);
+
   /// No description provided for @searchClear.
   ///
   /// In el, this message translates to:
