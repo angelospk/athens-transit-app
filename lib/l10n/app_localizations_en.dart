@@ -1712,6 +1712,37 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get stopBoardLive => 'Live';
+
+  @override
+  String get stopBoardEstimate => 'Estimate';
+
+  @override
+  String get stopBoardTimetable => 'Timetable';
+
+  @override
+  String get stopBoardOffline => 'Offline';
+
+  @override
+  String get stopBoardFailed => 'Not refreshed';
+
+  @override
+  String get stopBoardLoading => 'Still loading';
+
+  @override
+  String get stopBoardEmpty => 'Updated';
+
+  @override
+  String stopBoardFrom(String time) {
+    return 'data from $time';
+  }
+
+  @override
+  String stopFixAge(String ago) {
+    return 'Position $ago ago';
+  }
+
+  @override
   String stopPlannedMore(int n) {
     return 'More (+$n)';
   }

@@ -8,6 +8,37 @@ const maxFixAgeS =
 const freshGpsAgeS = 90; // GPS fixes up to this age count as fresh live data
 const lateDelayThresholdS = 120; // >= 2 min late across arrival views
 const earlyDelayThresholdS = -60; // <= -1 min early across arrival views
+
+enum StopBoardState {
+  offline,
+  failed,
+  loading,
+  live,
+  estimate,
+  timetable,
+  empty,
+}
+
+/// How fresh a stop board is, from its rows' GPS age and the screen's loading/error flags.
+StopBoardState stopBoardState({
+  required bool offline,
+  required bool failed,
+  required bool loading,
+  required List<Arrival> first,
+  required bool scheduled,
+  required int nowS,
+  bool gps = true,
+}) {
+  if (offline) return StopBoardState.offline;
+  if (failed) return StopBoardState.failed;
+  if (loading) return StopBoardState.loading;
+  bool aged(Arrival a) =>
+      gps && a.positionAt > 0 && nowS - a.positionAt > freshGpsAgeS;
+  if (first.any((a) => !aged(a))) return StopBoardState.live;
+  if (first.isNotEmpty) return StopBoardState.estimate;
+  return scheduled ? StopBoardState.timetable : StopBoardState.empty;
+}
+
 const _fallbackSpeed =
     3.5; // m/s, as driveSeconds (athens-transit-map/src/lib/eta.ts)
 const _minSpeed = 1.0; // m/s: slower than this is a standstill, not a speed

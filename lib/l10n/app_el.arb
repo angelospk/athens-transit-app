@@ -1621,6 +1621,29 @@
       }
     }
   },
+  "stopBoardLive": "Ζωντανά",
+  "stopBoardEstimate": "Εκτίμηση",
+  "stopBoardTimetable": "Πρόγραμμα",
+  "stopBoardOffline": "Χωρίς σύνδεση",
+  "stopBoardFailed": "Δεν ανανεώθηκε",
+  "stopBoardLoading": "Φορτώνουν ακόμη",
+  "stopBoardEmpty": "Ενημερώθηκε",
+  "stopBoardFrom": "στοιχεία από {time}",
+  "@stopBoardFrom": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "stopFixAge": "Θέση πριν {ago}",
+  "@stopFixAge": {
+    "placeholders": {
+      "ago": {
+        "type": "String"
+      }
+    }
+  },
   "stopPlannedMore": "Περισσότερα (+{n})",
   "@stopPlannedMore": {
     "placeholders": {

@@ -2821,6 +2821,60 @@ abstract class AppLocalizations {
   /// **'Εκτίμηση από {time} · οι χρόνοι ενδέχεται να έχουν αλλάξει'**
   String stopEstimatedFrom(String time);
 
+  /// No description provided for @stopBoardLive.
+  ///
+  /// In el, this message translates to:
+  /// **'Ζωντανά'**
+  String get stopBoardLive;
+
+  /// No description provided for @stopBoardEstimate.
+  ///
+  /// In el, this message translates to:
+  /// **'Εκτίμηση'**
+  String get stopBoardEstimate;
+
+  /// No description provided for @stopBoardTimetable.
+  ///
+  /// In el, this message translates to:
+  /// **'Πρόγραμμα'**
+  String get stopBoardTimetable;
+
+  /// No description provided for @stopBoardOffline.
+  ///
+  /// In el, this message translates to:
+  /// **'Χωρίς σύνδεση'**
+  String get stopBoardOffline;
+
+  /// No description provided for @stopBoardFailed.
+  ///
+  /// In el, this message translates to:
+  /// **'Δεν ανανεώθηκε'**
+  String get stopBoardFailed;
+
+  /// No description provided for @stopBoardLoading.
+  ///
+  /// In el, this message translates to:
+  /// **'Φορτώνουν ακόμη'**
+  String get stopBoardLoading;
+
+  /// No description provided for @stopBoardEmpty.
+  ///
+  /// In el, this message translates to:
+  /// **'Ενημερώθηκε'**
+  String get stopBoardEmpty;
+
+  /// No description provided for @stopBoardFrom.
+  ///
+  /// In el, this message translates to:
+  /// **'στοιχεία από {time}'**
+  String stopBoardFrom(String time);
+
+  /// No description provided for @stopFixAge.
+  ///
+  /// In el, this message translates to:
+  /// **'Θέση πριν {ago}'**
+  String stopFixAge(String ago);
+
   /// No description provided for @stopPlannedMore.
   ///
   /// In el, this message translates to:

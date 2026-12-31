@@ -649,6 +649,7 @@ class ArrivalRow extends StatelessWidget {
     this.big = false,
     this.minutesOnly = false,
     this.range = false,
+    this.gpsAgeS,
   });
 
   final Arrival first;
@@ -660,6 +661,8 @@ class ArrivalRow extends StatelessWidget {
   final bool big;
   final bool minutesOnly; // the stop card: the line, where it goes, and the minutes; the rest is on the bus card
   final bool range; // the stop card: the first bus as [etaRange] says
+  final int?
+  gpsAgeS; // seconds since the first bus's GPS fix; null when not known
 
   @override
   Widget build(BuildContext context) {
@@ -683,8 +686,18 @@ class ArrivalRow extends StatelessWidget {
         range && !timetable && !atStop && first.waiting && first.etaS >= 45;
     final late = live && !atStart && (first.delayS ?? 0) >= lateDelayThresholdS;
     final far = live && !atStop && !atStart && !late && left != null;
+    final aged = !timetable && gpsAgeS != null && gpsAgeS! > freshGpsAgeS;
+    final fixAge = aged ? l.stopFixAge(ago(gpsAgeS!)) : null;
     final fact = timetable
         ? l.widgetsFromTimetable
+        : aged
+        ? late
+              ? '$fixAge · ${note!.$1}'
+              : atStart
+              ? '${l.widgetsAtStart} · $fixAge'
+              : far
+              ? '${l.widgetsStopsAway(left)} · $fixAge'
+              : fixAge!
         : atStart
         ? l.widgetsAtStart
         : estimate
@@ -713,7 +726,7 @@ class ArrivalRow extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  if (!minutesOnly || estimate || atStart) ...[
+                  if (!minutesOnly || estimate || atStart || aged) ...[
                     const SizedBox(height: 3),
                     Row(
                       children: [
@@ -734,6 +747,8 @@ class ArrivalRow extends StatelessWidget {
                             style: Ds.note.copyWith(
                               color: late
                                   ? t.late
+                                  : aged
+                                  ? t.muted
                                   : live && !far && !atStart && note != null
                                   ? t.onTime
                                   : t.muted,
