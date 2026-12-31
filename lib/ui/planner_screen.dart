@@ -358,8 +358,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
   }
 
   String _pairKey(_End from, _End to) {
-    String pts(List<Pt> ps) =>
-        ps.map((p) => '${p.$1},${p.$2}').join(';');
+    String pts(List<Pt> ps) => ps.map((p) => '${p.$1},${p.$2}').join(';');
     return '${from.label}|${pts(from.pts)}|${to.label}|${pts(to.pts)}';
   }
 
@@ -613,7 +612,11 @@ class _PlannerScreenState extends State<PlannerScreen> {
                 ],
               ),
             ),
-          if (ix != null && from != null && to != null && !samePoint && !walkFirst)
+          if (ix != null &&
+              from != null &&
+              to != null &&
+              !samePoint &&
+              !walkFirst)
             ..._results(t, ix, from, to),
           if (ix != null && (from == null || to == null))
             Padding(

@@ -13,7 +13,6 @@ import 'package:athens_transit/ui/planner_screen.dart';
 import 'package:athens_transit/ui/theme.dart';
 import 'package:athens_transit/ui/widgets.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -31,7 +30,9 @@ final _trips = jsonEncode({
     ['ΤΕΡΜΑ', _b.$1, _b.$2],
   ],
   'l': {
-    '040': {'v1': [0, 1]},
+    '040': {
+      'v1': [0, 1],
+    },
   },
   'ids': ['1', '2'],
 });
@@ -81,14 +82,14 @@ http.Response _json(String body) => http.Response.bytes(
 );
 
 MockClient _net(List<String> paths) => MockClient((req) async {
-      final p = req.url.path;
-      paths.add(p);
-      if (p.endsWith('trips.json')) return _json(_trips);
-      if (p.endsWith('lines.json')) return _json(_lines);
-      if (p.endsWith('metro.json')) return _json('{"lines":{},"stations":[]}');
-      if (p.contains('/v2/plan')) return _json(_plan());
-      return http.Response('', 404);
-    });
+  final p = req.url.path;
+  paths.add(p);
+  if (p.endsWith('trips.json')) return _json(_trips);
+  if (p.endsWith('lines.json')) return _json(_lines);
+  if (p.endsWith('metro.json')) return _json('{"lines":{},"stations":[]}');
+  if (p.contains('/v2/plan')) return _json(_plan());
+  return http.Response('', 404);
+});
 
 Future<void> _pump(
   WidgetTester t,
@@ -105,18 +106,20 @@ Future<void> _pump(
   addTearDown(t.view.reset);
   await t.runAsync(loadPlacesIndex);
   planRequest.value = (from: from, to: to);
-  await t.pumpWidget(Deps(
-    store: store,
-    live: LiveHub(api),
-    api: api,
-    child: MaterialApp(
-      theme: buildTheme(Brightness.light),
-      locale: greek,
-      supportedLocales: AppLocalizations.supportedLocales,
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      home: const Scaffold(body: PlannerScreen()),
+  await t.pumpWidget(
+    Deps(
+      store: store,
+      live: LiveHub(api),
+      api: api,
+      child: MaterialApp(
+        theme: buildTheme(Brightness.light),
+        locale: greek,
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: const Scaffold(body: PlannerScreen()),
+      ),
     ),
-  ));
+  );
   await t.pumpAndSettle();
 }
 
@@ -126,24 +129,32 @@ void main() {
     planRequest.value = null;
   });
 
-  testWidgets('same-point ends: alert plus change destination, no plan request', (t) async {
-    final paths = <String>[];
-    await _pump(
-      t,
-      _net(paths),
-      (label: 'ΣΥΝΤΑΓΜΑ', pts: const [(37.975, 23.735)]),
-      (label: 'ΣΥΝΤΑΓΜΑ', pts: const [(37.9751, 23.7351)]),
-    );
-    expect(find.text('Αφετηρία και προορισμός είναι το ίδιο σημείο.'), findsOneWidget);
-    expect(find.text('Άλλαξε προορισμό'), findsOneWidget);
-    expect(paths.where((p) => p.contains('/v2/plan')), isEmpty);
-    expect(find.byType(PlanRow), findsNothing);
-    await t.tap(find.text('Άλλαξε προορισμό'));
-    await t.pumpAndSettle();
-    expect(find.textContaining('Πού πας;'), findsOneWidget);
-  });
+  testWidgets(
+    'same-point ends: alert plus change destination, no plan request',
+    (t) async {
+      final paths = <String>[];
+      await _pump(
+        t,
+        _net(paths),
+        (label: 'ΣΥΝΤΑΓΜΑ', pts: const [(37.975, 23.735)]),
+        (label: 'ΣΥΝΤΑΓΜΑ', pts: const [(37.9751, 23.7351)]),
+      );
+      expect(
+        find.text('Αφετηρία και προορισμός είναι το ίδιο σημείο.'),
+        findsOneWidget,
+      );
+      expect(find.text('Άλλαξε προορισμό'), findsOneWidget);
+      expect(paths.where((p) => p.contains('/v2/plan')), isEmpty);
+      expect(find.byType(PlanRow), findsNothing);
+      await t.tap(find.text('Άλλαξε προορισμό'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('Πού πας;'), findsOneWidget);
+    },
+  );
 
-  testWidgets('close ends: walk card first, then transit on request', (t) async {
+  testWidgets('close ends: walk card first, then transit on request', (
+    t,
+  ) async {
     final paths = <String>[];
     await _pump(
       t,
@@ -161,7 +172,9 @@ void main() {
     expect(find.byType(PlanRow), findsOneWidget);
   });
 
-  testWidgets('far ends still request the plan and show no same/walk card', (t) async {
+  testWidgets('far ends still request the plan and show no same/walk card', (
+    t,
+  ) async {
     final paths = <String>[];
     await _pump(
       t,
@@ -169,7 +182,10 @@ void main() {
       (label: 'ΑΦΕΤΗΡΙΑ', pts: const [_a]),
       (label: 'ΤΕΡΜΑ', pts: const [_b]),
     );
-    expect(find.text('Αφετηρία και προορισμός είναι το ίδιο σημείο.'), findsNothing);
+    expect(
+      find.text('Αφετηρία και προορισμός είναι το ίδιο σημείο.'),
+      findsNothing,
+    );
     expect(find.text('Με τα πόδια'), findsNothing);
     expect(paths.where((p) => p.contains('/v2/plan')), isNotEmpty);
     expect(find.byType(PlanRow), findsOneWidget);

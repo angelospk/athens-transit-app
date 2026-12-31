@@ -24,7 +24,10 @@ Map<String, dynamic> _fixture() =>
     jsonDecode(File('test/fixtures/stop-range-v1.json').readAsStringSync())
         as Map<String, dynamic>;
 
-Map<String, dynamic> _only(String vehicle, [Map<String, Object?> change = const {}]) {
+Map<String, dynamic> _only(
+  String vehicle, [
+  Map<String, Object?> change = const {},
+]) {
   final j = _fixture();
   j['arrivals'] = [
     for (final r in j['arrivals'] as List)
@@ -70,7 +73,9 @@ void main() {
           locale: greek,
           supportedLocales: AppLocalizations.supportedLocales,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
-          home: Scaffold(body: StopPanel(stop: panel, scroll: ScrollController())),
+          home: Scaffold(
+            body: StopPanel(stop: panel, scroll: ScrollController()),
+          ),
         ),
       ),
     );
@@ -93,22 +98,25 @@ void main() {
     expect(find.text('Ζωντανά'), findsOneWidget);
   });
 
-  testWidgets('an old GPS fix shows its age, keeps the range plate and never says on time', (t) async {
-    final j = _only('V1', {
-      'position_at': _nowS - 110,
-      'stops_away': null,
-      'delay_s': 0,
-      'at': _nowS + 300,
-      'at_low': _nowS + 195,
-      'at_high': _nowS + 452,
-    });
-    await host(t, j);
-    expect(plate(t), '3–8′');
-    expect(find.textContaining('Θέση πριν'), findsOneWidget);
-    expect(find.text('στην ώρα του'), findsNothing);
-    expect(find.text('Ζωντανά'), findsNothing);
-    expect(find.text('Εκτίμηση'), findsOneWidget);
-  });
+  testWidgets(
+    'an old GPS fix shows its age, keeps the range plate and never says on time',
+    (t) async {
+      final j = _only('V1', {
+        'position_at': _nowS - 110,
+        'stops_away': null,
+        'delay_s': 0,
+        'at': _nowS + 300,
+        'at_low': _nowS + 195,
+        'at_high': _nowS + 452,
+      });
+      await host(t, j);
+      expect(plate(t), '3–8′');
+      expect(find.textContaining('Θέση πριν'), findsOneWidget);
+      expect(find.text('στην ώρα του'), findsNothing);
+      expect(find.text('Ζωντανά'), findsNothing);
+      expect(find.text('Εκτίμηση'), findsOneWidget);
+    },
+  );
 
   testWidgets('a fresh row shows no age note and a live label', (t) async {
     final j = _only('V1', {

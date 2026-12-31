@@ -36,15 +36,19 @@ void main() {
     }
     expect(lineHits(lines, 'X95').single.id, 'Χ95');
 
-    const ix = TripIndex(v: '', s: [
-      ('ΣΥΝΤΑΓΜΑ', 37.975, 23.735),
-      ('ΟΜΟΝΟΙΑ', 37.983, 23.728),
-      ('ΠΕΙΡΑΙΑΣ', 37.942, 23.646),
-      ('ΚΗΦΙΣΙΑΣ', 38.074, 23.811),
-      ('ΖΩΟΔΟΧΟΥ', 37.970, 23.740),
-      ('ΠΡΟΟΔΟΥ', 37.960, 23.750),
-      ('ΑΛΚΙΝΟΟΥ', 37.965, 23.745),
-    ], l: {});
+    const ix = TripIndex(
+      v: '',
+      s: [
+        ('ΣΥΝΤΑΓΜΑ', 37.975, 23.735),
+        ('ΟΜΟΝΟΙΑ', 37.983, 23.728),
+        ('ΠΕΙΡΑΙΑΣ', 37.942, 23.646),
+        ('ΚΗΦΙΣΙΑΣ', 38.074, 23.811),
+        ('ΖΩΟΔΟΧΟΥ', 37.970, 23.740),
+        ('ΠΡΟΟΔΟΥ', 37.960, 23.750),
+        ('ΑΛΚΙΝΟΟΥ', 37.965, 23.745),
+      ],
+      l: {},
+    );
     for (final q in ['foo', 'zzzz', 'xyz', 'qwerty', 'fooo', 'aaaa']) {
       expect(stopHits(ix, q), isEmpty, reason: q);
     }
@@ -81,21 +85,29 @@ void main() {
       Place(label: 'ΠΡΟΟΔΟΥ', pts: [(37.96, 23.75)], lines: []),
       Place(label: 'ΛΟΦΟΣ ΣΚΟΥΖΕ', pts: [(37.98, 23.72)], lines: []),
     ];
-    expect(searchPlaces(places, 'zoo').map((p) => p.label), contains('ΖΩΟΔΟΧΟΥ'));
-    expect(searchPlaces(places, 'proodou').map((p) => p.label), contains('ΠΡΟΟΔΟΥ'));
+    expect(
+      searchPlaces(places, 'zoo').map((p) => p.label),
+      contains('ΖΩΟΔΟΧΟΥ'),
+    );
+    expect(
+      searchPlaces(places, 'proodou').map((p) => p.label),
+      contains('ΠΡΟΟΔΟΥ'),
+    );
     expect(searchPlaces(places, 'foo'), isEmpty);
     expect(searchPlaces(places, 'zzzz'), isEmpty);
   });
 
   test('gazetteer search keeps doubles and rejects garbage', () {
-    final idx = PlacesIndex.parse(jsonEncode({
-      'athens': [
-        ['ΖΩΟΔΟΧΟΥ', '', 37.97, 23.74],
-        ['ΠΡΟΟΔΟΥ', '', 37.96, 23.75],
-        ['ΣΥΝΤΑΓΜΑ', '', 37.975, 23.735],
-        ['ΛΟΦΟΣ ΣΚΟΥΖΕ', '', 37.98, 23.72],
-      ],
-    }));
+    final idx = PlacesIndex.parse(
+      jsonEncode({
+        'athens': [
+          ['ΖΩΟΔΟΧΟΥ', '', 37.97, 23.74],
+          ['ΠΡΟΟΔΟΥ', '', 37.96, 23.75],
+          ['ΣΥΝΤΑΓΜΑ', '', 37.975, 23.735],
+          ['ΛΟΦΟΣ ΣΚΟΥΖΕ', '', 37.98, 23.72],
+        ],
+      }),
+    );
     expect(idx.search('athens', 'zoo').firstOrNull?.name, 'ΖΩΟΔΟΧΟΥ');
     expect(idx.search('athens', 'proodou').firstOrNull?.name, 'ΠΡΟΟΔΟΥ');
     expect(idx.search('athens', 'syntagma').firstOrNull?.name, 'ΣΥΝΤΑΓΜΑ');
@@ -103,7 +115,9 @@ void main() {
     expect(idx.search('athens', 'zzzz'), isEmpty);
   });
 
-  testWidgets('garbage query shows one no-result message and no line', (t) async {
+  testWidgets('garbage query shows one no-result message and no line', (
+    t,
+  ) async {
     debugLocale = greek;
     setAccents(const []);
     SharedPreferences.setMockInitialValues({});
@@ -111,32 +125,57 @@ void main() {
     final client = MockClient((r) async {
       if (r.url.path.endsWith('lines.json')) {
         return http.Response(
-          jsonEncode({'lines': [{'id': '040', 'name': 'ΛΟΦΟΣ ΣΚΟΥΖΕ - ΟΜΟΝΟΙΑ'}]}),
+          jsonEncode({
+            'lines': [
+              {'id': '040', 'name': 'ΛΟΦΟΣ ΣΚΟΥΖΕ - ΟΜΟΝΟΙΑ'},
+            ],
+          }),
           200,
           headers: {'content-type': 'application/json; charset=utf-8'},
         );
       }
-      return http.Response('{"features": []}', 200, headers: {'content-type': 'application/json; charset=utf-8'});
+      return http.Response(
+        '{"features": []}',
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
     });
-    final api = Api(client: client, cache: DiskCache(dir: Directory.systemTemp.createTempSync()));
+    final api = Api(
+      client: client,
+      cache: DiskCache(dir: Directory.systemTemp.createTempSync()),
+    );
     final store = AppStore(prefs);
     await t.runAsync(() => api.lines());
-    await t.pumpWidget(Deps(
-      store: store,
-      live: LiveHub(api),
-      api: api,
-      child: MaterialApp(
-        theme: buildTheme(Brightness.light),
-        home: const Scaffold(body: Stack(children: [SafeArea(child: Column(children: [SearchField(ix: null)]))])),
+    await t.pumpWidget(
+      Deps(
+        store: store,
+        live: LiveHub(api),
+        api: api,
+        child: MaterialApp(
+          theme: buildTheme(Brightness.light),
+          home: const Scaffold(
+            body: Stack(
+              children: [
+                SafeArea(child: Column(children: [SearchField(ix: null)])),
+              ],
+            ),
+          ),
+        ),
       ),
-    ));
-    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    );
+    await t.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
     await t.pump();
     await t.enterText(find.byType(TextField), 'foo');
     await t.pump();
     expect(find.text('Λοφος Σκουζε - Ομονοια'), findsNothing);
-    await t.pump(const Duration(milliseconds: 500)); // the places debounce timer runs in fake time
-    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100))); // the request in real time
+    await t.pump(
+      const Duration(milliseconds: 500),
+    ); // the places debounce timer runs in fake time
+    await t.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    ); // the request in real time
     await t.pump();
     expect(find.text('Τίποτα για «foo».'), findsOneWidget);
     expect(find.textContaining('Τίποτα για'), findsOneWidget);
