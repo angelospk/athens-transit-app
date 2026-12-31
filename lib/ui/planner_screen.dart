@@ -11,13 +11,16 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../core/eta.dart';
 import '../core/city.dart';
 import '../core/map_geo.dart' show isTram;
 import '../core/geo.dart';
 import '../core/leave.dart';
+import '../core/line_stop.dart' show walkUrl;
 import '../core/models.dart';
 import '../core/nearby.dart';
 import '../core/places_index.dart';
@@ -46,6 +49,20 @@ import 'widgets.dart';
 
 // An end of the trip: its name and the points to walk from or to.
 typedef _End = ({String label, List<Pt> pts});
+
+/// Walking directions to [p] in the phone's map app (Apple Maps on iOS, Google Maps elsewhere).
+Future<void> _openWalkTo(Pt p) async {
+  final uri = walkUrl(
+    p.$1,
+    p.$2,
+    ios: defaultTargetPlatform == TargetPlatform.iOS,
+  );
+  try {
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  } catch (_) {
+    /* no map app or browser */
+  }
+}
 
 /// The next occurrence of a clock time in Athens, or explicitly tomorrow.
 DateTime laterDeparture(
@@ -584,7 +601,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
             ),
           if (!samePoint && !walkFirst && _inAthens) _modeChips(),
           if (close && from != null && to != null) ...[
-            _walkCard(t, tp.endsGapM(from.pts, to.pts)),
+            _walkCard(t, tp.endsGapM(from.pts, to.pts), tp.centre(to.pts)),
             if (walkFirst)
               Align(
                 alignment: Alignment.centerLeft,
@@ -708,7 +725,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
     ),
   );
 
-  Widget _walkCard(Tones t, double gapM) {
+  Widget _walkCard(Tones t, double gapM, Pt dest) {
     final l = context.l10n;
     final w = tp.walkEstimate(gapM);
     return Card(
@@ -718,6 +735,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
       margin: const EdgeInsets.only(top: 8),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       child: ListTile(
+        onTap: () => _openWalkTo(dest),
         leading: Icon(Icons.directions_walk, color: t.muted),
         title: Text(l.plannerWalkTitle),
         subtitle: Text(l.plannerWalkEstimate(w.m.round(), w.min)),
@@ -1001,7 +1019,8 @@ class _PlannerScreenState extends State<PlannerScreen> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (r != null && r.walkOnlyS != null) _walkOnlyRow(t, r.walkOnlyS!),
+            if (r != null && r.walkOnlyS != null)
+              _walkOnlyRow(t, r.walkOnlyS!, tp.centre(to.pts)),
             if (timed) ...[
               // UX v2 7A rows by default; a quiet button beside the heading switches to the 7C timeline (and back),
               // remembered as the setting «Διαδρομές».
@@ -1053,7 +1072,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
     );
   }
 
-  Widget _walkOnlyRow(Tones t, int seconds) {
+  Widget _walkOnlyRow(Tones t, int seconds, Pt dest) {
     final l = context.l10n;
     final min = max(1, (seconds / 60).round());
     return Card(
@@ -1063,6 +1082,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
       margin: const EdgeInsets.only(top: 8),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       child: ListTile(
+        onTap: () => _openWalkTo(dest),
         leading: Icon(Icons.directions_walk, color: t.muted),
         title: Text(l.routeWalkToDest),
         trailing: Text(

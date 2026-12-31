@@ -12,7 +12,9 @@ import 'package:athens_transit/ui/plan_rows.dart';
 import 'package:athens_transit/ui/planner_screen.dart';
 import 'package:athens_transit/ui/theme.dart';
 import 'package:athens_transit/ui/widgets.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -22,6 +24,22 @@ import 'memory_cache.dart';
 
 const _a = (37.9755, 23.7355);
 const _b = (37.9855, 23.7455);
+const _launcher = MethodChannel('plugins.flutter.io/url_launcher');
+
+List<String> _captureLaunches() {
+  final urls = <String>[];
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(_launcher, (call) async {
+    if (call.method == 'launch') {
+      urls.add((call.arguments as Map<Object?, Object?>)['url'] as String);
+      return true;
+    }
+    return null;
+  });
+  addTearDown(() => messenger.setMockMethodCallHandler(_launcher, null));
+  return urls;
+}
 
 final _trips = jsonEncode({
   'v': '2026-12-12',
@@ -81,13 +99,13 @@ http.Response _json(String body) => http.Response.bytes(
   headers: {'content-type': 'application/json; charset=utf-8'},
 );
 
-MockClient _net(List<String> paths) => MockClient((req) async {
+MockClient _net(List<String> paths, {String? plan}) => MockClient((req) async {
   final p = req.url.path;
   paths.add(p);
   if (p.endsWith('trips.json')) return _json(_trips);
   if (p.endsWith('lines.json')) return _json(_lines);
   if (p.endsWith('metro.json')) return _json('{"lines":{},"stations":[]}');
-  if (p.contains('/v2/plan')) return _json(_plan());
+  if (p.contains('/v2/plan')) return _json(plan ?? _plan());
   return http.Response('', 404);
 });
 
@@ -172,6 +190,38 @@ void main() {
     expect(find.byType(PlanRow), findsOneWidget);
   });
 
+  testWidgets('close ends: tapping «Με τα πόδια» opens walking directions', (
+    t,
+  ) async {
+    final urls = _captureLaunches();
+    await _pump(
+      t,
+      _net(<String>[]),
+      (label: 'ΑΦΕΤΗΡΙΑ', pts: const [_a]),
+      (label: 'ΤΕΡΜΑ', pts: const [(37.9765, 23.7355)]),
+    );
+    await t.tap(find.byKey(const ValueKey('planWalkCard')));
+    await t.pumpAndSettle();
+    expect(urls, [
+      'https://www.google.com/maps/dir/?api=1&destination=37.9765,23.7355&travelmode=walking&dir_action=navigate',
+    ]);
+  });
+
+  testWidgets('tapping «Με τα πόδια» opens Apple Maps on iOS', (t) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final urls = _captureLaunches();
+    await _pump(
+      t,
+      _net(<String>[]),
+      (label: 'ΑΦΕΤΗΡΙΑ', pts: const [_a]),
+      (label: 'ΤΕΡΜΑ', pts: const [(37.9765, 23.7355)]),
+    );
+    await t.tap(find.byKey(const ValueKey('planWalkCard')));
+    await t.pumpAndSettle();
+    expect(urls, ['https://maps.apple.com/?daddr=37.9765,23.7355&dirflg=w']);
+  });
+
   testWidgets('changing to no-transit ends and back refetches the plan', (
     t,
   ) async {
@@ -222,5 +272,27 @@ void main() {
     expect(find.text('Με τα πόδια'), findsNothing);
     expect(paths.where((p) => p.contains('/v2/plan')), isNotEmpty);
     expect(find.byType(PlanRow), findsOneWidget);
+  });
+
+  testWidgets('walk-only result opens walking directions on tap', (t) async {
+    final urls = _captureLaunches();
+    await _pump(
+      t,
+      _net(
+        <String>[],
+        plan: jsonEncode({
+          'itineraries': [],
+          'walk_only': {'distance_m': 400, 'duration_s': 300},
+        }),
+      ),
+      (label: 'ΑΦΕΤΗΡΙΑ', pts: const [_a]),
+      (label: 'ΤΕΡΜΑ', pts: const [_b]),
+    );
+    expect(find.byKey(const ValueKey('planWalkOnly')), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('planWalkOnly')));
+    await t.pumpAndSettle();
+    expect(urls, [
+      'https://www.google.com/maps/dir/?api=1&destination=37.9855,23.7455&travelmode=walking&dir_action=navigate',
+    ]);
   });
 }
