@@ -661,6 +661,11 @@ class AppLocalizationsEl extends AppLocalizations {
   String get plannerPlaceNotFound => 'Δεν βρέθηκε μέρος με αυτό το όνομα.';
 
   @override
+  String searchNoResults(String q) {
+    return 'Τίποτα για «$q».';
+  }
+
+  @override
   String get searchClear => 'Καθαρισμός';
 
   @override

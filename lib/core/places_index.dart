@@ -10,7 +10,7 @@ import 'package:flutter/services.dart';
 
 import 'address_rules.dart' show AddressCheck;
 import 'geo.dart' show Pt;
-import 'nearby.dart' show fold, greeklish, greeklishKeys;
+import 'nearby.dart' show fold, greeklish, greeklishKeys, keepsDoubles;
 
 /// A place of the gazetteer, as the search shows it (the same record as the API's Place).
 typedef LocalPlace = ({
@@ -34,6 +34,7 @@ class _Entry {
   late final List<String> folded = [for (final t in terms) fold(t)];
   late final List<List<String>> words = [for (final f in folded) f.split(_nonWord)];
   late final List<String> keys = [for (final t in terms) greeklish(t)];
+  late final List<String> doubledKeys = [for (final t in terms) greeklish(t, doubles: true)];
 
   LocalPlace get place => (
         name: name,
@@ -90,20 +91,23 @@ class PlacesIndex {
     final f = fold(query.trim());
     if (list == null || f.length < 2 || max <= 0) return const [];
     final latin = _latin.hasMatch(f) ? greeklishKeys(query) : null;
+    final doubles = latin != null && keepsDoubles(query);
     final ranked = <(int, int)>[];
     for (var i = 0; i < list.length; i++) {
-      final s = _score(list[i], f, latin);
+      final s = _score(list[i], f, latin, doubles);
       if (s != null) ranked.add((s, i));
     }
     ranked.sort((a, b) => a.$1 != b.$1 ? a.$1 - b.$1 : a.$2 - b.$2);
     return [for (final r in ranked.take(max)) list[r.$2].place];
   }
 
-  static int? _score(_Entry e, String f, List<String>? latin) {
+  static int? _score(_Entry e, String f, List<String>? latin, bool doubles) {
     int? best;
     for (var t = 0; t < e.terms.length; t++) {
       var s = _termScore(e.folded[t], e.words[t], f);
-      if (s == null && latin != null) s = _latinScore(e.keys[t], latin);
+      if (s == null && latin != null) {
+        s = _latinScore(doubles ? e.doubledKeys[t] : e.keys[t], latin);
+      }
       if (s == null) continue;
       if (t > 0 && s > 0) s += 1; // an alias: just below the name, unless typed whole (ΚΠΙΣΝ, ΟΑΚΑ)
       if (best == null || s < best) best = s;

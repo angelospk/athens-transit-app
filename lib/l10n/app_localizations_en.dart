@@ -651,6 +651,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get plannerPlaceNotFound => 'No place by that name.';
 
   @override
+  String searchNoResults(String q) {
+    return 'Nothing for “$q”.';
+  }
+
+  @override
   String get searchClear => 'Clear';
 
   @override
