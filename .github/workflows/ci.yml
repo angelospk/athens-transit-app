@@ -7,6 +7,15 @@ on:
     branches: [main]
     paths-ignore: ['**/*.md', 'LICENSE']
   workflow_dispatch:
+    inputs:
+      test_runner:
+        description: Runner for unit and analyzer checks. Release stays on GitHub.
+        required: true
+        default: ubuntu-latest
+        type: choice
+        options:
+          - ubuntu-latest
+          - instabox-medium
 
 permissions:
   contents: read
@@ -17,7 +26,8 @@ concurrency:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    # Only the test job is measurable on InstaBox. Release keeps GitHub for its emulator.
+    runs-on: ${{ inputs.test_runner || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
