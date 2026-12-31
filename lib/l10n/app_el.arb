@@ -271,6 +271,22 @@
     }
   },
   "plannerWithMetro": "Μετρό, τραμ, προαστιακός",
+  "plannerSamePoint": "Αφετηρία και προορισμός είναι το ίδιο σημείο.",
+  "plannerChangeTo": "Άλλαξε προορισμό",
+  "plannerWalkTitle": "Με τα πόδια",
+  "plannerWalkEstimate": "{m} μ. · περίπου {min}′",
+  "@plannerWalkEstimate": {
+    "description": "Estimated walk distance and minutes.",
+    "placeholders": {
+      "m": {
+        "type": "int"
+      },
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "plannerShowTransit": "Δείξε και συγκοινωνία",
   "plannerLinesFailed": "Δεν φόρτωσαν οι γραμμές. Χρειάζεται σύνδεση την πρώτη φορά.",
   "plannerPickFrom": "Διάλεξε από πού φεύγεις ή δώσε άδεια τοποθεσίας: έτσι υπολογίζεται πόσο περπατάς ως τη στάση.",
   "plannerPickTo": "Διάλεξε πού πας. Θα δεις λεωφορεία χωρίς αλλαγή ή με μία, και μετρό, τραμ ή προαστιακό όταν σε βολεύει.",
@@ -565,6 +581,15 @@
   "plannerPlaceNotFound": "Δεν βρέθηκε μέρος με αυτό το όνομα.",
   "@plannerPlaceNotFound": {
     "description": "The planner's place picker after the search answered: nothing matches the text."
+  },
+  "searchNoResults": "Τίποτα για «{q}».",
+  "@searchNoResults": {
+    "description": "The search has no results for the typed query.",
+    "placeholders": {
+      "q": {
+        "type": "String"
+      }
+    }
   },
   "searchClear": "Καθαρισμός",
   "searchComplete": "Συμπλήρωση",
@@ -1608,6 +1633,29 @@
     "description": "Subtle note on a stop board when showing cached offline arrivals counting down from a past snapshot.",
     "placeholders": {
       "time": {
+        "type": "String"
+      }
+    }
+  },
+  "stopBoardLive": "Ζωντανά",
+  "stopBoardEstimate": "Εκτίμηση",
+  "stopBoardTimetable": "Πρόγραμμα",
+  "stopBoardOffline": "Χωρίς σύνδεση",
+  "stopBoardFailed": "Δεν ανανεώθηκε",
+  "stopBoardLoading": "Φορτώνουν ακόμη",
+  "stopBoardEmpty": "Ενημερώθηκε",
+  "stopBoardFrom": "στοιχεία από {time}",
+  "@stopBoardFrom": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "stopFixAge": "Θέση πριν {ago}",
+  "@stopFixAge": {
+    "placeholders": {
+      "ago": {
         "type": "String"
       }
     }

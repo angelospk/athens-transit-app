@@ -448,20 +448,27 @@ final _greekDiphthong = RegExp('[αε]υ|ου');
 final _greekLetter = RegExp('[α-ω]');
 final _afBeforeConsonant = RegExp(r'([ae])f(?=[^aeiouy\s])');
 final _doubled = RegExp(r'(\p{L})\1+', unicode: true);
+final _doubleVowel = RegExp(r'([aeiouy])\1');
+final _tripleLetter = RegExp(r'(\p{L})\1\1+', unicode: true);
+final _doubleOneLetter = RegExp(r'^(\p{L})\1$', unicode: true);
 final _keys = <String, String>{};
+final _doubledKeys = <String, String>{};
 
 @visibleForTesting
 int debugGreeklishComputeCount = 0;
 
 @visibleForTesting
-void debugClearGreeklishCache() => _keys.clear();
+void debugClearGreeklishCache() {
+  _keys.clear();
+  _doubledKeys.clear();
+}
 
-String _greeklishFromFolded(String f) {
+String _greeklishFromFolded(String f, {bool doubles = false}) {
   assert(() {
     debugGreeklishComputeCount++;
     return true;
   }());
-  return f
+  var k = f
       .replaceAllMapped(
         _greekDiphthong,
         (m) => '${_greek[m[0]![0]]}u',
@@ -472,17 +479,28 @@ String _greeklishFromFolded(String f) {
         _afBeforeConsonant,
         (m) => '${m[1]}v',
       ) // «efkarpia» = «eukarpia»
-      .replaceAllMapped(_latinRe, (m) => _latin[m[0]!]!)
-      .replaceAllMapped(_doubled, (m) => m[1]!);
+      .replaceAllMapped(_latinRe, (m) => _latin[m[0]!]!);
+  if (!doubles) k = k.replaceAllMapped(_doubled, (m) => m[1]!);
+  return k;
+}
+
+/// True when a query's doubled letters look intentional: a doubled Latin vowel, any letter three or
+/// more times, or one letter typed twice. As on the web (athens-transit-map src/lib/search.ts).
+bool keepsDoubles(String query) {
+  final q = fold(query.trim());
+  return _doubleVowel.hasMatch(q) ||
+      _tripleLetter.hasMatch(q) ||
+      _doubleOneLetter.hasMatch(q);
 }
 
 /// The Greeklish key of [s] (see above); cached, the cache is cleared above 50 000 entries.
-String greeklish(String s) {
-  final cached = _keys[s];
+String greeklish(String s, {bool doubles = false}) {
+  final cache = doubles ? _doubledKeys : _keys;
+  final cached = cache[s];
   if (cached != null) return cached;
-  final k = _greeklishFromFolded(fold(s));
-  if (_keys.length > 50000) _keys.clear();
-  _keys[s] = k;
+  final k = _greeklishFromFolded(fold(s), doubles: doubles);
+  if (cache.length > 50000) cache.clear();
+  cache[s] = k;
   return k;
 }
 
@@ -509,17 +527,18 @@ final _aeF = RegExp(r'[ae]f$');
 /// The keys of a query being typed: its own, and those its last letter may still turn into.
 List<String> greeklishKeys(String query) {
   final q = fold(query.trim());
-  final full = greeklish(q);
+  final doubles = keepsDoubles(query);
+  final full = greeklish(q, doubles: doubles);
   final next = q.isEmpty ? null : _pairStart[q.substring(q.length - 1)];
   // «aph» may go on as «aphr» (ΑΦΡ = avr) or «aphi» (ΑΦΙ = afi).
   final out = _aeF.hasMatch(full)
       ? [full, '${full.substring(0, full.length - 1)}v']
       : [full];
   if (next == null) return _midWord(out);
-  final head = greeklish(q.substring(0, q.length - 1));
+  final head = greeklish(q.substring(0, q.length - 1), doubles: doubles);
   return _midWord([
     ...out,
-    head + greeklish(q.substring(q.length - 1)),
+    head + greeklish(q.substring(q.length - 1), doubles: doubles),
     for (final c in next) head + c,
   ]);
 }
@@ -541,9 +560,17 @@ bool nameMatches(String name, String query) =>
 
 /// A query in Latin letters («syntagma», also half typed) in a Greek name; false for a Greek query.
 bool latinMatches(String name, String query) {
-  if (!_hasLatin(fold(query.trim()))) return false;
-  final g = greeklish(name);
-  return greeklishKeys(query).any(g.contains);
+  final q = fold(query.trim());
+  if (!_hasLatin(q)) return false;
+  final doubles = keepsDoubles(query);
+  final g = greeklish(name, doubles: doubles);
+  if (greeklishKeys(query).any(g.contains)) return true;
+  // A drawn-out Latin query («syntagmaaa») falls back to 1-edit word matching with doubles collapsed,
+  // as stopHits does. Ordinary queries stay exact/prefix/substring so cached places drop cleanly.
+  if (!doubles || q.length < 4) return false;
+  final gq = greeklish(query);
+  if (gq.length < 4) return false;
+  return _words(greeklish(name)).any((w) => withinOneEdit(w, gq));
 }
 
 // A line id as typed: capitals, Latin look-alike letters as Greek.
@@ -588,12 +615,15 @@ class _StopMeta {
     for (final f in folded) _words(f),
   ]; // built on first use (stopHits)
   late final List<String> greeklishNames = _buildGreeklishNames();
+  late final List<String> doubledGreeklishNames = _buildGreeklishNames(
+    doubles: true,
+  );
 
-  List<String> _buildGreeklishNames() {
+  List<String> _buildGreeklishNames({bool doubles = false}) {
     final seen = <String, String>{};
     return [
       for (final f in folded)
-        seen.putIfAbsent(f, () => _greeklishFromFolded(f)),
+        seen.putIfAbsent(f, () => _greeklishFromFolded(f, doubles: doubles)),
     ];
   }
 
@@ -987,6 +1017,7 @@ List<LineInfo> lineHits(List<LineInfo> lines, String q, {String? direction}) {
   final gq = _hasLatin(effectiveQ)
       ? greeklishKeys(effectiveQ)
       : const <String>[];
+  final doubles = keepsDoubles(effectiveQ);
   int dirBoost(LineInfo l) {
     if (fdir.isEmpty) return 0;
     return nameMatches(l.name, fdir) ||
@@ -1006,7 +1037,7 @@ List<LineInfo> lineHits(List<LineInfo> lines, String q, {String? direction}) {
       return 4 + dirBoost(l);
     }
     if (gq.isNotEmpty) {
-      final g = greeklish(l.name);
+      final g = greeklish(l.name, doubles: doubles);
       if (gq.any(g.contains)) return 4 + dirBoost(l);
     }
     if (fq.isNotEmpty && fdir.isNotEmpty && dirBoost(l) < 0) return -1;
@@ -1119,7 +1150,9 @@ List<int> stopHits(
     }
   } else {
     final qs = greeklishKeys(query);
-    final gnames = meta.greeklishNames;
+    final gnames = keepsDoubles(query)
+        ? meta.doubledGreeklishNames
+        : meta.greeklishNames;
     for (var i = 0; i < gnames.length; i++) {
       final name = gnames[i];
       var best = 99;
@@ -1203,11 +1236,11 @@ List<int> stopHits(
       b6.isEmpty &&
       query.length >= 4) {
     if (latin) {
-      final keys = greeklishKeys(query);
-      for (var i = 0; i < meta.greeklishNames.length; i++) {
-        final words = _words(meta.greeklishNames[i]);
-        if (keys.any((k) => words.any((w) => withinOneEdit(w, k)))) {
-          fuzzy.add(i);
+      final key = greeklish(query);
+      if (key.length >= 4) {
+        for (var i = 0; i < meta.greeklishNames.length; i++) {
+          final words = _words(meta.greeklishNames[i]);
+          if (words.any((w) => withinOneEdit(w, key))) fuzzy.add(i);
         }
       }
     } else {

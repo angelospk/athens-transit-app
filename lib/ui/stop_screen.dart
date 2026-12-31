@@ -2,6 +2,7 @@
 // content of the map's sheet: a bus opens in the same sheet.
 
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 
@@ -536,6 +537,19 @@ class _StopPanelState extends State<StopPanel>
             ? planned
             : planned.take(plannedCap).toList();
         final nowS = d.live.nowS;
+        final boardState = stopBoardState(
+          offline: !d.api.net.value || board.offline,
+          failed: _loadError,
+          loading:
+              board.server?.warming == true ||
+              (board.server?.refreshing == true && groups.isEmpty) ||
+              (!board.loaded && groups.isEmpty && planned.isEmpty),
+          first: [for (final g in groups) g.$1],
+          scheduled: planned.isNotEmpty || timetable,
+          gps: !d.store.city.citybus,
+          cached: board.server?.fromCache == true,
+          nowS: nowS,
+        );
         final stopAlerts = alertsForStop(_alerts, id, board.lines, nowS);
         bool isStale(Arrival a) =>
             a.estimate ||
@@ -554,6 +568,9 @@ class _StopPanelState extends State<StopPanel>
             estimate: isStale(g.$1),
             range: true,
             minutesOnly: true, // one time per row; delay, stops away and the next buses are on the bus card
+            gpsAgeS: (!d.store.city.citybus && g.$1.positionAt > 0)
+                ? max(0, nowS - g.$1.positionAt)
+                : null,
             onTap: () =>
                 mapSel.value = BusSel(g.$1.line, g.$1.vehicleId, stop: stop),
             trailing: d.store.city.alerts
@@ -569,6 +586,53 @@ class _StopPanelState extends State<StopPanel>
               fontSize: 13,
               fontWeight: FontWeight.w600,
               color: t.muted,
+            ),
+          ),
+        );
+        final dataAt = board.dataAt;
+        final freshLabel = switch (boardState) {
+          StopBoardState.live => tx.stopBoardLive,
+          StopBoardState.estimate => tx.stopBoardEstimate,
+          StopBoardState.timetable => tx.stopBoardTimetable,
+          StopBoardState.offline => tx.stopBoardOffline,
+          StopBoardState.failed => tx.stopBoardFailed,
+          StopBoardState.loading => tx.stopBoardLoading,
+          StopBoardState.empty => tx.stopBoardEmpty,
+        };
+        final freshTime = dataAt == null
+            ? null
+            : boardState == StopBoardState.live
+            ? clockAt(dataAt)
+            : tx.stopBoardFrom(dataClock(dataAt, nowS));
+        Widget fresh() => Padding(
+          key: const ValueKey('stopBoardFresh'),
+          padding: const EdgeInsets.only(top: 8, bottom: 2),
+          child: LiveStatus(
+            child: Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    freshLabel,
+                    style: Ds.meta.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: boardState == StopBoardState.live
+                          ? t.onTime
+                          : boardState == StopBoardState.offline ||
+                                boardState == StopBoardState.failed
+                          ? t.late
+                          : t.ink,
+                    ),
+                  ),
+                ),
+                if (freshTime != null)
+                  Expanded(
+                    child: Text(
+                      ' · $freshTime',
+                      overflow: TextOverflow.ellipsis,
+                      style: Ds.meta.copyWith(color: t.muted),
+                    ),
+                  ),
+              ],
             ),
           ),
         );
@@ -721,28 +785,7 @@ class _StopPanelState extends State<StopPanel>
                   ],
                 ),
               ),
-            if ((board.offline || board.server?.fromCache == true) &&
-                board.dataAt != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(Icons.schedule, size: 15, color: t.muted),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        groups.isNotEmpty
-                            ? tx.stopEstimatedFrom(
-                                dataClock(board.dataAt!, d.live.nowS),
-                              )
-                            : netBarText(tx, board.dataAt, d.live.nowS),
-                        style: Ds.meta.copyWith(color: t.muted),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+            fresh(),
             const SizedBox(height: 4),
             // After a backend restart a line has no poll yet: its buses may still come.
             if (groups.isEmpty &&
@@ -754,11 +797,9 @@ class _StopPanelState extends State<StopPanel>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    LiveStatus(
-                      child: Text(
-                        tx.stopArrivalsLoading,
-                        style: TextStyle(fontSize: 13, color: t.muted),
-                      ),
+                    Text(
+                      tx.stopArrivalsLoading,
+                      style: TextStyle(fontSize: 13, color: t.muted),
                     ),
                     const SizedBox(height: 8),
                     SkeletonBoard(rows: 3, label: tx.stopArrivalsLoading),
@@ -773,9 +814,7 @@ class _StopPanelState extends State<StopPanel>
                 !_loadError)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
-                child: LiveStatus(
-                  child: SkeletonBoard(rows: 3, label: tx.stopArrivalsLoading),
-                ),
+                child: SkeletonBoard(rows: 3, label: tx.stopArrivalsLoading),
               )
             // Load failure or offline with no cached rows: explicit Retry action.
             else if (groups.isEmpty &&
@@ -787,13 +826,11 @@ class _StopPanelState extends State<StopPanel>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    LiveStatus(
-                      child: Text(
-                        d.api.net.value
-                            ? tx.stopLoadError
-                            : tx.stopArrivalsUnknown,
-                        style: TextStyle(color: t.muted),
-                      ),
+                    Text(
+                      d.api.net.value
+                          ? tx.stopLoadError
+                          : tx.stopArrivalsUnknown,
+                      style: TextStyle(color: t.muted),
                     ),
                     const SizedBox(height: 10),
                     OutlinedButton.icon(
@@ -809,13 +846,9 @@ class _StopPanelState extends State<StopPanel>
             else if (groups.isEmpty && planned.isEmpty && !timetable)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 24),
-                child: LiveStatus(
-                  child: Text(
-                    board.hasLiveCoverage
-                        ? tx.stopNoBus
-                        : tx.stopArrivalsUnknown,
-                    style: TextStyle(color: t.muted),
-                  ),
+                child: Text(
+                  board.hasLiveCoverage ? tx.stopNoBus : tx.stopArrivalsUnknown,
+                  style: TextStyle(color: t.muted),
                 ),
               ),
             if (rows.mine.isNotEmpty) ...[

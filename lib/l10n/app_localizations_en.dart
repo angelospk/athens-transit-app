@@ -402,6 +402,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get plannerWithMetro => 'Metro, tram, suburban rail';
 
   @override
+  String get plannerSamePoint => 'Origin and destination are the same point.';
+
+  @override
+  String get plannerChangeTo => 'Change destination';
+
+  @override
+  String get plannerWalkTitle => 'Walk';
+
+  @override
+  String plannerWalkEstimate(int m, int min) {
+    return '$m m · about $min min';
+  }
+
+  @override
+  String get plannerShowTransit => 'Show transit';
+
+  @override
   String get plannerLinesFailed =>
       'The lines didn’t load. You need a connection the first time.';
 
@@ -649,6 +666,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get plannerPlaceNotFound => 'No place by that name.';
+
+  @override
+  String searchNoResults(String q) {
+    return 'Nothing for “$q”.';
+  }
 
   @override
   String get searchClear => 'Clear';
@@ -1704,6 +1726,37 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String stopEstimatedFrom(String time) {
     return 'Estimated from $time · times may have changed';
+  }
+
+  @override
+  String get stopBoardLive => 'Live';
+
+  @override
+  String get stopBoardEstimate => 'Estimate';
+
+  @override
+  String get stopBoardTimetable => 'Timetable';
+
+  @override
+  String get stopBoardOffline => 'Offline';
+
+  @override
+  String get stopBoardFailed => 'Not refreshed';
+
+  @override
+  String get stopBoardLoading => 'Still loading';
+
+  @override
+  String get stopBoardEmpty => 'Updated';
+
+  @override
+  String stopBoardFrom(String time) {
+    return 'data from $time';
+  }
+
+  @override
+  String stopFixAge(String ago) {
+    return 'Position $ago ago';
   }
 
   @override

@@ -11,14 +11,20 @@ import 'rail.dart';
 
 /// Metres from the start to the first stop, and from the last stop to the end.
 const double walkM = 500;
+
 /// Metres on foot between the two lines of a change.
 const double xferM = 250;
+
 /// Minutes waiting for the second bus.
 const double xferMin = 5;
 const double _walkMpm = 75; // 4.5 km/h
 const double _detour = 1.3; // streets are longer than the straight line
 const double _rideMpm = 250; // 15 km/h, stops included
 const double _clusterM = 800;
+
+/// Ends closer than this are the same point; closer than [closeEndM] are walkable.
+const double sameEndM = 30;
+const double closeEndM = 300;
 
 /// A place to start or end at: stops of one name close together, an area or street (geocoder), the
 /// user's location, a metro station, or a suburban rail (Προαστιακός) station.
@@ -40,13 +46,19 @@ class Place {
 }
 
 /// A metro, ISAP or tram station as the planner receives it.
-typedef MetroStation = ({String name, double lat, double lon, List<String> lines});
+typedef MetroStation = ({
+  String name,
+  double lat,
+  double lon,
+  List<String> lines,
+});
 
 class TripVariant {
   final String id;
   final int i, j; // board at stops[i], get off at stops[j] of the variant
   final int from, to; // the same stops, as indexes into the index's stop table
-  final double walk; // metres in a straight line, to the first stop and from the last
+  final double
+  walk; // metres in a straight line, to the first stop and from the last
   final int stops; // stops travelled
   final double ride; // metres on the bus, stop to stop in straight lines
   final double min; // estimated minutes, walking and riding
@@ -97,8 +109,10 @@ class TripLeg {
 
 class TripTransfer {
   final List<TripLeg> legs; // the first ride, then the second
-  final double walk; // metres in a straight line, to the first stop and from the last
-  final double xfer; // metres between the first leg's end stop and the second leg's start
+  final double
+  walk; // metres in a straight line, to the first stop and from the last
+  final double
+  xfer; // metres between the first leg's end stop and the second leg's start
   final double min;
   const TripTransfer({
     required this.legs,
@@ -122,12 +136,49 @@ Pt centre(List<Pt> pts) {
   return (lat / pts.length, lon / pts.length);
 }
 
+/// Metres between the nearest pair of points of two places.
+double endsGapM(List<Pt> a, List<Pt> b) {
+  var gap = double.infinity;
+  for (final p in a) {
+    for (final q in b) {
+      final d = distM(p, q);
+      if (d < gap) gap = d;
+    }
+  }
+  return gap;
+}
+
+enum EndsRelation { same, close, far }
+
+/// "same": the same point (centres within [sameEndM], or points within [sameEndM] with the same
+/// name); "close": walkable (under [closeEndM]); "far": the planner asks for transit.
+EndsRelation endsRelation(
+  String fromLabel,
+  List<Pt> fromPts,
+  String toLabel,
+  List<Pt> toPts,
+) {
+  if (distM(centre(fromPts), centre(toPts)) < sameEndM)
+    return EndsRelation.same;
+  final gap = endsGapM(fromPts, toPts);
+  if (gap < sameEndM && fold(fromLabel) == fold(toLabel))
+    return EndsRelation.same;
+  if (gap < closeEndM) return EndsRelation.close;
+  return EndsRelation.far;
+}
+
+/// Walking distance on streets and minutes at 4.5 km/h.
+({double m, int min}) walkEstimate(double metres) =>
+    (m: metres * _detour, min: max(1, (metres * _detour / _walkMpm).round()));
+
 /// Natural line order: digit runs by value, so "2" < "10" and "A1" < "A2".
 int _byLine(String a, String b) {
   final x = _chunks(a), y = _chunks(b);
   for (var i = 0; i < x.length && i < y.length; i++) {
     final np = int.tryParse(x[i]), nq = int.tryParse(y[i]);
-    final c = np != null && nq != null ? np.compareTo(nq) : x[i].compareTo(y[i]);
+    final c = np != null && nq != null
+        ? np.compareTo(nq)
+        : x[i].compareTo(y[i]);
     if (c != 0) return c;
   }
   if (x.length != y.length) return x.length.compareTo(y.length);
@@ -135,7 +186,9 @@ int _byLine(String a, String b) {
 }
 
 final _chunksRe = RegExp(r'\d+|\D+');
-List<String> _chunks(String s) => [for (final m in _chunksRe.allMatches(s)) m.group(0)!];
+List<String> _chunks(String s) => [
+  for (final m in _chunksRe.allMatches(s)) m.group(0)!,
+];
 
 class _Group {
   final Pt seed;
@@ -220,7 +273,9 @@ List<Place> searchPlaces(List<Place> list, String query, [int max = 6]) {
       if (at == 0) return 1;
       if (!_isWordChar(f[at - 1])) return 2;
     }
-    return latinMatches(p.label, query) ? 3 : -1; // «syntagma»: Latin letters, after the Greek hits
+    return latinMatches(p.label, query)
+        ? 3
+        : -1; // «syntagma»: Latin letters, after the Greek hits
   }
 
   final ranked = <(int, Place)>[];
@@ -240,7 +295,8 @@ List<Place> searchPlaces(List<Place> list, String query, [int max = 6]) {
   return [for (final r in ranked.take(max)) r.$2];
 }
 
-int _metroScore(Place p) => p.kind == PlaceKind.metro || p.kind == PlaceKind.suburban ? 1 : 0;
+int _metroScore(Place p) =>
+    p.kind == PlaceKind.metro || p.kind == PlaceKind.suburban ? 1 : 0;
 
 double _walkMin(double m) => m * _detour / _walkMpm;
 
@@ -276,8 +332,13 @@ bool _closeEnough(List<Pt> from, List<Pt> to, double radius) {
 /// end. Per variant, the pair of stops with the least estimated time (walking and riding), then the
 /// fewest stops. Lines come best first; [known] (the current line list) leaves out lines the index
 /// has but OASA dropped.
-List<TripLine> findTrips(TripIndex ix, List<Pt> from, List<Pt> to,
-    [double radius = walkM, Set<String>? known]) {
+List<TripLine> findTrips(
+  TripIndex ix,
+  List<Pt> from,
+  List<Pt> to, [
+  double radius = walkM,
+  Set<String>? known,
+]) {
   if (_closeEnough(from, to, radius)) return [];
   final dFrom = <int, double>{}, dTo = <int, double>{};
   double d(Map<int, double> cache, List<Pt> pts, int k) =>
@@ -298,17 +359,20 @@ List<TripLine> findTrips(TripIndex ix, List<Pt> from, List<Pt> to,
           if (b > radius) continue;
           final ride = cum[j] - cum[i];
           final mn = _walkMin(a + b) + ride / _rideMpm;
-          if (best == null || mn < best.min || (mn == best.min && j - i < best.stops)) {
+          if (best == null ||
+              mn < best.min ||
+              (mn == best.min && j - i < best.stops)) {
             best = TripVariant(
-                id: v.key,
-                i: i,
-                j: j,
-                from: seq[i],
-                to: seq[j],
-                walk: a + b,
-                stops: j - i,
-                ride: ride,
-                min: mn);
+              id: v.key,
+              i: i,
+              j: j,
+              from: seq[i],
+              to: seq[j],
+              walk: a + b,
+              stops: j - i,
+              ride: ride,
+              min: mn,
+            );
           }
         }
       }
@@ -321,21 +385,22 @@ List<TripLine> findTrips(TripIndex ix, List<Pt> from, List<Pt> to,
       final s = a.stops.compareTo(b.stops);
       return s != 0 ? s : a.id.compareTo(b.id);
     });
-    out.add(TripLine(
-      line: e.key,
-      walk: variants[0].walk,
-      stops: variants[0].stops,
-      min: variants[0].min,
-      variants: variants,
-    ));
+    out.add(
+      TripLine(
+        line: e.key,
+        walk: variants[0].walk,
+        stops: variants[0].stops,
+        min: variants[0].min,
+        variants: variants,
+      ),
+    );
   }
-  return out
-    ..sort((a, b) {
-      final c = a.min.compareTo(b.min);
-      if (c != 0) return c;
-      final s = a.stops.compareTo(b.stops);
-      return s != 0 ? s : _byLine(a.line, b.line);
-    });
+  return out..sort((a, b) {
+    final c = a.min.compareTo(b.min);
+    if (c != 0) return c;
+    final s = a.stops.compareTo(b.stops);
+    return s != 0 ? s : _byLine(a.line, b.line);
+  });
 }
 
 class _Grid {
@@ -377,22 +442,35 @@ class _Arrival {
 /// Trips with one change: a first line from near the start, then on foot (at most [xferM]) to a stop
 /// of another line that gets off near the end. Per pair of lines the quickest; the first [max]
 /// overall.
-List<TripTransfer> findTransfers(TripIndex ix, List<Pt> from, List<Pt> to,
-    [double radius = walkM, Set<String>? known, int max = 3]) {
+List<TripTransfer> findTransfers(
+  TripIndex ix,
+  List<Pt> from,
+  List<Pt> to, [
+  double radius = walkM,
+  Set<String>? known,
+  int max = 3,
+]) {
   if (_closeEnough(from, to, radius)) return [];
   final dFrom = <int, double>{}, dTo = <int, double>{};
   double d(Map<int, double> cache, List<Pt> pts, int k) =>
       cache.putIfAbsent(k, () => _nearest(_pt(ix, k), pts));
-  TripLeg leg(String line, String id, List<int> seq, List<double> cum, int i, int j) =>
-      TripLeg(
-          line: line,
-          id: id,
-          i: i,
-          j: j,
-          from: seq[i],
-          to: seq[j],
-          stops: j - i,
-          ride: cum[j] - cum[i]);
+  TripLeg leg(
+    String line,
+    String id,
+    List<int> seq,
+    List<double> cum,
+    int i,
+    int j,
+  ) => TripLeg(
+    line: line,
+    id: id,
+    i: i,
+    j: j,
+    from: seq[i],
+    to: seq[j],
+    stops: j - i,
+    ride: cum[j] - cum[i],
+  );
 
   // First leg: the quickest way to each stop, per line.
   final arrivals = <int, Map<String, _Arrival>>{};
@@ -401,7 +479,9 @@ List<TripTransfer> findTransfers(TripIndex ix, List<Pt> from, List<Pt> to,
     for (final v in e.value.entries) {
       final seq = v.value;
       final cum = _cumulative(ix, e.key, v.key, seq);
-      var bestI = -1, bestV = double.infinity; // over boardings so far: walk minutes less the ride
+      var bestI = -1,
+          bestV = double
+              .infinity; // over boardings so far: walk minutes less the ride
       for (var j = 0; j < seq.length; j++) {
         if (bestI >= 0) {
           final cost = bestV + cum[j] / _rideMpm;
@@ -409,7 +489,10 @@ List<TripTransfer> findTransfers(TripIndex ix, List<Pt> from, List<Pt> to,
           final had = m[e.key];
           if (had == null || cost < had.cost) {
             m[e.key] = _Arrival(
-                cost, d(dFrom, from, seq[bestI]), leg(e.key, v.key, seq, cum, bestI, j));
+              cost,
+              d(dFrom, from, seq[bestI]),
+              leg(e.key, v.key, seq, cum, bestI, j),
+            );
           }
         }
         final a = d(dFrom, from, seq[j]);
@@ -431,7 +514,8 @@ List<TripTransfer> findTransfers(TripIndex ix, List<Pt> from, List<Pt> to,
     for (final v in e.value.entries) {
       final seq = v.value;
       final cum = _cumulative(ix, e.key, v.key, seq);
-      var g = double.infinity, gJ = -1; // over alightings after the stop: walk minutes plus the ride
+      var g = double.infinity,
+          gJ = -1; // over alightings after the stop: walk minutes plus the ride
       for (var i = seq.length - 2; i >= 0; i--) {
         final b = d(dTo, to, seq[i + 1]);
         if (b <= radius && _walkMin(b) + cum[i + 1] / _rideMpm < g) {
@@ -449,7 +533,12 @@ List<TripTransfer> findTransfers(TripIndex ix, List<Pt> from, List<Pt> to,
               if (x > xferM) continue;
               for (final a in arr.entries) {
                 if (a.key == e.key) continue;
-                final mn = a.value.cost + _walkMin(x) + xferMin + g - cum[i] / _rideMpm;
+                final mn =
+                    a.value.cost +
+                    _walkMin(x) +
+                    xferMin +
+                    g -
+                    cum[i] / _rideMpm;
                 final key = '${a.key}\n${e.key}';
                 final had = best[key];
                 if (had == null || mn < had.min) {
@@ -493,51 +582,83 @@ List<String> termini(TripIndex ix, String line, List<String> variantIds) {
 
 /// Metro, ISAP and tram stations as places to start or end at, with their lines.
 List<Place> metroPlaces(List<MetroStation> stations) => [
-      for (final s in stations)
-        Place(
-          label: s.name,
-          pts: [(s.lat, s.lon)],
-          lines: s.lines,
-          kind: PlaceKind.metro,
-        ),
-    ];
+  for (final s in stations)
+    Place(
+      label: s.name,
+      pts: [(s.lat, s.lon)],
+      lines: s.lines,
+      kind: PlaceKind.metro,
+    ),
+];
 
 // The suburban stations the rider knows by another name: Αθήνα is «Σταθμός Λαρίσης».
 const _railLabels = {'Αθήνα': 'Αθήνα (Σταθμός Λαρίσης)'};
 
 /// The Προαστιακός stations as places to start or end at: a train icon, their lines by name.
 List<Place> suburbanPlaces(Suburban sub) => [
-      for (final s in sub.stations.values)
-        Place(
-          label: _railLabels[s.name] ?? s.name,
-          hint: [for (final c in s.corridors.toSet()) sub.corridors[c]?.name ?? c].join(', '),
-          pts: [(s.lat, s.lon)],
-          lines: s.corridors.toSet().toList(),
-          kind: PlaceKind.suburban,
-        ),
-    ];
+  for (final s in sub.stations.values)
+    Place(
+      label: _railLabels[s.name] ?? s.name,
+      hint: [for (final c in s.corridors.toSet()) sub.corridors[c]?.name ?? c]
+          .join(', '),
+      pts: [(s.lat, s.lon)],
+      lines: s.corridors.toSet().toList(),
+      kind: PlaceKind.suburban,
+    ),
+];
 
 /// The Προαστιακός stations as the offline planner takes them (as the metro's): their lines are the corridors.
 List<MetroStation> railStations(Suburban sub) => [
-      for (final s in sub.stations.values) (name: s.name, lat: s.lat, lon: s.lon, lines: s.corridors.toSet().toList()),
-    ];
+  for (final s in sub.stations.values)
+    (name: s.name, lat: s.lat, lon: s.lon, lines: s.corridors.toSet().toList()),
+];
 
 /// A Προαστιακός corridor with a station near the start and another near the end (the least walking), offline.
-({String line, String from, String to, double walk})? suburbanDirect(Suburban sub, List<Pt> from, List<Pt> to, double radius) =>
-    metroDirect(railStations(sub), from, to, radius);
+({String line, String from, String to, double walk})? suburbanDirect(
+  Suburban sub,
+  List<Pt> from,
+  List<Pt> to,
+  double radius,
+) => metroDirect(railStations(sub), from, to, radius);
 
 /// A bus to a Προαστιακός station and the train on, or the train first and a bus after it (as [busMetro], the
 /// train at 45 km/h with a 15′ wait).
-({TripLine bus, String station, String metroLine, String metroTo, bool busFirst, double min})? busSuburban(
-        TripIndex ix, Suburban sub, List<Pt> from, List<Pt> to,
-        {double radius = 900, Set<String>? known, int tries = 3}) =>
-    busMetro(ix, railStations(sub), from, to, radius: radius, known: known, tries: tries, mpm: 750, waitMin: 15);
-
+({
+  TripLine bus,
+  String station,
+  String metroLine,
+  String metroTo,
+  bool busFirst,
+  double min,
+})?
+busSuburban(
+  TripIndex ix,
+  Suburban sub,
+  List<Pt> from,
+  List<Pt> to, {
+  double radius = 900,
+  Set<String>? known,
+  int tries = 3,
+}) => busMetro(
+  ix,
+  railStations(sub),
+  from,
+  to,
+  radius: radius,
+  known: known,
+  tries: tries,
+  mpm: 750,
+  waitMin: 15,
+);
 
 /// A metro or tram line with a station near the start and another near the end (the least walking):
 /// the planner says so before the buses, which may take far longer.
 ({String line, String from, String to, double walk})? metroDirect(
-    List<MetroStation> stations, List<Pt> from, List<Pt> to, double radius) {
+  List<MetroStation> stations,
+  List<Pt> from,
+  List<Pt> to,
+  double radius,
+) {
   List<({MetroStation s, double d})> near(List<Pt> pts) {
     final out = <({MetroStation s, double d})>[];
     for (final s in stations) {
@@ -546,6 +667,7 @@ List<MetroStation> railStations(Suburban sub) => [
     }
     return out;
   }
+
   final a = near(from), b = near(to);
   ({String line, String from, String to, double walk})? best;
   for (final x in a) {
@@ -570,11 +692,35 @@ List<MetroStation> railStations(Suburban sub) => [
 /// first and a bus after it. Only the [tries] stations of the shared line nearest the other end
 /// are tried, so it stays cheap. The quickest of both orders, or null. The train runs [mpm] metres a minute
 /// with its stops, after [waitMin] minutes of waiting.
-({TripLine bus, String station, String metroLine, String metroTo, bool busFirst, double min})? busMetro(
-    TripIndex ix, List<MetroStation> stations, List<Pt> from, List<Pt> to,
-    {double radius = 900, Set<String>? known, int tries = 3, double mpm = 500, double waitMin = 5}) {
+({
+  TripLine bus,
+  String station,
+  String metroLine,
+  String metroTo,
+  bool busFirst,
+  double min,
+})?
+busMetro(
+  TripIndex ix,
+  List<MetroStation> stations,
+  List<Pt> from,
+  List<Pt> to, {
+  double radius = 900,
+  Set<String>? known,
+  int tries = 3,
+  double mpm = 500,
+  double waitMin = 5,
+}) {
   if (_closeEnough(from, to, radius)) return null;
-  ({TripLine bus, String station, String metroLine, String metroTo, bool busFirst, double min})? best;
+  ({
+    TripLine bus,
+    String station,
+    String metroLine,
+    String metroTo,
+    bool busFirst,
+    double min,
+  })?
+  best;
   final legs = <String, TripLine?>{}; // one bus search per station and order
   for (final busFirst in [true, false]) {
     // The metro end: every station within reach of the end (bus first) or of the start (metro first).
@@ -582,22 +728,52 @@ List<MetroStation> railStations(Suburban sub) => [
     for (final s in stations) {
       final walk = _nearest((s.lat, s.lon), ends);
       if (walk > radius) continue;
-      final rs = [
-        for (final r in stations)
-          if (r.name != s.name && r.lines.any(s.lines.contains)) r,
-      ]..sort((a, b) => _nearest((a.lat, a.lon), other).compareTo(_nearest((b.lat, b.lon), other)));
+      final rs =
+          [
+            for (final r in stations)
+              if (r.name != s.name && r.lines.any(s.lines.contains)) r,
+          ]..sort(
+            (a, b) => _nearest((
+              a.lat,
+              a.lon,
+            ), other).compareTo(_nearest((b.lat, b.lon), other)),
+          );
       for (final r in rs.take(tries)) {
         final rPt = <Pt>[(r.lat, r.lon)];
-        final bus = legs.putIfAbsent('$busFirst|${r.lat},${r.lon}',
-            () => (busFirst ? findTrips(ix, other, rPt, walkM, known) : findTrips(ix, rPt, other, walkM, known)).firstOrNull);
+        final bus = legs.putIfAbsent(
+          '$busFirst|${r.lat},${r.lon}',
+          () =>
+              (busFirst
+                      ? findTrips(ix, other, rPt, walkM, known)
+                      : findTrips(ix, rPt, other, walkM, known))
+                  .firstOrNull,
+        );
         if (bus == null) continue;
         final line = r.lines.firstWhere(s.lines.contains);
         // Metro at 30 km/h with the stops, five minutes to wait, and the walk at the metro end.
-        final min = bus.min + distM((r.lat, r.lon), (s.lat, s.lon)) / mpm + waitMin + _walkMin(walk);
+        final min =
+            bus.min +
+            distM((r.lat, r.lon), (s.lat, s.lon)) / mpm +
+            waitMin +
+            _walkMin(walk);
         if (best == null || min < best.min) {
           best = busFirst
-              ? (bus: bus, station: r.name, metroLine: line, metroTo: s.name, busFirst: true, min: min)
-              : (bus: bus, station: s.name, metroLine: line, metroTo: r.name, busFirst: false, min: min);
+              ? (
+                  bus: bus,
+                  station: r.name,
+                  metroLine: line,
+                  metroTo: s.name,
+                  busFirst: true,
+                  min: min,
+                )
+              : (
+                  bus: bus,
+                  station: s.name,
+                  metroLine: line,
+                  metroTo: r.name,
+                  busFirst: false,
+                  min: min,
+                );
         }
       }
     }

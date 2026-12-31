@@ -411,6 +411,24 @@ class AppLocalizationsEl extends AppLocalizations {
   String get plannerWithMetro => 'Μετρό, τραμ, προαστιακός';
 
   @override
+  String get plannerSamePoint =>
+      'Αφετηρία και προορισμός είναι το ίδιο σημείο.';
+
+  @override
+  String get plannerChangeTo => 'Άλλαξε προορισμό';
+
+  @override
+  String get plannerWalkTitle => 'Με τα πόδια';
+
+  @override
+  String plannerWalkEstimate(int m, int min) {
+    return '$m μ. · περίπου $min′';
+  }
+
+  @override
+  String get plannerShowTransit => 'Δείξε και συγκοινωνία';
+
+  @override
   String get plannerLinesFailed =>
       'Δεν φόρτωσαν οι γραμμές. Χρειάζεται σύνδεση την πρώτη φορά.';
 
@@ -659,6 +677,11 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get plannerPlaceNotFound => 'Δεν βρέθηκε μέρος με αυτό το όνομα.';
+
+  @override
+  String searchNoResults(String q) {
+    return 'Τίποτα για «$q».';
+  }
 
   @override
   String get searchClear => 'Καθαρισμός';
@@ -1723,6 +1746,37 @@ class AppLocalizationsEl extends AppLocalizations {
   @override
   String stopEstimatedFrom(String time) {
     return 'Εκτίμηση από $time · οι χρόνοι ενδέχεται να έχουν αλλάξει';
+  }
+
+  @override
+  String get stopBoardLive => 'Ζωντανά';
+
+  @override
+  String get stopBoardEstimate => 'Εκτίμηση';
+
+  @override
+  String get stopBoardTimetable => 'Πρόγραμμα';
+
+  @override
+  String get stopBoardOffline => 'Χωρίς σύνδεση';
+
+  @override
+  String get stopBoardFailed => 'Δεν ανανεώθηκε';
+
+  @override
+  String get stopBoardLoading => 'Φορτώνουν ακόμη';
+
+  @override
+  String get stopBoardEmpty => 'Ενημερώθηκε';
+
+  @override
+  String stopBoardFrom(String time) {
+    return 'στοιχεία από $time';
+  }
+
+  @override
+  String stopFixAge(String ago) {
+    return 'Θέση πριν $ago';
   }
 
   @override

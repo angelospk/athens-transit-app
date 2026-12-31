@@ -1230,7 +1230,7 @@ class _SearchFieldState extends State<SearchField> {
                           ),
                           child: LiveStatus(
                             child: Text(
-                              context.l10n.plannerPlaceNotFound,
+                              context.l10n.searchNoResults(_c.text.trim()),
                               style: TextStyle(fontSize: 13.5, color: t.muted),
                             ),
                           ),
