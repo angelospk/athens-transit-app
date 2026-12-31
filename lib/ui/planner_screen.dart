@@ -262,6 +262,8 @@ class _PlannerScreenState extends State<PlannerScreen> {
       _to = r.to;
       _at = null;
       _last = false;
+      _transitFor = null;
+      _dropPlan();
     });
     if (_from == null && !_locating) _here();
   }
@@ -418,7 +420,15 @@ class _PlannerScreenState extends State<PlannerScreen> {
     if (got == _PickOnMap.option) {
       _pickOnMap(from);
     } else if (got case final _End end) {
-      setState(() => from ? _from = end : _to = end);
+      setState(() {
+        if (from) {
+          _from = end;
+        } else {
+          _to = end;
+        }
+        _transitFor = null;
+        _dropPlan();
+      });
     }
   }
 
@@ -510,6 +520,8 @@ class _PlannerScreenState extends State<PlannerScreen> {
                     final f = _from;
                     _from = _to;
                     _to = f;
+                    _transitFor = null;
+                    _dropPlan();
                   }),
                 ),
               ],

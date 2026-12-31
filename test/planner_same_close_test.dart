@@ -172,6 +172,39 @@ void main() {
     expect(find.byType(PlanRow), findsOneWidget);
   });
 
+  testWidgets('changing to no-transit ends and back refetches the plan', (
+    t,
+  ) async {
+    final paths = <String>[];
+    await _pump(
+      t,
+      _net(paths),
+      (label: 'ΑΦΕΤΗΡΙΑ', pts: const [_a]),
+      (label: 'ΤΕΡΜΑ', pts: const [_b]),
+    );
+    expect(paths.where((p) => p.contains('/v2/plan')), isNotEmpty);
+    planRequest.value = (
+      from: (label: 'ΣΥΝΤΑΓΜΑ', pts: const [(37.975, 23.735)]),
+      to: (label: 'ΣΥΝΤΑΓΜΑ', pts: const [(37.9751, 23.7351)]),
+    );
+    await t.pumpAndSettle();
+    expect(
+      find.text('Αφετηρία και προορισμός είναι το ίδιο σημείο.'),
+      findsOneWidget,
+    );
+    final before = paths.where((p) => p.contains('/v2/plan')).length;
+    planRequest.value = (
+      from: (label: 'ΑΦΕΤΗΡΙΑ', pts: const [_a]),
+      to: (label: 'ΤΕΡΜΑ', pts: const [_b]),
+    );
+    await t.pumpAndSettle();
+    expect(
+      paths.where((p) => p.contains('/v2/plan')).length,
+      greaterThan(before),
+    );
+    expect(find.byType(PlanRow), findsOneWidget);
+  });
+
   testWidgets('far ends still request the plan and show no same/walk card', (
     t,
   ) async {
