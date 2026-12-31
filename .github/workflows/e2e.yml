@@ -12,6 +12,10 @@ on:
       - 'tool/generate_fixtures.py'
       - 'test/fixtures/**'
       - 'integration_test/**'
+      - 'lib/**'
+      - 'assets/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
 
 permissions:
   contents: read
@@ -41,5 +45,5 @@ jobs:
           profile: pixel_6
           arch: x86_64
           target: google_apis
-          disable-animations: false
+          disable-animations: true
           script: tool/e2e.sh
