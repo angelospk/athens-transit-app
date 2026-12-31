@@ -57,6 +57,7 @@ void main() {
 
         expect(activeTrip.value, same(trip));
         expect(arrived, findsOneWidget);
+        await waitForMap(tester);
         stopTripFocus();
         await TripBg.pending;
       });

@@ -31,6 +31,11 @@ void main() {
         await t.tap(filter.hitTestable());
         await waitUntil(
           t,
+          () => focusNode.hasFocus,
+          'the city filter to take focus',
+        );
+        await waitUntil(
+          t,
           () => t.view.viewInsets.bottom > 0,
           'the city filter keyboard to open',
         );
@@ -59,6 +64,7 @@ void main() {
                 w.decoration?.hintText == 'Στάση, γραμμή ή μέρος · Ηράκλειο',
           ),
         );
+        await waitForMap(t);
       });
     },
   );

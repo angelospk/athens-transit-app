@@ -59,15 +59,20 @@ void main() {
       );
       final mapState = t.state<MapScreenState>(find.byType(MapScreen));
       await waitUntil(t, () => mapState.visibleRail != null, 'the map style');
-      await idle(t, const Duration(milliseconds: 700));
+
       final bounds =
           Offset.zero &
           (t.getSize(map) * (Platform.isAndroid ? t.view.devicePixelRatio : 1));
-      final pins = await mapState.controller!.queryRenderedFeaturesInRect(
-        bounds,
-        ['addrpin-dot'],
-        null,
-      );
+      // Style readiness precedes the first frame containing the origin.
+      Future<List> readPins() => mapState.controller!
+          .queryRenderedFeaturesInRect(bounds, ['addrpin-dot'], null);
+      final deadline = DateTime.now().add(const Duration(seconds: 20));
+      var pins = await readPins();
+      while (pins.isEmpty && DateTime.now().isBefore(deadline)) {
+        await t.pump(const Duration(milliseconds: 100));
+        pins = await readPins();
+      }
+      expect(pins, hasLength(1));
       expect(pins.single['geometry']['coordinates'], [
         closeTo(from.$2, 1e-6),
         closeTo(from.$1, 1e-6),

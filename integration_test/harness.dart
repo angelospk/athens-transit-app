@@ -16,6 +16,7 @@ import 'package:athens_transit/data/app_update.dart';
 import 'package:athens_transit/data/store.dart';
 import 'package:athens_transit/l10n/l10n.dart';
 import 'package:athens_transit/main.dart';
+import 'package:athens_transit/ui/map_screen.dart';
 import 'package:athens_transit/ui/welcome.dart';
 import 'package:flutter/material.dart' show TextField;
 import 'package:flutter/widgets.dart';
@@ -240,7 +241,21 @@ Future<void> waitUntil(
   throw TestFailure('Timed out waiting for $description');
 }
 
+// MapLibre installs its native channel asynchronously. Wait before switching
+// cities or tearing down a short scenario that just created the platform view.
+Future<void> waitForMap(WidgetTester t) async {
+  final screen = find.byType(MapScreen);
+  await waitUntil(
+    t,
+    () =>
+        screen.evaluate().length == 1 &&
+        t.state<MapScreenState>(screen).controller != null,
+    'the native map',
+  );
+}
+
 Future<Finder> openCityPicker(WidgetTester t) async {
+  await waitForMap(t);
   final menu = find.byTooltip('Μενού').hitTestable();
   await waitFor(t, menu);
   await t.tap(menu);
@@ -251,6 +266,12 @@ Future<Finder> openCityPicker(WidgetTester t) async {
     (w) => w is TextField && w.decoration?.hintText == 'Βρες πόλη…',
   );
   await waitFor(t, filter.hitTestable());
+  final route = ModalRoute.of(t.element(filter))!;
+  await waitUntil(
+    t,
+    () => route.animation!.isCompleted,
+    'the city sheet to finish opening',
+  );
   return filter;
 }
 
