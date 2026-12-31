@@ -2,6 +2,7 @@
 // joining at the bus station; a start is a button and the stops below are its route's, with its buses.
 // Heraklion 12 (four routes) the same; 50 (thirteen school runs) is a list «Διάλεξε διαδρομή».
 import 'package:athens_transit/core/city.dart';
+import 'package:athens_transit/ui/map_sel.dart';
 import 'package:athens_transit/core/nearby.dart' show fold;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -41,7 +42,10 @@ void main() {
 
       await t.binding.handlePopRoute();
       await idle(t, const Duration(milliseconds: 600));
-      await t.binding.handlePopRoute();
+      expect(
+        mapSel.value,
+        isNull,
+      ); // Another Back from home would exit Android.
       await openLine(t, '12');
       await t.tap(named('ΕΛ.ΜΕ.ΠΑ. (ΕΛΛΗΝΙΚΟ ΜΕΣΟΓΕΙΑΚΟ ΠΑΝΕΠΙΣΤΗΜΙΟ)').first);
       await waitFor(t, find.text('4 αφετηρίες · πάτα μία για τη διαδρομή της'));
@@ -60,7 +64,10 @@ void main() {
 
       await t.binding.handlePopRoute();
       await idle(t, const Duration(milliseconds: 600));
-      await t.binding.handlePopRoute();
+      expect(
+        mapSel.value,
+        isNull,
+      ); // Another Back from home would exit Android.
       await openLine(t, '50');
       await t.tap(named('ΣΧΟΛΙΚΟ').first);
       await inLineCard(t, find.text('Διάλεξε διαδρομή (13)'));
