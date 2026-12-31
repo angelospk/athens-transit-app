@@ -846,10 +846,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
   );
 
   Future<PlanResponse?>? _timedFor(_End from, _End to) {
-    if (_noTransit(from, to)) {
-      if (_timedKey != null) _dropPlan();
-      return null;
-    }
+    if (_noTransit(from, to)) return null;
     // «Now» asks again every 5 minutes (the trips leave, a failed request gets another go); a set time once.
     final nowS = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final modes = _modes;

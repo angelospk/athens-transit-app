@@ -28,12 +28,14 @@ StopBoardState stopBoardState({
   required bool scheduled,
   required int nowS,
   bool gps = true,
+  bool cached = false,
 }) {
   if (offline) return StopBoardState.offline;
   if (failed) return StopBoardState.failed;
   if (loading) return StopBoardState.loading;
   bool aged(Arrival a) =>
       gps && a.positionAt > 0 && nowS - a.positionAt > freshGpsAgeS;
+  if (cached && first.isNotEmpty) return StopBoardState.estimate;
   if (first.any((a) => !aged(a))) return StopBoardState.live;
   if (first.isNotEmpty) return StopBoardState.estimate;
   return scheduled ? StopBoardState.timetable : StopBoardState.empty;

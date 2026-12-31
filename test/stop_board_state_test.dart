@@ -22,6 +22,7 @@ StopBoardState _state({
   List<Arrival> first = const [],
   bool scheduled = false,
   bool gps = true,
+  bool cached = false,
 }) => stopBoardState(
   offline: offline,
   failed: failed,
@@ -30,9 +31,21 @@ StopBoardState _state({
   scheduled: scheduled,
   nowS: _now,
   gps: gps,
+  cached: cached,
 );
 
 void main() {
+  test('a cached board is an estimate even with a fresh fix', () {
+    expect(
+      _state(first: [_arrival(positionAt: _now - 20)], cached: true),
+      StopBoardState.estimate,
+    );
+    expect(
+      _state(first: [_arrival(positionAt: _now - 20)]),
+      StopBoardState.live,
+    );
+  });
+
   test('covers all seven board states', () {
     expect(_state(offline: true), StopBoardState.offline);
     expect(_state(failed: true), StopBoardState.failed);

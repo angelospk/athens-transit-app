@@ -547,6 +547,7 @@ class _StopPanelState extends State<StopPanel>
           first: [for (final g in groups) g.$1],
           scheduled: planned.isNotEmpty || timetable,
           gps: !d.store.city.citybus,
+          cached: board.server?.fromCache == true,
           nowS: nowS,
         );
         final stopAlerts = alertsForStop(_alerts, id, board.lines, nowS);
