@@ -1726,6 +1726,37 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
+  String get stopBoardLive => 'Ζωντανά';
+
+  @override
+  String get stopBoardEstimate => 'Εκτίμηση';
+
+  @override
+  String get stopBoardTimetable => 'Πρόγραμμα';
+
+  @override
+  String get stopBoardOffline => 'Χωρίς σύνδεση';
+
+  @override
+  String get stopBoardFailed => 'Δεν ανανεώθηκε';
+
+  @override
+  String get stopBoardLoading => 'Φορτώνουν ακόμη';
+
+  @override
+  String get stopBoardEmpty => 'Ενημερώθηκε';
+
+  @override
+  String stopBoardFrom(String time) {
+    return 'στοιχεία από $time';
+  }
+
+  @override
+  String stopFixAge(String ago) {
+    return 'Θέση πριν $ago';
+  }
+
+  @override
   String stopPlannedMore(int n) {
     return 'Περισσότερα (+$n)';
   }
