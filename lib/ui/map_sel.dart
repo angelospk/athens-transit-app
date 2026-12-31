@@ -201,7 +201,9 @@ void _track() {
       was != null &&
       !identical(was, v) &&
       !_same(was, v)) {
-    final seen = _history.indexWhere((h) => _same(h, v));
+    // Opening the bus's own line is a new step. Back returns to that bus.
+    final fromBus = was is BusSel && v is LineSel && was.line == v.line;
+    final seen = fromBus ? -1 : _history.indexWhere((h) => _same(h, v));
     if (seen >= 0) {
       // Returning to an earlier stop/station (e.g. «Απέναντι στάση» A → B → A) unwinds instead of ping-ponging.
       _history.removeRange(seen, _history.length);
