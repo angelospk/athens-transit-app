@@ -62,6 +62,7 @@ class PlanLeg {
   final String kind; // 'walk' or 'ride'
   final String? line, mode, headsign, run;
   final String? source;
+  final String? serviceStatus, serviceNoticeUrl, serviceNoticeTitle;
   final bool missed;
   bool get live => source == 'live';
   final List<String>
@@ -78,6 +79,9 @@ class PlanLeg {
     this.headsign,
     this.run,
     this.source,
+    this.serviceStatus,
+    this.serviceNoticeUrl,
+    this.serviceNoticeTitle,
     this.missed = false,
     this.altLines = const [],
     required this.departAt,
@@ -98,6 +102,9 @@ class PlanLeg {
     headsign: headsign,
     run: run,
     source: source,
+    serviceStatus: serviceStatus,
+    serviceNoticeUrl: serviceNoticeUrl,
+    serviceNoticeTitle: serviceNoticeTitle,
     missed: missed,
     altLines: next,
     departAt: departAt,
@@ -125,6 +132,9 @@ class PlanLeg {
         : headsign,
     run: boarding == null ? run : boarding.run,
     source: boarding == null ? source : 'live',
+    serviceStatus: serviceStatus,
+    serviceNoticeUrl: serviceNoticeUrl,
+    serviceNoticeTitle: serviceNoticeTitle,
     missed: missed ?? this.missed,
     altLines: boarding == null || boarding.line == line
         ? altLines
@@ -218,6 +228,7 @@ class PlanResponse {
   final int? walkOnlyS;
   final String? planner;
   final int? after;
+  final List<ServiceNotice> serviceNotices;
   const PlanResponse({
     required this.itineraries,
     this.lines = const {},
@@ -225,6 +236,7 @@ class PlanResponse {
     this.walkOnlyS,
     this.planner,
     this.after,
+    this.serviceNotices = const [],
   });
 
   /// The line's label, else its id after the source prefix ("oasa:122" -> "122").
@@ -264,6 +276,7 @@ class PlanResponse {
       walkOnlyS: walkOnlyS,
       planner: planner,
       after: after,
+      serviceNotices: serviceNotices,
       itineraries: [
         for (final it in itineraries)
           if (it.rides.every(
@@ -280,6 +293,29 @@ class PlanResponse {
     final n = stops[id]?['name'];
     return n is String && n.isNotEmpty ? n : id;
   }
+}
+
+Uri? officialNoticeUri(String? raw) {
+  if (raw == null) return null;
+  final uri = Uri.tryParse(raw);
+  return uri != null &&
+          uri.host.isNotEmpty &&
+          (uri.scheme == 'http' || uri.scheme == 'https')
+      ? uri
+      : null;
+}
+
+class ServiceNotice {
+  final String id, title, url;
+  final int cutoffAt;
+  final List<String> modes;
+  const ServiceNotice({
+    required this.id,
+    required this.title,
+    required this.url,
+    required this.cutoffAt,
+    required this.modes,
+  });
 }
 
 int? _int(Object? v) => v is num && v.isFinite ? v.toInt() : null;
@@ -327,6 +363,9 @@ PlanLeg? _leg(Object? j) {
     headsign: _str(j['headsign']),
     run: _str(j['run']),
     source: _str(j['source']),
+    serviceStatus: _str(j['service_status']),
+    serviceNoticeUrl: _str(j['service_notice_url']),
+    serviceNoticeTitle: _str(j['service_notice_title']),
     missed: j['missed'] == true,
     altLines: altLines.isEmpty ? const [] : altLines,
     departAt: _int(j['depart_at']) ?? 0,
@@ -381,6 +420,28 @@ PlanResponse? parsePlan(Object? body) {
     after: _int(body['after']),
     lines: _byId(body['lines']),
     stops: _byId(body['stops']),
+    serviceNotices: [
+      for (final n
+          in body['service_notices'] is List
+              ? body['service_notices'] as List
+              : const [])
+        if (n is Map &&
+            _str(n['id']) != null &&
+            _str(n['title']) != null &&
+            _str(n['url']) != null &&
+            _int(n['cutoff_at']) != null)
+          ServiceNotice(
+            id: _str(n['id'])!,
+            title: _str(n['title'])!,
+            url: _str(n['url'])!,
+            cutoffAt: _int(n['cutoff_at'])!,
+            modes: [
+              for (final mode
+                  in n['modes'] is List ? n['modes'] as List : const [])
+                if (mode is String) mode,
+            ],
+          ),
+    ],
   );
 }
 

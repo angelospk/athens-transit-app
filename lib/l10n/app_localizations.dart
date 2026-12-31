@@ -7319,6 +7319,18 @@ abstract class AppLocalizations {
     String latest,
     String ref,
   );
+
+  /// No description provided for @plannerServiceUnconfirmed.
+  ///
+  /// In el, this message translates to:
+  /// **'μη επιβεβαιωμένη'**
+  String get plannerServiceUnconfirmed;
+
+  /// No description provided for @plannerServiceNotice.
+  ///
+  /// In el, this message translates to:
+  /// **'Άνοιξε την επίσημη ανακοίνωση'**
+  String get plannerServiceNotice;
 }
 
 class _AppLocalizationsDelegate

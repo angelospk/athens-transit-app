@@ -38,7 +38,8 @@ import '../core/plan.dart'
         planDraw,
         planSteps,
         planTightness,
-        tripLegForStep;
+        tripLegForStep,
+        officialNoticeUri;
 import '../core/rail.dart';
 import '../core/rail_live.dart';
 import '../core/route_steps.dart';
@@ -373,6 +374,15 @@ class RouteScreen extends StatelessWidget {
         : stepItinerary(steps, from: from, to: to, startS: start);
     final t = context.tones;
     final l = context.l10n;
+    final uncertainRides =
+        itinerary?.rides
+            .where((ride) => ride.serviceStatus == 'unconfirmed')
+            .toList() ??
+        const <PlanLeg>[];
+    final noticeUri = uncertainRides
+        .map((ride) => officialNoticeUri(ride.serviceNoticeUrl))
+        .whereType<Uri>()
+        .firstOrNull;
     final tight = itinerary == null
         ? null
         : planTightness(itinerary!, nowS: Deps.of(context).live.nowS);
@@ -679,6 +689,44 @@ class RouteScreen extends StatelessWidget {
                 ),
               ),
             Divider(height: 1, color: t.rule),
+            if (uncertainRides.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+                child: Material(
+                  color: t.late.withValues(alpha: .10),
+                  borderRadius: BorderRadius.circular(Ds.rSm),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 9, 8, 9),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.warning_amber_outlined,
+                          size: 19,
+                          color: t.late,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            context.l10n.plannerServiceUnconfirmed,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: t.late,
+                            ),
+                          ),
+                        ),
+                        if (noticeUri case final url?)
+                          TextButton(
+                            onPressed: () => launchUrl(
+                              url,
+                              mode: LaunchMode.externalApplication,
+                            ),
+                            child: Text(context.l10n.plannerServiceNotice),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             if (tight != null)
               Padding(
                 key: const ValueKey('plannerTightBox'),

@@ -69,6 +69,7 @@ PlanResponse adjustPlanToLive(
     walkOnlyS: plan.walkOnlyS,
     planner: plan.planner,
     after: plan.after,
+    serviceNotices: plan.serviceNotices,
   );
 }
 
