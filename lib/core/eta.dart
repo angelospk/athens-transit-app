@@ -36,7 +36,7 @@ StopBoardState stopBoardState({
   bool aged(Arrival a) =>
       gps && a.positionAt > 0 && nowS - a.positionAt > freshGpsAgeS;
   if (cached && first.isNotEmpty) return StopBoardState.estimate;
-  if (first.any((a) => !aged(a))) return StopBoardState.live;
+  if (first.any((a) => !a.estimate && !aged(a))) return StopBoardState.live;
   if (first.isNotEmpty) return StopBoardState.estimate;
   return scheduled ? StopBoardState.timetable : StopBoardState.empty;
 }

@@ -4,8 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 
 const _now = 1000000;
 
-Arrival _arrival({int positionAt = _now}) => Arrival(
-  line: '171',
+Arrival _arrival({
+  int positionAt = _now,
+  bool estimate = false,
+  String line = '171',
+}) => Arrival(
+  line: line,
   variant: '3897',
   headsign: 'ΒΑΡΚΙΖΑ',
   vehicleId: 'V1',
@@ -13,6 +17,7 @@ Arrival _arrival({int positionAt = _now}) => Arrival(
   stopsLeft: null,
   delayS: 0,
   positionAt: positionAt,
+  estimate: estimate,
 );
 
 StopBoardState _state({
@@ -87,6 +92,22 @@ void main() {
       expect(_state(first: aged, scheduled: true), StopBoardState.estimate);
     },
   );
+
+  test('a saved/estimated row does not make the board live', () {
+    expect(
+      _state(first: [_arrival(positionAt: _now - 20, estimate: true)]),
+      StopBoardState.estimate,
+    );
+    expect(
+      _state(
+        first: [
+          _arrival(positionAt: _now - 20, estimate: true, line: '171'),
+          _arrival(positionAt: _now - 20, line: '124'),
+        ],
+      ),
+      StopBoardState.live,
+    );
+  });
 
   test('one fresh row keeps the board live; all rows aged is estimate', () {
     expect(
