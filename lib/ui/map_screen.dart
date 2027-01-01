@@ -5192,23 +5192,21 @@ class MapControls extends StatelessWidget {
     final t = context.tones;
     final l = context.l10n;
     final north = !compass && bearing > 2 && bearing < 358;
-    Widget button(
+    Widget toggleButton(
       String key,
       String tip,
       Widget icon,
       VoidCallback onTap, {
-      bool? toggled,
+      required bool isToggled,
     }) => Expanded(
       child: SizedBox(
         width: _capW,
-        child: IconButton(
+        child: AccessibleToggleIconButton(
           key: ValueKey(key),
+          isToggled: isToggled,
           tooltip: tip,
-          isSelected: toggled,
           onPressed: onTap,
-          icon: toggled == null
-              ? icon
-              : Semantics(toggled: toggled, child: icon),
+          icon: icon,
         ),
       ),
     );
@@ -5221,7 +5219,7 @@ class MapControls extends StatelessWidget {
       child: _Glass(
         child: Column(
           children: [
-            button(
+            toggleButton(
               'mapAutoFrameBtn',
               autoFrame ? l.mapAutoFrameOn : l.mapAutoFrameOff,
               Icon(
@@ -5229,10 +5227,10 @@ class MapControls extends StatelessWidget {
                 color: autoFrame ? t.accent : t.ink,
               ),
               onAutoFrame,
-              toggled: autoFrame,
+              isToggled: autoFrame,
             ),
             rule(),
-            button(
+            toggleButton(
               'mapLayersBtn',
               layersOn ? l.mapLayersMine : l.mapLayers,
               Icon(
@@ -5240,9 +5238,10 @@ class MapControls extends StatelessWidget {
                 color: layersOn ? t.accent : t.ink,
               ),
               onLayers,
+              isToggled: layersOn,
             ),
             rule(),
-            button(
+            toggleButton(
               'mapLocateBtn',
               compass
                   ? l.mapCompassOff
@@ -5254,17 +5253,26 @@ class MapControls extends StatelessWidget {
                 color: t.accent,
               ),
               onLocate,
+              isToggled: compass,
             ),
             if (north) ...[
               rule(),
-              button(
-                'mapNorthBtn',
-                l.mapNorthUp,
-                Transform.rotate(
-                  angle: -bearing * pi / 180,
-                  child: const Icon(Icons.navigation, color: Color(0xFFD93025)),
+              Expanded(
+                child: SizedBox(
+                  width: _capW,
+                  child: IconButton(
+                    key: const ValueKey('mapNorthBtn'),
+                    tooltip: l.mapNorthUp,
+                    onPressed: onNorth,
+                    icon: Transform.rotate(
+                      angle: -bearing * pi / 180,
+                      child: const Icon(
+                        Icons.navigation,
+                        color: Color(0xFFD93025),
+                      ),
+                    ),
+                  ),
                 ),
-                onNorth,
               ),
             ],
           ],
