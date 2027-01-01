@@ -495,7 +495,6 @@ void main() {
     debugGreeklishComputeCount = 0;
     debugWordSplitCount = 0;
 
-    final sw = Stopwatch()..start();
     final latinHits = places.search('athens', 'syntagma');
 
     expect(latinHits, isNotEmpty);
