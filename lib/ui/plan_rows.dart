@@ -7,6 +7,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../core/athens_time.dart';
 import '../core/models.dart';
@@ -259,6 +260,10 @@ class PlanRow extends StatelessWidget {
                     ),
                     if (best && tight == null) _bestBadge(context),
                     if (tight != null) _tightBadge(context, tight),
+                    if (rides.any(
+                      (ride) => ride.serviceStatus == 'unconfirmed',
+                    ))
+                      _unconfirmedBadge(context),
                   ],
                 ),
                 const SizedBox(height: 4),
@@ -328,6 +333,28 @@ class PlanRow extends StatelessWidget {
                       color: t.muted,
                     ),
                   ),
+                if (rides
+                        .where(
+                          (ride) =>
+                              ride.serviceStatus == 'unconfirmed' &&
+                              officialNoticeUri(ride.serviceNoticeUrl) != null,
+                        )
+                        .firstOrNull
+                    case final uncertain?)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      onPressed: () {
+                        final uri = officialNoticeUri(
+                          uncertain.serviceNoticeUrl,
+                        );
+                        if (uri != null) {
+                          launchUrl(uri, mode: LaunchMode.externalApplication);
+                        }
+                      },
+                      child: Text(context.l10n.plannerServiceNotice),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -371,6 +398,27 @@ class PlanRow extends StatelessWidget {
         tight.reason == PlanTightReason.missed
             ? context.l10n.plannerLikelyMissed
             : context.l10n.plannerTight,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          color: t.late,
+        ),
+      ),
+    );
+  }
+
+  Widget _unconfirmedBadge(BuildContext context) {
+    final t = context.tones;
+    return Container(
+      key: const ValueKey('planUnconfirmedBadge'),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: t.late.withValues(alpha: .10),
+        border: Border.all(color: t.late),
+        borderRadius: BorderRadius.circular(Ds.rSm),
+      ),
+      child: Text(
+        context.l10n.plannerServiceUnconfirmed,
         style: TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w700,

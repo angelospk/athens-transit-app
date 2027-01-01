@@ -4621,4 +4621,10 @@ class AppLocalizationsEn extends AppLocalizations {
   ) {
     return '$title: last $count days, latest $latest, reference $ref.';
   }
+
+  @override
+  String get plannerServiceUnconfirmed => 'unconfirmed';
+
+  @override
+  String get plannerServiceNotice => 'Open the official notice';
 }

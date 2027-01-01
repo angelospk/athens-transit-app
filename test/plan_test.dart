@@ -189,6 +189,26 @@ void main() {
     expect(parsePlan([1]), isNull);
   });
 
+  test('parses official service notices and unconfirmed ride metadata', () {
+    final raw = body();
+    raw['service_notices'] = [
+      {
+        'id': 'stasy:new-year-eve-2026',
+        'title': 'STASY',
+        'url': 'https://stasy.example/notice',
+        'cutoff_at': 1798750800,
+        'modes': ['metro', 'tram'],
+      },
+    ];
+    final rows = raw['itineraries'] as List;
+    ((rows.first as Map)['legs'] as List)[3]['service_status'] = 'unconfirmed';
+    ((rows.first as Map)['legs'] as List)[3]['service_notice_url'] =
+        'https://stasy.example/notice';
+    final parsed = parsePlan(raw)!;
+    expect(parsed.serviceNotices.single.url, 'https://stasy.example/notice');
+    expect(parsed.itineraries.single.rides.last.serviceStatus, 'unconfirmed');
+  });
+
   test(
     'keeps live and missed leg markers and warns about a missed connection',
     () {
@@ -1063,6 +1083,8 @@ void main() {
       int? hops,
       int? dist,
       List<String>? altLines,
+      String? serviceStatus,
+      String? serviceNoticeUrl,
     }) => {
       'kind': kind,
       'from': {'stop': a, 'lat': fromAt.$1, 'lon': fromAt.$2},
@@ -1079,6 +1101,8 @@ void main() {
       'hops': ?hops,
       'distance_m': ?dist,
       'alt_lines': ?altLines,
+      'service_status': ?serviceStatus,
+      'service_notice_url': ?serviceNoticeUrl,
     };
 
     Itinerary makePlan({
@@ -1457,6 +1481,8 @@ void main() {
                   head: 'ΠΕΙΡΑΙΑΣ',
                   hops: 10,
                   altLines: ['oasa:A2', 'oasa:B2'],
+                  serviceStatus: 'unconfirmed',
+                  serviceNoticeUrl: 'https://stasy.gr/notice',
                 ),
               ],
             },
@@ -1514,6 +1540,7 @@ void main() {
         expect(find.widgetWithText(LineBadge, 'Α2'), findsOneWidget);
         expect(find.widgetWithText(LineBadge, 'Β2'), findsOneWidget);
         expect(find.text('όποιο έρθει πρώτο'), findsOneWidget);
+        expect(find.text('μη επιβεβαιωμένη'), findsOneWidget);
 
         // Caps at 3 badges and shows +1 when a 4th line shares the corridor
         await tester.pumpWidget(
@@ -1566,6 +1593,7 @@ void main() {
         expect(find.widgetWithText(LineBadge, 'Α2'), findsOneWidget);
         expect(find.widgetWithText(LineBadge, 'Β2'), findsOneWidget);
         expect(find.text('first to arrive'), findsOneWidget);
+        expect(find.text('unconfirmed'), findsOneWidget);
       },
     );
   });

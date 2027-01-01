@@ -120,7 +120,8 @@ void main() {
   testWidgets('a planned trip shares its link and per-ride departure times', (
     t,
   ) async {
-    var departAt = 0;
+    // Refreshes across a minute boundary must return the same trip.
+    final departAt = nowS() ~/ 60 * 60 + 120;
     final net = athens()
       ..on(
         r'trips\.json$',
@@ -138,10 +139,7 @@ void main() {
         }),
       )
       ..on(r'metro\.json$', (_) => json({'stations': []}))
-      ..on(r'/v2/plan\?', (_) {
-        departAt = nowS() ~/ 60 * 60 + 120;
-        return json(_plan(departAt));
-      })
+      ..on(r'/v2/plan\?', (_) => json(_plan(departAt)))
       ..on(
         '/v1/stops/$_stopId\$',
         (_) => json({

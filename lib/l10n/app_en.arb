@@ -1413,5 +1413,7 @@
   "chartSummaryDailyHistory": "{days}-day speed history: {min} to {max} km/h.",
   "@chartSummaryDailyHistory": {"placeholders": {"days": {"type": "int"}, "min": {"type": "String"}, "max": {"type": "String"}}},
   "chartSummaryQuality7d": "{title}: last {count} days, latest {latest}, reference {ref}.",
-  "@chartSummaryQuality7d": {"placeholders": {"title": {"type": "String"}, "count": {"type": "int"}, "latest": {"type": "String"}, "ref": {"type": "String"}}}
+  "@chartSummaryQuality7d": {"placeholders": {"title": {"type": "String"}, "count": {"type": "int"}, "latest": {"type": "String"}, "ref": {"type": "String"}}},
+  "plannerServiceUnconfirmed": "unconfirmed",
+  "plannerServiceNotice": "Open the official notice"
 }

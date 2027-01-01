@@ -74,10 +74,7 @@ void main() {
         await waitFor(t, find.byType(HomeBar));
         final map = t.state<MapScreenState>(find.byType(MapScreen));
         final store = Deps.of(t.element(find.byType(MapScreen))).store;
-        final end = DateTime.now().add(const Duration(seconds: 20));
-        while (map.visibleRail == null && DateTime.now().isBefore(end)) {
-          await t.pump(const Duration(milliseconds: 200));
-        }
+        await waitUntil(t, () => map.visibleRail != null, 'the rail layers');
         final m = map.controller!;
         await m.moveCamera(
           CameraUpdate.newLatLngZoom(const LatLng(37.975, 23.731), 15),
@@ -88,19 +85,41 @@ void main() {
             Offset.zero &
             (t.getSize(find.byType(MapLibreMap)) *
                 (Platform.isAndroid ? t.view.devicePixelRatio : 1.0));
-        Future<List> markers() async {
-          await idle(t, const Duration(seconds: 3));
-          return m.queryRenderedFeaturesInRect(bounds, ['train-icon'], null);
+        // MapLibre renders the two feeds asynchronously, after the style loads.
+        Future<List> markers(Matcher expected) async {
+          final deadline = DateTime.now().add(const Duration(seconds: 20));
+          while (true) {
+            await t.pump(const Duration(milliseconds: 200));
+            final rows = await m.queryRenderedFeaturesInRect(bounds, [
+              'train-icon',
+            ], null);
+            if (expected.matches(rows, {}) ||
+                DateTime.now().isAfter(deadline)) {
+              expect(rows, expected);
+              return rows;
+            }
+          }
         }
 
-        final first = await markers();
+        Matcher trains(List<String> ids) => isA<List>().having(
+          (rows) => rows.map((r) => r['id']),
+          'train IDs',
+          unorderedEquals(ids),
+        );
+        final all = trains(['train|M1', 'train|T6', 'gps|1222']);
+        final first = await markers(all);
         expect(first, hasLength(3));
         double lon(List rows) =>
             rows.firstWhere(
                   (r) => r['id'] == 'train|M1',
                 )['geometry']['coordinates'][0]
                 as double;
-        expect(lon(await markers()), greaterThan(lon(first)));
+        await markers(
+          allOf(
+            all,
+            isA<List>().having(lon, 'M1 longitude', greaterThan(lon(first))),
+          ),
+        );
         final train = first.firstWhere((r) => r['id'] == 'train|M1');
         expect(train['properties']['label'], '~M1');
         // Flutter taps do not reach the platform view. Dispatch the native
@@ -127,12 +146,9 @@ void main() {
           findsOneWidget,
         );
         store.setRail(metro: false);
-        expect(
-          (await markers()).map((r) => r['id']),
-          unorderedEquals(['train|T6', 'gps|1222']),
-        );
+        await markers(trains(['train|T6', 'gps|1222']));
         store.setRail(tracks: false);
-        expect(await markers(), isEmpty);
+        await markers(isEmpty);
       });
     },
   );

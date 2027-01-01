@@ -1,10 +1,10 @@
 // A favourite with no chosen lines must show the same timetable as the stop panel.
 import 'dart:convert';
 
-import 'package:athens_transit/core/athens_time.dart';
 import 'package:athens_transit/data/store.dart';
 import 'package:athens_transit/ui/map_screen.dart';
 import 'package:athens_transit/ui/stop_screen.dart';
+import 'package:athens_transit/ui/stop_arrival_summary.dart';
 import 'package:athens_transit/ui/map_sel.dart';
 import 'package:athens_transit/ui/menu.dart';
 import 'package:athens_transit/ui/widgets.dart';
@@ -59,17 +59,13 @@ void main() {
         }),
       )
       ..on(r'/v1/lines/040/schedule$', (_) {
-        final w = athensWall(DateTime.now().toUtc());
-        final minutes = w.hour * 60 + w.minute + 10;
-        final time =
-            '${(minutes ~/ 60).toString().padLeft(2, '0')}:${(minutes % 60).toString().padLeft(2, '0')}';
         return json({
           'directions': [
             {
               'direction': v['direction'],
               'headsign': v['headsign'],
               'departures': [
-                {'t': time},
+                {'t': timetableTime(10)},
               ],
             },
           ],
@@ -105,7 +101,19 @@ void main() {
         t.getBottomLeft(map).dy - t.getTopLeft(grip).dy,
         closeTo(t.getSize(map).height / 2, 4),
       );
-      await waitFor(t, find.textContaining('· Πρόγραμμα'));
+      final summary = find.byWidgetPredicate(
+        (w) => w is StopArrivalSummary && w.name == name && w.lines.isEmpty,
+      );
+      final scheduled = find.byWidgetPredicate(
+        (w) => w is EtaChip && w.tier == EtaTier.scheduled,
+      );
+      final favouriteTime = find.descendant(of: summary, matching: scheduled);
+      await waitFor(t, favouriteTime);
+      final clock = t.widget<EtaChip>(favouriteTime).text;
+      expect(
+        find.descendant(of: summary, matching: find.textContaining('~')),
+        findsOneWidget,
+      );
       expect(find.textContaining('Κωδ. 040054'), findsNothing);
       expect(find.textContaining('κανένα λεωφορείο με GPS'), findsNothing);
       await beat(t);
@@ -114,6 +122,23 @@ void main() {
       );
       await waitFor(t, find.byType(StopPanel));
       await waitFor(t, find.textContaining('~'));
+      final stopTime = find.descendant(
+        of: find.byType(StopPanel),
+        matching: scheduled,
+      );
+      await waitFor(t, stopTime);
+      expect(t.widget<EtaChip>(stopTime).text, clock);
+      final list = find
+          .descendant(
+            of: find.byType(StopPanel),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      await t.scrollUntilVisible(
+        find.textContaining('Κωδ. 040054'),
+        150,
+        scrollable: list,
+      );
       expect(find.textContaining('Κωδ. 040054'), findsOneWidget);
       mapSel.value = null;
       openPage('Widgets', const WidgetsScreen());

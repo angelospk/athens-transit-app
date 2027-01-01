@@ -13,13 +13,17 @@ PlanLeg _ride(
   String from = 'a',
   String to = 'b',
   String? mode,
+  String? headsign = 'Σύνταγμα',
+  bool confirmed = false,
+  String run = 'scheduled-run',
   List<String> alternatives = const [],
 }) => PlanLeg(
   kind: 'ride',
   line: line,
   mode: mode,
-  headsign: 'Σύνταγμα',
-  run: 'scheduled-run',
+  headsign: headsign,
+  source: confirmed ? 'live' : 'timetable',
+  run: run,
   departAt: _now + start,
   arriveAt: _now + end,
   fromStop: from,
@@ -44,6 +48,316 @@ PlanArrival _bus(
 }) => (line: line, headsign: headsign, at: _now + at, run: run);
 
 void main() {
+  test('a confirmed departure includes the time spent at the stop', () {
+    final trip = _trip([_ride('040', 600, 900, confirmed: true)]);
+    final plan = PlanResponse(itineraries: [trip]);
+    final result = adjustPlanToLive(plan, {
+      'a': [_bus('040', 540, run: 'scheduled-run')],
+    }, _now);
+    final ride = result.itineraries.single.rides.single;
+    expect(ride.departAt, _now + 600);
+    expect(ride.live, isTrue);
+    expect(planBoardStops(plan), isEmpty);
+    expect(planBoardStops(plan, refresh: true), {'a'});
+    final lost = adjustPlanToLive(plan, {'a': []}, _now, refresh: true);
+    expect(lost.itineraries.single.rides.single.live, isFalse);
+  });
+
+  test('a later confirmed run is reserved on a shared boarding board', () {
+    final earlier = _trip([_ride('040', 300, 600, run: 'earlier')]);
+    final later = _trip([_ride('040', 600, 900, confirmed: true)]);
+    final plan = PlanResponse(itineraries: [earlier, later]);
+    final result = adjustPlanToLive(plan, {
+      'a': [_bus('040', 540, run: 'scheduled-run')],
+    }, _now);
+    expect(result.itineraries.first.rides.single.live, isFalse);
+    expect(result.itineraries.last.rides.single.departAt, _now + 600);
+    expect(planBoardStops(plan), {'a'});
+    final refreshed = adjustPlanToLive(
+      plan,
+      {
+        'a': [_bus('040', 900, run: 'scheduled-run')],
+      },
+      _now,
+      refresh: true,
+    );
+    expect(refreshed.itineraries.first.rides.single.live, isFalse);
+    expect(refreshed.itineraries.last.rides.single.departAt, _now + 900);
+  });
+
+  test('the board can omit the daily departure suffix on an OASA run', () {
+    final earlier = _trip([_ride('040', 300, 600)]);
+    final later = _trip([
+      _ride(
+        '040',
+        600,
+        900,
+        confirmed: true,
+        run: 'oasa:run:T01@2330:2026-12-28',
+      ),
+    ]);
+    final result = adjustPlanToLive(
+      PlanResponse(itineraries: [earlier, later]),
+      {
+        'a': [_bus('040', 540, run: 'oasa:run:T01:2026-12-28')],
+      },
+      _now,
+    );
+    expect(result.itineraries.first.rides.single.live, isFalse);
+    final other = _trip([
+      _ride(
+        '040',
+        300,
+        600,
+        confirmed: true,
+        run: 'oasa:run:T01@2325:2026-12-28',
+      ),
+    ]);
+    final updated = adjustPlanToLive(
+      PlanResponse(itineraries: [other, later]),
+      {
+        'a': [_bus('040', 240, run: 'oasa:run:T01:2026-12-28')],
+      },
+      _now,
+      refresh: true,
+    );
+    expect(updated.itineraries.map((it) => it.rides.single.live), [
+      true,
+      false,
+    ]);
+  });
+
+  test(
+    'a connection confirmed before a delay cannot stay live when missed',
+    () {
+      final trip = _trip([
+        _ride('040', 300, 600),
+        _ride('550', 720, 1200, from: 'b', to: 'c', confirmed: true),
+      ]);
+      final result = adjustPlanToLive(PlanResponse(itineraries: [trip]), {
+        'a': [_bus('040', 450)],
+      }, _now);
+      final connection = result.itineraries.single.rides.last;
+      expect(connection.missed, isTrue);
+      expect(connection.live, isFalse);
+      final next = adjustPlanToLive(PlanResponse(itineraries: [trip]), {
+        'a': [_bus('040', 450)],
+        'b': [_bus('550', 810, run: 'later')],
+      }, _now).itineraries.single.rides.last;
+      expect(next.live, isTrue);
+      expect(next.departAt, _now + 810);
+      expect(next.missed, isFalse);
+    },
+  );
+
+  test(
+    'initial stops stay in the poll and skipped confirmations remain live',
+    () {
+      final plan = PlanResponse(
+        itineraries: [
+          for (var n = 0; n < 16; n++)
+            _trip([
+              _ride('040', 300 + n, 600 + n, from: 'x$n', confirmed: true),
+            ]),
+          _trip([_ride('040', 400, 700)]),
+        ],
+      );
+      expect(planBoardStops(plan, refresh: true).take(16), contains('a'));
+      final updated = adjustPlanToLive(plan, {'a': []}, _now, refresh: true);
+      expect(updated.itineraries[15].rides.single.live, isTrue);
+    },
+  );
+
+  test('a shared daily id belongs to the closest departure', () {
+    Itinerary daily(int time, String suffix, bool live) => _trip([
+      _ride(
+        '040',
+        time,
+        time + 300,
+        confirmed: live,
+        run: 'oasa:run:T01@$suffix:2026-12-28',
+      ),
+    ]);
+    final last = daily(600, '2330', true);
+    PlanArrival row(int at) => _bus('040', at, run: 'oasa:run:T01:2026-12-28');
+    final updated = adjustPlanToLive(
+      PlanResponse(itineraries: [daily(300, '2325', true), last]),
+      {
+        'a': [row(540)],
+      },
+      _now,
+      refresh: true,
+    );
+    expect(updated.itineraries.map((it) => it.rides.single.live), [
+      false,
+      true,
+    ]);
+    expect(updated.itineraries.last.departAt, _now + 540);
+    final reversed = adjustPlanToLive(
+      PlanResponse(
+        itineraries: [daily(300, '2325', true), daily(600, '2330', false)],
+      ),
+      {
+        'a': [row(540)],
+      },
+      _now,
+      refresh: true,
+    );
+    expect(reversed.itineraries.map((it) => it.rides.single.live), [
+      false,
+      true,
+    ]);
+    expect(reversed.itineraries.last.departAt, _now + 540);
+    final plan = PlanResponse(itineraries: [daily(300, '2325', false), last]);
+    final original = adjustPlanToLive(plan, {
+      'a': [row(240)],
+    }, _now);
+    expect(original.itineraries.map((it) => it.departAt), [
+      _now + 240,
+      _now + 600,
+    ]);
+    final two = adjustPlanToLive(
+      plan,
+      {
+        'a': [row(540), row(240)],
+      },
+      _now,
+      refresh: true,
+    );
+    expect(two.itineraries.map((it) => it.departAt), [_now + 240, _now + 540]);
+  });
+
+  test(
+    'same-run delays can save a transfer and an early refresh can lose it',
+    () {
+      final plan = PlanResponse(
+        itineraries: [
+          _trip([
+            _ride('040', 300, 600),
+            _ride('550', 720, 1200, from: 'b', to: 'c', confirmed: true),
+          ]),
+        ],
+      );
+      PlanArrival bus(int at) => _bus('550', at, run: 'scheduled-run');
+      for (final board in [
+        [bus(810)],
+        [bus(720), bus(810)],
+      ]) {
+        final result = adjustPlanToLive(plan, {
+          'a': [_bus('040', 450)],
+          'b': board,
+        }, _now);
+        final next = result.itineraries.single.rides.last;
+        expect(next.live, isTrue);
+        expect(next.departAt, _now + 810);
+        expect(next.missed, isFalse);
+      }
+      final early = adjustPlanToLive(
+        plan,
+        {
+          'a': [_bus('040', 390)],
+          'b': [bus(660)],
+        },
+        _now,
+        refresh: true,
+      );
+      expect(early.itineraries.single.rides.last.missed, isTrue);
+    },
+  );
+
+  test('a refreshed bus out of walking range expires with its access walk', () {
+    final plan = PlanResponse(
+      itineraries: [
+        _trip([
+          const PlanLeg(
+            kind: 'walk',
+            departAt: _now + 300,
+            arriveAt: _now + 600,
+            fromAt: _from,
+            toAt: _from,
+          ),
+          _ride('040', 600, 900, confirmed: true),
+        ]),
+      ],
+    );
+    final result = adjustPlanToLive(
+      plan,
+      {
+        'a': [_bus('040', 180, run: 'scheduled-run')],
+      },
+      _now,
+      refresh: true,
+    );
+    final gone = result.itineraries.single;
+    expect(gone.departAt, _now - 120);
+    expect(gone.legs.first.arriveAt, gone.rides.single.departAt);
+    expect(gone.rides.single.live, isFalse);
+  });
+
+  test('a stop board must not supply a missing planned direction', () {
+    final trip = _trip([_ride('040', 300, 600, headsign: null)]);
+    final plan = PlanResponse(itineraries: [trip]);
+    final result = adjustPlanToLive(plan, {
+      'a': [_bus('040', 310, headsign: 'Πειραιάς')],
+    }, _now);
+    expect(result.itineraries.single, same(trip));
+  });
+
+  test('a single tracked bus can only serve one trip on the same path', () {
+    final first = _trip([_ride('040', 300, 600)]);
+    final later = _trip([_ride('040', 600, 900)]);
+    final result = adjustPlanToLive(PlanResponse(itineraries: [later, first]), {
+      'a': [_bus('040', 450, headsign: ' ΣΥΝΤΑΓΜΑ ')],
+    }, _now);
+    expect(result.itineraries.first, same(later));
+    expect(result.itineraries.last.rides.single.live, isTrue);
+  });
+
+  test('keeping the access walk cannot move a live transfer into reach', () {
+    final trip = _trip([
+      const PlanLeg(
+        kind: 'walk',
+        departAt: _now,
+        arriveAt: _now + 20,
+        fromAt: _from,
+        toAt: _from,
+      ),
+      _ride('040', 20, 320),
+      _ride('550', 400, 700, from: 'b', to: 'c'),
+    ]);
+    final result = adjustPlanToLive(PlanResponse(itineraries: [trip]), {
+      'a': [_bus('040', -10)],
+      'b': [_bus('550', 300), _bus('550', 410)],
+    }, _now);
+    final rides = result.itineraries.single.rides;
+    expect(rides.first.arriveAt, _now + 320);
+    expect(rides.last.departAt, _now + 410);
+    expect(rides.last.live, isTrue);
+  });
+
+  test('a 30-second miss after a live delay only affects bus transfers', () {
+    PlanLeg transfer(String mode, List<PlanArrival> board) {
+      final trip = _trip([
+        _ride('040', 300, 600),
+        _ride('550', 720, 1200, from: 'b', to: 'c', mode: mode),
+      ]);
+      return adjustPlanToLive(PlanResponse(itineraries: [trip]), {
+        'a': [_bus('040', 450)],
+        'b': board,
+      }, _now).itineraries.single.rides.last;
+    }
+
+    final early = _bus('550', 720);
+    final missed = transfer('bus', [early]);
+    expect(missed.live, isFalse);
+    expect(missed.missed, isTrue);
+    expect(transfer('suburban', []).missed, isFalse);
+    final next = transfer('trolley', [early, _bus('550', 750)]);
+    expect(next.live, isTrue);
+    expect(next.departAt, _now + 750);
+    expect(next.missed, isFalse);
+  });
+
   test(
     'only live arrivals from the matching direction retime the corridor',
     () {

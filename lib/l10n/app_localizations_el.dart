@@ -4631,4 +4631,10 @@ class AppLocalizationsEl extends AppLocalizations {
   ) {
     return '$title: τελευταίες $count ημέρες, πιο πρόσφατη τιμή $latest, όριο αναφοράς $ref.';
   }
+
+  @override
+  String get plannerServiceUnconfirmed => 'μη επιβεβαιωμένη';
+
+  @override
+  String get plannerServiceNotice => 'Άνοιξε την επίσημη ανακοίνωση';
 }
