@@ -1093,7 +1093,9 @@ class AppLocalizationsEl extends AppLocalizations {
       'Δεν βρέθηκε η θέση σου (άδεια ή GPS). Βάλε τον χρόνο περπατήματος με το χέρι.';
 
   @override
-  String get alertWeeklySet => 'Κανόνας: Δε–Πα τέτοια ώρα.';
+  String alertWeeklySet(String days) {
+    return 'Κανόνας: $days τέτοια ώρα.';
+  }
 
   @override
   String get alertWeeklyInexact =>
@@ -1292,7 +1294,25 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
-  String get alertWeekdays => 'Κάθε καθημερινή τέτοια ώρα;';
+  String get alertRepeat => 'Επανάληψη';
+
+  @override
+  String get alertRepeatWeekdays => 'Καθημερινές';
+
+  @override
+  String get alertRepeatEveryDay => 'Κάθε μέρα';
+
+  @override
+  String get alertRepeatWeekend => 'Σαββατοκύριακο';
+
+  @override
+  String get alertRepeatWeekdaysAction => 'Ειδοποίησέ με τις καθημερινές';
+
+  @override
+  String get alertRepeatEveryDayAction => 'Ειδοποίησέ με κάθε μέρα';
+
+  @override
+  String get alertRepeatWeekendAction => 'Ειδοποίησέ με κάθε Σαββατοκύριακο';
 
   @override
   String get alertLastOfDay => 'Για το τελευταίο της ημέρας';
