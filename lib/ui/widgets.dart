@@ -276,7 +276,7 @@ Future<void> loadLineColors(Api api) async {
     operatorColors.value = {
       for (final l in lines)
         if (hexColor(l.color) case final bg?)
-          l.id: LineColor(bg, hexColor(l.textColor) ?? Colors.white),
+          l.id: LineColor(bg, badgeTextColor(bg, hexColor(l.textColor))),
     };
   } catch (_) {
     /* badges stay neutral */
