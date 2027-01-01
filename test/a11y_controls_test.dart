@@ -377,6 +377,67 @@ void main() {
         sem.dispose();
       },
     );
+
+    testWidgets(
+      'AccessibleToggleIconButton exposes isSelected and isToggled transitions and preserves IconButton',
+      (t) async {
+        final sem = t.ensureSemantics();
+        var toggled = false;
+        var taps = 0;
+
+        await t.pumpWidget(
+          _app(
+            child: StatefulBuilder(
+              builder: (context, setState) => Center(
+                child: AccessibleToggleIconButton(
+                  key: const ValueKey('testToggleIcon'),
+                  isToggled: toggled,
+                  tooltip: toggled ? 'Reminder on' : 'Set reminder',
+                  icon: const Icon(Icons.notifications_none),
+                  selectedIcon: const Icon(Icons.notifications_active),
+                  onPressed: () => setState(() {
+                    taps++;
+                    toggled = !toggled;
+                  }),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        final toggleFinder = find.byKey(const ValueKey('testToggleIcon'));
+        final iconBtnFinder = find.descendant(
+          of: toggleFinder,
+          matching: find.byType(IconButton),
+        );
+        expect(iconBtnFinder, findsOneWidget);
+        expect(find.byIcon(Icons.notifications_none), findsOneWidget);
+        expect(find.byIcon(Icons.notifications_active), findsNothing);
+        expect(t.widget<IconButton>(iconBtnFinder).isSelected, isFalse);
+
+        var node = t.getSemantics(toggleFinder);
+        expect(node.flagsCollection.isButton, isTrue);
+        expect(node.flagsCollection.isSelected, Tristate.isFalse);
+        expect(node.flagsCollection.isToggled, Tristate.isFalse);
+        expect(node.tooltip, 'Set reminder');
+
+        await t.tap(toggleFinder);
+        await t.pump();
+
+        expect(taps, 1);
+        expect(find.byIcon(Icons.notifications_active), findsOneWidget);
+        expect(find.byIcon(Icons.notifications_none), findsNothing);
+        expect(t.widget<IconButton>(iconBtnFinder).isSelected, isTrue);
+
+        node = t.getSemantics(toggleFinder);
+        expect(node.flagsCollection.isButton, isTrue);
+        expect(node.flagsCollection.isSelected, Tristate.isTrue);
+        expect(node.flagsCollection.isToggled, Tristate.isTrue);
+        expect(node.tooltip, 'Reminder on');
+
+        sem.dispose();
+      },
+    );
   });
 
   group('Migrated controls semantics and keyboard access', () {

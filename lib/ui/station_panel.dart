@@ -92,13 +92,13 @@ class _StationPanelState extends State<StationPanel>
       return const SizedBox.shrink();
     final l = context.l10n;
     final station = widget.sel.name;
-    return IconButton(
+    return AccessibleToggleIconButton(
+      isToggled: armed != null,
       tooltip: armed == null
           ? l.lineAlertTooltip(label, station)
           : l.stopBellOn(label),
-      icon: Icon(
-        armed == null ? Icons.notifications_none : Icons.notifications_active,
-      ),
+      icon: const Icon(Icons.notifications_none),
+      selectedIcon: const Icon(Icons.notifications_active),
       onPressed: _saving
           ? null
           : () async {

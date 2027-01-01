@@ -1464,6 +1464,53 @@ class _AccessibleTapState extends State<AccessibleTap> {
   }
 }
 
+/// Shared accessible stateful toggle [IconButton] primitive (WCAG 2.2 SC 4.1.2, G10 / G135).
+///
+/// Requires [isToggled] and [tooltip] so toggle icon buttons cannot omit programmatic state
+/// at compile time. Exposes both `IconButton.isSelected` and `Semantics(toggled: ...)` on the
+/// merged button semantics node.
+class AccessibleToggleIconButton extends StatelessWidget {
+  const AccessibleToggleIconButton({
+    super.key,
+    required this.isToggled,
+    required this.tooltip,
+    required this.icon,
+    this.selectedIcon,
+    this.onPressed,
+    this.constraints,
+    this.padding,
+    this.visualDensity,
+    this.style,
+  });
+
+  final bool isToggled;
+  final String tooltip;
+  final Widget icon;
+  final Widget? selectedIcon;
+  final VoidCallback? onPressed;
+  final BoxConstraints? constraints;
+  final EdgeInsetsGeometry? padding;
+  final VisualDensity? visualDensity;
+  final ButtonStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      isSelected: isToggled,
+      tooltip: tooltip,
+      onPressed: onPressed,
+      constraints: constraints,
+      padding: padding,
+      visualDensity: visualDensity,
+      style: style,
+      icon: Semantics(toggled: isToggled, child: icon),
+      selectedIcon: selectedIcon == null
+          ? null
+          : Semantics(toggled: isToggled, child: selectedIcon),
+    );
+  }
+}
+
 /// Shared accessible drag/grip handle: supports keyboard focus, Enter/Space activation via
 /// [FocusableActionDetector], button semantics, optional vertical drag gestures, and a
 /// high-contrast focus ring during keyboard/switch navigation.
