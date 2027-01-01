@@ -3,11 +3,13 @@ import 'dart:io';
 
 import 'package:athens_transit/background/ios_push.dart' show PushStatus;
 import 'package:athens_transit/core/models.dart';
+import 'package:athens_transit/core/tglink.dart';
 import 'package:athens_transit/data/api.dart';
 import 'package:athens_transit/data/cache.dart';
 import 'package:athens_transit/data/live.dart';
 import 'package:athens_transit/data/store.dart';
 import 'package:athens_transit/l10n/app_localizations.dart';
+import 'package:athens_transit/l10n/l10n.dart';
 import 'package:athens_transit/ui/alert_sheet.dart';
 import 'package:athens_transit/ui/stop_screen.dart';
 import 'package:athens_transit/ui/theme.dart';
@@ -15,6 +17,8 @@ import 'package:athens_transit/ui/widgets.dart';
 import 'package:flutter/foundation.dart'
     show debugDefaultTargetPlatformOverride;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -28,6 +32,24 @@ void main() {
   final vid = st.variants.keys.first;
   final sid = st.variants[vid]!.stops[10];
   final info = st.stops[sid]!;
+  final stopIds = st.variants[vid]!.stops;
+  final ix = TripIndex(
+    v: '2026-07-08',
+    s: [
+      for (final id in stopIds)
+        (
+          st.stops[id]?.name ?? '',
+          st.stops[id]?.lat ?? 0,
+          st.stops[id]?.lon ?? 0,
+        ),
+    ],
+    l: {
+      '040': {
+        vid: [for (var k = 0; k < stopIds.length; k++) k],
+      },
+    },
+    ids: stopIds,
+  );
 
   Future<void> pump(WidgetTester t, {bool leave = false}) async {
     SharedPreferences.setMockInitialValues({});
@@ -67,9 +89,176 @@ void main() {
     );
   }
 
+  Future<AppStore> pumpRoute(WidgetTester t) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final api = Api(
+      client: MockClient((_) async => http.Response('', 503)),
+      cache: DiskCache(dir: Directory.systemTemp.createTempSync()),
+    );
+    final store = AppStore(prefs);
+    AndroidFlutterLocalNotificationsPlugin.registerWith();
+    final messenger = t.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+      const MethodChannel('flutter_foreground_task/methods'),
+      (call) async => switch (call.method) {
+        'checkNotificationPermission' || 'requestNotificationPermission' => 0,
+        'isRunningService' => false,
+        _ => null,
+      },
+    );
+    messenger.setMockMethodCallHandler(
+      const MethodChannel('dexterous.com/flutter/local_notifications'),
+      (call) async => null,
+    );
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(
+        const MethodChannel('flutter_foreground_task/methods'),
+        null,
+      );
+      messenger.setMockMethodCallHandler(
+        const MethodChannel('dexterous.com/flutter/local_notifications'),
+        null,
+      );
+    });
+    await t.binding.setSurfaceSize(const Size(400, 900));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    await t.pumpWidget(
+      Deps(
+        store: store,
+        live: LiveHub(api),
+        api: api,
+        child: MaterialApp(
+          theme: buildTheme(Brightness.light),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => Scaffold(
+                      body: SingleChildScrollView(
+                        child: AlertSheet(
+                          stop: StopRef(
+                            name: info.name,
+                            lat: info.lat,
+                            lon: info.lon,
+                            lines: const ['040'],
+                          ),
+                          line: '040',
+                          variantId: vid,
+                          st: st,
+                          stopIndex: 10,
+                          etaS: 600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.tap(find.text('Open'));
+    await t.pumpAndSettle();
+    return store;
+  }
+
+  Future<void> tapVisible(WidgetTester t, Finder finder) async {
+    await t.ensureVisible(finder);
+    await t.pumpAndSettle();
+    await t.tap(finder);
+    await t.pumpAndSettle();
+  }
+
   test('one-off alerts last two hours', () {
     expect(oneOffS, 2 * 60 * 60);
   });
+
+  const presets = [
+    (
+      mask: 0x1F,
+      label: 'Καθημερινές',
+      action: 'Ειδοποίησέ με τις καθημερινές',
+      confirmation: 'Κανόνας: Καθημερινές τέτοια ώρα.',
+    ),
+    (
+      mask: 0x7F,
+      label: 'Κάθε μέρα',
+      action: 'Ειδοποίησέ με κάθε μέρα',
+      confirmation: 'Κανόνας: Κάθε μέρα τέτοια ώρα.',
+    ),
+    (
+      mask: 0x60,
+      label: 'Σαββατοκύριακο',
+      action: 'Ειδοποίησέ με κάθε Σαββατοκύριακο',
+      confirmation: 'Κανόνας: Σαββατοκύριακο τέτοια ώρα.',
+    ),
+  ];
+  for (final p in presets) {
+    testWidgets(
+      'weekly preset ${p.label}: saves days ${p.mask} and names them in the action, confirmation and bot payload',
+      (t) async {
+        final store = await pumpRoute(t);
+        await t.tap(find.text('Περισσότερες επιλογές'));
+        await t.pumpAndSettle();
+        expect(find.text('Επανάληψη'), findsOneWidget);
+        for (final q in presets) {
+          expect(find.text(q.label), findsOneWidget, reason: q.label);
+        }
+        await tapVisible(t, find.text(p.label));
+        expect(
+          find.text(p.action),
+          findsOneWidget,
+          reason: 'the action names the chosen days',
+        );
+        await tapVisible(t, find.text(p.action));
+        final rule = store.rules.single;
+        expect(rule.days, p.mask);
+        expect(rule.untilS, isNull);
+        expect(find.text(p.confirmation), findsOneWidget);
+        final payload = encodeRule(ix, rule);
+        expect(payload, isNotNull);
+        final decoded = decodeAlert(ix, payload!);
+        expect(decoded.ok, isTrue);
+        expect(decoded.rep?.days, p.mask);
+      },
+    );
+  }
+
+  testWidgets(
+    'weekly presets and their action/confirmation copy name the chosen days in English',
+    (t) async {
+      debugLocale = english;
+      addTearDown(() => debugLocale = greek);
+      final store = await pumpRoute(t);
+      await t.tap(find.text('More options'));
+      await t.pumpAndSettle();
+      expect(find.text('Repeat'), findsOneWidget);
+      for (final (label, action) in [
+        ('Weekdays', 'Notify me on weekdays'),
+        ('Every day', 'Notify me every day'),
+        ('Weekends', 'Notify me every weekend'),
+      ]) {
+        expect(find.text(label), findsOneWidget, reason: label);
+        await tapVisible(t, find.text(label));
+        expect(
+          find.text(action),
+          findsOneWidget,
+          reason: 'the action names the chosen days',
+        );
+      }
+      await tapVisible(t, find.text('Notify me every weekend'));
+      final rule = store.rules.single;
+      expect(rule.days, 0x60);
+      expect(find.text('Rule: Weekends at this time.'), findsOneWidget);
+      final decoded = decodeAlert(ix, encodeRule(ix, rule)!);
+      expect(decoded.rep?.days, 0x60);
+    },
+  );
 
   test(
     'one-off alerts without a live bus watch for the next run: twelve hours',
@@ -145,7 +334,9 @@ void main() {
       );
       for (final s in [
         'Πες μου και αν αργεί',
-        'Κάθε καθημερινή τέτοια ώρα;',
+        'Επανάληψη',
+        'Καθημερινές',
+        'Ειδοποίησέ με τις καθημερινές',
         'Για το τελευταίο της ημέρας',
         'Στάσεις πριν',
       ]) {
@@ -155,7 +346,11 @@ void main() {
       await t.pumpAndSettle();
       for (final s in [
         'Πες μου και αν αργεί',
-        'Κάθε καθημερινή τέτοια ώρα;',
+        'Επανάληψη',
+        'Καθημερινές',
+        'Κάθε μέρα',
+        'Σαββατοκύριακο',
+        'Ειδοποίησέ με τις καθημερινές',
         'Για το τελευταίο της ημέρας',
         'Στάσεις πριν',
         'Φύγε εγκαίρως',
@@ -216,14 +411,15 @@ void main() {
     String msg({
       PushStatus? push,
       bool ok = true,
-      bool weekly = false,
+      int days = 0,
+      bool exact = true,
       bool leave = false,
     }) => alertMessage(
       el,
       ok: ok,
       push: push,
-      weekly: weekly,
-      exact: true,
+      days: days,
+      exact: exact,
       leave: leave,
       line: '040',
     );
@@ -234,10 +430,22 @@ void main() {
         msg(push: PushStatus.registered),
         'Θα σε ειδοποιήσουμε για το 040.',
       );
-      expect(msg(push: PushStatus.registered, weekly: true), el.alertWeeklySet);
+      expect(
+        msg(push: PushStatus.registered, days: 31),
+        'Κανόνας: Καθημερινές τέτοια ώρα.',
+      );
       expect(
         msg(push: PushStatus.registered, leave: true),
         el.alertLeaveSet('040'),
+      );
+    });
+    test('a weekly confirmation names the chosen days', () {
+      expect(msg(days: 31), 'Κανόνας: Καθημερινές τέτοια ώρα.');
+      expect(msg(days: 127), 'Κανόνας: Κάθε μέρα τέτοια ώρα.');
+      expect(msg(days: 96), 'Κανόνας: Σαββατοκύριακο τέτοια ώρα.');
+      expect(
+        msg(days: 96, exact: false),
+        'Κανόνας: Σαββατοκύριακο τέτοια ώρα. ${el.alertWeeklyInexact}',
       );
     });
     test('pending and refused say so, also for a weekly alert', () {
@@ -246,7 +454,7 @@ void main() {
         'Η ειδοποίηση αποθηκεύτηκε, αλλά ο server δεν την επιβεβαίωσε ακόμη. Θα ξαναδοκιμάσω.',
       );
       expect(
-        msg(push: PushStatus.refused, weekly: true),
+        msg(push: PushStatus.refused, days: 31),
         'Ο server δεν δέχτηκε την ειδοποίηση. Δοκίμασε ξανά αργότερα.',
       );
     });

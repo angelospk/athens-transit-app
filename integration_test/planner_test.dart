@@ -219,7 +219,8 @@ void main() {
           of: busRow,
           matching: find.text('M2'),
         );
-        expect(t.widget<Text>(metroChip).style?.color, const Color(0xFFFFFFFF));
+        // White on M2's #ED1C24 fails WCAG AA (~4.0:1), so badgeTextColor falls back to pure black.
+        expect(t.widget<Text>(metroChip).style?.color, const Color(0xFF000000));
         await idle(t, const Duration(seconds: 2));
 
         // A tight trip's detail: «Οριακά» with the reason, the best alternative and «Δες την».

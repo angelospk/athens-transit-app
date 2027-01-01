@@ -46,7 +46,7 @@ Widget _singleRideChip(
   if (mode == 'bus' || mode == 'trolley')
     return LineBadge(r.lineLabel(lineId), quiet: quiet);
   final bg = _hex(r.lineColor(lineId)) ?? t.card,
-      fg = _hex(r.lineTextColor(lineId)) ?? t.ink;
+      fg = badgeTextColor(bg, _hex(r.lineTextColor(lineId)));
   return Container(
     // A narrower row takes its own width (the parent's limit wins): the name ends in an ellipsis.
     constraints: const BoxConstraints(minHeight: 30, maxWidth: 260),
@@ -390,7 +390,7 @@ class PlanRow extends StatelessWidget {
       key: const ValueKey('planTightBadge'),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: t.late.withValues(alpha: .03),
+        color: Ds.warningWash(t),
         border: Border.all(color: t.late),
         borderRadius: BorderRadius.circular(Ds.rSm),
       ),
@@ -413,7 +413,7 @@ class PlanRow extends StatelessWidget {
       key: const ValueKey('planUnconfirmedBadge'),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: t.late.withValues(alpha: .10),
+        color: Ds.warningWash(t),
         border: Border.all(color: t.late),
         borderRadius: BorderRadius.circular(Ds.rSm),
       ),
@@ -939,6 +939,22 @@ String planBarLabel(
   return (mode == 'suburban' || mode == 'rail') && !fits(name) ? short : name;
 }
 
+@visibleForTesting
+(Color, Color) planBarColors(
+  PlanResponse r,
+  PlanLeg l,
+  Tones tones,
+  Color accent,
+) {
+  final mode = l.mode ?? r.lineMode(l.line ?? '') ?? 'bus';
+  final bus = mode == 'bus' || mode == 'trolley';
+  final bg = (bus ? null : _hex(r.lineColor(l.line ?? ''))) ?? accent;
+  final fg = bus
+      ? tones.onAccent
+      : badgeTextColor(bg, _hex(r.lineTextColor(l.line ?? '')));
+  return (bg, fg);
+}
+
 class _BarPainter extends CustomPainter {
   _BarPainter({
     required this.it,
@@ -979,7 +995,7 @@ class _BarPainter extends CustomPainter {
       ..color = tones.grabber
       ..strokeWidth = 1.5;
     // The walks and waits first: a short ride widened to show its name is drawn over them.
-    final rides = <(PlanLeg, TextPainter)>[];
+    final rides = <(PlanLeg, Color, TextPainter)>[];
     var end = it.departAt;
     for (final l in it.legs) {
       if (l.departAt > end) {
@@ -999,10 +1015,7 @@ class _BarPainter extends CustomPainter {
             walk,
           );
       } else {
-        final mode = l.mode ?? r.lineMode(l.line ?? '') ?? 'bus';
-        final bus = mode == 'bus' || mode == 'trolley';
-        final fg =
-            (bus ? null : _hex(r.lineTextColor(l.line ?? ''))) ?? Colors.white;
+        final (bg, fg) = planBarColors(r, l, tones, accent);
         TextPainter label(String s) => TextPainter(
           text: TextSpan(
             text: s,
@@ -1022,18 +1035,15 @@ class _BarPainter extends CustomPainter {
           return ok;
         }
 
-        rides.add((l, label(planBarLabel(r, l, suburban, fits))));
+        rides.add((l, bg, label(planBarLabel(r, l, suburban, fits))));
       }
       end = max(end, l.arriveAt);
     }
     final spans = fitRideSpans([
-      for (final (l, tp) in rides)
+      for (final (l, _, tp) in rides)
         (x(l.departAt), x(l.arriveAt), max(minRide, tp.width + 8)),
     ], w);
-    for (final (k, (l, tp)) in rides.indexed) {
-      final mode = l.mode ?? r.lineMode(l.line ?? '') ?? 'bus';
-      final bus = mode == 'bus' || mode == 'trolley';
-      final bg = (bus ? null : _hex(r.lineColor(l.line ?? ''))) ?? accent;
+    for (final (k, (_, bg, tp)) in rides.indexed) {
       final rect = RRect.fromRectAndRadius(
         Rect.fromLTRB(spans[k].$1, 1, spans[k].$2, h - 1),
         const Radius.circular(6),

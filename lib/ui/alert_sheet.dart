@@ -37,7 +37,7 @@ String alertMessage(
   AppLocalizations s, {
   required bool ok,
   PushStatus? push,
-  required bool weekly,
+  required int days,
   required bool exact,
   required bool leave,
   required String line,
@@ -47,11 +47,38 @@ String alertMessage(
     ? s.alertPushPending
     : push == PushStatus.refused
     ? s.alertPushRefused
-    : weekly
-    ? '${s.alertWeeklySet}${exact ? '' : ' ${s.alertWeeklyInexact}'}'
+    : days != 0
+    ? '${s.alertWeeklySet(alertDaysLabel(s, days))}${exact ? '' : ' ${s.alertWeeklyInexact}'}'
     : leave
     ? s.alertLeaveSet(line)
     : s.alertSet(line);
+
+/// The days of a repeating alert, named in the copy: the three presets the quick alert flow offers, and
+/// the two-letter days for any other mask.
+String alertDaysLabel(AppLocalizations s, int days) {
+  if (days == 0x1F) return s.alertRepeatWeekdays;
+  if (days == 0x7F) return s.alertRepeatEveryDay;
+  if (days == 0x60) return s.alertRepeatWeekend;
+  final names = [
+    s.rulesDayMon,
+    s.rulesDayTue,
+    s.rulesDayWed,
+    s.rulesDayThu,
+    s.rulesDayFri,
+    s.rulesDaySat,
+    s.rulesDaySun,
+  ];
+  return [
+    for (var i = 0; i < 7; i++)
+      if (days & (1 << i) != 0) names[i],
+  ].join(', ');
+}
+
+String _alertRepeatAction(AppLocalizations s, int days) => switch (days) {
+  0x7F => s.alertRepeatEveryDayAction,
+  0x60 => s.alertRepeatWeekendAction,
+  _ => s.alertRepeatWeekdaysAction,
+};
 
 /// Opens the alert sheet for [stop] and [line]. With an [arrival], it follows that bus (and its
 /// stop index); without one, it schedules an alert for the line's next run at this stop (up to 12 h).
@@ -236,6 +263,8 @@ class _AlertSheetState extends State<AlertSheet> {
   bool locating = false;
   bool late = false; // "Πες μου και αν αργεί"
   bool everyBus = false; // «Για κάθε λεωφορείο»
+  // The weekly repeat presets: weekdays, every day or weekend.
+  int repeatDays = 0x1F;
 
   // The user's position, asked only when "when to leave" is picked; the sheet says why first.
   Future<void> _locate() async {
@@ -276,7 +305,7 @@ class _AlertSheetState extends State<AlertSheet> {
     return null;
   }
 
-  Rule _rule({required bool weekly}) {
+  Rule _rule({required int days}) {
     final now = DateTime.now().toUtc();
     final wall = athensWall(now);
     final m = wall.hour * 60 + wall.minute;
@@ -291,10 +320,10 @@ class _AlertSheetState extends State<AlertSheet> {
       mode: leave ? AlertMode.minutes : mode,
       n: leave ? (walk ?? 0) + margin : n,
       kind: leave ? RuleKind.leave : RuleKind.arrive,
-      days: weekly ? 0x1F : 0,
+      days: days,
       startMin: start,
       endMin: (start + 45).clamp(0, 1440),
-      untilS: weekly
+      untilS: days != 0
           ? null
           : oneOffUntilS(
               now.millisecondsSinceEpoch ~/ 1000,
@@ -309,22 +338,23 @@ class _AlertSheetState extends State<AlertSheet> {
 
   bool _saving = false; // one rule per tap: the wait for the push server must not let a second tap add another
 
-  Future<void> _create({required bool weekly}) async {
+  Future<void> _create({required int days}) async {
     if (_saving) return;
     _saving = true;
     try {
-      await _save(weekly: weekly);
+      await _save(days: days);
     } finally {
       _saving = false;
     }
   }
 
-  Future<void> _save({required bool weekly}) async {
+  Future<void> _save({required int days}) async {
     final d = Deps.of(context);
+    final weekly = days != 0;
     final ok = await AlertService.ensurePermissions(context, weekly: weekly);
     final exact = !weekly || await AlertService.exactAllowed();
     if (!mounted) return;
-    final rule = _rule(weekly: weekly);
+    final rule = _rule(days: days);
     d.store.putRule(rule);
     await AlertService.sync(d.store);
     final push = ok
@@ -335,7 +365,7 @@ class _AlertSheetState extends State<AlertSheet> {
       context.l10n,
       ok: ok,
       push: push,
-      weekly: weekly,
+      days: days,
       exact: exact,
       leave: leave,
       line: widget.line,
@@ -705,7 +735,7 @@ class _AlertSheetState extends State<AlertSheet> {
               child: FilledButton(
                 onPressed: leave && walk == null
                     ? null
-                    : () => _create(weekly: false),
+                    : () => _create(days: 0),
                 child: Text(
                   leave
                       ? s.alertLeaveButton
@@ -792,17 +822,39 @@ class _AlertSheetState extends State<AlertSheet> {
                       value: late,
                       onChanged: (x) => setState(() => late = x),
                     ),
+                  const SizedBox(height: 8),
+                  Text(
+                    s.alertRepeat,
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final (mask, label) in [
+                        (0x1F, s.alertRepeatWeekdays),
+                        (0x7F, s.alertRepeatEveryDay),
+                        (0x60, s.alertRepeatWeekend),
+                      ])
+                        ChoiceChip(
+                          label: Text(label),
+                          selected: repeatDays == mask,
+                          onSelected: (_) => setState(() => repeatDays = mask),
+                        ),
+                    ],
+                  ),
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.repeat),
                     title: Text(
-                      s.alertWeekdays,
+                      _alertRepeatAction(s, repeatDays),
                       style: TextStyle(fontWeight: FontWeight.w600),
                     ),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: leave && walk == null
                         ? null
-                        : () => _create(weekly: true),
+                        : () => _create(days: repeatDays),
                   ),
                   ListTile(
                     contentPadding: EdgeInsets.zero,

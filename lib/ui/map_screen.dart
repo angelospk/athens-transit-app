@@ -68,6 +68,7 @@ import 'menu.dart' show WidgetsScreen, savePlaceAt;
 import 'stopfix_bar.dart';
 import 'theme.dart';
 import 'trip_focus.dart' show ActiveTrip, TripFocusOverlay;
+import 'walk_directions.dart';
 import 'vehicle_screen.dart';
 import 'widgets.dart';
 
@@ -4094,7 +4095,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                 Row(
                   children: [
                     Expanded(
-                      child: Text(
+                      child: SectionHeading(
                         context.l10n.mapTitle,
                         style: const TextStyle(
                           fontSize: 20,
@@ -4788,7 +4789,7 @@ class HomeHeader extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Text(
+            child: SectionHeading(
               pinned
                   ? l.mapNearPin
                   : tab == 0
@@ -5191,23 +5192,21 @@ class MapControls extends StatelessWidget {
     final t = context.tones;
     final l = context.l10n;
     final north = !compass && bearing > 2 && bearing < 358;
-    Widget button(
+    Widget toggleButton(
       String key,
       String tip,
       Widget icon,
       VoidCallback onTap, {
-      bool? toggled,
+      required bool isToggled,
     }) => Expanded(
       child: SizedBox(
         width: _capW,
-        child: IconButton(
+        child: AccessibleToggleIconButton(
           key: ValueKey(key),
+          isToggled: isToggled,
           tooltip: tip,
-          isSelected: toggled,
           onPressed: onTap,
-          icon: toggled == null
-              ? icon
-              : Semantics(toggled: toggled, child: icon),
+          icon: icon,
         ),
       ),
     );
@@ -5220,7 +5219,7 @@ class MapControls extends StatelessWidget {
       child: _Glass(
         child: Column(
           children: [
-            button(
+            toggleButton(
               'mapAutoFrameBtn',
               autoFrame ? l.mapAutoFrameOn : l.mapAutoFrameOff,
               Icon(
@@ -5228,10 +5227,10 @@ class MapControls extends StatelessWidget {
                 color: autoFrame ? t.accent : t.ink,
               ),
               onAutoFrame,
-              toggled: autoFrame,
+              isToggled: autoFrame,
             ),
             rule(),
-            button(
+            toggleButton(
               'mapLayersBtn',
               layersOn ? l.mapLayersMine : l.mapLayers,
               Icon(
@@ -5239,9 +5238,10 @@ class MapControls extends StatelessWidget {
                 color: layersOn ? t.accent : t.ink,
               ),
               onLayers,
+              isToggled: layersOn,
             ),
             rule(),
-            button(
+            toggleButton(
               'mapLocateBtn',
               compass
                   ? l.mapCompassOff
@@ -5253,17 +5253,26 @@ class MapControls extends StatelessWidget {
                 color: t.accent,
               ),
               onLocate,
+              isToggled: compass,
             ),
             if (north) ...[
               rule(),
-              button(
-                'mapNorthBtn',
-                l.mapNorthUp,
-                Transform.rotate(
-                  angle: -bearing * pi / 180,
-                  child: const Icon(Icons.navigation, color: Color(0xFFD93025)),
+              Expanded(
+                child: SizedBox(
+                  width: _capW,
+                  child: IconButton(
+                    key: const ValueKey('mapNorthBtn'),
+                    tooltip: l.mapNorthUp,
+                    onPressed: onNorth,
+                    icon: Transform.rotate(
+                      angle: -bearing * pi / 180,
+                      child: const Icon(
+                        Icons.navigation,
+                        color: Color(0xFFD93025),
+                      ),
+                    ),
+                  ),
                 ),
-                onNorth,
               ),
             ],
           ],
@@ -5601,11 +5610,13 @@ class _PillBadge extends StatelessWidget {
     valueListenable: operatorColors,
     builder: (context, _, _) {
       final c = badgeColor(context, line);
+      final fill = bg ?? c.bg;
+      final ink = fg ?? (bg != null ? contrastForeground(bg!) : c.fg);
       return Container(
         constraints: const BoxConstraints(minWidth: 34, minHeight: 24),
         padding: const EdgeInsets.symmetric(horizontal: 6),
         decoration: BoxDecoration(
-          color: bg ?? c.bg,
+          color: fill,
           borderRadius: BorderRadius.circular(Ds.rXs),
         ),
         child: Center(
@@ -5614,12 +5625,25 @@ class _PillBadge extends StatelessWidget {
           child: Text(
             line,
             textAlign: TextAlign.center,
-            style: Ds.badge.copyWith(color: fg ?? c.fg, fontSize: 13),
+            style: Ds.badge.copyWith(color: ink, fontSize: 13),
           ),
         ),
       );
     },
   );
+}
+
+@visibleForTesting
+Widget nearStationPillBadgeForTest({
+  required String line,
+  String? hexColor,
+  required Tones tones,
+}) => _nearStationPillBadge(line, hexColor, tones);
+
+Widget _nearStationPillBadge(String line, String? hexColor, Tones t) {
+  final c = int.tryParse((hexColor ?? '').replaceFirst('#', ''), radix: 16);
+  final bg = c == null ? t.ink : Color(0xFF000000 | c);
+  return _PillBadge(line: line, bg: bg, fg: contrastForeground(bg));
 }
 
 // A near station's next departures, every line (a station has few): metro and tram from the STASY
@@ -5746,18 +5770,10 @@ class _StationNextState extends State<_StationNext> {
             : widget.place.names,
         lines: widget.place.lines,
       )) {
-        final c = int.tryParse(
-          (d.color ?? '').replaceFirst('#', ''),
-          radix: 16,
-        );
         pills.add(
           _Pill(
             key: ValueKey('${d.line}|${d.towards}'),
-            badge: _PillBadge(
-              line: d.line,
-              bg: c == null ? t.ink : Color(0xFF000000 | c),
-              fg: Colors.white,
-            ),
+            badge: _nearStationPillBadge(d.line, d.color, t),
             towards: titleCase(d.towards),
             when: departureClock(d.inS, d.t) ?? mins(d.inS),
           ),
@@ -6023,6 +6039,16 @@ class _PlacePanelState extends State<PlacePanel> {
                   ],
                 ),
               ],
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  key: const ValueKey('placeWalkMaps'),
+                  onPressed: () => openWalkDirections(at),
+                  icon: const Icon(Icons.directions_walk, size: 18),
+                  label: Text(tx.mapWalkDirections),
+                ),
+              ),
               ListenableBuilder(
                 listenable: d.store,
                 builder: (context, _) {

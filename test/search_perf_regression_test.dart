@@ -1,8 +1,10 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:athens_transit/core/geo.dart';
 import 'package:athens_transit/core/models.dart';
 import 'package:athens_transit/core/nearby.dart';
+import 'package:athens_transit/core/places_index.dart';
 import 'package:athens_transit/data/api.dart';
 import 'package:athens_transit/data/live.dart';
 import 'package:athens_transit/data/store.dart';
@@ -249,4 +251,271 @@ void main() {
       await t.pump(const Duration(milliseconds: 500));
     },
   );
+
+  test(
+    'greeklish matches reference regex pipeline with and without doubles',
+    () {
+      const refGreek = {
+        'α': 'a',
+        'β': 'v',
+        'γ': 'g',
+        'δ': 'd',
+        'ε': 'e',
+        'ζ': 'z',
+        'η': 'i',
+        'θ': 'th',
+        'ι': 'i',
+        'κ': 'k',
+        'λ': 'l',
+        'μ': 'm',
+        'ν': 'n',
+        'ξ': 'ks',
+        'ο': 'o',
+        'π': 'p',
+        'ρ': 'r',
+        'σ': 's',
+        'τ': 't',
+        'υ': 'y',
+        'φ': 'f',
+        'χ': 'ch',
+        'ψ': 'ps',
+        'ω': 'o',
+      };
+      const refLatin = {
+        'th': 'q',
+        'ch': 'x',
+        'kh': 'x',
+        'ks': 'x',
+        'ph': 'f',
+        'gh': 'g',
+        'dh': 'd',
+        'ou': 'u',
+        'au': 'av',
+        'eu': 'ev',
+        'ai': 'e',
+        'ei': 'i',
+        'oi': 'i',
+        'mp': 'v',
+        'mb': 'v',
+        'nt': 'd',
+        'gg': 'g',
+        'gk': 'g',
+        'ng': 'g',
+        'b': 'v',
+        'c': 'k',
+        'h': 'x',
+        'w': 'o',
+        'y': 'i',
+      };
+      final refLatinRe = RegExp(
+        (refLatin.keys.toList()..sort((a, b) => b.length - a.length)).join('|'),
+      );
+      final refGreekDiphthong = RegExp('[αε]υ|ου');
+      final refGreekLetter = RegExp('[α-ω]');
+      final refAfBeforeConsonant = RegExp(r'([ae])f(?=[^aeiouy\s])');
+      final refDoubled = RegExp(r'(\p{L})\1+', unicode: true);
+
+      String referenceGreeklish(String s, {bool doubles = false}) {
+        var k = fold(s)
+            .replaceAllMapped(
+              refGreekDiphthong,
+              (m) => '${refGreek[m[0]![0]]}u',
+            )
+            .replaceAllMapped(refGreekLetter, (m) => refGreek[m[0]!] ?? m[0]!)
+            .replaceAll('ph', 'f')
+            .replaceAllMapped(refAfBeforeConsonant, (m) => '${m[1]}v')
+            .replaceAllMapped(refLatinRe, (m) => refLatin[m[0]!]!);
+        if (!doubles) k = k.replaceAllMapped(refDoubled, (m) => m[1]!);
+        return k;
+      }
+
+      final samples = <String>[
+        '',
+        '   ',
+        '---',
+        '040',
+        '11',
+        '22Α',
+        '1η/2η ΚΟΜΒΟΣ',
+        'ΣΥΝΤΑΓΜΑ',
+        'ΖΩΟΔΟΧΟΥ',
+        'ΠΡΟΟΔΟΥ',
+        'ΚΑΛΛΙΘΕΑ',
+        'ΘΗΣΕΙΟ',
+        'ΧΑΛΑΝΔΡΙ',
+        'ΑΜΠΕΛΟΚΗΠΟΙ',
+        'ΑΓΚΙΣΤΡΙ',
+        'ΝΤΑΒΑΚΗ',
+        'ΞΕΝΙΑ',
+        'ΨΥΧΙΚΟ',
+        'ΕΥΑΓΓΕΛΙΣΜΟΣ',
+        'ΑΥΤΟΚΙΝΗΤΟ',
+        'ΟΥΡΑΝΟΣ',
+        'ΑΦΡΟΔΙΤΗ',
+        'ΕΥΚΑΡΠΙΑ',
+        'aphr',
+        'aphi',
+        'efkarpia',
+        'eukarpia',
+        'πh',
+        'pph',
+        'phh',
+        'af ',
+        'af',
+        'aff',
+        'afa',
+        'aau',
+        'eeu',
+        'oou',
+        'syntagmaaa',
+        'zoodoxou',
+        'chalandri',
+        'khalandri',
+        'ksenia',
+        'thiseio',
+        'dhimos',
+        'ghia',
+        'gg',
+        'gk',
+        'ng',
+        'mb',
+        'mp',
+        'nt',
+        'bchwy',
+        'α\u0301γιος',
+        'café naïve',
+      ];
+
+      // Also include every term in assets/places_el.json for real-world parity.
+      final raw = File('assets/places_el.json').readAsStringSync();
+      final json = jsonDecode(raw) as Map<String, dynamic>;
+      for (final rows in json.values) {
+        for (final r in rows as List) {
+          if (r is List && r.isNotEmpty && r[0] is String) {
+            samples.add(r[0] as String);
+            if (r.length > 4 && r[4] is List) {
+              for (final a in r[4] as List) {
+                if (a is String) samples.add(a);
+              }
+            }
+          }
+        }
+      }
+
+      final refSplitRe = RegExp(r'[^\p{L}\p{N}]+', unicode: true);
+      debugClearGreeklishCache();
+      for (final s in samples) {
+        expect(
+          greeklish(s),
+          referenceGreeklish(s),
+          reason: 'doubles:false mismatch for "$s"',
+        );
+        expect(
+          greeklish(s, doubles: true),
+          referenceGreeklish(s, doubles: true),
+          reason: 'doubles:true mismatch for "$s"',
+        );
+        final f = fold(s);
+        final expectedWords = [
+          for (final w in f.split(refSplitRe))
+            if (w.isNotEmpty) w,
+        ];
+        expect(
+          splitWords(f),
+          expectedWords,
+          reason: 'splitWords mismatch for "$s"',
+        );
+      }
+      // Spot-check critical pass-ordering invariants explicitly.
+      expect(greeklish('aphr'), 'avr');
+      expect(greeklish('040'), '040');
+      expect(greeklish('11'), '11');
+    },
+  );
+
+  test('stopHits deduplicates words, caches greeklishWords, and preserves fuzzy fallback', () {
+    // 8,322 stops with 3,982 unique folded names (matching the Athens dataset shape).
+    const uniqueCount = 3982;
+    const totalCount = 8322;
+    final stops = <(String, double, double)>[
+      ('ΑΚΡΟΠΟΛΗ', 37.9715, 23.7257),
+      ('ΣΥΝΤΑΓΜΑ', 37.9755, 23.7348),
+      ('ΖΩΟΔΟΧΟΥ ΠΗΓΗΣ', 37.9820, 23.7360),
+    ];
+    for (var i = stops.length; i < totalCount; i++) {
+      final u = i % uniqueCount;
+      final name = switch (u % 5) {
+        0 => 'ΑΓΙΟΣ ΝΙΚΟΛΑΟΣ $u',
+        1 => 'ΠΛ. ΚΟΛΩΝΑΚΙΟΥ $u',
+        2 => 'Λ. ΚΗΦΙΣΙΑΣ $u',
+        3 => 'ΣΤ. ΕΥΑΓΓΕΛΙΣΜΟΥ $u',
+        _ => 'ΟΔΟΣ ΠΑΝΕΠΙΣΤΗΜΙΟΥ $u',
+      };
+      stops.add((name, 37.90 + (i % 200) * 0.001, 23.65 + (i ~/ 200) * 0.003));
+    }
+    final ix = TripIndex(v: 'athens-shape', s: stops, l: const {});
+    const near = (37.9755, 23.7348);
+
+    // 1. Greek query triggers _StopMeta.words once with deduplication (3 fixed + uniqueCount + 1 query).
+    debugWordSplitCount = 0;
+    final greekHits = stopHits(ix, 'πλατεια κολωνακιου 11', near: near);
+    expect(greekHits, isNotEmpty);
+    expect(
+      debugWordSplitCount,
+      uniqueCount + 4,
+      reason: '_StopMeta.words must deduplicate folded stop names',
+    );
+
+    // 2. Fuzzy fallback works for both Latin (1-edit Greeklish) and Greek (1-edit folded).
+    final latinFuzzyHit = stopHits(ix, 'acropolis', near: near);
+    expect(latinFuzzyHit, isNotEmpty);
+    expect(ix.s[latinFuzzyHit.first].$1, 'ΑΚΡΟΠΟΛΗ');
+
+    final greekFuzzyHit = stopHits(ix, 'συνταγμο', near: near);
+    expect(greekFuzzyHit, isNotEmpty);
+    expect(ix.s[greekFuzzyHit.first].$1, 'ΣΥΝΤΑΓΜΑ');
+
+    // 3. Warm non-matching 4+ char Latin fuzzy queries reuse cached _StopMeta.greeklishWords.
+    debugWordSplitCount = 0;
+    final warmMiss = stopHits(ix, 'qwzxt', near: near);
+    expect(warmMiss, isEmpty);
+    expect(
+      debugWordSplitCount,
+      0,
+      reason:
+          'warm Latin fuzzy queries must reuse cached _StopMeta.greeklishWords',
+    );
+  });
+
+  test('PlacesIndex.parse eagerly precomputes fields so first Latin search does zero entry work', () {
+    final raw = File('assets/places_el.json').readAsStringSync();
+    final places = PlacesIndex.parse(raw);
+
+    debugClearGreeklishCache();
+    debugGreeklishComputeCount = 0;
+    debugWordSplitCount = 0;
+
+    final latinHits = places.search('athens', 'syntagma');
+
+    expect(latinHits, isNotEmpty);
+    expect(
+      debugGreeklishComputeCount,
+      lessThanOrEqualTo(12),
+      reason: 'first Latin PlacesIndex.search must only compute greeklish for the query, not gazetteer entries',
+    );
+    expect(
+      debugWordSplitCount,
+      0,
+      reason: 'PlacesIndex._Entry.words must be precomputed during PlacesIndex.parse',
+    );
+
+    // Also verify doubled-vowel Latin search and Greek search do zero lazy entry work.
+    debugGreeklishComputeCount = 0;
+    debugWordSplitCount = 0;
+    places.search('athens', 'zoo');
+    final greekHits = places.search('athens', 'συνταγμα');
+    expect(greekHits, isNotEmpty);
+    expect(debugGreeklishComputeCount, lessThanOrEqualTo(12));
+    expect(debugWordSplitCount, 0);
+  });
 }

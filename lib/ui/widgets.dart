@@ -57,6 +57,33 @@ class Deps extends InheritedWidget {
 class LiveStatus extends StatelessWidget {
   const LiveStatus({super.key, required this.child, this.label});
 
+  /// Polite live region wrapping a status [Text] message.
+  LiveStatus.text(
+    String text, {
+    super.key,
+    TextStyle? style,
+    TextAlign? textAlign,
+    int? maxLines,
+    TextOverflow? overflow,
+    this.label,
+  }) : child = Text(
+         text,
+         style: style,
+         textAlign: textAlign,
+         maxLines: maxLines,
+         overflow: overflow,
+       );
+
+  /// Polite live region wrapping a labeled [CircularProgressIndicator].
+  LiveStatus.loading({super.key, required String label, double? strokeWidth})
+    : label = null,
+      child = strokeWidth == null
+          ? CircularProgressIndicator(semanticsLabel: label)
+          : CircularProgressIndicator(
+              semanticsLabel: label,
+              strokeWidth: strokeWidth,
+            );
+
   final Widget child;
   final String? label;
 
@@ -101,6 +128,112 @@ class SectionHeading extends StatelessWidget {
   );
 }
 
+/// A label-value row that aligns [label] beside [value] horizontally at standard text scales and
+/// stacks [label] above [value] when `MediaQuery.textScalerOf(context)` exceeds [reflowTextScale]
+/// or available width is narrower than [minHorizontalWidth] (WCAG 2.2 SC 1.4.4, Failure F69).
+///
+/// When stacked, [label] remains before [value] to preserve logical reading order and focus
+/// traversal for TalkBack and VoiceOver.
+class ResponsiveLabelValueRow extends StatelessWidget {
+  const ResponsiveLabelValueRow({
+    super.key,
+    required this.label,
+    required this.value,
+    this.labelWidth,
+    this.spacing = 8,
+    this.stackedSpacing = 4,
+    this.reflowTextScale = 1.3,
+    this.minHorizontalWidth = 220,
+    this.crossAxisAlignment = CrossAxisAlignment.start,
+    this.stackedCrossAxisAlignment = CrossAxisAlignment.stretch,
+  });
+
+  final Widget label;
+  final Widget value;
+
+  /// Fixed width for [label] in horizontal layout (with [value] expanded). When null, [label] is
+  /// expanded and [value] takes its intrinsic width.
+  final double? labelWidth;
+  final double spacing;
+  final double stackedSpacing;
+  final double reflowTextScale;
+  final double minHorizontalWidth;
+  final CrossAxisAlignment crossAxisAlignment;
+  final CrossAxisAlignment stackedCrossAxisAlignment;
+
+  @override
+  Widget build(BuildContext context) {
+    final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final stack =
+            textScale > reflowTextScale ||
+            constraints.maxWidth < minHorizontalWidth;
+        if (stack) {
+          return Column(
+            crossAxisAlignment: stackedCrossAxisAlignment,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              label,
+              if (stackedSpacing > 0) SizedBox(height: stackedSpacing),
+              value,
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: crossAxisAlignment,
+          children: [
+            if (labelWidth != null)
+              SizedBox(width: labelWidth, child: label)
+            else
+              Expanded(child: label),
+            if (spacing > 0) SizedBox(width: spacing),
+            if (labelWidth != null) Expanded(child: value) else value,
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// A box whose minimum width scales with `MediaQuery.textScalerOf(context)` so tabular numeric
+/// readouts and short inline values expand instead of clipping at up to 200% text scale
+/// (WCAG 2.2 SC 1.4.4, Technique G179, Advisory Technique C17).
+class ScaledMinWidthBox extends StatelessWidget {
+  const ScaledMinWidthBox({
+    super.key,
+    required this.minWidth,
+    required this.child,
+    this.referenceFontSize = 14,
+    this.alignment = Alignment.center,
+  }) : assert(minWidth >= 0),
+       assert(referenceFontSize > 0);
+
+  final double minWidth;
+  final Widget child;
+  final double referenceFontSize;
+  final AlignmentGeometry? alignment;
+
+  @override
+  Widget build(BuildContext context) {
+    final scale =
+        MediaQuery.textScalerOf(context).scale(referenceFontSize) /
+        referenceFontSize;
+    final effectiveMinWidth = max(minWidth, minWidth * scale);
+    return ConstrainedBox(
+      constraints: BoxConstraints(minWidth: effectiveMinWidth),
+      child: alignment == null
+          ? child
+          : Align(
+              alignment: alignment!,
+              widthFactor: 1,
+              heightFactor: 1,
+              child: child,
+            ),
+    );
+  }
+}
+
 /// The warning under a numbered-address result: unconfirmed house number or ambiguous match; null for a confirmed
 /// or ordinary place.
 String? addressWarning(
@@ -143,7 +276,7 @@ Future<void> loadLineColors(Api api) async {
     operatorColors.value = {
       for (final l in lines)
         if (hexColor(l.color) case final bg?)
-          l.id: LineColor(bg, hexColor(l.textColor) ?? Colors.white),
+          l.id: LineColor(bg, badgeTextColor(bg, hexColor(l.textColor))),
     };
   } catch (_) {
     /* badges stay neutral */
@@ -1306,50 +1439,56 @@ class _SkeletonLineState extends State<SkeletonLine>
 
 /// Arrival-board skeleton placeholder matching [LineBadge] + headsign + [EtaChip] proportions.
 class SkeletonBoard extends StatelessWidget {
-  const SkeletonBoard({super.key, this.rows = 3, this.label});
+  const SkeletonBoard({
+    super.key,
+    this.rows = 3,
+    this.label,
+    this.liveRegion = true,
+  });
   final int rows;
   final String? label;
+  final bool liveRegion;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tones;
     final semantics = label ?? context.l10n.stopArrivalsLoading;
-    return Semantics(
-      label: semantics,
-      excludeSemantics: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (var i = 0; i < rows; i++)
-            Container(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              decoration: i < rows - 1
-                  ? BoxDecoration(
-                      border: Border(bottom: BorderSide(color: t.rule)),
-                    )
-                  : null,
-              child: Row(
-                children: [
-                  const SkeletonLine(width: 44, height: 30, radius: Ds.rSm),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SkeletonLine(width: i.isEven ? 168 : 132, height: 14),
-                        const SizedBox(height: 6),
-                        SkeletonLine(width: i.isEven ? 96 : 112, height: 11),
-                      ],
-                    ),
+    final board = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < rows; i++)
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            decoration: i < rows - 1
+                ? BoxDecoration(
+                    border: Border(bottom: BorderSide(color: t.rule)),
+                  )
+                : null,
+            child: Row(
+              children: [
+                const SkeletonLine(width: 44, height: 30, radius: Ds.rSm),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SkeletonLine(width: i.isEven ? 168 : 132, height: 14),
+                      const SizedBox(height: 6),
+                      SkeletonLine(width: i.isEven ? 96 : 112, height: 11),
+                    ],
                   ),
-                  const SizedBox(width: 12),
-                  const SkeletonLine(width: 52, height: 28, radius: Ds.rXs),
-                ],
-              ),
+                ),
+                const SizedBox(width: 12),
+                const SkeletonLine(width: 52, height: 28, radius: Ds.rXs),
+              ],
             ),
-        ],
-      ),
+          ),
+      ],
     );
+    if (liveRegion) {
+      return LiveStatus(label: semantics, child: board);
+    }
+    return Semantics(label: semantics, excludeSemantics: true, child: board);
   }
 }
 
@@ -1460,6 +1599,53 @@ class _AccessibleTapState extends State<AccessibleTap> {
           child: widget.child,
         ),
       ),
+    );
+  }
+}
+
+/// Shared accessible stateful toggle [IconButton] primitive (WCAG 2.2 SC 4.1.2, G10 / G135).
+///
+/// Requires [isToggled] and [tooltip] so toggle icon buttons cannot omit programmatic state
+/// at compile time. Exposes both `IconButton.isSelected` and `Semantics(toggled: ...)` on the
+/// merged button semantics node.
+class AccessibleToggleIconButton extends StatelessWidget {
+  const AccessibleToggleIconButton({
+    super.key,
+    required this.isToggled,
+    required this.tooltip,
+    required this.icon,
+    this.selectedIcon,
+    this.onPressed,
+    this.constraints,
+    this.padding,
+    this.visualDensity,
+    this.style,
+  });
+
+  final bool isToggled;
+  final String tooltip;
+  final Widget icon;
+  final Widget? selectedIcon;
+  final VoidCallback? onPressed;
+  final BoxConstraints? constraints;
+  final EdgeInsetsGeometry? padding;
+  final VisualDensity? visualDensity;
+  final ButtonStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      isSelected: isToggled,
+      tooltip: tooltip,
+      onPressed: onPressed,
+      constraints: constraints,
+      padding: padding,
+      visualDensity: visualDensity,
+      style: style,
+      icon: Semantics(toggled: isToggled, child: icon),
+      selectedIcon: selectedIcon == null
+          ? null
+          : Semantics(toggled: isToggled, child: selectedIcon),
     );
   }
 }

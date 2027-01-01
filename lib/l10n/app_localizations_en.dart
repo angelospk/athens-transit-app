@@ -1080,7 +1080,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn’t find your location (permission or GPS). Set the walking time by hand.';
 
   @override
-  String get alertWeeklySet => 'Rule: Mon–Fri at this time.';
+  String alertWeeklySet(String days) {
+    return 'Rule: $days at this time.';
+  }
 
   @override
   String get alertWeeklyInexact =>
@@ -1279,7 +1281,25 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get alertWeekdays => 'Every weekday at this time?';
+  String get alertRepeat => 'Repeat';
+
+  @override
+  String get alertRepeatWeekdays => 'Weekdays';
+
+  @override
+  String get alertRepeatEveryDay => 'Every day';
+
+  @override
+  String get alertRepeatWeekend => 'Weekends';
+
+  @override
+  String get alertRepeatWeekdaysAction => 'Notify me on weekdays';
+
+  @override
+  String get alertRepeatEveryDayAction => 'Notify me every day';
+
+  @override
+  String get alertRepeatWeekendAction => 'Notify me every weekend';
 
   @override
   String get alertLastOfDay => 'For the last one of the day';

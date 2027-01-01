@@ -56,7 +56,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
                 children: [
                   Icon(Icons.cloud_off_outlined, size: 36, color: t.muted),
                   const SizedBox(height: 12),
-                  Text(
+                  LiveStatus.text(
                     l.alertsError,
                     textAlign: TextAlign.center,
                     style: Ds.bodyStrong.copyWith(color: t.muted),
@@ -99,7 +99,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
                 children: [
                   Icon(Icons.check_circle_outline, size: 36, color: t.onTime),
                   const SizedBox(height: 12),
-                  Text(
+                  LiveStatus.text(
                     l.alertsEmpty,
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 15, color: t.muted),
@@ -197,30 +197,36 @@ class _AlertCard extends StatelessWidget {
       children: [
         Row(
           children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: bg,
-                borderRadius: BorderRadius.circular(Ds.rPill),
-                border: Border.all(color: fg),
-              ),
-              child: Text(
-                label,
-                style: Ds.note.copyWith(color: fg, fontSize: 11.5),
+            Expanded(
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: bg,
+                      borderRadius: BorderRadius.circular(Ds.rPill),
+                      border: Border.all(color: fg),
+                    ),
+                    child: Text(
+                      label,
+                      style: Ds.note.copyWith(color: fg, fontSize: 11.5),
+                    ),
+                  ),
+                  if (dateText != null)
+                    Text(
+                      dateText,
+                      style: Ds.meta.copyWith(color: t.muted, fontSize: 12),
+                    ),
+                ],
               ),
             ),
-            if (dateText != null) ...[
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  dateText,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Ds.meta.copyWith(color: t.muted, fontSize: 12),
-                ),
-              ),
-            ] else
-              const Spacer(),
+            const SizedBox(width: 4),
             Icon(
               expanded ? Icons.expand_less : Icons.expand_more,
               size: 20,
@@ -267,8 +273,6 @@ class _AlertCard extends StatelessWidget {
                 context.l10n.localeName == 'en'
                     ? 'The map shows the normal route: OASA does not provide diversion geometry.'
                     : 'Ο χάρτης δείχνει την κανονική διαδρομή: ο ΟΑΣΑ δεν δίνει γεωμετρία εκτροπής.',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
                 style: Ds.meta.copyWith(color: t.muted, fontSize: 12.5),
               ),
             ),

@@ -46,6 +46,7 @@ import '../core/route_steps.dart';
 import '../core/trip.dart' show MetroStation;
 import '../data/live.dart' show nextArrivalsAt;
 import '../l10n/l10n.dart';
+import 'active_poll.dart';
 import 'alert_sheet.dart';
 import 'inline_stop_board.dart';
 import 'map_sel.dart';
@@ -693,7 +694,7 @@ class RouteScreen extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
                 child: Material(
-                  color: t.late.withValues(alpha: .10),
+                  color: Ds.warningWash(t),
                   borderRadius: BorderRadius.circular(Ds.rSm),
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(12, 9, 8, 9),
@@ -732,7 +733,7 @@ class RouteScreen extends StatelessWidget {
                 key: const ValueKey('plannerTightBox'),
                 padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
                 child: Material(
-                  color: t.late.withValues(alpha: .10),
+                  color: Ds.warningWash(t),
                   borderRadius: BorderRadius.circular(Ds.rSm),
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(12, 9, 8, 9),
@@ -2094,19 +2095,36 @@ class _NextBus extends StatefulWidget {
   State<_NextBus> createState() => _NextBusState();
 }
 
-class _NextBusState extends State<_NextBus> {
+class _NextBusState extends State<_NextBus>
+    with WidgetsBindingObserver, ActivePollMixin {
   List<Arrival> _arrivals = [];
   int _at = 0;
   bool _asked = false;
   Timer? _timer;
 
+  void _start() {
+    if (!pollActive || _timer != null) return;
+    _load();
+    _timer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (pollActive) _load();
+    });
+  }
+
+  @override
+  void onPollPause() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  @override
+  void onPollResume() {
+    _start();
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_timer == null) {
-      _load();
-      _timer = Timer.periodic(const Duration(seconds: 30), (_) => _load());
-    }
+    _start();
   }
 
   @override

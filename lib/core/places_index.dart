@@ -10,7 +10,8 @@ import 'package:flutter/services.dart';
 
 import 'address_rules.dart' show AddressCheck;
 import 'geo.dart' show Pt;
-import 'nearby.dart' show fold, greeklish, greeklishKeys, keepsDoubles;
+import 'nearby.dart'
+    show fold, greeklishFromFolded, greeklishKeys, keepsDoubles, splitWords;
 
 /// A place of the gazetteer, as the search shows it (the same record as the API's Place).
 typedef LocalPlace = ({
@@ -25,20 +26,55 @@ typedef LocalPlace = ({
 });
 
 class _Entry {
-  _Entry(this.name, this.detail, this.lat, this.lon, this.aliases);
+  factory _Entry(
+    String name,
+    String detail,
+    double lat,
+    double lon,
+    List<String> aliases,
+  ) {
+    final terms = [name, ...aliases];
+    final folded = [for (final t in terms) fold(t)];
+    final words = [for (final f in folded) splitWords(f)];
+    final keys = [for (final f in folded) greeklishFromFolded(f)];
+    final doubledKeys = [
+      for (final f in folded) greeklishFromFolded(f, doubles: true),
+    ];
+    return _Entry._(
+      name,
+      detail,
+      lat,
+      lon,
+      aliases,
+      terms,
+      folded,
+      words,
+      keys,
+      doubledKeys,
+    );
+  }
+
+  const _Entry._(
+    this.name,
+    this.detail,
+    this.lat,
+    this.lon,
+    this.aliases,
+    this.terms,
+    this.folded,
+    this.words,
+    this.keys,
+    this.doubledKeys,
+  );
+
   final String name, detail;
   final double lat, lon;
   final List<String> aliases;
-
-  late final List<String> terms = [name, ...aliases];
-  late final List<String> folded = [for (final t in terms) fold(t)];
-  late final List<List<String>> words = [
-    for (final f in folded) f.split(_nonWord),
-  ];
-  late final List<String> keys = [for (final t in terms) greeklish(t)];
-  late final List<String> doubledKeys = [
-    for (final t in terms) greeklish(t, doubles: true),
-  ];
+  final List<String> terms;
+  final List<String> folded;
+  final List<List<String>> words;
+  final List<String> keys;
+  final List<String> doubledKeys;
 
   LocalPlace get place => (
     name: name,
@@ -52,7 +88,6 @@ class _Entry {
   );
 }
 
-final _nonWord = RegExp(r'[^\p{L}\p{N}]+', unicode: true);
 final _latin = RegExp('[a-z]');
 
 class PlacesIndex {

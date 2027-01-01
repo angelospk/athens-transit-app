@@ -19,7 +19,7 @@ import '../core/home_sheet.dart';
 import '../core/leave.dart';
 import '../core/models.dart';
 import '../core/nearby.dart' show greekCaps, stopIdAt;
-import '../data/live.dart' show nextArrivalsAt;
+import '../data/live.dart' show stopIdsNear;
 import '../data/stop_board.dart';
 import '../l10n/l10n.dart';
 import 'active_poll.dart';
@@ -327,12 +327,31 @@ class TripCard extends StatefulWidget {
   State<TripCard> createState() => _TripCardState();
 }
 
+/// The displayed next-bus estimate, adjusted for elapsed time; null once the bus has passed or the walk
+/// window to reach its stop has closed.
+@visibleForTesting
+({HomeBoard b, Arrival a, int leaveS, int etaS})? goHomeNextForDisplay(
+  ({HomeBoard b, Arrival a, int leaveS, int atS})? raw,
+  int nowS,
+) {
+  if (raw == null) return null;
+  final delta = nowS - raw.atS;
+  final elapsedS = delta < 0 ? 0 : delta;
+  if (raw.a.etaS <= elapsedS || elapsedS > raw.leaveS) return null;
+  return (
+    b: raw.b,
+    a: raw.a,
+    leaveS: raw.leaveS - elapsedS,
+    etaS: raw.a.etaS - elapsedS,
+  );
+}
+
 class _TripCardState extends State<TripCard>
     with WidgetsBindingObserver, ActivePollMixin {
   Object? _key; // what the ways home were found for: the position (to ~100 m), home and the index
   List<HomeBoard> _boards = [];
   List<HomeLast> _last = [];
-  ({HomeBoard b, Arrival a, int leaveS})? _next;
+  ({HomeBoard b, Arrival a, int leaveS, int atS})? _next;
   int _asked =
       0; // the newest next-bus poll: an older, slower one must not overwrite it
   Timer? _timer;
@@ -435,25 +454,51 @@ class _TripCardState extends State<TripCard>
     final boards = _boards;
     final n = ++_asked;
     try {
-      await d.live.loadStatics({for (final b in boards) b.line});
-      ({HomeBoard b, Arrival a, int leaveS})? best;
-      for (final b in boards) {
+      final (_, batch) = await (
+        d.live.loadStatics({for (final b in boards) b.line}),
+        d.live.nearbyLivesBatch([
+          for (final b in boards) (lat: b.at.$1, lon: b.at.$2, lines: [b.line]),
+        ]),
+      ).wait;
+      if (!batch.any((r) => r.anyFresh)) {
+        if (mounted && n == _asked && identical(boards, _boards))
+          setState(() {});
+        return;
+      }
+      ({HomeBoard b, Arrival a, int leaveS, int atS})? best;
+      final nowS = d.live.nowS;
+      for (var i = 0; i < boards.length; i++) {
+        final b = boards[i];
+        final st = d.live.statics[b.line];
+        final lineLive = batch[i].live[b.line];
+        if (st == null || lineLive == null) continue;
         final walkS = walkMinutes(distM(widget.me, b.at)) * 60;
-        for (final a in await nextArrivalsAt(d.live, b.line, b.variant, (
-          b.stop,
-          b.at.$1,
-          b.at.$2,
-        ), stopId: b.stopId)) {
+        final arrivals =
+            [
+                for (final id in stopIdsNear(
+                  st,
+                  b.stop,
+                  b.at.$1,
+                  b.at.$2,
+                  stopId: b.stopId,
+                ))
+                  ...arrivalsAt(id, {b.line: st}, {b.line: lineLive}, nowS),
+              ].where((a) => a.variant == b.variant).toList()
+              ..sort((a, b) => a.etaS.compareTo(b.etaS));
+        for (final a in arrivals) {
           if (a.etaS < walkS) continue;
-          if (best == null || a.etaS - walkS < best.leaveS)
-            best = (b: b, a: a, leaveS: a.etaS - walkS);
+          if (best == null || a.etaS - walkS < best.leaveS) {
+            best = (b: b, a: a, leaveS: a.etaS - walkS, atS: nowS);
+          }
           break;
         }
       }
-      if (mounted && n == _asked && identical(boards, _boards))
+      if (mounted && n == _asked && identical(boards, _boards)) {
         setState(() => _next = best);
+      }
     } catch (_) {
-      /* offline */
+      /* offline: keep the last estimate, but let its countdown expire */
+      if (mounted && n == _asked && identical(boards, _boards)) setState(() {});
     }
   }
 
@@ -467,7 +512,7 @@ class _TripCardState extends State<TripCard>
     final soon =
         last.isNotEmpty &&
         last.first.at.difference(now).inSeconds <= _lastSoonS;
-    final n = _next;
+    final n = goHomeNextForDisplay(_next, Deps.of(context).live.nowS);
     final title = n != null
         ? tx.goHomeWith(n.b.line, titleCase(n.b.stop))
         : _boards.isEmpty
@@ -484,7 +529,7 @@ class _TripCardState extends State<TripCard>
       kicker: widget.home ? tx.goHomeKickerHome : tx.goHomeKickerWork,
       title: title,
       lines: [
-        if (n != null) tx.goHomePassesIn(mins(n.a.etaS)),
+        if (n != null) tx.goHomePassesIn(mins(n.etaS)),
         if (_boards.isEmpty && widget.ix != null) tx.goHomeTapForRoute,
         if (n == null && _boards.isNotEmpty) tx.stopNoBus,
       ],

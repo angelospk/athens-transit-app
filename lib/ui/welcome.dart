@@ -10,7 +10,7 @@ import '../data/locate.dart';
 import '../data/store.dart';
 import '../l10n/l10n.dart';
 import 'theme.dart';
-import 'widgets.dart' show Deps;
+import 'widgets.dart' show Deps, SectionHeading;
 
 const welcomeKey = 'welcome_v1';
 
@@ -257,7 +257,10 @@ class _FeatureSlide extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 24),
-          Text(title, style: Ds.titleLg.copyWith(fontSize: 26, height: 1.18)),
+          SectionHeading(
+            title,
+            style: Ds.titleLg.copyWith(fontSize: 26, height: 1.18),
+          ),
           const SizedBox(height: 10),
           Text(
             body,
@@ -509,7 +512,7 @@ class _PermissionsSlide extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 20),
       children: [
         const SizedBox(height: 6),
-        Text(
+        SectionHeading(
           l.welcomePermissionsHeader,
           style: Ds.titleLg.copyWith(fontSize: 24, height: 1.15),
         ),

@@ -1847,8 +1847,8 @@ abstract class AppLocalizations {
   /// No description provided for @alertWeeklySet.
   ///
   /// In el, this message translates to:
-  /// **'Κανόνας: Δε–Πα τέτοια ώρα.'**
-  String get alertWeeklySet;
+  /// **'Κανόνας: {days} τέτοια ώρα.'**
+  String alertWeeklySet(String days);
 
   /// No description provided for @alertWeeklyInexact.
   ///
@@ -2126,11 +2126,47 @@ abstract class AppLocalizations {
   /// **'Μία ειδοποίηση όταν ένα λεωφορείο για τη στάση σου έχει καθυστέρηση {n}′ ή παραπάνω'**
   String alertLateTooSub(int n);
 
-  /// No description provided for @alertWeekdays.
+  /// No description provided for @alertRepeat.
   ///
   /// In el, this message translates to:
-  /// **'Κάθε καθημερινή τέτοια ώρα;'**
-  String get alertWeekdays;
+  /// **'Επανάληψη'**
+  String get alertRepeat;
+
+  /// No description provided for @alertRepeatWeekdays.
+  ///
+  /// In el, this message translates to:
+  /// **'Καθημερινές'**
+  String get alertRepeatWeekdays;
+
+  /// No description provided for @alertRepeatEveryDay.
+  ///
+  /// In el, this message translates to:
+  /// **'Κάθε μέρα'**
+  String get alertRepeatEveryDay;
+
+  /// No description provided for @alertRepeatWeekend.
+  ///
+  /// In el, this message translates to:
+  /// **'Σαββατοκύριακο'**
+  String get alertRepeatWeekend;
+
+  /// No description provided for @alertRepeatWeekdaysAction.
+  ///
+  /// In el, this message translates to:
+  /// **'Ειδοποίησέ με τις καθημερινές'**
+  String get alertRepeatWeekdaysAction;
+
+  /// No description provided for @alertRepeatEveryDayAction.
+  ///
+  /// In el, this message translates to:
+  /// **'Ειδοποίησέ με κάθε μέρα'**
+  String get alertRepeatEveryDayAction;
+
+  /// No description provided for @alertRepeatWeekendAction.
+  ///
+  /// In el, this message translates to:
+  /// **'Ειδοποίησέ με κάθε Σαββατοκύριακο'**
+  String get alertRepeatWeekendAction;
 
   /// No description provided for @alertLastOfDay.
   ///

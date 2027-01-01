@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show Tristate;
 
 import 'package:athens_transit/background/service.dart';
 import 'package:athens_transit/core/city.dart';
@@ -282,18 +283,41 @@ void main() {
       expect(find.textContaining('Αεροδρομιο'), findsNothing);
       expect(find.text('M3'), findsNothing);
       final calls = _notifications(t);
-      await t.tap(find.byIcon(Icons.notifications_none));
-      await t.pumpAndSettle();
-      expect(find.byKey(const ValueKey('railLead5')), findsOneWidget);
-      expect(find.byKey(const ValueKey('railLead10')), findsNothing);
-      await t.tap(find.byKey(const ValueKey('railLead5')));
-      await t.pumpAndSettle();
-      expect(calls.where((c) => c.method == 'zonedSchedule'), hasLength(1));
-      await t.tap(find.byIcon(Icons.notifications_active));
-      await t.pumpAndSettle();
-      await t.tap(find.byKey(const ValueKey('cancelRailAlert')));
-      await t.pumpAndSettle();
-      expect(find.byIcon(Icons.notifications_none), findsOneWidget);
+      final sem = t.ensureSemantics();
+      try {
+        final bellOff = find.byIcon(Icons.notifications_none);
+        expect(bellOff, findsOneWidget);
+        final offNode = t.getSemantics(bellOff);
+        expect(offNode.flagsCollection.isToggled, Tristate.isFalse);
+        expect(offNode.flagsCollection.isSelected, Tristate.isFalse);
+
+        await t.tap(bellOff);
+        await t.pumpAndSettle();
+        expect(find.byKey(const ValueKey('railLead5')), findsOneWidget);
+        expect(find.byKey(const ValueKey('railLead10')), findsNothing);
+        await t.tap(find.byKey(const ValueKey('railLead5')));
+        await t.pumpAndSettle();
+        expect(calls.where((c) => c.method == 'zonedSchedule'), hasLength(1));
+
+        final bellOn = find.byIcon(Icons.notifications_active);
+        expect(bellOn, findsOneWidget);
+        final onNode = t.getSemantics(bellOn);
+        expect(onNode.flagsCollection.isToggled, Tristate.isTrue);
+        expect(onNode.flagsCollection.isSelected, Tristate.isTrue);
+
+        await t.tap(bellOn);
+        await t.pumpAndSettle();
+        await t.tap(find.byKey(const ValueKey('cancelRailAlert')));
+        await t.pumpAndSettle();
+        expect(find.byIcon(Icons.notifications_none), findsOneWidget);
+        final cancelledNode = t.getSemantics(
+          find.byIcon(Icons.notifications_none),
+        );
+        expect(cancelledNode.flagsCollection.isToggled, Tristate.isFalse);
+        expect(cancelledNode.flagsCollection.isSelected, Tristate.isFalse);
+      } finally {
+        sem.dispose();
+      }
       await t.pumpWidget(const SizedBox.shrink());
       await open(
         t,

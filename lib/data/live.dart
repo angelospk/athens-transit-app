@@ -41,14 +41,22 @@ class LiveHub extends ChangeNotifier {
       notifyListeners();
     }
   }
+
   int get nowMs => _clockMs?.call() ?? api.nowMs;
   final lives = <String, LineLive>{};
   final statics = <String, LineStatic>{};
   final _timers = <String, Timer>{};
   final _backoff = <String, int>{};
-  final _due = <String, int>{}; // ms epoch: the earliest next poll, kept across pause/resume
+  final _due =
+      <
+        String,
+        int
+      >{}; // ms epoch: the earliest next poll, kept across pause/resume
   final _inFlight = <String>{};
-  final _attempted = <String>{}; // lines that have already made at least one live network attempt
+  final _attempted =
+      <
+        String
+      >{}; // lines that have already made at least one live network attempt
   final _dead = <String>{}; // lines that returned 404 unknown_line: never poll again until unwatched
   final _rng = Random();
   Set<String> _watched = {};
@@ -59,7 +67,8 @@ class LiveHub extends ChangeNotifier {
   final offline = <String>{};
   final _savedLines = <String>{};
 
-  bool isLineLive(String line) => api.net.value && !offline.contains(line) && !_savedLines.contains(line);
+  bool isLineLive(String line) =>
+      api.net.value && !offline.contains(line) && !_savedLines.contains(line);
   int? lastOkAt; // Unix s of the last successful fetch
 
   /// Unix s of the newest data (the server's updated_at) of the watched lines, also the saved copy after a cold
@@ -101,7 +110,13 @@ class LiveHub extends ChangeNotifier {
             try {
               final r = await api.lineQualityRaw(l);
               if (_gone) return; // the city changed while this was asked: nobody listens any more
-              final h = refreshHeld(_quality[l], r.status, r.body, LineQuality.tryParse, nowMs);
+              final h = refreshHeld(
+                _quality[l],
+                r.status,
+                r.body,
+                LineQuality.tryParse,
+                nowMs,
+              );
               if (h == null) {
                 _quality.remove(l);
               } else {
@@ -159,10 +174,14 @@ class LiveHub extends ChangeNotifier {
   Future<void> _start(String line) async {
     try {
       statics[line] ??= await api.lineStatic(line);
-    } catch (_) {/* retried with the next poll */}
+    } catch (_) {
+      /* retried with the next poll */
+    }
     if (!lives.containsKey(line)) {
       final saved = await api.savedLive(line);
-      if (saved != null && _watched.contains(line) && !lives.containsKey(line)) {
+      if (saved != null &&
+          _watched.contains(line) &&
+          !lives.containsKey(line)) {
         _savedLines.add(line);
         lives[line] = saved;
         notifyListeners();
@@ -174,21 +193,32 @@ class LiveHub extends ChangeNotifier {
   // Never before the line's deadline, so a quick pause/resume or re-watch stays within the contract.
   void _pollWhenDue(String line) {
     if (_dead.contains(line)) return;
-    final wait = max(0, (_due[line] ?? 0) - DateTime.now().millisecondsSinceEpoch);
+    final wait = max(
+      0,
+      (_due[line] ?? 0) - DateTime.now().millisecondsSinceEpoch,
+    );
     _timers[line]?.cancel();
     _timers[line] = Timer(Duration(milliseconds: wait), () => _poll(line));
   }
 
   Future<void> _poll(String line) async {
-    if (!_watched.contains(line) || _paused || _dead.contains(line) || !_inFlight.add(line)) return;
+    if (!_watched.contains(line) ||
+        _paused ||
+        _dead.contains(line) ||
+        !_inFlight.add(line))
+      return;
     int delayMs;
     var pollingLive = false;
     try {
       statics[line] ??= await api.lineStatic(line);
       pollingLive = true;
       final first = _attempted.add(line);
-      final l = await api.live(line, timeout: first ? const Duration(seconds: 5) : null);
-      if (!_watched.contains(line)) return; // unwatched while the request ran: its screen polls it now
+      final l = await api.live(
+        line,
+        timeout: first ? const Duration(seconds: 5) : null,
+      );
+      if (!_watched.contains(line))
+        return; // unwatched while the request ran: its screen polls it now
       lives[line] = l;
       offline.remove(line);
       _savedLines.remove(line);
@@ -229,7 +259,13 @@ class LiveHub extends ChangeNotifier {
   }
 
   // Arrivals at a saved stop (matched by name and place in each line's static file).
-  List<Arrival> arrivalsNear(String name, double lat, double lon, {Iterable<String>? only, String? stopId}) {
+  List<Arrival> arrivalsNear(
+    String name,
+    double lat,
+    double lon, {
+    Iterable<String>? only,
+    String? stopId,
+  }) {
     final out = <Arrival>[];
     final seen = <String>{};
     for (final line in only ?? lives.keys) {
@@ -245,10 +281,26 @@ class LiveHub extends ChangeNotifier {
   }
 
   // Static data of lines with no bus near: a stop's runs that have not started yet need the route.
-  Future<void> loadStatics(Iterable<String> lines) => Future.wait([
-        for (final l in lines.where((l) => !statics.containsKey(l)))
-          api.lineStatic(l).then<void>((s) => statics[l] ??= s).catchError((_) {}),
-      ]);
+  Future<void> loadStatics(Iterable<String> lines) async {
+    final pending = <Future<void>>[];
+    for (final l in lines) {
+      if (statics.containsKey(l)) continue;
+      pending.add(
+        _loadingStatics[l] ??= api
+            .lineStatic(l)
+            .then<void>((s) {
+              statics[l] ??= s;
+            })
+            .catchError((_) {})
+            .whenComplete(() {
+              _loadingStatics.remove(l);
+            }),
+      );
+    }
+    await Future.wait(pending);
+  }
+
+  final _loadingStatics = <String, Future<void>>{};
 
   // Every line near a point from the citywide snapshot tiles (z 13, ~3.9 km): arrivals for lines the
   // user does not watch, without asking the backend to watch them. No next_stop_id there, so the stop
@@ -268,30 +320,33 @@ class LiveHub extends ChangeNotifier {
   // use the same positions if a request fails. The board bounds the fix age.
   final _stopTiles = <(int, int), VehicleTile>{};
 
-  Future<({Map<String, LineLive> live, Map<String, LineLive> saved, int? completeAt})> nearbyLives(
-      double lat, double lon, Iterable<String> lines) async {
-    final n = 1 << 13;
+  static (int, int) _tileXY(double lat, double lon) {
+    const n = 1 << 13;
     final x = ((lon + 180) / 360 * n).floor();
     final latR = lat * pi / 180;
     final y = ((1 - log(tan(latR) + 1 / cos(latR)) / pi) / 2 * n).floor();
-    final want = lines.toSet();
-    Future<(VehicleTile?, bool)> loadTile(int x, int y) async {
-      final key = (x, y);
-      try {
-        final tile = await api.tile(13, x, y);
-        _stopTiles.remove(key);
-        _stopTiles[key] = tile;
-        if (_stopTiles.length > 64) _stopTiles.remove(_stopTiles.keys.first);
-        return (tile, true);
-      } catch (_) {
-        return (_stopTiles[key], false);
-      }
-    }
+    return (x, y);
+  }
 
-    final tiles = await Future.wait([
-      for (var dx = -1; dx <= 1; dx++)
-        for (var dy = -1; dy <= 1; dy++) loadTile(x + dx, y + dy),
-    ]);
+  Future<(VehicleTile?, bool)> _loadStopTile(int x, int y) async {
+    final key = (x, y);
+    try {
+      final tile = await api.tile(13, x, y);
+      _stopTiles.remove(key);
+      _stopTiles[key] = tile;
+      if (_stopTiles.length > 64) _stopTiles.remove(_stopTiles.keys.first);
+      return (tile, true);
+    } catch (_) {
+      return (_stopTiles[key], false);
+    }
+  }
+
+  static ({
+    Map<String, LineLive> live,
+    Map<String, LineLive> saved,
+    int? completeAt,
+  })
+  _mergeTiles(List<(VehicleTile?, bool)> tiles, Set<String> want) {
     final live = <String, LineLive>{}, saved = <String, LineLive>{};
     final best = <String, ({Vehicle v, bool fresh, int at})>{};
     var liveUpdated = 0, liveNext = 0, savedUpdated = 0, savedNext = 0;
@@ -313,7 +368,10 @@ class LiveHub extends ChangeNotifier {
         final b = best[key];
         if (b == null ||
             (fresh && !b.fresh) ||
-            (fresh == b.fresh && (v.positionAt > b.v.positionAt || (v.positionAt == b.v.positionAt && tile.updatedAt > b.at)))) {
+            (fresh == b.fresh &&
+                (v.positionAt > b.v.positionAt ||
+                    (v.positionAt == b.v.positionAt &&
+                        tile.updatedAt > b.at)))) {
           best[key] = (v: v, fresh: fresh, at: tile.updatedAt);
         }
       }
@@ -321,19 +379,96 @@ class LiveHub extends ChangeNotifier {
     for (final b in best.values) {
       final line = b.v.line!;
       final target = b.fresh ? live : saved;
-      target.putIfAbsent(line, () => LineLive(
-        line: line,
-        updatedAt: b.fresh ? liveUpdated : savedUpdated,
-        nextUpdateAt: b.fresh ? liveNext : savedNext,
-        vehicles: [],
-      )).vehicles.add(b.v);
+      target
+          .putIfAbsent(
+            line,
+            () => LineLive(
+              line: line,
+              updatedAt: b.fresh ? liveUpdated : savedUpdated,
+              nextUpdateAt: b.fresh ? liveNext : savedNext,
+              vehicles: [],
+            ),
+          )
+          .vehicles
+          .add(b.v);
     }
-    await loadStatics({...live.keys, ...saved.keys});
-    if (tiles.any((t) => t.$2)) markOk();
-    final completeAt = tiles.every((t) => t.$2)
+    final completeAt = tiles.isNotEmpty && tiles.every((t) => t.$2)
         ? tiles.map((t) => t.$1!.updatedAt).reduce(min)
         : null;
     return (live: live, saved: saved, completeAt: completeAt);
+  }
+
+  Future<
+    List<
+      ({
+        Map<String, LineLive> live,
+        Map<String, LineLive> saved,
+        int? completeAt,
+        bool anyFresh,
+      })
+    >
+  >
+  nearbyLivesBatch(
+    List<({double lat, double lon, Iterable<String> lines})> stops,
+  ) async {
+    if (stops.isEmpty) return const [];
+    final uniqueKeys = <(int, int)>[];
+    final seen = <(int, int)>{};
+    final centers = <(int, int)>[];
+    for (final s in stops) {
+      final c = _tileXY(s.lat, s.lon);
+      centers.add(c);
+      for (var dx = -1; dx <= 1; dx++) {
+        for (var dy = -1; dy <= 1; dy++) {
+          final k = (c.$1 + dx, c.$2 + dy);
+          if (seen.add(k)) uniqueKeys.add(k);
+        }
+      }
+    }
+    final fetched = await Future.wait([
+      for (final (x, y) in uniqueKeys) _loadStopTile(x, y),
+    ]);
+    final tileMap = <(int, int), (VehicleTile?, bool)>{
+      for (var i = 0; i < uniqueKeys.length; i++) uniqueKeys[i]: fetched[i],
+    };
+    final results =
+        <
+          ({
+            Map<String, LineLive> live,
+            Map<String, LineLive> saved,
+            int? completeAt,
+            bool anyFresh,
+          })
+        >[];
+    final discovered = <String>{};
+    for (var i = 0; i < stops.length; i++) {
+      final (cx, cy) = centers[i];
+      final neighborhood = <(VehicleTile?, bool)>[
+        for (var dx = -1; dx <= 1; dx++)
+          for (var dy = -1; dy <= 1; dy++) tileMap[(cx + dx, cy + dy)]!,
+      ];
+      final merged = _mergeTiles(neighborhood, stops[i].lines.toSet());
+      discovered.addAll(merged.live.keys);
+      discovered.addAll(merged.saved.keys);
+      results.add((
+        live: merged.live,
+        saved: merged.saved,
+        completeAt: merged.completeAt,
+        anyFresh: neighborhood.any((t) => t.$2),
+      ));
+    }
+    await loadStatics(discovered);
+    if (fetched.any((t) => t.$2)) markOk();
+    return results;
+  }
+
+  Future<
+    ({Map<String, LineLive> live, Map<String, LineLive> saved, int? completeAt})
+  >
+  nearbyLives(double lat, double lon, Iterable<String> lines) async {
+    final res = (await nearbyLivesBatch([(lat: lat, lon: lon, lines: lines)]))
+        .single;
+    return (live: res.live, saved: res.saved, completeAt: res.completeAt);
   }
 
   @override
@@ -352,13 +487,20 @@ class LiveHub extends ChangeNotifier {
 // nearest stop within 60 m (the trip index and the static file may spell a name differently).
 /// The buses of one variant of [line] coming to a stop (name, lat, lon), soonest first, from the
 /// citywide tiles around it. Empty without data.
-Future<List<Arrival>> nextArrivalsAt(LiveHub live, String line, String variant, (String, double, double) stop, {String? stopId}) async {
+Future<List<Arrival>> nextArrivalsAt(
+  LiveHub live,
+  String line,
+  String variant,
+  (String, double, double) stop, {
+  String? stopId,
+}) async {
   final (name, lat, lon) = stop;
   final lives = (await live.nearbyLives(lat, lon, [line])).live;
   final st = live.statics[line];
   if (st == null || lives[line] == null) return <Arrival>[];
   return [
-    for (final id in stopIdsNear(st, name, lat, lon, stopId: stopId)) ...arrivalsAt(id, {line: st}, {line: lives[line]!}, live.nowS),
-  ].where((a) => a.variant == variant).toList()
+      for (final id in stopIdsNear(st, name, lat, lon, stopId: stopId))
+        ...arrivalsAt(id, {line: st}, {line: lives[line]!}, live.nowS),
+    ].where((a) => a.variant == variant).toList()
     ..sort((a, b) => a.etaS.compareTo(b.etaS));
 }

@@ -163,16 +163,18 @@ void main() {
   group('the map buttons\' capsule', () {
     Widget capsule({
       bool autoFrame = false,
+      bool layersOn = false,
       double bearing = 0,
       bool compass = false,
+      bool centred = false,
       VoidCallback? onAutoFrame,
       VoidCallback? onLayers,
       VoidCallback? onLocate,
     }) => MapControls(
       autoFrame: autoFrame,
-      layersOn: false,
+      layersOn: layersOn,
       compass: compass,
-      centred: false,
+      centred: centred,
       bearing: bearing,
       onAutoFrame: onAutoFrame ?? () {},
       onLayers: onLayers ?? () {},
@@ -230,6 +232,69 @@ void main() {
             find.byKey(const ValueKey('mapAutoFrameBtn')),
           );
           expect(sem.flagsCollection.isToggled, Tristate.isTrue);
+        } finally {
+          handle.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'mapLayersBtn and mapLocateBtn expose toggle semantics while mapNorthBtn stays non-toggle',
+      (t) async {
+        final handle = t.ensureSemantics();
+        try {
+          await _pump(
+            t,
+            capsule(
+              autoFrame: false,
+              layersOn: false,
+              compass: false,
+              bearing: 40,
+            ),
+          );
+
+          final autoOff = t.getSemantics(
+            find.byKey(const ValueKey('mapAutoFrameBtn')),
+          );
+          final layersOff = t.getSemantics(
+            find.byKey(const ValueKey('mapLayersBtn')),
+          );
+          final locateOff = t.getSemantics(
+            find.byKey(const ValueKey('mapLocateBtn')),
+          );
+          final north = t.getSemantics(
+            find.byKey(const ValueKey('mapNorthBtn')),
+          );
+
+          expect(autoOff.flagsCollection.isToggled, Tristate.isFalse);
+          expect(autoOff.flagsCollection.isSelected, Tristate.isFalse);
+          expect(layersOff.flagsCollection.isToggled, Tristate.isFalse);
+          expect(layersOff.flagsCollection.isSelected, Tristate.isFalse);
+          expect(locateOff.flagsCollection.isToggled, Tristate.isFalse);
+          expect(locateOff.flagsCollection.isSelected, Tristate.isFalse);
+          expect(north.flagsCollection.isToggled, Tristate.none);
+
+          await _pump(
+            t,
+            capsule(autoFrame: true, layersOn: true, compass: true),
+          );
+
+          final autoOn = t.getSemantics(
+            find.byKey(const ValueKey('mapAutoFrameBtn')),
+          );
+          final layersOn = t.getSemantics(
+            find.byKey(const ValueKey('mapLayersBtn')),
+          );
+          final locateOn = t.getSemantics(
+            find.byKey(const ValueKey('mapLocateBtn')),
+          );
+
+          expect(autoOn.flagsCollection.isToggled, Tristate.isTrue);
+          expect(autoOn.flagsCollection.isSelected, Tristate.isTrue);
+          expect(layersOn.flagsCollection.isToggled, Tristate.isTrue);
+          expect(layersOn.flagsCollection.isSelected, Tristate.isTrue);
+          expect(locateOn.flagsCollection.isToggled, Tristate.isTrue);
+          expect(locateOn.flagsCollection.isSelected, Tristate.isTrue);
         } finally {
           handle.dispose();
         }

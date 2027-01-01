@@ -39,7 +39,8 @@ class ConnectionGlyph extends StatefulWidget {
   State<ConnectionGlyph> createState() => _ConnectionGlyphState();
 }
 
-class _ConnectionGlyphState extends State<ConnectionGlyph> with TickerProviderStateMixin {
+class _ConnectionGlyphState extends State<ConnectionGlyph>
+    with TickerProviderStateMixin {
   late final AnimationController _slash = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 240),
@@ -94,7 +95,8 @@ class _ConnectionGlyphState extends State<ConnectionGlyph> with TickerProviderSt
   @override
   Widget build(BuildContext context) {
     final t = context.tones;
-    final activeColor = widget.color ??
+    final activeColor =
+        widget.color ??
         switch (widget.phase) {
           ConnectionPhase.online => t.onTime,
           ConnectionPhase.reconnecting => t.accent,
@@ -107,10 +109,10 @@ class _ConnectionGlyphState extends State<ConnectionGlyph> with TickerProviderSt
         child: AnimatedBuilder(
           animation: Listenable.merge([_slash, _sweep]),
           builder: (context, _) => CustomPaint(
-            painter: _SignalPainter(
+            painter: ConnectionSignalPainter(
               phase: widget.phase,
               color: activeColor,
-              mutedColor: t.muted,
+              mutedColor: t.outline,
               slashProgress: _slash.value,
               sweepPhase: _sweep.value,
             ),
@@ -121,8 +123,9 @@ class _ConnectionGlyphState extends State<ConnectionGlyph> with TickerProviderSt
   }
 }
 
-class _SignalPainter extends CustomPainter {
-  _SignalPainter({
+@visibleForTesting
+class ConnectionSignalPainter extends CustomPainter {
+  ConnectionSignalPainter({
     required this.phase,
     required this.color,
     required this.mutedColor,
@@ -135,6 +138,10 @@ class _SignalPainter extends CustomPainter {
   final Color mutedColor;
   final double slashProgress;
   final double sweepPhase;
+
+  /// Effective arc color for the current [phase] (opaque [mutedColor] when offline).
+  @visibleForTesting
+  Color get offlineArcColor => mutedColor;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -150,7 +157,7 @@ class _SignalPainter extends CustomPainter {
         final wave = math.sin((sweepPhase * 2 * math.pi) - index * 1.15);
         return (0.42 + 0.58 * ((wave + 1) * 0.5)).clamp(0.32, 1.0);
       }
-      return isOffline ? 0.52 : 1.0;
+      return 1.0;
     }
 
     final paint = Paint()
@@ -194,7 +201,7 @@ class _SignalPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_SignalPainter old) =>
+  bool shouldRepaint(ConnectionSignalPainter old) =>
       old.phase != phase ||
       old.color != color ||
       old.mutedColor != mutedColor ||

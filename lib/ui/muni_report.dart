@@ -192,15 +192,12 @@ class _MuniReportFormState extends State<_MuniReportForm> {
 
   Widget _row(String label, Widget value) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 2),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 92,
-          child: Text(label, style: TextStyle(color: context.tones.muted)),
-        ),
-        Expanded(child: value),
-      ],
+    child: ResponsiveLabelValueRow(
+      labelWidth: 92,
+      spacing: 0,
+      stackedSpacing: 2,
+      label: Text(label, style: TextStyle(color: context.tones.muted)),
+      value: value,
     ),
   );
 
@@ -220,18 +217,15 @@ class _MuniReportFormState extends State<_MuniReportForm> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
+          SectionHeading(
             l.muniReportLink,
             style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 10),
           if (_status == _Status.done) ...[
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                l.muniReportThanks,
-                style: const TextStyle(fontSize: 15),
-              ),
+            LiveStatus.text(
+              l.muniReportThanks,
+              style: const TextStyle(fontSize: 15),
             ),
             const SizedBox(height: 12),
             FilledButton(
@@ -322,12 +316,9 @@ class _MuniReportFormState extends State<_MuniReportForm> {
             if (_status == _Status.failed)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
-                child: Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    l.muniReportFailed,
-                    style: TextStyle(fontSize: 13, color: t.problemFg),
-                  ),
+                child: LiveStatus.text(
+                  l.muniReportFailed,
+                  style: TextStyle(fontSize: 13, color: t.problemFg),
                 ),
               ),
             const SizedBox(height: 10),

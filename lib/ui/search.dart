@@ -26,6 +26,7 @@ import 'muni_panel.dart' show MuniBadge;
 import 'rules_screen.dart' show LiveAlertButton;
 import 'stop_screen.dart';
 import 'theme.dart';
+import 'walk_directions.dart';
 import 'widgets.dart';
 
 /// The search has the keyboard or results open: the phone's back closes it before it does anything else.
@@ -685,8 +686,16 @@ class _SearchFieldState extends State<SearchField> {
         subtitle: p.label.isEmpty
             ? null
             : Text(p.label, maxLines: 1, overflow: TextOverflow.ellipsis),
-        trailing: store.city.plan
-            ? IconButton(
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              tooltip: tx.routeWalkMapsTip,
+              icon: Icon(Icons.directions_walk, size: 20, color: t.muted),
+              onPressed: () => openWalkDirections((p.lat, p.lon)),
+            ),
+            if (store.city.plan)
+              IconButton(
                 tooltip: tx.mapPlanToPlace,
                 icon: Icon(
                   Icons.directions,
@@ -696,8 +705,9 @@ class _SearchFieldState extends State<SearchField> {
                   _clear();
                   showPlanner(to: (label: title, pts: [(p.lat, p.lon)]));
                 },
-              )
-            : null,
+              ),
+          ],
+        ),
         onTap: () => _pick(_Recent.place(title, p.lat, p.lon, p.label)),
       );
     }
@@ -746,6 +756,12 @@ class _SearchFieldState extends State<SearchField> {
               icon: Icon(Icons.north_west, size: 20, color: t.muted),
               onPressed: () => _complete(p.name),
             ),
+            if (warn == null)
+              IconButton(
+                tooltip: context.l10n.routeWalkMapsTip,
+                icon: Icon(Icons.directions_walk, size: 20, color: t.muted),
+                onPressed: () => openWalkDirections((p.lat, p.lon)),
+              ),
             if (store.city.plan && warn == null)
               IconButton(
                 tooltip: context.l10n.mapPlanToPlace,
