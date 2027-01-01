@@ -36,6 +36,7 @@ import '../data/live.dart' show nextArrivalsAt;
 import '../data/locate.dart';
 import '../data/store.dart';
 import '../l10n/l10n.dart';
+import 'active_poll.dart';
 import 'alert_sheet.dart';
 import 'map_sel.dart';
 import 'plan_rows.dart';
@@ -1535,7 +1536,8 @@ class _DirectCard extends StatefulWidget {
   State<_DirectCard> createState() => _DirectCardState();
 }
 
-class _DirectCardState extends State<_DirectCard> {
+class _DirectCardState extends State<_DirectCard>
+    with WidgetsBindingObserver, ActivePollMixin {
   List<Arrival> _arrivals = [];
   int _at = 0; // when _arrivals were read (s): their ETAs count down from then
   bool _asked = false;
@@ -1554,7 +1556,7 @@ class _DirectCardState extends State<_DirectCard> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (widget.live && _timer == null) _start();
+    if (widget.live && pollActive && _timer == null) _start();
   }
 
   @override
@@ -1570,6 +1572,17 @@ class _DirectCardState extends State<_DirectCard> {
     _gen++;
     _arrivals = [];
     _asked = false;
+    if (widget.live && pollActive) _start();
+  }
+
+  @override
+  void onPollPause() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  @override
+  void onPollResume() {
     if (widget.live) _start();
   }
 
@@ -1580,8 +1593,11 @@ class _DirectCardState extends State<_DirectCard> {
   }
 
   void _start() {
+    if (!widget.live || !pollActive || _timer != null) return;
     _load();
-    _timer = Timer.periodic(const Duration(seconds: 30), (_) => _load());
+    _timer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (widget.live && pollActive) _load();
+    });
   }
 
   // The buses of the shown variant coming to the boarding stop, from the citywide tiles around it.
