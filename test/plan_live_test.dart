@@ -13,12 +13,13 @@ PlanLeg _ride(
   String from = 'a',
   String to = 'b',
   String? mode,
+  String? headsign = 'Σύνταγμα',
   List<String> alternatives = const [],
 }) => PlanLeg(
   kind: 'ride',
   line: line,
   mode: mode,
-  headsign: 'Σύνταγμα',
+  headsign: headsign,
   run: 'scheduled-run',
   departAt: _now + start,
   arriveAt: _now + end,
@@ -44,6 +45,70 @@ PlanArrival _bus(
 }) => (line: line, headsign: headsign, at: _now + at, run: run);
 
 void main() {
+  test('a stop board must not supply a missing planned direction', () {
+    final trip = _trip([_ride('040', 300, 600, headsign: null)]);
+    final plan = PlanResponse(itineraries: [trip]);
+    final result = adjustPlanToLive(plan, {
+      'a': [_bus('040', 310, headsign: 'Πειραιάς')],
+    }, _now);
+    expect(result.itineraries.single, same(trip));
+  });
+
+  test('a single tracked bus can only serve one trip on the same path', () {
+    final first = _trip([_ride('040', 300, 600)]);
+    final later = _trip([_ride('040', 600, 900)]);
+    final result = adjustPlanToLive(PlanResponse(itineraries: [later, first]), {
+      'a': [_bus('040', 450, headsign: ' ΣΥΝΤΑΓΜΑ ')],
+    }, _now);
+    expect(result.itineraries.first, same(later));
+    expect(result.itineraries.last.rides.single.live, isTrue);
+  });
+
+  test('keeping the access walk cannot move a live transfer into reach', () {
+    final trip = _trip([
+      const PlanLeg(
+        kind: 'walk',
+        departAt: _now,
+        arriveAt: _now + 20,
+        fromAt: _from,
+        toAt: _from,
+      ),
+      _ride('040', 20, 320),
+      _ride('550', 400, 700, from: 'b', to: 'c'),
+    ]);
+    final result = adjustPlanToLive(PlanResponse(itineraries: [trip]), {
+      'a': [_bus('040', -10)],
+      'b': [_bus('550', 300), _bus('550', 410)],
+    }, _now);
+    final rides = result.itineraries.single.rides;
+    expect(rides.first.arriveAt, _now + 320);
+    expect(rides.last.departAt, _now + 410);
+    expect(rides.last.live, isTrue);
+  });
+
+  test('a 30-second miss after a live delay only affects bus transfers', () {
+    PlanLeg transfer(String mode, List<PlanArrival> board) {
+      final trip = _trip([
+        _ride('040', 300, 600),
+        _ride('550', 720, 1200, from: 'b', to: 'c', mode: mode),
+      ]);
+      return adjustPlanToLive(PlanResponse(itineraries: [trip]), {
+        'a': [_bus('040', 450)],
+        'b': board,
+      }, _now).itineraries.single.rides.last;
+    }
+
+    final early = _bus('550', 720);
+    final missed = transfer('bus', [early]);
+    expect(missed.live, isFalse);
+    expect(missed.missed, isTrue);
+    expect(transfer('suburban', []).missed, isFalse);
+    final next = transfer('trolley', [early, _bus('550', 750)]);
+    expect(next.live, isTrue);
+    expect(next.departAt, _now + 750);
+    expect(next.missed, isFalse);
+  });
+
   test(
     'only live arrivals from the matching direction retime the corridor',
     () {

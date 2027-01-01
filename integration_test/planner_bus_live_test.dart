@@ -58,11 +58,14 @@ void main() {
           r'/v2/plan\?',
           (_) => json({
             'itineraries': [
-              _trip([_ride('550', now + 240, now + 900, 'A', 'B')]),
+              _trip([
+                _ride('550', now + 240, now + 900, 'A', 'B')
+                  ..remove('headsign'),
+              ]),
               _trip([_ride('040', now + 480, now + 1140, 'C', 'D')]),
               _trip([
                 _ride('022', now + 240, now + 540, 'E', 'F'),
-                _ride('025', now + 660, now + 960, 'F', 'D'),
+                _ride('025', now + 870, now + 1170, 'F', 'D'),
               ]),
             ],
             'stops': {
@@ -75,6 +78,20 @@ void main() {
           final stop = request.url.pathSegments.last;
           return json({
             'arrivals': [
+              if (stop == 'oasa:A')
+                {
+                  'line': 'oasa:550',
+                  'headsign': 'Πειραιάς',
+                  'source': 'live',
+                  'at': now + 240,
+                },
+              if (stop == 'oasa:F')
+                {
+                  'line': 'oasa:025',
+                  'headsign': 'Σύνταγμα',
+                  'source': 'live',
+                  'at': now + 870,
+                },
               if (stop == 'oasa:C' || stop == 'oasa:E')
                 {
                   'line': stop == 'oasa:C' ? 'oasa:040' : 'oasa:022',

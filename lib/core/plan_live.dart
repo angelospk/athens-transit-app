@@ -91,6 +91,7 @@ Itinerary _adjust(
   var ready = nowS + accessS;
   final legs = List<PlanLeg>.of(it.legs);
   var changed = false;
+  var liveBefore = false;
   var rideIndex = 0;
   for (var n = first; n < legs.length; n++) {
     final leg = it.legs[n];
@@ -98,7 +99,8 @@ Itinerary _adjust(
     final slot = (path, rideIndex);
     if (leg.kind == 'ride') rideIndex++;
     final planned = n == first ? leg.departAt : max(leg.departAt, ready);
-    final boarding = isPlanBus(leg, plan)
+    final bus = isPlanBus(leg, plan);
+    final boarding = bus
         ? _nextBus(
             leg,
             boards[leg.fromStop] ?? const [],
@@ -111,6 +113,8 @@ Itinerary _adjust(
         : null;
     if (boarding != null) used[slot] = boarding.at;
     final mode = leg.mode ?? plan.lineMode(leg.line ?? '');
+    // A live delay can put a bus connection out of reach, even by seconds.
+    final grace = bus && liveBefore ? 0 : _boardingGraceS;
     final missed =
         leg.missed ||
         (leg.kind == 'ride' &&
@@ -118,9 +122,14 @@ Itinerary _adjust(
             boarding == null &&
             mode != 'metro' &&
             mode != 'tram' &&
-            ready > leg.departAt + _boardingGraceS);
+            ready > leg.departAt + grace);
+    if (boarding != null) liveBefore = true;
     final gap = n == first ? 0 : max(0, leg.departAt - it.legs[n - 1].arriveAt);
-    final depart = boarding?.at ?? (leg.kind == 'walk' ? ready + gap : planned);
+    // Keep the walk when a live first bus was just due. Do it before picking
+    // connections so their tracked departures never move with this correction.
+    final depart = n == first && boarding != null && boarding.at < nowS
+        ? ready
+        : boarding?.at ?? (leg.kind == 'walk' ? ready + gap : planned);
     ready = depart + duration;
     if (depart != leg.departAt || boarding != null || missed != leg.missed) {
       legs[n] = leg.retimed(
@@ -136,22 +145,6 @@ Itinerary _adjust(
 
   var start = legs[first].departAt;
   if (legs[first].live) {
-    if (start < nowS) {
-      // A live first ride inside the boarding grace can be before now: move it
-      // (and the legs after it) forward, leaving room for the access walk.
-      final target = nowS + accessS;
-      final delta = target - start;
-      for (var n = first; n < legs.length; n++) {
-        final leg = legs[n];
-        legs[n] = leg.retimed(
-          leg.departAt + delta,
-          leg.arriveAt + delta,
-          missed: leg.missed,
-        );
-      }
-      start = target;
-    }
-    start = max(nowS, start);
     for (var n = first - 1; n >= 0; n--) {
       final leg = it.legs[n];
       final depart = max(nowS, start - (leg.arriveAt - leg.departAt));
@@ -179,14 +172,14 @@ PlanArrival? _nextBus(
   int from,
   int until,
 ) {
-  final headsign = fold(leg.headsign ?? '');
+  final headsign = fold(leg.headsign ?? '').trim();
   PlanArrival? next;
   for (final bus in arrivals) {
     if (bus.line != leg.line && !leg.altLines.contains(bus.line)) continue;
     if (bus.at < from || bus.at > until || (next != null && bus.at >= next.at))
       continue;
-    final head = fold(bus.headsign ?? '');
-    if (headsign.isNotEmpty && head.isNotEmpty && headsign != head) continue;
+    final head = fold(bus.headsign ?? '').trim();
+    if (head.isNotEmpty && headsign != head) continue;
     next = bus;
   }
   return next;
