@@ -389,65 +389,7 @@ String fold(String s) {
 // way fold to one letter (η ι υ ει οι → i, ω → o, αι → e, θ th → q (not 8: «8η» is a number), χ ch h x ξ ks → x,
 // β b μπ mp → v, ντ nt δ → d, γγ γκ ng → g); double letters are one. Rough on purpose: a few more names
 // match, never fewer.
-const _greek = {
-  'α': 'a',
-  'β': 'v',
-  'γ': 'g',
-  'δ': 'd',
-  'ε': 'e',
-  'ζ': 'z',
-  'η': 'i',
-  'θ': 'th',
-  'ι': 'i',
-  'κ': 'k',
-  'λ': 'l',
-  'μ': 'm',
-  'ν': 'n',
-  'ξ': 'ks',
-  'ο': 'o',
-  'π': 'p',
-  'ρ': 'r',
-  'σ': 's',
-  'τ': 't',
-  'υ': 'y',
-  'φ': 'f',
-  'χ': 'ch',
-  'ψ': 'ps',
-  'ω': 'o',
-};
-const _latin = {
-  'th': 'q',
-  'ch': 'x',
-  'kh': 'x',
-  'ks': 'x',
-  'ph': 'f',
-  'gh': 'g',
-  'dh': 'd',
-  'ou': 'u',
-  'au': 'av',
-  'eu': 'ev',
-  'ai': 'e',
-  'ei': 'i',
-  'oi': 'i',
-  'mp': 'v',
-  'mb': 'v',
-  'nt': 'd',
-  'gg': 'g',
-  'gk': 'g',
-  'ng': 'g',
-  'b': 'v',
-  'c': 'k',
-  'h': 'x',
-  'w': 'o',
-  'y': 'i',
-};
-final _latinRe = RegExp(
-  (_latin.keys.toList()..sort((a, b) => b.length - a.length)).join('|'),
-);
-final _greekDiphthong = RegExp('[αε]υ|ου');
-final _greekLetter = RegExp('[α-ω]');
-final _afBeforeConsonant = RegExp(r'([ae])f(?=[^aeiouy\s])');
-final _doubled = RegExp(r'(\p{L})\1+', unicode: true);
+final _unicodeLetter = RegExp(r'\p{L}', unicode: true);
 final _doubleVowel = RegExp(r'([aeiouy])\1');
 final _tripleLetter = RegExp(r'(\p{L})\1\1+', unicode: true);
 final _doubleOneLetter = RegExp(r'^(\p{L})\1$', unicode: true);
@@ -458,30 +400,265 @@ final _doubledKeys = <String, String>{};
 int debugGreeklishComputeCount = 0;
 
 @visibleForTesting
+int debugWordSplitCount = 0;
+
+@visibleForTesting
 void debugClearGreeklishCache() {
   _keys.clear();
   _doubledKeys.clear();
 }
 
-String _greeklishFromFolded(String f, {bool doubles = false}) {
+bool _isLetterCodeUnit(int cu) {
+  if (cu < 0x80) {
+    return (cu >= 0x61 && cu <= 0x7A) || (cu >= 0x41 && cu <= 0x5A);
+  }
+  if (cu >= 0x03B1 && cu <= 0x03C9) return true;
+  return _unicodeLetter.hasMatch(String.fromCharCode(cu));
+}
+
+bool _isVowelOrSpace(int cu) {
+  if (cu < 0x80) {
+    return cu == 0x20 ||
+        cu == 0x61 || // a
+        cu == 0x65 || // e
+        cu == 0x69 || // i
+        cu == 0x6F || // o
+        cu == 0x75 || // u
+        cu == 0x79 || // y
+        (cu >= 0x09 && cu <= 0x0D);
+  }
+  return cu == 0x00A0 ||
+      cu == 0x1680 ||
+      (cu >= 0x2000 && cu <= 0x200A) ||
+      cu == 0x2028 ||
+      cu == 0x2029 ||
+      cu == 0x202F ||
+      cu == 0x205F ||
+      cu == 0x3000 ||
+      cu == 0xFEFF;
+}
+
+/// Converts an already-folded string [f] into its rough Greeklish search key.
+String greeklishFromFolded(String f, {bool doubles = false}) {
   assert(() {
     debugGreeklishComputeCount++;
     return true;
   }());
-  var k = f
-      .replaceAllMapped(
-        _greekDiphthong,
-        (m) => '${_greek[m[0]![0]]}u',
-      ) // the υ of αυ ευ ου is not an i
-      .replaceAllMapped(_greekLetter, (m) => _greek[m[0]!] ?? m[0]!)
-      .replaceAll('ph', 'f')
-      .replaceAllMapped(
-        _afBeforeConsonant,
-        (m) => '${m[1]}v',
-      ) // «efkarpia» = «eukarpia»
-      .replaceAllMapped(_latinRe, (m) => _latin[m[0]!]!);
-  if (!doubles) k = k.replaceAllMapped(_doubled, (m) => m[1]!);
-  return k;
+  final n = f.length;
+  if (n == 0) return '';
+
+  // Pass 1: Greek diphthongs ([αεο]υ -> [aeo]u) + Greek letters ([α-ω]) + streaming 'ph' -> 'f'.
+  final buf = Uint16List(n * 2);
+  var len = 0;
+
+  void push(int cu) {
+    if (cu == 0x68 && len > 0 && buf[len - 1] == 0x70) {
+      // 'ph' -> 'f'
+      buf[len - 1] = 0x66;
+    } else {
+      buf[len++] = cu;
+    }
+  }
+
+  for (var i = 0; i < n; i++) {
+    final cu = f.codeUnitAt(i);
+    if (cu >= 0x03B1 && cu <= 0x03C9) {
+      if ((cu == 0x03B1 || cu == 0x03B5 || cu == 0x03BF) &&
+          i + 1 < n &&
+          f.codeUnitAt(i + 1) == 0x03C5) {
+        // αυ -> au, ευ -> eu, ου -> ou (the υ is not an i)
+        push(
+          cu == 0x03B1
+              ? 0x61
+              : cu == 0x03B5
+              ? 0x65
+              : 0x6F,
+        );
+        push(0x75);
+        i++;
+        continue;
+      }
+      switch (cu) {
+        case 0x03B1: // α -> a
+          push(0x61);
+        case 0x03B2: // β -> v
+          push(0x76);
+        case 0x03B3: // γ -> g
+          push(0x67);
+        case 0x03B4: // δ -> d
+          push(0x64);
+        case 0x03B5: // ε -> e
+          push(0x65);
+        case 0x03B6: // ζ -> z
+          push(0x7A);
+        case 0x03B7: // η -> i
+          push(0x69);
+        case 0x03B8: // θ -> th
+          push(0x74);
+          push(0x68);
+        case 0x03B9: // ι -> i
+          push(0x69);
+        case 0x03BA: // κ -> k
+          push(0x6B);
+        case 0x03BB: // λ -> l
+          push(0x6C);
+        case 0x03BC: // μ -> m
+          push(0x6D);
+        case 0x03BD: // ν -> n
+          push(0x6E);
+        case 0x03BE: // ξ -> ks
+          push(0x6B);
+          push(0x73);
+        case 0x03BF: // ο -> o
+          push(0x6F);
+        case 0x03C0: // π -> p
+          push(0x70);
+        case 0x03C1: // ρ -> r
+          push(0x72);
+        case 0x03C2: // ς (unchanged if present)
+          push(0x03C2);
+        case 0x03C3: // σ -> s
+          push(0x73);
+        case 0x03C4: // τ -> t
+          push(0x74);
+        case 0x03C5: // υ -> y
+          push(0x79);
+        case 0x03C6: // φ -> f
+          push(0x66);
+        case 0x03C7: // χ -> ch
+          push(0x63);
+          push(0x68);
+        case 0x03C8: // ψ -> ps
+          push(0x70);
+          push(0x73);
+        case 0x03C9: // ω -> o
+          push(0x6F);
+      }
+    } else {
+      push(cu);
+    }
+  }
+
+  // Pass 2: ([ae])f(?=[^aeiouy\s]) -> \1v («efkarpia» = «eukarpia», «aphr» = «avr»).
+  for (var i = 0; i + 2 < len; i++) {
+    final c0 = buf[i];
+    if ((c0 == 0x61 || c0 == 0x65) &&
+        buf[i + 1] == 0x66 &&
+        !_isVowelOrSpace(buf[i + 2])) {
+      buf[i + 1] = 0x76;
+    }
+  }
+
+  // Pass 3: Latin digraphs and single-letter folding + optional duplicate-letter collapsing.
+  final out = StringBuffer();
+  var prev = -1;
+  void emit(int cu) {
+    if (!doubles && cu == prev && _isLetterCodeUnit(cu)) return;
+    out.writeCharCode(cu);
+    prev = cu;
+  }
+
+  for (var i = 0; i < len; i++) {
+    final c0 = buf[i];
+    final c1 = i + 1 < len ? buf[i + 1] : 0;
+    switch (c0) {
+      case 0x74: // t
+        if (c1 == 0x68) {
+          emit(0x71); // th -> q
+          i++;
+        } else {
+          emit(c0);
+        }
+      case 0x63: // c
+        if (c1 == 0x68) {
+          emit(0x78); // ch -> x
+          i++;
+        } else {
+          emit(0x6B); // c -> k
+        }
+      case 0x6B: // k
+        if (c1 == 0x68 || c1 == 0x73) {
+          emit(0x78); // kh, ks -> x
+          i++;
+        } else {
+          emit(c0);
+        }
+      case 0x67: // g
+        if (c1 == 0x68 || c1 == 0x67 || c1 == 0x6B) {
+          emit(0x67); // gh, gg, gk -> g
+          i++;
+        } else {
+          emit(c0);
+        }
+      case 0x64: // d
+        if (c1 == 0x68) {
+          emit(0x64); // dh -> d
+          i++;
+        } else {
+          emit(c0);
+        }
+      case 0x6F: // o
+        if (c1 == 0x75) {
+          emit(0x75); // ou -> u
+          i++;
+        } else if (c1 == 0x69) {
+          emit(0x69); // oi -> i
+          i++;
+        } else {
+          emit(c0);
+        }
+      case 0x61: // a
+        if (c1 == 0x75) {
+          emit(0x61); // au -> av
+          emit(0x76);
+          i++;
+        } else if (c1 == 0x69) {
+          emit(0x65); // ai -> e
+          i++;
+        } else {
+          emit(c0);
+        }
+      case 0x65: // e
+        if (c1 == 0x75) {
+          emit(0x65); // eu -> ev
+          emit(0x76);
+          i++;
+        } else if (c1 == 0x69) {
+          emit(0x69); // ei -> i
+          i++;
+        } else {
+          emit(c0);
+        }
+      case 0x6D: // m
+        if (c1 == 0x70 || c1 == 0x62) {
+          emit(0x76); // mp, mb -> v
+          i++;
+        } else {
+          emit(c0);
+        }
+      case 0x6E: // n
+        if (c1 == 0x74) {
+          emit(0x64); // nt -> d
+          i++;
+        } else if (c1 == 0x67) {
+          emit(0x67); // ng -> g
+          i++;
+        } else {
+          emit(c0);
+        }
+      case 0x62: // b -> v
+        emit(0x76);
+      case 0x68: // h -> x
+        emit(0x78);
+      case 0x77: // w -> o
+        emit(0x6F);
+      case 0x79: // y -> i
+        emit(0x69);
+      default:
+        emit(c0);
+    }
+  }
+  return out.toString();
 }
 
 /// True when a query's doubled letters look intentional: a doubled Latin vowel, any letter three or
@@ -498,7 +675,7 @@ String greeklish(String s, {bool doubles = false}) {
   final cache = doubles ? _doubledKeys : _keys;
   final cached = cache[s];
   if (cached != null) return cached;
-  final k = _greeklishFromFolded(fold(s), doubles: doubles);
+  final k = greeklishFromFolded(fold(s), doubles: doubles);
   if (cache.length > 50000) cache.clear();
   cache[s] = k;
   return k;
@@ -611,19 +788,27 @@ class _StopMeta {
   final Map<int, Set<int>> adj;
   final Map<int, List<(String, int, int)>> passes;
   List<Map<String, _End>>? ends; // built on first use (stopDirections)
-  late final List<List<String>> words = [
-    for (final f in folded) _words(f),
-  ]; // built on first use (stopHits)
+  late final List<List<String>> words = _buildWords(
+    folded,
+  ); // built on first use (stopHits)
   late final List<String> greeklishNames = _buildGreeklishNames();
   late final List<String> doubledGreeklishNames = _buildGreeklishNames(
     doubles: true,
   );
+  late final List<List<String>> greeklishWords = _buildWords(greeklishNames);
+
+  static List<List<String>> _buildWords(List<String> names) {
+    final seen = <String, List<String>>{};
+    return [
+      for (final name in names) seen.putIfAbsent(name, () => _words(name)),
+    ];
+  }
 
   List<String> _buildGreeklishNames({bool doubles = false}) {
     final seen = <String, String>{};
     return [
       for (final f in folded)
-        seen.putIfAbsent(f, () => _greeklishFromFolded(f, doubles: doubles)),
+        seen.putIfAbsent(f, () => greeklishFromFolded(f, doubles: doubles)),
     ];
   }
 
@@ -871,10 +1056,21 @@ String towardText(Toward t) =>
 List<String> linesOfStop(TripIndex ix, int k) =>
     k < 0 || k >= ix.s.length ? const [] : sortLines(_linesPerStop(ix)[k]);
 
+/// True when [cu] is an ASCII letter/digit, a folded Greek letter, or another Unicode letter/digit.
+bool isWordCodeUnit(int cu) {
+  if (cu < 0x80) {
+    return (cu >= 0x61 && cu <= 0x7A) ||
+        (cu >= 0x30 && cu <= 0x39) ||
+        (cu >= 0x41 && cu <= 0x5A);
+  }
+  if (cu >= 0x03B1 && cu <= 0x03C9) return true;
+  return _letterOrDigit.hasMatch(String.fromCharCode(cu));
+}
+
 // True when a word of [name] starts with [q] (a word begins after any non-letter, non-digit).
 bool _wordStarts(String name, String q) {
   for (var i = name.indexOf(q); i >= 0; i = name.indexOf(q, i + 1)) {
-    if (i == 0 || !_letterOrDigit.hasMatch(name[i - 1])) return true;
+    if (i == 0 || !isWordCodeUnit(name.codeUnitAt(i - 1))) return true;
   }
   return false;
 }
@@ -1072,13 +1268,31 @@ final _abbrevOf = {
     for (final w in e.value) w: e.key,
   },
 };
-final _wordSplitRe = RegExp(r'[^\p{L}\p{N}]+', unicode: true);
 final _endingRe = RegExp('[αεηιουωσ]+\$');
 
-List<String> _words(String folded) => [
-  for (final w in folded.split(_wordSplitRe))
-    if (w.isNotEmpty) w,
-];
+/// Splits [folded] into non-empty runs of letter/digit code units without Unicode regex overhead.
+List<String> splitWords(String folded) {
+  assert(() {
+    debugWordSplitCount++;
+    return true;
+  }());
+  final n = folded.length;
+  if (n == 0) return const [];
+  final out = <String>[];
+  var start = -1;
+  for (var i = 0; i < n; i++) {
+    if (isWordCodeUnit(folded.codeUnitAt(i))) {
+      if (start < 0) start = i;
+    } else if (start >= 0) {
+      out.add(folded.substring(start, i));
+      start = -1;
+    }
+  }
+  if (start >= 0) out.add(folded.substring(start, n));
+  return out;
+}
+
+List<String> _words(String folded) => splitWords(folded);
 
 // The short form a query word stands for: one of the table, or (from 3 letters) the start of a full form
 // still being typed («πλατ», «λεωφ»).
@@ -1141,7 +1355,7 @@ List<int> stopHits(
       }
       if (idx == 0) {
         b0.add(i);
-      } else if (!_letterOrDigit.hasMatch(name[idx - 1]) ||
+      } else if (!isWordCodeUnit(name.codeUnitAt(idx - 1)) ||
           _wordStarts(name, query)) {
         b2.add(i);
       } else {
@@ -1161,7 +1375,7 @@ List<int> stopHits(
         if (idx < 0) continue;
         final r = idx == 0
             ? 0
-            : (!_letterOrDigit.hasMatch(name[idx - 1]) || _wordStarts(name, k)
+            : (!isWordCodeUnit(name.codeUnitAt(idx - 1)) || _wordStarts(name, k)
                   ? 2
                   : 4);
         if (r < best) {
@@ -1238,9 +1452,9 @@ List<int> stopHits(
     if (latin) {
       final key = greeklish(query);
       if (key.length >= 4) {
-        for (var i = 0; i < meta.greeklishNames.length; i++) {
-          final words = _words(meta.greeklishNames[i]);
-          if (words.any((w) => withinOneEdit(w, key))) fuzzy.add(i);
+        final gwords = meta.greeklishWords;
+        for (var i = 0; i < gwords.length; i++) {
+          if (gwords[i].any((w) => withinOneEdit(w, key))) fuzzy.add(i);
         }
       }
     } else {
