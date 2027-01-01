@@ -2,6 +2,7 @@
 // joining at the bus station; a start is a button and the stops below are its route's, with its buses.
 // Heraklion 12 (four routes) the same; 50 (thirteen school runs) is a list «Διάλεξε διαδρομή».
 import 'package:athens_transit/core/city.dart';
+import 'package:athens_transit/ui/map_sel.dart';
 import 'package:athens_transit/core/nearby.dart' show fold;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,7 +12,8 @@ import 'backends.dart';
 import 'harness.dart';
 
 // A text by its letters, whatever its accents (the app puts them back on the operator's capitals).
-Finder named(String s) => find.byWidgetPredicate((w) => w is Text && fold(w.data ?? '') == fold(s));
+Finder named(String s) =>
+    find.byWidgetPredicate((w) => w is Text && fold(w.data ?? '') == fold(s));
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -32,23 +34,40 @@ void main() {
       expect(find.text('21 στάσεις'), findsOneWidget);
       await busRow(t, 'h1');
       await busRow(t, 'h2');
-      expect(find.byKey(const ValueKey('bus-h3')), findsNothing); // the airport's bus is on another route
+      expect(
+        find.byKey(const ValueKey('bus-h3')),
+        findsNothing,
+      ); // the airport's bus is on another route
       await idle(t, const Duration(seconds: 2));
 
       await t.binding.handlePopRoute();
       await idle(t, const Duration(milliseconds: 600));
-      await t.binding.handlePopRoute();
+      expect(
+        mapSel.value,
+        isNull,
+      ); // Another Back from home would exit Android.
       await openLine(t, '12');
       await t.tap(named('ΕΛ.ΜΕ.ΠΑ. (ΕΛΛΗΝΙΚΟ ΜΕΣΟΓΕΙΑΚΟ ΠΑΝΕΠΙΣΤΗΜΙΟ)').first);
       await waitFor(t, find.text('4 αφετηρίες · πάτα μία για τη διαδρομή της'));
-      await t.tap(named('Καλλιθεα – Κατσαμπα'));
+      await t.tap(find.byKey(const ValueKey('sheetGrip')));
+      await idle(t, const Duration(milliseconds: 600));
+      final start = named('Καλλιθεα – Κατσαμπα');
+      await Scrollable.ensureVisible(t.element(start), alignment: .6);
+      await waitFor(t, start.hitTestable());
+      await t.tap(start);
       await idle(t, const Duration(seconds: 1));
+      // Selecting the route returns the sheet to half height. Reveal its heading.
+      await t.tap(find.byKey(const ValueKey('sheetGrip')));
+      await idle(t, const Duration(milliseconds: 600));
       await inLineCard(t, named('Από Καλλιθεα – Κατσαμπα'));
       await idle(t, const Duration(seconds: 2));
 
       await t.binding.handlePopRoute();
       await idle(t, const Duration(milliseconds: 600));
-      await t.binding.handlePopRoute();
+      expect(
+        mapSel.value,
+        isNull,
+      ); // Another Back from home would exit Android.
       await openLine(t, '50');
       await t.tap(named('ΣΧΟΛΙΚΟ').first);
       await inLineCard(t, find.text('Διάλεξε διαδρομή (13)'));

@@ -1,5 +1,4 @@
 // Refs #95 and #96: saved stops stay useful on airplane mode, even when too far to walk.
-import 'package:athens_transit/core/athens_time.dart';
 import 'package:athens_transit/data/store.dart';
 import 'package:athens_transit/ui/go_home_card.dart';
 import 'package:athens_transit/ui/map_screen.dart';
@@ -88,17 +87,13 @@ void main() {
       final net = athens()
         ..on(r'/v1/lines/054/schedule$', (_) {
           if (!scheduleAvailable) return json({}, 503);
-          final now = athensWall(DateTime.now().toUtc());
-          final minutes = now.hour * 60 + now.minute + 15;
-          final time =
-              '${minutes ~/ 60}:${(minutes % 60).toString().padLeft(2, '0')}';
           return json({
             'directions': [
               {
                 'direction': 0,
                 'headsign': 'ΑΦΕΤΗΡΙΑ - ΤΕΡΜΑ',
                 'departures': [
-                  {'t': time},
+                  {'t': timetableTime(15)},
                 ],
               },
             ],

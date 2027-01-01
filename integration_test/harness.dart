@@ -10,12 +10,14 @@ import 'dart:convert';
 
 import 'package:athens_transit/background/disruption_push.dart';
 import 'package:athens_transit/background/trip_bg.dart';
+import 'package:athens_transit/core/athens_time.dart';
 import 'package:athens_transit/core/city.dart';
 import 'package:athens_transit/core/names.dart';
 import 'package:athens_transit/data/app_update.dart';
 import 'package:athens_transit/data/store.dart';
 import 'package:athens_transit/l10n/l10n.dart';
 import 'package:athens_transit/main.dart';
+import 'package:athens_transit/ui/map_screen.dart';
 import 'package:athens_transit/ui/welcome.dart';
 import 'package:flutter/material.dart' show TextField;
 import 'package:flutter/widgets.dart';
@@ -33,6 +35,15 @@ http.Response json(Object? body, [int status = 200]) =>
 
 /// Seconds since the epoch, now.
 int nowS() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
+
+/// [minutes] ahead, in the 03:00–03:00 service-day clock the app compares schedules against.
+/// Before 03:00 the hours pass 24, and a late run may pass 27:00 instead of wrapping.
+String timetableTime(int minutes) {
+  final w = athensWall(DateTime.now().toUtc());
+  final nowMin = (w.hour < 3 ? w.hour + 24 : w.hour) * 60 + w.minute;
+  final dep = nowMin + minutes;
+  return '${(dep ~/ 60).toString().padLeft(2, '0')}:${(dep % 60).toString().padLeft(2, '0')}';
+}
 
 class RecordingTripOps implements TripBgOps {
   final calls = <String>[];
@@ -240,7 +251,21 @@ Future<void> waitUntil(
   throw TestFailure('Timed out waiting for $description');
 }
 
+// MapLibre installs its native channel asynchronously. Wait before switching
+// cities or tearing down a short scenario that just created the platform view.
+Future<void> waitForMap(WidgetTester t) async {
+  final screen = find.byType(MapScreen);
+  await waitUntil(
+    t,
+    () =>
+        screen.evaluate().length == 1 &&
+        t.state<MapScreenState>(screen).controller != null,
+    'the native map',
+  );
+}
+
 Future<Finder> openCityPicker(WidgetTester t) async {
+  await waitForMap(t);
   final menu = find.byTooltip('Μενού').hitTestable();
   await waitFor(t, menu);
   await t.tap(menu);
@@ -251,6 +276,12 @@ Future<Finder> openCityPicker(WidgetTester t) async {
     (w) => w is TextField && w.decoration?.hintText == 'Βρες πόλη…',
   );
   await waitFor(t, filter.hitTestable());
+  final route = ModalRoute.of(t.element(filter))!;
+  await waitUntil(
+    t,
+    () => route.animation!.isCompleted,
+    'the city sheet to finish opening',
+  );
   return filter;
 }
 

@@ -291,6 +291,35 @@ void main() {
       },
     );
 
+    testWidgets('a translucent handle taps but lets the sheet drag', (t) async {
+      var taps = 0;
+      var distance = 0.0;
+      await t.pumpWidget(
+        _app(
+          child: Stack(
+            children: [
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onVerticalDragUpdate: (d) => distance += d.delta.dy,
+                child: const SizedBox.expand(),
+              ),
+              AccessibleHandle(
+                label: 'Expand',
+                behavior: HitTestBehavior.translucent,
+                onActivate: () => taps++,
+                child: const SizedBox(width: 120, height: 28),
+              ),
+            ],
+          ),
+        ),
+      );
+      final handle = find.byType(AccessibleHandle);
+      await t.tap(handle);
+      await t.drag(handle, const Offset(0, 100));
+      expect(taps, 1);
+      expect(distance, greaterThan(0));
+    });
+
     testWidgets(
       'AccessibleHandle activates on Enter and Space, exposes button semantics and focus ring',
       (t) async {

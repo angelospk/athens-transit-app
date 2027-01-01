@@ -1518,39 +1518,44 @@ class _AccessibleHandleState extends State<AccessibleHandle> {
             ),
           }
         : const <Type, Action<Intent>>{};
+    Widget gestures(Widget child) => GestureDetector(
+      behavior: widget.behavior,
+      onTap: widget.onActivate,
+      onVerticalDragUpdate: widget.onVerticalDragUpdate,
+      onVerticalDragEnd: widget.onVerticalDragEnd,
+      child: child,
+    );
+    final translucent = widget.behavior == HitTestBehavior.translucent;
+    final focus = FocusableActionDetector(
+      enabled: enabled,
+      focusNode: widget.focusNode,
+      autofocus: widget.autofocus,
+      actions: actions,
+      onShowFocusHighlight: (show) {
+        if (_showHighlight != show && mounted) {
+          setState(() => _showHighlight = show);
+        }
+      },
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: _showHighlight
+            ? BoxDecoration(
+                borderRadius:
+                    widget.borderRadius ?? BorderRadius.circular(Ds.rPill),
+                border: Border.all(color: t.accent, width: 2),
+              )
+            : const BoxDecoration(),
+        child: translucent ? widget.child : gestures(widget.child),
+      ),
+    );
     return Semantics(
       button: true,
       enabled: enabled,
       label: widget.label,
       onTap: widget.onActivate,
-      child: FocusableActionDetector(
-        enabled: enabled,
-        focusNode: widget.focusNode,
-        autofocus: widget.autofocus,
-        actions: actions,
-        onShowFocusHighlight: (show) {
-          if (_showHighlight != show && mounted) {
-            setState(() => _showHighlight = show);
-          }
-        },
-        child: DecoratedBox(
-          position: DecorationPosition.foreground,
-          decoration: _showHighlight
-              ? BoxDecoration(
-                  borderRadius:
-                      widget.borderRadius ?? BorderRadius.circular(Ds.rPill),
-                  border: Border.all(color: t.accent, width: 2),
-                )
-              : const BoxDecoration(),
-          child: GestureDetector(
-            behavior: widget.behavior,
-            onTap: widget.onActivate,
-            onVerticalDragUpdate: widget.onVerticalDragUpdate,
-            onVerticalDragEnd: widget.onVerticalDragEnd,
-            child: widget.child,
-          ),
-        ),
-      ),
+      // The focus ring and mouse region would otherwise block drags
+      // on the sheet below the translucent handle.
+      child: translucent ? gestures(IgnorePointer(child: focus)) : focus,
     );
   }
 }

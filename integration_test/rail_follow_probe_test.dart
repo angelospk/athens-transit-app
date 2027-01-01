@@ -43,15 +43,14 @@ void main() {
       await waitFor(t, find.byKey(const ValueKey('tripFocusCard')));
       await idle(t, const Duration(seconds: 1));
       debugPrint('TRACE focus ${screenText()}');
-      for (var k = 0; k < 2; k++) {
-        await openTripAllSteps(t);
-        await t.pumpAndSettle();
-        final advance = find.byKey(const ValueKey('tripAdvanceBtn'));
-        await t.ensureVisible(advance);
-        await t.tap(advance);
-        await idle(t, const Duration(milliseconds: 900));
-        debugPrint('TRACE next ${screenText()}');
-      }
+      // Save while waiting so the timetable can drive the departure check.
+      await openTripAllSteps(t);
+      await t.pumpAndSettle();
+      final advance = find.byKey(const ValueKey('tripAdvanceBtn'));
+      await t.ensureVisible(advance);
+      await t.tap(advance);
+      await waitFor(t, find.textContaining('Περιμένεις'));
+      await waitFor(t, find.textContaining(planClock(n + 780)));
       final shown = screenText();
       await idle(t, const Duration(seconds: 2));
       await TripBg.pending;
@@ -75,6 +74,13 @@ void main() {
         debugPrint('TRACE request $url');
       }
       debugPrint('TRACE missing=${net.missing}');
+      // A manual boarding is a separate transition from the timetable tick.
+      await openTripAllSteps(t);
+      await t.pumpAndSettle();
+      await t.ensureVisible(advance);
+      await t.tap(advance);
+      await waitFor(t, find.text('Κατέβα: Αεροδρόμιο'));
+      await waitFor(t, find.text('Αναίρεση επιβίβασης'));
       await t.tap(find.byKey(const ValueKey('tripStopBtn')));
       await waitFor(t, find.text('Κοντά σου'));
       await TripBg.pending;
