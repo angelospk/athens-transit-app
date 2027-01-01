@@ -158,3 +158,8 @@ Google Stitch Loop reads this file and PR feedback. Treat reviewer comments on S
 - **No global live-update pause control** without an explicit product decision and a visible paused state (rejected on #161).
 - **Feed line badge text colour**: keep a feed's `text_color` when its contrast against the line colour is at least 4.5:1; fall back to pure black or white only when it fails (see #167 and web parity).
 - Do not re-propose a change that a PR comment already rejected. Do not add refactors or ornaments that do not help riders or fit the app's existing native design system.
+
+
+- **Cached next-bus estimates**: go-home/next-bus estimates must record their reference time and expire when the bus passes or the walking window to its stop closes. Offline polls must let the countdown recompute; cached estimates must never keep looking live after their time.
+- **Colored badge/bar/chip text**: every colored line badge, planner bar, and ride chip must use the shared `badgeTextColor(bg, preferred)` helper (keep feed `text_color` only when contrast is at least 4.5:1, otherwise pure black or white). Never trust feed `text_color` raw or fall back to `#16181B`.
+- **Concurrent static loads**: dedupe in-flight `LiveHub.loadStatics` per line so the same timetables are not fetched twice in parallel.
