@@ -192,15 +192,12 @@ class _MuniReportFormState extends State<_MuniReportForm> {
 
   Widget _row(String label, Widget value) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 2),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 92,
-          child: Text(label, style: TextStyle(color: context.tones.muted)),
-        ),
-        Expanded(child: value),
-      ],
+    child: ResponsiveLabelValueRow(
+      labelWidth: 92,
+      spacing: 0,
+      stackedSpacing: 2,
+      label: Text(label, style: TextStyle(color: context.tones.muted)),
+      value: value,
     ),
   );
 
