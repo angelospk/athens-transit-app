@@ -101,6 +101,112 @@ class SectionHeading extends StatelessWidget {
   );
 }
 
+/// A label-value row that aligns [label] beside [value] horizontally at standard text scales and
+/// stacks [label] above [value] when `MediaQuery.textScalerOf(context)` exceeds [reflowTextScale]
+/// or available width is narrower than [minHorizontalWidth] (WCAG 2.2 SC 1.4.4, Failure F69).
+///
+/// When stacked, [label] remains before [value] to preserve logical reading order and focus
+/// traversal for TalkBack and VoiceOver.
+class ResponsiveLabelValueRow extends StatelessWidget {
+  const ResponsiveLabelValueRow({
+    super.key,
+    required this.label,
+    required this.value,
+    this.labelWidth,
+    this.spacing = 8,
+    this.stackedSpacing = 4,
+    this.reflowTextScale = 1.3,
+    this.minHorizontalWidth = 220,
+    this.crossAxisAlignment = CrossAxisAlignment.start,
+    this.stackedCrossAxisAlignment = CrossAxisAlignment.stretch,
+  });
+
+  final Widget label;
+  final Widget value;
+
+  /// Fixed width for [label] in horizontal layout (with [value] expanded). When null, [label] is
+  /// expanded and [value] takes its intrinsic width.
+  final double? labelWidth;
+  final double spacing;
+  final double stackedSpacing;
+  final double reflowTextScale;
+  final double minHorizontalWidth;
+  final CrossAxisAlignment crossAxisAlignment;
+  final CrossAxisAlignment stackedCrossAxisAlignment;
+
+  @override
+  Widget build(BuildContext context) {
+    final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final stack =
+            textScale > reflowTextScale ||
+            constraints.maxWidth < minHorizontalWidth;
+        if (stack) {
+          return Column(
+            crossAxisAlignment: stackedCrossAxisAlignment,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              label,
+              if (stackedSpacing > 0) SizedBox(height: stackedSpacing),
+              value,
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: crossAxisAlignment,
+          children: [
+            if (labelWidth != null)
+              SizedBox(width: labelWidth, child: label)
+            else
+              Expanded(child: label),
+            if (spacing > 0) SizedBox(width: spacing),
+            if (labelWidth != null) Expanded(child: value) else value,
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// A box whose minimum width scales with `MediaQuery.textScalerOf(context)` so tabular numeric
+/// readouts and short inline values expand instead of clipping at up to 200% text scale
+/// (WCAG 2.2 SC 1.4.4, Technique G179, Advisory Technique C17).
+class ScaledMinWidthBox extends StatelessWidget {
+  const ScaledMinWidthBox({
+    super.key,
+    required this.minWidth,
+    required this.child,
+    this.referenceFontSize = 14,
+    this.alignment = Alignment.center,
+  }) : assert(minWidth >= 0),
+       assert(referenceFontSize > 0);
+
+  final double minWidth;
+  final Widget child;
+  final double referenceFontSize;
+  final AlignmentGeometry? alignment;
+
+  @override
+  Widget build(BuildContext context) {
+    final scale =
+        MediaQuery.textScalerOf(context).scale(referenceFontSize) /
+        referenceFontSize;
+    final effectiveMinWidth = max(minWidth, minWidth * scale);
+    return ConstrainedBox(
+      constraints: BoxConstraints(minWidth: effectiveMinWidth),
+      child: alignment == null
+          ? child
+          : Align(
+              alignment: alignment!,
+              widthFactor: 1,
+              heightFactor: 1,
+              child: child,
+            ),
+    );
+  }
+}
+
 /// The warning under a numbered-address result: unconfirmed house number or ambiguous match; null for a confirmed
 /// or ordinary place.
 String? addressWarning(

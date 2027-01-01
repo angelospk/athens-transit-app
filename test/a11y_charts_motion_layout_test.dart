@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:athens_transit/core/live_quality.dart';
 import 'package:athens_transit/core/models.dart';
+import 'package:athens_transit/core/muni.dart';
 import 'package:athens_transit/core/near_home.dart';
 import 'package:athens_transit/data/api.dart';
 import 'package:athens_transit/data/cache.dart';
@@ -10,13 +11,16 @@ import 'package:athens_transit/data/live.dart';
 import 'package:athens_transit/data/store.dart';
 import 'package:athens_transit/l10n/l10n.dart';
 import 'package:athens_transit/ui/alert_sheet.dart';
+import 'package:athens_transit/ui/alerts_screen.dart';
 import 'package:athens_transit/ui/help.dart';
 import 'package:athens_transit/ui/levels.dart';
 import 'package:athens_transit/ui/line_panel.dart';
 import 'package:athens_transit/ui/line_speed.dart';
 import 'package:athens_transit/ui/map_screen.dart';
 import 'package:athens_transit/ui/map_sel.dart';
+import 'package:athens_transit/ui/muni_report.dart';
 import 'package:athens_transit/ui/quality_pill.dart';
+import 'package:athens_transit/ui/settings_screen.dart';
 import 'package:athens_transit/ui/stats_screen.dart';
 import 'package:athens_transit/ui/stop_screen.dart';
 import 'package:athens_transit/ui/theme.dart';
@@ -512,133 +516,500 @@ void main() {
     });
   });
 
-  group(
-    'Requirement 4: Fluid layout at 200% text scale on 320 dp viewport',
-    () {
-      testWidgets(
-        'AlertSheet leave-now bar, JoinShape, HomeBar, and WalkPill have zero overflow at 2.0x on 320dp',
-        (t) async {
-          t.view.physicalSize = const Size(320, 800);
-          t.view.devicePixelRatio = 1.0;
-          addTearDown(t.view.reset);
+  group('Requirement 4: Fluid layout at 200% text scale on 320 dp viewport', () {
+    testWidgets(
+      'AlertSheet leave-now bar, JoinShape, HomeBar, and WalkPill have zero overflow at 2.0x on 320dp',
+      (t) async {
+        t.view.physicalSize = const Size(320, 800);
+        t.view.devicePixelRatio = 1.0;
+        addTearDown(t.view.reset);
 
-          final st = LineStatic.fromJson(
-            jsonDecode(File('test/fixtures/lines-040.json').readAsStringSync())
-                as Map<String, dynamic>,
+        final st = LineStatic.fromJson(
+          jsonDecode(File('test/fixtures/lines-040.json').readAsStringSync())
+              as Map<String, dynamic>,
+        );
+        final vid = st.variants.keys.first;
+        final sid = st.variants[vid]!.stops[10];
+        final info = st.stops[sid]!;
+        final client = MockClient((_) async => http.Response('', 503));
+        final (store, api, live) = await _deps(client);
+
+        // 1. AlertSheet in leave-now mode with walk bar rendered
+        await t.pumpWidget(
+          _app(
+            store: store,
+            api: api,
+            live: live,
+            textScaler: const TextScaler.linear(2.0),
+            child: SingleChildScrollView(
+              child: AlertSheet(
+                stop: StopRef(
+                  name: info.name,
+                  lat: info.lat,
+                  lon: info.lon,
+                  lines: const ['040'],
+                ),
+                line: '040',
+                variantId: vid,
+                st: st,
+                stopIndex: 10,
+                etaS: 900,
+                leave: true,
+              ),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+        // Trigger walk fallback so the leave-now bar (_bar) and ChoiceChips render.
+        await t.ensureVisible(find.text('Use my location'));
+        await t.pumpAndSettle();
+        await t.tap(find.text('Use my location'));
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull);
+        expect(find.textContaining('walk'), findsWidgets);
+
+        // 2. JoinShape (_StartPick) in line_panel.dart
+        await t.pumpWidget(
+          _app(
+            textScaler: const TextScaler.linear(2.0),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: JoinShape(
+                names: const ['ΑΦΕΤΗΡΙΑ ΠΕΙΡΑΙΑΣ', 'ΑΦΕΤΗΡΙΑ ΝΕΟ ΦΑΛΗΡΟ'],
+                picked: 0,
+                join: 'ΣΥΓΓΡΟΥ ΦΙΞ',
+                end: 'ΣΥΝΤΑΓΜΑ',
+                color: Colors.blue,
+                onPick: (_) {},
+              ),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull);
+        expect(
+          t.getSize(find.byType(JoinShape)).height,
+          greaterThan(46.0 * 2 + 36),
+        );
+
+        // 3. HomeBar folded & open
+        homeOpen.value = false;
+        await t.pumpWidget(
+          _app(
+            textScaler: const TextScaler.linear(2.0),
+            child: const Center(child: HomeBar()),
+          ),
+        );
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull);
+        expect(
+          t.getSize(find.byType(HomeBar)).height,
+          greaterThanOrEqualTo(76),
+        );
+
+        homeOpen.value = true;
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull);
+        expect(
+          t.getSize(find.byType(HomeBar)).height,
+          greaterThanOrEqualTo(66),
+        );
+
+        // 4. WalkPill
+        await t.pumpWidget(
+          _app(
+            textScaler: const TextScaler.linear(2.0),
+            child: const Center(
+              child: WalkPill(
+                place: NearPlace(
+                  kind: NearKind.bus,
+                  name: 'ΣΥΝΤΑΓΜΑ',
+                  lat: 37.97,
+                  lon: 23.73,
+                  distM: 320,
+                  lines: ['040'],
+                ),
+              ),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull);
+        expect(
+          t.getSize(find.byType(WalkPill)).height,
+          greaterThanOrEqualTo(48),
+        );
+      },
+    );
+
+    testWidgets(
+      'ResponsiveLabelValueRow and ScaledMinWidthBox adapt to 2.0x text scale',
+      (t) async {
+        t.view.physicalSize = const Size(400, 600);
+        t.view.devicePixelRatio = 1.0;
+        addTearDown(t.view.reset);
+
+        // 1.0x on standard width: horizontal layout, label beside value
+        await t.pumpWidget(
+          _app(
+            textScaler: TextScaler.noScaling,
+            child: const Padding(
+              padding: EdgeInsets.all(16),
+              child: Column(
+                children: [
+                  ResponsiveLabelValueRow(
+                    labelWidth: 92,
+                    label: Text('Municipality'),
+                    value: Text('Chalandri'),
+                  ),
+                  ScaledMinWidthBox(
+                    minWidth: 30,
+                    referenceFontSize: 18,
+                    child: Text('5′', style: TextStyle(fontSize: 18)),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull);
+        expect(
+          t.getTopLeft(find.text('Municipality')).dy,
+          equals(t.getTopLeft(find.text('Chalandri')).dy),
+        );
+        expect(
+          t.getTopLeft(find.text('Chalandri')).dx,
+          greaterThan(t.getTopLeft(find.text('Municipality')).dx),
+        );
+        expect(
+          t.getSize(find.byType(ScaledMinWidthBox)).width,
+          greaterThanOrEqualTo(30),
+        );
+
+        // 2.0x text scale: stacked label-above-value and scaled min width
+        await t.pumpWidget(
+          _app(
+            textScaler: const TextScaler.linear(2.0),
+            child: const Padding(
+              padding: EdgeInsets.all(16),
+              child: Column(
+                children: [
+                  ResponsiveLabelValueRow(
+                    labelWidth: 92,
+                    label: Text('Municipality'),
+                    value: Text('Chalandri'),
+                  ),
+                  ScaledMinWidthBox(
+                    minWidth: 30,
+                    referenceFontSize: 18,
+                    child: Text('5′', style: TextStyle(fontSize: 18)),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull);
+        expect(
+          t.getTopLeft(find.text('Chalandri')).dy,
+          greaterThanOrEqualTo(t.getBottomLeft(find.text('Municipality')).dy),
+        );
+        expect(
+          t.getSize(find.byType(ScaledMinWidthBox)).width,
+          greaterThanOrEqualTo(60),
+        );
+      },
+    );
+
+    testWidgets(
+      'AlertsScreen renders full diversion note and date range at 2.0x on 320dp (EN & EL)',
+      (t) async {
+        t.view.physicalSize = const Size(320, 800);
+        t.view.devicePixelRatio = 1.0;
+        addTearDown(t.view.reset);
+
+        for (final (locale, expectedNote) in [
+          (
+            english,
+            'The map shows the normal route: OASA does not provide diversion geometry.',
+          ),
+          (
+            greek,
+            'Ο χάρτης δείχνει την κανονική διαδρομή: ο ΟΑΣΑ δεν δίνει γεωμετρία εκτροπής.',
+          ),
+        ]) {
+          final client = MockClient((r) async {
+            return http.Response(
+              jsonEncode({
+                'updated_at': 1700000000,
+                'alerts': [
+                  {
+                    'id': 'oasa:div1',
+                    'source': 'oasa',
+                    'title': 'Τροποποίηση γραμμής 040 λόγω έργων στο κέντρο',
+                    'url': 'https://www.oasa.gr/blog/div1',
+                    'published': 1000,
+                    'from': '2026-01-01',
+                    'until': '2030-12-31',
+                    'lines': ['oasa:040'],
+                  },
+                ],
+              }),
+              200,
+              headers: _jsonHeaders,
+            );
+          });
+          final (store, api, live) = await _deps(client);
+          addTearDown(live.dispose);
+          addTearDown(store.dispose);
+
+          await t.pumpWidget(
+            KeyedSubtree(
+              key: ValueKey(locale),
+              child: _app(
+                store: store,
+                api: api,
+                live: live,
+                locale: locale,
+                textScaler: const TextScaler.linear(2.0),
+                child: const AlertsScreen(),
+              ),
+            ),
           );
-          final vid = st.variants.keys.first;
-          final sid = st.variants[vid]!.stops[10];
-          final info = st.stops[sid]!;
+          await t.pumpAndSettle();
+          expect(t.takeException(), isNull);
+
+          final cardFinder = find.byKey(const ValueKey('alert-oasa:div1'));
+          expect(cardFinder, findsOneWidget);
+          expect(t.getSize(cardFinder).height, greaterThanOrEqualTo(48));
+
+          final dateFinder = find.textContaining('2026-01-01');
+          expect(dateFinder, findsOneWidget);
+          final dateWidget = t.widget<Text>(dateFinder);
+          expect(dateWidget.maxLines, isNull);
+          expect(dateWidget.overflow, isNot(TextOverflow.ellipsis));
+
+          await t.tap(cardFinder);
+          await t.pumpAndSettle();
+          expect(t.takeException(), isNull);
+
+          final noteFinder = find.text(expectedNote);
+          expect(noteFinder, findsOneWidget);
+          final noteWidget = t.widget<Text>(noteFinder);
+          expect(noteWidget.maxLines, isNull);
+          expect(noteWidget.overflow, isNot(TextOverflow.ellipsis));
+        }
+      },
+    );
+
+    testWidgets(
+      'SettingsScreen walk stepper and segmented buttons have zero overflow at 2.0x on 320dp (EN & EL)',
+      (t) async {
+        t.view.physicalSize = const Size(320, 800);
+        t.view.devicePixelRatio = 1.0;
+        addTearDown(t.view.reset);
+
+        for (final locale in [english, greek]) {
           final client = MockClient((_) async => http.Response('', 503));
           final (store, api, live) = await _deps(client);
+          addTearDown(live.dispose);
+          addTearDown(store.dispose);
+          store.setWalkMin(12);
 
-          // 1. AlertSheet in leave-now mode with walk bar rendered
           await t.pumpWidget(
-            _app(
-              store: store,
-              api: api,
-              live: live,
-              textScaler: const TextScaler.linear(2.0),
-              child: SingleChildScrollView(
-                child: AlertSheet(
-                  stop: StopRef(
-                    name: info.name,
-                    lat: info.lat,
-                    lon: info.lon,
-                    lines: const ['040'],
-                  ),
-                  line: '040',
-                  variantId: vid,
-                  st: st,
-                  stopIndex: 10,
-                  etaS: 900,
-                  leave: true,
-                ),
-              ),
-            ),
-          );
-          await t.pumpAndSettle();
-          // Trigger walk fallback so the leave-now bar (_bar) and ChoiceChips render.
-          await t.ensureVisible(find.text('Use my location'));
-          await t.pumpAndSettle();
-          await t.tap(find.text('Use my location'));
-          await t.pumpAndSettle();
-          expect(t.takeException(), isNull);
-          expect(find.textContaining('walk'), findsWidgets);
-
-          // 2. JoinShape (_StartPick) in line_panel.dart
-          await t.pumpWidget(
-            _app(
-              textScaler: const TextScaler.linear(2.0),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: JoinShape(
-                  names: const ['ΑΦΕΤΗΡΙΑ ΠΕΙΡΑΙΑΣ', 'ΑΦΕΤΗΡΙΑ ΝΕΟ ΦΑΛΗΡΟ'],
-                  picked: 0,
-                  join: 'ΣΥΓΓΡΟΥ ΦΙΞ',
-                  end: 'ΣΥΝΤΑΓΜΑ',
-                  color: Colors.blue,
-                  onPick: (_) {},
-                ),
+            KeyedSubtree(
+              key: ValueKey(locale),
+              child: _app(
+                store: store,
+                api: api,
+                live: live,
+                locale: locale,
+                textScaler: const TextScaler.linear(2.0),
+                child: const SettingsScreen(),
               ),
             ),
           );
           await t.pumpAndSettle();
           expect(t.takeException(), isNull);
+
+          // Segmented buttons in Look group: labels must wrap cleanly (no maxLines: 1 / softWrap: false).
+          for (final segKey in const [
+            ValueKey('settingsTheme'),
+            ValueKey('settingsLanguage'),
+          ]) {
+            final texts = t.widgetList<Text>(
+              find.descendant(
+                of: find.byKey(segKey),
+                matching: find.byType(Text),
+              ),
+            );
+            expect(texts, isNotEmpty);
+            for (final text in texts) {
+              expect(text.maxLines, isNull);
+              expect(text.softWrap, isNot(isFalse));
+            }
+          }
+
+          // Scroll to walk-time stepper and planner view segments.
+          await t.scrollUntilVisible(
+            find.byKey(const ValueKey('settingsWalk')),
+            200,
+            scrollable: find.byType(Scrollable).first,
+          );
+          await t.pumpAndSettle();
+          expect(t.takeException(), isNull);
+
+          final walkRow = find.byKey(const ValueKey('settingsWalk'));
+          final readoutBox = find.descendant(
+            of: walkRow,
+            matching: find.byType(ScaledMinWidthBox),
+          );
+          expect(readoutBox, findsOneWidget);
+          expect(t.getSize(readoutBox).width, greaterThanOrEqualTo(60));
           expect(
-            t.getSize(find.byType(JoinShape)).height,
-            greaterThan(46.0 * 2 + 36),
+            find.descendant(of: walkRow, matching: find.text('12′')),
+            findsOneWidget,
           );
 
-          // 3. HomeBar folded & open
-          homeOpen.value = false;
-          await t.pumpWidget(
-            _app(
-              textScaler: const TextScaler.linear(2.0),
-              child: const Center(child: HomeBar()),
+          // Stepper reflows below the walk title on 320dp at 2.0x.
+          final walkTitle = find.descendant(
+            of: walkRow,
+            matching: find.text(lookupAppLocalizations(locale).settingsWalk),
+          );
+          expect(
+            t.getTopLeft(readoutBox).dy,
+            greaterThanOrEqualTo(t.getBottomLeft(walkTitle).dy),
+          );
+
+          // Stepper buttons preserve 48x48dp touch targets.
+          for (final btn
+              in find
+                  .descendant(of: walkRow, matching: find.byType(IconButton))
+                  .evaluate()) {
+            final size = btn.size!;
+            expect(size.width, greaterThanOrEqualTo(48));
+            expect(size.height, greaterThanOrEqualTo(48));
+          }
+
+          await t.scrollUntilVisible(
+            find.byKey(const ValueKey('settingsPlanView')),
+            200,
+            scrollable: find.byType(Scrollable).first,
+          );
+          await t.pumpAndSettle();
+          expect(t.takeException(), isNull);
+
+          for (final text in t.widgetList<Text>(
+            find.descendant(
+              of: find.byKey(const ValueKey('settingsPlanView')),
+              matching: find.byType(Text),
             ),
-          );
-          await t.pumpAndSettle();
-          expect(t.takeException(), isNull);
-          expect(
-            t.getSize(find.byType(HomeBar)).height,
-            greaterThanOrEqualTo(76),
-          );
+          )) {
+            expect(text.maxLines, isNull);
+            expect(text.softWrap, isNot(isFalse));
+          }
+        }
+      },
+    );
 
-          homeOpen.value = true;
-          await t.pumpAndSettle();
-          expect(t.takeException(), isNull);
-          expect(
-            t.getSize(find.byType(HomeBar)).height,
-            greaterThanOrEqualTo(66),
-          );
+    testWidgets(
+      '_MuniReportForm stacks labels above values with zero overflow at 2.0x on 320dp (EN & EL)',
+      (t) async {
+        t.view.physicalSize = const Size(320, 800);
+        t.view.devicePixelRatio = 1.0;
+        addTearDown(t.view.reset);
 
-          // 4. WalkPill
+        const line1 = MuniLine(
+          routes: ['osm:r10'],
+          ref: 'Β1',
+          name: 'Πολύδροσο – Κοιμητήριο',
+          services: [
+            MuniService(
+              days: [1, 2, 3, 4, 5, 6, 7],
+              at: 'Πολύδροσο',
+              times: ['23:57', '23:58'],
+            ),
+          ],
+        );
+        const line2 = MuniLine(
+          routes: ['osm:r20'],
+          ref: 'Γ',
+          name: 'Κέντρο – Πλατεία',
+          services: [],
+        );
+        const table = MuniTable(
+          municipality: 'Δήμος Χαλανδρίου',
+          checked: '2026-11-05',
+          valid: null,
+          source: 'https://www.chalandri.gr/x',
+          lines: [line1, line2],
+        );
+        const items = <MuniReportItem>[
+          (table: table, line: line1, shown: ['23:57 · 23:58 (από Πολύδροσο)']),
+          (table: table, line: line2, shown: []),
+        ];
+
+        for (final locale in [english, greek]) {
+          final l10n = lookupAppLocalizations(locale);
+          final client = MockClient((_) async => http.Response('', 503));
+          final (store, api, live) = await _deps(client);
+          addTearDown(live.dispose);
+          addTearDown(store.dispose);
+
           await t.pumpWidget(
-            _app(
-              textScaler: const TextScaler.linear(2.0),
-              child: const Center(
-                child: WalkPill(
-                  place: NearPlace(
-                    kind: NearKind.bus,
-                    name: 'ΣΥΝΤΑΓΜΑ',
-                    lat: 37.97,
-                    lon: 23.73,
-                    distM: 320,
-                    lines: ['040'],
-                  ),
+            KeyedSubtree(
+              key: ValueKey(locale),
+              child: _app(
+                store: store,
+                api: api,
+                live: live,
+                locale: locale,
+                textScaler: const TextScaler.linear(2.0),
+                child: const MuniReportLink(
+                  items: items,
+                  stop: 'Πλατεία Χαλανδρίου',
                 ),
               ),
             ),
           );
           await t.pumpAndSettle();
           expect(t.takeException(), isNull);
+
+          await t.tap(find.text(l10n.muniReportLink));
+          await t.pumpAndSettle();
+          expect(t.takeException(), isNull);
+
+          // Verify labels stack cleanly above values at 2.0x text scale.
+          final muniLabel = find.text(l10n.muniReportMunicipality);
+          final muniValue = find.text('Χαλανδρίου');
+          expect(muniLabel, findsOneWidget);
+          expect(muniValue, findsOneWidget);
           expect(
-            t.getSize(find.byType(WalkPill)).height,
-            greaterThanOrEqualTo(48),
+            t.getTopLeft(muniValue).dy,
+            greaterThanOrEqualTo(t.getBottomLeft(muniLabel).dy),
           );
-        },
-      );
-    },
-  );
+
+          final stopLabel = find.text(l10n.muniReportStop);
+          final stopValue = find.text('Πλατεία Χαλανδρίου');
+          expect(stopLabel, findsOneWidget);
+          expect(stopValue, findsOneWidget);
+          expect(
+            t.getTopLeft(stopValue).dy,
+            greaterThanOrEqualTo(t.getBottomLeft(stopLabel).dy),
+          );
+
+          final shownLabel = find.text(l10n.muniReportShown);
+          final shownValue = find.text('23:57 · 23:58 (από Πολύδροσο)');
+          expect(shownLabel, findsOneWidget);
+          expect(shownValue, findsOneWidget);
+          expect(
+            t.getTopLeft(shownValue).dy,
+            greaterThanOrEqualTo(t.getBottomLeft(shownLabel).dy),
+          );
+        }
+      },
+    );
+  });
 }

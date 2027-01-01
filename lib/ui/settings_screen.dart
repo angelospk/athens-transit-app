@@ -81,36 +81,41 @@ class SettingsScreen extends StatelessWidget {
                 Padding(
                   key: const ValueKey('settingsWalk'),
                   padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: _texts(t, l.settingsWalk, l.settingsWalkNote),
-                      ),
-                      IconButton(
-                        tooltip: l.commonLess,
-                        color: t.accent,
-                        onPressed: () => store.setWalkMin(store.walkMin - 1),
-                        icon: const Icon(Icons.remove),
-                      ),
-                      SizedBox(
-                        width: 30,
-                        child: Text(
-                          l.minutesShort(store.walkMin),
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                            fontFeatures: Ds.tabular,
+                  child: ResponsiveLabelValueRow(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    stackedSpacing: 8,
+                    minHorizontalWidth: 300,
+                    label: _texts(t, l.settingsWalk, l.settingsWalkNote),
+                    value: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: l.commonLess,
+                          color: t.accent,
+                          onPressed: () => store.setWalkMin(store.walkMin - 1),
+                          icon: const Icon(Icons.remove),
+                        ),
+                        ScaledMinWidthBox(
+                          minWidth: 30,
+                          referenceFontSize: 18,
+                          child: Text(
+                            l.minutesShort(store.walkMin),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              fontFeatures: Ds.tabular,
+                            ),
                           ),
                         ),
-                      ),
-                      IconButton(
-                        tooltip: l.commonMore,
-                        color: t.accent,
-                        onPressed: () => store.setWalkMin(store.walkMin + 1),
-                        icon: const Icon(Icons.add),
-                      ),
-                    ],
+                        IconButton(
+                          tooltip: l.commonMore,
+                          color: t.accent,
+                          onPressed: () => store.setWalkMin(store.walkMin + 1),
+                          icon: const Icon(Icons.add),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 // UX v2 7A/7C: the planner's timed trips as rows or on one time axis. Under its note, full width.
@@ -379,12 +384,7 @@ Widget _segments<T>(
                     borderRadius: BorderRadius.circular(Ds.rSm),
                   )
                 : null,
-            child: Text(
-              label,
-              maxLines: 1,
-              softWrap: false,
-              textAlign: TextAlign.center,
-            ),
+            child: Text(label, textAlign: TextAlign.center),
           ),
         ),
       ),
