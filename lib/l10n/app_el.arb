@@ -952,7 +952,14 @@
   "alertOnSunday": "την Κυριακή",
   "alertScheduleOffline": "Δεν φόρτωσε το πρόγραμμα. Δοκίμασε ξανά με σύνδεση.",
   "alertNoLocation": "Δεν βρέθηκε η θέση σου (άδεια ή GPS). Βάλε τον χρόνο περπατήματος με το χέρι.",
-  "alertWeeklySet": "Κανόνας: Δε–Πα τέτοια ώρα.",
+  "alertWeeklySet": "Κανόνας: {days} τέτοια ώρα.",
+  "@alertWeeklySet": {
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
   "alertWeeklyInexact": "Χωρίς άδεια για ακριβή ξυπνητήρια μπορεί να ξεκινά λίγα λεπτά αργότερα.",
   "alertLeaveSet": "Θα σου πούμε πότε να φύγεις για το {line}.",
   "@alertLeaveSet": {
@@ -1157,7 +1164,13 @@
       }
     }
   },
-  "alertWeekdays": "Κάθε καθημερινή τέτοια ώρα;",
+  "alertRepeat": "Επανάληψη",
+  "alertRepeatWeekdays": "Καθημερινές",
+  "alertRepeatEveryDay": "Κάθε μέρα",
+  "alertRepeatWeekend": "Σαββατοκύριακο",
+  "alertRepeatWeekdaysAction": "Ειδοποίησέ με τις καθημερινές",
+  "alertRepeatEveryDayAction": "Ειδοποίησέ με κάθε μέρα",
+  "alertRepeatWeekendAction": "Ειδοποίησέ με κάθε Σαββατοκύριακο",
   "alertLastOfDay": "Για το τελευταίο της ημέρας",
   "alertLastOfDaySub": "Ειδοποίηση 15′ πριν περάσει από εδώ, από το πρόγραμμα",
   "ruleEditMinutesBefore": "{n}′ πριν φτάσει",
