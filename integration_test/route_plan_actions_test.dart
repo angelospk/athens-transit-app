@@ -147,7 +147,8 @@ void main() {
   testWidgets(
     'a planned trip arms its start, shares it and opens its stop\'s board in place',
     (t) async {
-      var departAt = 0;
+      // Refreshes across a minute boundary must return the same trip.
+      final departAt = nowS() ~/ 60 * 60 + 120;
       final net = athens()
         ..on(
           r'trips\.json$',
@@ -165,11 +166,7 @@ void main() {
           }),
         )
         ..on(r'metro\.json$', (_) => json({'stations': []}))
-        ..on(r'/v2/plan\?', (_) {
-          // Built around the moment it is asked, so the trip is always two minutes away.
-          departAt = nowS() ~/ 60 * 60 + 120;
-          return json(_plan(departAt));
-        })
+        ..on(r'/v2/plan\?', (_) => json(_plan(departAt)))
         ..on('/v1/stops/$_stopId\$', (_) => json(_stopBoard(nowS() + 120)))
         ..on(
           '/v2/stops/$_stopId\$',
