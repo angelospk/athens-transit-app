@@ -840,16 +840,22 @@ class _PlannerScreenState extends State<PlannerScreen> {
   PlanResponse? _scheduledPlan, _livePlan;
   int? _boardsInFlight;
 
-  Future<PlanResponse> _withLiveBoards(api.Api api, PlanResponse plan) async {
+  Future<PlanResponse> _withLiveBoards(
+    api.Api api,
+    PlanResponse plan, {
+    bool refresh = false,
+  }) async {
     final boards = Map.fromEntries(
       await Future.wait([
-        for (final stop in planBoardStops(plan).take(16))
+        for (final stop in planBoardStops(plan, refresh: refresh).take(16))
           api
               .plannerArrivals(stop)
               .then((arrivals) => MapEntry(stop, arrivals)),
       ]),
     );
-    return boards.isEmpty ? plan : adjustPlanToLive(plan, boards, api.nowS);
+    return boards.isEmpty
+        ? plan
+        : adjustPlanToLive(plan, boards, api.nowS, refresh: refresh);
   }
 
   Future<void> _refreshBoards() async {
@@ -865,7 +871,11 @@ class _PlannerScreenState extends State<PlannerScreen> {
         seq != _planSeq)
       return;
     _boardsInFlight = seq;
-    final updated = await _withLiveBoards(Deps.of(context).api, plan);
+    final updated = await _withLiveBoards(
+      Deps.of(context).api,
+      plan,
+      refresh: true,
+    );
     if (_boardsInFlight == seq) _boardsInFlight = null;
     if (mounted && seq == _planSeq) setState(() => _livePlan = updated);
   }

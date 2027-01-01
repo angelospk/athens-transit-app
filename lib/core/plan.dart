@@ -122,6 +122,7 @@ class PlanLeg {
     int depart,
     int arrive, {
     PlanArrival? boarding,
+    String? source,
     bool? missed,
   }) => PlanLeg(
     kind: kind,
@@ -131,7 +132,7 @@ class PlanLeg {
         ? boarding!.headsign
         : headsign,
     run: boarding == null ? run : boarding.run,
-    source: boarding == null ? source : 'live',
+    source: boarding == null ? source ?? this.source : 'live',
     serviceStatus: serviceStatus,
     serviceNoticeUrl: serviceNoticeUrl,
     serviceNoticeTitle: serviceNoticeTitle,

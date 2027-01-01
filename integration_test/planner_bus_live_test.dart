@@ -62,7 +62,11 @@ void main() {
                 _ride('550', now + 240, now + 900, 'A', 'B')
                   ..remove('headsign'),
               ]),
-              _trip([_ride('040', now + 480, now + 1140, 'C', 'D')]),
+              _trip([
+                _ride('040', now + 420, now + 1080, 'C', 'D')
+                  ..['source'] = 'live'
+                  ..['run'] = 'confirmed',
+              ]),
               _trip([
                 _ride('022', now + 240, now + 540, 'E', 'F'),
                 _ride('025', now + 870, now + 1170, 'F', 'D'),
@@ -115,7 +119,13 @@ void main() {
         );
         expect(
           t.widget<PlanRow>(rows.first).it.rides.single.departAt,
-          now + 360,
+          now + 420,
+        );
+        expect(
+          net.asked.any(
+            (url) => Uri.parse(url).pathSegments.lastOrNull == 'oasa:C',
+          ),
+          isFalse,
         );
         expect(
           find.descendant(of: rows.at(1), matching: find.text('πρόγραμμα')),
