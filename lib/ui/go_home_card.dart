@@ -327,6 +327,25 @@ class TripCard extends StatefulWidget {
   State<TripCard> createState() => _TripCardState();
 }
 
+/// The displayed next-bus estimate, adjusted for elapsed time; null once the bus has passed or the walk
+/// window to reach its stop has closed.
+@visibleForTesting
+({HomeBoard b, Arrival a, int leaveS, int etaS})? goHomeNextForDisplay(
+  ({HomeBoard b, Arrival a, int leaveS, int atS})? raw,
+  int nowS,
+) {
+  if (raw == null) return null;
+  final delta = nowS - raw.atS;
+  final elapsedS = delta < 0 ? 0 : delta;
+  if (raw.a.etaS <= elapsedS || elapsedS > raw.leaveS) return null;
+  return (
+    b: raw.b,
+    a: raw.a,
+    leaveS: raw.leaveS - elapsedS,
+    etaS: raw.a.etaS - elapsedS,
+  );
+}
+
 class _TripCardState extends State<TripCard>
     with WidgetsBindingObserver, ActivePollMixin {
   Object? _key; // what the ways home were found for: the position (to ~100 m), home and the index
@@ -493,12 +512,7 @@ class _TripCardState extends State<TripCard>
     final soon =
         last.isNotEmpty &&
         last.first.at.difference(now).inSeconds <= _lastSoonS;
-    final rawNext = _next;
-    final rawElapsed = rawNext == null
-        ? 0
-        : Deps.of(context).live.nowS - rawNext.atS;
-    final elapsedS = rawElapsed < 0 ? 0 : rawElapsed;
-    final n = rawNext == null || rawNext.a.etaS <= elapsedS ? null : rawNext;
+    final n = goHomeNextForDisplay(_next, Deps.of(context).live.nowS);
     final title = n != null
         ? tx.goHomeWith(n.b.line, titleCase(n.b.stop))
         : _boards.isEmpty
@@ -515,16 +529,16 @@ class _TripCardState extends State<TripCard>
       kicker: widget.home ? tx.goHomeKickerHome : tx.goHomeKickerWork,
       title: title,
       lines: [
-        if (n != null) tx.goHomePassesIn(mins(n.a.etaS - elapsedS)),
+        if (n != null) tx.goHomePassesIn(mins(n.etaS)),
         if (_boards.isEmpty && widget.ix != null) tx.goHomeTapForRoute,
         if (n == null && _boards.isNotEmpty) tx.stopNoBus,
       ],
       minutesLabel: n == null ? null : tx.goHomeLeaveIn,
       minutes: n == null
           ? null
-          : ((n.leaveS - elapsedS) < 60
+          : (n.leaveS < 60
                 ? tx.commonNow
-                : tx.minutesShort(((n.leaveS - elapsedS) / 60).floor())),
+                : tx.minutesShort((n.leaveS / 60).floor())),
       foot: last.isEmpty
           ? null
           : Padding(

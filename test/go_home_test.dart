@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:athens_transit/core/eta.dart';
 import 'package:athens_transit/core/go_home.dart';
 import 'package:athens_transit/core/models.dart';
 import 'package:athens_transit/data/api.dart';
@@ -494,5 +495,35 @@ void main() {
         store.dispose();
       },
     );
+  });
+
+  test('goHomeNextForDisplay expires after the bus passes or the walk window closes', () {
+    final board = (
+      line: 'L3',
+      variant: 'out',
+      i: 0,
+      stop: 'BOARD',
+      at: (37.98, 23.73),
+      min: 1.0,
+      stopId: null,
+    );
+    const arr = Arrival(
+      line: 'L3',
+      variant: 'out',
+      headsign: '',
+      vehicleId: 'v',
+      etaS: 300,
+      stopsLeft: 2,
+      delayS: null,
+      positionAt: 0,
+    );
+    final raw = (b: board, a: arr, leaveS: 120, atS: 1000);
+    final d = goHomeNextForDisplay(raw, 1100);
+    expect(d, isNotNull);
+    expect(d!.etaS, 200);
+    expect(d.leaveS, 20);
+    expect(goHomeNextForDisplay(raw, 1121), isNull); // walk window closed
+    expect(goHomeNextForDisplay(raw, 1300), isNull); // bus passed
+    expect(goHomeNextForDisplay(null, 1000), isNull);
   });
 }
