@@ -702,22 +702,10 @@ class _StationPanelState extends State<StationPanel>
             padding: const EdgeInsets.symmetric(vertical: 10),
             child: Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _color(d['route_color'] as String?) ?? t.ink,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    '${d['line'] ?? ''}',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
+                _departureBadge(
+                  t,
+                  '${d['line'] ?? ''}',
+                  d['route_color'] as String?,
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -805,6 +793,24 @@ class _StationPanelState extends State<StationPanel>
   String _hm(DateTime utc) {
     final w = athensWall(utc);
     return '${w.hour.toString().padLeft(2, '0')}:${w.minute.toString().padLeft(2, '0')}';
+  }
+
+  Widget _departureBadge(Tones t, String line, String? routeColor) {
+    final bg = _color(routeColor) ?? t.ink;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        line,
+        style: TextStyle(
+          color: contrastForeground(bg),
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
   }
 
   Color? _color(String? hex) {

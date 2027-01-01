@@ -191,7 +191,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.byType(CustomPaint), findsWidgets);
-      // Unlit meter bars stay faint: a strong fill makes them read as lit.
+      // Unlit meter bars use t.outline: visually distinct from colored lit bars while meeting WCAG 2.2 SC 1.4.11 (>= 3.0:1).
       final bars = t
           .widgetList<Container>(find.byType(Container))
           .where(
@@ -201,7 +201,7 @@ void main() {
           .map((c) => (c.decoration! as BoxDecoration).color!)
           .toList();
       expect(bars, hasLength(3));
-      expect(bars, contains(Tones.light.muted.withValues(alpha: .3)));
+      expect(bars, contains(Tones.light.outline));
       await t.tap(find.byKey(const ValueKey('qualityDisclosure')));
       await t.pumpAndSettle();
       expect(

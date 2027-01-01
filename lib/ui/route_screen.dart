@@ -694,7 +694,7 @@ class RouteScreen extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
                 child: Material(
-                  color: t.late.withValues(alpha: .10),
+                  color: Ds.warningWash(t),
                   borderRadius: BorderRadius.circular(Ds.rSm),
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(12, 9, 8, 9),
@@ -733,7 +733,7 @@ class RouteScreen extends StatelessWidget {
                 key: const ValueKey('plannerTightBox'),
                 padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
                 child: Material(
-                  color: t.late.withValues(alpha: .10),
+                  color: Ds.warningWash(t),
                   borderRadius: BorderRadius.circular(Ds.rSm),
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(12, 9, 8, 9),
