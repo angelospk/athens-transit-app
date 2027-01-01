@@ -42,6 +42,13 @@ Color contrastForeground(
   Color dark = const Color(0xFF16181B),
 }) => contrastRatio(light, bg) >= contrastRatio(dark, bg) ? light : dark;
 
+/// Badge text: [preferred] when it reads on [bg] (WCAG 2.2 AA, 4.5:1), else black or white, whichever contrasts
+/// more (the web's lineColors.ts badgeTextColor; pure black, not the default dark ink).
+Color badgeTextColor(Color bg, [Color? preferred]) =>
+    preferred != null && contrastRatio(preferred, bg) >= 4.5
+    ? preferred
+    : contrastForeground(bg, dark: Colors.black);
+
 class Tones extends ThemeExtension<Tones> {
   const Tones({
     required this.ground,
