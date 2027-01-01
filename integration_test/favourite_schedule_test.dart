@@ -1,7 +1,6 @@
 // A favourite with no chosen lines must show the same timetable as the stop panel.
 import 'dart:convert';
 
-import 'package:athens_transit/core/athens_time.dart';
 import 'package:athens_transit/data/store.dart';
 import 'package:athens_transit/ui/map_screen.dart';
 import 'package:athens_transit/ui/stop_screen.dart';
@@ -60,17 +59,13 @@ void main() {
         }),
       )
       ..on(r'/v1/lines/040/schedule$', (_) {
-        final w = athensWall(DateTime.now().toUtc());
-        final minutes = w.hour * 60 + w.minute + 10;
-        final time =
-            '${(minutes ~/ 60).toString().padLeft(2, '0')}:${(minutes % 60).toString().padLeft(2, '0')}';
         return json({
           'directions': [
             {
               'direction': v['direction'],
               'headsign': v['headsign'],
               'departures': [
-                {'t': time},
+                {'t': timetableTime(10)},
               ],
             },
           ],

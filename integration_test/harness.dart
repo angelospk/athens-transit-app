@@ -10,6 +10,7 @@ import 'dart:convert';
 
 import 'package:athens_transit/background/disruption_push.dart';
 import 'package:athens_transit/background/trip_bg.dart';
+import 'package:athens_transit/core/athens_time.dart';
 import 'package:athens_transit/core/city.dart';
 import 'package:athens_transit/core/names.dart';
 import 'package:athens_transit/data/app_update.dart';
@@ -34,6 +35,15 @@ http.Response json(Object? body, [int status = 200]) =>
 
 /// Seconds since the epoch, now.
 int nowS() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
+
+/// [minutes] ahead, in the 03:00–03:00 service-day clock the app compares schedules against.
+/// Late at night the run stays inside the current service day instead of wrapping past 03:00.
+String timetableTime(int minutes) {
+  final w = athensWall(DateTime.now().toUtc());
+  final nowMin = (w.hour < 3 ? w.hour + 24 : w.hour) * 60 + w.minute;
+  final dep = (nowMin + minutes).clamp(0, 26 * 60 + 59);
+  return '${(dep ~/ 60).toString().padLeft(2, '0')}:${(dep % 60).toString().padLeft(2, '0')}';
+}
 
 class RecordingTripOps implements TripBgOps {
   final calls = <String>[];

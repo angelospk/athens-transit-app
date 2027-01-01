@@ -95,16 +95,22 @@ void main() {
         await until(() => map.visibleTracks, 'tracks on before selection');
         await openLine(t, '040');
         await t.tap(find.text('Πειραιάς - Σύνταγμα').first);
-        await t.pump(const Duration(milliseconds: 300));
+        await until(
+          () =>
+              mapSel.value is LineSel &&
+              find.byKey(const ValueKey('sheetGrip')).evaluate().isNotEmpty &&
+              (sheetH() - mapH * .5).abs() <= 4,
+          'the line sheet to settle before the drag',
+        );
         expect(find.byType(HomeBar), findsNothing); // a line hides the home bar
-        final start = map.controller!.cameraPosition!.target;
+        final start = (await map.controller!.queryCameraPosition())!.target;
         await t.timedDragFrom(
           Offset(t.view.physicalSize.width / dpr / 2, mapH * .3),
           const Offset(-120, 40),
           const Duration(milliseconds: 900),
         );
         await idle(t, const Duration(seconds: 1));
-        final cam = map.controller!.cameraPosition!.target;
+        final cam = (await map.controller!.queryCameraPosition())!.target;
         expect(
           cam,
           isNot(start),
@@ -113,7 +119,7 @@ void main() {
         releaseLine.complete();
         await waitFor(t, find.text('→ Σύνταγμα'));
         await idle(t, const Duration(seconds: 2));
-        final now = map.controller!.cameraPosition!.target;
+        final now = (await map.controller!.queryCameraPosition())!.target;
         expect(
           (now.latitude - cam.latitude).abs() +
               (now.longitude - cam.longitude).abs(),
