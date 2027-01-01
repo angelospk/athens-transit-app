@@ -37,11 +37,11 @@ http.Response json(Object? body, [int status = 200]) =>
 int nowS() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
 /// [minutes] ahead, in the 03:00–03:00 service-day clock the app compares schedules against.
-/// Late at night the run stays inside the current service day instead of wrapping past 03:00.
+/// Before 03:00 the hours pass 24, and a late run may pass 27:00 instead of wrapping.
 String timetableTime(int minutes) {
   final w = athensWall(DateTime.now().toUtc());
   final nowMin = (w.hour < 3 ? w.hour + 24 : w.hour) * 60 + w.minute;
-  final dep = (nowMin + minutes).clamp(0, 26 * 60 + 59);
+  final dep = nowMin + minutes;
   return '${(dep ~/ 60).toString().padLeft(2, '0')}:${(dep % 60).toString().padLeft(2, '0')}';
 }
 
