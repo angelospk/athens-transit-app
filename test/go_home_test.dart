@@ -525,7 +525,10 @@ void main() {
     final atDeadline = goHomeNextForDisplay(raw, 1120);
     expect(atDeadline, isNotNull);
     expect(atDeadline!.leaveS, 0);
-    expect(goHomeNextForDisplay(raw, 900)!.etaS, 300); // clock skew clamps elapsed to 0
+    expect(
+      goHomeNextForDisplay(raw, 900)!.etaS,
+      300,
+    ); // clock skew clamps elapsed to 0
     expect(goHomeNextForDisplay(raw, 1121), isNull); // walk window closed
     expect(goHomeNextForDisplay(raw, 1300), isNull); // bus passed
     expect(goHomeNextForDisplay(null, 1000), isNull);
