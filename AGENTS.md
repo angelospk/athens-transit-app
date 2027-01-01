@@ -149,3 +149,12 @@ When Harold asks to see a visual preview or film of a flow, run `E2E_VIDEO=1 too
 (→ `build/e2e-video/<scenario>_test.mp4`), inspect frames with `ffmpeg -ss <s> -i <mp4> -frames:v 1 <png>`,
 and embed the absolute `.mp4` path as a Markdown image. Otherwise follow the issue/PR rule
 above: small tweaks go straight to `main`, issue work joins the repo's batch PR.
+
+## Stitch loop feedback
+
+Google Stitch Loop reads this file and PR feedback. Treat reviewer comments on Stitch PRs as durable rules for this repo (Stitch's own cross-loop memory is periodic and not guaranteed; this file is the reliable record).
+
+- **Quality meter (`QualityPill`)**: keep unlit meter bars faint (`t.muted.withValues(alpha: .3)`). Never use opaque `t.outline` or another strong fill for unlit bars: lit/unlit contrast drops to ~1.1–1.4:1 and unlit bars read as lit. Rejected on #157 and re-proposed on #187; do not propose it again.
+- **No global live-update pause control** without an explicit product decision and a visible paused state (rejected on #161).
+- **Feed line badge text colour**: keep a feed's `text_color` when its contrast against the line colour is at least 4.5:1; fall back to pure black or white only when it fails (see #167 and web parity).
+- Do not re-propose a change that a PR comment already rejected. Do not add refactors or ornaments that do not help riders or fit the app's existing native design system.
