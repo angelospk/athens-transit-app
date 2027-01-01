@@ -46,7 +46,7 @@ Widget _singleRideChip(
   if (mode == 'bus' || mode == 'trolley')
     return LineBadge(r.lineLabel(lineId), quiet: quiet);
   final bg = _hex(r.lineColor(lineId)) ?? t.card,
-      fg = _hex(r.lineTextColor(lineId)) ?? t.ink;
+      fg = badgeTextColor(bg, _hex(r.lineTextColor(lineId)));
   return Container(
     // A narrower row takes its own width (the parent's limit wins): the name ends in an ellipsis.
     constraints: const BoxConstraints(minHeight: 30, maxWidth: 260),
@@ -951,7 +951,7 @@ String planBarLabel(
   final bg = (bus ? null : _hex(r.lineColor(l.line ?? ''))) ?? accent;
   final fg = bus
       ? tones.onAccent
-      : (_hex(r.lineTextColor(l.line ?? '')) ?? contrastForeground(bg));
+      : badgeTextColor(bg, _hex(r.lineTextColor(l.line ?? '')));
   return (bg, fg);
 }
 

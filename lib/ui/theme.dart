@@ -42,6 +42,13 @@ Color contrastForeground(
   Color dark = const Color(0xFF16181B),
 }) => contrastRatio(light, bg) >= contrastRatio(dark, bg) ? light : dark;
 
+/// Badge/ride foreground: keep [preferred] when it reaches 4.5:1 on [bg], else pure black or white,
+/// whichever contrasts more (the web's lineColors.ts badgeTextColor).
+Color badgeTextColor(Color bg, [Color? preferred]) =>
+    preferred != null && contrastRatio(preferred, bg) >= 4.5
+    ? preferred
+    : contrastForeground(bg, dark: Colors.black);
+
 class Tones extends ThemeExtension<Tones> {
   const Tones({
     required this.ground,

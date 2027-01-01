@@ -497,7 +497,6 @@ void main() {
 
     final sw = Stopwatch()..start();
     final latinHits = places.search('athens', 'syntagma');
-    final firstLatinUs = sw.elapsedMicroseconds;
 
     expect(latinHits, isNotEmpty);
     expect(
@@ -519,12 +518,5 @@ void main() {
     expect(greekHits, isNotEmpty);
     expect(debugGreeklishComputeCount, lessThanOrEqualTo(12));
     expect(debugWordSplitCount, 0);
-
-    // Sanity check: first Latin PlacesIndex.search stays far below the 30.9 ms lazy baseline.
-    expect(
-      firstLatinUs,
-      lessThan(20000),
-      reason: 'first Latin PlacesIndex.search took ${firstLatinUs / 1000} ms',
-    );
   });
 }

@@ -598,6 +598,12 @@ void main() {
               'stasy:M1': {'label': 'M1', 'mode': 'metro', 'color': '#00A651'},
               'stasy:M2': {'label': 'M2', 'mode': 'metro', 'color': '#E2231A'},
               'stasy:M9': {'label': 'M9', 'mode': 'metro'},
+              'stasy:M1w': {
+                'label': 'M1',
+                'mode': 'metro',
+                'color': '#00A651',
+                'text_color': '#ffffff',
+              },
             },
           );
           const pt = (37.98, 23.73);
@@ -662,6 +668,18 @@ void main() {
                 mode: 'metro',
               ),
             ),
+            (
+              'metro M1 unreadable white text_color',
+              const PlanLeg(
+                kind: 'ride',
+                departAt: 1000,
+                arriveAt: 1600,
+                fromAt: pt,
+                toAt: pt,
+                line: 'stasy:M1w',
+                mode: 'metro',
+              ),
+            ),
           ];
           for (final (label, leg) in legs) {
             final (bg, fg) = planBarColors(plan, leg, t, t.accent);
@@ -670,8 +688,9 @@ void main() {
               expect(bg, t.accent);
               expect(fg, t.onAccent);
             }
-            if (label == 'metro M1 missing text_color') {
-              expect(fg, const Color(0xFF16181B));
+            if (label == 'metro M1 missing text_color' ||
+                label == 'metro M1 unreadable white text_color') {
+              expect(fg, Colors.black);
             }
           }
         },
