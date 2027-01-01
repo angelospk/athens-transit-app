@@ -57,6 +57,33 @@ class Deps extends InheritedWidget {
 class LiveStatus extends StatelessWidget {
   const LiveStatus({super.key, required this.child, this.label});
 
+  /// Polite live region wrapping a status [Text] message.
+  LiveStatus.text(
+    String text, {
+    super.key,
+    TextStyle? style,
+    TextAlign? textAlign,
+    int? maxLines,
+    TextOverflow? overflow,
+    this.label,
+  }) : child = Text(
+         text,
+         style: style,
+         textAlign: textAlign,
+         maxLines: maxLines,
+         overflow: overflow,
+       );
+
+  /// Polite live region wrapping a labeled [CircularProgressIndicator].
+  LiveStatus.loading({super.key, required String label, double? strokeWidth})
+    : label = null,
+      child = strokeWidth == null
+          ? CircularProgressIndicator(semanticsLabel: label)
+          : CircularProgressIndicator(
+              semanticsLabel: label,
+              strokeWidth: strokeWidth,
+            );
+
   final Widget child;
   final String? label;
 
@@ -1306,50 +1333,56 @@ class _SkeletonLineState extends State<SkeletonLine>
 
 /// Arrival-board skeleton placeholder matching [LineBadge] + headsign + [EtaChip] proportions.
 class SkeletonBoard extends StatelessWidget {
-  const SkeletonBoard({super.key, this.rows = 3, this.label});
+  const SkeletonBoard({
+    super.key,
+    this.rows = 3,
+    this.label,
+    this.liveRegion = true,
+  });
   final int rows;
   final String? label;
+  final bool liveRegion;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tones;
     final semantics = label ?? context.l10n.stopArrivalsLoading;
-    return Semantics(
-      label: semantics,
-      excludeSemantics: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (var i = 0; i < rows; i++)
-            Container(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              decoration: i < rows - 1
-                  ? BoxDecoration(
-                      border: Border(bottom: BorderSide(color: t.rule)),
-                    )
-                  : null,
-              child: Row(
-                children: [
-                  const SkeletonLine(width: 44, height: 30, radius: Ds.rSm),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SkeletonLine(width: i.isEven ? 168 : 132, height: 14),
-                        const SizedBox(height: 6),
-                        SkeletonLine(width: i.isEven ? 96 : 112, height: 11),
-                      ],
-                    ),
+    final board = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < rows; i++)
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            decoration: i < rows - 1
+                ? BoxDecoration(
+                    border: Border(bottom: BorderSide(color: t.rule)),
+                  )
+                : null,
+            child: Row(
+              children: [
+                const SkeletonLine(width: 44, height: 30, radius: Ds.rSm),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SkeletonLine(width: i.isEven ? 168 : 132, height: 14),
+                      const SizedBox(height: 6),
+                      SkeletonLine(width: i.isEven ? 96 : 112, height: 11),
+                    ],
                   ),
-                  const SizedBox(width: 12),
-                  const SkeletonLine(width: 52, height: 28, radius: Ds.rXs),
-                ],
-              ),
+                ),
+                const SizedBox(width: 12),
+                const SkeletonLine(width: 52, height: 28, radius: Ds.rXs),
+              ],
             ),
-        ],
-      ),
+          ),
+      ],
     );
+    if (liveRegion) {
+      return LiveStatus(label: semantics, child: board);
+    }
+    return Semantics(label: semantics, excludeSemantics: true, child: board);
   }
 }
 

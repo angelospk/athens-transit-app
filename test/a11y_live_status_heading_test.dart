@@ -1,20 +1,29 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:athens_transit/core/eta_accuracy.dart';
 import 'package:athens_transit/core/models.dart';
+import 'package:athens_transit/core/muni.dart';
 import 'package:athens_transit/data/api.dart';
 import 'package:athens_transit/data/app_update.dart';
 import 'package:athens_transit/data/live.dart';
 import 'package:athens_transit/data/store.dart';
 import 'package:athens_transit/l10n/l10n.dart';
 import 'package:athens_transit/main.dart';
+import 'package:athens_transit/ui/about.dart';
 import 'package:athens_transit/ui/alerts_screen.dart';
+import 'package:athens_transit/ui/eta_accuracy.dart';
 import 'package:athens_transit/ui/favs_screen.dart';
 import 'package:athens_transit/ui/help.dart';
 import 'package:athens_transit/ui/line_panel.dart';
 import 'package:athens_transit/ui/line_speed.dart';
 import 'package:athens_transit/ui/map_load_status.dart';
+import 'package:athens_transit/ui/map_screen.dart' show HomeHeader;
 import 'package:athens_transit/ui/map_sel.dart';
+import 'package:athens_transit/ui/muni_panel.dart';
+import 'package:athens_transit/ui/muni_report.dart';
 import 'package:athens_transit/ui/planner_screen.dart';
 import 'package:athens_transit/ui/search.dart';
 import 'package:athens_transit/ui/settings_screen.dart';
@@ -23,12 +32,14 @@ import 'package:athens_transit/ui/stats_screen.dart';
 import 'package:athens_transit/ui/stop_screen.dart';
 import 'package:athens_transit/ui/theme.dart';
 import 'package:athens_transit/ui/update_prompt.dart';
+import 'package:athens_transit/ui/welcome.dart';
 import 'package:athens_transit/ui/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'memory_cache.dart';
@@ -130,6 +141,103 @@ void main() {
         handle.dispose();
       }
     });
+
+    testWidgets(
+      'LiveStatus.text and LiveStatus.loading expose SemanticsFlag.isLiveRegion',
+      (t) async {
+        final handle = t.ensureSemantics();
+        try {
+          await t.pumpWidget(
+            MaterialApp(
+              theme: buildTheme(Brightness.light),
+              home: Scaffold(
+                body: Column(
+                  children: [
+                    LiveStatus.text(
+                      'Saved message',
+                      style: Ds.bodyStrong,
+                      textAlign: TextAlign.center,
+                    ),
+                    LiveStatus.loading(label: 'Loading items'),
+                  ],
+                ),
+              ),
+            ),
+          );
+
+          final textFinder = find.text('Saved message');
+          expect(
+            _hasFlagOrAncestor(
+              t.getSemantics(textFinder),
+              SemanticsFlag.isLiveRegion,
+            ),
+            isTrue,
+          );
+          final textWidget = t.widget<Text>(textFinder);
+          expect(textWidget.style, Ds.bodyStrong);
+          expect(textWidget.textAlign, TextAlign.center);
+
+          final spinnerFinder = find.byType(CircularProgressIndicator);
+          expect(
+            t.widget<CircularProgressIndicator>(spinnerFinder).semanticsLabel,
+            'Loading items',
+          );
+          expect(
+            _hasFlagOrAncestor(
+              t.getSemantics(spinnerFinder),
+              SemanticsFlag.isLiveRegion,
+            ),
+            isTrue,
+          );
+        } finally {
+          handle.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'SkeletonBoard exposes SemanticsFlag.isLiveRegion by default and supports liveRegion: false',
+      (t) async {
+        final handle = t.ensureSemantics();
+        try {
+          await t.pumpWidget(
+            MaterialApp(
+              theme: buildTheme(Brightness.light),
+              locale: greek,
+              supportedLocales: AppLocalizations.supportedLocales,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              home: const Scaffold(
+                body: Column(
+                  children: [
+                    SkeletonBoard(rows: 2, label: 'Live skeleton'),
+                    SkeletonBoard(
+                      rows: 2,
+                      label: 'Quiet skeleton',
+                      liveRegion: false,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+
+          final liveNode = t.getSemantics(
+            find.bySemanticsLabel('Live skeleton'),
+          );
+          expect(_hasFlag(liveNode, SemanticsFlag.isLiveRegion), isTrue);
+
+          final quietNode = t.getSemantics(
+            find.bySemanticsLabel('Quiet skeleton'),
+          );
+          expect(
+            _hasFlagOrAncestor(quietNode, SemanticsFlag.isLiveRegion),
+            isFalse,
+          );
+        } finally {
+          handle.dispose();
+        }
+      },
+    );
 
     testWidgets(
       'SectionHeading exposes SemanticsFlag.isHeader with Ds.title, Ds.titleLg, and titleLarge',
@@ -866,5 +974,663 @@ void main() {
         }
       },
     );
+
+    testWidgets(
+      'AlertsScreen exposes LiveStatus for loading, error, and empty states while keeping alerts-retry outside',
+      (t) async {
+        final handle = t.ensureSemantics();
+        final l = lookupAppLocalizations(greek);
+        final completer = Completer<http.Response>();
+        final loadingDeps = await _makeDeps(handler: (_) => completer.future);
+        try {
+          await t.pumpWidget(
+            _app(
+              api: loadingDeps.api,
+              live: loadingDeps.live,
+              store: loadingDeps.store,
+              home: const Scaffold(body: AlertsScreen()),
+            ),
+          );
+          await t.pump();
+
+          final skeleton = find.byType(SkeletonBoard);
+          expect(skeleton, findsOneWidget);
+          expect(
+            _hasFlagOrAncestor(
+              t.getSemantics(skeleton),
+              SemanticsFlag.isLiveRegion,
+            ),
+            isTrue,
+          );
+          completer.complete(http.Response('error', 500));
+          await t.pumpAndSettle();
+
+          final errFinder = find.text(l.alertsError);
+          expect(errFinder, findsOneWidget);
+          expect(
+            _hasFlagOrAncestor(
+              t.getSemantics(errFinder),
+              SemanticsFlag.isLiveRegion,
+            ),
+            isTrue,
+          );
+          final retry = find.byKey(const ValueKey('alerts-retry'));
+          expect(retry, findsOneWidget);
+          expect(
+            _hasFlagOrAncestor(
+              t.getSemantics(retry),
+              SemanticsFlag.isLiveRegion,
+            ),
+            isFalse,
+            reason: 'alerts-retry must stay outside LiveStatus',
+          );
+        } finally {
+          loadingDeps.live.dispose();
+        }
+
+        final emptyDeps = await _makeDeps(
+          handler: (_) async => http.Response(
+            '{"alerts":[]}',
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          ),
+        );
+        try {
+          await t.pumpWidget(
+            _app(
+              api: emptyDeps.api,
+              live: emptyDeps.live,
+              store: emptyDeps.store,
+              home: const Scaffold(
+                body: AlertsScreen(key: ValueKey('alerts-empty')),
+              ),
+            ),
+          );
+          await t.pumpAndSettle();
+
+          final emptyFinder = find.text(l.alertsEmpty);
+          expect(emptyFinder, findsOneWidget);
+          expect(
+            _hasFlagOrAncestor(
+              t.getSemantics(emptyFinder),
+              SemanticsFlag.isLiveRegion,
+            ),
+            isTrue,
+          );
+        } finally {
+          emptyDeps.live.dispose();
+          handle.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'EtaAccuracySection exposes SectionHeading for accuracy title',
+      (t) async {
+        final handle = t.ensureSemantics();
+        final accuracy = parseAccuracy(
+          jsonDecode(
+            File('test/fixtures/eta_accuracy.json').readAsStringSync(),
+          ),
+        )!;
+        try {
+          await t.pumpWidget(
+            MaterialApp(
+              theme: buildTheme(Brightness.light),
+              locale: greek,
+              supportedLocales: AppLocalizations.supportedLocales,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              home: Scaffold(
+                body: SingleChildScrollView(
+                  child: EtaAccuracySection(accuracy),
+                ),
+              ),
+            ),
+          );
+
+          final heading = find.byType(SectionHeading);
+          expect(heading, findsOneWidget);
+          expect(
+            _hasFlagOrAncestor(t.getSemantics(heading), SemanticsFlag.isHeader),
+            isTrue,
+          );
+        } finally {
+          handle.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'MuniPanel and MuniStopPanel expose SectionHeading and LiveStatus for loading and failure',
+      (t) async {
+        final handle = t.ensureSemantics();
+        final table = MuniTable(
+          municipality: 'Δήμος Χαλανδρίου',
+          source: 'https://chalandri.gr/bus',
+          checked: '2026-04-01',
+          valid: null,
+          lines: const [
+            MuniLine(
+              ref: '1',
+              name: 'Κέντρο – Πάτημα',
+              routes: ['r1'],
+              services: [
+                MuniService(
+                  days: [1, 2, 3, 4, 5, 6, 7],
+                  times: ['09:00', '10:00'],
+                  at: 'Αφετηρία',
+                ),
+              ],
+            ),
+          ],
+        );
+        final card = MuniCard(
+          id: 'c1',
+          municipality: 'Δήμος Χαλανδρίου',
+          ref: '1',
+          name: 'Κέντρο – Πάτημα',
+          routes: const [
+            MuniRoute(
+              id: 'r1',
+              municipality: 'Δήμος Χαλανδρίου',
+              ref: '1',
+              name: 'Κέντρο – Πάτημα',
+              timetableUrl: null,
+              stops: ['s1'],
+              shape: [],
+            ),
+          ],
+          table: table,
+          lines: table.lines,
+        );
+
+        final completer = Completer<http.Response>();
+        final deps = await _makeDeps(handler: (_) => completer.future);
+        final lineScroll = ScrollController();
+        final stopScroll = ScrollController();
+        try {
+          await t.pumpWidget(
+            _app(
+              api: deps.api,
+              live: deps.live,
+              store: deps.store,
+              home: Scaffold(
+                body: MuniPanel(card: card, scroll: lineScroll),
+              ),
+            ),
+          );
+          await t.pump();
+
+          final lineHeadings = find.byType(SectionHeading);
+          expect(lineHeadings, findsNWidgets(2));
+          for (final element in lineHeadings.evaluate()) {
+            expect(
+              _hasFlagOrAncestor(
+                t.getSemantics(find.byWidget(element.widget)),
+                SemanticsFlag.isHeader,
+              ),
+              isTrue,
+            );
+          }
+
+          await t.pumpWidget(
+            _app(
+              api: deps.api,
+              live: deps.live,
+              store: deps.store,
+              home: Scaffold(
+                body: MuniStopPanel(
+                  id: 's1',
+                  stop: const MuniStop(name: 'Πλατεία', lat: 38.02, lon: 23.80),
+                  scroll: stopScroll,
+                ),
+              ),
+            ),
+          );
+          await t.pump();
+
+          final stopHeading = find.byType(SectionHeading);
+          expect(stopHeading, findsOneWidget);
+          expect(
+            _hasFlagOrAncestor(
+              t.getSemantics(stopHeading),
+              SemanticsFlag.isHeader,
+            ),
+            isTrue,
+          );
+
+          final spinner = find.byType(CircularProgressIndicator);
+          expect(spinner, findsOneWidget);
+          expect(
+            t.widget<CircularProgressIndicator>(spinner).semanticsLabel,
+            'Φόρτωση…',
+          );
+          expect(
+            _hasFlagOrAncestor(
+              t.getSemantics(spinner),
+              SemanticsFlag.isLiveRegion,
+            ),
+            isTrue,
+          );
+
+          completer.complete(http.Response('error', 500));
+          await t.pumpAndSettle();
+
+          final failedNote = find.text(
+            'Δεν φόρτωσαν οι δημοτικές γραμμές. Δοκίμασε ξανά σε λίγο.',
+          );
+          expect(failedNote, findsOneWidget);
+          expect(
+            _hasFlagOrAncestor(
+              t.getSemantics(failedNote),
+              SemanticsFlag.isLiveRegion,
+            ),
+            isTrue,
+          );
+        } finally {
+          lineScroll.dispose();
+          stopScroll.dispose();
+          deps.live.dispose();
+          handle.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'MuniReport exposes SectionHeading and LiveStatus for failure and confirmation',
+      (t) async {
+        final handle = t.ensureSemantics();
+        PackageInfo.setMockInitialValues(
+          appName: 'Στάσεις',
+          packageName: 'gr.staseis.app',
+          version: '0.3.0',
+          buildNumber: '9',
+          buildSignature: '',
+        );
+        var succeed = false;
+        final deps = await _makeDeps(
+          handler: (req) async {
+            if (req.method == 'POST') {
+              return succeed
+                  ? http.Response('{"ok":true}', 200)
+                  : http.Response('{"ok":false}', 500);
+            }
+            return http.Response('{}', 404);
+          },
+        );
+        final table = MuniTable(
+          municipality: 'Δήμος Χαλανδρίου',
+          source: 'https://chalandri.gr/bus',
+          checked: '2026-04-01',
+          valid: null,
+          lines: const [
+            MuniLine(ref: '1', name: 'Κέντρο', routes: ['r1'], services: []),
+          ],
+        );
+        try {
+          await t.pumpWidget(
+            _app(
+              api: deps.api,
+              live: deps.live,
+              store: deps.store,
+              home: Scaffold(
+                body: MuniReportLink(
+                  items: [
+                    (
+                      table: table,
+                      line: table.lines.first,
+                      shown: const ['09:00'],
+                    ),
+                  ],
+                  stop: 'Πλατεία',
+                ),
+              ),
+            ),
+          );
+          final l = lookupAppLocalizations(greek);
+          await t.tap(find.text(l.muniReportLink));
+          await t.pumpAndSettle();
+
+          final heading = find.byType(SectionHeading);
+          expect(heading, findsOneWidget);
+          expect(
+            _hasFlagOrAncestor(t.getSemantics(heading), SemanticsFlag.isHeader),
+            isTrue,
+          );
+
+          await t.tap(find.text(l.muniReportNoShow));
+          await t.pumpAndSettle();
+          await t.tap(find.byKey(const ValueKey('muniReportSend')));
+          await t.pumpAndSettle();
+
+          final failed = find.text(l.muniReportFailed);
+          expect(failed, findsOneWidget);
+          expect(
+            _hasFlagOrAncestor(
+              t.getSemantics(failed),
+              SemanticsFlag.isLiveRegion,
+            ),
+            isTrue,
+          );
+
+          succeed = true;
+          await t.tap(find.byKey(const ValueKey('muniReportSend')));
+          await t.pumpAndSettle();
+
+          final thanks = find.text(l.muniReportThanks);
+          expect(thanks, findsOneWidget);
+          expect(
+            _hasFlagOrAncestor(
+              t.getSemantics(thanks),
+              SemanticsFlag.isLiveRegion,
+            ),
+            isTrue,
+          );
+          final closeBtn = find.widgetWithText(FilledButton, l.commonClose);
+          expect(closeBtn, findsOneWidget);
+          expect(
+            _hasFlagOrAncestor(
+              t.getSemantics(closeBtn),
+              SemanticsFlag.isLiveRegion,
+            ),
+            isFalse,
+          );
+        } finally {
+          deps.live.dispose();
+          handle.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'FeedbackForm and WhatsNew expose SectionHeading and LiveStatus while keeping buttons and links outside',
+      (t) async {
+        final handle = t.ensureSemantics();
+        var feedbackOk = false;
+        final releasesCompleter = Completer<http.Response>();
+        final deps = await _makeDeps(
+          handler: (req) async {
+            if (req.url.host == 'api.github.com') {
+              return releasesCompleter.future;
+            }
+            if (req.method == 'POST') {
+              return feedbackOk
+                  ? http.Response('{"ok":true}', 200)
+                  : http.Response('{"ok":false}', 500);
+            }
+            return http.Response('{}', 404);
+          },
+        );
+        try {
+          await t.pumpWidget(
+            _app(
+              api: deps.api,
+              live: deps.live,
+              store: deps.store,
+              home: Scaffold(
+                body: SingleChildScrollView(
+                  child: Column(
+                    children: [
+                      FeedbackForm(
+                        version: '0.3.0 (9)',
+                        pickImage: () async => Uint8List.fromList([0, 1, 2, 3]),
+                      ),
+                      const WhatsNew(),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+          await t.pump();
+
+          final headings = find.byType(SectionHeading);
+          expect(headings, findsNWidgets(2));
+          for (final element in headings.evaluate()) {
+            expect(
+              _hasFlagOrAncestor(
+                t.getSemantics(find.byWidget(element.widget)),
+                SemanticsFlag.isHeader,
+              ),
+              isTrue,
+            );
+          }
+
+          final l = lookupAppLocalizations(greek);
+          // WhatsNew loading state
+          final loadingText = find.text(l.aboutWhatsNewLoading);
+          expect(loadingText, findsOneWidget);
+          expect(
+            _hasFlagOrAncestor(
+              t.getSemantics(loadingText),
+              SemanticsFlag.isLiveRegion,
+            ),
+            isTrue,
+          );
+
+          // WhatsNew error state keeps GitHub link outside LiveStatus
+          releasesCompleter.complete(http.Response('error', 500));
+          await t.pumpAndSettle();
+
+          final failedReleases = find.text(l.aboutWhatsNewFailed);
+          expect(failedReleases, findsOneWidget);
+          expect(
+            _hasFlagOrAncestor(
+              t.getSemantics(failedReleases),
+              SemanticsFlag.isLiveRegion,
+            ),
+            isTrue,
+          );
+          final githubLink = find.widgetWithText(
+            TextButton,
+            l.aboutWhatsNewOnGitHub,
+          );
+          expect(githubLink, findsOneWidget);
+          expect(
+            _hasFlagOrAncestor(
+              t.getSemantics(githubLink),
+              SemanticsFlag.isLiveRegion,
+            ),
+            isFalse,
+            reason: 'aboutWhatsNewOnGitHub must stay outside LiveStatus',
+          );
+
+          // FeedbackForm invalid image error
+          await t.tap(find.text(l.aboutFeedbackAttach));
+          await t.pumpAndSettle();
+          final imgErr = find.text(l.aboutFeedbackImageError);
+          expect(imgErr, findsOneWidget);
+          expect(
+            _hasFlagOrAncestor(
+              t.getSemantics(imgErr),
+              SemanticsFlag.isLiveRegion,
+            ),
+            isTrue,
+          );
+
+          // FeedbackForm send failure
+          await t.enterText(
+            find.byKey(const ValueKey('feedback-text')),
+            'Δοκιμαστικό μήνυμα',
+          );
+          await t.pumpAndSettle();
+          await t.tap(find.widgetWithText(FilledButton, l.aboutFeedbackSend));
+          await t.pumpAndSettle();
+
+          final sendErr = find.text(l.aboutFeedbackFailed);
+          expect(sendErr, findsOneWidget);
+          expect(
+            _hasFlagOrAncestor(
+              t.getSemantics(sendErr),
+              SemanticsFlag.isLiveRegion,
+            ),
+            isTrue,
+          );
+
+          // FeedbackForm confirmation keeps Follow and Send Again buttons outside LiveStatus
+          feedbackOk = true;
+          await t.tap(find.widgetWithText(FilledButton, l.aboutFeedbackSend));
+          await t.pumpAndSettle();
+
+          final thanks = find.text(l.aboutFeedbackThanks);
+          expect(thanks, findsOneWidget);
+          expect(
+            _hasFlagOrAncestor(
+              t.getSemantics(thanks),
+              SemanticsFlag.isLiveRegion,
+            ),
+            isTrue,
+          );
+          final followBtn = find.text(l.aboutFeedbackFollow);
+          expect(followBtn, findsOneWidget);
+          expect(
+            _hasFlagOrAncestor(
+              t.getSemantics(followBtn),
+              SemanticsFlag.isLiveRegion,
+            ),
+            isFalse,
+            reason: 'aboutFeedbackFollow must stay outside LiveStatus',
+          );
+          final againBtn = find.text(l.aboutFeedbackAgain);
+          expect(againBtn, findsOneWidget);
+          expect(
+            _hasFlagOrAncestor(
+              t.getSemantics(againBtn),
+              SemanticsFlag.isLiveRegion,
+            ),
+            isFalse,
+            reason: 'aboutFeedbackAgain must stay outside LiveStatus',
+          );
+        } finally {
+          deps.live.dispose();
+        }
+
+        // WhatsNew empty state
+        final emptyReleasesDeps = await _makeDeps(
+          handler: (_) async => http.Response('[]', 200),
+        );
+        try {
+          await t.pumpWidget(
+            _app(
+              api: emptyReleasesDeps.api,
+              live: emptyReleasesDeps.live,
+              store: emptyReleasesDeps.store,
+              home: const Scaffold(body: WhatsNew()),
+            ),
+          );
+          await t.pumpAndSettle();
+
+          final l = lookupAppLocalizations(greek);
+          final emptyReleases = find.text(l.aboutWhatsNewEmpty);
+          expect(emptyReleases, findsOneWidget);
+          expect(
+            _hasFlagOrAncestor(
+              t.getSemantics(emptyReleases),
+              SemanticsFlag.isLiveRegion,
+            ),
+            isTrue,
+          );
+        } finally {
+          emptyReleasesDeps.live.dispose();
+          handle.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'WelcomeScreen exposes SectionHeading for slide titles and permissions header',
+      (t) async {
+        final handle = t.ensureSemantics();
+        try {
+          await t.pumpWidget(
+            MaterialApp(
+              theme: buildTheme(Brightness.light),
+              locale: greek,
+              supportedLocales: AppLocalizations.supportedLocales,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              home: WelcomeScreen(
+                onDone: () {},
+                askLocation: () async => true,
+                askNotifications: () async => true,
+              ),
+            ),
+          );
+          await t.pumpAndSettle();
+
+          expect(find.byType(SectionHeading), findsOneWidget);
+          expect(
+            _hasFlagOrAncestor(
+              t.getSemantics(find.byType(SectionHeading)),
+              SemanticsFlag.isHeader,
+            ),
+            isTrue,
+          );
+
+          // Advance to slide 2 then slide 3 (permissions)
+          await t.tap(find.text('Επόμενο'));
+          await t.pumpAndSettle();
+          expect(
+            _hasFlagOrAncestor(
+              t.getSemantics(find.byType(SectionHeading)),
+              SemanticsFlag.isHeader,
+            ),
+            isTrue,
+          );
+
+          await t.tap(find.text('Επόμενο'));
+          await t.pumpAndSettle();
+          expect(find.byType(SectionHeading), findsOneWidget);
+          expect(
+            _hasFlagOrAncestor(
+              t.getSemantics(find.byType(SectionHeading)),
+              SemanticsFlag.isHeader,
+            ),
+            isTrue,
+          );
+        } finally {
+          handle.dispose();
+        }
+      },
+    );
+
+    testWidgets('HomeHeader exposes SectionHeading for home sheet title', (
+      t,
+    ) async {
+      final handle = t.ensureSemantics();
+      final deps = await _makeDeps();
+      try {
+        await t.pumpWidget(
+          _app(
+            api: deps.api,
+            live: deps.live,
+            store: deps.store,
+            home: Scaffold(
+              body: Column(
+                children: [
+                  HomeHeader(tab: 0, onFold: () {}),
+                  HomeHeader(tab: 1, onFold: () {}),
+                  HomeHeader(tab: 0, pinned: true, onFold: () {}),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        final headings = find.byType(SectionHeading);
+        expect(headings, findsNWidgets(3));
+        for (final element in headings.evaluate()) {
+          expect(
+            _hasFlagOrAncestor(
+              t.getSemantics(find.byWidget(element.widget)),
+              SemanticsFlag.isHeader,
+            ),
+            isTrue,
+          );
+        }
+      } finally {
+        deps.live.dispose();
+        handle.dispose();
+      }
+    });
   });
 }

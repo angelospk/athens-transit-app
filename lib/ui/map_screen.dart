@@ -4094,7 +4094,7 @@ class MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                 Row(
                   children: [
                     Expanded(
-                      child: Text(
+                      child: SectionHeading(
                         context.l10n.mapTitle,
                         style: const TextStyle(
                           fontSize: 20,
@@ -4788,7 +4788,7 @@ class HomeHeader extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Text(
+            child: SectionHeading(
               pinned
                   ? l.mapNearPin
                   : tab == 0

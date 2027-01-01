@@ -163,7 +163,7 @@ class _MuniPanelState extends State<MuniPanel> with _MuniLoad {
               MuniBadge(c.ref),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(
+                child: SectionHeading(
                   c.name,
                   style: const TextStyle(
                     fontSize: 20,
@@ -180,7 +180,7 @@ class _MuniPanelState extends State<MuniPanel> with _MuniLoad {
           if (page != null) _link(context.l10n.muniTimetableLink, page),
         ] else ...[
           const SizedBox(height: 8),
-          Text(
+          SectionHeading(
             context.l10n.muniNextDepartures,
             style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
           ),
@@ -267,7 +267,7 @@ class _MuniStopPanelState extends State<MuniStopPanel> with _MuniLoad {
         _head(
           context,
           context.l10n.muniStopKicker,
-          Text(
+          SectionHeading(
             widget.stop.name ?? context.l10n.mapSelStop,
             style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
           ),
@@ -279,12 +279,14 @@ class _MuniStopPanelState extends State<MuniStopPanel> with _MuniLoad {
         ),
         _scheduled(context),
         if (!loaded)
-          const Padding(
-            padding: EdgeInsets.all(20),
-            child: Center(child: CircularProgressIndicator()),
+          Padding(
+            padding: const EdgeInsets.all(20),
+            child: Center(
+              child: LiveStatus.loading(label: context.l10n.lineLoading),
+            ),
           )
         else if (cards.isEmpty)
-          _note(context, context.l10n.muniLinesFailed)
+          LiveStatus(child: _note(context, context.l10n.muniLinesFailed))
         else ...[
           for (final c in cards)
             ListTile(
