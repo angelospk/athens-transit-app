@@ -6,6 +6,7 @@ import '../core/eta_accuracy.dart';
 import '../core/server_status.dart';
 import '../l10n/l10n.dart';
 import 'theme.dart';
+import 'widgets.dart';
 
 class EtaAccuracySection extends StatelessWidget {
   const EtaAccuracySection(this.a, {super.key});
@@ -37,7 +38,7 @@ class EtaAccuracySection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const Divider(height: 32),
-        Text(
+        SectionHeading(
           l.statsAccuracyTitle,
           style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
         ),

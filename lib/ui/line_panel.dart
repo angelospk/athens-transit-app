@@ -488,7 +488,7 @@ class _LinePanelState extends State<LinePanel>
                           )
                         : const Padding(
                             padding: EdgeInsets.symmetric(vertical: 12),
-                            child: LiveStatus(child: SkeletonBoard(rows: 4)),
+                            child: SkeletonBoard(rows: 4),
                           ),
                   if (!_timetable && s != null)
                     ..._directions(
@@ -1504,7 +1504,7 @@ class _LinePanelState extends State<LinePanel>
       if (snap.connectionState != ConnectionState.done) {
         return const Padding(
           padding: EdgeInsets.symmetric(vertical: 12),
-          child: LiveStatus(child: SkeletonBoard(rows: 3)),
+          child: SkeletonBoard(rows: 3),
         );
       }
       final j = snap.data;

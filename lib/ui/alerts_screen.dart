@@ -56,7 +56,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
                 children: [
                   Icon(Icons.cloud_off_outlined, size: 36, color: t.muted),
                   const SizedBox(height: 12),
-                  Text(
+                  LiveStatus.text(
                     l.alertsError,
                     textAlign: TextAlign.center,
                     style: Ds.bodyStrong.copyWith(color: t.muted),
@@ -99,7 +99,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
                 children: [
                   Icon(Icons.check_circle_outline, size: 36, color: t.onTime),
                   const SizedBox(height: 12),
-                  Text(
+                  LiveStatus.text(
                     l.alertsEmpty,
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 15, color: t.muted),
