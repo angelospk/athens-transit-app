@@ -339,31 +339,63 @@ List<TripLine> findTrips(
   double radius = walkM,
   Set<String>? known,
 ]) {
-  if (_closeEnough(from, to, radius)) return [];
-  final dFrom = <int, double>{}, dTo = <int, double>{};
-  double d(Map<int, double> cache, List<Pt> pts, int k) =>
-      cache.putIfAbsent(k, () => _nearest(_pt(ix, k), pts));
+  if (from.isEmpty ||
+      to.isEmpty ||
+      !(radius >= 0) ||
+      _closeEnough(from, to, radius)) {
+    return [];
+  }
+  final dFrom = _stopsNear(ix, from, radius);
+  if (dFrom.isEmpty) return [];
+  final dTo = _stopsNear(ix, to, radius);
+  if (dTo.isEmpty) return [];
+
+  final byStop = _stopVariantsOf(ix);
+  final fromVariants = <(String, String)>{};
+  for (final k in dFrom.keys) {
+    for (final lv in byStop[k]) {
+      if (known == null || known.contains(lv.$1)) {
+        fromVariants.add(lv);
+      }
+    }
+  }
+  if (fromVariants.isEmpty) return [];
+
+  final candidatesByLine = <String, Set<String>>{};
+  for (final k in dTo.keys) {
+    for (final lv in byStop[k]) {
+      if (fromVariants.contains(lv)) {
+        candidatesByLine.putIfAbsent(lv.$1, () => <String>{}).add(lv.$2);
+      }
+    }
+  }
+  if (candidatesByLine.isEmpty) return [];
+
   final out = <TripLine>[];
-  for (final e in ix.l.entries) {
-    if (known != null && !known.contains(e.key)) continue;
+  for (final e in candidatesByLine.entries) {
+    final line = e.key;
+    final lineVariants = ix.l[line];
+    if (lineVariants == null) continue;
     final variants = <TripVariant>[];
-    for (final v in e.value.entries) {
-      final seq = v.value;
-      final cum = _cumulative(ix, e.key, v.key, seq);
+    for (final id in e.value) {
+      final seq = lineVariants[id];
+      if (seq == null) continue;
+      List<double>? cum;
       TripVariant? best;
       for (var i = 0; i < seq.length; i++) {
-        final a = d(dFrom, from, seq[i]);
-        if (a > radius) continue;
+        final a = dFrom[seq[i]];
+        if (a == null) continue;
         for (var j = i + 1; j < seq.length; j++) {
-          final b = d(dTo, to, seq[j]);
-          if (b > radius) continue;
+          final b = dTo[seq[j]];
+          if (b == null) continue;
+          cum ??= _cumulative(ix, line, id, seq);
           final ride = cum[j] - cum[i];
           final mn = _walkMin(a + b) + ride / _rideMpm;
           if (best == null ||
               mn < best.min ||
               (mn == best.min && j - i < best.stops)) {
             best = TripVariant(
-              id: v.key,
+              id: id,
               i: i,
               j: j,
               from: seq[i],
@@ -387,7 +419,7 @@ List<TripLine> findTrips(
     });
     out.add(
       TripLine(
-        line: e.key,
+        line: line,
         walk: variants[0].walk,
         stops: variants[0].stops,
         min: variants[0].min,
@@ -406,10 +438,12 @@ List<TripLine> findTrips(
 class _Grid {
   final (int, int) Function(double lat, double lon) cell;
   final Map<(int, int), List<int>> at;
-  _Grid(this.cell, this.at);
+  final double dLat, dLon;
+  _Grid(this.cell, this.at, this.dLat, this.dLon);
 }
 
 final _grids = Expando<_Grid>('grids');
+final _stopVariants = Expando<List<List<(String, String)>>>('stopVariants');
 
 /// Stops in a grid of [xferM] cells, cached per index: the stops near a stop without looking at all.
 _Grid _gridOf(TripIndex ix) {
@@ -430,7 +464,79 @@ _Grid _gridOf(TripIndex ix) {
   for (var k = 0; k < ix.s.length; k++) {
     at.putIfAbsent(cell(ix.s[k].$2, ix.s[k].$3), () => []).add(k);
   }
-  return _grids[ix] = _Grid(cell, at);
+  return _grids[ix] = _Grid(cell, at, dLat, dLon);
+}
+
+/// Distinct `(line, variantId)` pairs passing through each stop index, cached per index.
+List<List<(String, String)>> _stopVariantsOf(TripIndex ix) {
+  final had = _stopVariants[ix];
+  if (had != null) return had;
+  final out = List.generate(ix.s.length, (_) => <(String, String)>[]);
+  for (final e in ix.l.entries) {
+    final line = e.key;
+    for (final v in e.value.entries) {
+      final pair = (line, v.key);
+      final seen = <int>{};
+      for (final k in v.value) {
+        if (k >= 0 && k < out.length && seen.add(k)) {
+          out[k].add(pair);
+        }
+      }
+    }
+  }
+  return _stopVariants[ix] = out;
+}
+
+/// Stops within [radius] of any point in [pts], mapped to their minimum [distM].
+Map<int, double> _stopsNear(TripIndex ix, List<Pt> pts, double radius) {
+  final near = <int, double>{};
+  if (pts.isEmpty || !(radius >= 0) || ix.s.isEmpty) return near;
+  final grid = _gridOf(ix);
+  // 111,000 m/deg is strictly below haversine's ~111,195 m/deg so the cell span never misses a stop.
+  final spanLat = radius / 111000.0;
+  for (final p in pts) {
+    final (lat, lon) = p;
+    final maxLat = lat.abs() + spanLat;
+    var scanAll = maxLat >= 89.9;
+    var rMin = 0, rMax = -1, cMin = 0, cMax = -1;
+    if (!scanAll) {
+      final spanLon = spanLat / cos(maxLat * pi / 180);
+      if (lon - spanLon < -180 || lon + spanLon > 180) {
+        scanAll = true;
+      } else {
+        rMin = ((lat - spanLat) / grid.dLat).floor();
+        rMax = ((lat + spanLat) / grid.dLat).floor();
+        cMin = ((lon - spanLon) / grid.dLon).floor();
+        cMax = ((lon + spanLon) / grid.dLon).floor();
+        final cells = (rMax - rMin + 1) * (cMax - cMin + 1);
+        if (cells > ix.s.length) scanAll = true;
+      }
+    }
+    if (scanAll) {
+      for (var k = 0; k < ix.s.length; k++) {
+        final d = distM(_pt(ix, k), p);
+        if (d <= radius) {
+          final prev = near[k];
+          if (prev == null || d < prev) near[k] = d;
+        }
+      }
+      continue;
+    }
+    for (var r = rMin; r <= rMax; r++) {
+      for (var c = cMin; c <= cMax; c++) {
+        final bucket = grid.at[(r, c)];
+        if (bucket == null) continue;
+        for (final k in bucket) {
+          final d = distM(_pt(ix, k), p);
+          if (d <= radius) {
+            final prev = near[k];
+            if (prev == null || d < prev) near[k] = d;
+          }
+        }
+      }
+    }
+  }
+  return near;
 }
 
 class _Arrival {
