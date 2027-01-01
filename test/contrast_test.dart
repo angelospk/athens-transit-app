@@ -598,6 +598,18 @@ void main() {
               'stasy:M1': {'label': 'M1', 'mode': 'metro', 'color': '#00A651'},
               'stasy:M2': {'label': 'M2', 'mode': 'metro', 'color': '#E2231A'},
               'stasy:M9': {'label': 'M9', 'mode': 'metro'},
+              'stasy:M1w': {
+                'label': 'M1',
+                'mode': 'metro',
+                'color': '#00A651',
+                'text_color': '#ffffff',
+              },
+              'stasy:Y1': {
+                'label': 'Y1',
+                'mode': 'metro',
+                'color': '#FFDD00',
+                'text_color': '#1A237E',
+              },
             },
           );
           const pt = (37.98, 23.73);
@@ -662,6 +674,30 @@ void main() {
                 mode: 'metro',
               ),
             ),
+            (
+              'metro M1 unreadable white text_color',
+              const PlanLeg(
+                kind: 'ride',
+                departAt: 1000,
+                arriveAt: 1600,
+                fromAt: pt,
+                toAt: pt,
+                line: 'stasy:M1w',
+                mode: 'metro',
+              ),
+            ),
+            (
+              'readable preferred text_color kept',
+              const PlanLeg(
+                kind: 'ride',
+                departAt: 1000,
+                arriveAt: 1600,
+                fromAt: pt,
+                toAt: pt,
+                line: 'stasy:Y1',
+                mode: 'metro',
+              ),
+            ),
           ];
           for (final (label, leg) in legs) {
             final (bg, fg) = planBarColors(plan, leg, t, t.accent);
@@ -670,9 +706,148 @@ void main() {
               expect(bg, t.accent);
               expect(fg, t.onAccent);
             }
-            if (label == 'metro M1 missing text_color') {
-              expect(fg, const Color(0xFF16181B));
+            if (label == 'metro M1 missing text_color' ||
+                label == 'metro M1 unreadable white text_color') {
+              expect(fg, Colors.black);
             }
+            if (label == 'readable preferred text_color kept') {
+              expect(fg, const Color(0xFF1A237E));
+            }
+          }
+        },
+      );
+
+      testWidgets(
+        '$name theme PlanRow _singleRideChip overrides unreadable feed text_color via badgeTextColor',
+        (tester) async {
+          SharedPreferences.setMockInitialValues({});
+          final store = AppStore(await SharedPreferences.getInstance());
+          final api = Api(
+            client: MockClient((_) async => http.Response('', 404)),
+            cache: DiskCache(dir: Directory.systemTemp.createTempSync()),
+          );
+          final plan = parsePlan({
+            'service_day': '2026-12-10',
+            'after': 1000,
+            'last': false,
+            'walk_only': null,
+            'sources': [],
+            'stops': {
+              'stasy:o': {'id': 'stasy:o', 'name': 'ΟΜΟΝΟΙΑ'},
+              'stasy:k': {'id': 'stasy:k', 'name': 'ΚΗΦΙΣΙΑ'},
+            },
+            'lines': {
+              'stasy:M1': {
+                'id': 'stasy:M1',
+                'label': 'M1',
+                'mode': 'metro',
+                'color': '#00A651',
+                'text_color': '#ffffff',
+              },
+            },
+            'itineraries': [
+              {
+                'depart_at': 1600,
+                'arrive_at': 2400,
+                'duration_s': 800,
+                'transfers': 0,
+                'legs': [
+                  {
+                    'kind': 'ride',
+                    'from': {'stop': 'stasy:o', 'lat': 37.98, 'lon': 23.72},
+                    'to': {'stop': 'stasy:k', 'lat': 38.07, 'lon': 23.81},
+                    'depart_at': 1600,
+                    'arrive_at': 2400,
+                    'shape': [
+                      [37.98, 23.72],
+                      [38.07, 23.81],
+                    ],
+                    'line': 'stasy:M1',
+                    'mode': 'metro',
+                    'hops': 5,
+                  },
+                ],
+              },
+            ],
+          })!;
+          await tester.pumpWidget(
+            Deps(
+              store: store,
+              live: LiveHub(api),
+              api: api,
+              child: MaterialApp(
+                theme: buildTheme(b),
+                home: Scaffold(
+                  body: PlanRow(
+                    it: plan.itineraries.first,
+                    r: plan,
+                    ix: const TripIndex(v: '', s: [], l: {}),
+                    now: true,
+                    onTap: () {},
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pump();
+          final textFinder = find.text('M1').first;
+          final text = tester.widget<Text>(textFinder);
+          final container = tester.widget<Container>(
+            find
+                .ancestor(of: textFinder, matching: find.byType(Container))
+                .first,
+          );
+          final bg = (container.decoration! as BoxDecoration).color!;
+          final fg = text.style!.color!;
+          expect(bg, const Color(0xFF00A651));
+          expect(fg, Colors.black);
+          _expectContrast(fg, bg, _aaText, '$name _singleRideChip(M1)');
+        },
+      );
+
+      test(
+        '$name theme loadLineColors uses badgeTextColor to enforce 4.5:1 on feed colors',
+        () async {
+          operatorColors.value = const {};
+          addTearDown(() => operatorColors.value = const {});
+          final api = Api(
+            client: MockClient(
+              (_) async => http.Response(
+                jsonEncode({
+                  'lines': [
+                    {'id': 'M1', 'color': '#00A651', 'text_color': '#ffffff'},
+                    {'id': '17', 'color': '#ff9800', 'text_color': '#ffffff'},
+                    {
+                      'id': 'readable',
+                      'color': '#ffdd00',
+                      'text_color': '#1a237e',
+                    },
+                    {
+                      'id': 'dark-bad',
+                      'color': '#1a237e',
+                      'text_color': '#000000',
+                    },
+                  ],
+                }),
+                200,
+                headers: {'content-type': 'application/json'},
+              ),
+            ),
+            cache: DiskCache(dir: Directory.systemTemp.createTempSync()),
+          );
+          await loadLineColors(api);
+          final colors = operatorColors.value;
+          expect(colors['M1']!.fg, Colors.black);
+          expect(colors['17']!.fg, Colors.black);
+          expect(colors['readable']!.fg, const Color(0xFF1A237E));
+          expect(colors['dark-bad']!.fg, Colors.white);
+          for (final entry in colors.entries) {
+            _expectContrast(
+              entry.value.fg,
+              entry.value.bg,
+              _aaText,
+              '$name loadLineColors(${entry.key})',
+            );
           }
         },
       );
