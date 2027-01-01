@@ -276,12 +276,19 @@ Future<void> loadLineColors(Api api) async {
     operatorColors.value = {
       for (final l in lines)
         if (hexColor(l.color) case final bg?)
-          l.id: LineColor(bg, badgeTextColor(bg, hexColor(l.textColor))),
+          l.id: LineColor(bg, _badgeFg(bg, hexColor(l.textColor))),
     };
   } catch (_) {
     /* badges stay neutral */
   }
 }
+
+// Badge text: the feed's text_color when it reaches 4.5:1 on [bg], else pure black or white,
+// whichever contrasts more (the web's lineColors.ts badgeTextColor; pure black, not the dark #16181B).
+Color _badgeFg(Color bg, Color? preferred) =>
+    preferred != null && contrastRatio(preferred, bg) >= 4.5
+    ? preferred
+    : contrastForeground(bg, dark: Colors.black);
 
 // "#1a56c4" → the colour; null for anything else.
 Color? hexColor(String s) {

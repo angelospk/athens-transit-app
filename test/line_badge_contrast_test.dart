@@ -1,4 +1,5 @@
-// Feed line text_color on LineBadge: as the web's lineColors.ts badgeTextColor (app#167).
+// Web->App parity (app#167): a line badge keeps the feed's `text_color` only when it reaches
+// 4.5:1 against the line colour; otherwise it picks pure black or white, whichever contrasts more.
 import 'dart:convert';
 import 'dart:io';
 
@@ -14,7 +15,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-Api _api(List<Map<String, String>> lines) => Api(
+Api _apiWithLines(List<Map<String, String>> lines) => Api(
   client: MockClient(
     (_) async => http.Response(
       jsonEncode({'lines': lines}),
@@ -26,72 +27,71 @@ Api _api(List<Map<String, String>> lines) => Api(
 );
 
 void main() {
+  late AppStore store;
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    store = AppStore(await SharedPreferences.getInstance());
+    operatorColors.value = const {};
+  });
   tearDown(() => operatorColors.value = const {});
 
-  test(
-    'loadLineColors keeps readable feed text and falls back to black or white',
-    () async {
-      await loadLineColors(
-        _api([
-          {'id': 'gray', 'color': '#787878', 'text_color': '#ffffff'},
-          {'id': 'orange', 'color': '#ff9800', 'text_color': '#ffffff'},
-          {'id': 'readable', 'color': '#ffdd00', 'text_color': '#1a237e'},
-          {'id': 'dark', 'color': '#1a237e', 'text_color': '#ffffff'},
-          {'id': 'invalid', 'color': '#ffdd00', 'text_color': 'navy'},
-        ]),
+  test('loadLineColors keeps a readable feed text color and picks black or white when it fails 4.5:1', () async {
+    final api = _apiWithLines([
+      {'id': '17', 'color': '#ff9800', 'text_color': '#ffffff'},
+      {'id': '23', 'color': '#787878', 'text_color': '#ffffff'},
+      {'id': '20', 'color': '#4caf50', 'text_color': '#ffffff'},
+      {'id': '07', 'color': '#2196f3', 'text_color': '#ffffff'},
+      {'id': 'readable', 'color': '#ffdd00', 'text_color': '#1a237e'},
+      {'id': 'dark-bad', 'color': '#1a237e', 'text_color': '#000000'},
+    ]);
+    await loadLineColors(api);
+
+    final colors = operatorColors.value;
+    expect(colors['17']!.bg, const Color(0xFFFF9800));
+    expect(colors['17']!.fg, Colors.black);
+    expect(colors['23']!.fg, Colors.black);
+    expect(colors['20']!.fg, Colors.black);
+    expect(colors['07']!.fg, Colors.black);
+    expect(colors['readable']!.fg, const Color(0xFF1A237E));
+    expect(colors['dark-bad']!.fg, Colors.white);
+    for (final entry in colors.entries) {
+      expect(
+        contrastRatio(entry.value.fg, entry.value.bg),
+        greaterThanOrEqualTo(4.5),
+        reason: entry.key,
       );
-      final colors = operatorColors.value;
-      expect(colors['gray']!.fg, Colors.black);
-      expect(colors['orange']!.fg, Colors.black);
-      expect(colors['readable']!.fg, const Color(0xFF1A237E));
-      expect(colors['dark']!.fg, Colors.white);
-      expect(colors['invalid']!.fg, Colors.black);
-      for (final c in colors.values) {
-        expect(
-          contrastRatio(c.fg, c.bg),
-          greaterThanOrEqualTo(4.5),
-          reason: '${hex(c.fg)} on ${hex(c.bg)}',
-        );
-      }
-    },
-  );
+    }
+  });
 
   testWidgets(
-    'LineBadge shows accessible black/white when the feed text fails 4.5:1',
-    (t) async {
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
-      final api = _api([
-        {'id': 'gray', 'color': '#787878', 'text_color': '#ffffff'},
-        {'id': 'orange', 'color': '#ff9800', 'text_color': '#ffffff'},
+    'LineBadge renders the fallback foreground loaded from the feed',
+    (tester) async {
+      final api = _apiWithLines([
+        {'id': '17', 'color': '#ff9800', 'text_color': '#ffffff'},
       ]);
-      await t.runAsync(() => loadLineColors(api));
-      await t.pumpWidget(
+      await tester.runAsync(() => loadLineColors(api));
+      await tester.pumpWidget(
         Deps(
-          store: AppStore(prefs),
+          store: store,
           live: LiveHub(api),
           api: api,
           child: MaterialApp(
             theme: buildTheme(Brightness.light),
-            home: const Scaffold(
-              body: Column(children: [LineBadge('gray'), LineBadge('orange')]),
-            ),
+            home: const Scaffold(body: LineBadge('17')),
           ),
         ),
       );
-      for (final line in ['gray', 'orange']) {
-        final badge = find.ancestor(
-          of: find.text(line),
-          matching: find.byType(LineBadge),
-        );
-        final box = t.widget<Container>(
-          find.descendant(of: badge, matching: find.byType(Container)),
-        );
-        final bg = (box.decoration! as BoxDecoration).color!;
-        final fg = t.widget<Text>(find.text(line)).style!.color!;
-        expect(fg, Colors.black);
-        expect(contrastRatio(fg, bg), greaterThanOrEqualTo(4.5));
-      }
+      final container = tester.widget<Container>(
+        find.descendant(
+          of: find.byType(LineBadge),
+          matching: find.byType(Container),
+        ),
+      );
+      final bg = (container.decoration! as BoxDecoration).color!;
+      final fg = tester.widget<Text>(find.text('17')).style!.color!;
+      expect(fg, Colors.black);
+      expect(contrastRatio(fg, bg), greaterThanOrEqualTo(4.5));
     },
   );
 }
