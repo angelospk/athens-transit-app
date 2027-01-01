@@ -19,7 +19,7 @@ import '../core/home_sheet.dart';
 import '../core/leave.dart';
 import '../core/models.dart';
 import '../core/nearby.dart' show greekCaps, stopIdAt;
-import '../data/live.dart' show nextArrivalsAt;
+import '../data/live.dart' show stopIdsNear;
 import '../data/stop_board.dart';
 import '../l10n/l10n.dart';
 import 'active_poll.dart';
@@ -435,23 +435,44 @@ class _TripCardState extends State<TripCard>
     final boards = _boards;
     final n = ++_asked;
     try {
-      await d.live.loadStatics({for (final b in boards) b.line});
+      final (_, batch) = await (
+        d.live.loadStatics({for (final b in boards) b.line}),
+        d.live.nearbyLivesBatch([
+          for (final b in boards) (lat: b.at.$1, lon: b.at.$2, lines: [b.line]),
+        ]),
+      ).wait;
+      if (!batch.any((r) => r.anyFresh)) return;
       ({HomeBoard b, Arrival a, int leaveS})? best;
-      for (final b in boards) {
+      final nowS = d.live.nowS;
+      for (var i = 0; i < boards.length; i++) {
+        final b = boards[i];
+        final st = d.live.statics[b.line];
+        final lineLive = batch[i].live[b.line];
+        if (st == null || lineLive == null) continue;
         final walkS = walkMinutes(distM(widget.me, b.at)) * 60;
-        for (final a in await nextArrivalsAt(d.live, b.line, b.variant, (
-          b.stop,
-          b.at.$1,
-          b.at.$2,
-        ), stopId: b.stopId)) {
+        final arrivals =
+            [
+                for (final id in stopIdsNear(
+                  st,
+                  b.stop,
+                  b.at.$1,
+                  b.at.$2,
+                  stopId: b.stopId,
+                ))
+                  ...arrivalsAt(id, {b.line: st}, {b.line: lineLive}, nowS),
+              ].where((a) => a.variant == b.variant).toList()
+              ..sort((a, b) => a.etaS.compareTo(b.etaS));
+        for (final a in arrivals) {
           if (a.etaS < walkS) continue;
-          if (best == null || a.etaS - walkS < best.leaveS)
+          if (best == null || a.etaS - walkS < best.leaveS) {
             best = (b: b, a: a, leaveS: a.etaS - walkS);
+          }
           break;
         }
       }
-      if (mounted && n == _asked && identical(boards, _boards))
+      if (mounted && n == _asked && identical(boards, _boards)) {
         setState(() => _next = best);
+      }
     } catch (_) {
       /* offline */
     }
