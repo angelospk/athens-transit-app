@@ -5601,11 +5601,13 @@ class _PillBadge extends StatelessWidget {
     valueListenable: operatorColors,
     builder: (context, _, _) {
       final c = badgeColor(context, line);
+      final fill = bg ?? c.bg;
+      final ink = fg ?? (bg != null ? contrastForeground(bg!) : c.fg);
       return Container(
         constraints: const BoxConstraints(minWidth: 34, minHeight: 24),
         padding: const EdgeInsets.symmetric(horizontal: 6),
         decoration: BoxDecoration(
-          color: bg ?? c.bg,
+          color: fill,
           borderRadius: BorderRadius.circular(Ds.rXs),
         ),
         child: Center(
@@ -5614,12 +5616,25 @@ class _PillBadge extends StatelessWidget {
           child: Text(
             line,
             textAlign: TextAlign.center,
-            style: Ds.badge.copyWith(color: fg ?? c.fg, fontSize: 13),
+            style: Ds.badge.copyWith(color: ink, fontSize: 13),
           ),
         ),
       );
     },
   );
+}
+
+@visibleForTesting
+Widget nearStationPillBadgeForTest({
+  required String line,
+  String? hexColor,
+  required Tones tones,
+}) => _nearStationPillBadge(line, hexColor, tones);
+
+Widget _nearStationPillBadge(String line, String? hexColor, Tones t) {
+  final c = int.tryParse((hexColor ?? '').replaceFirst('#', ''), radix: 16);
+  final bg = c == null ? t.ink : Color(0xFF000000 | c);
+  return _PillBadge(line: line, bg: bg, fg: contrastForeground(bg));
 }
 
 // A near station's next departures, every line (a station has few): metro and tram from the STASY
@@ -5746,18 +5761,10 @@ class _StationNextState extends State<_StationNext> {
             : widget.place.names,
         lines: widget.place.lines,
       )) {
-        final c = int.tryParse(
-          (d.color ?? '').replaceFirst('#', ''),
-          radix: 16,
-        );
         pills.add(
           _Pill(
             key: ValueKey('${d.line}|${d.towards}'),
-            badge: _PillBadge(
-              line: d.line,
-              bg: c == null ? t.ink : Color(0xFF000000 | c),
-              fg: Colors.white,
-            ),
+            badge: _nearStationPillBadge(d.line, d.color, t),
             towards: titleCase(d.towards),
             when: departureClock(d.inS, d.t) ?? mins(d.inS),
           ),

@@ -329,7 +329,7 @@ class _QualityPillState extends State<QualityPill> {
             decoration: BoxDecoration(
               color: b <= q.level
                   ? qualityLevelColor(brightness, q.level)
-                  : t.muted.withValues(alpha: .3),
+                  : t.outline,
               borderRadius: BorderRadius.circular(1),
             ),
           ),

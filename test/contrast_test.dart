@@ -3,17 +3,34 @@
 // - SC 1.4.11 (>= 3.0:1) for all non-text UI boundaries, grabbers, dots, and chart bars.
 // - Live board plate (t.amber on t.plate) stays at WCAG AAA (>= 9.0:1).
 
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:athens_transit/core/live_quality.dart';
+import 'package:athens_transit/core/models.dart';
 import 'package:athens_transit/core/plan.dart';
 import 'package:athens_transit/core/route_steps.dart';
+import 'package:athens_transit/data/api.dart';
+import 'package:athens_transit/data/cache.dart';
+import 'package:athens_transit/data/live.dart';
+import 'package:athens_transit/data/store.dart';
+import 'package:athens_transit/ui/connection_indicator.dart';
 import 'package:athens_transit/ui/levels.dart';
+import 'package:athens_transit/ui/map_screen.dart'
+    show nearStationPillBadgeForTest;
+import 'package:athens_transit/ui/map_sel.dart';
 import 'package:athens_transit/ui/muni_panel.dart';
+import 'package:athens_transit/ui/plan_rows.dart';
 import 'package:athens_transit/ui/quality_pill.dart';
+import 'package:athens_transit/ui/station_panel.dart';
 import 'package:athens_transit/ui/theme.dart';
 import 'package:athens_transit/ui/trip_focus.dart';
 import 'package:athens_transit/ui/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 const double _aaText = 4.5;
 const double _aaNonText = 3.0;
@@ -102,14 +119,14 @@ void main() {
         _expectContrast(t.ink, t.indicator, _aaText, '$name ink on indicator');
         // Board plate remains AAA (>= 9.0:1).
         _expectContrast(t.amber, t.plate, 9.0, '$name amber on plate (AAA)');
-        // Tight and best badge washes over every surface.
+        // Shared warning wash and best badge washes over every surface.
         for (final (bgName, bg) in surfaces) {
-          final tightWash = compositeOver(t.late.withValues(alpha: .03), bg);
+          final warningWash = compositeOver(Ds.warningWash(t), bg);
           _expectContrast(
             t.late,
-            tightWash,
+            warningWash,
             _aaText,
-            '$name tightBadge late on $bgName wash',
+            '$name Ds.warningWash late on $bgName',
           );
           final bestWash = compositeOver(t.onTime.withValues(alpha: .12), bg);
           _expectContrast(
@@ -407,6 +424,557 @@ void main() {
               }
             }
           }
+        },
+      );
+
+      testWidgets(
+        '$name theme StationPanel rail departure badges meet WCAG AA for M1, M2, M3, and fallback',
+        (tester) async {
+          SharedPreferences.setMockInitialValues({});
+          final prefs = await SharedPreferences.getInstance();
+          final client = MockClient(
+            (_) async => http.Response.bytes(
+              utf8.encode(
+                jsonEncode({
+                  'stop': 'ΟΜΟΝΟΙΑ',
+                  'indicative': false,
+                  'departures': [
+                    {
+                      'line': 'M1',
+                      'headsign': 'ΚΗΦΙΣΙΑ',
+                      't': '10:05',
+                      'in_s': 300,
+                      'route_color': '#00A651',
+                    },
+                    {
+                      'line': 'M2',
+                      'headsign': 'ΕΛΛΗΝΙΚΟ',
+                      't': '10:06',
+                      'in_s': 360,
+                      'route_color': '#E2231A',
+                    },
+                    {
+                      'line': 'M3',
+                      'headsign': 'ΑΕΡΟΔΡΟΜΙΟ',
+                      't': '10:07',
+                      'in_s': 420,
+                      'route_color': '#0075BF',
+                    },
+                    {
+                      'line': 'M9',
+                      'headsign': 'ΚΕΝΤΡΟ',
+                      't': '10:08',
+                      'in_s': 480,
+                    },
+                  ],
+                }),
+              ),
+              200,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            ),
+          );
+          final api = Api(
+            client: client,
+            cache: DiskCache(dir: Directory.systemTemp.createTempSync()),
+          );
+          await tester.pumpWidget(
+            Deps(
+              store: AppStore(prefs),
+              live: LiveHub(api),
+              api: api,
+              child: MaterialApp(
+                theme: buildTheme(b),
+                home: Scaffold(
+                  body: StationPanel(
+                    sel: const StationSel(
+                      'Ομόνοια',
+                      (37.984, 23.728),
+                      lines: ['M1', 'M2', 'M3', 'M9'],
+                    ),
+                    ix: null,
+                    scroll: ScrollController(),
+                  ),
+                ),
+              ),
+            ),
+          );
+          for (
+            var i = 0;
+            i < 30 && find.text('M1').evaluate().length < 2;
+            i++
+          ) {
+            await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 30)),
+            );
+            await tester.pump();
+          }
+          for (final line in ['M1', 'M2', 'M3', 'M9']) {
+            final textFinder = find.text(line).last;
+            expect(find.text(line), findsAtLeastNWidgets(2));
+            final text = tester.widget<Text>(textFinder);
+            final container = tester.widget<Container>(
+              find
+                  .ancestor(of: textFinder, matching: find.byType(Container))
+                  .first,
+            );
+            final bg = (container.decoration! as BoxDecoration).color!;
+            final fg = text.style!.color!;
+            _expectContrast(fg, bg, _aaText, '$name StationPanel($line)');
+            if (line == 'M1') {
+              expect(fg, const Color(0xFF16181B));
+            }
+            if (line == 'M9' && b == Brightness.dark) {
+              expect(bg, t.ink);
+              expect(fg, const Color(0xFF16181B));
+            }
+          }
+        },
+      );
+
+      testWidgets(
+        '$name theme MapScreen _PillBadge meets WCAG AA for M1, M2, M3, and fallback',
+        (tester) async {
+          SharedPreferences.setMockInitialValues({});
+          final prefs = await SharedPreferences.getInstance();
+          final api = Api(
+            client: MockClient((_) async => http.Response('', 404)),
+            cache: DiskCache(dir: Directory.systemTemp.createTempSync()),
+          );
+          final store = AppStore(prefs);
+          final live = LiveHub(api);
+          final cases = <(String, String?)>[
+            ('M1', '#00A651'),
+            ('M2', '#E2231A'),
+            ('M3', '#0075BF'),
+            ('M9', null),
+          ];
+          for (final (line, hexColor) in cases) {
+            await tester.pumpWidget(
+              Deps(
+                store: store,
+                live: live,
+                api: api,
+                child: MaterialApp(
+                  theme: buildTheme(b),
+                  home: Scaffold(
+                    body: nearStationPillBadgeForTest(
+                      line: line,
+                      hexColor: hexColor,
+                      tones: t,
+                    ),
+                  ),
+                ),
+              ),
+            );
+            final textFinder = find.text(line);
+            final text = tester.widget<Text>(textFinder);
+            final container = tester.widget<Container>(
+              find
+                  .ancestor(of: textFinder, matching: find.byType(Container))
+                  .first,
+            );
+            final bg = (container.decoration! as BoxDecoration).color!;
+            final fg = text.style!.color!;
+            _expectContrast(fg, bg, _aaText, '$name _PillBadge($line)');
+            if (line == 'M1') {
+              expect(fg, const Color(0xFF16181B));
+            }
+            if (line == 'M9' && b == Brightness.dark) {
+              expect(bg, t.ink);
+              expect(fg, const Color(0xFF16181B));
+            }
+          }
+        },
+      );
+
+      test(
+        '$name theme _BarPainter planBarColors meets WCAG AA for bus, trolley, and rail',
+        () {
+          const plan = PlanResponse(
+            itineraries: [],
+            lines: {
+              'oasa:040': {'label': '040', 'mode': 'bus'},
+              'oasa:2': {'label': '2', 'mode': 'trolley'},
+              'stasy:M1': {'label': 'M1', 'mode': 'metro', 'color': '#00A651'},
+              'stasy:M2': {'label': 'M2', 'mode': 'metro', 'color': '#E2231A'},
+              'stasy:M9': {'label': 'M9', 'mode': 'metro'},
+            },
+          );
+          const pt = (37.98, 23.73);
+          final legs = <(String, PlanLeg)>[
+            (
+              'bus',
+              const PlanLeg(
+                kind: 'ride',
+                departAt: 1000,
+                arriveAt: 1600,
+                fromAt: pt,
+                toAt: pt,
+                line: 'oasa:040',
+                mode: 'bus',
+              ),
+            ),
+            (
+              'trolley',
+              const PlanLeg(
+                kind: 'ride',
+                departAt: 1000,
+                arriveAt: 1600,
+                fromAt: pt,
+                toAt: pt,
+                line: 'oasa:2',
+                mode: 'trolley',
+              ),
+            ),
+            (
+              'metro M1 missing text_color',
+              const PlanLeg(
+                kind: 'ride',
+                departAt: 1000,
+                arriveAt: 1600,
+                fromAt: pt,
+                toAt: pt,
+                line: 'stasy:M1',
+                mode: 'metro',
+              ),
+            ),
+            (
+              'metro M2 missing text_color',
+              const PlanLeg(
+                kind: 'ride',
+                departAt: 1000,
+                arriveAt: 1600,
+                fromAt: pt,
+                toAt: pt,
+                line: 'stasy:M2',
+                mode: 'metro',
+              ),
+            ),
+            (
+              'rail fallback accent',
+              const PlanLeg(
+                kind: 'ride',
+                departAt: 1000,
+                arriveAt: 1600,
+                fromAt: pt,
+                toAt: pt,
+                line: 'stasy:M9',
+                mode: 'metro',
+              ),
+            ),
+          ];
+          for (final (label, leg) in legs) {
+            final (bg, fg) = planBarColors(plan, leg, t, t.accent);
+            _expectContrast(fg, bg, _aaText, '$name _BarPainter($label)');
+            if (label == 'bus' || label == 'trolley') {
+              expect(bg, t.accent);
+              expect(fg, t.onAccent);
+            }
+            if (label == 'metro M1 missing text_color') {
+              expect(fg, const Color(0xFF16181B));
+            }
+          }
+        },
+      );
+
+      testWidgets(
+        '$name theme PlanRow _tightBadge and _unconfirmedBadge use Ds.warningWash and meet WCAG AA on quiet rows',
+        (tester) async {
+          SharedPreferences.setMockInitialValues({});
+          final store = AppStore(await SharedPreferences.getInstance());
+          final api = Api(
+            client: MockClient((_) async => http.Response('', 404)),
+            cache: DiskCache(dir: Directory.systemTemp.createTempSync()),
+          );
+          final plan = parsePlan({
+            'service_day': '2026-12-10',
+            'after': 1000,
+            'last': false,
+            'walk_only': null,
+            'sources': [],
+            'stops': {
+              'oasa:1': {'id': 'oasa:1', 'name': 'ΑΦΕΤΗΡΙΑ'},
+              'oasa:2': {'id': 'oasa:2', 'name': 'ΣΤΑΣΗ 2'},
+              'stasy:o': {'id': 'stasy:o', 'name': 'ΟΜΟΝΟΙΑ'},
+              'stasy:s': {'id': 'stasy:s', 'name': 'ΣΥΝΤΑΓΜΑ'},
+            },
+            'lines': {
+              'oasa:550': {'id': 'oasa:550', 'label': '550', 'mode': 'bus'},
+              'stasy:M2': {
+                'id': 'stasy:M2',
+                'label': 'M2',
+                'mode': 'metro',
+                'color': '#E2231A',
+              },
+            },
+            'itineraries': [
+              {
+                'depart_at': 1600,
+                'arrive_at': 3100,
+                'duration_s': 1500,
+                'transfers': 1,
+                'legs': [
+                  {
+                    'kind': 'ride',
+                    'from': {'stop': 'oasa:1', 'lat': 37.98, 'lon': 23.73},
+                    'to': {'stop': 'oasa:2', 'lat': 37.98, 'lon': 23.74},
+                    'depart_at': 1600,
+                    'arrive_at': 2600,
+                    'shape': [
+                      [37.98, 23.73],
+                      [37.98, 23.74],
+                    ],
+                    'line': 'oasa:550',
+                    'mode': 'bus',
+                    'hops': 9,
+                    'source': 'timetable',
+                    'service_status': 'unconfirmed',
+                  },
+                  {
+                    'kind': 'walk',
+                    'from': {'stop': 'oasa:2', 'lat': 37.98, 'lon': 23.74},
+                    'to': {'stop': 'stasy:o', 'lat': 37.98, 'lon': 23.72},
+                    'depart_at': 2600,
+                    'arrive_at': 2800,
+                    'shape': [
+                      [37.98, 23.74],
+                      [37.98, 23.72],
+                    ],
+                    'distance_m': 100,
+                  },
+                  {
+                    'kind': 'ride',
+                    'from': {'stop': 'stasy:o', 'lat': 37.98, 'lon': 23.72},
+                    'to': {'stop': 'stasy:s', 'lat': 37.97, 'lon': 23.73},
+                    'depart_at': 2890,
+                    'arrive_at': 3100,
+                    'shape': [
+                      [37.98, 23.72],
+                      [37.97, 23.73],
+                    ],
+                    'line': 'stasy:M2',
+                    'mode': 'metro',
+                    'hops': 2,
+                  },
+                ],
+              },
+            ],
+          })!;
+          await tester.pumpWidget(
+            Deps(
+              store: store,
+              live: LiveHub(api),
+              api: api,
+              child: MaterialApp(
+                theme: buildTheme(b),
+                home: Scaffold(
+                  body: PlanRow(
+                    it: plan.itineraries.first,
+                    r: plan,
+                    ix: const TripIndex(v: '', s: [], l: {}),
+                    now: true,
+                    onTap: () {},
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pump();
+          for (final key in const [
+            ValueKey('planTightBadge'),
+            ValueKey('planUnconfirmedBadge'),
+          ]) {
+            final badge = tester.widget<Container>(find.byKey(key));
+            final wash = (badge.decoration! as BoxDecoration).color!;
+            expect(wash, Ds.warningWash(t));
+            final text = tester.widget<Text>(
+              find.descendant(of: find.byKey(key), matching: find.byType(Text)),
+            );
+            // Quiet row sits on t.surface.
+            final composited = compositeOver(wash, t.surface);
+            _expectContrast(
+              text.style!.color!,
+              composited,
+              _aaText,
+              '$name ${key.value} on quiet t.surface row',
+            );
+          }
+        },
+      );
+
+      testWidgets(
+        '$name theme QualityPill unlit meter bars meet WCAG AA non-text contrast on t.surface',
+        (tester) async {
+          SharedPreferences.setMockInitialValues({});
+          final prefs = await SharedPreferences.getInstance();
+          final dayRe = RegExp(r'/days/(\d{4}-\d{2}-\d{2})\.json$');
+          final client = MockClient((r) async {
+            final m = dayRe.firstMatch(r.url.path);
+            if (m != null) {
+              return http.Response(
+                jsonEncode({
+                  'version': 1,
+                  'date': m[1],
+                  'headways': {
+                    'from_h': 7,
+                    'to_h': 21,
+                    'by_line': [
+                      {
+                        'line': '040',
+                        'dir': 0,
+                        'n': 90,
+                        'mean_headway_s': 900,
+                        'median_headway_s': 450,
+                        'cv_h': 1.2,
+                        'wait_min': 12.0,
+                        'ewt_min': 4.0,
+                        'off_headway_share': 0.5,
+                        'los': 'F',
+                      },
+                    ],
+                  },
+                  'origin_otp': {'early_s': 60, 'late_s': 300, 'by_line': []},
+                }),
+                200,
+                headers: {'content-type': 'application/json; charset=utf-8'},
+              );
+            }
+            if (r.url.path.endsWith('/schedule')) {
+              return http.Response(
+                jsonEncode({
+                  'directions': [
+                    {
+                      'direction': 0,
+                      'headsign': 'ΠΕΙΡΑΙΑΣ - ΣΥΝΤΑΓΜΑ',
+                      'departures': [],
+                    },
+                  ],
+                }),
+                200,
+                headers: {'content-type': 'application/json; charset=utf-8'},
+              );
+            }
+            return http.Response('', 404);
+          });
+          final api = Api(
+            client: client,
+            cache: DiskCache(dir: Directory.systemTemp.createTempSync()),
+          );
+          await tester.pumpWidget(
+            Deps(
+              store: AppStore(prefs),
+              live: LiveHub(api),
+              api: api,
+              child: MaterialApp(
+                theme: buildTheme(b),
+                home: const Scaffold(
+                  body: SingleChildScrollView(
+                    child: QualityPill(
+                      line: '040',
+                      headsign: 'ΠΕΙΡΑΙΑΣ - ΣΥΝΤΑΓΜΑ',
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          for (
+            var i = 0;
+            i < 60 &&
+                find
+                    .byKey(const ValueKey('qualityDisclosure'))
+                    .evaluate()
+                    .isEmpty;
+            i++
+          ) {
+            await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 30)),
+            );
+            await tester.pump();
+          }
+          await tester.tap(find.byKey(const ValueKey('qualityDisclosure')));
+          await tester.pump();
+          for (var i = 0; i < 60; i++) {
+            final found = tester
+                .widgetList<Container>(
+                  find.descendant(
+                    of: find.byType(QualityPill),
+                    matching: find.byType(Container),
+                  ),
+                )
+                .where(
+                  (c) =>
+                      c.constraints?.maxWidth == 4.0 &&
+                      c.decoration is BoxDecoration,
+                );
+            if (found.length == 3) break;
+            await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 30)),
+            );
+            await tester.pump();
+          }
+          final meterBars = tester
+              .widgetList<Container>(
+                find.descendant(
+                  of: find.byType(QualityPill),
+                  matching: find.byType(Container),
+                ),
+              )
+              .where(
+                (c) =>
+                    c.constraints?.maxWidth == 4.0 &&
+                    c.decoration is BoxDecoration,
+              )
+              .toList();
+          expect(meterBars, hasLength(3));
+          // Bar 3 is unlit for level 1/2 (worst headway cv_h: 1.2 -> level 1).
+          final unlitColor =
+              (meterBars.last.decoration! as BoxDecoration).color!;
+          expect(unlitColor, t.outline);
+          expect(unlitColor.a, 1.0);
+          _expectContrast(
+            unlitColor,
+            t.surface,
+            _aaNonText,
+            '$name QualityPill unlit meter bar on surface',
+          );
+        },
+      );
+
+      testWidgets(
+        '$name theme ConnectionGlyph offline arcs meet WCAG AA non-text contrast on t.surface',
+        (tester) async {
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: buildTheme(b),
+              home: const Scaffold(
+                body: ConnectionGlyph(phase: ConnectionPhase.offline),
+              ),
+            ),
+          );
+          final paint = tester.widget<CustomPaint>(
+            find.descendant(
+              of: find.byType(ConnectionGlyph),
+              matching: find.byType(CustomPaint),
+            ),
+          );
+          final painter = paint.painter! as ConnectionSignalPainter;
+          expect(painter.offlineArcColor, t.outline);
+          expect(painter.offlineArcColor.a, 1.0);
+          _expectContrast(
+            painter.offlineArcColor,
+            t.surface,
+            _aaNonText,
+            '$name ConnectionGlyph offline arcs on surface',
+          );
+          // Diagonal slash preserves t.late and also meets >= 3.0:1.
+          expect(painter.color, t.late);
+          _expectContrast(
+            painter.color,
+            t.surface,
+            _aaNonText,
+            '$name ConnectionGlyph offline slash on surface',
+          );
         },
       );
     }

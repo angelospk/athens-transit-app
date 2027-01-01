@@ -188,6 +188,9 @@ abstract final class Ds {
     borderRadius: BorderRadius.circular(rLg),
     border: Border.all(color: t.rule),
   );
+
+  // Calibrated warning wash: keeps t.late text >= 4.5:1 on ground, card, and surface in both themes.
+  static Color warningWash(Tones t) => t.late.withValues(alpha: .03);
 }
 
 extension TonesOf on BuildContext {
