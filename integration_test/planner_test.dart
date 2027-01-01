@@ -219,7 +219,8 @@ void main() {
           of: busRow,
           matching: find.text('M2'),
         );
-        expect(t.widget<Text>(metroChip).style?.color, const Color(0xFFFFFFFF));
+        // #FFFFFF on #ED1C24 is 4.38:1 (< 4.5:1); badgeTextColor selects #000000 (4.79:1).
+        expect(t.widget<Text>(metroChip).style?.color, const Color(0xFF000000));
         await idle(t, const Duration(seconds: 2));
 
         // A tight trip's detail: «Οριακά» with the reason, the best alternative and «Δες την».
