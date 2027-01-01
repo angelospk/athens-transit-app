@@ -281,10 +281,26 @@ class LiveHub extends ChangeNotifier {
   }
 
   // Static data of lines with no bus near: a stop's runs that have not started yet need the route.
-  Future<void> loadStatics(Iterable<String> lines) => Future.wait([
-    for (final l in lines.where((l) => !statics.containsKey(l)))
-      api.lineStatic(l).then<void>((s) => statics[l] ??= s).catchError((_) {}),
-  ]);
+  Future<void> loadStatics(Iterable<String> lines) async {
+    final pending = <Future<void>>[];
+    for (final l in lines) {
+      if (statics.containsKey(l)) continue;
+      pending.add(
+        _loadingStatics[l] ??= api
+            .lineStatic(l)
+            .then<void>((s) {
+              statics[l] ??= s;
+            })
+            .catchError((_) {})
+            .whenComplete(() {
+              _loadingStatics.remove(l);
+            }),
+      );
+    }
+    await Future.wait(pending);
+  }
+
+  final _loadingStatics = <String, Future<void>>{};
 
   // Every line near a point from the citywide snapshot tiles (z 13, ~3.9 km): arrivals for lines the
   // user does not watch, without asking the backend to watch them. No next_stop_id there, so the stop

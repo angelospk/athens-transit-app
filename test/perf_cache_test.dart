@@ -329,6 +329,50 @@ void main() {
       expect(notifications, 0);
       live.dispose();
     });
+
+    test('loadStatics dedupes concurrent in-flight per-line requests and retries after failure', () async {
+      final gate = Completer<void>();
+      var fail = true;
+      final hits = <String>[];
+      final api = Api(
+        cache: _disk(),
+        client: MockClient((r) async {
+          final m = RegExp(r'/lines/(\w+)\.json$').firstMatch(r.url.path);
+          if (m != null) {
+            final l = m.group(1)!;
+            hits.add(l);
+            if (!gate.isCompleted) await gate.future;
+            if (fail) throw const SocketException('offline');
+            return http.Response(
+              jsonEncode({'id': l, 'variants': {}, 'stops': {}}),
+              200,
+            );
+          }
+          return http.Response('no', 404);
+        }),
+      );
+      final live = LiveHub(api);
+
+      // Two overlapping calls + duplicate line in one call -> only one request per line.
+      final a = live.loadStatics(['A', 'B', 'A']);
+      final b = live.loadStatics(['B', 'C']);
+      for (var i = 0; i < 50 && hits.length < 3; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      expect(hits, hasLength(3));
+      expect(hits.toSet(), {'A', 'B', 'C'});
+
+      gate.complete();
+      await Future.wait([a, b]);
+      expect(live.statics, isEmpty);
+
+      // After failure completes, _loadingStatics is cleared so a retry succeeds.
+      fail = false;
+      await live.loadStatics(['A', 'B', 'C']);
+      expect(hits, hasLength(6));
+      expect(live.statics.keys.toSet(), {'A', 'B', 'C'});
+      live.dispose();
+    });
   });
 
   group('DiskCache', () {

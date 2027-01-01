@@ -225,14 +225,14 @@ void main() {
         );
         expect(homeBoards(ix, me, dest), hasLength(4));
 
-        const nowS = 1000000;
+        var clockS = 1000000;
         var offline = false;
         var tileReqs = <String>[];
         final staticReqs = <String>[];
         final gate = Completer<void>();
 
         final api = Api(
-          clockMs: () => nowS * 1000,
+          clockMs: () => clockS * 1000,
           tileTtlMs: 25000,
           cache: MemoryCache(),
           client: MockClient((r) async {
@@ -252,14 +252,14 @@ void main() {
                         'variant': 'out',
                         'lat': boardPts[2].$1 - 1800 / 111195,
                         'lon': boardPts[2].$2,
-                        'position_at': nowS,
+                        'position_at': clockS,
                       },
                     ]
                   : <Map<String, Object?>>[];
               return http.Response(
                 jsonEncode({
-                  'updated_at': nowS,
-                  'next_update_at': nowS + 30,
+                  'updated_at': clockS,
+                  'next_update_at': clockS + 30,
                   'vehicles': vehicles,
                 }),
                 200,
@@ -279,7 +279,7 @@ void main() {
             return http.Response('{}', 404);
           }),
         );
-        final live = LiveHub(api, clockMs: () => nowS * 1000);
+        final live = LiveHub(api, clockMs: () => clockS * 1000);
         var notifications = 0;
         live.addListener(() => notifications++);
         SharedPreferences.setMockInitialValues({});
@@ -319,6 +319,11 @@ void main() {
           lineIds.toSet(),
           reason: 'statics load concurrently with the batch tile fetch',
         );
+        expect(
+          staticReqs,
+          hasLength(4),
+          reason: 'each line static is requested at most once',
+        );
         expect(notifications, 0);
 
         gate.complete();
@@ -354,6 +359,13 @@ void main() {
           reason: '_next must remain unchanged when all tiles fail offline',
         );
         expect(find.text('leave in'), findsOneWidget);
+
+        // Even offline, a stale estimate must expire once its bus has passed.
+        clockS += 100000;
+        await t.pump(const Duration(seconds: 30));
+        await t.pumpAndSettle();
+        expect(find.text('leave in'), findsNothing);
+        expect(find.textContaining('Passes in'), findsNothing);
 
         await t.pumpWidget(const SizedBox.shrink());
         live.dispose();
