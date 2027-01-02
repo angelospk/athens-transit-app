@@ -9,7 +9,7 @@ import 'dart:isolate';
 import 'dart:math' show Random, max, min;
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show ValueNotifier;
+import 'package:flutter/foundation.dart' show ValueNotifier, visibleForTesting;
 
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
@@ -54,13 +54,36 @@ Future<TripIndex> _parseTripIndexOff(Object? j) async {
   return TripIndex.fromJson(j as Map<String, dynamic>);
 }
 
-Future<LineStatic> _parseLineStaticOff(Object? j) async {
-  if (j is Map &&
-      (((j['stops'] as Map?)?.length ?? 0) > 80 ||
-          ((j['variants'] as Map?)?.length ?? 0) > 10)) {
-    return Isolate.run(() => LineStatic.fromJson(j as Map<String, dynamic>));
+const _lineStaticOffloadShapePoints = 10;
+
+LineStatic _parseLineStatic(Map<String, dynamic> j) =>
+    LineStatic.fromJson(j)..precomputeOffsets();
+
+bool _hasShapedVariant(Map<Object?, Object?> j) {
+  final variants = j['variants'];
+  if (variants is! Map) return false;
+  for (final v in variants.values) {
+    if (v is Map &&
+        v['shape'] is List &&
+        (v['shape'] as List).length >= _lineStaticOffloadShapePoints) {
+      return true;
+    }
   }
-  return LineStatic.fromJson(j as Map<String, dynamic>);
+  return false;
+}
+
+@visibleForTesting
+bool shouldOffloadLineStatic(Object? j) =>
+    j is Map &&
+    (_hasShapedVariant(j) ||
+        ((j['stops'] as Map?)?.length ?? 0) > 80 ||
+        ((j['variants'] as Map?)?.length ?? 0) > 10);
+
+Future<LineStatic> _parseLineStaticOff(Object? j) async {
+  if (shouldOffloadLineStatic(j)) {
+    return Isolate.run(() => _parseLineStatic(j as Map<String, dynamic>));
+  }
+  return _parseLineStatic(j as Map<String, dynamic>);
 }
 
 Future<Suburban> _parseSuburbanOff(String raw) => raw.length > 100 * 1024
