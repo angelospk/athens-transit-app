@@ -168,6 +168,36 @@ List<ServiceAlert> alertsForStop(
   ];
 }
 
+/// The active notices for [line], as the web's `forLine` (disruptions.ts): the alert's lines
+/// match with or without a namespace and leading zeros (`oasa:040` == `040`).
+List<ServiceAlert> alertsForLine(
+  List<ServiceAlert> alerts,
+  String line,
+  int nowS,
+) {
+  final want = _normLine(_stripNs(line.trim()));
+  if (want.isEmpty) return const [];
+  return [
+    for (final alert in alerts)
+      if (alert.isActiveAt(nowS) &&
+          alert.bareLines.any((l) => _normLine(l) == want))
+        alert,
+  ];
+}
+
+/// The alert's bare line IDs that refer to any of [lines], in the alert's order (the web
+/// DisruptionRows `which`): for a stop card's rows, naming the lines the notice applies to.
+List<String> alertLinesIn(ServiceAlert alert, Iterable<String> lines) {
+  final want = {for (final line in lines) _normLine(_stripNs(line.trim()))}
+    ..remove('');
+  if (want.isEmpty) return const [];
+  final seen = <String>{};
+  return [
+    for (final line in alert.bareLines)
+      if (want.contains(_normLine(line)) && seen.add(_normLine(line))) line,
+  ];
+}
+
 /// Parses a `/v2/alerts` JSON body, skipping malformed entries.
 AlertsData parseAlerts(Object? json) {
   if (json is! Map) return (alerts: const [], updatedAt: null);

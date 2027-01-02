@@ -9,6 +9,7 @@ import 'harness.dart';
 
 // Athens with line 040: its static file (test/fixtures) and its buses on the line and map, seen [ageS] seconds ago.
 FakeNet athens({int ageS = 20}) => FakeNet()
+  ..on(r'/v2/alerts$', (_) => json({'alerts': <Object>[], 'updated_at': nowS()}))
   ..on(r'/static/v1/lines\.json$', (_) => json(jsonDecode(fixtures['lines']!)))
   ..on(r'/static/v1/lines/040\.json$', (_) => json(jsonDecode(fixtures['lines-040']!)))
   ..on(r'transit\.haroldpoi\.dev/v1/(?:lines/040|vehicles/tiles/\d+/\d+/\d+)$', (_) {

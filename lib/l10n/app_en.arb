@@ -1348,6 +1348,7 @@
   "alertsImpactStopSkipped": "Stop skipped",
   "alertsImpactDiversion": "Diversion",
   "alertsImpactGeneral": "Notice",
+  "alertsDiversionNote": "The map shows the normal route: OASA does not provide diversion geometry.",
   "alertsPeriod": "{from} – {until}",
   "cityCapLiveGps": "Live GPS",
   "cityCapRoutes": "Routes",

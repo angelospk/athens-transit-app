@@ -4413,6 +4413,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get alertsImpactGeneral => 'Notice';
 
   @override
+  String get alertsDiversionNote =>
+      'The map shows the normal route: OASA does not provide diversion geometry.';
+
+  @override
   String alertsPeriod(String from, String until) {
     return '$from – $until';
   }
