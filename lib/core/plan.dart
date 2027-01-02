@@ -931,7 +931,7 @@ Itinerary _mergeCorridorGroup(List<Itinerary> group) {
   );
 }
 
-List<({Itinerary it, int idx, double score, int transfers, bool demoted})>
+List<({Itinerary it, int idx, double score, int transfers, int demotion})>
 _scorePlans(
   List<Itinerary> plans, {
   PlanResponse? response,
@@ -958,7 +958,7 @@ _scorePlans(
         });
   final directEffectiveS = direct == null ? null : effectiveS(direct);
   final ranked =
-      <({Itinerary it, int idx, double score, int transfers, bool demoted})>[];
+      <({Itinerary it, int idx, double score, int transfers, int demotion})>[];
   for (final (idx, it) in plans.indexed) {
     final transfers = _planTransfers(it);
     final effective = effectiveS(it);
@@ -966,11 +966,13 @@ _scorePlans(
         directEffectiveS != null &&
         transfers > 0 &&
         directEffectiveS - effective <= planMinTransferSavingS;
-    // With a working direct anchor, a missed direct option is not top-tier either.
+    // With a working direct anchor, a missed direct option is below working options,
+    // including small-saving transfers: give it a separate, lower demotion tier.
     final missedDirect =
         directEffectiveS != null &&
         transfers == 0 &&
         it.legs.any((leg) => leg.missed);
+    final demotion = missedDirect ? 2 : (smallSaving ? 1 : 0);
     ranked.add((
       it: it,
       idx: idx,
@@ -985,11 +987,11 @@ _scorePlans(
           (it.departAt - firstDepartAt) / 60.0 +
           (extraMinutes?.call(it) ?? 0),
       transfers: transfers,
-      demoted: smallSaving || missedDirect,
+      demotion: demotion,
     ));
   }
   ranked.sort((a, b) {
-    final dm = a.demoted == b.demoted ? 0 : (a.demoted ? 1 : -1);
+    final dm = a.demotion.compareTo(b.demotion);
     if (dm != 0) return dm;
     final sc = a.score.compareTo(b.score);
     if (sc != 0) return sc;

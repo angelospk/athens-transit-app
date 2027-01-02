@@ -1335,16 +1335,16 @@ void main() {
       );
       final missedDirect = makeIt(
         departAt: 1000,
-        durationS: 40 * 60,
+        durationS: 28 * 60,
         transfers: 0,
         legs: [
           {
             ...leg(
               'ride',
               'oasa:1',
-              'oasa:3',
+              'oasa:4',
               1000,
-              3400,
+              2680,
               line: 'oasa:040',
               mode: 'bus',
               hops: 12,
@@ -1380,11 +1380,14 @@ void main() {
           ),
         ],
       );
-      final ranked = rankPlans([
-        missedDirect,
-        workingXfer,
-        viableDirect,
-      ], extraMinutes: (it) => it.legs.any((l) => l.missed) ? 15 : 0);
+      final ranked = rankPlans(
+        [missedDirect, workingXfer, viableDirect],
+        extraMinutes: (it) => it.legs.any((l) => l.missed)
+            ? 27
+            : it.transfers == 0
+            ? 12
+            : 24,
+      );
       expect(ranked[0], same(viableDirect));
       expect(ranked[1], same(workingXfer));
       expect(ranked[2], same(missedDirect));
