@@ -776,6 +776,8 @@ T? planAlternative<T>(
 const planTransferPenaltyMin = 8.0;
 const planShortFirstLegPenaltyMin = 10.0;
 const planMinTransferSavingMin = 8.0;
+const planMinTransferSavingS =
+    480; // planMinTransferSavingMin, in integer seconds
 
 int _planTransfers(Itinerary it) =>
     max(it.transfers, max(0, it.rides.length - 1));
@@ -820,8 +822,7 @@ double planRiderScore(
     if (bestDirectDurationS != null && bestDirectDepartAt != null) {
       final directEffectiveS =
           bestDirectDurationS + (bestDirectDepartAt - it.departAt);
-      if (directEffectiveS - _planDurationS(it) <=
-          (planMinTransferSavingMin * 60).round()) {
+      if (directEffectiveS - _planDurationS(it) <= planMinTransferSavingS) {
         score += planMinTransferSavingMin;
       }
     }
@@ -956,34 +957,37 @@ _scorePlans(
           return a;
         });
   final directEffectiveS = direct == null ? null : effectiveS(direct);
-  final ranked = [
-    for (final (idx, it) in plans.indexed)
-      () {
-        final transfers = _planTransfers(it);
-        return (
-          it: it,
-          idx: idx,
-          score:
-              planRiderScore(
-                it,
-                hasDirect: direct != null,
-                bestDirectDurationS: direct == null
-                    ? null
-                    : _planDurationS(direct),
-                bestDirectDepartAt: direct?.departAt,
-                response: response,
-              ) +
-              (it.departAt - firstDepartAt) / 60.0 +
-              (extraMinutes?.call(it) ?? 0),
-          transfers: transfers,
-          demoted:
-              directEffectiveS != null &&
-              transfers > 0 &&
-              directEffectiveS - effectiveS(it) <=
-                  (planMinTransferSavingMin * 60).round(),
-        );
-      }(),
-  ];
+  final ranked =
+      <({Itinerary it, int idx, double score, int transfers, bool demoted})>[];
+  for (final (idx, it) in plans.indexed) {
+    final transfers = _planTransfers(it);
+    final effective = effectiveS(it);
+    final smallSaving =
+        directEffectiveS != null &&
+        transfers > 0 &&
+        directEffectiveS - effective <= planMinTransferSavingS;
+    // With a working direct anchor, a missed direct option is not top-tier either.
+    final missedDirect =
+        directEffectiveS != null &&
+        transfers == 0 &&
+        it.legs.any((leg) => leg.missed);
+    ranked.add((
+      it: it,
+      idx: idx,
+      score:
+          planRiderScore(
+            it,
+            hasDirect: direct != null,
+            bestDirectDurationS: direct == null ? null : _planDurationS(direct),
+            bestDirectDepartAt: direct?.departAt,
+            response: response,
+          ) +
+          (it.departAt - firstDepartAt) / 60.0 +
+          (extraMinutes?.call(it) ?? 0),
+      transfers: transfers,
+      demoted: smallSaving || missedDirect,
+    ));
+  }
   ranked.sort((a, b) {
     final dm = a.demoted == b.demoted ? 0 : (a.demoted ? 1 : -1);
     if (dm != 0) return dm;
