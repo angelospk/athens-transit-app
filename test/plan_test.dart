@@ -1392,6 +1392,91 @@ void main() {
       expect(ranked[1], same(workingXfer));
       expect(ranked[2], same(missedDirect));
     });
+
+    test('a missed connection in a transfer is below working options', () {
+      final viableDirect = makeIt(
+        departAt: 1000,
+        durationS: 30 * 60,
+        transfers: 0,
+        legs: [
+          leg(
+            'ride',
+            'oasa:1',
+            'oasa:3',
+            1000,
+            2800,
+            line: 'oasa:52',
+            mode: 'bus',
+            hops: 12,
+          ),
+        ],
+      );
+      final workingXfer = makeIt(
+        departAt: 1000,
+        durationS: 25 * 60,
+        transfers: 1,
+        legs: [
+          leg(
+            'ride',
+            'oasa:1',
+            'oasa:2',
+            1000,
+            1300,
+            line: 'oasa:040',
+            mode: 'bus',
+            hops: 5,
+          ),
+          leg(
+            'ride',
+            'oasa:2',
+            'oasa:3',
+            1400,
+            2500,
+            line: 'oasa:52',
+            mode: 'bus',
+            hops: 5,
+          ),
+        ],
+      );
+      final missedXfer = makeIt(
+        departAt: 1000,
+        durationS: 20 * 60,
+        transfers: 1,
+        legs: [
+          leg(
+            'ride',
+            'oasa:1',
+            'oasa:5',
+            1000,
+            1500,
+            line: 'oasa:040',
+            mode: 'bus',
+            hops: 5,
+          ),
+          {
+            ...leg(
+              'ride',
+              'oasa:5',
+              'oasa:3',
+              1500,
+              2200,
+              line: 'oasa:52',
+              mode: 'bus',
+              hops: 5,
+            ),
+            'missed': true,
+          },
+        ],
+      );
+      final ranked = rankPlans([
+        missedXfer,
+        workingXfer,
+        viableDirect,
+      ], extraMinutes: (it) => it.legs.any((l) => l.missed) ? 15 : 0);
+      expect(ranked[0], same(viableDirect));
+      expect(ranked[1], same(workingXfer));
+      expect(ranked[2], same(missedXfer));
+    });
   });
 
   group('alt_lines & groupCorridorPlans', () {

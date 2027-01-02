@@ -141,14 +141,17 @@ class _DisruptionRowsState extends State<DisruptionRows> {
                   ),
                 ),
                 onPressed: () async {
+                  var opened = false;
                   try {
-                    await launchUrl(uri, mode: LaunchMode.externalApplication);
-                  } catch (_) {
-                    if (context.mounted) {
-                      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                        SnackBar(content: Text(l.noticeOpenFailed)),
-                      );
-                    }
+                    opened = await launchUrl(
+                      uri,
+                      mode: LaunchMode.externalApplication,
+                    );
+                  } catch (_) {}
+                  if (!opened && context.mounted) {
+                    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                      SnackBar(content: Text(l.noticeOpenFailed)),
+                    );
                   }
                 },
                 icon: const Icon(Icons.open_in_new, size: 16),

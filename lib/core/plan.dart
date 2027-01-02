@@ -966,13 +966,10 @@ _scorePlans(
         directEffectiveS != null &&
         transfers > 0 &&
         directEffectiveS - effective <= planMinTransferSavingS;
-    // With a working direct anchor, a missed direct option is below working options,
-    // including small-saving transfers: give it a separate, lower demotion tier.
-    final missedDirect =
-        directEffectiveS != null &&
-        transfers == 0 &&
-        it.legs.any((leg) => leg.missed);
-    final demotion = missedDirect ? 2 : (smallSaving ? 1 : 0);
+    // Any missed option (a missed direct or a missed connection in a transfer) is below
+    // working options, including working small-saving transfers: a separate lower tier.
+    final missed = it.legs.any((leg) => leg.missed);
+    final demotion = missed ? 2 : (smallSaving ? 1 : 0);
     ranked.add((
       it: it,
       idx: idx,

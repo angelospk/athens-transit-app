@@ -142,6 +142,8 @@ class _LinePanelState extends State<LinePanel>
   String? _riderBoardStop;
   List<ServiceAlert> _alerts = const [];
   String? _alertsCity;
+  bool _alertsLoaded = false;
+  bool _alertsLoading = false;
 
   void _startTimer() {
     if (!pollActive) return;
@@ -210,22 +212,33 @@ class _LinePanelState extends State<LinePanel>
   }
 
   // A line's active service notices: Athens only (the rail city), and never a screen error.
-  Future<void> _loadAlerts(Deps d) async {
+  Future<void> _loadAlerts(Deps d, {bool retry = false}) async {
     final city = d.store.city;
     if (!city.rail) {
       _alerts = const [];
       _alertsCity = null;
+      _alertsLoaded = false;
       return;
     }
-    if (_alertsCity == city.id) return;
-    _alertsCity = city.id;
-    _alerts = const [];
+    if (_alertsLoading) return;
+    if (_alertsCity == city.id && (_alertsLoaded || !retry)) return;
+    if (_alertsCity != city.id) {
+      _alertsCity = city.id;
+      _alerts = const [];
+      _alertsLoaded = false;
+    }
+    _alertsLoading = true;
     try {
       final data = await d.api.alerts();
       if (!mounted || _alertsCity != city.id) return;
-      setState(() => _alerts = data.alerts);
+      setState(() {
+        _alerts = data.alerts;
+        _alertsLoaded = true;
+      });
     } catch (_) {
-      /* no service updates: the line card still works */
+      /* no service updates: the line card still works; refresh/resume retries */
+    } finally {
+      _alertsLoading = false;
     }
   }
 
@@ -252,6 +265,8 @@ class _LinePanelState extends State<LinePanel>
   Future<void> _loadLive() async {
     final d = Deps.of(context);
     final line = widget.line;
+    // Notices load once; after a failure the 30 s refresh or resume retries.
+    if (!_alertsLoaded) unawaited(_loadAlerts(d, retry: true));
     d.live.loadQuality([
       line,
     ]); // the levels of its buses (the hub asks a line at most every 10 s)

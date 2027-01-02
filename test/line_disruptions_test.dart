@@ -47,18 +47,27 @@ Map<String, Object?> _alert({
 
 Future<void> _pumpLine(
   WidgetTester t,
-  List<Map<String, Object?>> alerts,
-) async {
+  List<Map<String, Object?>> alerts, {
+  int failAlerts = 0,
+  bool wait = true,
+  List<int>? alertCallsLog,
+}) async {
   debugLocale = greek;
   t.view.physicalSize = const Size(1080, 3000);
   t.view.devicePixelRatio = 2.5;
   addTearDown(t.view.reset);
   SharedPreferences.setMockInitialValues({});
   final prefs = await SharedPreferences.getInstance();
+  var alertCalls = 0;
   final client = MockClient((r) async {
     final p = r.url.path;
     final headers = {'content-type': 'application/json; charset=utf-8'};
     if (p.endsWith('/v2/alerts')) {
+      alertCalls++;
+      alertCallsLog?[0] = alertCalls;
+      if (alertCalls <= failAlerts) {
+        return http.Response('unavailable', 503);
+      }
       return http.Response(
         jsonEncode({
           'updated_at': _noon.millisecondsSinceEpoch ~/ 1000,
@@ -106,15 +115,17 @@ Future<void> _pumpLine(
       ),
     ),
   );
-  for (
-    var i = 0;
-    i < 100 && find.byType(DisruptionRows).evaluate().isEmpty;
-    i++
-  ) {
-    await t.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 20)),
-    );
-    await t.pump();
+  if (wait) {
+    for (
+      var i = 0;
+      i < 100 && find.byType(DisruptionRows).evaluate().isEmpty;
+      i++
+    ) {
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await t.pump();
+    }
   }
 }
 
@@ -182,6 +193,49 @@ void main() {
       await t.pump();
       expect(find.text('Ανακοίνωση χωρίς ασφαλή σύνδεσμο'), findsOneWidget);
       expect(find.byKey(const ValueKey('alert-open-oasa:2')), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'notices retry after a failed alerts request on the next refresh',
+    (t) async {
+      final calls = [0];
+      await _pumpLine(
+        t,
+        [
+          _alert(
+            id: 'oasa:retry',
+            title: 'Εκτροπή μετά από αποτυχία δικτύου',
+            from: '2026-12-24',
+            lines: ['oasa:040'],
+          ),
+        ],
+        failAlerts: 2,
+        wait: false,
+        alertCallsLog: calls,
+      );
+      for (var i = 0; i < 20 && calls[0] < 2; i++) {
+        await t.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await t.pump();
+      }
+      expect(calls[0], 2);
+      expect(find.byType(DisruptionRows), findsNothing);
+
+      await t.pump(const Duration(seconds: 31));
+      for (
+        var i = 0;
+        i < 100 && find.byType(DisruptionRows).evaluate().isEmpty;
+        i++
+      ) {
+        await t.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await t.pump();
+      }
+      expect(calls[0], greaterThanOrEqualTo(3));
+      expect(find.byType(DisruptionRows), findsOneWidget);
     },
   );
 
