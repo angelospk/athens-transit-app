@@ -729,21 +729,16 @@ class _AlertSheetState extends State<AlertSheet> {
               ),
             ],
             const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              height: 52,
-              child: FilledButton(
-                onPressed: leave && walk == null
-                    ? null
-                    : () => _create(days: 0),
-                child: Text(
-                  leave
-                      ? s.alertLeaveButton
-                      : mode == AlertMode.minutes
-                      ? s.alertNotifyMinutes(n)
-                      : s.alertNotifyStops(n),
-                  style: const TextStyle(fontSize: 16),
-                ),
+            FilledButton(
+              style: fullWidthButtonStyle(minHeight: 52),
+              onPressed: leave && walk == null ? null : () => _create(days: 0),
+              child: Text(
+                leave
+                    ? s.alertLeaveButton
+                    : mode == AlertMode.minutes
+                    ? s.alertNotifyMinutes(n)
+                    : s.alertNotifyStops(n),
+                style: const TextStyle(fontSize: 16),
               ),
             ),
             if (!leave) ...[

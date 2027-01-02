@@ -4,6 +4,7 @@
 
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 
@@ -232,11 +233,32 @@ Future<void> showRide(
   if (!context.mounted) return;
   final eta = etaSeconds(st, vehicle, k, d.live.nowS);
   final left = k - next + 1;
-  await showModalBottomSheet<void>(
+  await showRideConfirmationSheet(
+    context,
+    line: line,
+    stopName: name,
+    stopsLeft: left,
+    etaS: eta,
+    hasPermission: ok,
+  );
+}
+
+@visibleForTesting
+Future<void> showRideConfirmationSheet(
+  BuildContext context, {
+  required String line,
+  required String stopName,
+  required int stopsLeft,
+  required int? etaS,
+  required bool hasPermission,
+}) {
+  return showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
+    isScrollControlled: true,
+    useSafeArea: true,
     builder: (c) => SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -248,7 +270,9 @@ Future<void> showRide(
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    ok ? c.l10n.rideOnBoard : c.l10n.rideNoPermission,
+                    hasPermission
+                        ? c.l10n.rideOnBoard
+                        : c.l10n.rideNoPermission,
                     style: TextStyle(fontSize: 14, color: c.tones.muted),
                   ),
                 ),
@@ -260,7 +284,7 @@ Future<void> showRide(
               style: TextStyle(fontSize: 14, color: c.tones.muted),
             ),
             SectionHeading(
-              titleCase(name),
+              titleCase(stopName),
               style: const TextStyle(
                 fontSize: 32,
                 fontWeight: FontWeight.w700,
@@ -272,13 +296,13 @@ Future<void> showRide(
               TextSpan(
                 children: [
                   TextSpan(
-                    text: c.l10n.stopsCount(left),
+                    text: c.l10n.stopsCount(stopsLeft),
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
-                  if (eta != null)
+                  if (etaS != null)
                     TextSpan(
                       text:
-                          ' · ${c.l10n.rideAbout(mins(eta))} · ${clockIn(eta)}',
+                          ' · ${c.l10n.rideAbout(mins(etaS))} · ${clockIn(etaS)}',
                     ),
                 ],
               ),
@@ -305,13 +329,10 @@ Future<void> showRide(
               ),
             ),
             const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: FilledButton(
-                onPressed: () => Navigator.pop(c),
-                child: Text(c.l10n.commonOk),
-              ),
+            FilledButton(
+              style: fullWidthButtonStyle(minHeight: 48),
+              onPressed: () => Navigator.pop(c),
+              child: Text(c.l10n.commonOk),
             ),
           ],
         ),
