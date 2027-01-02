@@ -277,10 +277,13 @@ class _StopPanelState extends State<StopPanel>
         },
       );
       if (mounted && identical(_board, board)) {
-        final failed =
-            board.offline &&
-            board.displayArrivals.isEmpty &&
-            board.plannedAfter(board.displayArrivals).isEmpty;
+        final bool failed;
+        if (!board.offline) {
+          failed = false;
+        } else {
+          final arrivals = board.displayArrivals;
+          failed = arrivals.isEmpty && board.plannedAfter(arrivals).isEmpty;
+        }
         if (failed != _loadError) setState(() => _loadError = failed);
       }
     } catch (_) {
@@ -491,10 +494,14 @@ class _StopPanelState extends State<StopPanel>
     final d = Deps.of(context);
     final t = context.tones;
     final tx = context.l10n;
+    final board = _board!;
     return ListenableBuilder(
-      listenable: Listenable.merge([d.store, d.live, d.api.net]),
+      listenable: Listenable.merge([
+        d.store,
+        d.live.listenableForLines(board.lines),
+        d.api.net,
+      ]),
       builder: (context, _) {
-        final board = _board!;
         final ix = board.index, id = board.resolvedStopId;
         final stop = StopRef(
           name: s.name,

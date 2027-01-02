@@ -38,6 +38,10 @@ class LiveHub extends ChangeNotifier {
           _pollWhenDue(l);
         }
       }
+      final active = <String>{...lives.keys, ...offline, ..._watched};
+      for (final l in active) {
+        _notifyLine(l);
+      }
       notifyListeners();
     }
   }
@@ -90,6 +94,41 @@ class LiveHub extends ChangeNotifier {
   final _qBusy = <String>{};
   bool _gone = false;
   int qualityVersion = 0; // changes with every answer: what is drawn from the levels redraws on it
+  final _lineNotifiers = <String, _LineChannel>{};
+
+  /// A [Listenable] that notifies only when one of [lines] updates in this hub.
+  /// Idle per-line channels are removed and disposed when their last listener detaches.
+  Listenable listenableForLines(Iterable<String> lines) {
+    final ids = lines.toSet();
+    if (ids.isEmpty) return _emptyListenable;
+    return _ScopedLinesListenable(this, ids);
+  }
+
+  @visibleForTesting
+  int get lineChannelCount => _lineNotifiers.length;
+
+  @visibleForTesting
+  void notifyLineForTest(String line) => _notifyLine(line);
+
+  void _addLineListener(String line, VoidCallback listener) {
+    if (_gone) return;
+    (_lineNotifiers[line] ??= _LineChannel()).addListener(listener);
+  }
+
+  void _removeLineListener(String line, VoidCallback listener) {
+    final ch = _lineNotifiers[line];
+    if (ch == null) return;
+    ch.removeListener(listener);
+    if (!ch.hasListeners) {
+      _lineNotifiers.remove(line);
+      ch.dispose();
+    }
+  }
+
+  void _notifyLine(String line) {
+    if (_gone) return;
+    _lineNotifiers[line]?.fire();
+  }
 
   /// The held levels of [line], null when there are none or the last good answer is too old to be "now".
   Held<LineQuality>? qualityOf(String line) {
@@ -101,6 +140,7 @@ class LiveHub extends ChangeNotifier {
     // Live quality exists only in Athens and Thessaloniki (the web's hasLiveQuality).
     if (api.city.id != 'athens' && api.city.id != 'thessaloniki') return;
     final now = nowMs;
+    var updated = false;
     await Future.wait([
       for (final l in lines.toSet())
         if (!_qBusy.contains(l) && now - (_qAsked[l] ?? 0) >= 10000)
@@ -122,13 +162,16 @@ class LiveHub extends ChangeNotifier {
               } else {
                 _quality[l] = h;
               }
-              qualityVersion++;
-              notifyListeners();
+              updated = true;
             } finally {
               _qBusy.remove(l);
             }
           }(),
     ]);
+    if (updated && !_gone) {
+      qualityVersion++;
+      notifyListeners();
+    }
   }
 
   bool get isOffline => _watched.isNotEmpty && offline.containsAll(_watched);
@@ -137,10 +180,16 @@ class LiveHub extends ChangeNotifier {
 
   void watch(Iterable<String> lines) {
     _recount ??= Timer.periodic(const Duration(seconds: 10), (_) {
-      if (!_paused && lives.isNotEmpty) notifyListeners();
+      if (!_paused && lives.isNotEmpty) {
+        for (final l in lives.keys.toList()) {
+          _notifyLine(l);
+        }
+        notifyListeners();
+      }
     });
     final next = lines.toSet();
-    for (final l in _watched.difference(next)) {
+    final removed = _watched.difference(next);
+    for (final l in removed) {
       _timers.remove(l)?.cancel();
       lives.remove(l); // no longer polled: a screen showing it polls it itself
       offline.remove(l);
@@ -150,6 +199,9 @@ class LiveHub extends ChangeNotifier {
     }
     final added = next.difference(_watched);
     _watched = next;
+    for (final l in removed) {
+      _notifyLine(l);
+    }
     for (final l in added) {
       _start(l);
     }
@@ -184,6 +236,7 @@ class LiveHub extends ChangeNotifier {
           !lives.containsKey(line)) {
         _savedLines.add(line);
         lives[line] = saved;
+        _notifyLine(line);
         notifyListeners();
       }
     }
@@ -236,6 +289,7 @@ class LiveHub extends ChangeNotifier {
         _backoff.remove(line);
         _due.remove(line);
         offline.remove(line);
+        _notifyLine(line);
         notifyListeners();
         return;
       }
@@ -252,6 +306,7 @@ class LiveHub extends ChangeNotifier {
       _inFlight.remove(line);
     }
     _due[line] = DateTime.now().millisecondsSinceEpoch + delayMs;
+    _notifyLine(line);
     notifyListeners();
     if (!_watched.contains(line) || _paused) return;
     _timers[line]?.cancel();
@@ -479,7 +534,45 @@ class LiveHub extends ChangeNotifier {
     for (final t in _timers.values) {
       t.cancel();
     }
+    for (final ch in _lineNotifiers.values) {
+      ch.dispose();
+    }
+    _lineNotifiers.clear();
     super.dispose();
+  }
+}
+
+class _LineChannel extends ChangeNotifier {
+  void fire() => notifyListeners();
+}
+
+class _EmptyListenable extends Listenable {
+  const _EmptyListenable();
+  @override
+  void addListener(VoidCallback listener) {}
+  @override
+  void removeListener(VoidCallback listener) {}
+}
+
+const _emptyListenable = _EmptyListenable();
+
+class _ScopedLinesListenable extends Listenable {
+  _ScopedLinesListenable(this._hub, this._lines);
+  final LiveHub _hub;
+  final Set<String> _lines;
+
+  @override
+  void addListener(VoidCallback listener) {
+    for (final line in _lines) {
+      _hub._addLineListener(line, listener);
+    }
+  }
+
+  @override
+  void removeListener(VoidCallback listener) {
+    for (final line in _lines) {
+      _hub._removeLineListener(line, listener);
+    }
   }
 }
 

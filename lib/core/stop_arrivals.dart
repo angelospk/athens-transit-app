@@ -52,10 +52,10 @@ List<PlannedStop> plannedStopArrivals({
     for (final MapEntry(key: h, value: (vid, i)) in byLength) {
       final dir = directionFor(j, st.variants[vid]!);
       if (dir == null || !used.add(dir)) continue;
-      final deps = departuresFor(j, st.variants[vid]!)!;
+      final deps = departuresOf(dir);
       if (missed != null && !timetableOnly) {
         final end = st.stops[st.variants[vid]!.stops.last];
-        for (final m in missedRuns(j, st, vid, i, nowWallS)) {
+        for (final m in missedRuns(j, st, vid, i, nowWallS, direction: dir)) {
           if (end != null) {
             missed.add((
               line: l,

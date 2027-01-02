@@ -135,7 +135,10 @@ class _StopArrivalSummaryState extends State<StopArrivalSummary>
         t = context.tones,
         l = context.l10n;
     return ListenableBuilder(
-      listenable: Listenable.merge([d.live, d.api.net]),
+      listenable: Listenable.merge([
+        d.live.listenableForLines(board.lines),
+        d.api.net,
+      ]),
       builder: (context, _) {
         final arrivals = board.displayArrivals;
         final nowS = d.live.nowS;

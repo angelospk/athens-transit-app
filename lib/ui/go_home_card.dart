@@ -151,8 +151,15 @@ class _NextFav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final d = Deps.of(context);
+    final lines = <String>{
+      for (final fav in d.store.favs)
+        if (distM(me, (fav.lat, fav.lon)) <= favouriteWalkRadiusM) ...fav.lines,
+    };
     return ListenableBuilder(
-      listenable: Listenable.merge([d.live, d.api.net]),
+      listenable: Listenable.merge([
+        d.live.listenableForLines(lines),
+        d.api.net,
+      ]),
       builder: (context, _) => _card(context, d),
     );
   }

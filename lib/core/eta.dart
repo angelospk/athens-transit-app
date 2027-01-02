@@ -329,15 +329,16 @@ Map<String, dynamic>? directionFor(Map<String, dynamic> schedule, Variant v) {
       only((x) => x == plain(v.headsign));
 }
 
+/// The departures ("HH:MM") of an already-resolved timetable direction map.
+List<String> departuresOf(Map<String, dynamic> direction) => [
+  for (final x in direction['departures'] as List? ?? const [])
+    '${(x as Map)['t'] ?? ''}',
+];
+
 /// The departures ("HH:MM") of [directionFor].
 List<String>? departuresFor(Map<String, dynamic> schedule, Variant v) {
   final d = directionFor(schedule, v);
-  return d == null
-      ? null
-      : [
-          for (final x in d['departures'] as List? ?? const [])
-            '${(x as Map)['t'] ?? ''}',
-        ];
+  return d == null ? null : departuresOf(d);
 }
 
 /// The last run of the day of the variant's timetable direction: its departure ("HH:MM", "24:40"
@@ -385,9 +386,10 @@ List<({String t, int etaS, String atStop})> missedRuns(
   double speedMps = 4.2,
   int pastS = 900,
   int horizonS = 1800,
+  Map<String, dynamic>? direction,
 }) {
   final v = st.variants[variantId];
-  final dir = v == null ? null : directionFor(schedule, v);
+  final dir = direction ?? (v == null ? null : directionFor(schedule, v));
   final offs = st.offsetsFor(variantId);
   if (dir == null || i < 0 || i >= offs.length) return const [];
   final run = (offs[i] - offs.first) / speedMps;

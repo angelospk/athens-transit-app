@@ -37,7 +37,7 @@ class FavsScreen extends StatelessWidget {
     final t = context.tones;
     final s = context.l10n;
     return ListenableBuilder(
-      listenable: Listenable.merge([d.store, d.live]),
+      listenable: d.store,
       builder: (context, _) {
         final now = DateTime.now().toUtc();
         final favs = d.store.favsByTime(now);
@@ -165,126 +165,142 @@ class _RoutineRow extends StatelessWidget {
     final title = isHome ? s.commonHome : s.commonWork;
     final icon = isHome ? Icons.home_outlined : Icons.work_outline;
     final timetableOnly = d.store.city.service == Service.timetable;
+    final lines = favStop?.lines ?? const <String>[];
 
-    // Look for a fresh live arrival if a favourite stop is tagged with this place.
-    Arrival? nextLive;
-    if (favStop != null && favStop!.lines.isNotEmpty) {
-      final board = StopBoard(
-        d.live,
-        name: favStop!.name,
-        lat: favStop!.lat,
-        lon: favStop!.lon,
-        selected: favStop!.lines,
-        stopId: favStop!.stopId,
-        knownLines: favStop!.lines,
-      );
-      nextLive = board.arrivals.firstOrNull;
-    }
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        d.live.listenableForLines(lines),
+        d.api.net,
+      ]),
+      builder: (context, _) {
+        // Look for a fresh live arrival if a favourite stop is tagged with this place.
+        Arrival? nextLive;
+        if (favStop != null && favStop!.lines.isNotEmpty) {
+          final board = StopBoard(
+            d.live,
+            name: favStop!.name,
+            lat: favStop!.lat,
+            lon: favStop!.lon,
+            selected: favStop!.lines,
+            stopId: favStop!.stopId,
+            knownLines: favStop!.lines,
+          );
+          nextLive = board.arrivals.firstOrNull;
+        }
 
-    final hasFreshLive =
-        nextLive != null &&
-        !timetableOnly &&
-        d.api.net.value &&
-        !nextLive.estimate &&
-        (nextLive.positionAt == 0 ||
-            d.live.nowS - nextLive.positionAt <= freshGpsAgeS);
-    final isLive = favStop != null ? hasFreshLive : !timetableOnly;
+        final hasFreshLive =
+            nextLive != null &&
+            !timetableOnly &&
+            d.api.net.value &&
+            !nextLive.estimate &&
+            (nextLive.positionAt == 0 ||
+                d.live.nowS - nextLive.positionAt <= freshGpsAgeS);
+        final isLive = favStop != null ? hasFreshLive : !timetableOnly;
 
-    final subtitle = favStop != null
-        ? (nextLive != null
-              ? '${nextLive.line} → ${towards(nextLive)} · ${titleCase(favStop!.name)}'
-              : titleCase(favStop!.name))
-        : (savedPlace != null ? savedPlace!.label : s.favsSetPlace);
+        final subtitle = favStop != null
+            ? (nextLive != null
+                  ? '${nextLive.line} → ${towards(nextLive)} · ${titleCase(favStop!.name)}'
+                  : titleCase(favStop!.name))
+            : (savedPlace != null ? savedPlace!.label : s.favsSetPlace);
 
-    void onTap() {
-      if (favStop != null) {
-        showOnMap(
-          StopSel(
-            StopRef(
-              name: favStop!.name,
-              lat: favStop!.lat,
-              lon: favStop!.lon,
-              lines: favStop!.lines,
-              stopId: favStop!.stopId,
+        void onTap() {
+          if (favStop != null) {
+            showOnMap(
+              StopSel(
+                StopRef(
+                  name: favStop!.name,
+                  lat: favStop!.lat,
+                  lon: favStop!.lon,
+                  lines: favStop!.lines,
+                  stopId: favStop!.stopId,
+                ),
+              ),
+            );
+          } else if (savedPlace != null && d.store.city.plan) {
+            showPlanner(
+              to: (label: title, pts: [(savedPlace!.lat, savedPlace!.lon)]),
+            );
+          } else {
+            openPage(s.favsPlaces, const PlacesScreen());
+          }
+        }
+
+        return Material(
+          color: t.card,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(Ds.rLg),
+            side: BorderSide(color: t.rule),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: AccessibleTap(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 10, 12, 10),
+              child: Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: favStop != null || savedPlace != null
+                          ? t.accentSoft
+                          : t.surface,
+                      borderRadius: BorderRadius.circular(Ds.rMd),
+                    ),
+                    child: Icon(
+                      icon,
+                      size: 20,
+                      color: favStop != null || savedPlace != null
+                          ? t.accent
+                          : t.muted,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(title, style: Ds.bodyStrong),
+                        const SizedBox(height: 1),
+                        Text(
+                          subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Ds.meta.copyWith(
+                            color: t.muted,
+                            fontSize: 12.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  if (favStop != null || savedPlace != null)
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        if (nextLive != null) ...[
+                          EtaChip(
+                            nextLive.atStop
+                                ? s.commonAtStop
+                                : mins(nextLive.etaS),
+                            tier: hasFreshLive
+                                ? EtaTier.live
+                                : EtaTier.estimate,
+                          ),
+                          const SizedBox(height: 3),
+                        ],
+                        _ConfidenceLabel(live: isLive),
+                      ],
+                    )
+                  else
+                    Icon(Icons.chevron_right, color: t.muted),
+                ],
+              ),
             ),
           ),
         );
-      } else if (savedPlace != null && d.store.city.plan) {
-        showPlanner(
-          to: (label: title, pts: [(savedPlace!.lat, savedPlace!.lon)]),
-        );
-      } else {
-        openPage(s.favsPlaces, const PlacesScreen());
-      }
-    }
-
-    return Material(
-      color: t.card,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(Ds.rLg),
-        side: BorderSide(color: t.rule),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: AccessibleTap(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 10, 12, 10),
-          child: Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: favStop != null || savedPlace != null
-                      ? t.accentSoft
-                      : t.surface,
-                  borderRadius: BorderRadius.circular(Ds.rMd),
-                ),
-                child: Icon(
-                  icon,
-                  size: 20,
-                  color: favStop != null || savedPlace != null
-                      ? t.accent
-                      : t.muted,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: Ds.bodyStrong),
-                    const SizedBox(height: 1),
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Ds.meta.copyWith(color: t.muted, fontSize: 12.5),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              if (favStop != null || savedPlace != null)
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    if (nextLive != null) ...[
-                      EtaChip(
-                        nextLive.atStop ? s.commonAtStop : mins(nextLive.etaS),
-                        tier: hasFreshLive ? EtaTier.live : EtaTier.estimate,
-                      ),
-                      const SizedBox(height: 3),
-                    ],
-                    _ConfidenceLabel(live: isLive),
-                  ],
-                )
-              else
-                Icon(Icons.chevron_right, color: t.muted),
-            ],
-          ),
-        ),
-      ),
+      },
     );
   }
 }
@@ -365,104 +381,111 @@ class _LastHomeState extends State<_LastHome> {
     final s = context.l10n;
     final f = widget.fav;
     final line = f.lines.first;
-    final isLive = lastBusIsLive(
-      live: d.live.lives[line],
-      nowS: d.live.nowS,
-      timetableOnly: d.store.city.service == Service.timetable,
-    );
-    return FutureBuilder(
-      future: _last,
-      builder: (context, snap) {
-        if (snap.connectionState != ConnectionState.done) {
-          return Container(
-            margin: const EdgeInsets.only(bottom: 8),
-            padding: const EdgeInsets.all(14),
-            decoration: Ds.card(t),
-            child: const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SkeletonLine(width: 180, height: 15),
-                SizedBox(height: 8),
-                SkeletonLine(height: 12),
-              ],
-            ),
-          );
-        }
-        final got = snap.data;
-        if (got == null) return const SizedBox.shrink();
-        final (st, h) = got;
-        return Container(
-          margin: const EdgeInsets.only(bottom: 8),
-          padding: const EdgeInsets.fromLTRB(14, 12, 10, 8),
-          decoration: BoxDecoration(
-            color: t.surface,
-            borderRadius: BorderRadius.circular(Ds.rLg),
-            border: Border.all(color: t.rule),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+    return ListenableBuilder(
+      listenable: d.live.listenableForLines([line]),
+      builder: (context, _) {
+        final isLive = lastBusIsLive(
+          live: d.live.lives[line],
+          nowS: d.live.nowS,
+          timetableOnly: d.store.city.service == Service.timetable,
+        );
+        return FutureBuilder(
+          future: _last,
+          builder: (context, snap) {
+            if (snap.connectionState != ConnectionState.done) {
+              return Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(14),
+                decoration: Ds.card(t),
+                child: const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SkeletonLine(width: 180, height: 15),
+                    SizedBox(height: 8),
+                    SkeletonLine(height: 12),
+                  ],
+                ),
+              );
+            }
+            final got = snap.data;
+            if (got == null) return const SizedBox.shrink();
+            final (st, h) = got;
+            return Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.fromLTRB(14, 12, 10, 8),
+              decoration: BoxDecoration(
+                color: t.surface,
+                borderRadius: BorderRadius.circular(Ds.rLg),
+                border: Border.all(color: t.rule),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.nightlight_outlined, size: 20),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      s.favsLastHome(line),
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
+                  Row(
+                    children: [
+                      const Icon(Icons.nightlight_outlined, size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          s.favsLastHome(line),
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ),
-                    ),
+                      _ConfidenceLabel(
+                        live: isLive,
+                        timetableOnlyText: s.favsTimetableOnlyBadge,
+                      ),
+                    ],
                   ),
-                  _ConfidenceLabel(
-                    live: isLive,
-                    timetableOnlyText: s.favsTimetableOnlyBadge,
+                  const SizedBox(height: 6),
+                  Text(
+                    s.favsLastHomeBody(
+                      gtfsClock(h.t),
+                      titleCase(h.from),
+                      dayClock(h.atStopS),
+                      titleCase(f.name),
+                    ),
+                    style: TextStyle(fontSize: 14, color: t.muted),
+                  ),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      icon: Icon(
+                        _set
+                            ? Icons.check
+                            : Icons.notifications_active_outlined,
+                        size: 18,
+                      ),
+                      label: Text(
+                        _set ? s.favsWillNotify : s.alertNotifyMinutes(30),
+                      ),
+                      onPressed: _set
+                          ? null
+                          : () async {
+                              final messenger = ScaffoldMessenger.of(context);
+                              final r = await remindLast(
+                                context,
+                                line: line,
+                                st: st,
+                                variantId: h.variant,
+                                i: h.i,
+                                stopName: f.name,
+                                beforeMin: 30,
+                              );
+                              if (mounted) setState(() => _set = r.ok);
+                              messenger.showSnackBar(
+                                SnackBar(content: Text(r.msg)),
+                              );
+                            },
+                    ),
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
-              Text(
-                s.favsLastHomeBody(
-                  gtfsClock(h.t),
-                  titleCase(h.from),
-                  dayClock(h.atStopS),
-                  titleCase(f.name),
-                ),
-                style: TextStyle(fontSize: 14, color: t.muted),
-              ),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton.icon(
-                  icon: Icon(
-                    _set ? Icons.check : Icons.notifications_active_outlined,
-                    size: 18,
-                  ),
-                  label: Text(
-                    _set ? s.favsWillNotify : s.alertNotifyMinutes(30),
-                  ),
-                  onPressed: _set
-                      ? null
-                      : () async {
-                          final messenger = ScaffoldMessenger.of(context);
-                          final r = await remindLast(
-                            context,
-                            line: line,
-                            st: st,
-                            variantId: h.variant,
-                            i: h.i,
-                            stopName: f.name,
-                            beforeMin: 30,
-                          );
-                          if (mounted) setState(() => _set = r.ok);
-                          messenger.showSnackBar(
-                            SnackBar(content: Text(r.msg)),
-                          );
-                        },
-                ),
-              ),
-            ],
-          ),
+            );
+          },
         );
       },
     );
@@ -479,61 +502,68 @@ class _LineRow extends StatelessWidget {
     final d = Deps.of(context);
     final t = context.tones;
     final s = context.l10n;
-    final vs = d.live.lives[line]?.vehicles ?? const <Vehicle>[];
-    final late = vs.where((v) => (v.delayS ?? 0) > 300).length;
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      color: t.surface,
-      elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      child: AccessibleTap(
-        borderRadius: BorderRadius.circular(18),
-        onTap: () => showOnMap(LineSel(line)),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
-          child: Row(
-            children: [
-              LineBadge(line, big: true),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    FutureBuilder(
-                      future: d.api.lines(),
-                      builder: (context, snap) => Text(
-                        titleCase(
-                          snap.data
-                                  ?.where((l) => l.id == line)
-                                  .firstOrNull
-                                  ?.name ??
-                              '',
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      vs.isEmpty
-                          ? s.favsNoGpsBus
-                          : '${s.favsOnRoad(vs.length)} · ${late == 0 ? s.favsAllOnTime : s.favsLate(late)}',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: late == 0 ? t.muted : t.late,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(Icons.chevron_right, color: t.muted),
-            ],
+    return ListenableBuilder(
+      listenable: d.live.listenableForLines([line]),
+      builder: (context, _) {
+        final vs = d.live.lives[line]?.vehicles ?? const <Vehicle>[];
+        final late = vs.where((v) => (v.delayS ?? 0) > 300).length;
+        return Card(
+          margin: const EdgeInsets.only(bottom: 8),
+          color: t.surface,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
           ),
-        ),
-      ),
+          child: AccessibleTap(
+            borderRadius: BorderRadius.circular(18),
+            onTap: () => showOnMap(LineSel(line)),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+              child: Row(
+                children: [
+                  LineBadge(line, big: true),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        FutureBuilder(
+                          future: d.api.lines(),
+                          builder: (context, snap) => Text(
+                            titleCase(
+                              snap.data
+                                      ?.where((l) => l.id == line)
+                                      .firstOrNull
+                                      ?.name ??
+                                  '',
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          vs.isEmpty
+                              ? s.favsNoGpsBus
+                              : '${s.favsOnRoad(vs.length)} · ${late == 0 ? s.favsAllOnTime : s.favsLate(late)}',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: late == 0 ? t.muted : t.late,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(Icons.chevron_right, color: t.muted),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
