@@ -82,7 +82,7 @@ class AppMenu extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-              child: Text(
+              child: SectionHeading(
                 l.appName,
                 style: const TextStyle(
                   fontSize: 20,
@@ -315,7 +315,7 @@ class _CityPickerState extends State<_CityPicker> {
             const SheetHandle(),
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 4, 4, 12),
-              child: Text(
+              child: SectionHeading(
                 l.menuCity,
                 style: const TextStyle(
                   fontSize: 18,
@@ -338,7 +338,7 @@ class _CityPickerState extends State<_CityPicker> {
               ),
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
-              child: Text(
+              child: SectionHeading(
                 _q.trim().isEmpty ? l.menuCityOthers : l.menuCity,
                 style: TextStyle(
                   fontSize: 13,
@@ -423,16 +423,28 @@ class _LinesScreenState extends State<LinesScreen> {
       builder: (context, snap) {
         if (snap.hasError) {
           return Center(
-            child: TextButton(
-              onPressed: () =>
-                  setState(() => _all = Deps.of(context).api.lines()),
-              child: Text(context.l10n.menuLinesError),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                LiveStatus.text(
+                  context.l10n.menuLinesError,
+                  style: TextStyle(color: t.muted),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: () =>
+                      setState(() => _all = Deps.of(context).api.lines()),
+                  child: Text(context.l10n.commonRetry),
+                ),
+              ],
             ),
           );
         }
         final all = snap.data;
         if (all == null)
-          return const Center(child: CircularProgressIndicator());
+          return Center(
+            child: LiveStatus.loading(label: context.l10n.lineLoading),
+          );
         final f = fold(_q.trim());
         final shown = f.isEmpty
             ? all
@@ -493,7 +505,7 @@ class MissingPage extends StatelessWidget {
       children: [
         Icon(Icons.hourglass_empty, size: 36, color: t.muted),
         const SizedBox(height: 14),
-        Text(
+        SectionHeading(
           l.menuMissingTitle(cityInName(city, l)),
           style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
         ),
@@ -555,7 +567,7 @@ class PlacesScreen extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(l.placeEmojiTitle, style: Ds.title),
+              SectionHeading(l.placeEmojiTitle, style: Ds.title),
               const SizedBox(height: 12),
               PlaceEmojiPicker(
                 selected: p.displayEmoji,
@@ -1082,7 +1094,7 @@ class _AboutScreenState extends State<AboutScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
+                          SectionHeading(
                             l.appName,
                             style: const TextStyle(
                               fontSize: 22,
@@ -1113,7 +1125,7 @@ class _AboutScreenState extends State<AboutScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
+                        SectionHeading(
                           l.aboutExpiredTitle(
                             cityAgency(city, l),
                             expiryDayMonth(expires),

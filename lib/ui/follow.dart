@@ -134,17 +134,30 @@ class _FollowButtonState extends State<FollowButton> {
         ),
       );
     }
-    return FilledButton.icon(
-      style: fullWidthButtonStyle(minHeight: 48),
-      icon: _busy
-          ? const SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : const Icon(Icons.my_location),
-      label: Text(context.l10n.followButton),
-      onPressed: _busy ? null : _follow,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FilledButton.icon(
+          style: fullWidthButtonStyle(minHeight: 48),
+          icon: _busy
+              ? const ExcludeSemantics(
+                  child: SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                )
+              : const Icon(Icons.my_location),
+          label: Text(context.l10n.followButton),
+          onPressed: _busy ? null : _follow,
+        ),
+        if (_busy)
+          LiveStatus(
+            label: context.l10n.lineLoading,
+            child: const SizedBox.shrink(),
+          ),
+      ],
     );
   }
 }

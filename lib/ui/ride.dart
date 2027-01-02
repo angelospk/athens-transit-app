@@ -144,7 +144,7 @@ Future<void> showRide(
                     LineBadge(line),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: Text(
+                      child: SectionHeading(
                         c.l10n.rideWhere,
                         style: const TextStyle(
                           fontSize: 20,
@@ -283,7 +283,7 @@ Future<void> showRideConfirmationSheet(
               c.l10n.rideGetOffAt,
               style: TextStyle(fontSize: 14, color: c.tones.muted),
             ),
-            Text(
+            SectionHeading(
               titleCase(stopName),
               style: const TextStyle(
                 fontSize: 32,

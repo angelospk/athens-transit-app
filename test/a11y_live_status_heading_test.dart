@@ -6,6 +6,8 @@ import 'dart:typed_data';
 import 'package:athens_transit/core/eta_accuracy.dart';
 import 'package:athens_transit/core/models.dart';
 import 'package:athens_transit/core/muni.dart';
+import 'package:athens_transit/core/route_steps.dart';
+import 'package:athens_transit/core/rules.dart';
 import 'package:athens_transit/data/api.dart';
 import 'package:athens_transit/data/app_update.dart';
 import 'package:athens_transit/data/live.dart';
@@ -13,18 +15,24 @@ import 'package:athens_transit/data/store.dart';
 import 'package:athens_transit/l10n/l10n.dart';
 import 'package:athens_transit/main.dart';
 import 'package:athens_transit/ui/about.dart';
+import 'package:athens_transit/ui/add_stop_screen.dart';
+import 'package:athens_transit/ui/alert_sheet.dart';
 import 'package:athens_transit/ui/alerts_screen.dart';
 import 'package:athens_transit/ui/eta_accuracy.dart';
 import 'package:athens_transit/ui/favs_screen.dart';
+import 'package:athens_transit/ui/follow.dart';
 import 'package:athens_transit/ui/help.dart';
 import 'package:athens_transit/ui/line_panel.dart';
 import 'package:athens_transit/ui/line_speed.dart';
 import 'package:athens_transit/ui/map_load_status.dart';
 import 'package:athens_transit/ui/map_screen.dart' show HomeHeader;
 import 'package:athens_transit/ui/map_sel.dart';
+import 'package:athens_transit/ui/menu.dart';
 import 'package:athens_transit/ui/muni_panel.dart';
 import 'package:athens_transit/ui/muni_report.dart';
 import 'package:athens_transit/ui/planner_screen.dart';
+import 'package:athens_transit/ui/rule_edit.dart';
+import 'package:athens_transit/ui/rules_screen.dart';
 import 'package:athens_transit/ui/search.dart';
 import 'package:athens_transit/ui/settings_screen.dart';
 import 'package:athens_transit/ui/station_panel.dart';
@@ -32,10 +40,12 @@ import 'package:athens_transit/ui/stats_screen.dart';
 import 'package:athens_transit/ui/stop_screen.dart';
 import 'package:athens_transit/ui/theme.dart';
 import 'package:athens_transit/ui/update_prompt.dart';
+import 'package:athens_transit/ui/vehicle_screen.dart';
 import 'package:athens_transit/ui/welcome.dart';
 import 'package:athens_transit/ui/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -1632,5 +1642,906 @@ void main() {
         handle.dispose();
       }
     });
+
+    testWidgets(
+      'AddStopScreen exposes SectionHeading and LiveStatus for loading and empty states',
+      (t) async {
+        final handle = t.ensureSemantics();
+        final completer = Completer<http.Response>();
+        final deps = await _makeDeps(handler: (_) => completer.future);
+        final l = lookupAppLocalizations(greek);
+        try {
+          await t.pumpWidget(
+            _app(
+              api: deps.api,
+              live: deps.live,
+              store: deps.store,
+              home: const AddStopScreen(),
+            ),
+          );
+          await t.pump();
+
+          final heading = find.text(l.addStopTitle);
+          expect(heading, findsOneWidget);
+          expect(
+            _hasFlagOrAncestor(t.getSemantics(heading), SemanticsFlag.isHeader),
+            isTrue,
+          );
+
+          final spinner = find.byType(CircularProgressIndicator);
+          expect(spinner, findsOneWidget);
+          expect(
+            t.widget<CircularProgressIndicator>(spinner).semanticsLabel,
+            l.mapLoadingStops,
+          );
+          expect(
+            _hasFlagOrAncestor(
+              t.getSemantics(spinner),
+              SemanticsFlag.isLiveRegion,
+            ),
+            isTrue,
+          );
+
+          completer.complete(
+            http.Response(
+              jsonEncode({'v': '1', 's': const [], 'l': const {}}),
+              200,
+              headers: {'content-type': 'application/json; charset=utf-8'},
+            ),
+          );
+          await t.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 50)),
+          );
+          await t.pump();
+          await t.pump();
+
+          final empty = find.text(l.addStopNone);
+          expect(empty, findsOneWidget);
+          expect(
+            _hasFlagOrAncestor(
+              t.getSemantics(empty),
+              SemanticsFlag.isLiveRegion,
+            ),
+            isTrue,
+          );
+        } finally {
+          deps.live.dispose();
+          handle.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'showLineSpeed exposes LiveStatus for loading and error states',
+      (t) async {
+        final handle = t.ensureSemantics();
+        final completer = Completer<http.Response>();
+        final deps = await _makeDeps(handler: (_) => completer.future);
+        final l = lookupAppLocalizations(greek);
+        try {
+          await t.pumpWidget(
+            _app(
+              api: deps.api,
+              live: deps.live,
+              store: deps.store,
+              home: Builder(
+                builder: (context) => Scaffold(
+                  body: ElevatedButton(
+                    onPressed: () => showLineSpeed(context, line: '040'),
+                    child: const Text('open'),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await t.tap(find.text('open'));
+          await t.pump();
+          await t.pump(const Duration(milliseconds: 300));
+
+          final spinner = find.byType(CircularProgressIndicator);
+          expect(spinner, findsOneWidget);
+          expect(
+            t.widget<CircularProgressIndicator>(spinner).semanticsLabel,
+            l.lineLoading,
+          );
+          expect(
+            _hasFlagOrAncestor(
+              t.getSemantics(spinner),
+              SemanticsFlag.isLiveRegion,
+            ),
+            isTrue,
+          );
+
+          completer.complete(http.Response('error', 500));
+          await t.pumpAndSettle();
+
+          final failed = find.text(l.lineSpeedDaysFailed);
+          expect(failed, findsOneWidget);
+          expect(
+            _hasFlagOrAncestor(
+              t.getSemantics(failed),
+              SemanticsFlag.isLiveRegion,
+            ),
+            isTrue,
+          );
+        } finally {
+          deps.live.dispose();
+          handle.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'LinesScreen exposes LiveStatus for loading and error while keeping retry outside',
+      (t) async {
+        final handle = t.ensureSemantics();
+        final completer = Completer<http.Response>();
+        final deps = await _makeDeps(handler: (_) => completer.future);
+        final l = lookupAppLocalizations(greek);
+        try {
+          await t.pumpWidget(
+            _app(
+              api: deps.api,
+              live: deps.live,
+              store: deps.store,
+              home: const Scaffold(body: LinesScreen()),
+            ),
+          );
+          await t.pump();
+
+          final spinner = find.byType(CircularProgressIndicator);
+          expect(spinner, findsOneWidget);
+          expect(
+            t.widget<CircularProgressIndicator>(spinner).semanticsLabel,
+            l.lineLoading,
+          );
+          expect(
+            _hasFlagOrAncestor(
+              t.getSemantics(spinner),
+              SemanticsFlag.isLiveRegion,
+            ),
+            isTrue,
+          );
+
+          completer.complete(http.Response('error', 500));
+          await t.pumpAndSettle();
+
+          final errText = find.text(l.menuLinesError);
+          expect(errText, findsOneWidget);
+          expect(
+            _hasFlagOrAncestor(
+              t.getSemantics(errText),
+              SemanticsFlag.isLiveRegion,
+            ),
+            isTrue,
+          );
+
+          final retryBtn = find.widgetWithText(OutlinedButton, l.commonRetry);
+          expect(retryBtn, findsOneWidget);
+          expect(
+            _hasFlagOrAncestor(
+              t.getSemantics(retryBtn),
+              SemanticsFlag.isLiveRegion,
+            ),
+            isFalse,
+            reason: 'LinesScreen retry button must stay outside LiveStatus',
+          );
+        } finally {
+          deps.live.dispose();
+          handle.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'AppDrawer, city picker, and MissingScreen expose SectionHeading headers',
+      (t) async {
+        final handle = t.ensureSemantics();
+        final deps = await _makeDeps();
+        final l = lookupAppLocalizations(greek);
+        try {
+          await t.pumpWidget(
+            _app(
+              api: deps.api,
+              live: deps.live,
+              store: deps.store,
+              home: Scaffold(
+                drawer: const AppMenu(),
+                body: Builder(
+                  builder: (context) => Column(
+                    children: [
+                      ElevatedButton(
+                        onPressed: () => Scaffold.of(context).openDrawer(),
+                        child: const Text('drawer'),
+                      ),
+                      ElevatedButton(
+                        onPressed: () => pickCity(context),
+                        child: const Text('city'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+
+          await t.tap(find.text('drawer'));
+          await t.pumpAndSettle();
+          final drawerHeading = find.text(l.appName);
+          expect(drawerHeading, findsOneWidget);
+          expect(
+            _hasFlagOrAncestor(
+              t.getSemantics(drawerHeading),
+              SemanticsFlag.isHeader,
+            ),
+            isTrue,
+          );
+
+          Navigator.of(t.element(drawerHeading)).pop();
+          await t.pumpAndSettle();
+
+          await t.tap(find.text('city'));
+          await t.pumpAndSettle();
+          expect(find.byType(SectionHeading), findsNWidgets(2));
+          for (final element in find.byType(SectionHeading).evaluate()) {
+            expect(
+              _hasFlagOrAncestor(
+                t.getSemantics(find.byWidget(element.widget)),
+                SemanticsFlag.isHeader,
+              ),
+              isTrue,
+            );
+          }
+
+          Navigator.of(t.element(find.byType(SectionHeading).first)).pop();
+          await t.pumpAndSettle();
+
+          await t.pumpWidget(
+            _app(
+              api: deps.api,
+              live: deps.live,
+              store: deps.store,
+              home: const Scaffold(body: MissingPage(reason: 'Δοκιμή')),
+            ),
+          );
+          await t.pumpAndSettle();
+          expect(find.byType(SectionHeading), findsOneWidget);
+          expect(
+            _hasFlagOrAncestor(
+              t.getSemantics(find.byType(SectionHeading)),
+              SemanticsFlag.isHeader,
+            ),
+            isTrue,
+          );
+        } finally {
+          deps.live.dispose();
+          handle.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'StationPanel exposes LiveStatus for loading and error/empty departures',
+      (t) async {
+        final handle = t.ensureSemantics();
+        final completer = Completer<http.Response>();
+        final deps = await _makeDeps(handler: (_) => completer.future);
+        final scroll = ScrollController();
+        final l = lookupAppLocalizations(greek);
+        try {
+          await t.pumpWidget(
+            _app(
+              api: deps.api,
+              live: deps.live,
+              store: deps.store,
+              home: Scaffold(
+                body: StationPanel(
+                  sel: const StationSel(
+                    'ΣΥΝΤΑΓΜΑ',
+                    (37.9755, 23.7348),
+                    lines: ['M2'],
+                  ),
+                  ix: null,
+                  scroll: scroll,
+                ),
+              ),
+            ),
+          );
+          await t.pump();
+
+          final spinner = find.byType(CircularProgressIndicator);
+          expect(spinner, findsOneWidget);
+          expect(
+            t.widget<CircularProgressIndicator>(spinner).semanticsLabel,
+            l.lineLoading,
+          );
+          expect(
+            _hasFlagOrAncestor(
+              t.getSemantics(spinner),
+              SemanticsFlag.isLiveRegion,
+            ),
+            isTrue,
+          );
+
+          completer.complete(http.Response('error', 500));
+          await t.pumpAndSettle();
+
+          final failed = find.text(l.stationDeparturesFailed);
+          expect(failed, findsOneWidget);
+          expect(
+            _hasFlagOrAncestor(
+              t.getSemantics(failed),
+              SemanticsFlag.isLiveRegion,
+            ),
+            isTrue,
+          );
+        } finally {
+          scroll.dispose();
+          deps.live.dispose();
+          handle.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'StatsScreen exposes LiveStatus for loading, error, and too-few-days while keeping retry outside',
+      (t) async {
+        final handle = t.ensureSemantics();
+        final dayCompleter = Completer<http.Response>();
+        final deps = await _makeDeps(
+          handler: (req) {
+            if (req.url.path.endsWith('index.json')) {
+              return Future.value(
+                http.Response(
+                  jsonEncode({'days': const <String>[]}),
+                  200,
+                  headers: {'content-type': 'application/json; charset=utf-8'},
+                ),
+              );
+            }
+            if (req.url.path.contains('stats')) {
+              return dayCompleter.future;
+            }
+            return Future.value(http.Response('{}', 404));
+          },
+        );
+        final l = lookupAppLocalizations(greek);
+        try {
+          await t.pumpWidget(
+            _app(
+              api: deps.api,
+              live: deps.live,
+              store: deps.store,
+              home: const StatsScreen(),
+            ),
+          );
+          await t.pump();
+
+          final spinner = find.byType(CircularProgressIndicator);
+          expect(spinner, findsOneWidget);
+          expect(
+            t.widget<CircularProgressIndicator>(spinner).semanticsLabel,
+            l.lineLoading,
+          );
+          expect(
+            _hasFlagOrAncestor(
+              t.getSemantics(spinner),
+              SemanticsFlag.isLiveRegion,
+            ),
+            isTrue,
+          );
+
+          dayCompleter.complete(http.Response('error', 500));
+          await t.pumpAndSettle();
+
+          final err = find.text(l.statsDayError);
+          expect(err, findsOneWidget);
+          expect(
+            _hasFlagOrAncestor(t.getSemantics(err), SemanticsFlag.isLiveRegion),
+            isTrue,
+          );
+          final retryBtn = find.widgetWithText(OutlinedButton, l.commonRetry);
+          expect(retryBtn, findsOneWidget);
+          expect(
+            _hasFlagOrAncestor(
+              t.getSemantics(retryBtn),
+              SemanticsFlag.isLiveRegion,
+            ),
+            isFalse,
+            reason: 'StatsScreen retry button must stay outside LiveStatus',
+          );
+
+          // Switch to long tab to verify statsNeedDays live status
+          await t.tap(find.text(l.statsTabTrends));
+          await t.pumpAndSettle();
+          final needDays = find.text(l.statsNeedDays);
+          expect(needDays, findsOneWidget);
+          expect(
+            _hasFlagOrAncestor(
+              t.getSemantics(needDays),
+              SemanticsFlag.isLiveRegion,
+            ),
+            isTrue,
+          );
+        } finally {
+          deps.live.dispose();
+          handle.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'VehiclePanel exposes LiveStatus for loading and offline state while keeping action buttons outside',
+      (t) async {
+        final handle = t.ensureSemantics();
+        final completer = Completer<http.Response>();
+        final deps = await _makeDeps(handler: (_) => completer.future);
+        final scroll = ScrollController();
+        final l = lookupAppLocalizations(greek);
+        try {
+          await t.pumpWidget(
+            _app(
+              api: deps.api,
+              live: deps.live,
+              store: deps.store,
+              home: Scaffold(
+                body: VehiclePanel(
+                  line: '040',
+                  vehicleId: 'v1',
+                  scroll: scroll,
+                ),
+              ),
+            ),
+          );
+          await t.pump();
+
+          final spinner = find.byType(CircularProgressIndicator);
+          expect(spinner, findsOneWidget);
+          expect(
+            t.widget<CircularProgressIndicator>(spinner).semanticsLabel,
+            l.lineLoading,
+          );
+          expect(
+            _hasFlagOrAncestor(
+              t.getSemantics(spinner),
+              SemanticsFlag.isLiveRegion,
+            ),
+            isTrue,
+          );
+
+          completer.complete(http.Response('error', 500));
+          await t.pumpAndSettle();
+
+          final offline = find.text(l.vehicleOffline);
+          expect(offline, findsOneWidget);
+          expect(
+            _hasFlagOrAncestor(
+              t.getSemantics(offline),
+              SemanticsFlag.isLiveRegion,
+            ),
+            isTrue,
+          );
+
+          final seeLineBtn = find.text(l.vehicleSeeLine('040'));
+          expect(seeLineBtn, findsOneWidget);
+          expect(
+            _hasFlagOrAncestor(
+              t.getSemantics(seeLineBtn),
+              SemanticsFlag.isLiveRegion,
+            ),
+            isFalse,
+            reason: 'vehicleSeeLine button must stay outside LiveStatus',
+          );
+        } finally {
+          scroll.dispose();
+          deps.live.dispose();
+          handle.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'RuleEditScreen exposes LiveStatus for inline validation and RulesScreen exposes SectionHeading',
+      (t) async {
+        final handle = t.ensureSemantics();
+        final deps = await _makeDeps();
+        final l = lookupAppLocalizations(greek);
+        try {
+          await t.pumpWidget(
+            _app(
+              api: deps.api,
+              live: deps.live,
+              store: deps.store,
+              home: const RulesScreen(),
+            ),
+          );
+          await t.pumpAndSettle();
+
+          expect(find.byType(SectionHeading), findsNWidgets(2));
+          for (final element in find.byType(SectionHeading).evaluate()) {
+            expect(
+              _hasFlagOrAncestor(
+                t.getSemantics(find.byWidget(element.widget)),
+                SemanticsFlag.isHeader,
+              ),
+              isTrue,
+            );
+          }
+
+          await t.pumpWidget(
+            _app(
+              api: deps.api,
+              live: deps.live,
+              store: deps.store,
+              home: RuleEditScreen(
+                rule: const Rule(
+                  id: 'r1',
+                  line: '040',
+                  variant: '1',
+                  stopIndex: 0,
+                  stopId: 's1',
+                  stopName: 'ΣΥΝΤΑΓΜΑ',
+                  mode: AlertMode.minutes,
+                  n: 5,
+                  days: 0x1F,
+                  startMin: 540,
+                  endMin: 480,
+                ),
+              ),
+            ),
+          );
+          await t.pumpAndSettle();
+
+          final validation = find.text(l.ruleEditEndAfterStart);
+          expect(validation, findsOneWidget);
+          expect(
+            _hasFlagOrAncestor(
+              t.getSemantics(validation),
+              SemanticsFlag.isLiveRegion,
+            ),
+            isTrue,
+          );
+        } finally {
+          deps.live.dispose();
+          handle.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'showAlertSheet exposes SectionHeading for sheet title and repeat heading',
+      (t) async {
+        final handle = t.ensureSemantics();
+        final deps = await _makeDeps();
+        final l = lookupAppLocalizations(greek);
+        deps.live.statics['040'] = LineStatic(
+          id: '040',
+          variants: const {
+            '1': Variant(
+              headsign: 'ΣΥΝΤΑΓΜΑ',
+              direction: 0,
+              stops: ['s1', 's2'],
+              shape: [],
+            ),
+          },
+          stops: const {
+            's1': StopInfo(name: 'ΣΥΝΤΑΓΜΑ', lat: 37.9755, lon: 23.7348),
+            's2': StopInfo(name: 'ΟΜΟΝΟΙΑ', lat: 37.9841, lon: 23.7279),
+          },
+        );
+        try {
+          await t.pumpWidget(
+            _app(
+              api: deps.api,
+              live: deps.live,
+              store: deps.store,
+              home: Builder(
+                builder: (context) => Scaffold(
+                  body: ElevatedButton(
+                    onPressed: () => showAlertSheet(
+                      context,
+                      stop: const StopRef(
+                        name: 'ΣΥΝΤΑΓΜΑ',
+                        lat: 37.9755,
+                        lon: 23.7348,
+                        lines: ['040'],
+                        stopId: 's1',
+                      ),
+                      line: '040',
+                    ),
+                    child: const Text('open'),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await t.tap(find.text('open'));
+          await t.pumpAndSettle();
+
+          final titleHeading = find.text(l.alertTitle(titleCase('ΣΥΝΤΑΓΜΑ')));
+          expect(titleHeading, findsOneWidget);
+          expect(
+            _hasFlagOrAncestor(
+              t.getSemantics(titleHeading),
+              SemanticsFlag.isHeader,
+            ),
+            isTrue,
+          );
+
+          await t.tap(find.text(l.alertMoreOptions));
+          await t.pumpAndSettle();
+
+          final repeatHeading = find.text(l.alertRepeat);
+          expect(repeatHeading, findsOneWidget);
+          expect(
+            _hasFlagOrAncestor(
+              t.getSemantics(repeatHeading),
+              SemanticsFlag.isHeader,
+            ),
+            isTrue,
+          );
+        } finally {
+          deps.live.dispose();
+          handle.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'FollowButton keeps FilledButton outside LiveStatus, excludes decorative spinner, and announces busy status',
+      (t) async {
+        final handle = t.ensureSemantics();
+        final permCompleter = Completer<int>();
+        const channel = MethodChannel('flutter.baseflow.com/geolocator');
+        t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          channel,
+          (call) => permCompleter.future,
+        );
+        final deps = await _makeDeps();
+        final l = lookupAppLocalizations(greek);
+        const busStep = RouteStep(
+          kind: StepKind.bus,
+          line: '040',
+          variant: '1',
+          from: 'ΣΥΝΤΑΓΜΑ',
+          to: 'ΟΜΟΝΟΙΑ',
+          min: 10,
+          stops: 3,
+          j: 1,
+        );
+        try {
+          await t.pumpWidget(
+            _app(
+              api: deps.api,
+              live: deps.live,
+              store: deps.store,
+              home: const Scaffold(
+                body: FollowButton(steps: [busStep], bus: busStep),
+              ),
+            ),
+          );
+          await t.pump();
+
+          await t.tap(find.text(l.followButton));
+          await t.pump();
+
+          final button = find.text(l.followButton);
+          expect(button, findsOneWidget);
+          expect(
+            _hasFlagOrAncestor(
+              t.getSemantics(button),
+              SemanticsFlag.isLiveRegion,
+            ),
+            isFalse,
+            reason: 'FollowButton must stay outside LiveStatus',
+          );
+
+          final liveNode = t.getSemantics(find.bySemanticsLabel(l.lineLoading));
+          expect(_hasFlag(liveNode, SemanticsFlag.isLiveRegion), isTrue);
+
+          permCompleter.complete(0); // LocationPermission.denied
+          await t.pumpAndSettle();
+        } finally {
+          t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            channel,
+            null,
+          );
+          deps.live.dispose();
+          handle.dispose();
+        }
+      },
+    );
   });
+
+  group('Static accessibility guard for CircularProgressIndicator', () {
+    test('detects raw unlabeled spinners and allows guarded usages', () {
+      const bad = '''
+Widget build(BuildContext c) => Center(child: CircularProgressIndicator());
+''';
+      expect(_findUnlabeledSpinners(bad), [1]);
+
+      const badSized = '''
+Widget build(BuildContext c) => const SizedBox(
+  width: 16,
+  child: CircularProgressIndicator(strokeWidth: 2),
+);
+''';
+      expect(_findUnlabeledSpinners(badSized), [3]);
+
+      const goodLabeled = '''
+Widget build(BuildContext c) =>
+  const CircularProgressIndicator(semanticsLabel: 'Loading');
+''';
+      expect(_findUnlabeledSpinners(goodLabeled), isEmpty);
+
+      const goodLiveStatus = '''
+Widget build(BuildContext c) => LiveStatus(
+  label: 'Locating',
+  child: Row(children: [const CircularProgressIndicator(strokeWidth: 2)]),
+);
+''';
+      expect(_findUnlabeledSpinners(goodLiveStatus), isEmpty);
+
+      const goodExcluded = '''
+Widget build(BuildContext c) => const ExcludeSemantics(
+  child: SizedBox(width: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+);
+''';
+      expect(_findUnlabeledSpinners(goodExcluded), isEmpty);
+    });
+
+    test('all CircularProgressIndicator usages in lib/ui/ outside widgets.dart have semanticsLabel, LiveStatus, or ExcludeSemantics', () {
+      final uiDir = Directory('lib/ui');
+      expect(uiDir.existsSync(), isTrue);
+      final violations = <String>[];
+      for (final entity in uiDir.listSync(recursive: true)) {
+        if (entity is! File || !entity.path.endsWith('.dart')) continue;
+        final normalized = entity.path.replaceAll('\\', '/');
+        if (normalized.endsWith('lib/ui/widgets.dart')) continue;
+        final badLines = _findUnlabeledSpinners(entity.readAsStringSync());
+        for (final line in badLines) {
+          violations.add('$normalized:$line');
+        }
+      }
+      expect(
+        violations,
+        isEmpty,
+        reason: 'Use LiveStatus.loading, wrap in LiveStatus/ExcludeSemantics, or pass semanticsLabel on CircularProgressIndicator.',
+      );
+    });
+  });
+}
+
+/// Returns 1-based line numbers of `CircularProgressIndicator(` calls that lack
+/// `semanticsLabel:` and are not enclosed within `LiveStatus(...)` or
+/// `ExcludeSemantics(...)`.
+List<int> _findUnlabeledSpinners(String source) {
+  final cleaned = _stripCommentsAndStrings(source);
+  final violations = <int>[];
+  final callStack = <String>[];
+  final semLabelRe = RegExp(r'\bsemanticsLabel\s*:');
+  var line = 1;
+
+  for (var i = 0; i < cleaned.length; i++) {
+    final ch = cleaned[i];
+    if (ch == '\n') {
+      line++;
+      continue;
+    }
+    if (ch == '(') {
+      final callee = _precedingIdentifier(cleaned, i);
+      callStack.add(callee);
+      if (callee == 'CircularProgressIndicator') {
+        final end = _matchingParen(cleaned, i);
+        final args = end == -1 ? '' : cleaned.substring(i + 1, end);
+        final hasLabel = semLabelRe.hasMatch(args);
+        final hasGuardAncestor = callStack.any(
+          (name) => name == 'LiveStatus' || name == 'ExcludeSemantics',
+        );
+        if (!hasLabel && !hasGuardAncestor) {
+          violations.add(line);
+        }
+      }
+    } else if (ch == ')') {
+      if (callStack.isNotEmpty) callStack.removeLast();
+    }
+  }
+  return violations;
+}
+
+String _stripCommentsAndStrings(String s) {
+  final out = StringBuffer();
+  var i = 0;
+  while (i < s.length) {
+    final ch = s[i];
+    final next = i + 1 < s.length ? s[i + 1] : '';
+    if (ch == '/' && next == '/') {
+      i += 2;
+      while (i < s.length && s[i] != '\n') {
+        out.write(' ');
+        i++;
+      }
+      continue;
+    }
+    if (ch == '/' && next == '*') {
+      out.write('  ');
+      i += 2;
+      while (i < s.length) {
+        if (s[i] == '*' && i + 1 < s.length && s[i + 1] == '/') {
+          out.write('  ');
+          i += 2;
+          break;
+        }
+        out.write(s[i] == '\n' ? '\n' : ' ');
+        i++;
+      }
+      continue;
+    }
+    if (ch == '\'' || ch == '"') {
+      final quote = ch;
+      final triple = i + 2 < s.length && s[i + 1] == quote && s[i + 2] == quote;
+      final step = triple ? 3 : 1;
+      out.write(' ' * step);
+      i += step;
+      while (i < s.length) {
+        if (!triple && s[i] == '\\' && i + 1 < s.length) {
+          out.write('  ');
+          i += 2;
+          continue;
+        }
+        if (triple &&
+            s[i] == quote &&
+            i + 2 < s.length &&
+            s[i + 1] == quote &&
+            s[i + 2] == quote) {
+          out.write('   ');
+          i += 3;
+          break;
+        }
+        if (!triple && s[i] == quote) {
+          out.write(' ');
+          i++;
+          break;
+        }
+        out.write(s[i] == '\n' ? '\n' : ' ');
+        i++;
+      }
+      continue;
+    }
+    out.write(ch);
+    i++;
+  }
+  return out.toString();
+}
+
+String _precedingIdentifier(String s, int parenIndex) {
+  var j = parenIndex - 1;
+  while (j >= 0 &&
+      (s[j] == ' ' || s[j] == '\t' || s[j] == '\n' || s[j] == '\r')) {
+    j--;
+  }
+  final end = j + 1;
+  while (j >= 0 && _isIdentChar(s.codeUnitAt(j))) {
+    j--;
+  }
+  return s.substring(j + 1, end);
+}
+
+bool _isIdentChar(int c) =>
+    (c >= 65 && c <= 90) ||
+    (c >= 97 && c <= 122) ||
+    (c >= 48 && c <= 57) ||
+    c == 95;
+
+int _matchingParen(String s, int openIndex) {
+  var depth = 0;
+  for (var i = openIndex; i < s.length; i++) {
+    if (s[i] == '(') {
+      depth++;
+    } else if (s[i] == ')') {
+      depth--;
+      if (depth == 0) return i;
+    }
+  }
+  return -1;
 }

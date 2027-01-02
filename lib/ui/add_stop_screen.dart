@@ -90,7 +90,7 @@ class _AddStopScreenState extends State<AddStopScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
           children: [
-            Text(
+            SectionHeading(
               tx.addStopTitle,
               style: Theme.of(context).textTheme.headlineSmall,
             ),
@@ -115,14 +115,19 @@ class _AddStopScreenState extends State<AddStopScreen> {
             ),
             const SizedBox(height: 8),
             if (stops == null)
-              const Padding(
-                padding: EdgeInsets.all(24),
-                child: Center(child: CircularProgressIndicator()),
+              Padding(
+                padding: const EdgeInsets.all(24),
+                child: Center(
+                  child: LiveStatus.loading(label: tx.mapLoadingStops),
+                ),
               ),
             if (stops != null && stops!.isEmpty)
               Padding(
                 padding: const EdgeInsets.all(16),
-                child: Text(tx.addStopNone, style: TextStyle(color: t.muted)),
+                child: LiveStatus.text(
+                  tx.addStopNone,
+                  style: TextStyle(color: t.muted),
+                ),
               ),
             for (final (i, s) in (stops ?? const <NearbyStop>[]).indexed)
               Card(
@@ -167,7 +172,7 @@ class _AddStopScreenState extends State<AddStopScreen> {
               ),
             if (picked != null) ...[
               const SizedBox(height: 16),
-              Text(
+              SectionHeading(
                 tx.addStopWhichLines,
                 key: _linesKey,
                 style: Theme.of(context).textTheme.titleLarge,

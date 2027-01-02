@@ -104,16 +104,18 @@ class _LineSpeedState extends State<_LineSpeed> {
             if (snap.hasError)
               return Padding(
                 padding: const EdgeInsets.only(top: 20),
-                child: Text(
+                child: LiveStatus.text(
                   context.l10n.lineSpeedDaysFailed,
                   style: TextStyle(color: t.muted),
                 ),
               );
             final days = snap.data;
             if (days == null)
-              return const Padding(
-                padding: EdgeInsets.all(24),
-                child: Center(child: CircularProgressIndicator()),
+              return Padding(
+                padding: const EdgeInsets.all(24),
+                child: Center(
+                  child: LiveStatus.loading(label: context.l10n.lineLoading),
+                ),
               );
             return _history(t, days);
           },

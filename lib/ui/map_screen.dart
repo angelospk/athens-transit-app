@@ -4595,19 +4595,22 @@ class _HomeSheetState extends State<_HomeSheet> {
         if (!widget.located)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 10),
-            child: Row(
-              children: [
-                const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-                const SizedBox(width: 10),
-                Text(
-                  context.l10n.commonLocating,
-                  style: TextStyle(color: t.muted),
-                ),
-              ],
+            child: LiveStatus(
+              label: context.l10n.commonLocating,
+              child: Row(
+                children: [
+                  const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    context.l10n.commonLocating,
+                    style: TextStyle(color: t.muted),
+                  ),
+                ],
+              ),
             ),
           )
         else

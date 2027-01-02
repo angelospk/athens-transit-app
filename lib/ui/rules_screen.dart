@@ -151,7 +151,7 @@ class _RulesScreenState extends State<RulesScreen> with WidgetsBindingObserver {
         final weekly = mine.where((r) => r.untilS == null).toList();
         Widget head(String s) => Padding(
           padding: const EdgeInsets.fromLTRB(8, 20, 8, 8),
-          child: Text(
+          child: SectionHeading(
             s,
             style: TextStyle(
               fontSize: 13,
