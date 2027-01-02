@@ -14,6 +14,7 @@ import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/alerts.dart';
 import '../core/athens_time.dart';
 import '../core/city.dart';
 import '../core/directions.dart';
@@ -36,6 +37,7 @@ import '../data/stop_board.dart';
 import '../l10n/l10n.dart';
 import 'active_poll.dart';
 import 'alert_sheet.dart';
+import 'disruption_rows.dart';
 import 'levels.dart';
 import 'map_sel.dart';
 import 'line_reliability.dart';
@@ -138,6 +140,10 @@ class _LinePanelState extends State<LinePanel>
   ServerStopBoard?
   _riderBoard; // the rider stop's server board (range, waiting), else lineLive
   String? _riderBoardStop;
+  List<ServiceAlert> _alerts = const [];
+  String? _alertsCity;
+  bool _alertsLoaded = false;
+  bool _alertsLoading = false;
 
   void _startTimer() {
     if (!pollActive) return;
@@ -205,6 +211,37 @@ class _LinePanelState extends State<LinePanel>
     super.dispose();
   }
 
+  // A line's active service notices: Athens only (the rail city), and never a screen error.
+  Future<void> _loadAlerts(Deps d, {bool retry = false}) async {
+    final city = d.store.city;
+    if (!city.rail) {
+      _alerts = const [];
+      _alertsCity = null;
+      _alertsLoaded = false;
+      return;
+    }
+    if (_alertsLoading) return;
+    if (_alertsCity == city.id && (_alertsLoaded || !retry)) return;
+    if (_alertsCity != city.id) {
+      _alertsCity = city.id;
+      _alerts = const [];
+      _alertsLoaded = false;
+    }
+    _alertsLoading = true;
+    try {
+      final data = await d.api.alerts();
+      if (!mounted || _alertsCity != city.id) return;
+      setState(() {
+        _alerts = data.alerts;
+        _alertsLoaded = true;
+      });
+    } catch (_) {
+      /* no service updates: the line card still works; refresh/resume retries */
+    } finally {
+      _alertsLoading = false;
+    }
+  }
+
   Future<void> _load() async {
     final api = Deps.of(context).api;
     final line = widget.line;
@@ -228,6 +265,8 @@ class _LinePanelState extends State<LinePanel>
   Future<void> _loadLive() async {
     final d = Deps.of(context);
     final line = widget.line;
+    // Notices load once; after a failure the 30 s refresh or resume retries.
+    if (!_alertsLoaded) unawaited(_loadAlerts(d, retry: true));
     d.live.loadQuality([
       line,
     ]); // the levels of its buses (the hub asks a line at most every 10 s)
@@ -342,6 +381,8 @@ class _LinePanelState extends State<LinePanel>
     return ListenableBuilder(
       listenable: Listenable.merge([d.store, d.live]),
       builder: (context, _) {
+        _loadAlerts(d);
+        final lineAlerts = alertsForLine(_alerts, widget.line, d.live.nowS);
         final mine = d.store.myLines.contains(widget.line);
         final vs =
             (mine ? d.live.lives[widget.line] ?? live : live)?.vehicles ??
@@ -461,6 +502,11 @@ class _LinePanelState extends State<LinePanel>
                       },
                       icon: const Icon(Icons.open_in_new),
                       label: Text(context.l10n.noticeOpenOasa),
+                    ),
+                  if (lineAlerts.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: DisruptionRows(alerts: lineAlerts),
                     ),
                   if (_timetable) _schedule(t),
                   if (!_timetable && s == null)

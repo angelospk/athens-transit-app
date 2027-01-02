@@ -270,9 +270,7 @@ class _AlertCard extends StatelessWidget {
               key: ValueKey('alert-diversion-note-${alert.id}'),
               padding: const EdgeInsets.only(bottom: 6),
               child: Text(
-                context.l10n.localeName == 'en'
-                    ? 'The map shows the normal route: OASA does not provide diversion geometry.'
-                    : 'Ο χάρτης δείχνει την κανονική διαδρομή: ο ΟΑΣΑ δεν δίνει γεωμετρία εκτροπής.',
+                l.alertsDiversionNote,
                 style: Ds.meta.copyWith(color: t.muted, fontSize: 12.5),
               ),
             ),

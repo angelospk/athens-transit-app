@@ -776,6 +776,8 @@ T? planAlternative<T>(
 const planTransferPenaltyMin = 8.0;
 const planShortFirstLegPenaltyMin = 10.0;
 const planMinTransferSavingMin = 8.0;
+const planMinTransferSavingS =
+    480; // planMinTransferSavingMin, in integer seconds
 
 int _planTransfers(Itinerary it) =>
     max(it.transfers, max(0, it.rides.length - 1));
@@ -799,11 +801,13 @@ bool _isShortNonRailFirstLeg(Itinerary it, PlanResponse? response) {
 
 /// Rider Score (lower is better): duration in minutes plus transfer penalty (+8′ each)
 /// and, when a direct option exists, a short (1-2 stop) non-rail first-leg penalty (+10′)
-/// and a small-saving penalty (+8′) for transfers saving at most 8′ (as backend rank.go).
+/// and a small-saving penalty (+8′) for transfers arriving at most 8′ before the best
+/// working direct option (including its later departure wait, as web plan.ts).
 double planRiderScore(
   Itinerary it, {
   required bool hasDirect,
   int? bestDirectDurationS,
+  int? bestDirectDepartAt,
   PlanResponse? response,
 }) {
   final transfers = _planTransfers(it);
@@ -815,10 +819,12 @@ double planRiderScore(
     if (_isShortNonRailFirstLeg(it, response)) {
       score += planShortFirstLegPenaltyMin;
     }
-    if (bestDirectDurationS != null &&
-        _planDurationS(it) >=
-            bestDirectDurationS - (planMinTransferSavingMin * 60).round()) {
-      score += planMinTransferSavingMin;
+    if (bestDirectDurationS != null && bestDirectDepartAt != null) {
+      final directEffectiveS =
+          bestDirectDurationS + (bestDirectDepartAt - it.departAt);
+      if (directEffectiveS - _planDurationS(it) <= planMinTransferSavingS) {
+        score += planMinTransferSavingMin;
+      }
     }
   }
   return score;
@@ -925,41 +931,65 @@ Itinerary _mergeCorridorGroup(List<Itinerary> group) {
   );
 }
 
-List<({Itinerary it, int idx, double score, int transfers})> _scorePlans(
+List<({Itinerary it, int idx, double score, int transfers, int demotion})>
+_scorePlans(
   List<Itinerary> plans, {
   PlanResponse? response,
   double Function(Itinerary)? extraMinutes,
 }) {
   final directs = [
     for (final it in plans)
-      if (_planTransfers(it) == 0) it,
+      if (_planTransfers(it) == 0 && !it.legs.any((leg) => leg.missed)) it,
   ];
-  final hasDirect = directs.isNotEmpty;
-  final bestDirectS = hasDirect
-      ? directs.map(_planDurationS).reduce(min)
-      : null;
   // The clock starts at the earliest departure: waiting for a later option is cost too.
   final firstDepartAt = plans.isEmpty
       ? 0
       : plans.map((it) => it.departAt).reduce(min);
-  final ranked = [
-    for (final (idx, it) in plans.indexed)
-      (
-        it: it,
-        idx: idx,
-        score:
-            planRiderScore(
-              it,
-              hasDirect: hasDirect,
-              bestDirectDurationS: bestDirectS,
-              response: response,
-            ) +
-            (it.departAt - firstDepartAt) / 60.0 +
-            (extraMinutes?.call(it) ?? 0),
-        transfers: _planTransfers(it),
-      ),
-  ];
+  int effectiveS(Itinerary it) =>
+      _planDurationS(it) + it.departAt - firstDepartAt;
+  // The best working direct option is the one arriving earliest (including its wait).
+  final direct = directs.isEmpty
+      ? null
+      : directs.reduce((a, b) {
+          final ae = effectiveS(a), be = effectiveS(b);
+          if (ae != be) return ae < be ? a : b;
+          if (a.arriveAt != b.arriveAt) return a.arriveAt < b.arriveAt ? a : b;
+          return a;
+        });
+  final directEffectiveS = direct == null ? null : effectiveS(direct);
+  final ranked =
+      <({Itinerary it, int idx, double score, int transfers, int demotion})>[];
+  for (final (idx, it) in plans.indexed) {
+    final transfers = _planTransfers(it);
+    final effective = effectiveS(it);
+    final smallSaving =
+        directEffectiveS != null &&
+        transfers > 0 &&
+        directEffectiveS - effective <= planMinTransferSavingS;
+    // Any missed option (a missed direct or a missed connection in a transfer) is below
+    // working options, including working small-saving transfers: a separate lower tier.
+    final missed = it.legs.any((leg) => leg.missed);
+    final demotion = missed ? 2 : (smallSaving ? 1 : 0);
+    ranked.add((
+      it: it,
+      idx: idx,
+      score:
+          planRiderScore(
+            it,
+            hasDirect: direct != null,
+            bestDirectDurationS: direct == null ? null : _planDurationS(direct),
+            bestDirectDepartAt: direct?.departAt,
+            response: response,
+          ) +
+          (it.departAt - firstDepartAt) / 60.0 +
+          (extraMinutes?.call(it) ?? 0),
+      transfers: transfers,
+      demotion: demotion,
+    ));
+  }
   ranked.sort((a, b) {
+    final dm = a.demotion.compareTo(b.demotion);
+    if (dm != 0) return dm;
     final sc = a.score.compareTo(b.score);
     if (sc != 0) return sc;
     final arr = a.it.arriveAt.compareTo(b.it.arriveAt);
@@ -1010,8 +1040,9 @@ List<Itinerary> groupCorridorPlans(
 /// - +8′ equivalent per transfer
 /// - +10′ equivalent for a 1-2 stop non-rail first leg when a direct option exists
 /// - + the wait from the earliest departure when an option leaves later
-/// - +8′ equivalent for a transfer saving at most 8′ over the best direct option
-/// - sorts by Rider Score ascending, then arrival time, then transfers
+/// - +8′ equivalent for a transfer arriving at most 8′ before the best working (not missed)
+///   direct option, including its departure wait, and a hard demotion tier below that direct
+/// - sorts by the demotion tier, then Rider Score ascending, then arrival time, then transfers
 /// - groups co-serving corridor lines via [groupCorridorPlans].
 List<Itinerary> rankPlans(
   List<Itinerary> plans, {

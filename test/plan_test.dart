@@ -927,7 +927,9 @@ void main() {
       () {
         final xfer = makeIt(
           departAt: 1000,
-          durationS: 29 * 60, // saves 1 min: small-saving penalty applies
+          durationS:
+              29 *
+              60, // direct arrives 51 min later: not a small-saving transfer
           transfers: 1,
           legs: [
             leg(
@@ -1065,6 +1067,415 @@ void main() {
         ],
       );
       expect(rankPlans([zeroHops, direct40]).first, same(zeroHops));
+    });
+
+    test('small-saving transfer stays below direct after live adjustments; 8 min demoted, 9 min kept', () {
+      final direct = makeIt(
+        departAt: 1000,
+        durationS: 30 * 60,
+        transfers: 0,
+        legs: [
+          leg(
+            'ride',
+            'oasa:1',
+            'oasa:3',
+            1000,
+            2800,
+            line: 'oasa:52',
+            mode: 'bus',
+            hops: 12,
+          ),
+        ],
+      );
+      final exact8 = makeIt(
+        departAt: 1000,
+        durationS: 22 * 60,
+        transfers: 1,
+        legs: [
+          leg(
+            'ride',
+            'oasa:1',
+            'oasa:2',
+            1000,
+            1300,
+            line: 'oasa:040',
+            mode: 'bus',
+            hops: 5,
+          ),
+          leg(
+            'ride',
+            'oasa:2',
+            'oasa:3',
+            1400,
+            2320,
+            line: 'oasa:52',
+            mode: 'bus',
+            hops: 5,
+          ),
+        ],
+      );
+      final save9 = makeIt(
+        departAt: 1000,
+        durationS: 21 * 60,
+        transfers: 1,
+        legs: [
+          leg(
+            'ride',
+            'oasa:1',
+            'oasa:2',
+            1000,
+            1300,
+            line: 'oasa:040',
+            mode: 'bus',
+            hops: 5,
+          ),
+          leg(
+            'ride',
+            'oasa:2',
+            'oasa:3',
+            1400,
+            2260,
+            line: 'oasa:52',
+            mode: 'bus',
+            hops: 5,
+          ),
+        ],
+      );
+      double directDelay(Itinerary it) => it.transfers == 0 ? 12 : 0;
+      expect(
+        rankPlans([exact8, direct], extraMinutes: directDelay).first,
+        same(direct),
+      );
+      expect(
+        rankPlans([direct, exact8], extraMinutes: directDelay).first,
+        same(direct),
+      );
+      expect(
+        rankPlans([save9, direct], extraMinutes: directDelay).first,
+        same(save9),
+      );
+    });
+
+    test('a direct bus leaving 12 min later does not beat a transfer arriving 13 min earlier', () {
+      final direct = makeIt(
+        departAt: 1000 + 12 * 60,
+        durationS: 30 * 60,
+        transfers: 0,
+        legs: [
+          leg(
+            'ride',
+            'oasa:1',
+            'oasa:3',
+            1000 + 12 * 60,
+            1000 + 42 * 60,
+            line: 'oasa:52',
+            mode: 'bus',
+            hops: 12,
+          ),
+        ],
+      );
+      final xfer = makeIt(
+        departAt: 1000,
+        durationS: 29 * 60,
+        transfers: 1,
+        legs: [
+          leg(
+            'ride',
+            'oasa:1',
+            'oasa:2',
+            1000,
+            1600,
+            line: 'oasa:040',
+            mode: 'bus',
+            hops: 5,
+          ),
+          leg(
+            'ride',
+            'oasa:2',
+            'oasa:3',
+            1780,
+            2740,
+            line: 'oasa:52',
+            mode: 'bus',
+            hops: 5,
+          ),
+        ],
+      );
+      expect(rankPlans([direct, xfer]).first, same(xfer));
+    });
+
+    test('a direct bus leaving much later does not demote a transfer arriving well before it', () {
+      final directLater = makeIt(
+        departAt: 1000 + 50 * 60,
+        durationS: 40 * 60,
+        transfers: 0,
+        legs: [
+          leg(
+            'ride',
+            'oasa:1',
+            'oasa:3',
+            1000 + 50 * 60,
+            1000 + 90 * 60,
+            line: 'oasa:52',
+            mode: 'bus',
+            hops: 12,
+          ),
+        ],
+      );
+      final xfer = makeIt(
+        departAt: 1000,
+        durationS: 35 * 60,
+        transfers: 1,
+        legs: [
+          leg(
+            'ride',
+            'oasa:1',
+            'oasa:2',
+            1000,
+            1600,
+            line: 'oasa:040',
+            mode: 'bus',
+            hops: 5,
+          ),
+          leg(
+            'ride',
+            'oasa:2',
+            'oasa:3',
+            1800,
+            3100,
+            line: 'oasa:52',
+            mode: 'bus',
+            hops: 5,
+          ),
+        ],
+      );
+      expect(
+        rankPlans([
+          directLater,
+          xfer,
+        ], extraMinutes: (it) => it.transfers > 0 ? -10000 : 0).first,
+        same(xfer),
+      );
+    });
+
+    test('a missed direct route does not keep a working transfer below it', () {
+      final missedDirect = makeIt(
+        departAt: 1000,
+        durationS: 30 * 60,
+        transfers: 0,
+        legs: [
+          {
+            ...leg(
+              'ride',
+              'oasa:1',
+              'oasa:3',
+              1000,
+              2800,
+              line: 'oasa:52',
+              mode: 'bus',
+              hops: 12,
+            ),
+            'missed': true,
+          },
+        ],
+      );
+      final workingXfer = makeIt(
+        departAt: 1000,
+        durationS: 22 * 60,
+        transfers: 1,
+        legs: [
+          leg(
+            'ride',
+            'oasa:1',
+            'oasa:2',
+            1000,
+            1300,
+            line: 'oasa:040',
+            mode: 'bus',
+            hops: 5,
+          ),
+          leg(
+            'ride',
+            'oasa:2',
+            'oasa:3',
+            1400,
+            2320,
+            line: 'oasa:52',
+            mode: 'bus',
+            hops: 5,
+          ),
+        ],
+      );
+      expect(
+        rankPlans([
+          missedDirect,
+          workingXfer,
+        ], extraMinutes: (it) => it.legs.any((l) => l.missed) ? 15 : 0).first,
+        same(workingXfer),
+      );
+    });
+
+    test('a working direct is the anchor; a missed direct is demoted below working options', () {
+      final viableDirect = makeIt(
+        departAt: 1000,
+        durationS: 30 * 60,
+        transfers: 0,
+        legs: [
+          leg(
+            'ride',
+            'oasa:1',
+            'oasa:3',
+            1000,
+            2800,
+            line: 'oasa:52',
+            mode: 'bus',
+            hops: 12,
+          ),
+        ],
+      );
+      final missedDirect = makeIt(
+        departAt: 1000,
+        durationS: 28 * 60,
+        transfers: 0,
+        legs: [
+          {
+            ...leg(
+              'ride',
+              'oasa:1',
+              'oasa:4',
+              1000,
+              2680,
+              line: 'oasa:040',
+              mode: 'bus',
+              hops: 12,
+            ),
+            'missed': true,
+          },
+        ],
+      );
+      final workingXfer = makeIt(
+        departAt: 1000,
+        durationS: 25 * 60,
+        transfers: 1,
+        legs: [
+          leg(
+            'ride',
+            'oasa:1',
+            'oasa:2',
+            1000,
+            1300,
+            line: 'oasa:040',
+            mode: 'bus',
+            hops: 5,
+          ),
+          leg(
+            'ride',
+            'oasa:2',
+            'oasa:3',
+            1400,
+            2500,
+            line: 'oasa:52',
+            mode: 'bus',
+            hops: 5,
+          ),
+        ],
+      );
+      final ranked = rankPlans(
+        [missedDirect, workingXfer, viableDirect],
+        extraMinutes: (it) => it.legs.any((l) => l.missed)
+            ? 27
+            : it.transfers == 0
+            ? 12
+            : 24,
+      );
+      expect(ranked[0], same(viableDirect));
+      expect(ranked[1], same(workingXfer));
+      expect(ranked[2], same(missedDirect));
+    });
+
+    test('a missed connection in a transfer is below working options', () {
+      final viableDirect = makeIt(
+        departAt: 1000,
+        durationS: 30 * 60,
+        transfers: 0,
+        legs: [
+          leg(
+            'ride',
+            'oasa:1',
+            'oasa:3',
+            1000,
+            2800,
+            line: 'oasa:52',
+            mode: 'bus',
+            hops: 12,
+          ),
+        ],
+      );
+      final workingXfer = makeIt(
+        departAt: 1000,
+        durationS: 25 * 60,
+        transfers: 1,
+        legs: [
+          leg(
+            'ride',
+            'oasa:1',
+            'oasa:2',
+            1000,
+            1300,
+            line: 'oasa:040',
+            mode: 'bus',
+            hops: 5,
+          ),
+          leg(
+            'ride',
+            'oasa:2',
+            'oasa:3',
+            1400,
+            2500,
+            line: 'oasa:52',
+            mode: 'bus',
+            hops: 5,
+          ),
+        ],
+      );
+      final missedXfer = makeIt(
+        departAt: 1000,
+        durationS: 20 * 60,
+        transfers: 1,
+        legs: [
+          leg(
+            'ride',
+            'oasa:1',
+            'oasa:5',
+            1000,
+            1500,
+            line: 'oasa:040',
+            mode: 'bus',
+            hops: 5,
+          ),
+          {
+            ...leg(
+              'ride',
+              'oasa:5',
+              'oasa:3',
+              1500,
+              2200,
+              line: 'oasa:52',
+              mode: 'bus',
+              hops: 5,
+            ),
+            'missed': true,
+          },
+        ],
+      );
+      final ranked = rankPlans([
+        missedXfer,
+        workingXfer,
+        viableDirect,
+      ], extraMinutes: (it) => it.legs.any((l) => l.missed) ? 15 : 0);
+      expect(ranked[0], same(viableDirect));
+      expect(ranked[1], same(workingXfer));
+      expect(ranked[2], same(missedXfer));
     });
   });
 

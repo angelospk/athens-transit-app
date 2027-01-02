@@ -6985,6 +6985,12 @@ abstract class AppLocalizations {
   /// **'Ανακοίνωση'**
   String get alertsImpactGeneral;
 
+  /// No description provided for @alertsDiversionNote.
+  ///
+  /// In el, this message translates to:
+  /// **'Ο χάρτης δείχνει την κανονική διαδρομή: ο ΟΑΣΑ δεν δίνει γεωμετρία εκτροπής.'**
+  String get alertsDiversionNote;
+
   /// No description provided for @alertsPeriod.
   ///
   /// In el, this message translates to:
