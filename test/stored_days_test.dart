@@ -512,4 +512,347 @@ void main() {
       expect(dayHitCounts.values.every((c) => c == 1), isTrue);
     });
   });
+
+  group('Api.qualityDayOn unified DiskCache & in-flight deduplication', () {
+    test('benchmark: 0 HTTP fetches on cold-restart 7-day qualityDayOn (Athens & Patras) and 10-day qualityDayOn after storedDays(max: 10)', () async {
+      // Athens: real fixture (~48 KB) with complete service hours.
+      final athensDates = _dateRange(DateTime.utc(2026, 10, 1), 10);
+      final athensPayloads = <String, List<int>>{
+        for (final d in athensDates)
+          d: utf8.encode(jsonEncode(_dayJson(athensBase, d))),
+      };
+      final athensIndexBytes = utf8.encode(
+        jsonEncode({'version': 1, 'days': athensDates}),
+      );
+
+      final athensDir = Directory.systemTemp.createTempSync(
+        'quality_day_bench_athens_',
+      );
+      addTearDown(() => athensDir.deleteSync(recursive: true));
+      final athensCache = _CountingDiskCache(dir: athensDir);
+
+      var httpFetches = 0;
+      var transferredBytes = 0;
+
+      MockClient makeAthensClient() => MockClient((r) async {
+        if (r.url.path.endsWith('/index.json')) {
+          return http.Response.bytes(
+            athensIndexBytes,
+            200,
+            headers: const {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        final m = RegExp(r'/days/(\d{4}-\d{2}-\d{2})\.json$')
+            .firstMatch(r.url.path);
+        if (m == null) return http.Response('', 404);
+        final bytes = athensPayloads[m.group(1)!]!;
+        httpFetches++;
+        transferredBytes += bytes.length;
+        return http.Response.bytes(
+          bytes,
+          200,
+          headers: const {'content-type': 'application/json; charset=utf-8'},
+        );
+      });
+
+      // Session 1: populate 7 days via qualityDayOn.
+      final s1 = Api(cache: athensCache, client: makeAthensClient());
+      final weekDates = athensDates.sublist(3, 10);
+      final s1Week = await Future.wait(weekDates.map(s1.qualityDayOn));
+      expect(s1Week.every((d) => d != null), isTrue);
+      expect(httpFetches, 7);
+      expect(transferredBytes, greaterThan(300 * 1024));
+
+      // Session 2 (cold restart, fresh Api sharing DiskCache): 0 HTTP fetches, 0 bytes.
+      httpFetches = 0;
+      transferredBytes = 0;
+      athensCache.reads = 0;
+      final s2 = Api(cache: athensCache, client: makeAthensClient());
+      final s2Week = await Future.wait(weekDates.map(s2.qualityDayOn));
+      expect([for (final d in s2Week) d?['date']], weekDates);
+      expect(httpFetches, 0);
+      expect(transferredBytes, 0);
+      expect(athensCache.reads, 7);
+
+      // Cross-feature: storedDays(max: 10) populates DiskCache, then 10-day qualityDayOn issues 0 HTTP fetches.
+      final crossDir = Directory.systemTemp.createTempSync(
+        'quality_day_bench_cross_',
+      );
+      addTearDown(() => crossDir.deleteSync(recursive: true));
+      final crossCache = _CountingDiskCache(dir: crossDir);
+      httpFetches = 0;
+      transferredBytes = 0;
+
+      final s3 = Api(cache: crossCache, client: makeAthensClient());
+      final stored = await s3.storedDays(max: 10);
+      expect(stored, hasLength(10));
+      expect(httpFetches, 10);
+
+      httpFetches = 0;
+      transferredBytes = 0;
+      final quality10 = await Future.wait(athensDates.map(s3.qualityDayOn));
+      expect([for (final d in quality10) d?['date']], athensDates);
+      expect(httpFetches, 0);
+      expect(transferredBytes, 0);
+
+      // Patras citybus fixture (~9 KB): cold-restart 7-day qualityDayOn issues 0 HTTP fetches & strips prefix.
+      final patrasRaw = jsonDecode(
+        File('test/fixtures/citybus_patras_day_2026-12-02.json')
+            .readAsStringSync(),
+      ) as Map<String, dynamic>;
+      final patrasDates = _dateRange(DateTime.utc(2026, 12, 1), 7);
+      final patrasPayloads = <String, List<int>>{
+        for (final d in patrasDates)
+          d: utf8.encode(
+            jsonEncode(Map<String, dynamic>.from(patrasRaw)..['date'] = d),
+          ),
+      };
+      final patrasDir = Directory.systemTemp.createTempSync(
+        'quality_day_bench_patras_',
+      );
+      addTearDown(() => patrasDir.deleteSync(recursive: true));
+      final patrasCache = _CountingDiskCache(dir: patrasDir);
+
+      var patrasFetches = 0;
+      var patrasBytes = 0;
+      MockClient makePatrasClient() => MockClient((r) async {
+        final m = RegExp(r'/days/(\d{4}-\d{2}-\d{2})\.json$')
+            .firstMatch(r.url.path);
+        if (m == null) return http.Response('', 404);
+        final bytes = patrasPayloads[m.group(1)!]!;
+        patrasFetches++;
+        patrasBytes += bytes.length;
+        return http.Response.bytes(
+          bytes,
+          200,
+          headers: const {'content-type': 'application/json; charset=utf-8'},
+        );
+      });
+
+      final p1 = Api(
+        city: City.patras,
+        cache: patrasCache,
+        client: makePatrasClient(),
+      );
+      final p1Week = await Future.wait(patrasDates.map(p1.qualityDayOn));
+      expect(p1Week.every((d) => d != null), isTrue);
+      expect((p1Week.first!['by_line'] as List).first['line'], '101');
+      expect(patrasFetches, 7);
+
+      patrasFetches = 0;
+      patrasBytes = 0;
+      final p2 = Api(
+        city: City.patras,
+        cache: patrasCache,
+        client: makePatrasClient(),
+      );
+      final p2Week = await Future.wait(patrasDates.map(p2.qualityDayOn));
+      expect([for (final d in p2Week) d?['date']], patrasDates);
+      expect((p2Week.first!['by_line'] as List).first['line'], '101');
+      expect(patrasFetches, 0);
+      expect(patrasBytes, 0);
+    });
+
+    test('qualityDayOn writes valid complete days to _key(stats_day_date) and fresh Api reads from DiskCache', () async {
+      final patrasRaw = jsonDecode(
+        File('test/fixtures/citybus_patras_day_2026-12-02.json')
+            .readAsStringSync(),
+      ) as Map<String, dynamic>;
+      final tempDir = Directory.systemTemp.createTempSync(
+        'quality_day_persist_',
+      );
+      addTearDown(() => tempDir.deleteSync(recursive: true));
+      final cache = DiskCache(dir: tempDir);
+
+      var fetches = 0;
+      MockClient makeClient() => MockClient((r) async {
+        fetches++;
+        return _jsonResponse(patrasRaw);
+      });
+
+      final api1 = Api(city: City.patras, cache: cache, client: makeClient());
+      final d1 = await api1.qualityDayOn('2026-12-02');
+      expect(d1, isNotNull);
+      expect((d1!['by_line'] as List).first['line'], '101');
+      expect(fetches, 1);
+
+      // DiskCache stores raw unmutated bytes under city-scoped stats_day_ key.
+      final diskEntry = await cache.read(
+        'patras_stats_day_2026-12-02',
+      ) as Map<String, dynamic>?;
+      expect(diskEntry, isNotNull);
+      expect((diskEntry!['by_line'] as List).first['line'], 'pat:101');
+
+      // Fresh Api sharing the same DiskCache reads with 0 HTTP fetches and strips prefix.
+      final api2 = Api(city: City.patras, cache: cache, client: makeClient());
+      final d2 = await api2.qualityDayOn('2026-12-02');
+      expect(d2, isNotNull);
+      expect((d2!['by_line'] as List).first['line'], '101');
+      expect(fetches, 1);
+    });
+
+    test('concurrent storedDays and qualityDayOn for the same uncached date trigger only 1 HTTP request', () async {
+      const date = '2026-10-15';
+      final gate = Completer<void>();
+      var dayFetches = 0;
+
+      final api = Api(
+        cache: MemoryCache(),
+        client: MockClient((r) async {
+          if (r.url.path.endsWith('/index.json')) {
+            return _jsonResponse({
+              'version': 1,
+              'days': [date],
+            });
+          }
+          if (r.url.path.endsWith('/days/$date.json')) {
+            dayFetches++;
+            await gate.future;
+            return _jsonResponse(_dayJson(athensBase, date));
+          }
+          return http.Response('', 404);
+        }),
+      );
+
+      final qualityFuture = api.qualityDayOn(date);
+      final storedFuture = api.storedDays(max: 1);
+      // Yield microtasks so both callers enter the shared in-flight day load.
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      expect(dayFetches, 1);
+
+      gate.complete();
+      final quality = await qualityFuture;
+      final stored = await storedFuture;
+
+      expect(dayFetches, 1);
+      expect(quality?['date'], date);
+      expect([for (final d in stored) d.date], [date]);
+    });
+
+    test('partial day with version == 1 and matching date is returned by qualityDayOn with stripped prefixes without caching to disk', () async {
+      final patrasRaw = jsonDecode(
+        File('test/fixtures/citybus_patras_day_2026-12-02.json')
+            .readAsStringSync(),
+      ) as Map<String, dynamic>;
+      final t0 = (patrasRaw['first_fix'] as int) - 1;
+      // Build a partial citybus day (14:00-21:00, span < 10h) with version == 1 and matching date.
+      final partialDay = Map<String, dynamic>.from(patrasRaw)
+        ..['date'] = '2026-12-02'
+        ..['first_fix'] = t0 + 14 * 3600
+        ..['last_fix'] = t0 + 21 * 3600
+        ..['hours'] = [
+          for (final h in patrasRaw['hours'] as List)
+            {
+              ...Map<String, dynamic>.from(h as Map),
+              'fixes': (h['h'] as int) < 14 || (h['h'] as int) > 21 ? 0 : 100,
+            },
+        ];
+
+      final cache = MemoryCache();
+      final api = Api(
+        city: City.patras,
+        cache: cache,
+        client: MockClient((r) async {
+          if (r.url.path.endsWith('/index.json')) {
+            return _jsonResponse({
+              'version': 1,
+              'days': ['2026-12-02'],
+            });
+          }
+          return _jsonResponse(partialDay);
+        }),
+      );
+
+      final q = await api.qualityDayOn('2026-12-02');
+      expect(q, isNotNull);
+      expect(q!['date'], '2026-12-02');
+      expect((q['by_line'] as List).first['line'], '101');
+      expect(
+        ((q['origin_otp'] as Map)['by_line'] as List).first['line'],
+        '101',
+      );
+      // Must NOT be persisted under stats_day_ on disk.
+      expect(await cache.read('patras_stats_day_2026-12-02'), isNull);
+      // storedDays still skips partial days.
+      expect(await api.storedDays(), isEmpty);
+    });
+
+    test('404 and malformed JSON return null without caching; non-404 errors throw and retry; city.stats == false returns null', () async {
+      const date = '2026-10-20';
+      var mode = '404';
+      var fetches = 0;
+      final cache = MemoryCache();
+
+      final api = Api(
+        cache: cache,
+        client: MockClient((r) async {
+          fetches++;
+          if (mode == '404') return http.Response('', 404);
+          if (mode == 'malformed') return http.Response('{not json', 200);
+          if (mode == '500') return http.Response('err', 500);
+          if (mode == 'offline') throw const SocketException('offline');
+          return _jsonResponse(_dayJson(athensBase, date));
+        }),
+      );
+
+      // 404 -> null, not cached, retried next time.
+      expect(await api.qualityDayOn(date), isNull);
+      expect(await cache.read('stats_day_$date'), isNull);
+      expect(fetches, 1);
+
+      // FormatException -> null, not cached, retried next time.
+      mode = 'malformed';
+      expect(await api.qualityDayOn(date), isNull);
+      expect(await cache.read('stats_day_$date'), isNull);
+      expect(fetches, 2);
+
+      // 500 -> throws ApiError, not cached.
+      mode = '500';
+      await expectLater(
+        api.qualityDayOn(date),
+        throwsA(isA<ApiError>().having((e) => e.status, 'status', 500)),
+      );
+      expect(await cache.read('stats_day_$date'), isNull);
+      expect(fetches, 3);
+
+      // SocketException -> throws, not cached.
+      mode = 'offline';
+      await expectLater(
+        api.qualityDayOn(date),
+        throwsA(isA<SocketException>()),
+      );
+      expect(await cache.read('stats_day_$date'), isNull);
+      expect(fetches, 4);
+
+      // Subsequent retry succeeds and caches on disk.
+      mode = 'ok';
+      final ok = await api.qualityDayOn(date);
+      expect(ok?['date'], date);
+      expect(fetches, 5);
+      expect(await cache.read('stats_day_$date'), isNotNull);
+
+      // Session memory cache serves repeat without network.
+      expect((await api.qualityDayOn(date))?['date'], date);
+      expect(fetches, 5);
+
+      // clearCache drops qualityDayOn memory & disk cache.
+      await api.clearCache();
+      expect((await api.qualityDayOn(date))?['date'], date);
+      expect(fetches, 6);
+
+      // Timetable-only city (city.stats == false) returns null immediately without network.
+      var dramaHits = 0;
+      final dramaApi = Api(
+        city: City.drama,
+        cache: MemoryCache(),
+        client: MockClient((_) async {
+          dramaHits++;
+          return http.Response('', 500);
+        }),
+      );
+      expect(await dramaApi.qualityDay(), isNull);
+      expect(await dramaApi.qualityDayOn(date), isNull);
+      expect(dramaHits, 0);
+    });
+  });
 }
