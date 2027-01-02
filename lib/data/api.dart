@@ -71,24 +71,36 @@ Future<Suburban> _parseSuburbanOff(String raw) => raw.length > 100 * 1024
 
 const _storedDayOffIsolateBytes = 4 * 1024;
 
-DayStats? _parseStoredDay(Object? j, String date, String? cityCode) {
-  if (j is! Map<String, dynamic> || !validDay(j, date)) return null;
-  final DayStats d;
-  try {
-    final owned = cityCode == null ? j : stripLinePrefix(j, '$cityCode:');
-    d = DayStats.fromJson(owned as Map<String, dynamic>);
-  } on TypeError {
-    return null; // a field validDay does not check has the wrong shape
+typedef _LoadedDay = ({Map<String, dynamic>? raw, DayStats? stats});
+
+_LoadedDay _parseDayFile(Object? j, String date, String? cityCode) {
+  if (j is! Map<String, dynamic> || j['version'] != 1 || j['date'] != date) {
+    return (raw: null, stats: null);
   }
-  return complete(d, citybus: cityCode != null) ? d : null;
+  final owned = cityCode == null
+      ? j
+      : stripLinePrefix(j, '$cityCode:') as Map<String, dynamic>;
+  DayStats? stats;
+  if (validDay(owned, date)) {
+    try {
+      final d = DayStats.fromJson(owned);
+      if (complete(d, citybus: cityCode != null)) stats = d;
+    } on TypeError {
+      stats = null; // a field validDay does not check has the wrong shape
+    }
+  }
+  return (raw: owned, stats: stats);
 }
 
-Future<DayStats?> _parseStoredDayOff(Object? j, String date, String? cityCode) {
-  final byLine = j is Map ? j['by_line'] : null;
-  if (byLine is List && byLine.length > 5) {
-    return Isolate.run(() => _parseStoredDay(j, date, cityCode));
+Future<_LoadedDay> _parseDayFileOff(Object? j, String date, String? cityCode) {
+  if (j is! Map<String, dynamic> || j['version'] != 1 || j['date'] != date) {
+    return Future.value((raw: null, stats: null));
   }
-  return Future.value(_parseStoredDay(j, date, cityCode));
+  final byLine = j['by_line'];
+  if (cityCode != null || (byLine is List && byLine.length > 5)) {
+    return Isolate.run(() => _parseDayFile(j, date, cityCode));
+  }
+  return Future.value(_parseDayFile(j, date, cityCode));
 }
 
 const staticTtlMs = 6 * 3600 * 1000;
@@ -547,7 +559,8 @@ class Api {
     _storedDaysGen++;
     _storedDays.clear();
     _storedDayCache.clear();
-    _storedDayFlights.clear();
+    _qualityDayCache.clear();
+    _dayFileFlights.clear();
     return _cache.clear();
   }
 
@@ -942,7 +955,8 @@ class Api {
   int _storedDaysGen = 0;
   final _storedDays = <int, ({int at, Future<List<DayStats>> load})>{};
   final _storedDayCache = <String, DayStats>{};
-  final _storedDayFlights = <String, Future<DayStats?>>{};
+  final _qualityDayCache = <String, Map<String, dynamic>>{};
+  final _dayFileFlights = <String, Future<_LoadedDay>>{};
 
   // The newest complete stored days, oldest first. A day file never changes, so a saved copy is not
   // fetched again. Fetch newest dates first in bounded batches and stop once [max] complete days
@@ -995,34 +1009,34 @@ class Api {
     return collected.reversed.toList();
   }
 
-  // A day file as docs/API.md describes it: null when it is missing, broken or partial.
-  Future<DayStats?> _storedDay(String date) {
-    final cached = _storedDayCache[date];
-    if (cached != null) return Future.value(cached);
-    final inflight = _storedDayFlights[date];
+  // Shared raw day-file loader for both storedDays and qualityDay/qualityDayOn.
+  // Deduplicates concurrent in-flight loads per date, reads/writes city-scoped DiskCache entries
+  // under stats_day_$date (off-isolate via DiskCache._isBigKey), and only persists valid complete days.
+  Future<_LoadedDay> _dayFile(String date) {
+    final inflight = _dayFileFlights[date];
     if (inflight != null) return inflight;
     final gen = _storedDaysGen;
-    final load = _loadStoredDay(date);
-    _storedDayFlights[date] = load;
+    final load = _loadDayFile(date, gen);
+    _dayFileFlights[date] = load;
     load.then(
       (day) {
-        if (identical(_storedDayFlights[date], load)) {
-          _storedDayFlights.remove(date);
+        if (identical(_dayFileFlights[date], load)) {
+          _dayFileFlights.remove(date);
         }
-        if (day != null && _storedDaysGen == gen) {
-          _storedDayCache[date] = day;
+        if (day.stats != null && _storedDaysGen == gen) {
+          _storedDayCache[date] = day.stats!;
         }
       },
       onError: (_) {
-        if (identical(_storedDayFlights[date], load)) {
-          _storedDayFlights.remove(date);
+        if (identical(_dayFileFlights[date], load)) {
+          _dayFileFlights.remove(date);
         }
       },
     );
     return load;
   }
 
-  Future<DayStats?> _loadStoredDay(String date) async {
+  Future<_LoadedDay> _loadDayFile(String date, int gen) async {
     final key = _key('stats_day_$date');
     Object? j = await _cache.read(key);
     http.Response? resp;
@@ -1034,20 +1048,33 @@ class Api {
           offIsolateBytes: _storedDayOffIsolateBytes,
         );
       } on ApiError catch (e) {
-        if (e.status == 404) return null;
+        if (e.status == 404) return (raw: null, stats: null);
         rethrow;
       } on FormatException {
-        return null; // a malformed day file is skipped, not fatal
+        return (
+          raw: null,
+          stats: null,
+        ); // a malformed day file is skipped, not fatal
       }
     }
-    final day = await _parseStoredDayOff(j, date, city.code);
-    if (day != null && resp != null) {
+    final loaded = await _parseDayFileOff(j, date, city.code);
+    if (loaded.stats != null && resp != null && _storedDaysGen == gen) {
       await _cache
           .writeBytes(key, resp!.bodyBytes)
           .catchError((_) {}); // a failed save must not fail the fetch
     }
-    return day;
+    return loaded;
   }
+
+  // A day file as docs/API.md describes it: null when it is missing, broken or partial.
+  Future<DayStats?> _storedDay(String date) {
+    final cached = _storedDayCache[date];
+    if (cached != null) return Future.value(cached);
+    return _loadStoredDay(date);
+  }
+
+  Future<DayStats?> _loadStoredDay(String date) async =>
+      (await _dayFile(date)).stats;
 
   ({int at, Future<Map<String, LineReliabilityData>> load})? _reliability;
 
@@ -1093,27 +1120,19 @@ class Api {
   Future<Map<String, dynamic>?> qualityDayOn(String date) =>
       city.stats ? _qualityDay(date) : Future.value(null);
 
-  // A written day file never changes: kept for the session. A missing one (yesterday's, in the morning) is
-  // not kept, so a card opened later finds it once it is written.
-  Future<Map<String, dynamic>?> _qualityDay(String date) async {
-    final key = 'quality_$date';
-    final day = await _once(key, () async {
-      try {
-        final j = await _get('${statsBaseOf(city)}/days/$date.json');
-        return j is Map<String, dynamic> &&
-                j['version'] == 1 &&
-                j['date'] == date
-            ? _own(j) as Map<String, dynamic>
-            : null;
-      } on ApiError catch (e) {
-        if (e.status == 404) return null;
-        rethrow;
-      } on FormatException {
-        return null;
+  // A written day file never changes: kept for the session and persisted to DiskCache when complete.
+  // A missing one (yesterday's, in the morning) is not kept, so a card opened later finds it once it is written.
+  Future<Map<String, dynamic>?> _qualityDay(String date) {
+    final cached = _qualityDayCache[date];
+    if (cached != null) return Future.value(cached);
+    final gen = _storedDaysGen;
+    return _dayFile(date).then((loaded) {
+      final raw = loaded.raw;
+      if (raw != null && _storedDaysGen == gen) {
+        _qualityDayCache[date] = raw;
       }
+      return raw;
     });
-    if (day == null) _memo.remove(key);
-    return day;
   }
 
   // One request for timed trips from the backend's planner (/v2/plan, CONTRACT §9): up to three, with
