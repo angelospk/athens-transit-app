@@ -23,6 +23,7 @@ import '../data/store.dart';
 import '../l10n/l10n.dart';
 import 'active_poll.dart';
 import 'alert_sheet.dart';
+import 'disruption_rows.dart';
 import 'lines_picker.dart';
 import 'theme.dart';
 import 'map_sel.dart';
@@ -466,26 +467,6 @@ class _StopPanelState extends State<StopPanel>
     await showLineAlertSheet(context, stop: stop, line: line);
   }
 
-  Widget _alertTag(BuildContext context, AlertImpact impact) {
-    final t = context.tones;
-    final l = context.l10n;
-    final (label, bg, fg) = switch (impact) {
-      AlertImpact.strike => (l.alertsImpactStrike, t.problemBg, t.problemFg),
-      AlertImpact.stopSkipped => (l.alertsImpactStopSkipped, t.surface, t.late),
-      AlertImpact.diversion => (l.alertsImpactDiversion, t.surface, t.late),
-      AlertImpact.general => (l.alertsImpactGeneral, t.surface, t.muted),
-    };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(Ds.rPill),
-        border: Border.all(color: fg),
-      ),
-      child: Text(label, style: Ds.note.copyWith(color: fg, fontSize: 11)),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final d = Deps.of(context);
@@ -674,29 +655,10 @@ class _StopPanelState extends State<StopPanel>
               at: (stop.lat, stop.lon),
               lines: stop.lines,
             ),
-            for (final a in stopAlerts)
+            if (stopAlerts.isNotEmpty)
               Padding(
-                key: ValueKey('stop-alert-${a.id}'),
                 padding: const EdgeInsets.only(top: 8),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _alertTag(context, a.impact),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        a.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: Ds.meta.copyWith(
-                          color: t.ink,
-                          fontSize: 13,
-                          height: 1.3,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+                child: DisruptionRows(alerts: stopAlerts, lines: board.lines),
               ),
             // Home/work and which way the buses leave here (as the web); no line count (UX v2, 3A).
             if ([

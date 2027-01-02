@@ -4417,6 +4417,10 @@ class AppLocalizationsEl extends AppLocalizations {
   String get alertsImpactGeneral => 'Ανακοίνωση';
 
   @override
+  String get alertsDiversionNote =>
+      'Ο χάρτης δείχνει την κανονική διαδρομή: ο ΟΑΣΑ δεν δίνει γεωμετρία εκτροπής.';
+
+  @override
   String alertsPeriod(String from, String until) {
     return '$from – $until';
   }

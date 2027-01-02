@@ -100,4 +100,55 @@ void main() {
       expect(alertsForStop(alerts, null, const [], now), isEmpty);
     });
   });
+
+  group('alertsForLine', () {
+    final now = _atUtc(2026, 12, 30);
+    final alerts = [
+      _alert(
+        id: 'by-line',
+        title: 'Εκτροπή γραμμής 040',
+        from: '2026-12-30',
+        lines: ['oasa:040'],
+      ),
+      _alert(
+        id: 'other',
+        title: 'Άλλη γραμμή',
+        from: '2026-12-30',
+        lines: ['oasa:550'],
+      ),
+      _alert(
+        id: 'expired',
+        title: 'Παλιό',
+        from: '2026-12-20',
+        until: '2026-12-21',
+        lines: ['oasa:040'],
+      ),
+      _alert(
+        id: 'future',
+        title: 'Αργότερα',
+        from: '2026-12-31',
+        lines: ['oasa:040'],
+      ),
+    ];
+
+    test('matches the line with or without namespace, active now only', () {
+      expect(alertsForLine(alerts, '040', now).map((a) => a.id), ['by-line']);
+      expect(alertsForLine(alerts, 'oasa:040', now).map((a) => a.id), [
+        'by-line',
+      ]);
+      expect(alertsForLine(alerts, '550', now).map((a) => a.id), ['other']);
+      expect(alertsForLine(alerts, '999', now), isEmpty);
+      expect(alertsForLine(alerts, '', now), isEmpty);
+    });
+
+    test('alertLinesIn names the stop card lines a notice applies to', () {
+      final a = _alert(
+        id: 'multi',
+        from: '2026-12-30',
+        lines: ['oasa:040', 'oasa:550', 'oasa:040', 'oasa:021'],
+      );
+      expect(alertLinesIn(a, ['040', 'oasa:550', '999']), ['040', '550']);
+      expect(alertLinesIn(a, const []), isEmpty);
+    });
+  });
 }
