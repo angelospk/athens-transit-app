@@ -6,12 +6,18 @@ import '../data/store.dart';
 import '../l10n/l10n.dart';
 import 'widgets.dart';
 
-Future<Set<String>?> pickLines(BuildContext context, List<String> lines, Set<String> initial) {
+Future<Set<String>?> pickLines(
+  BuildContext context,
+  List<String> lines,
+  Set<String> initial,
+) {
   return showModalBottomSheet<Set<String>>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
-    constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .85),
+    constraints: BoxConstraints(
+      maxHeight: MediaQuery.sizeOf(context).height * .85,
+    ),
     builder: (context) => _Picker(lines: lines, initial: initial),
   );
 }
@@ -33,33 +39,61 @@ class _PickerState extends State<_Picker> {
     final others = store.myLines.where((l) => !widget.lines.contains(l)).length;
     final room = maxLines - others;
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 0, 20, 24 + MediaQuery.paddingOf(context).bottom),
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(context.l10n.addStopWhichLines, style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 4),
-        Text(context.l10n.linesPickerMax(maxLines), style: const TextStyle(fontSize: 13)),
-        const SizedBox(height: 12),
-        Flexible(child: SingleChildScrollView(child: Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final l in widget.lines)
-            FilterChip(
-              label: Text(l, style: const TextStyle(fontWeight: FontWeight.w700)),
-              selected: sel.contains(l),
-              onSelected: !sel.contains(l) && sel.length >= room ? null : (on) => setState(() {
-                if (!on) {
-                  sel.remove(l);
-                } else if (sel.length < room) {
-                  sel.add(l);
-                }
-              }),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        0,
+        20,
+        24 + MediaQuery.paddingOf(context).bottom,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            context.l10n.addStopWhichLines,
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            context.l10n.linesPickerMax(maxLines),
+            style: const TextStyle(fontSize: 13),
+          ),
+          const SizedBox(height: 12),
+          Flexible(
+            child: SingleChildScrollView(
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final l in widget.lines)
+                    FilterChip(
+                      label: Text(
+                        l,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      selected: sel.contains(l),
+                      onSelected: !sel.contains(l) && sel.length >= room
+                          ? null
+                          : (on) => setState(() {
+                              if (!on) {
+                                sel.remove(l);
+                              } else if (sel.length < room) {
+                                sel.add(l);
+                              }
+                            }),
+                    ),
+                ],
+              ),
             ),
-        ]))),
-        const SizedBox(height: 16),
-        SizedBox(
-          width: double.infinity,
-          height: 48,
-          child: FilledButton(onPressed: () => Navigator.pop(context, sel), child: Text(context.l10n.commonSave)),
-        ),
-      ]),
+          ),
+          const SizedBox(height: 16),
+          FilledButton(
+            style: fullWidthButtonStyle(minHeight: 48),
+            onPressed: () => Navigator.pop(context, sel),
+            child: Text(context.l10n.commonSave),
+          ),
+        ],
+      ),
     );
   }
 }

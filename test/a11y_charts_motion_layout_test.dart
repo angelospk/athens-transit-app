@@ -5,21 +5,28 @@ import 'package:athens_transit/core/live_quality.dart';
 import 'package:athens_transit/core/models.dart';
 import 'package:athens_transit/core/muni.dart';
 import 'package:athens_transit/core/near_home.dart';
+import 'package:athens_transit/core/route_steps.dart';
 import 'package:athens_transit/data/api.dart';
 import 'package:athens_transit/data/cache.dart';
 import 'package:athens_transit/data/live.dart';
 import 'package:athens_transit/data/store.dart';
 import 'package:athens_transit/l10n/l10n.dart';
+import 'package:athens_transit/ui/add_stop_screen.dart';
 import 'package:athens_transit/ui/alert_sheet.dart';
 import 'package:athens_transit/ui/alerts_screen.dart';
+import 'package:athens_transit/ui/follow.dart';
 import 'package:athens_transit/ui/help.dart';
 import 'package:athens_transit/ui/levels.dart';
 import 'package:athens_transit/ui/line_panel.dart';
 import 'package:athens_transit/ui/line_speed.dart';
+import 'package:athens_transit/ui/lines_picker.dart';
 import 'package:athens_transit/ui/map_screen.dart';
 import 'package:athens_transit/ui/map_sel.dart';
 import 'package:athens_transit/ui/muni_report.dart';
+import 'package:athens_transit/ui/planner_screen.dart';
 import 'package:athens_transit/ui/quality_pill.dart';
+import 'package:athens_transit/ui/ride.dart';
+import 'package:athens_transit/ui/search.dart';
 import 'package:athens_transit/ui/settings_screen.dart';
 import 'package:athens_transit/ui/stats_screen.dart';
 import 'package:athens_transit/ui/stop_screen.dart';
@@ -1009,6 +1016,524 @@ void main() {
             greaterThanOrEqualTo(t.getBottomLeft(shownLabel).dy),
           );
         }
+      },
+    );
+
+    testWidgets(
+      'fullWidthButtonStyle and ScaledSquareBox keep baseline size at 1.0x and expand at 2.0x on 320dp',
+      (t) async {
+        t.view.physicalSize = const Size(320, 800);
+        t.view.devicePixelRatio = 1.0;
+        addTearDown(t.view.reset);
+
+        // 1.0x baseline
+        await t.pumpWidget(
+          _app(
+            textScaler: TextScaler.noScaling,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  FilledButton(
+                    style: fullWidthButtonStyle(minHeight: 52),
+                    onPressed: () {},
+                    child: const Text('Tell me when to leave'),
+                  ),
+                  const SizedBox(height: 12),
+                  const ScaledSquareBox(
+                    minSize: 32,
+                    referenceFontSize: 20,
+                    child: Text('🏠', style: TextStyle(fontSize: 20)),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull);
+        expect(
+          t.getSize(find.byType(FilledButton)).height,
+          greaterThanOrEqualTo(52),
+        );
+        expect(t.getSize(find.byType(ScaledSquareBox)), const Size(32, 32));
+
+        // 2.0x text scale on 320dp width
+        await t.pumpWidget(
+          _app(
+            textScaler: const TextScaler.linear(2.0),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  FilledButton(
+                    style: fullWidthButtonStyle(minHeight: 52),
+                    onPressed: () {},
+                    child: const Text('Tell me when to leave'),
+                  ),
+                  const SizedBox(height: 12),
+                  const ScaledSquareBox(
+                    minSize: 32,
+                    referenceFontSize: 20,
+                    child: Text('🏠', style: TextStyle(fontSize: 20)),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull);
+        expect(t.getSize(find.byType(FilledButton)).height, greaterThan(52));
+        final sq = t.getSize(find.byType(ScaledSquareBox));
+        expect(sq.width, greaterThanOrEqualTo(64));
+        expect(sq.height, greaterThanOrEqualTo(64));
+      },
+    );
+
+    testWidgets(
+      'Primary FilledButtons in AlertSheet, AddStopScreen, FollowButton, and pickLines expand at 2.0x on 320dp',
+      (t) async {
+        t.view.physicalSize = const Size(320, 800);
+        t.view.devicePixelRatio = 1.0;
+        addTearDown(t.view.reset);
+
+        final st = LineStatic.fromJson(
+          jsonDecode(File('test/fixtures/lines-040.json').readAsStringSync())
+              as Map<String, dynamic>,
+        );
+        final vid = st.variants.keys.first;
+        final sid = st.variants[vid]!.stops[10];
+        final info = st.stops[sid]!;
+
+        final client = MockClient((r) async {
+          if (r.url.path.endsWith('/trips.json')) {
+            return http.Response(
+              jsonEncode({'v': '1', 's': [], 't': [], 'p': []}),
+              200,
+              headers: _jsonHeaders,
+            );
+          }
+          return http.Response('', 503);
+        });
+        final (store, api, live) = await _deps(client);
+        addTearDown(live.dispose);
+        addTearDown(store.dispose);
+
+        // 1. AlertSheet primary FilledButton ("Tell me when to leave")
+        await t.pumpWidget(
+          _app(
+            store: store,
+            api: api,
+            live: live,
+            textScaler: const TextScaler.linear(2.0),
+            child: SingleChildScrollView(
+              child: AlertSheet(
+                stop: StopRef(
+                  name: info.name,
+                  lat: info.lat,
+                  lon: info.lon,
+                  lines: const ['040'],
+                ),
+                line: '040',
+                variantId: vid,
+                st: st,
+                stopIndex: 10,
+                etaS: 900,
+                leave: true,
+              ),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull);
+        final alertBtn = find.widgetWithText(
+          FilledButton,
+          lookupAppLocalizations(english).alertLeaveButton,
+        );
+        expect(alertBtn, findsOneWidget);
+        expect(t.getSize(alertBtn).height, greaterThan(52));
+
+        // 2. AddStopScreen primary FilledButton ("Pick a stop first")
+        await t.pumpWidget(
+          _app(
+            store: store,
+            api: api,
+            live: live,
+            textScaler: const TextScaler.linear(2.0),
+            child: const AddStopScreen(),
+          ),
+        );
+        await _settle(
+          t,
+          () => find.byType(CircularProgressIndicator).evaluate().isEmpty,
+        );
+        await t.pumpAndSettle();
+        final addStopBtn = find.byType(FilledButton);
+        await t.scrollUntilVisible(
+          addStopBtn,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull);
+        expect(addStopBtn, findsOneWidget);
+        expect(t.getSize(addStopBtn).height, greaterThan(52));
+
+        // 3. FollowButton ("Tell me when to get off")
+        const busStep = RouteStep(
+          kind: StepKind.bus,
+          line: '040',
+          variant: 'v0',
+          from: 'ΠΕΙΡΑΙΑΣ',
+          to: 'ΣΥΝΤΑΓΜΑ',
+          i: 0,
+          j: 10,
+          stops: 10,
+          min: 20,
+        );
+        await t.pumpWidget(
+          _app(
+            store: store,
+            api: api,
+            live: live,
+            textScaler: const TextScaler.linear(2.0),
+            child: const Padding(
+              padding: EdgeInsets.all(16),
+              child: FollowButton(steps: [busStep], bus: busStep),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull);
+        final followBtn = find.widgetWithText(
+          FilledButton,
+          lookupAppLocalizations(english).followButton,
+        );
+        expect(followBtn, findsOneWidget);
+        expect(t.getSize(followBtn).height, greaterThan(48));
+
+        // 4. pickLines save FilledButton
+        await t.pumpWidget(
+          _app(
+            store: store,
+            api: api,
+            live: live,
+            textScaler: const TextScaler.linear(2.0),
+            child: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () =>
+                    pickLines(context, const ['040', '550', 'Α5'], {'040'}),
+                child: const Text('Open picker'),
+              ),
+            ),
+          ),
+        );
+        await t.tap(find.text('Open picker'));
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull);
+        final pickerSaveBtn = find.widgetWithText(
+          FilledButton,
+          lookupAppLocalizations(english).commonSave,
+        );
+        expect(pickerSaveBtn, findsOneWidget);
+        expect(t.getSize(pickerSaveBtn).height, greaterThanOrEqualTo(48));
+        await t.tap(pickerSaveBtn);
+        await t.pumpAndSettle();
+      },
+    );
+
+    testWidgets(
+      'ride.dart confirmation bottom sheet scrolls and keeps OK tappable at 2.0x on 320x520 viewport',
+      (t) async {
+        t.view.physicalSize = const Size(320, 520);
+        t.view.devicePixelRatio = 1.0;
+        addTearDown(t.view.reset);
+
+        final client = MockClient((_) async => http.Response('', 503));
+        final (store, api, live) = await _deps(client);
+        addTearDown(live.dispose);
+        addTearDown(store.dispose);
+
+        var closed = false;
+        await t.pumpWidget(
+          _app(
+            store: store,
+            api: api,
+            live: live,
+            textScaler: const TextScaler.linear(2.0),
+            child: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () async {
+                  await showRideConfirmationSheet(
+                    context,
+                    line: '040',
+                    stopName: 'ΠΛΑΤΕΙΑ ΣΥΝΤΑΓΜΑΤΟΣ ΚΕΝΤΡΟ ΑΘΗΝΑΣ',
+                    stopsLeft: 4,
+                    etaS: 480,
+                    hasPermission: true,
+                  );
+                  closed = true;
+                },
+                child: const Text('Show ride sheet'),
+              ),
+            ),
+          ),
+        );
+        await t.tap(find.text('Show ride sheet'));
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull);
+
+        // Must be inside a SingleChildScrollView so tall scaled text scrolls instead of overflowing.
+        expect(
+          find.descendant(
+            of: find.byType(BottomSheet),
+            matching: find.byType(SingleChildScrollView),
+          ),
+          findsOneWidget,
+        );
+        final okBtn = find.widgetWithText(
+          FilledButton,
+          lookupAppLocalizations(english).commonOk,
+        );
+        expect(okBtn, findsOneWidget);
+        expect(t.getSize(okBtn).height, greaterThanOrEqualTo(48));
+
+        await t.ensureVisible(okBtn);
+        await t.pumpAndSettle();
+        await t.tap(okBtn);
+        await t.pumpAndSettle();
+        expect(closed, isTrue);
+      },
+    );
+
+    testWidgets(
+      'Saved-place emoji containers scale cleanly in SearchField and PlannerScreen at 2.0x on 320dp',
+      (t) async {
+        t.view.physicalSize = const Size(320, 800);
+        t.view.devicePixelRatio = 1.0;
+        addTearDown(t.view.reset);
+        addTearDown(() => mapSel.value = null);
+
+        final client = MockClient((r) async {
+          if (r.url.path.endsWith('/trips.json')) {
+            return http.Response(
+              jsonEncode({'v': '1', 's': [], 't': [], 'p': []}),
+              200,
+              headers: _jsonHeaders,
+            );
+          }
+          return http.Response('', 503);
+        });
+        final (store, api, live) = await _deps(client);
+        addTearDown(live.dispose);
+        addTearDown(store.dispose);
+        await store.putPlace(
+          const SavedPlace(
+            name: homeName,
+            label: 'Ερμού 1',
+            lat: 37.975,
+            lon: 23.735,
+          ),
+        );
+
+        // 1. SearchField savedRow
+        await t.pumpWidget(
+          _app(
+            store: store,
+            api: api,
+            live: live,
+            textScaler: const TextScaler.linear(2.0),
+            child: const SearchField(ix: null),
+          ),
+        );
+        await t.pumpAndSettle();
+        await t.tap(find.byType(TextField));
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull);
+
+        final searchSaved = find.byKey(const ValueKey('savedPlace-Σπίτι'));
+        expect(searchSaved, findsOneWidget);
+        final searchEmojiBox = find.descendant(
+          of: searchSaved,
+          matching: find.byType(ScaledSquareBox),
+        );
+        expect(searchEmojiBox, findsOneWidget);
+        // 20dp emoji scales to 40dp at 2.0x; ListTile leading permits up to 56dp height and >= 64dp width.
+        expect(t.getSize(searchEmojiBox).width, greaterThanOrEqualTo(64));
+        expect(t.getSize(searchEmojiBox).height, greaterThanOrEqualTo(40));
+
+        // 2. PlannerScreen plannerSaved-*
+        await t.pumpWidget(
+          _app(
+            store: store,
+            api: api,
+            live: live,
+            textScaler: const TextScaler.linear(2.0),
+            child: const PlannerScreen(),
+          ),
+        );
+        await t.pump();
+        await t.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await t.pump();
+        expect(t.takeException(), isNull);
+
+        await t.tap(find.text(lookupAppLocalizations(english).plannerTo));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 350));
+        expect(t.takeException(), isNull);
+
+        final plannerSaved = find.byKey(const ValueKey('plannerSaved-Σπίτι'));
+        expect(plannerSaved, findsOneWidget);
+        final plannerEmojiBox = find.descendant(
+          of: plannerSaved,
+          matching: find.byType(ScaledSquareBox),
+        );
+        expect(plannerEmojiBox, findsOneWidget);
+        expect(t.getSize(plannerEmojiBox).width, greaterThanOrEqualTo(64));
+        expect(t.getSize(plannerEmojiBox).height, greaterThanOrEqualTo(40));
+      },
+    );
+
+    testWidgets(
+      'placeRow keeps ListTile at 1.0x on 400dp and stacks actions below wrapped title at 2.0x on 320dp',
+      (t) async {
+        addTearDown(t.view.reset);
+        addTearDown(() => mapSel.value = null);
+
+        final client = MockClient((r) async {
+          if (r.url.path.contains('/api')) {
+            return http.Response(
+              jsonEncode({
+                'features': [
+                  {
+                    'properties': {
+                      'name': 'Syntagma Metro Station',
+                      'street': 'Amalias Avenue',
+                      'city': 'Athens',
+                    },
+                    'geometry': {
+                      'coordinates': [23.7348, 37.9755],
+                    },
+                  },
+                ],
+              }),
+              200,
+              headers: _jsonHeaders,
+            );
+          }
+          return http.Response('', 503);
+        });
+        final (store, api, live) = await _deps(client);
+        addTearDown(live.dispose);
+        addTearDown(store.dispose);
+        final l10n = lookupAppLocalizations(english);
+
+        // 1. Standard width (400dp) at 1.0x: preserves single-row ListTile
+        t.view.physicalSize = const Size(400, 800);
+        t.view.devicePixelRatio = 1.0;
+
+        await t.pumpWidget(
+          _app(
+            store: store,
+            api: api,
+            live: live,
+            textScaler: TextScaler.noScaling,
+            child: const SearchField(ix: null),
+          ),
+        );
+        await t.pumpAndSettle();
+        await t.tap(find.byType(TextField));
+        await t.enterText(find.byType(TextField), 'Syntagma');
+        await t.pump(const Duration(milliseconds: 350));
+        await _settle(t, () => find.byType(PlaceTitle).evaluate().isNotEmpty);
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull);
+
+        expect(find.byType(PlaceTitle), findsOneWidget);
+        expect(t.widget<PlaceTitle>(find.byType(PlaceTitle)).maxLines, 1);
+        expect(
+          find.ancestor(
+            of: find.byType(PlaceTitle),
+            matching: find.byType(ListTile),
+          ),
+          findsOneWidget,
+        );
+
+        // 2. Narrow width (320dp) at 2.0x: switches to stacked layout with 3-line PlaceTitle
+        //    and all three 48dp IconButtons positioned cleanly below the title.
+        t.view.physicalSize = const Size(320, 800);
+        t.view.devicePixelRatio = 1.0;
+
+        await t.pumpWidget(
+          KeyedSubtree(
+            key: const ValueKey('stackedSearch'),
+            child: _app(
+              store: store,
+              api: api,
+              live: live,
+              textScaler: const TextScaler.linear(2.0),
+              child: const SearchField(ix: null),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+        await t.tap(find.byType(TextField));
+        await t.enterText(find.byType(TextField), 'Syntagma');
+        await t.pump(const Duration(milliseconds: 350));
+        await _settle(t, () => find.byType(PlaceTitle).evaluate().isNotEmpty);
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull);
+
+        final placeTitleFinder = find.byType(PlaceTitle);
+        expect(placeTitleFinder, findsOneWidget);
+        expect(t.widget<PlaceTitle>(placeTitleFinder).maxLines, 3);
+        expect(
+          find.ancestor(of: placeTitleFinder, matching: find.byType(ListTile)),
+          findsNothing,
+        );
+
+        final fillBtn = find.ancestor(
+          of: find.byTooltip(l10n.searchComplete),
+          matching: find.byType(IconButton),
+        );
+        final walkBtn = find.ancestor(
+          of: find.byTooltip(l10n.routeWalkMapsTip),
+          matching: find.byType(IconButton),
+        );
+        final dirBtn = find.ancestor(
+          of: find.byTooltip(l10n.mapPlanToPlace),
+          matching: find.byType(IconButton),
+        );
+        expect(fillBtn, findsOneWidget);
+        expect(walkBtn, findsOneWidget);
+        expect(dirBtn, findsOneWidget);
+
+        final titleBottom = t.getBottomLeft(placeTitleFinder).dy;
+        for (final btn in [fillBtn, walkBtn, dirBtn]) {
+          expect(t.getTopLeft(btn).dy, greaterThanOrEqualTo(titleBottom));
+          final size = t.getSize(btn);
+          expect(size.width, greaterThanOrEqualTo(48));
+          expect(size.height, greaterThanOrEqualTo(48));
+        }
+
+        // Action buttons are separate from the primary row InkWell (no nested interactive ancestors).
+        expect(
+          find.ancestor(of: fillBtn, matching: find.byType(InkWell)),
+          findsNothing,
+        );
+
+        // Tapping Fill in works in one tap.
+        await t.tap(fillBtn);
+        await t.pumpAndSettle();
+        expect(
+          t.widget<TextField>(find.byType(TextField)).controller?.text,
+          'Syntagma Metro Station',
+        );
       },
     );
   });
