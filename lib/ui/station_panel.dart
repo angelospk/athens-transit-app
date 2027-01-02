@@ -302,9 +302,11 @@ class _StationPanelState extends State<StationPanel>
         if (!trip)
           StopPlannerActions(name: sel.name, at: sel.at, lines: sel.lines),
         if (!_loaded)
-          const Padding(
-            padding: EdgeInsets.all(20),
-            child: Center(child: CircularProgressIndicator()),
+          Padding(
+            padding: const EdgeInsets.all(20),
+            child: Center(
+              child: LiveStatus.loading(label: context.l10n.lineLoading),
+            ),
           ),
         if (_loaded && _failed) _note(t, context.l10n.stationDeparturesFailed),
         if (_loaded && !_failed)
@@ -502,7 +504,7 @@ class _StationPanelState extends State<StationPanel>
 
   Widget _note(Tones t, String s) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 12),
-    child: Text(s, style: TextStyle(color: t.muted)),
+    child: LiveStatus.text(s, style: TextStyle(color: t.muted)),
   );
 
   // The next trains: expected time (the timetable's crossed out when late), the end of the line, platform.

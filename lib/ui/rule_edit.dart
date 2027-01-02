@@ -288,7 +288,10 @@ class _RuleEditScreenState extends State<RuleEditScreen> {
               ],
             ),
           if (line != null && variants.isEmpty)
-            Text(s.ruleEditNotServed(line!), style: TextStyle(color: t.late)),
+            LiveStatus.text(
+              s.ruleEditNotServed(line!),
+              style: TextStyle(color: t.late),
+            ),
           if (when == When.leave)
             Padding(
               padding: const EdgeInsets.only(top: 12),
@@ -298,7 +301,10 @@ class _RuleEditScreenState extends State<RuleEditScreen> {
               ),
             ),
           if (end <= start)
-            Text(s.ruleEditEndAfterStart, style: TextStyle(color: t.late)),
+            LiveStatus.text(
+              s.ruleEditEndAfterStart,
+              style: TextStyle(color: t.late),
+            ),
           const SizedBox(height: 16),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,

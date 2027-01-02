@@ -34,9 +34,12 @@ class _FollowButtonState extends State<FollowButton> {
     setState(() => _busy = true);
     try {
       var p = await Geolocator.checkPermission();
-      if (p == LocationPermission.denied) p = await Geolocator.requestPermission();
+      if (p == LocationPermission.denied)
+        p = await Geolocator.requestPermission();
       if (!mounted) return;
-      if (p == LocationPermission.denied || p == LocationPermission.deniedForever || !await Geolocator.isLocationServiceEnabled()) {
+      if (p == LocationPermission.denied ||
+          p == LocationPermission.deniedForever ||
+          !await Geolocator.isLocationServiceEnabled()) {
         _say(tx.followNoLocation);
         return;
       }
@@ -53,23 +56,28 @@ class _FollowButtonState extends State<FollowButton> {
       }
       final now = DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000;
       final id = 'follow$now';
-      d.store.putRule(Rule(
-        id: id,
-        line: b.line!,
-        variant: b.variant!,
-        stopIndex: b.j!,
-        stopId: stops[b.j!],
-        stopName: b.to,
-        mode: AlertMode.stops,
-        n: 1,
-        days: 0,
-        startMin: 0,
-        endMin: 0,
-        untilS: now + (totalMinutes(widget.steps) + 60) * 60, // the trip and an hour to spare
-        live: true,
-        kind: RuleKind.board,
-        city: d.store.city.id,
-      ));
+      d.store.putRule(
+        Rule(
+          id: id,
+          line: b.line!,
+          variant: b.variant!,
+          stopIndex: b.j!,
+          stopId: stops[b.j!],
+          stopName: b.to,
+          mode: AlertMode.stops,
+          n: 1,
+          days: 0,
+          startMin: 0,
+          endMin: 0,
+          untilS:
+              now +
+              (totalMinutes(widget.steps) + 60) *
+                  60, // the trip and an hour to spare
+          live: true,
+          kind: RuleKind.board,
+          city: d.store.city.id,
+        ),
+      );
       await AlertService.sync(d.store);
       // Android starts a location service only from the app in front: gone to the background
       // meanwhile, it refuses.
@@ -96,7 +104,8 @@ class _FollowButtonState extends State<FollowButton> {
   }
 
   void _say(String s) {
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s)));
+    if (mounted)
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s)));
   }
 
   @override
@@ -106,28 +115,52 @@ class _FollowButtonState extends State<FollowButton> {
     if (_on != null) {
       return Container(
         padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(color: t.surface, borderRadius: BorderRadius.circular(16)),
-        child: Row(children: [
-          const Icon(Icons.my_location),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              context.l10n.followReady(b.line ?? '', titleCase(b.to)),
-              style: const TextStyle(fontSize: 14, height: 1.35),
+        decoration: BoxDecoration(
+          color: t.surface,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.my_location),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                context.l10n.followReady(b.line ?? '', titleCase(b.to)),
+                style: const TextStyle(fontSize: 14, height: 1.35),
+              ),
             ),
-          ),
-          TextButton(onPressed: _stop, child: Text(context.l10n.followStop)),
-        ]),
+            TextButton(onPressed: _stop, child: Text(context.l10n.followStop)),
+          ],
+        ),
       );
     }
-    return SizedBox(
-      width: double.infinity,
-      height: 48,
-      child: FilledButton.icon(
-        icon: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.my_location),
-        label: Text(context.l10n.followButton),
-        onPressed: _busy ? null : _follow,
-      ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          width: double.infinity,
+          height: 48,
+          child: FilledButton.icon(
+            icon: _busy
+                ? const ExcludeSemantics(
+                    child: SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  )
+                : const Icon(Icons.my_location),
+            label: Text(context.l10n.followButton),
+            onPressed: _busy ? null : _follow,
+          ),
+        ),
+        if (_busy)
+          LiveStatus(
+            label: context.l10n.lineLoading,
+            child: const SizedBox.shrink(),
+          ),
+      ],
     );
   }
 }

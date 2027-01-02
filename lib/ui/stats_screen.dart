@@ -129,7 +129,7 @@ class _StatsScreenState extends State<StatsScreen> {
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(msg, style: TextStyle(color: t.muted)),
+        LiveStatus.text(msg, style: TextStyle(color: t.muted)),
         const SizedBox(height: 8),
         OutlinedButton(onPressed: again, child: Text(context.l10n.commonRetry)),
       ],
@@ -143,7 +143,9 @@ class _StatsScreenState extends State<StatsScreen> {
         return _withAccuracy(_retry(t, context.l10n.statsLongError, _loadLong));
       final all = snap.data;
       if (all == null)
-        return _withAccuracy(const Center(child: CircularProgressIndicator()));
+        return _withAccuracy(
+          Center(child: LiveStatus.loading(label: context.l10n.lineLoading)),
+        );
       final days = [
         for (final d in all)
           if (complete(d, citybus: Deps.of(context).api.city.code != null)) d,
@@ -151,7 +153,7 @@ class _StatsScreenState extends State<StatsScreen> {
       if (days.length < 2)
         return _withAccuracy(
           Center(
-            child: Text(
+            child: LiveStatus.text(
               context.l10n.statsNeedDays,
               style: TextStyle(color: t.muted),
             ),
@@ -602,7 +604,10 @@ class _StatsScreenState extends State<StatsScreen> {
     builder: (context, snap) {
       if (snap.hasError) return _retry(t, context.l10n.statsDayError, _load);
       final d = snap.data;
-      if (d == null) return const Center(child: CircularProgressIndicator());
+      if (d == null)
+        return Center(
+          child: LiveStatus.loading(label: context.l10n.lineLoading),
+        );
       return _body(d, t);
     },
   );

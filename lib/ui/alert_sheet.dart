@@ -605,7 +605,7 @@ class _AlertSheetState extends State<AlertSheet> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      SectionHeading(
                         s.alertTitle(titleCase(widget.stop.name)),
                         style: const TextStyle(
                           fontSize: 18,
@@ -823,9 +823,12 @@ class _AlertSheetState extends State<AlertSheet> {
                       onChanged: (x) => setState(() => late = x),
                     ),
                   const SizedBox(height: 8),
-                  Text(
+                  SectionHeading(
                     s.alertRepeat,
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   const SizedBox(height: 6),
                   Wrap(

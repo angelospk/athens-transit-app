@@ -191,14 +191,16 @@ class _VehiclePanelState extends State<VehiclePanel>
                 ],
               ),
               if (error == null && (l == null || s == null))
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 24),
-                  child: Center(child: CircularProgressIndicator()),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 24),
+                  child: Center(
+                    child: LiveStatus.loading(label: context.l10n.lineLoading),
+                  ),
                 )
               else ...[
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 16),
-                  child: Text(
+                  child: LiveStatus.text(
                     error != null
                         ? context.l10n.vehicleOffline
                         : context.l10n.vehicleGone(widget.vehicleId),
