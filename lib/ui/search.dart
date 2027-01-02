@@ -673,12 +673,10 @@ class _SearchFieldState extends State<SearchField> {
       final title = savedPlaceTitle(p, tx);
       return ListTile(
         key: ValueKey('savedPlace-${p.name}'),
-        leading: SizedBox(
-          width: 32,
-          height: 32,
-          child: Center(
-            child: Text(p.displayEmoji, style: const TextStyle(fontSize: 20)),
-          ),
+        leading: ScaledSquareBox(
+          minSize: 32,
+          referenceFontSize: 20,
+          child: Text(p.displayEmoji, style: const TextStyle(fontSize: 20)),
         ),
         title: fromEmpty
             ? Text(title, maxLines: 1, overflow: TextOverflow.ellipsis)
@@ -739,47 +737,118 @@ class _SearchFieldState extends State<SearchField> {
     );
     Widget placeRow(Place p) {
       final warn = addressWarning(context, api, _c.text, p, near: widget.me);
-      return ListTile(
-        leading: const Icon(Icons.place_outlined),
-        title: PlaceTitle(p.name, query: _c.text),
-        subtitle: warn != null
-            ? Text([warn, if (p.detail.isNotEmpty) p.detail].join('\n'))
-            : p.detail.isEmpty
-            ? null
-            : Text(p.detail, maxLines: 1, overflow: TextOverflow.ellipsis),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // The name into the field, to go on typing from it (an address: the street, then its number).
-            IconButton(
-              tooltip: context.l10n.searchComplete,
-              icon: Icon(Icons.north_west, size: 20, color: t.muted),
-              onPressed: () => _complete(p.name),
-            ),
-            if (warn == null)
-              IconButton(
-                tooltip: context.l10n.routeWalkMapsTip,
-                icon: Icon(Icons.directions_walk, size: 20, color: t.muted),
-                onPressed: () => openWalkDirections((p.lat, p.lon)),
-              ),
-            if (store.city.plan && warn == null)
-              IconButton(
-                tooltip: context.l10n.mapPlanToPlace,
-                icon: Icon(
-                  Icons.directions,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-                onPressed: () {
-                  _remember(_Recent.place(p.name, p.lat, p.lon, p.detail));
-                  _clear();
-                  showPlanner(to: (label: p.name, pts: [(p.lat, p.lon)]));
-                },
-              ),
-          ],
+      final onRowTap = () => warn != null
+          ? _openDraftPlace(p)
+          : _pick(_Recent.place(p.name, p.lat, p.lon, p.detail));
+      final actions = <Widget>[
+        // The name into the field, to go on typing from it (an address: the street, then its number).
+        IconButton(
+          tooltip: context.l10n.searchComplete,
+          icon: Icon(Icons.north_west, size: 20, color: t.muted),
+          onPressed: () => _complete(p.name),
         ),
-        onTap: () => warn != null
-            ? _openDraftPlace(p)
-            : _pick(_Recent.place(p.name, p.lat, p.lon, p.detail)),
+        if (warn == null)
+          IconButton(
+            tooltip: context.l10n.routeWalkMapsTip,
+            icon: Icon(Icons.directions_walk, size: 20, color: t.muted),
+            onPressed: () => openWalkDirections((p.lat, p.lon)),
+          ),
+        if (store.city.plan && warn == null)
+          IconButton(
+            tooltip: context.l10n.mapPlanToPlace,
+            icon: Icon(
+              Icons.directions,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+            onPressed: () {
+              _remember(_Recent.place(p.name, p.lat, p.lon, p.detail));
+              _clear();
+              showPlanner(to: (label: p.name, pts: [(p.lat, p.lon)]));
+            },
+          ),
+      ];
+      final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final stack = textScale > 1.3 || constraints.maxWidth < 360;
+          if (!stack) {
+            return ListTile(
+              leading: const Icon(Icons.place_outlined),
+              title: PlaceTitle(p.name, query: _c.text),
+              subtitle: warn != null
+                  ? Text([warn, if (p.detail.isNotEmpty) p.detail].join('\n'))
+                  : p.detail.isEmpty
+                  ? null
+                  : Text(
+                      p.detail,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+              trailing: Row(mainAxisSize: MainAxisSize.min, children: actions),
+              onTap: onRowTap,
+            );
+          }
+          final stackedSubtitle = warn != null
+              ? Text([warn, if (p.detail.isNotEmpty) p.detail].join('\n'))
+              : p.detail.isEmpty
+              ? null
+              : Text(p.detail, maxLines: 2, overflow: TextOverflow.ellipsis);
+          final textTheme = Theme.of(context).textTheme;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              InkWell(
+                onTap: onRowTap,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Icon(Icons.place_outlined, color: t.muted),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            DefaultTextStyle(
+                              style:
+                                  textTheme.bodyLarge ??
+                                  TextStyle(fontSize: 16, color: t.ink),
+                              child: PlaceTitle(
+                                p.name,
+                                query: _c.text,
+                                maxLines: 3,
+                              ),
+                            ),
+                            if (stackedSubtitle != null) ...[
+                              const SizedBox(height: 2),
+                              DefaultTextStyle(
+                                style:
+                                    (textTheme.bodyMedium ??
+                                            const TextStyle(fontSize: 14))
+                                        .copyWith(color: t.muted),
+                                child: stackedSubtitle,
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(44, 0, 16, 8),
+                child: Wrap(spacing: 4, children: actions),
+              ),
+            ],
+          );
+        },
       );
     }
 
@@ -1265,14 +1334,22 @@ class _SearchFieldState extends State<SearchField> {
 /// A place's name with the letters that complete the typed [query] in bold («Κολω» + **νάκι»), as an
 /// autocomplete; the plain name when it does not start with the query.
 class PlaceTitle extends StatelessWidget {
-  const PlaceTitle(this.name, {super.key, required this.query});
+  const PlaceTitle(
+    this.name, {
+    super.key,
+    required this.query,
+    this.maxLines = 1,
+  });
   final String name, query;
+  final int? maxLines;
 
   @override
   Widget build(BuildContext context) {
     final rest = autocompleteSuggestion(query, [name]);
-    if (rest == null)
-      return Text(name, maxLines: 1, overflow: TextOverflow.ellipsis);
+    final overflow = maxLines == null ? null : TextOverflow.ellipsis;
+    if (rest == null) {
+      return Text(name, maxLines: maxLines, overflow: overflow);
+    }
     return Text.rich(
       TextSpan(
         children: [
@@ -1283,8 +1360,8 @@ class PlaceTitle extends StatelessWidget {
           ),
         ],
       ),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
+      maxLines: maxLines,
+      overflow: overflow,
     );
   }
 }

@@ -214,17 +214,15 @@ class _AddStopScreenState extends State<AddStopScreen> {
             ],
             const SizedBox(height: 20),
             // A disabled button says what is still missing.
-            SizedBox(
-              height: 52,
-              child: FilledButton(
-                onPressed: picked == null || sel.isEmpty ? null : _done,
-                child: Text(
-                  picked == null
-                      ? tx.addStopPickStop
-                      : sel.isEmpty
-                      ? tx.addStopPickLine
-                      : tx.commonSave,
-                ),
+            FilledButton(
+              style: fullWidthButtonStyle(minHeight: 52),
+              onPressed: picked == null || sel.isEmpty ? null : _done,
+              child: Text(
+                picked == null
+                    ? tx.addStopPickStop
+                    : sel.isEmpty
+                    ? tx.addStopPickLine
+                    : tx.commonSave,
               ),
             ),
           ],

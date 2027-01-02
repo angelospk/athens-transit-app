@@ -2123,14 +2123,12 @@ class _PlacePickerState extends State<_PlacePicker> {
                   for (final p in saved)
                     ListTile(
                       key: ValueKey('plannerSaved-${p.name}'),
-                      leading: SizedBox(
-                        width: 32,
-                        height: 32,
-                        child: Center(
-                          child: Text(
-                            p.displayEmoji,
-                            style: const TextStyle(fontSize: 20),
-                          ),
+                      leading: ScaledSquareBox(
+                        minSize: 32,
+                        referenceFontSize: 20,
+                        child: Text(
+                          p.displayEmoji,
+                          style: const TextStyle(fontSize: 20),
                         ),
                       ),
                       title: q.isEmpty

@@ -138,22 +138,19 @@ class _FollowButtonState extends State<FollowButton> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox(
-          width: double.infinity,
-          height: 48,
-          child: FilledButton.icon(
-            icon: _busy
-                ? const ExcludeSemantics(
-                    child: SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  )
-                : const Icon(Icons.my_location),
-            label: Text(context.l10n.followButton),
-            onPressed: _busy ? null : _follow,
-          ),
+        FilledButton.icon(
+          style: fullWidthButtonStyle(minHeight: 48),
+          icon: _busy
+              ? const ExcludeSemantics(
+                  child: SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                )
+              : const Icon(Icons.my_location),
+          label: Text(context.l10n.followButton),
+          onPressed: _busy ? null : _follow,
         ),
         if (_busy)
           LiveStatus(

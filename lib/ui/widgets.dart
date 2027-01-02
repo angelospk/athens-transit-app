@@ -234,6 +234,64 @@ class ScaledMinWidthBox extends StatelessWidget {
   }
 }
 
+/// A full-width minimum-height [ButtonStyle] for primary [FilledButton] and [FilledButton.icon]
+/// controls so buttons keep their baseline minimum height at 100% scale and expand vertically
+/// without clipping when labels wrap at up to 200% text scale (WCAG 2.2 SC 1.4.4, Technique G179).
+ButtonStyle fullWidthButtonStyle({
+  double minHeight = 48,
+  EdgeInsetsGeometry padding = const EdgeInsets.symmetric(
+    horizontal: 20,
+    vertical: 12,
+  ),
+}) {
+  assert(minHeight >= 0);
+  return FilledButton.styleFrom(
+    minimumSize: Size(double.infinity, minHeight),
+    padding: padding,
+  );
+}
+
+/// A square box whose minimum width and height scale with `MediaQuery.textScalerOf(context)` so
+/// scaled glyphs (such as emoji leading slots) expand instead of clipping at up to 200% text scale
+/// (WCAG 2.2 SC 1.4.4, Technique G179).
+class ScaledSquareBox extends StatelessWidget {
+  const ScaledSquareBox({
+    super.key,
+    required this.minSize,
+    required this.child,
+    this.referenceFontSize = 14,
+    this.alignment = Alignment.center,
+  }) : assert(minSize >= 0),
+       assert(referenceFontSize > 0);
+
+  final double minSize;
+  final Widget child;
+  final double referenceFontSize;
+  final AlignmentGeometry? alignment;
+
+  @override
+  Widget build(BuildContext context) {
+    final scale =
+        MediaQuery.textScalerOf(context).scale(referenceFontSize) /
+        referenceFontSize;
+    final effectiveMinSize = max(minSize, minSize * scale);
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        minWidth: effectiveMinSize,
+        minHeight: effectiveMinSize,
+      ),
+      child: alignment == null
+          ? child
+          : Align(
+              alignment: alignment!,
+              widthFactor: 1,
+              heightFactor: 1,
+              child: child,
+            ),
+    );
+  }
+}
+
 /// The warning under a numbered-address result: unconfirmed house number or ambiguous match; null for a confirmed
 /// or ordinary place.
 String? addressWarning(
